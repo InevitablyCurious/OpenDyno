@@ -102,6 +102,24 @@ function fillRect(
 }
 
 /**
+ * Darken columns [fromX, toX) by a linear inset-shadow factor, over every row:
+ * a column's factor goes from 1 at `fromX` to `minFactor` at `toX - 1`, so the
+ * darkening is a gradient, never a sharp step. Represents the board's 40 px
+ * inset box-shadow.
+ */
+function applyEdgeShadow(board: SyntheticBoard, fromX: number, toX: number, minFactor: number): void {
+  for (let x = fromX; x < toX; x++) {
+    const factor = 1 - (1 - minFactor) * ((x - fromX) / (toX - fromX));
+    for (let y = 0; y < board.height; y++) {
+      const offset = (y * board.width + x) * 4;
+      board.data[offset] = Math.round(board.data[offset] * factor);
+      board.data[offset + 1] = Math.round(board.data[offset + 1] * factor);
+      board.data[offset + 2] = Math.round(board.data[offset + 2] * factor);
+    }
+  }
+}
+
+/**
  * A felt-filled board with the 24 point tags laid out in two rows. The boxes
  * are geometry only: nothing is painted at them unless a case asks for it.
  */
@@ -273,5 +291,75 @@ describe("measureDrawnBoard — point columns", () => {
       expect(point.region.width).toBeGreaterThan(2);
       expect(Math.abs(point.region.width - COLUMN_PITCH)).toBeLessThanOrEqual(1);
     }
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 5. A PART IS FOUND BY ITS EDGE, NOT BY DISTANCE FROM ONE FELT COLOUR
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe("measureDrawnBoard — edge rule", () => {
+  it("reads an empty tray area darkened by an edge shadow as undrawn", () => {
+    const board = makeBoard();
+    applyEdgeShadow(board, 280, 320, 0.7);
+
+    const drawn = read(board, { trayTags: [rimToRimBox(TRAY_X, TRAY_WIDTH)] });
+
+    expect(drawn.tray.present).toBe(false);
+    expect(drawn.tray.classification).toBe("undrawn");
+  });
+
+  it("reads a tray painted over an edge shadow as drawn", () => {
+    const board = makeBoard();
+    applyEdgeShadow(board, 280, 320, 0.7);
+    fillRect(board, TRAY_X, TOP_RIM, TRAY_WIDTH, BOTTOM_RIM - TOP_RIM + 1, TRAY_COLOUR);
+
+    const drawn = read(board, { trayTags: [rimToRimBox(TRAY_X, TRAY_WIDTH)] });
+
+    expect(drawn.tray.present).toBe(true);
+    expect(drawn.tray.classification).toBe("drawn");
+  });
+
+  it("reads a faint tray (a small but sharp step) as faint", () => {
+    const board = makeBoard();
+    fillRect(board, TRAY_X, TOP_RIM, TRAY_WIDTH, BOTTOM_RIM - TOP_RIM + 1, [28, 88, 50]);
+
+    const drawn = read(board, { trayTags: [rimToRimBox(TRAY_X, TRAY_WIDTH)] });
+
+    expect(drawn.tray.present).toBe(true);
+    expect(drawn.tray.classification).toBe("faint");
+  });
+
+  it("reads a bar with a 1 px border as drawn", () => {
+    const board = makeBoard();
+    const height = BOTTOM_RIM - TOP_RIM + 1;
+    fillRect(board, BAR_X, TOP_RIM, BAR_WIDTH, height, feltAt(MIDDLE_LINE));
+    fillRect(board, BAR_X, TOP_RIM, 1, height, BAR_COLOUR);
+    fillRect(board, BAR_X + BAR_WIDTH - 1, TOP_RIM, 1, height, BAR_COLOUR);
+
+    const drawn = read(board, { barTags: [rimToRimBox(BAR_X, BAR_WIDTH)] });
+
+    expect(drawn.bar.present).toBe(true);
+    expect(drawn.bar.classification).toBe("drawn");
+  });
+
+  it("reads an unpainted area whose only step is the frame outside the tag as undrawn", () => {
+    const board = makeBoard();
+    fillRect(board, 140, TOP_RIM, 2, BOTTOM_RIM - TOP_RIM + 1, FRAME_COLOUR);
+
+    const drawn = read(board, { barTags: [rimToRimBox(BAR_X, BAR_WIDTH)] });
+
+    expect(drawn.bar.present).toBe(false);
+    expect(drawn.bar.classification).toBe("undrawn");
+  });
+
+  it("reads a tray painted at the far left as drawn", () => {
+    const board = makeBoard();
+    fillRect(board, 8, TOP_RIM, TRAY_WIDTH, BOTTOM_RIM - TOP_RIM + 1, TRAY_COLOUR);
+
+    const drawn = read(board, { trayTags: [rimToRimBox(8, TRAY_WIDTH)] });
+
+    expect(drawn.tray.present).toBe(true);
+    expect(drawn.tray.classification).toBe("drawn");
   });
 });

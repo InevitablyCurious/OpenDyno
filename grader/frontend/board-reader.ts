@@ -170,58 +170,51 @@ function columnColour(x: number, bandRows: number[], at: AtFn): number[] {
 }
 
 /**
- * The run of painted columns (`[x0, x1]`, inclusive) on the middle band in the
- * scan window that best belongs to the tag. A column is "apart" when its MOST
- * apart band row is FAINT_FROM or more from the felt band colour — the maximum,
- * not the median: a part that fills only half the band (a bar whose bottom edge
- * sits on the middle line) would otherwise collapse to the felt, while a felt
- * column's strongest band-row deviation stays far below the threshold. Runs
- * broken by one- or two-pixel gaps are joined (anti-aliasing, a checker edge),
- * and the run overlapping the tag the most wins — the tag's box locates the
- * part; the paint says where it really is and how wide.
+ * Whether there is a SHARP colour step at column `x`: the colour at `x` differs
+ * from the colour `dir * k` columns away, for k in 1..3, by FAINT_FROM ΔE or
+ * more on ANY detection row. A gradual gradient (the felt's top-to-bottom shade,
+ * an inset shadow) changes by a fraction of that per pixel and never trips it.
  */
-function findRun(
-  scanFrom: number,
-  scanTo: number,
-  tagFrom: number,
-  tagTo: number,
-  bandRows: number[],
-  bandFelt: number[],
+function isStep(x: number, dir: 1 | -1, detectRows: number[], at: AtFn): boolean {
+  return detectRows.some((y) =>
+    [1, 2, 3].some((k) => colourDeltaE(at(x, y), at(x - dir * k, y)) >= FAINT_FROM),
+  );
+}
+
+/**
+ * Walk integer columns from just inside `from` toward `to`, in direction `dir`,
+ * and return the first column carrying a sharp step (see `isStep`), or null when
+ * the whole walk is smooth. Columns short of `minStep` in the walk direction are
+ * skipped: they are still inside the point column, where a step is the column's
+ * own triangle tip rather than the part's edge.
+ */
+function walkToStep(
+  from: number,
+  to: number,
+  dir: 1 | -1,
+  minStep: number,
+  detectRows: number[],
   at: AtFn,
-): [number, number] | null {
-  const first = Math.floor(scanFrom);
-  const last = Math.ceil(scanTo);
-  const runs: [number, number][] = [];
-  let start: number | null = null;
-  for (let x = first; x <= last; x++) {
-    const apart = Math.max(...bandRows.map((y) => colourDeltaE(at(x, y), bandFelt))) >= FAINT_FROM;
-    if (apart) {
-      if (start === null) start = x;
-    } else if (start !== null) {
-      runs.push([start, x - 1]);
-      start = null;
-    }
+): number | null {
+  const start = dir > 0 ? Math.floor(from) + 1 : Math.ceil(from) - 1;
+  const stop = dir > 0 ? Math.floor(to) : Math.ceil(to);
+  for (let x = start; dir > 0 ? x <= stop : x >= stop; x += dir) {
+    if (dir > 0 ? x < minStep : x > minStep) continue;
+    if (isStep(x, dir, detectRows, at)) return x;
   }
-  if (start !== null) runs.push([start, last]);
-  if (runs.length === 0) return null;
+  return null;
+}
 
-  const merged: [number, number][] = [];
-  for (const run of runs) {
-    const previous = merged[merged.length - 1];
-    if (previous && run[0] - previous[1] - 1 <= 2) previous[1] = run[1];
-    else merged.push([run[0], run[1]]);
-  }
-
-  let best: [number, number] | null = null;
-  let bestOverlap = -Infinity;
-  for (const run of merged) {
-    const overlap = Math.min(run[1], tagTo) - Math.max(run[0], tagFrom) + 1;
-    if (overlap > bestOverlap) {
-      bestOverlap = overlap;
-      best = run;
-    }
-  }
-  return best;
+/**
+ * Whether the run overlaps the tag by at least half of the narrower of the two:
+ * the tag locates the part, so a step found far outside it (a frame line, a
+ * neighbouring part) is not this part's evidence.
+ */
+function overlapsHalf(run: [number, number], tagFrom: number, tagTo: number): boolean {
+  const overlap = Math.min(run[1], tagTo) - Math.max(run[0], tagFrom) + 1;
+  const runWidth = run[1] - run[0] + 1;
+  const tagWidth = tagTo - tagFrom + 1;
+  return overlap >= 0.5 * Math.min(runWidth, tagWidth);
 }
 
 /**
@@ -332,6 +325,7 @@ function measurePart(
   middleLine: number,
   pitch: number,
   boardArea: ReaderRect,
+  columnRanges: [number, number][],
   at: AtFn,
   opts: { extendOuter: boolean },
 ): DrawnPart {
@@ -351,8 +345,57 @@ function measurePart(
   // pixels and only felt-like columns respectively.
   const middleRow = Math.round(middleLine);
   const detectRows = [middleRow - 1, middleRow, middleRow + 1];
-  const run = findRun(scanFrom, scanTo, tagFrom, tagTo, detectRows, bandFelt, at);
-  if (run === null) return undrawnPart();
+  if (columnRanges.length === 0) return undrawnPart();
+
+  // The part is found by its EDGE, not by distance from one global felt colour:
+  // the felt shades top to bottom and darkens toward the board's edges (an inset
+  // shadow), so an undrawn area near an edge can sit FAINT_FROM or more from the
+  // band's felt and would read as paint. A painted part has a sharp step at its
+  // boundary (a colour change of FAINT_FROM or more within 3 px); a gradient does
+  // not. Point columns are felt on the middle band, so they anchor the walk.
+  //
+  // The step must be at a point column's OUTER edge — the side facing the part —
+  // never deeper inside it: the felt median is sampled 3 px in from that edge
+  // (x0 + 2 / x1 - 3 in measureDrawnBoard), so a step more than 3 px inside the
+  // column is the column's own triangle tip on the middle band (a board whose
+  // triangles reach the middle line), not the part. Hence `outer ± 3` as the
+  // walk's minStep.
+  const tagCentre = (tagFrom + tagTo) / 2;
+  let run: [number, number];
+  if (opts.extendOuter) {
+    // BAR: sits between the two point halves. Walk outward from each half's
+    // innermost column to the near edge of the part.
+    const leftCols = columnRanges.filter((c) => (c[0] + c[1]) / 2 < tagCentre);
+    const rightCols = columnRanges.filter((c) => (c[0] + c[1]) / 2 > tagCentre);
+    if (leftCols.length === 0 || rightCols.length === 0) return undrawnPart();
+    const leftAnchor = Math.max(...leftCols.map((c) => c[0]));
+    const rightAnchor = Math.min(...rightCols.map((c) => c[1]));
+    const leftOuter = Math.max(...leftCols.map((c) => c[1]));
+    const rightOuter = Math.min(...rightCols.map((c) => c[0]));
+    const leftStep = walkToStep(leftAnchor, scanTo, 1, leftOuter - 3, detectRows, at);
+    const rightStep = walkToStep(rightAnchor, scanFrom, -1, rightOuter + 3, detectRows, at);
+    if (leftStep === null || rightStep === null || leftStep > rightStep) return undrawnPart();
+    run = [leftStep, rightStep];
+  } else {
+    // TRAY: sits at one board end. Walk outward from the outermost point column
+    // to the near edge of the tray.
+    const boardCentre = boardArea.x + boardArea.width / 2;
+    const trayOnRight = tagCentre >= boardCentre;
+    if (trayOnRight) {
+      const anchor = Math.max(...columnRanges.map((c) => c[0]));
+      const outer = Math.max(...columnRanges.map((c) => c[1]));
+      const step = walkToStep(anchor, Math.ceil(tagTo), 1, outer - 3, detectRows, at);
+      if (step === null || step >= Math.ceil(tagTo)) return undrawnPart();
+      run = [step, Math.ceil(tagTo) - 1];
+    } else {
+      const anchor = Math.min(...columnRanges.map((c) => c[1]));
+      const outer = Math.min(...columnRanges.map((c) => c[0]));
+      const step = walkToStep(anchor, Math.floor(tagFrom), -1, outer + 3, detectRows, at);
+      if (step === null || step <= Math.floor(tagFrom)) return undrawnPart();
+      run = [Math.floor(tagFrom) + 1, step];
+    }
+  }
+  if (!overlapsHalf(run, tagFrom, tagTo)) return undrawnPart();
 
   // The part's colour comes from the run's INTERIOR, at 25%, 50% and 75% of its
   // width: the edges may be a border of another colour (a 2 px outline around a
@@ -462,6 +505,7 @@ export function measureDrawnBoard(input: BoardReaderInput): DrawnBoard {
     if (pitch > 0 && point.width < pitch / 2) return [centreX - pitch / 2, centreX + pitch / 2];
     return [point.x, point.x + point.width];
   };
+  const columnRanges: [number, number][] = points.map((point) => columnOf(point));
 
   // Each point's column and measurement region. The region is the column's
   // x-range over its own row's rim-to-middle depth.
@@ -504,10 +548,10 @@ export function measureDrawnBoard(input: BoardReaderInput): DrawnBoard {
     middleLine,
     middleBand: { x: boardArea.x, y: bandTop, width: boardArea.width, height: Math.max(0, bandBottom - bandTop) },
     feltMedians,
-    bar: measurePart(input.barTags, bandRows, bandFelt, topRim, bottomRim, middleLine, pitch, boardArea, at, {
+    bar: measurePart(input.barTags, bandRows, bandFelt, topRim, bottomRim, middleLine, pitch, boardArea, columnRanges, at, {
       extendOuter: true,
     }),
-    tray: measurePart(input.trayTags, bandRows, bandFelt, topRim, bottomRim, middleLine, pitch, boardArea, at, {
+    tray: measurePart(input.trayTags, bandRows, bandFelt, topRim, bottomRim, middleLine, pitch, boardArea, columnRanges, at, {
       extendOuter: false,
     }),
   };
