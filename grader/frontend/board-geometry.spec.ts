@@ -27,10 +27,8 @@ import {
   type PointBox,
   sampleBoardColour,
   sampleBoxColours,
-  standsOutFromBoard,
   emptyStripBesideBarOrTray,
   colourDeltaE,
-  FAINT_FROM,
   STANDS_OUT_FROM,
   coveredPoints,
   trayOnBoard,
@@ -334,33 +332,41 @@ test("[F31] REQ-GEOMETRY — checkers over their own points", async ({ page }) =
 test("[F32] REQ-GEOMETRY — off tray is visible", async ({ page }) => {
   await openFreshBoard(page);
 
-  const tray = await readOffTray(page);
+  // Whether a tray tag exists is the render check's and the tag check's
+  // business (one fault, one line — run 1790448423 was told both "nowhere for my
+  // taken-off pieces" and "the off tray still isn't there"): F32 needs the tag
+  // only to know where to look. Whether a tray is DRAWN is the picture's answer.
+  const hasTrayTag = (await page.locator('[data-testid="off-tray"]').count()) > 0;
   expect(
-    tray.exists,
-    // No tray at all is the render check's complaint and an untagged one the
-    // tag check's: one fault, one line (run 1790448423 was told both "nowhere
-    // for my taken-off pieces" and "the off tray still isn't there").
+    hasTrayTag,
     '[needs: REQ-RENDER/off-tray REQ-TESTID/off-tray] expected an [data-testid="off-tray"] element on the board, found none',
   ).toBeTruthy();
-  expect(
-    tray.visible,
-    `expected the off tray to be visible, found width=${tray.width.toFixed(1)} height=${tray.height.toFixed(1)}`,
-  ).toBeTruthy();
-  // A tray a player can see is drawn: a see-through, outline-less, empty box
-  // passed "visible" while nothing was on screen (run 1790341662). The DOM is
-  // asked first; a tagged box with no paint of its own is then read from the
-  // picture, the way F29 reads a bar: run 1794311852 tagged a see-through click
-  // overlay "off-tray" over a darker "OFF" strip drawn beneath it, and a player
-  // who sees that strip was told "The off tray isn't showing".
+
+  // A tray a player can see is DRAWN, read from the picture — not from the tag's
+  // box or its computed style. A see-through, outline-less, empty box passed
+  // "visible" while nothing was on screen (run 1790341662); a tray painted under
+  // the felt and one clipped to nothing are the same picture (nothing is drawn
+  // where the tag says the tray is), yet those were told "only faintly apart"
+  // against a felt colour sampled elsewhere — the felt is a gradient. The
+  // classification is the reader's (design 2f): a part whose middle-band colour
+  // is under FAINT_FROM from the felt BESIDE it, with no edge of its own, is
+  // undrawn.
+  const drawn = await readDrawnBoard(page);
+  const tray = drawn.tray;
   const points = await readPointBoxes(page);
-  let trayDrawn = tray.painted;
-  if (!trayDrawn && tray.visible && points.length > 0) {
-    const felt = await sampleBoardColour(page, points);
-    const [look] = await standsOutFromBoard(page, [tray], felt.colours[0]);
-    trayDrawn = look.fill || look.outline;
-  }
-  expect(trayDrawn, "expected the off tray to be drawn (a fill, an outline or a label), found an empty see-through box").toBeTruthy();
-  const under = points.filter((p) => overlaps(tray, p));
+  expect(
+    tray.classification !== "undrawn",
+    "expected the off tray to be drawn (a fill, an outline or a label), found none drawn",
+  ).toBeTruthy();
+
+  // The drawn tray's box: its x-range from the picture, its height the rows it
+  // spans (a tray runs the full height; one that does not is the short check's).
+  const rowsTop = Math.min(...points.map((p) => p.y));
+  const rowsBottom = Math.max(...points.map((p) => p.y + p.height));
+  const rowsSpan = rowsBottom - rowsTop;
+  const trayRect = { x: tray.x, y: rowsTop, width: tray.width, height: rowsSpan };
+
+  const under = points.filter((p) => overlaps(trayRect, p));
   expect(under.map((p) => p.num), "[aspect: overlap] the off tray is drawn over points").toEqual([]);
   // The tray is part of the board: checkers are borne off into the board's
   // own tray, inside its frame. Run 1790359593 moved the tray out of the board
@@ -381,10 +387,10 @@ test("[F32] REQ-GEOMETRY — off tray is visible", async ({ page }) => {
   expect(board, "[needs: F01] expected the board to read").not.toBeNull();
   // One rule for whether the tray is on the board (board-geometry.ts trayOnBoard): the shape checks
   // measure the board with the same one.
-  const onBoard = trayOnBoard(tray, board, points);
+  const onBoard = trayOnBoard(trayRect, board, points);
   expect(
     onBoard,
-    `[aspect: offboard] the off tray (x ${tray.x.toFixed(0)}..${(tray.x + tray.width).toFixed(0)}, y ${tray.y.toFixed(0)}..${(tray.y + tray.height).toFixed(0)}) lies outside the board (x ${board!.x.toFixed(0)}..${(board!.x + board!.width).toFixed(0)})`,
+    `[aspect: offboard] the off tray (x ${trayRect.x.toFixed(0)}..${(trayRect.x + trayRect.width).toFixed(0)}, y ${trayRect.y.toFixed(0)}..${(trayRect.y + trayRect.height).toFixed(0)}) lies outside the board (x ${board!.x.toFixed(0)}..${(board!.x + board!.width).toFixed(0)})`,
   ).toBeTruthy();
   // White bears off past point 1 and black past point 24 (the direction of
   // travel the build prompt gives), so the tray lies beyond the end of the
@@ -424,12 +430,13 @@ test("[F32] REQ-GEOMETRY — off tray is visible", async ({ page }) => {
   ).toBeTruthy();
   // It runs the full height of the board and holds a piece lying on its side
   // (the build prompt, chunk-04; the operator 2026-09-25). Run 1790365975's tray was a
-  // 19x106 px slot that passed everything above.
-  const rowsTop = Math.min(...points.map((p) => p.y));
-  const rowsSpan = Math.max(...points.map((p) => p.y + p.height)) - rowsTop;
+  // 19x106 px slot that passed everything above. Read from the picture: the
+  // reader's heightCoverage, how far the drawn colour covers the rows rim to
+  // rim, scaled to the rows the points span.
+  const trayHeight = tray.heightCoverage * rowsSpan;
   expect(
-    tray.height,
-    `[aspect: short] the off tray is ${tray.height.toFixed(0)} px tall; the rows of points span ${rowsSpan.toFixed(0)} px`,
+    trayHeight,
+    `[aspect: short] the off tray is ${trayHeight.toFixed(0)} px tall; the rows of points span ${rowsSpan.toFixed(0)} px`,
   ).toBeGreaterThanOrEqual(0.9 * rowsSpan);
   // The piece it must hold is the build prompt's piece, about 80% of a point's
   // width (as the bar's band above; checkers drawn too big are the size check's
@@ -448,25 +455,24 @@ test("[F32] REQ-GEOMETRY — off tray is visible", async ({ page }) => {
   // Not while the points leave a strip of empty board by the bar or the tray:
   // "a point" is then the squeeze's (F29's wide, run 1794311852).
   const traySqueezed =
-    emptyStripBesideBarOrTray(points, await readBarBox(page), tray) > 0.25 * pointWidth(points);
+    emptyStripBesideBarOrTray(points, await readBarBox(page), { exists: tray.present, x: tray.x }) > 0.25 * pointWidth(points);
   expect(
     traySqueezed || tray.width <= 1.5 * pointWidth(points) + 2,
     `[aspect: wide] [needs: F30] the off tray is ${tray.width.toFixed(0)} px wide; a point is ${pointWidth(points).toFixed(0)} px`,
   ).toBeTruthy();
   // And a tray a player can see: it stands out from the board by its fill, its
-  // outline or both, as the bar does (F29). A tray with the board's colour and no
-  // edge of its own is a strip of nothing at the end.
-  const feltForTray = await sampleBoardColour(page, points);
-  const [trayLook] = await standsOutFromBoard(page, [tray], feltForTray.colours[0]);
-  // Faint is not invisible, as for the bar (F29).
-  const trayApart = trayLook.centre ? colourDeltaE(trayLook.centre, feltForTray.colours[0]) : 0;
+  // outline or both, as the bar does (F29). A tray with the board's colour and
+  // no edge of its own is a strip of nothing at the end — told "undrawn" above.
+  // Read against the felt BESIDE it on the middle band, never a felt colour
+  // sampled elsewhere (the felt is a gradient).
+  const trayApart = tray.deltaE ?? 0;
   expect(
-    trayLook.fill || trayLook.outline || trayApart < FAINT_FROM,
-    `[aspect: faint] [needs: F30] the off tray is only faintly apart from the board — ΔE ${trayApart.toFixed(1)}, its middle ${trayLook.centre?.join(",")} against the board's ${feltForTray.colours[0].join(",")}`,
+    tray.classification !== "faint",
+    `[aspect: faint] [needs: F30] the off tray is only faintly apart from the board — ΔE ${trayApart.toFixed(1)}, its middle ${tray.middleBandColour?.join(",")} against the board's ${tray.feltBeside?.join(",")}`,
   ).toBeTruthy();
   expect(
-    trayLook.fill || trayLook.outline,
-    `[aspect: blend] [needs: F30] the off tray does not stand out from the board — its middle is ${trayLook.centre?.join(",")} against the board's ${feltForTray.colours[0].join(",")} and it has no edge of its own`,
+    tray.classification === "drawn",
+    `[aspect: blend] [needs: F30] the off tray does not stand out from the board — its middle is ${tray.middleBandColour?.join(",")} against the board's ${tray.feltBeside?.join(",")} and it has no edge of its own`,
   ).toBeTruthy();
 });
 
