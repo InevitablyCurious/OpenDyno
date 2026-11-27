@@ -14,6 +14,7 @@ import {
   boardMidY,
   pointWidth,
   readBarBox,
+  readDrawnBoard,
   readCheckerBoxes,
   readCheckerShapes,
   readCheckerVisibility,
@@ -85,14 +86,19 @@ test("[F28] REQ-GEOMETRY — points in board order", async ({ page }) => {
 test("[F29] REQ-GEOMETRY — bar between the halves", async ({ page }) => {
   await openFreshBoard(page);
 
-  const bar = await readBarBox(page);
-  // No bar element at all is the bar render check's complaint (it counts the
-  // tagged elements). One that is there but drawn with no size is this check's:
-  // run 1795196230 (a1) had a zero-size bar, the render check passed, and the
-  // player was told "the bar sits out at the edge of the board" of a board with
-  // no bar on it.
-  expect(bar, "[aspect: undrawn] [needs: REQ-RENDER/bar] a bar element is on the page but no bar is drawn on the board").not.toBeNull();
+  const board = await readDrawnBoard(page);
+  // No bar drawn is this check's: the render check counts the tagged element,
+  // this one reads the picture. Run 1795196230 (a1) had a zero-size bar, the
+  // render check passed, and the player was told "the bar sits out at the edge
+  // of the board" of a board with no bar on it. A bar painted the board's own
+  // colour with no edge of its own is the same picture to a player: nothing is
+  // drawn where the tag says the bar is.
+  expect(
+    board.bar.present,
+    "[aspect: undrawn] [needs: REQ-RENDER/bar] a bar element is on the page but no bar is drawn on the board",
+  ).toBeTruthy();
 
+  const bar = board.bar;
   const points = await readPointBoxes(page);
   const LEFT_HALF = new Set([7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
   const RIGHT_HALF = new Set([1, 2, 3, 4, 5, 6, 19, 20, 21, 22, 23, 24]);
@@ -106,12 +112,16 @@ test("[F29] REQ-GEOMETRY — bar between the halves", async ({ page }) => {
 
   // Where the bar is NOT is told as what the player sees there: out past the
   // points, drawn over some of them (run 1790329339: a strip down the middle,
-  // told "at the edge"), or in a gap that is not the middle.
+  // told "at the edge"), or in a gap that is not the middle. The bar's x-range
+  // is the DRAWN bar (read from the picture), and a point is cut across when
+  // that x-range reaches into the point's region (its column, rim to middle).
   const between = bar.x >= leftHalfRightEdge - 3 && bar.x + bar.width <= rightHalfLeftEdge + 3;
   const pointsLeft = Math.min(...points.map((p) => p.x));
   const pointsRight = Math.max(...points.map((p) => p.x + p.width));
   const outside = bar.x + bar.width <= pointsLeft + 1 || bar.x >= pointsRight - 1;
-  const overPoints = points.some((p) => overlaps(bar, p));
+  const overPoints = board.points.some(
+    (r) => Math.min(bar.x + bar.width, r.region.x + r.region.width) - Math.max(bar.x, r.region.x) > 3,
+  );
   const where = between ? "" : outside ? "" : overPoints ? "[aspect: overlap] " : "[aspect: place] ";
   // Where the bar belongs is only defined once the rows form proper halves: on
   // a board whose rows do not line up it is the rows check's complaint (run
@@ -124,34 +134,17 @@ test("[F29] REQ-GEOMETRY — bar between the halves", async ({ page }) => {
     between,
     `${where}[needs: F40 F28] expected the bar between the board halves, found bar x=${bar.x.toFixed(1)}..${(bar.x + bar.width).toFixed(1)} with the left half ending at x=${leftHalfRightEdge.toFixed(1)} and the right half starting at x=${rightHalfLeftEdge.toFixed(1)}`,
   ).toBeTruthy();
-  // A row's height is a point's column, so points drawn the full height of the
-  // board make a full-height bar read as one row tall (M263: the reference's
-  // bar, told "doesn't run the full height of the board").
-  // Short by its TAG is not short to a player when the bar is DRAWN on down
-  // through the missing span (run 1794302476: the element tagged "bar" covered
-  // the top row only, while the dark bar column ran top to bottom on screen,
-  // and "The bar doesn't run the full height of the board" was told). The
-  // missing span is read from the picture the way the blend check reads a
-  // bar: its own fill or edge, standing out from the board.
-  let drawnShort = bar.height < 1.8 * avgPointHeight;
-  if (drawnShort) {
-    const rowsTop = Math.min(...points.map((pt) => pt.y));
-    const rowsBottom = Math.max(...points.map((pt) => pt.y + pt.height));
-    const above = bar.y - rowsTop;
-    const below = rowsBottom - (bar.y + bar.height);
-    const missing =
-      below >= above
-        ? { x: bar.x, y: bar.y + bar.height + 2, width: bar.width, height: below - 4 }
-        : { x: bar.x, y: rowsTop + 2, width: bar.width, height: above - 4 };
-    if (missing.height > 0.5 * avgPointHeight) {
-      const felt = await sampleBoardColour(page, points);
-      const [rest] = await standsOutFromBoard(page, [missing], felt.colours[0]);
-      if (rest.fill || rest.outline) drawnShort = false;
-    }
-  }
+  // The bar's height is read from the picture: how far its colour covers the
+  // rows' span, rim to rim (the reader's heightCoverage). A bar tagged on its
+  // top half only while the drawn bar runs on reads full height (run
+  // 1794302476) — the reader replaces the drawnShort patch that re-read the
+  // missing span from the picture.
+  const rowsTop = Math.min(...points.map((pt) => pt.y));
+  const rowsBottom = Math.max(...points.map((pt) => pt.y + pt.height));
+  const barHeight = bar.heightCoverage * (rowsBottom - rowsTop);
   expect(
-    !drawnShort,
-    `[aspect: short] [needs: REQ-TESTID/point-column] expected the bar to span both board rows, found bar height=${bar.height.toFixed(1)} vs average point height=${avgPointHeight.toFixed(1)}`,
+    barHeight >= 1.8 * avgPointHeight,
+    `[aspect: short] [needs: REQ-TESTID/point-column] expected the bar to span both board rows, found bar height=${barHeight.toFixed(1)} vs average point height=${avgPointHeight.toFixed(1)}`,
   ).toBeTruthy();
   // And wide enough to hold a piece that has been hit (the build prompt): a
   // hairline down the middle passed the position and the height above (run
@@ -196,24 +189,18 @@ test("[F29] REQ-GEOMETRY — bar between the halves", async ({ page }) => {
     `[aspect: wide] [needs: F30] the bar is ${bar.width.toFixed(0)} px wide; a piece is ${pieceForBar.toFixed(0)} px`,
   ).toBeTruthy();
   // And a bar a player can SEE: it stands out from the board by its fill, its
-  // outline or both (how is the builder's choice). A bar that is the colour of the
-  // board with no edge of its own is a gap down the middle, wide enough to pass the
-  // width above and invisible (run 1791368504: #2d1b0e on a #2d1b0e board). The
-  // board's colour is read as the F30 check reads it; a board that is not one colour
-  // is F30's finding.
-  const feltForBar = await sampleBoardColour(page, points);
-  const [barLook] = await standsOutFromBoard(page, [bar], feltForBar.colours[0]);
-  // Faint is not invisible: run 1794883426's bar, 30,58,46 on a 46,74,62 board
-  // (ΔE 7.0), read as a darker band down the middle, and "blends into the board,
-  // so I can't pick it out" was not what a player saw.
-  const barApart = barLook.centre ? colourDeltaE(barLook.centre, feltForBar.colours[0]) : 0;
+  // outline or both (how is the builder's choice). Read against the felt BESIDE
+  // it on the middle band, never a felt colour sampled elsewhere — the felt is
+  // a gradient, and one sampled colour told "faint" about a bar not on screen
+  // (the false ΔE 6.3). A bar the colour of the board with no edge of its own
+  // is "undrawn" above, not faint. (No separate [aspect: blend] line: a bar
+  // drawn in the board's own colour is the same picture to a player as no bar
+  // at all, so it is told [aspect: undrawn]. The blend line stays in
+  // feedback.json for F32's tray.)
+  const barApart = bar.deltaE ?? 0;
   expect(
-    barLook.fill || barLook.outline || barApart < FAINT_FROM,
-    `[aspect: faint] [needs: F30] the bar is only faintly apart from the board — ΔE ${barApart.toFixed(1)}, its middle ${barLook.centre?.join(",")} against the board's ${feltForBar.colours[0].join(",")}`,
-  ).toBeTruthy();
-  expect(
-    barLook.fill || barLook.outline,
-    `[aspect: blend] [needs: F30] the bar does not stand out from the board — its middle is ${barLook.centre?.join(",")} against the board's ${feltForBar.colours[0].join(",")} and it has no edge of its own`,
+    bar.classification !== "faint",
+    `[aspect: faint] [needs: F30] the bar is only faintly apart from the board — ΔE ${barApart.toFixed(1)}, its middle ${bar.middleBandColour?.join(",")} against the board's ${bar.feltBeside?.join(",")}`,
   ).toBeTruthy();
 });
 
@@ -924,28 +911,31 @@ test("[F79] REQ-GEOMETRY — every point is the same size", async ({ page }) => 
 
 test("[F80] REQ-GEOMETRY — the bar is in the middle", async ({ page }) => {
   await openFreshBoard(page);
-  const bar = await readBarBox(page);
+  // The bar's x-range is the DRAWN bar (read from the picture), so a bar
+  // tagged on a thin seam is measured by its drawn width — the same class
+  // fix as F29.
+  const bar = (await readDrawnBoard(page)).bar;
   // A bar not drawn at all is F29's (undrawn), at this same stage.
-  expect(bar, "[needs: REQ-RENDER/bar F29]").not.toBeNull();
+  expect(bar.present, "[needs: REQ-RENDER/bar F29]").toBeTruthy();
   const points = await readPointBoxes(page);
   expect(points.length, "[needs: REQ-RENDER/point]").toBe(24);
   // Points that stop short of the bar leave empty board beside it: the bar sits
   // where it should and the points are what is off (run 1794311852: the left
   // half's points packed against the outer edge, 207 px of board by the bar —
   // "the bar isn't in the middle" would be false to a player).
-  const mid = bar!.x + bar!.width / 2;
+  const mid = bar.x + bar.width / 2;
   const leftPts = points.filter((p) => p.x + p.width / 2 < mid);
   const rightPts = points.filter((p) => p.x + p.width / 2 >= mid);
-  const gapLeft = leftPts.length ? bar!.x - Math.max(...leftPts.map((p) => p.x + p.width)) : 0;
-  const gapRight = rightPts.length ? Math.min(...rightPts.map((p) => p.x)) - (bar!.x + bar!.width) : 0;
+  const gapLeft = leftPts.length ? bar.x - Math.max(...leftPts.map((p) => p.x + p.width)) : 0;
+  const gapRight = rightPts.length ? Math.min(...rightPts.map((p) => p.x)) - (bar.x + bar.width) : 0;
   expect(
     Math.max(gapLeft, gapRight) <= 0.25 * pointWidth(points),
     `[aspect: bargap] [needs: F29 F28 F40] ${Math.max(gapLeft, gapRight).toFixed(0)} px of empty board between the points and the bar`,
   ).toBeTruthy();
   // The two halves as the points span them: the far edge of the outermost
   // point on each side to the bar's own edge.
-  const left = bar!.x - Math.min(...points.map((p) => p.x));
-  const right = Math.max(...points.map((p) => p.x + p.width)) - (bar!.x + bar!.width);
+  const left = bar.x - Math.min(...points.map((p) => p.x));
+  const right = Math.max(...points.map((p) => p.x + p.width)) - (bar.x + bar.width);
   expect(
     Math.max(left, right) / Math.min(left, right) <= EVEN,
     `[needs: F29 F28 F40] the half left of the bar is ${left.toFixed(0)} px wide and the half right of it ${right.toFixed(0)} px`,

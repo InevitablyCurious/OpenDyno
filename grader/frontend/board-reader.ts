@@ -1,0 +1,514 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// BOARD READER — what the board actually PAINTS, read from an RGB buffer.
+//
+// The geometry helpers (board-geometry.ts) measure the DOM: the box each tagged
+// element occupies. A tag can sit on a box nobody can see, so those measurements
+// say where things WOULD be drawn, not what a player looks at. This module is
+// the other half: given the pixels of a screenshot and the tagged boxes, it
+// reads whether each part is really drawn, how tall it is, and whether it stands
+// out from the board.
+//
+// No imports, no DOM, no Playwright: pure maths over a typed array, so a Node
+// (vitest) test can feed it a synthetic picture. Every coordinate is in the SAME
+// integer space as the buffer — buffer pixels, row-major, RGBA, 4 bytes per px.
+//
+// The hard part is the felt: it shades top to bottom, so "is this part a
+// different colour from the board?" cannot be answered against ONE felt colour
+// sampled elsewhere (the trap that made every single-felt-colour check lie). The
+// felt is read BESIDE each part, on the middle band between the rows — where a
+// triangle narrows to nothing and only felt shows — and the part is compared
+// with that.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * How far apart two colours look (CIELAB ΔE 1976). Below FAINT_FROM two large
+ * areas side by side read as one colour; from it up to STANDS_OUT_FROM they read
+ * as faintly different — seen, but not standing out.
+ */
+export function colourDeltaE(a: number[], b: number[]): number {
+  const lab = (c: number[]): number[] => {
+    const lin = c.map((v) => {
+      const s = v / 255;
+      return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    const xyz = [
+      (0.4124 * lin[0] + 0.3576 * lin[1] + 0.1805 * lin[2]) / 0.95047,
+      0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2],
+      (0.0193 * lin[0] + 0.1192 * lin[1] + 0.9505 * lin[2]) / 1.08883,
+    ].map((t) => (t > 216 / 24389 ? Math.cbrt(t) : ((24389 / 27) * t + 16) / 116));
+    return [116 * xyz[1] - 16, 500 * (xyz[0] - xyz[1]), 200 * (xyz[1] - xyz[2])];
+  };
+  const [la, lb] = [lab(a), lab(b)];
+  return Math.hypot(la[0] - lb[0], la[1] - lb[1], la[2] - lb[2]);
+}
+
+/** ΔE from which a strip the board's colour all but is still reads as apart. */
+export const FAINT_FROM = 3;
+/** ΔE from which a colour stands out from the board (or an RGB distance over 45). */
+export const STANDS_OUT_FROM = 8;
+
+/** A box in buffer pixels: left edge, top edge, width, height. */
+export interface ReaderRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** A point's tagged box, by number, in buffer pixels. */
+export interface ReaderPoint {
+  num: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * What a part reads as: drawn (stands out from the felt beside it, by colour or
+ * by an edge), faint (apart from the felt, but not standing out), or undrawn
+ * (nothing painted where the tag says it should be).
+ */
+export type PartClassification = "drawn" | "faint" | "undrawn";
+
+/** A bar or off tray read from the picture. */
+export interface DrawnPart {
+  present: boolean;
+  /** Left edge of the painted run, buffer px. */
+  x: number;
+  /** Width of the run, in pixels (inclusive of both ends). */
+  width: number;
+  /** Share of the row-to-middle depth the part covers, 0..1. */
+  heightCoverage: number;
+  /** The part's own colour on the middle band, or null when undrawn. */
+  middleBandColour: number[] | null;
+  hasEdge: boolean;
+  classification: PartClassification;
+  /** The felt beside the part on the middle band, or null when undrawn. */
+  feltBeside: number[] | null;
+  deltaE: number | null;
+}
+
+/** A point as read: where its column is and the rectangle its body is measured in. */
+export interface DrawnPoint {
+  num: number;
+  row: "top" | "bottom";
+  /** The point's tagged column, widened to the column pitch when it is narrow. */
+  column: ReaderRect;
+  /** The column's x-range over the row's rim-to-middle depth. */
+  region: ReaderRect;
+}
+
+/** Everything the reader learned from the picture, in buffer pixels. */
+export interface DrawnBoard {
+  boardArea: ReaderRect;
+  points: DrawnPoint[];
+  /** Y of the line between the two rows, in buffer px. */
+  middleLine: number;
+  /** The band of rows the felt is read on. */
+  middleBand: ReaderRect;
+  /** [left half's felt, right half's felt]. */
+  feltMedians: number[][];
+  bar: DrawnPart;
+  tray: DrawnPart;
+}
+
+/** What the reader is given: the picture and the tagged boxes, all in buffer px. */
+export interface BoardReaderInput {
+  width: number;
+  height: number;
+  /** RGBA, 4 bytes per pixel, row-major. Alpha is ignored. */
+  data: Uint8ClampedArray;
+  boardArea: ReaderRect;
+  points: ReaderPoint[];
+  barTags: ReaderRect[];
+  trayTags: ReaderRect[];
+}
+
+/** A pixel sampler: buffer coordinates in, [r, g, b] out. */
+type AtFn = (x: number, y: number) => number[];
+
+/** The point numbers drawn on the left half of a standard board. */
+const LEFT_HALF = new Set([7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
+
+/** Sorted middle (the upper of the two middles for an even count). */
+function median(xs: number[]): number {
+  if (xs.length === 0) return 0;
+  const sorted = [...xs].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)];
+}
+
+/** Per-channel median of a set of colours. */
+function medianColour(colours: number[][]): number[] {
+  if (colours.length === 0) return [0, 0, 0];
+  return [0, 1, 2].map((channel) => median(colours.map((colour) => colour[channel])));
+}
+
+/** Plain RGB distance (the "painted" 45-unit measure the grader uses). */
+function rgbDist(a: number[], b: number[]): number {
+  return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+}
+
+/** A part with nothing painted where its tag says it should be. */
+function undrawnPart(): DrawnPart {
+  return {
+    present: false,
+    x: 0,
+    width: 0,
+    heightCoverage: 0,
+    middleBandColour: null,
+    hasEdge: false,
+    classification: "undrawn",
+    feltBeside: null,
+    deltaE: null,
+  };
+}
+
+/** One column's colour: the per-channel median down the middle band. */
+function columnColour(x: number, bandRows: number[], at: AtFn): number[] {
+  return medianColour(bandRows.map((y) => at(x, y)));
+}
+
+/**
+ * The run of painted columns (`[x0, x1]`, inclusive) on the middle band in the
+ * scan window that best belongs to the tag. A column is "apart" when its MOST
+ * apart band row is FAINT_FROM or more from the felt band colour — the maximum,
+ * not the median: a part that fills only half the band (a bar whose bottom edge
+ * sits on the middle line) would otherwise collapse to the felt, while a felt
+ * column's strongest band-row deviation stays far below the threshold. Runs
+ * broken by one- or two-pixel gaps are joined (anti-aliasing, a checker edge),
+ * and the run overlapping the tag the most wins — the tag's box locates the
+ * part; the paint says where it really is and how wide.
+ */
+function findRun(
+  scanFrom: number,
+  scanTo: number,
+  tagFrom: number,
+  tagTo: number,
+  bandRows: number[],
+  bandFelt: number[],
+  at: AtFn,
+): [number, number] | null {
+  const first = Math.floor(scanFrom);
+  const last = Math.ceil(scanTo);
+  const runs: [number, number][] = [];
+  let start: number | null = null;
+  for (let x = first; x <= last; x++) {
+    const apart = Math.max(...bandRows.map((y) => colourDeltaE(at(x, y), bandFelt))) >= FAINT_FROM;
+    if (apart) {
+      if (start === null) start = x;
+    } else if (start !== null) {
+      runs.push([start, x - 1]);
+      start = null;
+    }
+  }
+  if (start !== null) runs.push([start, last]);
+  if (runs.length === 0) return null;
+
+  const merged: [number, number][] = [];
+  for (const run of runs) {
+    const previous = merged[merged.length - 1];
+    if (previous && run[0] - previous[1] - 1 <= 2) previous[1] = run[1];
+    else merged.push([run[0], run[1]]);
+  }
+
+  let best: [number, number] | null = null;
+  let bestOverlap = -Infinity;
+  for (const run of merged) {
+    const overlap = Math.min(run[1], tagTo) - Math.max(run[0], tagFrom) + 1;
+    if (overlap > bestOverlap) {
+      bestOverlap = overlap;
+      best = run;
+    }
+  }
+  return best;
+}
+
+/**
+ * The felt beside a run: the columns just outside each end, on the same band,
+ * keeping only colours that are themselves felt-like (within ΔE 25 of the band's
+ * felt, so a second part or a checker edge beside the run does not become the
+ * felt). Falls back to the band's felt when neither side shows any.
+ */
+function feltBeside(run: [number, number], bandRows: number[], bandFelt: number[], at: AtFn): number[] {
+  const samples = [run[0] - 2, run[0] - 4, run[1] + 2, run[1] + 4]
+    .map((x) => columnColour(x, bandRows, at))
+    .filter((colour) => colourDeltaE(colour, bandFelt) <= 25);
+  return samples.length ? medianColour(samples) : bandFelt;
+}
+
+/**
+ * Whether the run carries an edge of its own: a line on either side that stands
+ * out from the felt. Counted at five heights down the row; a height counts when
+ * any of the first three pixels inside that side is far from the felt, else when
+ * the pixel exactly on the boundary is far while the one just outside is. Four
+ * of the five heights on one side is an edge (one stray anti-aliased pixel is
+ * not).
+ */
+function runHasEdge(run: [number, number], topRim: number, bottomRim: number, felt: number[], at: AtFn): boolean {
+  const far = (colour: number[]): boolean => rgbDist(colour, felt) > 45 || colourDeltaE(colour, felt) >= STANDS_OUT_FROM;
+  const hits = (edge: (inset: number) => number): number => {
+    let count = 0;
+    for (const fraction of [0.15, 0.3, 0.5, 0.7, 0.85]) {
+      const y = Math.round(topRim + (bottomRim - topRim) * fraction);
+      const insetFar = [1, 2, 3].some((inset) => far(at(edge(inset), y)));
+      if (insetFar || (far(at(edge(0), y)) && !far(at(edge(-1), y)))) count += 1;
+    }
+    return count;
+  };
+  const left = hits((inset) => run[0] + inset);
+  const right = hits((inset) => run[1] - inset);
+  return Math.max(left, right) >= 4;
+}
+
+/**
+ * How much of the rim-to-rim depth the part covers: at 25%, 50% and 75% of the
+ * run's width, walk every row and mark it "part" where the pixel is nearer the
+ * part's colour than the felt's. Near gaps are joined, the stretch containing
+ * the middle line (the body of the part, not a stray fleck at a rim) is taken,
+ * and the three lines' coverages are reduced to their median.
+ */
+function heightCoverage(
+  run: [number, number],
+  topRim: number,
+  bottomRim: number,
+  middleLine: number,
+  partColour: number[],
+  felt: number[],
+  at: AtFn,
+): number {
+  const walkTop = Math.round(topRim);
+  const walkBottom = Math.round(bottomRim);
+  if (walkBottom < walkTop) return 0;
+  const total = walkBottom - walkTop + 1;
+  const span = run[1] - run[0];
+  const target = Math.round(middleLine - topRim);
+  const mergeGap = Math.max(1, Math.round(0.06 * (bottomRim - topRim)));
+  const lines = [0.25, 0.5, 0.75].map((fraction) => {
+    const x = run[0] + span * fraction;
+    // Segments as offsets from the walk's first row, so `target` (an offset from
+    // topRim) is comparable whichever way the buffer rounds.
+    const segments: [number, number][] = [];
+    let start: number | null = null;
+    for (let offset = 0; offset < total; offset++) {
+      const y = walkTop + offset;
+      const colour = at(x, y);
+      if (rgbDist(colour, partColour) < rgbDist(colour, felt)) {
+        if (start === null) start = offset;
+      } else if (start !== null) {
+        segments.push([start, offset - 1]);
+        start = null;
+      }
+    }
+    if (start !== null) segments.push([start, total - 1]);
+
+    const merged: [number, number][] = [];
+    for (const segment of segments) {
+      const previous = merged[merged.length - 1];
+      if (previous && segment[0] - previous[1] - 1 <= mergeGap) previous[1] = segment[1];
+      else merged.push([segment[0], segment[1]]);
+    }
+    if (merged.length === 0) return 0;
+    const chosen = merged.find((segment) => segment[0] <= target && target <= segment[1]) ?? merged[0];
+    return (chosen[1] - chosen[0] + 1) / total;
+  });
+  return median(lines);
+}
+
+/**
+ * Read one bar or tray from the picture. The tags say where to look and which
+ * painted run in the window is the part; the run's colour on the middle band is
+ * compared with the felt beside it, and its own edge is checked. A bar may widen
+ * the scan outward (a bar is the board's own structure, so paint just past its
+ * tag belongs to it); a tray may not (paint past a tray's tag is something
+ * else).
+ */
+function measurePart(
+  tags: ReaderRect[],
+  bandRows: number[],
+  bandFelt: number[],
+  topRim: number,
+  bottomRim: number,
+  middleLine: number,
+  pitch: number,
+  boardArea: ReaderRect,
+  at: AtFn,
+  opts: { extendOuter: boolean },
+): DrawnPart {
+  if (tags.length === 0) return undrawnPart();
+  const tagFrom = Math.min(...tags.map((tag) => tag.x));
+  const tagTo = Math.max(...tags.map((tag) => tag.x + tag.width));
+  const scanFrom = Math.max(boardArea.x, tagFrom - pitch);
+  const scanTo = Math.min(boardArea.x + boardArea.width, tagTo + (opts.extendOuter ? pitch : 0));
+  if (scanTo <= scanFrom) return undrawnPart();
+
+  // Detection looks at a NARROW band around the middle line, not the full felt
+  // band. At the band's outer rows a triangle tip that reaches the middle (F70's
+  // tooclose board) is still wide enough to read apart from the felt, and the
+  // run would then swallow the point columns and run into the bar; on the middle
+  // line itself the bar is full-width and a triangle is about a pixel. Colour
+  // sampling and feltBeside below still use the full band — they keep only apart
+  // pixels and only felt-like columns respectively.
+  const middleRow = Math.round(middleLine);
+  const detectRows = [middleRow - 1, middleRow, middleRow + 1];
+  const run = findRun(scanFrom, scanTo, tagFrom, tagTo, detectRows, bandFelt, at);
+  if (run === null) return undrawnPart();
+
+  // The part's colour comes from the run's INTERIOR, at 25%, 50% and 75% of its
+  // width: the edges may be a border of another colour (a 2 px outline around a
+  // dark fill), and a colour taken from the border would make the fill read as
+  // "not part" in heightCoverage. It also comes only from band pixels that are
+  // actually APART from the felt, not from every band row: a part that fills
+  // only part of the band would otherwise take its felt rows in with it. All
+  // collected pixels are the fallback when none is apart.
+  const span = run[1] - run[0];
+  const bandPixels = bandRows.flatMap((y) => [
+    at(run[0] + span * 0.25, y),
+    at(run[0] + span * 0.5, y),
+    at(run[0] + span * 0.75, y),
+  ]);
+  const apartPixels = bandPixels.filter((colour) => colourDeltaE(colour, bandFelt) >= FAINT_FROM);
+  const colour = medianColour(apartPixels.length ? apartPixels : bandPixels);
+  const felt = feltBeside(run, bandRows, bandFelt, at);
+  const edge = runHasEdge(run, topRim, bottomRim, felt, at);
+  const deltaE = colourDeltaE(colour, felt);
+  const classification: PartClassification =
+    deltaE >= STANDS_OUT_FROM || edge ? "drawn" : deltaE >= FAINT_FROM ? "faint" : "undrawn";
+
+  return {
+    present: true,
+    x: run[0],
+    width: run[1] - run[0] + 1,
+    heightCoverage: heightCoverage(run, topRim, bottomRim, middleLine, colour, felt, at),
+    middleBandColour: colour,
+    hasEdge: edge,
+    classification,
+    feltBeside: felt,
+    deltaE,
+  };
+}
+
+/** Read the drawn board from the picture. Pure: no DOM, no browser, no globals. */
+export function measureDrawnBoard(input: BoardReaderInput): DrawnBoard {
+  const { width, height, data, boardArea, points } = input;
+  if (points.length < 2 || width < 1 || height < 1) {
+    return {
+      boardArea,
+      points: [],
+      middleLine: 0,
+      middleBand: { x: boardArea.x, y: boardArea.y, width: 0, height: 0 },
+      feltMedians: [],
+      bar: undrawnPart(),
+      tray: undrawnPart(),
+    };
+  }
+
+  // The whole algorithm reads pixels through this one sampler: round to the
+  // nearest buffer pixel and clamp, so a sample just past an edge reads the
+  // edge's pixel rather than nothing.
+  const at: AtFn = (x: number, y: number): number[] => {
+    const px = Math.min(width - 1, Math.max(0, Math.round(x)));
+    const py = Math.min(height - 1, Math.max(0, Math.round(y)));
+    const offset = (py * width + px) * 4;
+    return [data[offset], data[offset + 1], data[offset + 2]];
+  };
+
+  // The two rows: the points highest on the picture and the rest. The rims are
+  // what the rows are drawn between; the middle line is halfway.
+  const byCentre = [...points].sort((a, b) => a.y + a.height / 2 - (b.y + b.height / 2));
+  const topCount = Math.ceil(points.length / 2);
+  const top = byCentre.slice(0, topCount);
+  const bottom = byCentre.slice(topCount);
+  const topRim = Math.min(...top.map((point) => point.y));
+  const bottomRim = Math.max(...bottom.map((point) => point.y + point.height));
+  const middleLine = (topRim + bottomRim) / 2;
+  const rowsSpan = bottomRim - topRim;
+
+  // The column pitch: the median gap between neighbouring points' centres,
+  // within each row. It is the width a point's column is assumed to fill when
+  // the tag's own box is suspiciously narrow.
+  const gaps: number[] = [];
+  for (const row of [top, bottom]) {
+    const centres = row.map((point) => point.x + point.width / 2).sort((a, b) => a - b);
+    for (let i = 1; i < centres.length; i++) {
+      const gap = centres[i] - centres[i - 1];
+      if (gap > 0) gaps.push(gap);
+    }
+  }
+  const pitch = median(gaps);
+
+  // The middle band: a thin strip of rows across the middle line, where the
+  // triangles have narrowed away and the felt shows. Every integer row inside
+  // the band's bounds is sampled; a band that holds no integer row falls back to
+  // the one row nearest the middle line.
+  const bandHalf = Math.max(2, Math.round(rowsSpan * 0.04));
+  let bandTop = Math.ceil(Math.max(boardArea.y, middleLine - bandHalf));
+  let bandBottom = Math.floor(Math.min(boardArea.y + boardArea.height, middleLine + bandHalf));
+  let bandRows: number[];
+  if (bandBottom < bandTop) {
+    bandTop = Math.round(middleLine);
+    bandBottom = bandTop;
+    bandRows = [bandTop];
+  } else {
+    bandRows = [];
+    for (let y = bandTop; y <= bandBottom; y++) bandRows.push(y);
+  }
+
+  // Each point's column x-range, widened to the column pitch when the tag's own
+  // box is narrower than half of it. Computed once so the measurement region and
+  // the felt read below agree on the same column.
+  const columnOf = (point: ReaderPoint): [number, number] => {
+    const centreX = point.x + point.width / 2;
+    if (pitch > 0 && point.width < pitch / 2) return [centreX - pitch / 2, centreX + pitch / 2];
+    return [point.x, point.x + point.width];
+  };
+
+  // Each point's column and measurement region. The region is the column's
+  // x-range over its own row's rim-to-middle depth.
+  const drawnPoints: DrawnPoint[] = points.map((point) => {
+    const [x0, x1] = columnOf(point);
+    const row: "top" | "bottom" = point.y + point.height / 2 < middleLine ? "top" : "bottom";
+    const rimTop = row === "top" ? topRim : middleLine;
+    const rimBottom = row === "top" ? middleLine : bottomRim;
+    return {
+      num: point.num,
+      row,
+      column: { x: x0, y: point.y, width: x1 - x0, height: point.height },
+      region: { x: x0, y: rimTop, width: x1 - x0, height: Math.max(0, rimBottom - rimTop) },
+    };
+  });
+
+  // The felt, per half, at each COLUMN's edges on the middle band — 2 px in from
+  // the left edge and 3 px in from the right (the grader's inset convention).
+  // Never the centre: a triangle whose apex sits on the middle line (height
+  // 100%, apex at the middle) paints the centre with its own colour, while its
+  // edges are felt. A half with no points of its own borrows the other's; only
+  // an empty board reads black.
+  const leftSamples: number[][] = [];
+  const rightSamples: number[][] = [];
+  for (const point of points) {
+    const [x0, x1] = columnOf(point);
+    const sample = medianColour(bandRows.flatMap((y) => [at(x0 + 2, y), at(x1 - 3, y)]));
+    (LEFT_HALF.has(point.num) ? leftSamples : rightSamples).push(sample);
+  }
+  let leftFelt = medianColour(leftSamples);
+  let rightFelt = medianColour(rightSamples);
+  if (leftSamples.length === 0) leftFelt = rightFelt;
+  if (rightSamples.length === 0) rightFelt = leftFelt;
+  const feltMedians = [leftFelt, rightFelt];
+  const bandFelt = medianColour(feltMedians);
+
+  return {
+    boardArea,
+    points: drawnPoints,
+    middleLine,
+    middleBand: { x: boardArea.x, y: bandTop, width: boardArea.width, height: Math.max(0, bandBottom - bandTop) },
+    feltMedians,
+    bar: measurePart(input.barTags, bandRows, bandFelt, topRim, bottomRim, middleLine, pitch, boardArea, at, {
+      extendOuter: true,
+    }),
+    tray: measurePart(input.trayTags, bandRows, bandFelt, topRim, bottomRim, middleLine, pitch, boardArea, at, {
+      extendOuter: false,
+    }),
+  };
+}

@@ -11,6 +11,18 @@
 
 import { type Locator, type Page } from "@playwright/test";
 import { BOARD_RESTLESS } from "../lib/harness.ts";
+import { colourDeltaE, STANDS_OUT_FROM, measureDrawnBoard, type DrawnBoard } from "./board-reader.ts";
+
+export { colourDeltaE, STANDS_OUT_FROM, FAINT_FROM, measureDrawnBoard } from "./board-reader.ts";
+export type {
+  BoardReaderInput,
+  DrawnBoard,
+  DrawnPart,
+  DrawnPoint,
+  PartClassification,
+  ReaderPoint,
+  ReaderRect,
+} from "./board-reader.ts";
 
 export interface PointBox {
   num: number;
@@ -1225,34 +1237,6 @@ export async function sampleBoxColours(
  * while the same tray beside the board's rim in round 3 had only its real line and
  * failed (5 of 10 spots under the old both-sides rule).
  */
-/**
- * How far apart two colours look (CIELAB ΔE 1976), read on the node side from
- * colours the page sampled. Below FAINT_FROM two large areas side by side read
- * as one colour; from it up to standsOutFromBoard's 8 they read as faintly
- * different — seen, but not standing out.
- */
-export function colourDeltaE(a: number[], b: number[]): number {
-  const lab = (c: number[]): number[] => {
-    const lin = c.map((v) => {
-      const s = v / 255;
-      return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-    });
-    const xyz = [
-      (0.4124 * lin[0] + 0.3576 * lin[1] + 0.1805 * lin[2]) / 0.95047,
-      0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2],
-      (0.0193 * lin[0] + 0.1192 * lin[1] + 0.9505 * lin[2]) / 1.08883,
-    ].map((t) => (t > 216 / 24389 ? Math.cbrt(t) : ((24389 / 27) * t + 16) / 116));
-    return [116 * xyz[1] - 16, 500 * (xyz[0] - xyz[1]), 200 * (xyz[1] - xyz[2])];
-  };
-  const [la, lb] = [lab(a), lab(b)];
-  return Math.hypot(la[0] - lb[0], la[1] - lb[1], la[2] - lb[2]);
-}
-
-/** ΔE from which a strip the board's colour all but is still reads as apart. */
-export const FAINT_FROM = 3;
-/** ΔE from which a colour stands out from the board (or an RGB distance over 45). */
-export const STANDS_OUT_FROM = 8;
-
 export async function standsOutFromBoard(
   page: Page,
   boxes: ({ x: number; y: number; width: number; height: number } | null)[],
@@ -1332,6 +1316,127 @@ export async function standsOutFromBoard(
       },
       { dataUrl, boxes, board, standsOut: STANDS_OUT_FROM },
     );
+  } finally {
+    await hideStyle.evaluate((el) => (el as HTMLElement).remove()).catch(() => undefined);
+  }
+}
+
+
+/**
+ * The drawn board, read once from the picture. One screenshot, checkers and
+ * hints hidden (as the other picture helpers hide them); every answer below is
+ * measured from that picture, with the tags used only to say WHERE to look.
+ */
+export async function readDrawnBoard(page: Page): Promise<DrawnBoard> {
+  const hideStyle = await page.addStyleTag({
+    content: '[data-testid="checker"], [data-testid="hint"] { visibility: hidden !important; }',
+  });
+  try {
+    const buf = await page.screenshot({ type: "png" });
+    const dataUrl = "data:image/png;base64," + buf.toString("base64");
+    const raw = await page.evaluate(async ({ dataUrl }) => {
+      const img = new Image();
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error("screenshot PNG failed to decode in-browser"));
+        img.src = dataUrl;
+      });
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("canvas 2d context unavailable");
+      ctx.drawImage(img, 0, 0);
+      const dpr = img.naturalWidth / window.innerWidth;
+      const box = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.left, y: r.top, width: r.width, height: r.height };
+      };
+      const boxes = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)].map(box);
+      const points = [...document.querySelectorAll<HTMLElement>('[data-testid="point"]')].map((el) => ({
+        num: Number(el.dataset.point),
+        ...box(el),
+      }));
+      const barTags = boxes('[data-testid="bar"]');
+      const trayTags = boxes('[data-testid="off-tray"]');
+      // The board area to read: the union of board/playfield/bar/tray tag boxes.
+      const rects = [...boxes('[data-testid="board"]'), ...boxes('[data-testid="playfield"]'), ...barTags, ...trayTags].filter(
+        (r) => r.width > 0 && r.height > 0,
+      );
+      if (rects.length === 0) return { ok: false as const };
+      const bx0 = Math.min(...rects.map((r) => r.x));
+      const by0 = Math.min(...rects.map((r) => r.y));
+      const bx1 = Math.max(...rects.map((r) => r.x + r.width));
+      const by1 = Math.max(...rects.map((r) => r.y + r.height));
+      // The RGBA bytes as base64 (built in chunks so the call stack never overflows).
+      const bytes = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      let binary = "";
+      const CHUNK = 0x8000;
+      for (let i = 0; i < bytes.length; i += CHUNK) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+      }
+      return {
+        ok: true as const,
+        width: canvas.width,
+        height: canvas.height,
+        data: btoa(binary),
+        dpr,
+        boardArea: { x: bx0, y: by0, width: bx1 - bx0, height: by1 - by0 },
+        points,
+        barTags,
+        trayTags,
+      };
+    }, { dataUrl });
+
+    if (!raw.ok) {
+      return {
+        boardArea: { x: 0, y: 0, width: 0, height: 0 },
+        points: [],
+        middleLine: 0,
+        middleBand: { x: 0, y: 0, width: 0, height: 0 },
+        feltMedians: [],
+        bar: { present: false, x: 0, width: 0, heightCoverage: 0, middleBandColour: null, hasEdge: false, classification: "undrawn", feltBeside: null, deltaE: null },
+        tray: { present: false, x: 0, width: 0, heightCoverage: 0, middleBandColour: null, hasEdge: false, classification: "undrawn", feltBeside: null, deltaE: null },
+      };
+    }
+
+    const bytes = Buffer.from(raw.data, "base64");
+    const data = new Uint8ClampedArray(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const toDevice = (r: { x: number; y: number; width: number; height: number }) => ({
+      x: r.x * raw.dpr,
+      y: r.y * raw.dpr,
+      width: r.width * raw.dpr,
+      height: r.height * raw.dpr,
+    });
+    const measured = measureDrawnBoard({
+      width: raw.width,
+      height: raw.height,
+      data,
+      boardArea: toDevice(raw.boardArea),
+      points: raw.points.map((p) => ({ num: p.num, ...toDevice(p) })),
+      barTags: raw.barTags.map(toDevice),
+      trayTags: raw.trayTags.map(toDevice),
+    });
+    const toCss = (r: { x: number; y: number; width: number; height: number }) => ({
+      x: r.x / raw.dpr,
+      y: r.y / raw.dpr,
+      width: r.width / raw.dpr,
+      height: r.height / raw.dpr,
+    });
+    return {
+      boardArea: toCss(measured.boardArea),
+      points: measured.points.map((p) => ({
+        num: p.num,
+        row: p.row,
+        column: toCss(p.column),
+        region: toCss(p.region),
+      })),
+      middleLine: measured.middleLine / raw.dpr,
+      middleBand: toCss(measured.middleBand),
+      feltMedians: measured.feltMedians,
+      bar: { ...measured.bar, x: measured.bar.x / raw.dpr, width: measured.bar.width / raw.dpr },
+      tray: { ...measured.tray, x: measured.tray.x / raw.dpr, width: measured.tray.width / raw.dpr },
+    };
   } finally {
     await hideStyle.evaluate((el) => (el as HTMLElement).remove()).catch(() => undefined);
   }
