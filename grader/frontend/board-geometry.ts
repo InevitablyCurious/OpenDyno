@@ -429,11 +429,11 @@ export function pointWidth(points: PointBox[]): number {
  */
 export function emptyStripBesideBarOrTray(
   points: PointBox[],
-  bar: { x: number; width: number } | null,
+  bar: { x: number; width: number; present?: boolean } | null,
   tray: { exists: boolean; x: number } | null,
 ): number {
   let widest = 0;
-  if (bar) {
+  if (bar && bar.present !== false) {
     const mid = bar.x + bar.width / 2;
     const left = points.filter((p) => p.x + p.width / 2 < mid);
     const right = points.filter((p) => p.x + p.width / 2 >= mid);

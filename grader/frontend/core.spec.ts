@@ -1,6 +1,6 @@
 import { type Locator, type Page } from "@playwright/test";
 import { expect, expectPopupShown, hintPositions, pickUpAPiece, pictureChange, playerClick, playerClickUntilShown, playMoveThroughServer, PORT, press, rollAndCheck, seedRolled, settledHintPositions, setupState, test } from "./fixtures.ts";
-import { readColumnBox, readPointBoxes, sampleBoxBrightness, sampleBoxContrast, waitForBoardSettled } from "./board-geometry.ts";
+import { readColumnBox, readDrawnBoard, readPointBoxes, sampleBoxBrightness, sampleBoxContrast, waitForBoardSettled } from "./board-geometry.ts";
 
 type Player = "white" | "black";
 type Difficulty = "easy" | "medium" | "hard";
@@ -2306,21 +2306,26 @@ test("[F95] REQ-BEAROFF — clicking the off tray bears the picked piece off", a
   // it in the tray), as F75 and F10 judge where a move's hint sits. No "off"
   // hint at all is the hint checks' finding, not this one; hints drawn too big or
   // on the wrong points everywhere are F75's (two of three corpus builds it fired on).
-  const offHintOnTray = await page.evaluate(() => {
-    const trays = ['[data-testid="off-tray"]', '[data-testid="off-you"]']
-      .map((sel) => document.querySelector(sel)?.getBoundingClientRect())
-      .filter((r): r is DOMRect => !!r && r.width >= 2 && r.height >= 2);
-    const off = [...document.querySelectorAll<HTMLElement>('[data-testid="hint"]')].filter(
-      (el) => el.checkVisibility() && /\boff\b/i.test(el.innerText),
-    );
-    if (trays.length === 0 || off.length === 0) return null;
-    return off.every((el) => {
-      const r = el.getBoundingClientRect();
-      const x = r.left + r.width / 2;
-      const y = r.top + r.height / 2;
-      return trays.some((t) => x >= t.left - 4 && x <= t.right + 4 && y >= t.top - 4 && y <= t.bottom + 4);
-    });
-  });
+  const drawn = await readDrawnBoard(page);
+  const rows = await readPointBoxes(page);
+  const rowsTop = Math.min(...rows.map((p) => p.y));
+  const rowsBottom = Math.max(...rows.map((p) => p.y + p.height));
+  const trayFrame = { left: drawn.tray.x, right: drawn.tray.x + drawn.tray.width, top: rowsTop, bottom: rowsBottom };
+  const offHintOnTray =
+    drawn.tray.classification === "undrawn"
+      ? null
+      : await page.evaluate((tray) => {
+          const off = [...document.querySelectorAll<HTMLElement>('[data-testid="hint"]')].filter(
+            (el) => el.checkVisibility() && /\boff\b/i.test(el.innerText),
+          );
+          if (off.length === 0) return null;
+          return off.every((el) => {
+            const r = el.getBoundingClientRect();
+            const x = r.left + r.width / 2;
+            const y = r.top + r.height / 2;
+            return x >= tray.left - 4 && x <= tray.right + 4 && y >= tray.top - 4 && y <= tray.bottom + 4;
+          });
+        }, trayFrame);
   if (offHintOnTray !== null) {
     expect(offHintOnTray, "[aspect: offhint] [needs: REQ-HINT/hint F03 F75] the bear-off hint is drawn off the off tray").toBe(true);
   }

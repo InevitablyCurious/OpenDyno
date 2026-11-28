@@ -1,7 +1,7 @@
 import { type Page } from "@playwright/test";
 import { expect, pickUpAPiece, playerClick, playerClickUntilShown, rollAndCheck, settledHintPositions, setupState, test } from "./fixtures.ts";
 import { BASE_URL, SETUP_REFUSED } from "../lib/harness.ts";
-import { isPainted, readPointBoxes } from "./board-geometry.ts";
+import { isPainted, readDrawnBoard, readPointBoxes } from "./board-geometry.ts";
 
 function emptyPts() {
   return new Array(26).fill(0);
@@ -87,7 +87,9 @@ test("[F09] REQ-HIT — hit -> bar visual", async ({ page }) => {
   // 1795098772's page drew its bar as two tagged halves, and a strict
   // one-element check was told "When i hit an opponent piece i don't see it
   // go up onto the bar" about a piece sitting on the bar.
-  await expect(page.locator('[data-testid="bar"]').filter({ visible: true }).first(), "[needs: REQ-RENDER/bar]").toBeVisible();
+  // Read from the drawn picture now: the bar's paint on the felt, not its tag's box.
+  const bar = (await readDrawnBoard(page)).bar;
+  expect(bar.present, "[needs: REQ-RENDER/bar]").toBeTruthy();
   const onBar = page.locator('[data-testid="checker"][data-color="black"][data-loc="bar"]');
   // None drawn is the gate's own line. More than the one on the bar is its own:
   // history build sel-eebccfa9eeea8b2b drew each bar piece once in every tagged
@@ -219,21 +221,17 @@ test("[F11] REQ-BEAROFF — bear-off visual", async ({ page }) => {
   });
 
   await page.reload();
-  // The tray a player looks at: the player's own end of it (off-you) when that
-  // has a size, else the tray it sits in (off-tray). Run 1794863925's off-you
+  // The tray a player looks at: the tray drawn on the board, read from the
+  // picture, framed vertically by the drawn point rows. Run 1794863925's off-you
   // was a 0x0 point in the middle of the tray, and "doesn't show up in the off
   // tray" was told three rounds running while its pieces hung half past the
   // tray's edge over the buttons beside it.
-  const trayBox = () =>
-    page.evaluate(() => {
-      for (const sel of ['[data-testid="off-you"]', '[data-testid="off-tray"]']) {
-        const el = document.querySelector(sel);
-        const r = el?.getBoundingClientRect();
-        if (r && r.width >= 2 && r.height >= 2) return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
-      }
-      return null;
-    });
-  await expect.poll(trayBox, { message: "[needs: REQ-RENDER/off-tray] no off tray drawn", timeout: 5_000 }).not.toBeNull();
+  const drawn = await readDrawnBoard(page);
+  const pointBoxes = await readPointBoxes(page);
+  const rowsTop = Math.min(...pointBoxes.map((p) => p.y));
+  const rowsBottom = Math.max(...pointBoxes.map((p) => p.y + p.height));
+  const trayFrame = { left: drawn.tray.x, right: drawn.tray.x + drawn.tray.width, top: rowsTop, bottom: rowsBottom };
+  expect(drawn.tray.classification !== "undrawn", "[needs: REQ-RENDER/off-tray] no off tray drawn").toBeTruthy();
   // The three pieces already off, as a player sees them: checkers tagged off,
   // or pieces drawn in the player's tray without the tag. Run 1790650821 drew
   // three discs there untagged and was told they "don't show up in the off
@@ -250,16 +248,12 @@ test("[F11] REQ-BEAROFF — bear-off visual", async ({ page }) => {
     // "drawn past the edges of the off tray" (2026-11-27 class matrix trayend; Jerry,
     // playing run 1795660344's final build). The player's end is the half of the tray on
     // the side of their home points (1-6), read from where those are drawn.
-    const tagged = await page.evaluate(() => {
-      const tray = ['[data-testid="off-tray"]', '[data-testid="off-you"]']
-        .map((sel) => document.querySelector(sel)?.getBoundingClientRect())
-        .find((r) => r && r.width >= 2 && r.height >= 2);
+    const tagged = await page.evaluate((tray) => {
       const drawn = [
         ...document.querySelectorAll<HTMLElement>('[data-testid="checker"][data-color="white"][data-loc="off"]'),
       ]
         .map((el) => el.getBoundingClientRect())
         .filter((r) => r.width > 0 && r.height > 0);
-      if (!tray) return { drawn: drawn.length, inside: 0, farEnd: 0, judged: false };
       const inside = drawn.filter((r) => {
         const slack = r.width / 6;
         const y = r.top + r.height / 2;
@@ -274,30 +268,22 @@ test("[F11] REQ-BEAROFF — bear-off visual", async ({ page }) => {
         .map((n) => document.querySelector(`[data-testid="point"][data-point="${n}"]`)?.getBoundingClientRect())
         .filter((r): r is DOMRect => !!r && r.height > 0);
       if (home.length === 0) return { drawn: drawn.length, inside, farEnd: 0, judged: false };
-      const mid = tray.top + tray.height / 2;
+      const mid = tray.top + (tray.bottom - tray.top) / 2;
       const homeLow = home.reduce((sum, r) => sum + r.top + r.height / 2, 0) / home.length > mid;
       const farEnd = drawn.filter((r) => r.top + r.height / 2 > mid !== homeLow).length;
       return { drawn: drawn.length, inside, farEnd, judged: drawn.length > 0 };
-    });
+    }, trayFrame);
     if (tagged.inside >= 3 || tagged.drawn >= 3) return tagged;
-    const untagged = await page.evaluate(() => {
-      const tray = ['[data-testid="off-you"]', '[data-testid="off-tray"]']
-        .map((sel) => document.querySelector(sel))
-        .find((el) => {
-          const r = el?.getBoundingClientRect();
-          return r && r.width >= 2 && r.height >= 2;
-        });
-      if (!tray) return 0;
-      const t = tray.getBoundingClientRect();
+    const untagged = await page.evaluate((tray) => {
       return [...document.querySelectorAll<HTMLElement>("body *")].filter((el) => {
-        if (el === tray || el.contains(tray) || el.children.length > 0) return false;
+        if (el.children.length > 0) return false;
         const r = el.getBoundingClientRect();
         if (r.width < 6 || r.height < 3 || !el.checkVisibility()) return false;
         const x = r.left + r.width / 2;
         const y = r.top + r.height / 2;
-        return x >= t.left && x <= t.right && y >= t.top && y <= t.bottom;
+        return x >= tray.left && x <= tray.right && y >= tray.top && y <= tray.bottom;
       }).length;
-    });
+    }, trayFrame);
     return { drawn: Math.max(tagged.drawn, untagged), inside: untagged, farEnd: 0, judged: false };
   };
   await expect.poll(async () => (await offPieces()).drawn, { timeout: 5_000 }).toBeGreaterThanOrEqual(3);

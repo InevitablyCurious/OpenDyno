@@ -1,6 +1,6 @@
 import { type Page } from "@playwright/test";
 import { expect, pictureChange, test } from "./fixtures.ts";
-import { drawnBoardBox, readBoardParts } from "./board-geometry.ts";
+import { drawnBoardBox, readBoardParts, readDrawnBoard } from "./board-geometry.ts";
 
 // [F35]–[F38] REQ-LAYOUT — the page the build prompt asks for (chunk-04,
 // The operator 2026-09-25): "The board should be on the left and fill the screen,
@@ -152,7 +152,6 @@ async function openAt(page: Page, size: { width: number; height: number }): Prom
       }
       probe.remove();
       const board = document.querySelector<HTMLElement>('[data-testid="board"]');
-      const tray = document.querySelector<HTMLElement>('[data-testid="off-tray"]')?.getBoundingClientRect();
       const pieceEls = [...document.querySelectorAll<HTMLElement>('[data-testid="checker"]')]
         .map((el) => el.getBoundingClientRect())
         .filter((r) => r.width > 0 && r.height > 0);
@@ -192,25 +191,31 @@ async function openAt(page: Page, size: { width: number; height: number }): Prom
           ? ["auto", "scroll"].includes(getComputedStyle(board).overflowX) &&
             board.scrollWidth > board.clientWidth + 1
           : false,
-        trayDrawn: !!tray && tray.width > 0 && tray.height > 0,
-        trayClearOfPoints:
-          !!tray &&
-          ![...document.querySelectorAll<HTMLElement>('[data-testid="point"]')].some((el) => {
-            const p = el.getBoundingClientRect();
-            // The same sliver rule as board-geometry.ts overlaps(): 4 px each way.
-            return (
-              Math.min(tray.right, p.right) - Math.max(tray.left, p.left) > 3 &&
-              Math.min(tray.bottom, p.bottom) - Math.max(tray.top, p.top) > 3
-            );
-          }),
         controls,
       };
     },
     { ids: RIGHT_SIDE, buttons: BUTTONS },
-  )) as Omit<Layout, "drawn">;
+  )) as Omit<Layout, "drawn" | "trayDrawn" | "trayClearOfPoints">;
+  // The drawn tray — the strip the player sees at the far right — not the tag
+  // box: a see-through zone tagged "off-tray" is not the tray.
+  const drawnBoard = await readDrawnBoard(page);
+  const tray = drawnBoard.tray;
+  // A see-through zone tagged "off-tray" is not the tray a player sees: read the
+  // DRAWN tray's x-range (the reader's, from the picture), never the tag box.
+  const trayClearOfPoints = !drawnBoard.points.some(
+    (point) =>
+      Math.min(tray.x + tray.width, point.column.x + point.column.width) -
+        Math.max(tray.x, point.column.x) >
+      3,
+  );
   // The drawn board — points, bar, and the off tray when it is on the board — by the one rule every
   // check shares (board-geometry.ts trayOnBoard), never a rule of this reader's own.
-  return { ...layout, drawn: drawnBoardBox(await readBoardParts(page)) };
+  return {
+    ...layout,
+    trayDrawn: tray.classification !== "undrawn",
+    trayClearOfPoints,
+    drawn: drawnBoardBox(await readBoardParts(page)),
+  };
 }
 
 function drawnBoard(layout: Layout): Box {

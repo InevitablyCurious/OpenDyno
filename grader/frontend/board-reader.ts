@@ -71,14 +71,17 @@ export interface ReaderPoint {
  */
 export type PartClassification = "drawn" | "faint" | "undrawn";
 
-/** A bar or off tray read from the picture. */
+/** A bar or off tray read from the picture. An undrawn part is still a truthy
+ *  object (present:false, x:0, width:0) — gate on `present`, never on truthiness. */
 export interface DrawnPart {
   present: boolean;
   /** Left edge of the painted run, buffer px. */
   x: number;
   /** Width of the run, in pixels (inclusive of both ends). */
   width: number;
-  /** Share of the row-to-middle depth the part covers, 0..1. */
+  /** Share of the board's full height the part covers, top rim to bottom rim, 0..1:
+   *  a part spanning both rows reads ≈ 1.0, a half-height one ≈ 0.5. Measured on the
+   *  column through the middle line. */
   heightCoverage: number;
   /** The part's own colour on the middle band, or null when undrawn. */
   middleBandColour: number[] | null;

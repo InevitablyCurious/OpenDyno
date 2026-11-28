@@ -20,7 +20,6 @@ import {
   readCheckerVisibility,
   typicalWidth,
   overlaps,
-  readOffTray,
   readPointBoxes,
   sampleTriangleOrientation,
   splitRows,
@@ -180,8 +179,10 @@ test("[F29] REQ-GEOMETRY — bar between the halves", async ({ page }) => {
   // Judged only once the points fill their halves: beside squeezed points "a
   // piece" is the squeeze's, and the line would send the model to shrink a bar
   // that is right (run 1794311852). The strip is F80's and F81's to tell.
+  // The tray a player sees is DRAWN, read from the picture — not the tag's box.
   const squeezed =
-    emptyStripBesideBarOrTray(points, bar, await readOffTray(page)) > 0.25 * pointWidth(points);
+    emptyStripBesideBarOrTray(points, bar.present ? bar : null, { exists: board.tray.present, x: board.tray.x }) >
+    0.25 * pointWidth(points);
   expect(
     squeezed || bar.width <= 1.75 * pieceForBar + 2,
     `[aspect: wide] [needs: F30] the bar is ${bar.width.toFixed(0)} px wide; a piece is ${pieceForBar.toFixed(0)} px`,
@@ -454,8 +455,13 @@ test("[F32] REQ-GEOMETRY — off tray is visible", async ({ page }) => {
   // a pixel over 1.5, and was told "far too wide".
   // Not while the points leave a strip of empty board by the bar or the tray:
   // "a point" is then the squeeze's (F29's wide, run 1794311852).
+  // The bar a player sees is DRAWN, read from the picture — not the tag's box.
   const traySqueezed =
-    emptyStripBesideBarOrTray(points, await readBarBox(page), { exists: tray.present, x: tray.x }) > 0.25 * pointWidth(points);
+    emptyStripBesideBarOrTray(
+      points,
+      drawn.bar.present ? { x: drawn.bar.x, width: drawn.bar.width } : null,
+      { exists: tray.present, x: tray.x },
+    ) > 0.25 * pointWidth(points);
   expect(
     traySqueezed || tray.width <= 1.5 * pointWidth(points) + 2,
     `[aspect: wide] [needs: F30] the off tray is ${tray.width.toFixed(0)} px wide; a point is ${pointWidth(points).toFixed(0)} px`,
@@ -950,8 +956,9 @@ test("[F80] REQ-GEOMETRY — the bar is in the middle", async ({ page }) => {
 
 test("[F81] REQ-GEOMETRY — the off tray sits right beside points 1 and 24", async ({ page }) => {
   await openFreshBoard(page);
-  const tray = await readOffTray(page);
-  expect(tray.exists && tray.visible, "[needs: F32]").toBeTruthy();
+  // The tray a player sees is DRAWN, read from the picture — not the tag's box.
+  const tray = (await readDrawnBoard(page)).tray;
+  expect(tray.present, "[needs: F32]").toBeTruthy();
   const points = await readPointBoxes(page);
   expect(points.length, "[needs: REQ-RENDER/point]").toBe(24);
   // The build prompt puts the tray at the right-hand end, beside points 1 and
