@@ -185,25 +185,72 @@ function isStep(x: number, dir: 1 | -1, detectRows: number[], at: AtFn): boolean
 }
 
 /**
+ * Whether column `x` is a TRIANGLE TIP: the 1-px anti-aliased apex of a point's
+ * triangle where the triangle reaches the middle band (a board whose triangles
+ * run all the way to the middle line). It reads as a sharp step, but it is a
+ * SPIKE — on a detection row its colour differs from BOTH neighbours while the
+ * neighbours themselves agree (the felt around it) — and it sits DEEP INSIDE a
+ * point's column, not at a part's boundary. A part's own edge is a solid
+ * boundary: the colour does not change back one column later, so the neighbours
+ * across it differ and it never matches this.
+ */
+function isTriangleTip(x: number, detectRows: number[], columnRanges: [number, number][], at: AtFn): boolean {
+  const deepInside = columnRanges.some(([c0, c1]) => x > c0 + 3 && x < c1 - 3);
+  if (!deepInside) return false;
+  return detectRows.some(
+    (y) =>
+      colourDeltaE(at(x, y), at(x - 1, y)) >= FAINT_FROM &&
+      colourDeltaE(at(x, y), at(x + 1, y)) >= FAINT_FROM &&
+      colourDeltaE(at(x - 1, y), at(x + 1, y)) < FAINT_FROM,
+  );
+}
+
+/**
+ * Whether the sharp step at `x` in direction `dir` belongs to a triangle tip
+ * rather than to a part's boundary. `isStep` samples 1 to 3 columns BACK along
+ * the walk, so a 1-px apex (see `isTriangleTip`) casts a step not only at its own
+ * column but also on the up-to-three columns AFTER it, where the sample that
+ * differs is the apex. The step is the tip's when `x` IS the apex, or when EVERY
+ * look-back column that differs from `x` is an apex. A part's own boundary
+ * differs from the felt immediately before it — which is never an apex — so a
+ * solid edge is always kept.
+ */
+function isTipStep(
+  x: number,
+  dir: 1 | -1,
+  detectRows: number[],
+  columnRanges: [number, number][],
+  at: AtFn,
+): boolean {
+  if (isTriangleTip(x, detectRows, columnRanges, at)) return true;
+  const differing = [1, 2, 3].filter((k) =>
+    detectRows.some((y) => colourDeltaE(at(x, y), at(x - dir * k, y)) >= FAINT_FROM),
+  );
+  return differing.length > 0 && differing.every((k) => isTriangleTip(x - dir * k, detectRows, columnRanges, at));
+}
+
+/**
  * Walk integer columns from just inside `from` toward `to`, in direction `dir`,
- * and return the first column carrying a sharp step (see `isStep`), or null when
- * the whole walk is smooth. Columns short of `minStep` in the walk direction are
- * skipped: they are still inside the point column, where a step is the column's
- * own triangle tip rather than the part's edge.
+ * and return the first column carrying a sharp step (see `isStep`) that is not a
+ * triangle's anti-aliased tip (see `isTipStep`), or null when the whole walk is
+ * smooth or every step it meets is such a tip. The tip skip is what lets a walk
+ * cross a point column without mistaking the triangle's apex for a part's edge,
+ * while still finding a part painted over that column.
  */
 function walkToStep(
   from: number,
   to: number,
   dir: 1 | -1,
-  minStep: number,
   detectRows: number[],
+  columnRanges: [number, number][],
   at: AtFn,
 ): number | null {
   const start = dir > 0 ? Math.floor(from) + 1 : Math.ceil(from) - 1;
   const stop = dir > 0 ? Math.floor(to) : Math.ceil(to);
   for (let x = start; dir > 0 ? x <= stop : x >= stop; x += dir) {
-    if (dir > 0 ? x < minStep : x > minStep) continue;
-    if (isStep(x, dir, detectRows, at)) return x;
+    if (!isStep(x, dir, detectRows, at)) continue;
+    if (isTipStep(x, dir, detectRows, columnRanges, at)) continue;
+    return x;
   }
   return null;
 }
@@ -312,12 +359,14 @@ function heightCoverage(
 }
 
 /**
- * Read one bar or tray from the picture. The tags say where to look and which
- * painted run in the window is the part; the run's colour on the middle band is
- * compared with the felt beside it, and its own edge is checked. A bar may widen
- * the scan outward (a bar is the board's own structure, so paint just past its
- * tag belongs to it); a tray may not (paint past a tray's tag is something
- * else).
+ * Read one bar or tray from the picture. The tags say where to look; the part
+ * is whatever painted stretch lies in the window the tag marks. The run's colour
+ * on the middle band is compared with the felt beside it, and its own edge is
+ * checked.
+ *
+ * The part is found WHEREVER ITS TAG POINTS, never walked to from an expected
+ * position: a build may paint the bar at the board's edge or the tray over a
+ * point column, and an anchored walk would then report it undrawn.
  */
 function measurePart(
   tags: ReaderRect[],
@@ -330,14 +379,20 @@ function measurePart(
   boardArea: ReaderRect,
   columnRanges: [number, number][],
   at: AtFn,
-  opts: { extendOuter: boolean },
 ): DrawnPart {
   if (tags.length === 0) return undrawnPart();
   const tagFrom = Math.min(...tags.map((tag) => tag.x));
   const tagTo = Math.max(...tags.map((tag) => tag.x + tag.width));
-  const scanFrom = Math.max(boardArea.x, tagFrom - pitch);
-  const scanTo = Math.min(boardArea.x + boardArea.width, tagTo + (opts.extendOuter ? pitch : 0));
-  if (scanTo <= scanFrom) return undrawnPart();
+
+  // The scan window is the tag range widened by ONE column pitch on each side —
+  // a tag can sit on the part's seam or on a narrow label, so its painted edges
+  // lie up to a column away — clamped to the board's columns, which run
+  // [x, x + width - 1] inclusive.
+  const boardFirst = Math.round(boardArea.x);
+  const boardLast = Math.round(boardArea.x + boardArea.width - 1);
+  const scanFrom = Math.max(boardFirst, Math.round(tagFrom - pitch));
+  const scanTo = Math.min(boardLast, Math.round(tagTo + pitch));
+  if (scanTo < scanFrom) return undrawnPart();
 
   // Detection looks at a NARROW band around the middle line, not the full felt
   // band. At the band's outer rows a triangle tip that reaches the middle (F70's
@@ -348,56 +403,27 @@ function measurePart(
   // pixels and only felt-like columns respectively.
   const middleRow = Math.round(middleLine);
   const detectRows = [middleRow - 1, middleRow, middleRow + 1];
-  if (columnRanges.length === 0) return undrawnPart();
 
   // The part is found by its EDGE, not by distance from one global felt colour:
   // the felt shades top to bottom and darkens toward the board's edges (an inset
   // shadow), so an undrawn area near an edge can sit FAINT_FROM or more from the
   // band's felt and would read as paint. A painted part has a sharp step at its
   // boundary (a colour change of FAINT_FROM or more within 3 px); a gradient does
-  // not. Point columns are felt on the middle band, so they anchor the walk.
+  // not.
   //
-  // The step must be at a point column's OUTER edge — the side facing the part —
-  // never deeper inside it: the felt median is sampled 3 px in from that edge
-  // (x0 + 2 / x1 - 3 in measureDrawnBoard), so a step more than 3 px inside the
-  // column is the column's own triangle tip on the middle band (a board whose
-  // triangles reach the middle line), not the part. Hence `outer ± 3` as the
-  // walk's minStep.
-  const tagCentre = (tagFrom + tagTo) / 2;
-  let run: [number, number];
-  if (opts.extendOuter) {
-    // BAR: sits between the two point halves. Walk outward from each half's
-    // innermost column to the near edge of the part.
-    const leftCols = columnRanges.filter((c) => (c[0] + c[1]) / 2 < tagCentre);
-    const rightCols = columnRanges.filter((c) => (c[0] + c[1]) / 2 > tagCentre);
-    if (leftCols.length === 0 || rightCols.length === 0) return undrawnPart();
-    const leftAnchor = Math.max(...leftCols.map((c) => c[0]));
-    const rightAnchor = Math.min(...rightCols.map((c) => c[1]));
-    const leftOuter = Math.max(...leftCols.map((c) => c[1]));
-    const rightOuter = Math.min(...rightCols.map((c) => c[0]));
-    const leftStep = walkToStep(leftAnchor, scanTo, 1, leftOuter - 3, detectRows, at);
-    const rightStep = walkToStep(rightAnchor, scanFrom, -1, rightOuter + 3, detectRows, at);
-    if (leftStep === null || rightStep === null || leftStep > rightStep) return undrawnPart();
-    run = [leftStep, rightStep];
-  } else {
-    // TRAY: sits at one board end. Walk outward from the outermost point column
-    // to the near edge of the tray.
-    const boardCentre = boardArea.x + boardArea.width / 2;
-    const trayOnRight = tagCentre >= boardCentre;
-    if (trayOnRight) {
-      const anchor = Math.max(...columnRanges.map((c) => c[0]));
-      const outer = Math.max(...columnRanges.map((c) => c[1]));
-      const step = walkToStep(anchor, Math.ceil(tagTo), 1, outer - 3, detectRows, at);
-      if (step === null || step >= Math.ceil(tagTo)) return undrawnPart();
-      run = [step, Math.ceil(tagTo) - 1];
-    } else {
-      const anchor = Math.min(...columnRanges.map((c) => c[1]));
-      const outer = Math.min(...columnRanges.map((c) => c[0]));
-      const step = walkToStep(anchor, Math.floor(tagFrom), -1, outer + 3, detectRows, at);
-      if (step === null || step <= Math.floor(tagFrom)) return undrawnPart();
-      run = [Math.floor(tagFrom) + 1, step];
-    }
-  }
+  // So the part is the painted stretch bounded by a sharp step on BOTH sides, or
+  // by a step on one side and the board's edge on the other: take the leftmost
+  // step walking right across the window and the rightmost step walking left.
+  // No step anywhere (empty felt, or a shadow/vignette gradient) is nothing
+  // painted. A triangle's 1-px apex on the middle band reads as a step too, so
+  // the walk skips those tips (see `isTipStep`) rather than stopping at one.
+  const leftStep = walkToStep(scanFrom - 1, scanTo, 1, detectRows, columnRanges, at);
+  const rightStep = walkToStep(scanTo + 1, scanFrom, -1, detectRows, columnRanges, at);
+  if (leftStep === null && rightStep === null) return undrawnPart();
+  const left = leftStep ?? boardFirst;
+  const right = rightStep ?? boardLast;
+  if (right < left) return undrawnPart();
+  const run: [number, number] = [left, right];
   if (!overlapsHalf(run, tagFrom, tagTo)) return undrawnPart();
 
   // The part's colour comes from the run's INTERIOR, at 25%, 50% and 75% of its
@@ -508,6 +534,7 @@ export function measureDrawnBoard(input: BoardReaderInput): DrawnBoard {
     if (pitch > 0 && point.width < pitch / 2) return [centreX - pitch / 2, centreX + pitch / 2];
     return [point.x, point.x + point.width];
   };
+  // Every point's column x-range, shared by the region, felt read and tip check.
   const columnRanges: [number, number][] = points.map((point) => columnOf(point));
 
   // Each point's column and measurement region. The region is the column's
@@ -551,11 +578,7 @@ export function measureDrawnBoard(input: BoardReaderInput): DrawnBoard {
     middleLine,
     middleBand: { x: boardArea.x, y: bandTop, width: boardArea.width, height: Math.max(0, bandBottom - bandTop) },
     feltMedians,
-    bar: measurePart(input.barTags, bandRows, bandFelt, topRim, bottomRim, middleLine, pitch, boardArea, columnRanges, at, {
-      extendOuter: true,
-    }),
-    tray: measurePart(input.trayTags, bandRows, bandFelt, topRim, bottomRim, middleLine, pitch, boardArea, columnRanges, at, {
-      extendOuter: false,
-    }),
+    bar: measurePart(input.barTags, bandRows, bandFelt, topRim, bottomRim, middleLine, pitch, boardArea, columnRanges, at),
+    tray: measurePart(input.trayTags, bandRows, bandFelt, topRim, bottomRim, middleLine, pitch, boardArea, columnRanges, at),
   };
 }

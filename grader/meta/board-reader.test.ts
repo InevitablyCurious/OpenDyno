@@ -65,6 +65,9 @@ const TRAY_COLOUR = [200, 170, 90];
 const LABEL_COLOUR = [30, 60, 40];
 const FRAME_COLOUR = [107, 68, 35];
 const PAGE_COLOUR = [15, 23, 32];
+/** A triangle's anti-aliased apex: ΔE ≈ 3.2–3.6 from the felt at the middle line —
+ *  above FAINT_FROM (3), below STANDS_OUT_FROM (8), so it reads as a step. */
+const TIP_COLOUR = [28, 94, 52];
 
 interface SyntheticBoard {
   width: number;
@@ -240,6 +243,26 @@ describe("measureDrawnBoard — bar", () => {
     expect(drawn.bar.heightCoverage).toBeGreaterThan(0.4);
     expect(drawn.bar.heightCoverage).toBeLessThan(0.6);
   });
+
+  it("reads a bar drawn away from the middle as drawn", () => {
+    const board = makeBoard();
+    fillRect(board, 4, TOP_RIM, BAR_WIDTH, BOTTOM_RIM - TOP_RIM + 1, BAR_COLOUR);
+    const drawn = read(board, { barTags: [rimToRimBox(4, BAR_WIDTH)] });
+    expect(drawn.bar.present).toBe(true);
+    expect(Math.abs(drawn.bar.x - 4)).toBeLessThanOrEqual(2);
+    expect(Math.abs(drawn.bar.width - BAR_WIDTH)).toBeLessThanOrEqual(2);
+  });
+
+  it("reads a bar beside a triangle tip reaching the middle as drawn", () => {
+    const board = makeBoard();
+    // Column 18's box is x=125..135 (centre 130): a 1-px apex reaches the middle.
+    fillRect(board, 130, TOP_RIM, 1, BOTTOM_RIM - TOP_RIM + 1, TIP_COLOUR);
+    fillRect(board, BAR_X, TOP_RIM, BAR_WIDTH, BOTTOM_RIM - TOP_RIM + 1, BAR_COLOUR);
+    const drawn = read(board, { barTags: [rimToRimBox(BAR_X, BAR_WIDTH)] });
+    expect(drawn.bar.present).toBe(true);
+    expect(Math.abs(drawn.bar.x - BAR_X)).toBeLessThanOrEqual(2);
+    expect(Math.abs(drawn.bar.width - BAR_WIDTH)).toBeLessThanOrEqual(2);
+  });
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -274,6 +297,15 @@ describe("measureDrawnBoard — tray", () => {
     // The tray's own width, not the tray + frame/page run.
     expect(drawn.tray.width).toBeGreaterThanOrEqual(TRAY_WIDTH - 1);
     expect(drawn.tray.width).toBeLessThanOrEqual(TRAY_WIDTH + 1);
+  });
+
+  it("reads a tray drawn over a point column as drawn", () => {
+    const board = makeBoard();
+    fillRect(board, TRAY_X - 7, TOP_RIM, TRAY_WIDTH, BOTTOM_RIM - TOP_RIM + 1, TRAY_COLOUR);
+    const drawn = read(board, { trayTags: [rimToRimBox(TRAY_X - 7, TRAY_WIDTH)] });
+    expect(drawn.tray.present).toBe(true);
+    expect(Math.abs(drawn.tray.x - (TRAY_X - 7))).toBeLessThanOrEqual(2);
+    expect(Math.abs(drawn.tray.width - TRAY_WIDTH)).toBeLessThanOrEqual(2);
   });
 });
 
