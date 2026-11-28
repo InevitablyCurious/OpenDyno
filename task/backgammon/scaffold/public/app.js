@@ -7,6 +7,4 @@ Dynamic data-testid requirements:
 - die
 - bar
 - off-tray
-- off-ai
-- off-you
 */

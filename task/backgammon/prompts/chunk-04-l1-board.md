@@ -25,6 +25,6 @@ Required `data-testid` hooks (EXACT — the UI automation selects on these; stat
 
 - Each board point: `data-testid="point"` and `data-point="<1..24>"` on the element that is the point's column — exactly 24 points, no two overlapping.
 - The bar: `data-testid="bar"`.
-- The off tray: `data-testid="off-tray"`, containing `data-testid="off-you"`, where your borne-off checkers go.
+- The off tray: `data-testid="off-tray"`, where borne-off checkers go.
 
 **Before you hand it over, look at it.** Load the page in a browser and look at the board you built — the points, the bar, the off tray, the buttons and the game-info panels, sized to the window. The notes in this folder show how to open the page in a browser.

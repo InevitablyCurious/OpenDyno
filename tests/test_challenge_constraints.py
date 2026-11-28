@@ -185,7 +185,6 @@ DYNAMIC_TESTIDS = (
     "die",
     "bar",
     "off-tray",
-    "off-you",
     "checkerCount",
     "fastForwardBtn",
 )

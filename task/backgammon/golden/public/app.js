@@ -69,8 +69,8 @@ function buildBoard() {
   trayDiv.className = "offtray";
   trayDiv.dataset.testid = "off-tray";
   trayDiv.innerHTML =
-    '<div class="offhalf top" data-testid="off-ai"><div class="offlabel">AI off</div></div>' +
-    '<div class="offhalf bottom" data-testid="off-you"><div class="offlabel">Your off</div></div>';
+    '<div class="offhalf top"><div class="offlabel">AI off</div></div>' +
+    '<div class="offhalf bottom"><div class="offlabel">Your off</div></div>';
   pf.appendChild(trayDiv);
 
   // pre-create 15 checker elements per color

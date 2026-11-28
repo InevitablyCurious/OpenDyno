@@ -21,14 +21,15 @@ import { BENCH, FIXTURE_FP, setFixtureCode } from "./_shared.mjs";
 const FROZEN_SCAFFOLD_HASH = JSON.parse(
   await fs.readFile(path.join(BENCH, "task", "backgammon", "challenge.json"), "utf8"),
 ).scaffold_hash;
-// Re-pinned 2026-11-25 for publish hygiene: the golden's comments no longer
+// Re-pinned 2026-11-28: the golden's tray halves no longer carry the off-ai / off-you tags (no check reads
+// them; the build steps no longer ask for them). Prior 9fea0212… (2026-11-25, publish hygiene: the golden's comments no longer
 // carry a personal name (they say "the operator"), so no executable byte
-// moved; Python's harness/fingerprint.py dir_hash gives the same value. Prior
+// moved; Python's harness/fingerprint.py dir_hash gives the same value), before that
 // 7e1b62e7… (a0a85fe, 2026-11-16: the off tray bears a piece off when clicked;
 // the Fast Forward button sized like the rest), before that b089311f…
 // (2026-11-04), 7508909b… (ca84fef, 2026-10-18), 942369b1…, 312720b5….
 const FROZEN_GOLDEN_HASH =
-  "9fea02120ae139eb9c3fff67cce057b3941313be8cbe90aab0e7c3f23b880296";
+  "f1563171587d61aa0f5952752219deedaa07dbad833889cfc998911e6e2d49a9";
 
 const INPUT_NAMES = FINGERPRINT_INPUTS.map((i) => i.name);
 

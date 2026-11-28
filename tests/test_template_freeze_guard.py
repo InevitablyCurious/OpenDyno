@@ -62,7 +62,11 @@ MODULE = run_cumulative
 # Re-frozen 2026-09-29 (WO-GOLDEN-V2-B3): the opening-roll chunk —
 # scaffold/src/game.ts gained "openingRoll" in the phase union and the createGame
 # docstring now says the new game starts in phase "openingRoll" (white to move).
-FROZEN = "55743d5e9e0826b2ead2d92e291c6ddb33117dfd15fa36a7d97e0e654f767a34"
+# Re-frozen 2026-11-28: the scaffold's frontend comment no longer lists the off-ai / off-you tags — no check
+# reads them and the build steps no longer ask for them (Jerry: nothing is asked of the model that no check
+# reads). Prior: 55743d5e9e0826b2ead2d92e291c6ddb33117dfd15fa36a7d97e0e654f767a34
+#        (2026-09-29, WO-GOLDEN-V2-B3)
+FROZEN = "fdd842b3ebb73d9b9f83b937a299fcd7bfa7ddefe780f3da4d7d64306ca67d32"
 REPO_ROOT = Path(__file__).resolve().parents[1]
 LIVE_SCAFFOLD = REPO_ROOT / "task" / "backgammon" / "scaffold"
 
