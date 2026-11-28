@@ -542,7 +542,35 @@ test("[F43] REQ-GEOMETRY — every piece shows", async ({ page }) => {
 test("[F30] REQ-GEOMETRY — triangles point inward", async ({ page }) => {
   await openFreshBoard(page);
 
-  const points = await readPointBoxes(page);
+  const board = await readDrawnBoard(page);
+  // A point is judged on its region — its column from its row's rim to the
+  // middle line, exactly as the reader returns it — not its tag's box, so a tag
+  // sitting on the number label, a column or a triangle all read the same drawn
+  // triangle.
+  const points: PointBox[] = board.points.map((p) => ({
+    num: p.num,
+    x: p.region.x,
+    y: p.region.y,
+    width: p.region.width,
+    height: p.region.height,
+    centerX: p.region.x + p.region.width / 2,
+    centerY: p.region.y + p.region.height / 2,
+  }));
+  // The two rows, read as the reader split them (each tag's centre against the
+  // middle line): the region carries the drawn column, the column's y and height
+  // are the tag's own, so the row split and the separation gap read the same
+  // tags as before.
+  const rows = splitRows(
+    board.points.map((p) => ({
+      num: p.num,
+      x: p.column.x,
+      y: p.column.y,
+      width: p.column.width,
+      height: p.column.height,
+      centerX: p.column.x + p.column.width / 2,
+      centerY: p.column.y + p.column.height / 2,
+    })),
+  );
   expect(points.length, "[needs: REQ-RENDER/point] expected 24 points to read").toBe(24);
   // The triangles are read from a screenshot of the window, so a board that
   // runs past it cannot be read: a page that scrolls is the fit check's
@@ -560,17 +588,17 @@ test("[F30] REQ-GEOMETRY — triangles point inward", async ({ page }) => {
   // A point the bar is drawn over shows the bar, not its triangle, so it is
   // not read here — the bar check tells that (FIX-3 M46: a bar over points 16
   // and 9 read as two "outward" triangles). Every other point is judged.
-  const bar = await readBarBox(page);
-  const covers = (box: { x: number; y: number; width: number; height: number } | null, p: PointBox) =>
-    box !== null && overlaps(box, p);
-  const underBar = await coveredPoints(page, points);
+  const bar = board.bar;
+  const covers = (box: { x: number; width: number; present: boolean } | null, p: PointBox) =>
+    box !== null && box.present && Math.min(box.x + box.width, p.x + p.width) - Math.max(box.x, p.x) > 3;
+  const underBar = new Set(points.filter((p) => covers(bar, p) || covers(board.tray, p)).map((p) => p.num));
   const samples = await sampleTriangleOrientation(page, points);
 
   expect(samples.length, `[needs: REQ-TESTID/point-column F28] expected 24 triangle samples, found ${samples.length}`).toBe(24);
   // Which edge is a point's rim depends on its row: with no two rows there is
   // no rim to read from, and the order check tells that (FIX-24: a top row
   // drawn beside the bottom one was told "The triangles point outward").
-  const needsRows = splitRows(points).separated ? "" : "[needs: F28] ";
+  const needsRows = rows.separated ? "" : "[needs: F28] ";
 
   // A point with no triangle: nothing painted at its rim or its inner end (run
   // 1790381377: every point a transparent box, told "The triangles point
@@ -587,7 +615,7 @@ test("[F30] REQ-GEOMETRY — triangles point inward", async ({ page }) => {
   // left of it) shows no triangle. A half of dark triangles on a dark board is a
   // place a player can point at; run 1791314511's model was told "some of the
   // points" three runs in a row and never found which.
-  const middle = bar ? bar.x + bar.width / 2 : (Math.min(...points.map((p) => p.x)) + Math.max(...points.map((p) => p.x + p.width))) / 2;
+  const middle = bar.present ? bar.x + bar.width / 2 : (Math.min(...points.map((p) => p.x)) + Math.max(...points.map((p) => p.x + p.width))) / 2;
   const half = (side: "left" | "right") =>
     judged.filter((s) => (points.find((p) => p.num === s.num)?.centerX ?? 0) > middle === (side === "right"));
   const wholeHalf = (side: "left" | "right") => {
@@ -698,10 +726,10 @@ test("[F30] REQ-GEOMETRY — triangles point inward", async ({ page }) => {
   // the bar's extent is floating off the edge. A bar shorter than the rows says
   // nothing here, so only the inside direction counts.
   const floatingBase: number[] = [];
-  const rows = splitRows(points);
-  if (bar && rows.separated) {
-    for (const p of rows.top) if (p.y - bar.y > 0.10 * p.height) floatingBase.push(p.num);
-    for (const p of rows.bottom) if (bar.y + bar.height - (p.y + p.height) > 0.10 * p.height) floatingBase.push(p.num);
+  const barBox = await readBarBox(page);
+  if (barBox && rows.separated) {
+    for (const p of rows.top) if (p.y - barBox.y > 0.10 * p.height) floatingBase.push(p.num);
+    for (const p of rows.bottom) if (barBox.y + barBox.height - (p.y + p.height) > 0.10 * p.height) floatingBase.push(p.num);
   }
   const floating = [...new Set([...floatingPaint, ...floatingBase])].sort((a, b) => a - b);
   expect(
