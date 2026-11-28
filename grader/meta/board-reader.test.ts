@@ -126,8 +126,13 @@ function applyEdgeShadow(board: SyntheticBoard, fromX: number, toX: number, minF
  * A felt-filled board with the 24 point tags laid out in two rows. The boxes
  * are geometry only: nothing is painted at them unless a case asks for it.
  */
-function makeBoard(opts: { tagWidth?: number; boardWidth?: number } = {}): SyntheticBoard {
+function makeBoard(opts: {
+  tagWidth?: number;
+  boardWidth?: number;
+  felt?: (y: number) => number[];
+} = {}): SyntheticBoard {
   const tagWidth = opts.tagWidth ?? TAG_WIDTH;
+  const felt = opts.felt ?? feltAt;
   const data = new Uint8ClampedArray(WIDTH * HEIGHT * 4);
   const board: SyntheticBoard = {
     width: WIDTH,
@@ -138,7 +143,7 @@ function makeBoard(opts: { tagWidth?: number; boardWidth?: number } = {}): Synth
   };
 
   for (let y = 0; y < HEIGHT; y++) {
-    fillRect(board, 0, y, WIDTH, 1, feltAt(y));
+    fillRect(board, 0, y, WIDTH, 1, felt(y));
   }
 
   const addRow = (nums: number[], centres: number[], y: number): void => {
@@ -306,6 +311,48 @@ describe("measureDrawnBoard — tray", () => {
     expect(drawn.tray.present).toBe(true);
     expect(Math.abs(drawn.tray.x - (TRAY_X - 7))).toBeLessThanOrEqual(2);
     expect(Math.abs(drawn.tray.width - TRAY_WIDTH)).toBeLessThanOrEqual(2);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 3b. A NARROW INNER BORDER IS PART OF THE TRAY, NOT THE TRAY ITSELF
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe("measureDrawnBoard — narrow inner border", () => {
+  it("merges a 2 px bright inner line into the whole faint tray at the board's edge", () => {
+    // The operator's misread: the tray's fill is only faintly apart from the felt
+    // (ΔE ≈ 6.9) and its LEFT (inner) edge carries a 2 px bright line (ΔE ≈ 11.9).
+    // Walking left from the board's edge stops on the fill→line step, so without
+    // the narrow-strip merge the tray reads as that 2 px line.
+    const board = makeBoard({ boardWidth: TRAY_X + TRAY_WIDTH });
+    const height = BOTTOM_RIM - TOP_RIM + 1;
+    fillRect(board, TRAY_X, TOP_RIM, TRAY_WIDTH, height, [28, 88, 50]);
+    fillRect(board, TRAY_X, TOP_RIM, 2, height, [50, 130, 80]);
+    fillRect(board, TRAY_X + TRAY_WIDTH, 0, WIDTH - (TRAY_X + TRAY_WIDTH), HEIGHT, [28, 88, 50]);
+
+    const drawn = read(board, { trayTags: [rimToRimBox(TRAY_X, TRAY_WIDTH)] });
+
+    expect(drawn.tray.present).toBe(true);
+    expect(Math.abs(drawn.tray.x - TRAY_X)).toBeLessThanOrEqual(2);
+    expect(Math.abs(drawn.tray.width - TRAY_WIDTH)).toBeLessThanOrEqual(2);
+    expect(drawn.tray.classification).toBe("drawn");
+  });
+
+  it("merges the real build's 2 px #4a4a66 border into the whole #1e1e32 tray", () => {
+    // The exact saved-build colours: solid #2c2c44 felt, #1e1e32 tray fill, a 2 px
+    // #4a4a66 inner border, and the #1a1a2e page just past the board's edge.
+    const board = makeBoard({ boardWidth: TRAY_X + TRAY_WIDTH, felt: () => [44, 44, 68] });
+    const height = BOTTOM_RIM - TOP_RIM + 1;
+    fillRect(board, TRAY_X, TOP_RIM, TRAY_WIDTH, height, [30, 30, 50]);
+    fillRect(board, TRAY_X, TOP_RIM, 2, height, [74, 74, 102]);
+    fillRect(board, TRAY_X + TRAY_WIDTH, 0, WIDTH - (TRAY_X + TRAY_WIDTH), HEIGHT, [26, 26, 46]);
+
+    const drawn = read(board, { trayTags: [rimToRimBox(TRAY_X, TRAY_WIDTH)] });
+
+    expect(drawn.tray.present).toBe(true);
+    expect(Math.abs(drawn.tray.x - TRAY_X)).toBeLessThanOrEqual(2);
+    expect(Math.abs(drawn.tray.width - TRAY_WIDTH)).toBeLessThanOrEqual(2);
+    expect(drawn.tray.classification).toBe("drawn");
   });
 });
 

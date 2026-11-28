@@ -47,6 +47,17 @@ export const FAINT_FROM = 3;
 /** ΔE from which a colour stands out from the board (or an RGB distance over 45). */
 export const STANDS_OUT_FROM = 8;
 
+/**
+ * Width, in pixels, under which a painted run is "nothing but a narrow strip" — a
+ * border, seam or label ON a part, never the part on its own. Measured basis: the
+ * real build's off tray carries a 2 px `border-left` (`#4a4a66`, read from the
+ * saved build's screenshot) at its inner edge, and walking left from the board's
+ * edge meets that line's inner edge first, collapsing the whole tray run to the
+ * 2 px line. "A few px" covers a 2–4 px border/seam/label, so this is 2× the
+ * measured 2 px border, with margin.
+ */
+const NARROW_STRIP_WIDTH = 4;
+
 /** A box in buffer pixels: left edge, top edge, width, height. */
 export interface ReaderRect {
   x: number;
@@ -424,6 +435,20 @@ function measurePart(
   const right = rightStep ?? boardLast;
   if (right < left) return undrawnPart();
   const run: [number, number] = [left, right];
+  // RULING 4: a run that is nothing but a narrow strip is not the part on its
+  // own — it is a border, seam or label ON the part. The real build's tray has a
+  // 2 px inner border, and walking left from the board's edge meets the fill→line
+  // step first, so the whole tray would be told "2 px wide". Merge such a strip
+  // into the adjacent painted stretch: grow from `right` rightward and from
+  // `left` leftward, column by column, while the next column is apart from the
+  // felt (ΔE ≥ FAINT_FROM), stopping at felt or at the board's edge. A run wider
+  // than N is left exactly as found.
+  if (run[1] - run[0] + 1 <= NARROW_STRIP_WIDTH) {
+    const apart = (x: number): boolean =>
+      colourDeltaE(columnColour(x, bandRows, at), bandFelt) >= FAINT_FROM;
+    while (run[1] < boardLast && apart(run[1] + 1)) run[1] += 1;
+    while (run[0] > boardFirst && apart(run[0] - 1)) run[0] -= 1;
+  }
   if (!overlapsHalf(run, tagFrom, tagTo)) return undrawnPart();
 
   // The part's colour comes from the run's INTERIOR, at 25%, 50% and 75% of its
