@@ -6,7 +6,6 @@
 //
 //   - the felt is read on the middle band, where a top-to-bottom gradient means
 //     no single felt colour is the answer;
-//   - a bar tag sitting on a dark seam still measures the WHOLE painted bar;
 //   - a tag over unpainted felt is undrawn, not "present because tagged";
 //   - a half-painted bar measures half the band's height;
 //   - a tray with a label near each rim is still full height (the gaps are ≤6%);
@@ -65,9 +64,6 @@ const TRAY_COLOUR = [200, 170, 90];
 const LABEL_COLOUR = [30, 60, 40];
 const FRAME_COLOUR = [107, 68, 35];
 const PAGE_COLOUR = [15, 23, 32];
-/** A triangle's anti-aliased apex: ΔE ≈ 3.2–3.6 from the felt at the middle line —
- *  above FAINT_FROM (3), below STANDS_OUT_FROM (8), so it reads as a step. */
-const TIP_COLOUR = [28, 94, 52];
 
 interface SyntheticBoard {
   width: number;
@@ -211,25 +207,10 @@ describe("measureDrawnBoard — felt", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 2. THE BAR IS THE PAINTED RUN, NOT THE SEAM ITS TAG SITS ON
+// 2. THE BAR'S TAG BOX IS ITS POSITION; THE PAINT DECIDES WHETHER IT DRAWS
 // ─────────────────────────────────────────────────────────────────────────────
 
 describe("measureDrawnBoard — bar", () => {
-  it("measures the whole drawn bar when the tag is only its dark seam", () => {
-    const board = makeBoard();
-    fillRect(board, BAR_X, TOP_RIM, BAR_WIDTH, BOTTOM_RIM - TOP_RIM + 1, BAR_COLOUR);
-    const seamX = BAR_X + Math.round(BAR_WIDTH * 0.45);
-    const seamWidth = 2;
-    fillRect(board, seamX, TOP_RIM, seamWidth, BOTTOM_RIM - TOP_RIM + 1, SEAM_COLOUR);
-
-    const drawn = read(board, { barTags: [rimToRimBox(seamX, seamWidth)] });
-
-    expect(drawn.bar.present).toBe(true);
-    expect(Math.abs(drawn.bar.x - BAR_X)).toBeLessThanOrEqual(2);
-    expect(Math.abs(drawn.bar.width - BAR_WIDTH)).toBeLessThanOrEqual(2);
-    expect(drawn.bar.classification).toBe("drawn");
-  });
-
   it("reads a bar tag over unpainted felt as undrawn", () => {
     const drawn = read(makeBoard(), { barTags: [rimToRimBox(BAR_X, BAR_WIDTH)] });
 
@@ -255,17 +236,6 @@ describe("measureDrawnBoard — bar", () => {
     const drawn = read(board, { barTags: [rimToRimBox(4, BAR_WIDTH)] });
     expect(drawn.bar.present).toBe(true);
     expect(Math.abs(drawn.bar.x - 4)).toBeLessThanOrEqual(2);
-    expect(Math.abs(drawn.bar.width - BAR_WIDTH)).toBeLessThanOrEqual(2);
-  });
-
-  it("reads a bar beside a triangle tip reaching the middle as drawn", () => {
-    const board = makeBoard();
-    // Column 18's box is x=125..135 (centre 130): a 1-px apex reaches the middle.
-    fillRect(board, 130, TOP_RIM, 1, BOTTOM_RIM - TOP_RIM + 1, TIP_COLOUR);
-    fillRect(board, BAR_X, TOP_RIM, BAR_WIDTH, BOTTOM_RIM - TOP_RIM + 1, BAR_COLOUR);
-    const drawn = read(board, { barTags: [rimToRimBox(BAR_X, BAR_WIDTH)] });
-    expect(drawn.bar.present).toBe(true);
-    expect(Math.abs(drawn.bar.x - BAR_X)).toBeLessThanOrEqual(2);
     expect(Math.abs(drawn.bar.width - BAR_WIDTH)).toBeLessThanOrEqual(2);
   });
 });
@@ -315,48 +285,6 @@ describe("measureDrawnBoard — tray", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 3b. A NARROW INNER BORDER IS PART OF THE TRAY, NOT THE TRAY ITSELF
-// ─────────────────────────────────────────────────────────────────────────────
-
-describe("measureDrawnBoard — narrow inner border", () => {
-  it("merges a 2 px bright inner line into the whole faint tray at the board's edge", () => {
-    // The operator's misread: the tray's fill is only faintly apart from the felt
-    // (ΔE ≈ 6.9) and its LEFT (inner) edge carries a 2 px bright line (ΔE ≈ 11.9).
-    // Walking left from the board's edge stops on the fill→line step, so without
-    // the narrow-strip merge the tray reads as that 2 px line.
-    const board = makeBoard({ boardWidth: TRAY_X + TRAY_WIDTH });
-    const height = BOTTOM_RIM - TOP_RIM + 1;
-    fillRect(board, TRAY_X, TOP_RIM, TRAY_WIDTH, height, [28, 88, 50]);
-    fillRect(board, TRAY_X, TOP_RIM, 2, height, [50, 130, 80]);
-    fillRect(board, TRAY_X + TRAY_WIDTH, 0, WIDTH - (TRAY_X + TRAY_WIDTH), HEIGHT, [28, 88, 50]);
-
-    const drawn = read(board, { trayTags: [rimToRimBox(TRAY_X, TRAY_WIDTH)] });
-
-    expect(drawn.tray.present).toBe(true);
-    expect(Math.abs(drawn.tray.x - TRAY_X)).toBeLessThanOrEqual(2);
-    expect(Math.abs(drawn.tray.width - TRAY_WIDTH)).toBeLessThanOrEqual(2);
-    expect(drawn.tray.classification).toBe("drawn");
-  });
-
-  it("merges the real build's 2 px #4a4a66 border into the whole #1e1e32 tray", () => {
-    // The exact saved-build colours: solid #2c2c44 felt, #1e1e32 tray fill, a 2 px
-    // #4a4a66 inner border, and the #1a1a2e page just past the board's edge.
-    const board = makeBoard({ boardWidth: TRAY_X + TRAY_WIDTH, felt: () => [44, 44, 68] });
-    const height = BOTTOM_RIM - TOP_RIM + 1;
-    fillRect(board, TRAY_X, TOP_RIM, TRAY_WIDTH, height, [30, 30, 50]);
-    fillRect(board, TRAY_X, TOP_RIM, 2, height, [74, 74, 102]);
-    fillRect(board, TRAY_X + TRAY_WIDTH, 0, WIDTH - (TRAY_X + TRAY_WIDTH), HEIGHT, [26, 26, 46]);
-
-    const drawn = read(board, { trayTags: [rimToRimBox(TRAY_X, TRAY_WIDTH)] });
-
-    expect(drawn.tray.present).toBe(true);
-    expect(Math.abs(drawn.tray.x - TRAY_X)).toBeLessThanOrEqual(2);
-    expect(Math.abs(drawn.tray.width - TRAY_WIDTH)).toBeLessThanOrEqual(2);
-    expect(drawn.tray.classification).toBe("drawn");
-  });
-});
-
-// ─────────────────────────────────────────────────────────────────────────────
 // 4. A NARROW TAG IS THE POINT'S LABEL, NOT ITS COLUMN
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -374,7 +302,7 @@ describe("measureDrawnBoard — point columns", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 5. A PART IS FOUND BY ITS EDGE, NOT BY DISTANCE FROM ONE FELT COLOUR
+// 5. A PART IS CLASSIFIED BY ITS PAINT AND EDGE, NOT BY ONE FELT COLOUR
 // ─────────────────────────────────────────────────────────────────────────────
 
 describe("measureDrawnBoard — edge rule", () => {

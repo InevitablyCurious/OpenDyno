@@ -11,7 +11,7 @@
 
 import { type Locator, type Page } from "@playwright/test";
 import { BOARD_RESTLESS } from "../lib/harness.ts";
-import { colourDeltaE, STANDS_OUT_FROM, measureDrawnBoard, type DrawnBoard } from "./board-reader.ts";
+import { colourDeltaE, STANDS_OUT_FROM, measureDrawnBoard, type DrawnBoard, type DrawnPart } from "./board-reader.ts";
 
 export { colourDeltaE, STANDS_OUT_FROM, FAINT_FROM, measureDrawnBoard } from "./board-reader.ts";
 export type {
@@ -291,7 +291,7 @@ export function boardMidY(points: PointBox[]): number {
  * across some of the points").
  */
 /**
- * The points something else is drawn over — the bar, or an off tray that paints — by number. A check that
+ * The points something else is drawn over — the bar or the off tray, when drawn — by number. A check that
  * reads a point's own drawing (its triangle's shape, tip or colour) skips these: what it would read there is
  * the bar or the tray, and the cover is told by its own check (the bar's and the tray's overlap findings, at
  * the same moment). One rule for every such check: the tip check once lacked it and told a tray drawn over a
@@ -385,13 +385,11 @@ export function drawnBoardBox(parts: BoardParts): { x: number; y: number; w: num
 }
 
 export async function coveredPoints(page: Page, points: PointBox[]): Promise<Set<number>> {
-  const bar = await readBarBox(page);
-  const tray = await readOffTray(page);
-  return new Set(
-    points
-      .filter((p) => (bar !== null && overlaps(bar, p)) || (tray.exists && tray.painted && overlaps(tray, p)))
-      .map((p) => p.num),
-  );
+  const drawn = await readDrawnBoard(page);
+  const covers = (part: DrawnPart, p: PointBox): boolean =>
+    part.classification === "drawn" &&
+    Math.min(part.x + part.width, p.x + p.width) - Math.max(part.x, p.x) > 3;
+  return new Set(points.filter((p) => covers(drawn.bar, p) || covers(drawn.tray, p)).map((p) => p.num));
 }
 
 export function overlaps(

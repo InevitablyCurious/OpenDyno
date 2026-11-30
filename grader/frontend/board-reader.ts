@@ -47,17 +47,6 @@ export const FAINT_FROM = 3;
 /** ΔE from which a colour stands out from the board (or an RGB distance over 45). */
 export const STANDS_OUT_FROM = 8;
 
-/**
- * Width, in pixels, under which a painted run is "nothing but a narrow strip" — a
- * border, seam or label ON a part, never the part on its own. Measured basis: the
- * real build's off tray carries a 2 px `border-left` (`#4a4a66`, read from the
- * saved build's screenshot) at its inner edge, and walking left from the board's
- * edge meets that line's inner edge first, collapsing the whole tray run to the
- * 2 px line. "A few px" covers a 2–4 px border/seam/label, so this is 2× the
- * measured 2 px border, with margin.
- */
-const NARROW_STRIP_WIDTH = 4;
-
 /** A box in buffer pixels: left edge, top edge, width, height. */
 export interface ReaderRect {
   x: number;
@@ -209,89 +198,6 @@ function isStep(x: number, dir: 1 | -1, detectRows: number[], at: AtFn): boolean
 }
 
 /**
- * Whether column `x` is a TRIANGLE TIP: the 1-px anti-aliased apex of a point's
- * triangle where the triangle reaches the middle band (a board whose triangles
- * run all the way to the middle line). It reads as a sharp step, but it is a
- * SPIKE — on a detection row its colour differs from BOTH neighbours while the
- * neighbours themselves agree (the felt around it) — and it sits DEEP INSIDE a
- * point's column, not at a part's boundary. A part's own edge is a solid
- * boundary: the colour does not change back one column later, so the neighbours
- * across it differ and it never matches this.
- */
-function isTriangleTip(x: number, detectRows: number[], columnRanges: [number, number][], at: AtFn): boolean {
-  const deepInside = columnRanges.some(([c0, c1]) => x > c0 + 3 && x < c1 - 3);
-  if (!deepInside) return false;
-  return detectRows.some(
-    (y) =>
-      colourDeltaE(at(x, y), at(x - 1, y)) >= FAINT_FROM &&
-      colourDeltaE(at(x, y), at(x + 1, y)) >= FAINT_FROM &&
-      colourDeltaE(at(x - 1, y), at(x + 1, y)) < FAINT_FROM,
-  );
-}
-
-/**
- * Whether the sharp step at `x` in direction `dir` belongs to a triangle tip
- * rather than to a part's boundary. `isStep` samples 1 to 3 columns BACK along
- * the walk, so a 1-px apex (see `isTriangleTip`) casts a step not only at its own
- * column but also on the up-to-three columns AFTER it, where the sample that
- * differs is the apex. The step is the tip's when `x` IS the apex, or when EVERY
- * look-back column that differs from `x` is an apex. A part's own boundary
- * differs from the felt immediately before it — which is never an apex — so a
- * solid edge is always kept.
- */
-function isTipStep(
-  x: number,
-  dir: 1 | -1,
-  detectRows: number[],
-  columnRanges: [number, number][],
-  at: AtFn,
-): boolean {
-  if (isTriangleTip(x, detectRows, columnRanges, at)) return true;
-  const differing = [1, 2, 3].filter((k) =>
-    detectRows.some((y) => colourDeltaE(at(x, y), at(x - dir * k, y)) >= FAINT_FROM),
-  );
-  return differing.length > 0 && differing.every((k) => isTriangleTip(x - dir * k, detectRows, columnRanges, at));
-}
-
-/**
- * Walk integer columns from just inside `from` toward `to`, in direction `dir`,
- * and return the first column carrying a sharp step (see `isStep`) that is not a
- * triangle's anti-aliased tip (see `isTipStep`), or null when the whole walk is
- * smooth or every step it meets is such a tip. The tip skip is what lets a walk
- * cross a point column without mistaking the triangle's apex for a part's edge,
- * while still finding a part painted over that column.
- */
-function walkToStep(
-  from: number,
-  to: number,
-  dir: 1 | -1,
-  detectRows: number[],
-  columnRanges: [number, number][],
-  at: AtFn,
-): number | null {
-  const start = dir > 0 ? Math.floor(from) + 1 : Math.ceil(from) - 1;
-  const stop = dir > 0 ? Math.floor(to) : Math.ceil(to);
-  for (let x = start; dir > 0 ? x <= stop : x >= stop; x += dir) {
-    if (!isStep(x, dir, detectRows, at)) continue;
-    if (isTipStep(x, dir, detectRows, columnRanges, at)) continue;
-    return x;
-  }
-  return null;
-}
-
-/**
- * Whether the run overlaps the tag by at least half of the narrower of the two:
- * the tag locates the part, so a step found far outside it (a frame line, a
- * neighbouring part) is not this part's evidence.
- */
-function overlapsHalf(run: [number, number], tagFrom: number, tagTo: number): boolean {
-  const overlap = Math.min(run[1], tagTo) - Math.max(run[0], tagFrom) + 1;
-  const runWidth = run[1] - run[0] + 1;
-  const tagWidth = tagTo - tagFrom + 1;
-  return overlap >= 0.5 * Math.min(runWidth, tagWidth);
-}
-
-/**
  * The felt beside a run: the columns just outside each end, on the same band,
  * keeping only colours that are themselves felt-like (within ΔE 25 of the band's
  * felt, so a second part or a checker edge beside the run does not become the
@@ -383,112 +289,56 @@ function heightCoverage(
 }
 
 /**
- * Read one bar or tray from the picture. The tags say where to look; the part
- * is whatever painted stretch lies in the window the tag marks. The run's colour
- * on the middle band is compared with the felt beside it, and its own edge is
- * checked.
- *
- * The part is found WHEREVER ITS TAG POINTS, never walked to from an expected
- * position: a build may paint the bar at the board's edge or the tray over a
- * point column, and an anchored walk would then report it undrawn.
+ * Read one bar or tray from the picture. The merged tag box IS the part's
+ * position and size: `x` and `width` come from the box, and the paint inside it
+ * decides whether the part is drawn, faint or undrawn. The box's colour on the
+ * middle band is compared with the felt beside it, and the box's own edge is
+ * checked. A null box is the undrawn sentinel.
  */
 function measurePart(
-  tags: ReaderRect[],
+  box: ReaderRect | null,
   bandRows: number[],
   bandFelt: number[],
   topRim: number,
   bottomRim: number,
   middleLine: number,
-  pitch: number,
-  boardArea: ReaderRect,
-  columnRanges: [number, number][],
   at: AtFn,
 ): DrawnPart {
-  if (tags.length === 0) return undrawnPart();
-  const tagFrom = Math.min(...tags.map((tag) => tag.x));
-  const tagTo = Math.max(...tags.map((tag) => tag.x + tag.width));
+  if (box === null) return undrawnPart();
+  const run: [number, number] = [box.x, box.x + box.width - 1];
 
-  // The scan window is the tag range widened by ONE column pitch on each side —
-  // a tag can sit on the part's seam or on a narrow label, so its painted edges
-  // lie up to a column away — clamped to the board's columns, which run
-  // [x, x + width - 1] inclusive.
-  const boardFirst = Math.round(boardArea.x);
-  const boardLast = Math.round(boardArea.x + boardArea.width - 1);
-  const scanFrom = Math.max(boardFirst, Math.round(tagFrom - pitch));
-  const scanTo = Math.min(boardLast, Math.round(tagTo + pitch));
-  if (scanTo < scanFrom) return undrawnPart();
-
-  // Detection looks at a NARROW band around the middle line, not the full felt
-  // band. At the band's outer rows a triangle tip that reaches the middle (F70's
-  // tooclose board) is still wide enough to read apart from the felt, and the
-  // run would then swallow the point columns and run into the bar; on the middle
-  // line itself the bar is full-width and a triangle is about a pixel. Colour
-  // sampling and feltBeside below still use the full band — they keep only apart
-  // pixels and only felt-like columns respectively.
-  const middleRow = Math.round(middleLine);
-  const detectRows = [middleRow - 1, middleRow, middleRow + 1];
-
-  // The part is found by its EDGE, not by distance from one global felt colour:
-  // the felt shades top to bottom and darkens toward the board's edges (an inset
-  // shadow), so an undrawn area near an edge can sit FAINT_FROM or more from the
-  // band's felt and would read as paint. A painted part has a sharp step at its
-  // boundary (a colour change of FAINT_FROM or more within 3 px); a gradient does
-  // not.
-  //
-  // So the part is the painted stretch bounded by a sharp step on BOTH sides, or
-  // by a step on one side and the board's edge on the other: take the leftmost
-  // step walking right across the window and the rightmost step walking left.
-  // No step anywhere (empty felt, or a shadow/vignette gradient) is nothing
-  // painted. A triangle's 1-px apex on the middle band reads as a step too, so
-  // the walk skips those tips (see `isTipStep`) rather than stopping at one.
-  const leftStep = walkToStep(scanFrom - 1, scanTo, 1, detectRows, columnRanges, at);
-  const rightStep = walkToStep(scanTo + 1, scanFrom, -1, detectRows, columnRanges, at);
-  if (leftStep === null && rightStep === null) return undrawnPart();
-  const left = leftStep ?? boardFirst;
-  const right = rightStep ?? boardLast;
-  if (right < left) return undrawnPart();
-  const run: [number, number] = [left, right];
-  // RULING 4: a run that is nothing but a narrow strip is not the part on its
-  // own — it is a border, seam or label ON the part. The real build's tray has a
-  // 2 px inner border, and walking left from the board's edge meets the fill→line
-  // step first, so the whole tray would be told "2 px wide". Merge such a strip
-  // into the adjacent painted stretch: grow from `right` rightward and from
-  // `left` leftward, column by column, while the next column is apart from the
-  // felt (ΔE ≥ FAINT_FROM), stopping at felt or at the board's edge. A run wider
-  // than N is left exactly as found.
-  if (run[1] - run[0] + 1 <= NARROW_STRIP_WIDTH) {
-    const apart = (x: number): boolean =>
-      colourDeltaE(columnColour(x, bandRows, at), bandFelt) >= FAINT_FROM;
-    while (run[1] < boardLast && apart(run[1] + 1)) run[1] += 1;
-    while (run[0] > boardFirst && apart(run[0] - 1)) run[0] -= 1;
-  }
-  if (!overlapsHalf(run, tagFrom, tagTo)) return undrawnPart();
-
-  // The part's colour comes from the run's INTERIOR, at 25%, 50% and 75% of its
-  // width: the edges may be a border of another colour (a 2 px outline around a
-  // dark fill), and a colour taken from the border would make the fill read as
-  // "not part" in heightCoverage. It also comes only from band pixels that are
-  // actually APART from the felt, not from every band row: a part that fills
-  // only part of the band would otherwise take its felt rows in with it. All
-  // collected pixels are the fallback when none is apart.
-  const span = run[1] - run[0];
+  // The part's colour comes from the box's INTERIOR, at 25%, 50% and 75% of its
+  // width: the edges may be a border of another colour, and a colour taken from
+  // the border would make the fill read as "not part" in heightCoverage. It also
+  // comes only from band pixels that are actually APART from the felt, not from
+  // every band row: a part that fills only part of the band would otherwise take
+  // its felt rows in with it. All collected pixels are the fallback when none is
+  // apart.
   const bandPixels = bandRows.flatMap((y) => [
-    at(run[0] + span * 0.25, y),
-    at(run[0] + span * 0.5, y),
-    at(run[0] + span * 0.75, y),
+    at(box.x + box.width * 0.25, y),
+    at(box.x + box.width * 0.5, y),
+    at(box.x + box.width * 0.75, y),
   ]);
   const apartPixels = bandPixels.filter((colour) => colourDeltaE(colour, bandFelt) >= FAINT_FROM);
   const colour = medianColour(apartPixels.length ? apartPixels : bandPixels);
   const felt = feltBeside(run, bandRows, bandFelt, at);
   const edge = runHasEdge(run, topRim, bottomRim, felt, at);
   const deltaE = colourDeltaE(colour, felt);
+  // A flat faint part has a sharp step at the box's boundary; a gradient shadow
+  // (smooth, no step) does not. Detection looks at a narrow band around the
+  // middle line, where the part is full-width and the felt beside is flat.
+  const middleRow = Math.round(middleLine);
+  const detectRows = [middleRow - 1, middleRow, middleRow + 1];
+  const hasStep = isStep(box.x, 1, detectRows, at) || isStep(box.x + box.width - 1, -1, detectRows, at);
   const classification: PartClassification =
-    deltaE >= STANDS_OUT_FROM || edge ? "drawn" : deltaE >= FAINT_FROM ? "faint" : "undrawn";
+    deltaE >= STANDS_OUT_FROM || edge ? "drawn"
+    : deltaE >= FAINT_FROM && hasStep ? "faint"
+    : "undrawn";
 
   return {
-    present: true,
-    x: run[0],
-    width: run[1] - run[0] + 1,
+    present: classification !== "undrawn",
+    x: box.x,
+    width: box.width,
     heightCoverage: heightCoverage(run, topRim, bottomRim, middleLine, colour, felt, at),
     middleBandColour: colour,
     hasEdge: edge,
@@ -584,31 +434,66 @@ function partVerticalExtent(
   return { top: walkTop + chosen[0], bottom: walkTop + chosen[1] };
 }
 
+/** The part's horizontal extent (leftmost..rightmost columns) along row `y`,
+ *  walked outward from the box's centre: a column is "part" where it is
+ *  apart from the felt by FAINT_FROM, and the walk stops at the first column
+ *  that is felt. This lets the walk cross a black seam into the surrounding bar
+ *  (both are far from the felt) while a see-through zone's felt stops it.
+ *  Bounded to the buffer's columns so a fully-apart row cannot loop forever
+ *  (the sampler clamps, it never runs off). */
+function partHorizontalExtent(
+  box: ReaderRect,
+  y: number,
+  felt: number[],
+  boardWidth: number,
+  at: AtFn,
+): { left: number; right: number } {
+  const yy = Math.round(y);
+  const isPart = (x: number): boolean => colourDeltaE(at(x, yy), felt) >= FAINT_FROM;
+  const leftBound = 0;
+  const rightBound = Math.max(0, boardWidth - 1);
+  const start = Math.min(rightBound, Math.max(leftBound, Math.round(box.x + box.width / 2)));
+  let left = start;
+  let right = start;
+  while (left > leftBound && isPart(left - 1)) left -= 1;
+  while (right < rightBound && isPart(right + 1)) right += 1;
+  return { left, right };
+}
+
 /** Whether the tagged box matches the drawn part. Returns null when there is no
- *  box or the part is not drawn (that is F29/F32's business, never this one's). */
+ *  box or the part is not drawn (that is F29/F32's business, never this one's).
+ *  Compares against the board's band felt, never the local felt-beside: at the
+ *  board's edge those samples fall off-board and resolve to the page. */
 function measureTagBoxMatch(args: {
   box: ReaderRect | null;
   part: DrawnPart;
+  bandFelt: number[];
   topRim: number;
   bottomRim: number;
   middleLine: number;
   at: AtFn;
   outerLeft: boolean;
   outerRight: boolean;
+  boardWidth: number;
   tol?: number;
 }): TagBoxMatch | null {
-  const { box, part, topRim, bottomRim, middleLine, at, outerLeft, outerRight } = args;
-  const felt = part.feltBeside;
+  const { box, part, bandFelt, topRim, bottomRim, middleLine, at, outerLeft, outerRight, boardWidth } = args;
+  const felt = bandFelt;
   const partColour = part.middleBandColour;
   if (!box || !part.present || !felt || !partColour) return null;
   const tol = args.tol ?? 3;
-  // (a) FILLED BY THE PART: the part covers the box horizontally.
-  const filled = part.x <= box.x + tol && part.x + part.width >= box.x + box.width - tol;
+  // The vertical extent first: the horizontal walk then runs at the paint's own
+  // vertical centre, not the board's middle line — a split tray whose lower
+  // piece is hidden has no paint on the lower half of the middle line.
+  const extent = partVerticalExtent([part.x, part.x + part.width - 1], topRim, bottomRim, middleLine, partColour, felt, at);
+  const walkY = Math.round((extent.top + extent.bottom) / 2);
+  // (a) FILLED BY THE PART: the paint covers the box horizontally.
+  const h = partHorizontalExtent(box, walkY, felt, boardWidth, at);
+  const filled = h.left <= box.x + tol && h.right >= box.x + box.width - 1 - tol;
   // (b) COLOUR DOES NOT RUN ON PAST THE BOX: not past left/right (skip a side
   //     that sits at the board's outer edge, past the points) and not past top/bottom.
-  const runsLeft = !outerLeft && part.x < box.x - tol;
-  const runsRight = !outerRight && part.x + part.width > box.x + box.width + tol;
-  const extent = partVerticalExtent([part.x, part.x + part.width - 1], topRim, bottomRim, middleLine, partColour, felt, at);
+  const runsLeft = !outerLeft && h.left < box.x - tol;
+  const runsRight = !outerRight && h.right > box.x + box.width - 1 + tol;
   const runsTop = extent.top < box.y - tol;
   const runsBottom = extent.bottom > box.y + box.height + tol;
   return { filled, runsOn: runsLeft || runsRight || runsTop || runsBottom };
@@ -690,8 +575,6 @@ export function measureDrawnBoard(input: BoardReaderInput): DrawnBoard {
     if (pitch > 0 && point.width < pitch / 2) return [centreX - pitch / 2, centreX + pitch / 2];
     return [point.x, point.x + point.width];
   };
-  // Every point's column x-range, shared by the region, felt read and tip check.
-  const columnRanges: [number, number][] = points.map((point) => columnOf(point));
 
   // Each point's column and measurement region. The region is the column's
   // x-range over its own row's rim-to-middle depth.
@@ -728,8 +611,10 @@ export function measureDrawnBoard(input: BoardReaderInput): DrawnBoard {
   const feltMedians = [leftFelt, rightFelt];
   const bandFelt = medianColour(feltMedians);
 
-  const bar = measurePart(input.barTags, bandRows, bandFelt, topRim, bottomRim, middleLine, pitch, boardArea, columnRanges, at);
-  const tray = measurePart(input.trayTags, bandRows, bandFelt, topRim, bottomRim, middleLine, pitch, boardArea, columnRanges, at);
+  const barBox = mergeBarTags(input.barTags);
+  const trayBox = mergeTrayTags(input.trayTags);
+  const bar = measurePart(barBox, bandRows, bandFelt, topRim, bottomRim, middleLine, at);
+  const tray = measurePart(trayBox, bandRows, bandFelt, topRim, bottomRim, middleLine, at);
 
   // A box side that sits at the board's outer edge faces the page or frame,
   // which may share the part's own colour (a real build's frame did), so its
@@ -738,24 +623,26 @@ export function measureDrawnBoard(input: BoardReaderInput): DrawnBoard {
   // board's edge.
   const ptsLeft = Math.min(...points.map((p) => p.x));
   const ptsRight = Math.max(...points.map((p) => p.x + p.width));
-  const barBox = mergeBarTags(input.barTags);
-  const trayBox = mergeTrayTags(input.trayTags);
   const outerLeft = (box: ReaderRect) => box.x <= ptsLeft + 3;
   const outerRight = (box: ReaderRect) => box.x + box.width >= ptsRight - 3;
 
   const barMatch = measureTagBoxMatch({
     box: barBox,
     part: bar,
+    bandFelt,
     topRim, bottomRim, middleLine, at,
     outerLeft: !!barBox && outerLeft(barBox),
     outerRight: !!barBox && outerRight(barBox),
+    boardWidth: width,
   });
   const trayMatch = measureTagBoxMatch({
     box: trayBox,
     part: tray,
+    bandFelt,
     topRim, bottomRim, middleLine, at,
     outerLeft: !!trayBox && outerLeft(trayBox),
     outerRight: !!trayBox && outerRight(trayBox),
+    boardWidth: width,
   });
 
   return {
