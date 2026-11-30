@@ -22,6 +22,9 @@ there, and the debug route does what the spec says. Checks use the debug route o
 turn, then play to the position they judge, with real rolls, moves and End Turn, so a build that keeps its own
 record of the turn is never judged on a state it never produced (a guard holds every check to that). If the route
 refuses a setup, that refusal is told first, once, by the team, instead of as twenty symptoms in later checks.
+Where a check measures a part through its tag, conformance also confirms the tag sits on what the page draws: the
+bar's and the off tray's tags on the elements that draw the whole bar and the whole tray, read from the picture.
+Every later check then trusts that box.
 
 **Layers.** The page is built in three layers (board, pieces, gameplay). A grade during the board layer judges
 board checks only. A check from a finished layer that breaks again later is told, under its own opener: it was
