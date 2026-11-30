@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OpenDyno — the comparison</title>
+  <style>
+    :root { color-scheme: dark; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #02100a;
+      color: #e2ffec;
+      font-family: ui-sans-serif, -apple-system, "Segoe UI", sans-serif;
+      padding: 40px 24px;
+    }
+    .frame { max-width: 1000px; margin: 0 auto; }
+    .eyebrow {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: #5fae7a;
+      margin-bottom: 8px;
+    }
+    h1 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-weight: 400;
+      font-size: 28px;
+      letter-spacing: -0.01em;
+      margin-bottom: 24px;
+    }
+    svg { width: 100%; height: auto; display: block; }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">OpenDyno · how it measures</p>
+    <h1>The comparison</h1>
+
+    <svg viewBox="0 0 960 680" width="960" height="680"
+         xmlns="http://www.w3.org/2000/svg" role="img"
+         aria-labelledby="ab-title ab-desc">
+      <title id="ab-title">How OpenDyno compares variant A and variant B</title>
+      <desc id="ab-desc">A fixed model, challenge, grader, feedback and worker image feed two arms: variant A as it is, whose completed cells form a baseline pool, and variant B with one plugin loaded. Both feed a difference read against the baseline average.</desc>
+
+      <defs>
+        <marker id="ab-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+          <polygon points="0 0, 8 3, 0 6" fill="#5fae7a"/>
+        </marker>
+      </defs>
+
+      <rect width="960" height="680" fill="#02100a"/>
+
+      <!-- connectors: drawn before the boxes -->
+      <path d="M400 144 V168 Q400 176 392 176 H248 Q240 176 240 184 V224"
+            fill="none" stroke="#5fae7a" stroke-width="1.2" marker-end="url(#ab-arrow)"/>
+      <path d="M560 144 V168 Q560 176 568 176 H712 Q720 176 720 184 V224"
+            fill="none" stroke="#5fae7a" stroke-width="1.2" marker-end="url(#ab-arrow)"/>
+      <path d="M240 320 V384"
+            fill="none" stroke="#5fae7a" stroke-width="1.2" marker-end="url(#ab-arrow)"/>
+      <path d="M720 320 V384"
+            fill="none" stroke="#5fae7a" stroke-width="1.2" marker-end="url(#ab-arrow)"/>
+      <path d="M240 472 V488 Q240 496 248 496 H392 Q400 496 400 504"
+            fill="none" stroke="#5fae7a" stroke-width="1.2" marker-end="url(#ab-arrow)"/>
+      <path d="M720 472 V488 Q720 496 712 496 H568 Q560 496 560 504"
+            fill="none" stroke="#5fae7a" stroke-width="1.2" marker-end="url(#ab-arrow)"/>
+
+      <!-- fixed setup -->
+      <rect x="340" y="40" width="280" height="104" rx="8" fill="#04190f" stroke="#2fe07a" stroke-opacity="0.55"/>
+      <rect x="352" y="48" width="48" height="16" rx="2" fill="none" stroke="#2fe07a" stroke-opacity="0.4" stroke-width="0.8"/>
+      <text x="376" y="60" fill="#2fe07a" font-size="8" font-weight="500" letter-spacing="0.08em"
+            font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle">FIXED</text>
+      <text x="480" y="84" fill="#e2ffec" font-size="16" font-weight="600"
+            font-family="ui-sans-serif, -apple-system, 'Segoe UI', sans-serif" text-anchor="middle">Same setup, both arms</text>
+      <text x="480" y="104" fill="#5fae7a" font-size="12"
+            font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle">model · challenge · grader</text>
+      <text x="480" y="120" fill="#5fae7a" font-size="12"
+            font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle">feedback lines · worker image</text>
+      <text x="480" y="136" fill="#5fae7a" font-size="12"
+            font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle">245 checks · one fingerprint</text>
+
+      <!-- variant A -->
+      <rect x="140" y="224" width="200" height="96" rx="8" fill="#04190f" stroke="#1d7a44"/>
+      <rect x="152" y="232" width="48" height="16" rx="2" fill="none" stroke="#2fe07a" stroke-opacity="0.4" stroke-width="0.8"/>
+      <text x="176" y="244" fill="#2fe07a" font-size="8" font-weight="500" letter-spacing="0.08em"
+            font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle">ARM A</text>
+      <text x="240" y="268" fill="#e2ffec" font-size="16" font-weight="600"
+            font-family="ui-sans-serif, -apple-system, 'Segoe UI', sans-serif" text-anchor="middle">Variant A</text>
+      <text x="240" y="288" fill="#5fae7a" font-size="12"
+            font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle">harness as it is</text>
+      <text x="240" y="304" fill="#5fae7a" font-size="12"
+            font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle">the baseline</text>
+
+      <!-- variant B (focal) -->
+      <rect x="620" y="224" width="200" height="96" rx="8" fill="#54f59a" fill-opacity="0.08" stroke="#54f59a"/>
+      <rect x="632" y="232" width="48" height="16" rx="2" fill="none" stroke="#54f59a" stroke-opacity="0.5" stroke-width="0.8"/>
+      <text x="656" y="244" fill="#54f59a" font-size="8" font-weight="500" letter-spacing="0.08em"
+            font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle">ARM B</text>
+      <text x="720" y="268" fill="#e2ffec" font-size="16" font-weight="600"
+            font-family="ui-sans-serif, -apple-system, 'Segoe UI', sans-serif" text-anchor="middle">Variant B</text>
+      <text x="720" y="288" fill="#b8ffcf" font-size="12"
+            font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle">one plugin loaded</text>
+      <text x="720" y="304" fill="#b8ffcf" font-size="12"
+            font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle">the only difference</text>
+
+      <!-- baseline pool -->
+      <rect x="140" y="384" width="200" height="88" rx="8" fill="#04190f" stroke="#1d7a44"/>
+      <rect x="152" y="392" width="48" height="16" rx="2" fill="none" stroke="#2fe07a" stroke-opacity="0.4" stroke-width="0.8"/>
+      <text x="176" y="404" fill="#2fe07a" font-size="8" font-weight="500" letter-spacing="0.08em"
+            font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle">STORE</text>
+      <text x="240" y="428" fill="#e2ffec" font-size="16" font-weight="600"
+            font-family="ui-sans-serif, -apple-system, 'Segoe UI', sans-serif" text-anchor="middle">Baseline pool</text>
+      <text x="240" y="448" fill="#5fae7a" font-size="12"
+            font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle">every completed A cell</text>
+      <text x="240" y="464" fill="#5fae7a" font-size="12"
+            font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle">avg turns · tokens</text>
+
+      <!-- B cell -->
+      <rect x="620" y="384" width="200" height="88" rx="8" fill="#04190f" stroke="#1d7a44"/>
+      <rect x="632" y="392" width="40" height="16" rx="2" fill="none" stroke="#2fe07a" stroke-opacity="0.4" stroke-width="0.8"/>
+      <text x="652" y="404" fill="#2fe07a" font-size="8" font-weight="500" letter-spacing="0.08em"
+            font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle">CELL</text>
+      <text x="720" y="428" fill="#e2ffec" font-size="16" font-weight="600"
+            font-family="ui-sans-serif, -apple-system, 'Segoe UI', sans-serif" text-anchor="middle">B cell</text>
+      <text x="720" y="448" fill="#5fae7a" font-size="12"
+            font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle">same 245 checks</text>
+      <text x="720" y="464" fill="#5fae7a" font-size="12"
+            font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle">same reported words</text>
+
+      <!-- delta (focal) -->
+      <rect x="340" y="504" width="280" height="112" rx="8" fill="#54f59a" fill-opacity="0.08" stroke="#54f59a"/>
+      <rect x="352" y="512" width="40" height="16" rx="2" fill="none" stroke="#54f59a" stroke-opacity="0.5" stroke-width="0.8"/>
+      <text x="372" y="524" fill="#54f59a" font-size="8" font-weight="500" letter-spacing="0.08em"
+            font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle">READ</text>
+      <text x="480" y="548" fill="#e2ffec" font-size="16" font-weight="600"
+            font-family="ui-sans-serif, -apple-system, 'Segoe UI', sans-serif" text-anchor="middle">The difference</text>
+      <text x="480" y="568" fill="#b8ffcf" font-size="12"
+            font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle">Δ turns vs baseline average</text>
+      <text x="480" y="584" fill="#5fae7a" font-size="12"
+            font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle">tokens · cache · wall side by side</text>
+      <text x="480" y="600" fill="#5fae7a" font-size="12"
+            font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle">no Δ if fingerprints differ or void</text>
+
+      <text x="480" y="660" fill="#5fae7a" font-size="12" font-style="italic"
+            font-family="Georgia, 'Times New Roman', serif" text-anchor="middle">One change. Both arms on the same image. The Δ is against every completed A cell.</text>
+    </svg>
+  </div>
+</body>
+</html>
