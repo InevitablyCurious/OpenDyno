@@ -431,6 +431,54 @@ describe("measureDrawnBoard — tag box matches the drawn part", () => {
     expect(drawn.barMatch!.runsOn).toBe(true);
   });
 
+  it("reads a bar drawn short below the rows where its tag is, not on the middle band", () => {
+    // Saved build sel-95eddeabeff5edce (2026-11-30): the bar is a stub below the
+    // rows, tagged exactly, while a triangle's tip is painted on the middle band
+    // above it. Read on the middle band, the tip was taken for the bar and the
+    // contract told "the tagged element covers board that isn't bar".
+    const board = makeBoard();
+    const stubTop = BOTTOM_RIM - 20;
+    fillRect(board, BAR_X, stubTop, BAR_WIDTH, BOTTOM_RIM - stubTop + 1, BAR_COLOUR);
+    fillRect(board, BAR_X + 7, MIDDLE_LINE - 6, 6, 12, [160, 120, 70]);
+    const stubBox = { x: BAR_X, y: stubTop, width: BAR_WIDTH, height: BOTTOM_RIM - stubTop + 1 };
+
+    const drawn = read(board, { barTags: [stubBox] });
+
+    expect(drawn.bar.present).toBe(true);
+    expect(drawn.bar.heightCoverage).toBeLessThan(0.3);
+    expect(drawn.barMatch).not.toBeNull();
+    expect(drawn.barMatch!.filled).toBe(true);
+    expect(drawn.barMatch!.runsOn).toBe(false);
+  });
+
+  it("does not take a divider line drawn where the rows meet for the bar running on", () => {
+    // Saved builds sel-1093cf239005fe04 / sel-340e21a6ec08fefd (2026-11-30): a
+    // line drawn across the whole board at the middle; read along that one row,
+    // the bar and the tray were told their colour "runs on past" their tags.
+    const board = makeBoard();
+    fillRect(board, BAR_X, TOP_RIM, BAR_WIDTH, BOTTOM_RIM - TOP_RIM + 1, BAR_COLOUR);
+    fillRect(board, 0, Math.round(MIDDLE_LINE) - 1, WIDTH, 2, [120, 80, 50]);
+
+    const drawn = read(board, { barTags: [rimToRimBox(BAR_X, BAR_WIDTH)] });
+
+    expect(drawn.barMatch).not.toBeNull();
+    expect(drawn.barMatch!.filled).toBe(true);
+    expect(drawn.barMatch!.runsOn).toBe(false);
+  });
+
+  it("does not take a part of another colour beside the tray for the tray running on", () => {
+    // Saved build sel-7929baaed7625329 (2026-11-30): the bar drawn right beside
+    // the tray; the tray was told its colour "runs on past" its tag.
+    const board = makeBoard();
+    fillRect(board, TRAY_X, TOP_RIM, TRAY_WIDTH, BOTTOM_RIM - TOP_RIM + 1, TRAY_COLOUR);
+    fillRect(board, TRAY_X - 14, TOP_RIM, 14, BOTTOM_RIM - TOP_RIM + 1, BAR_COLOUR);
+
+    const drawn = read(board, { trayTags: [rimToRimBox(TRAY_X, TRAY_WIDTH)] });
+
+    expect(drawn.trayMatch).not.toBeNull();
+    expect(drawn.trayMatch!.runsOn).toBe(false);
+  });
+
   it("accepts a bar tagged as two halves that meet", () => {
     const board = makeBoard();
     fillRect(board, BAR_X, TOP_RIM, BAR_WIDTH, BOTTOM_RIM - TOP_RIM + 1, BAR_COLOUR);
