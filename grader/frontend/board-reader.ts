@@ -103,6 +103,15 @@ export interface DrawnPart {
   deltaE: number | null;
 }
 
+/** Whether the element tagged as a bar/off-tray matches the part the picture
+ *  actually draws: `filled` = the part covers the tagged box horizontally (the
+ *  box is not mostly felt); `runsOn` = the part's own colour continues past the
+ *  tagged box's edge (left, right, top or bottom — never a side at the board's outer edge). */
+export interface TagBoxMatch {
+  filled: boolean;
+  runsOn: boolean;
+}
+
 /** A point as read: where its column is and the rectangle its body is measured in. */
 export interface DrawnPoint {
   num: number;
@@ -125,6 +134,10 @@ export interface DrawnBoard {
   feltMedians: number[][];
   bar: DrawnPart;
   tray: DrawnPart;
+  /** Whether the tagged bar box matches the drawn bar (null = no tag or no paint). */
+  barMatch?: TagBoxMatch | null;
+  /** Whether the tagged off-tray box matches the drawn tray (null = no tag or no paint). */
+  trayMatch?: TagBoxMatch | null;
 }
 
 /** What the reader is given: the picture and the tagged boxes, all in buffer px. */
@@ -485,6 +498,122 @@ function measurePart(
   };
 }
 
+/** The bar's tag taken together the way readBarBox merges it: the bounding
+ *  union of every tagged box with positive area, or null when there are none. */
+function mergeBarTags(tags: ReaderRect[]): ReaderRect | null {
+  const rects = tags.filter((t) => t.width > 0 && t.height > 0);
+  if (rects.length === 0) return null;
+  const x0 = Math.min(...rects.map((t) => t.x));
+  const y0 = Math.min(...rects.map((t) => t.y));
+  const x1 = Math.max(...rects.map((t) => t.x + t.width));
+  const y1 = Math.max(...rects.map((t) => t.y + t.height));
+  return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+}
+
+/** The off tray's tag taken together the way readOffTray merges it: start from
+ *  the first piece and absorb every other piece whose x-range overlaps by at
+ *  least half the narrower and whose vertical gap is at most a tenth of the
+ *  taller. Returns null when there are none. */
+function mergeTrayTags(tags: ReaderRect[]): ReaderRect | null {
+  const boxes = tags.filter((t) => t.width > 0 && t.height > 0);
+  if (boxes.length === 0) return null;
+  const merged = { ...boxes[0] };
+  const parts = [0];
+  let grew = true;
+  while (grew) {
+    grew = false;
+    boxes.forEach((b, i) => {
+      if (parts.includes(i)) return;
+      const overlapX = Math.min(merged.x + merged.width, b.x + b.width) - Math.max(merged.x, b.x);
+      const gapY = Math.max(b.y - (merged.y + merged.height), merged.y - (b.y + b.height));
+      if (overlapX < 0.5 * Math.min(merged.width, b.width) || gapY > 0.1 * Math.max(merged.height, b.height)) return;
+      const right = Math.max(merged.x + merged.width, b.x + b.width);
+      const bottom = Math.max(merged.y + merged.height, b.y + b.height);
+      merged.x = Math.min(merged.x, b.x);
+      merged.y = Math.min(merged.y, b.y);
+      merged.width = right - merged.x;
+      merged.height = bottom - merged.y;
+      parts.push(i);
+      grew = true;
+    });
+  }
+  return merged;
+}
+
+/** The part's vertical extent (top..bottom rows) within the board's rims, read
+ *  down the run's middle column the way heightCoverage does: a row is "part"
+ *  where it is nearer the part's colour than the felt's, near gaps are joined,
+ *  and the segment holding the middle line is the body. */
+function partVerticalExtent(
+  run: [number, number],
+  topRim: number,
+  bottomRim: number,
+  middleLine: number,
+  partColour: number[],
+  felt: number[],
+  at: AtFn,
+): { top: number; bottom: number } {
+  const walkTop = Math.round(topRim);
+  const walkBottom = Math.round(bottomRim);
+  if (walkBottom < walkTop) return { top: Math.round(middleLine), bottom: Math.round(middleLine) };
+  const x = Math.round(run[0] + (run[1] - run[0]) / 2);
+  const total = walkBottom - walkTop + 1;
+  const target = Math.round(middleLine - topRim);
+  const mergeGap = Math.max(1, Math.round(0.06 * (bottomRim - topRim)));
+  const segments: [number, number][] = [];
+  let start: number | null = null;
+  for (let offset = 0; offset < total; offset++) {
+    const y = walkTop + offset;
+    const colour = at(x, y);
+    if (rgbDist(colour, partColour) < rgbDist(colour, felt)) {
+      if (start === null) start = offset;
+    } else if (start !== null) {
+      segments.push([start, offset - 1]);
+      start = null;
+    }
+  }
+  if (start !== null) segments.push([start, total - 1]);
+  const merged: [number, number][] = [];
+  for (const segment of segments) {
+    const previous = merged[merged.length - 1];
+    if (previous && segment[0] - previous[1] - 1 <= mergeGap) previous[1] = segment[1];
+    else merged.push([segment[0], segment[1]]);
+  }
+  if (merged.length === 0) return { top: Math.round(middleLine), bottom: Math.round(middleLine) };
+  const chosen = merged.find((segment) => segment[0] <= target && target <= segment[1]) ?? merged[0];
+  return { top: walkTop + chosen[0], bottom: walkTop + chosen[1] };
+}
+
+/** Whether the tagged box matches the drawn part. Returns null when there is no
+ *  box or the part is not drawn (that is F29/F32's business, never this one's). */
+function measureTagBoxMatch(args: {
+  box: ReaderRect | null;
+  part: DrawnPart;
+  topRim: number;
+  bottomRim: number;
+  middleLine: number;
+  at: AtFn;
+  outerLeft: boolean;
+  outerRight: boolean;
+  tol?: number;
+}): TagBoxMatch | null {
+  const { box, part, topRim, bottomRim, middleLine, at, outerLeft, outerRight } = args;
+  const felt = part.feltBeside;
+  const partColour = part.middleBandColour;
+  if (!box || !part.present || !felt || !partColour) return null;
+  const tol = args.tol ?? 3;
+  // (a) FILLED BY THE PART: the part covers the box horizontally.
+  const filled = part.x <= box.x + tol && part.x + part.width >= box.x + box.width - tol;
+  // (b) COLOUR DOES NOT RUN ON PAST THE BOX: not past left/right (skip a side
+  //     that sits at the board's outer edge, past the points) and not past top/bottom.
+  const runsLeft = !outerLeft && part.x < box.x - tol;
+  const runsRight = !outerRight && part.x + part.width > box.x + box.width + tol;
+  const extent = partVerticalExtent([part.x, part.x + part.width - 1], topRim, bottomRim, middleLine, partColour, felt, at);
+  const runsTop = extent.top < box.y - tol;
+  const runsBottom = extent.bottom > box.y + box.height + tol;
+  return { filled, runsOn: runsLeft || runsRight || runsTop || runsBottom };
+}
+
 /** Read the drawn board from the picture. Pure: no DOM, no browser, no globals. */
 export function measureDrawnBoard(input: BoardReaderInput): DrawnBoard {
   const { width, height, data, boardArea, points } = input;
@@ -497,6 +626,8 @@ export function measureDrawnBoard(input: BoardReaderInput): DrawnBoard {
       feltMedians: [],
       bar: undrawnPart(),
       tray: undrawnPart(),
+      barMatch: null,
+      trayMatch: null,
     };
   }
 
@@ -597,13 +728,45 @@ export function measureDrawnBoard(input: BoardReaderInput): DrawnBoard {
   const feltMedians = [leftFelt, rightFelt];
   const bandFelt = medianColour(feltMedians);
 
+  const bar = measurePart(input.barTags, bandRows, bandFelt, topRim, bottomRim, middleLine, pitch, boardArea, columnRanges, at);
+  const tray = measurePart(input.trayTags, bandRows, bandFelt, topRim, bottomRim, middleLine, pitch, boardArea, columnRanges, at);
+
+  // A box side that sits at the board's outer edge faces the page or frame,
+  // which may share the part's own colour (a real build's frame did), so its
+  // colour continuing there is not "running on past the box". The outer side
+  // is the one past the points: the tray's far end, and a bar moved to the
+  // board's edge.
+  const ptsLeft = Math.min(...points.map((p) => p.x));
+  const ptsRight = Math.max(...points.map((p) => p.x + p.width));
+  const barBox = mergeBarTags(input.barTags);
+  const trayBox = mergeTrayTags(input.trayTags);
+  const outerLeft = (box: ReaderRect) => box.x <= ptsLeft + 3;
+  const outerRight = (box: ReaderRect) => box.x + box.width >= ptsRight - 3;
+
+  const barMatch = measureTagBoxMatch({
+    box: barBox,
+    part: bar,
+    topRim, bottomRim, middleLine, at,
+    outerLeft: !!barBox && outerLeft(barBox),
+    outerRight: !!barBox && outerRight(barBox),
+  });
+  const trayMatch = measureTagBoxMatch({
+    box: trayBox,
+    part: tray,
+    topRim, bottomRim, middleLine, at,
+    outerLeft: !!trayBox && outerLeft(trayBox),
+    outerRight: !!trayBox && outerRight(trayBox),
+  });
+
   return {
     boardArea,
     points: drawnPoints,
     middleLine,
     middleBand: { x: boardArea.x, y: bandTop, width: boardArea.width, height: Math.max(0, bandBottom - bandTop) },
     feltMedians,
-    bar: measurePart(input.barTags, bandRows, bandFelt, topRim, bottomRim, middleLine, pitch, boardArea, columnRanges, at),
-    tray: measurePart(input.trayTags, bandRows, bandFelt, topRim, bottomRim, middleLine, pitch, boardArea, columnRanges, at),
+    bar,
+    barMatch,
+    tray,
+    trayMatch,
   };
 }

@@ -22,6 +22,7 @@ export type {
   PartClassification,
   ReaderPoint,
   ReaderRect,
+  TagBoxMatch,
 } from "./board-reader.ts";
 
 export interface PointBox {
@@ -1296,6 +1297,8 @@ export async function readDrawnBoard(page: Page): Promise<DrawnBoard> {
         feltMedians: [],
         bar: { present: false, x: 0, width: 0, heightCoverage: 0, middleBandColour: null, hasEdge: false, classification: "undrawn", feltBeside: null, deltaE: null },
         tray: { present: false, x: 0, width: 0, heightCoverage: 0, middleBandColour: null, hasEdge: false, classification: "undrawn", feltBeside: null, deltaE: null },
+        barMatch: null,
+        trayMatch: null,
       };
     }
 
@@ -1335,6 +1338,8 @@ export async function readDrawnBoard(page: Page): Promise<DrawnBoard> {
       feltMedians: measured.feltMedians,
       bar: { ...measured.bar, x: measured.bar.x / raw.dpr, width: measured.bar.width / raw.dpr },
       tray: { ...measured.tray, x: measured.tray.x / raw.dpr, width: measured.tray.width / raw.dpr },
+      barMatch: measured.barMatch,
+      trayMatch: measured.trayMatch,
     };
   } finally {
     await hideStyle.evaluate((el) => (el as HTMLElement).remove()).catch(() => undefined);

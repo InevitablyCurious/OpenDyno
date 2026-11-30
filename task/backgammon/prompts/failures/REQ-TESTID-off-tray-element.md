@@ -1,0 +1,1 @@
+Their automation finds the off tray by the element tagged "off-tray" and takes that element to be the whole off tray as drawn, but the two don't match: the off tray's colour runs on past the tagged element, or the tagged element covers board that isn't off tray.

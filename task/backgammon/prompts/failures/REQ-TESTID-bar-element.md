@@ -1,0 +1,1 @@
+Their automation finds the bar by the element tagged "bar" and takes that element to be the whole bar as drawn, but the two don't match: the bar's colour runs on past the tagged element, or the tagged element covers board that isn't bar.

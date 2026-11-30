@@ -772,6 +772,8 @@ _ALLOWLIST: dict[str, str] = {
     "REQ-TESTID/dom": "fires only on a Playwright or DOM error, exactly 'automation fell over'",
     "REQ-TESTID/id.${id}": "each of the id templates is true for the missing-id fault",
     "REQ-TESTID/point-column": "the overlap fault is named by the general line exactly",
+    "REQ-TESTID/bar-element": "the mismatch fault is named by the general line exactly (runs on past, or covers board that isn't the bar)",
+    "REQ-TESTID/off-tray-element": "the mismatch fault is named by the general line exactly (runs on past, or covers board that isn't the off tray)",
     "REQ-TESTID/pregate": "fires only on an outer browser-launch error, exactly 'the whole run fell over'",
     "REQ-TESTID/testid.${testId}": "each of the tag templates is true for the missing-tag fault",
 }

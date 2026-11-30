@@ -11,7 +11,7 @@ import {
   startServer,
   stopServer,
 } from "../lib/harness.ts";
-import { overlaps, readOffTray } from "../frontend/board-geometry.ts";
+import { overlaps, readDrawnBoard, readOffTray } from "../frontend/board-geometry.ts";
 import { countDrawnCheckers } from "./checker-drawn.ts";
 
 export interface Problem {
@@ -863,6 +863,49 @@ export async function runPreGate(): Promise<PreGateResult> {
         }
       }
 
+      // ── THE BAR'S TAG IS ON THE ELEMENT THAT DRAWS THE WHOLE BAR ──────────
+      // The build prompt puts `data-testid="bar"` on the one element that draws
+      // the whole bar, in its own visible colour. This check reads the picture
+      // once (checkers and hints hidden, the reader's own capture) and compares
+      // the box the tagged element occupies with the bar the picture actually
+      // draws: the tagged box must be filled by the bar, and the bar's colour
+      // must not run on past it. No tag at all is REQ-TESTID/bar's finding, and
+      // no paint at all is F29's — here we stay silent on both. The off tray is
+      // asked the same two questions, except past its outer end (away from the
+      // points) the page or frame may share the tray's colour, so that side is
+      // not "running on past the box".
+      {
+        const drawn = await readDrawnBoard(page);
+        const bar = drawn.barMatch;
+        if (bar && !bar.filled) {
+          add(
+            'REQ-TESTID/bar-element — the element tagged "bar" is the whole bar as drawn',
+            'the element tagged "bar" is the whole bar as drawn',
+            "the tagged element covers board that isn't the bar",
+          );
+        } else if (bar && bar.runsOn) {
+          add(
+            'REQ-TESTID/bar-element — the element tagged "bar" is the whole bar as drawn',
+            'the element tagged "bar" is the whole bar as drawn',
+            "the bar's colour runs on past the tagged element",
+          );
+        }
+        const tray = drawn.trayMatch;
+        if (tray && !tray.filled) {
+          add(
+            'REQ-TESTID/off-tray-element — the element tagged "off-tray" is the whole off tray as drawn',
+            'the element tagged "off-tray" is the whole off tray as drawn',
+            "the tagged element covers board that isn't the off tray",
+          );
+        } else if (tray && tray.runsOn) {
+          add(
+            'REQ-TESTID/off-tray-element — the element tagged "off-tray" is the whole off tray as drawn',
+            'the element tagged "off-tray" is the whole off tray as drawn',
+            "the off tray's colour runs on past the tagged element",
+          );
+        }
+      }
+
       // ── RELOAD SURVIVAL, MANUALLY SPLIT ────────────────────────────────────
       // Same either/or semantics as `countedElement`, but the render complaint
       // is its own gate (`die-reload`): after a reload, "not drawn" means the
@@ -987,6 +1030,8 @@ export async function runPreGate(): Promise<PreGateResult> {
           `REQ-TESTID/${label}`,
         ]),
         "REQ-TESTID/point-column",
+        "REQ-TESTID/bar-element",
+        "REQ-TESTID/off-tray-element",
         ...(gameplayScoped ? ["REQ-RENDER/die-reload", "REQ-HINT/hint"] : []),
       );
     } catch (error) {

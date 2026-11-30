@@ -160,6 +160,8 @@ for (const label of COUNTED_ELEMENT_LABELS) {
 }
 // The prompt puts each point's tag on its column; no two may overlap.
 checkGate("REQ-TESTID/point-column", "each point's tag is on its own column");
+checkGate("REQ-TESTID/bar-element", 'the element tagged "bar" is the whole bar as drawn');
+checkGate("REQ-TESTID/off-tray-element", 'the element tagged "off-tray" is the whole off tray as drawn');
 checkGate("REQ-RENDER/die-reload", "the dice survive a reload");
 
 // ── behaviour ───────────────────────────────────────────────────────────────

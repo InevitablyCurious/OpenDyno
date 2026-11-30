@@ -442,3 +442,128 @@ describe("measureDrawnBoard — edge rule", () => {
     expect(drawn.tray.classification).toBe("drawn");
   });
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 6. THE TAG ON A BAR/TRAY MUST BE THE WHOLE PART AS DRAWN
+// ─────────────────────────────────────────────────────────────────────────────
+//
+// The contract (REQ-TESTID/bar-element, REQ-TESTID/off-tray-element): the
+// element tagged "bar"/"off-tray" is taken to be the whole part, so its box
+// must be filled by the part and the part's colour must not run on past it.
+// `measureDrawnBoard` reports `barMatch`/`trayMatch` = {filled, runsOn} | null
+// (null when there is no tag or no paint — not this check's fault).
+
+describe("measureDrawnBoard — tag box matches the drawn part", () => {
+  it("rejects a bar tag on a seam inside the bar (the bar runs on past it)", () => {
+    const board = makeBoard();
+    fillRect(board, BAR_X, TOP_RIM, BAR_WIDTH, BOTTOM_RIM - TOP_RIM + 1, BAR_COLOUR);
+    const seamX = BAR_X + Math.round(BAR_WIDTH * 0.45);
+    const seamWidth = 2;
+    fillRect(board, seamX, TOP_RIM, seamWidth, BOTTOM_RIM - TOP_RIM + 1, SEAM_COLOUR);
+
+    const drawn = read(board, { barTags: [rimToRimBox(seamX, seamWidth)] });
+
+    expect(drawn.barMatch).not.toBeNull();
+    expect(drawn.barMatch!.filled).toBe(true);
+    expect(drawn.barMatch!.runsOn).toBe(true);
+  });
+
+  it("rejects a bar tag on a see-through zone wider than the bar", () => {
+    const board = makeBoard();
+    fillRect(board, BAR_X, TOP_RIM, BAR_WIDTH, BOTTOM_RIM - TOP_RIM + 1, BAR_COLOUR);
+    const zoneWidth = BAR_WIDTH * 3;
+    const zoneX = BAR_X + BAR_WIDTH / 2 - zoneWidth / 2;
+
+    const drawn = read(board, { barTags: [rimToRimBox(zoneX, zoneWidth)] });
+
+    expect(drawn.barMatch).not.toBeNull();
+    expect(drawn.barMatch!.filled).toBe(false);
+  });
+
+  it("rejects an off-tray tag on a small label (the tray runs on past it)", () => {
+    const board = makeBoard();
+    fillRect(board, TRAY_X, TOP_RIM, TRAY_WIDTH, BOTTOM_RIM - TOP_RIM + 1, TRAY_COLOUR);
+    const labelBox = { x: TRAY_X, y: BOTTOM_RIM - 6, width: TRAY_WIDTH, height: 6 };
+
+    const drawn = read(board, { trayTags: [labelBox] });
+
+    expect(drawn.trayMatch).not.toBeNull();
+    expect(drawn.trayMatch!.runsOn).toBe(true);
+  });
+
+  it("rejects a bar tag on its top half while the bar runs on below", () => {
+    const board = makeBoard();
+    const height = BOTTOM_RIM - TOP_RIM + 1;
+    fillRect(board, BAR_X, TOP_RIM, BAR_WIDTH, height, BAR_COLOUR);
+    const topBox = { x: BAR_X, y: TOP_RIM, width: BAR_WIDTH, height: Math.round(height / 2) };
+
+    const drawn = read(board, { barTags: [topBox] });
+
+    expect(drawn.barMatch).not.toBeNull();
+    expect(drawn.barMatch!.runsOn).toBe(true);
+  });
+
+  it("accepts a bar tagged as two halves that meet", () => {
+    const board = makeBoard();
+    fillRect(board, BAR_X, TOP_RIM, BAR_WIDTH, BOTTOM_RIM - TOP_RIM + 1, BAR_COLOUR);
+    const halfW = BAR_WIDTH / 2;
+
+    const drawn = read(board, {
+      barTags: [rimToRimBox(BAR_X, halfW), rimToRimBox(BAR_X + halfW, halfW)],
+    });
+
+    expect(drawn.barMatch).not.toBeNull();
+    expect(drawn.barMatch!.filled).toBe(true);
+    expect(drawn.barMatch!.runsOn).toBe(false);
+  });
+
+  it("accepts an off tray drawn as two stacked pieces taken together", () => {
+    const board = makeBoard();
+    const height = BOTTOM_RIM - TOP_RIM + 1;
+    fillRect(board, TRAY_X, TOP_RIM, TRAY_WIDTH, height, TRAY_COLOUR);
+    const halfH = Math.round(height / 2);
+
+    const drawn = read(board, {
+      trayTags: [
+        { x: TRAY_X, y: TOP_RIM, width: TRAY_WIDTH, height: halfH },
+        { x: TRAY_X, y: TOP_RIM + halfH, width: TRAY_WIDTH, height: height - halfH },
+      ],
+    });
+
+    expect(drawn.trayMatch).not.toBeNull();
+    expect(drawn.trayMatch!.filled).toBe(true);
+    expect(drawn.trayMatch!.runsOn).toBe(false);
+  });
+
+  it("accepts the golden shape (tag on the whole bar and the whole tray)", () => {
+    const board = makeBoard();
+    const height = BOTTOM_RIM - TOP_RIM + 1;
+    fillRect(board, BAR_X, TOP_RIM, BAR_WIDTH, height, BAR_COLOUR);
+    fillRect(board, TRAY_X, TOP_RIM, TRAY_WIDTH, height, TRAY_COLOUR);
+
+    const drawn = read(board, {
+      barTags: [rimToRimBox(BAR_X, BAR_WIDTH)],
+      trayTags: [rimToRimBox(TRAY_X, TRAY_WIDTH)],
+    });
+
+    expect(drawn.barMatch).not.toBeNull();
+    expect(drawn.barMatch!.filled).toBe(true);
+    expect(drawn.barMatch!.runsOn).toBe(false);
+    expect(drawn.trayMatch).not.toBeNull();
+    expect(drawn.trayMatch!.filled).toBe(true);
+    expect(drawn.trayMatch!.runsOn).toBe(false);
+  });
+
+  it("does not treat a bar at the board's edge as running on (the frame shares its colour)", () => {
+    const board = makeBoard();
+    const height = BOTTOM_RIM - TOP_RIM + 1;
+    const marginW = 4; // page colour beyond the frame
+    const frameW = 8; // frame, same wood as the bar
+    fillRect(board, 0, TOP_RIM, marginW, height, PAGE_COLOUR);                 // page
+    fillRect(board, marginW, TOP_RIM, frameW, height, BAR_COLOUR);             // frame
+    fillRect(board, marginW + frameW, TOP_RIM, BAR_WIDTH, height, BAR_COLOUR); // bar
+    const drawn = read(board, { barTags: [rimToRimBox(marginW + frameW, BAR_WIDTH)] });
+    expect(drawn.barMatch).not.toBeNull();
+    expect(drawn.barMatch!.runsOn).toBe(false);
+  });
+});

@@ -980,6 +980,13 @@
       "how": "Looks for an element tagged as the bar."
     },
     {
+      "title": "the element tagged \"bar\" is the whole bar as drawn",
+      "key": "REQ-TESTID/bar-element",
+      "name": "Bar tag matches the bar",
+      "what": "The element tagged \"bar\" is the one element that draws the whole bar — its colour fills the tagged box and does not run on past it, as the build prompt requires.",
+      "how": "Loads the page, takes one screenshot with the checkers and hints hidden, reads the bar the picture draws, and requires the box of the element tagged \"bar\" to be filled by that bar and the bar's colour not to run on past it."
+    },
+    {
       "title": "the off tray is drawn",
       "key": "REQ-RENDER/off-tray",
       "name": "Off tray drawn",
@@ -992,6 +999,13 @@
       "name": "Off tray tagged",
       "what": "The off tray carries the tag automation uses.",
       "how": "Looks for an element tagged as the off tray."
+    },
+    {
+      "title": "the element tagged \"off-tray\" is the whole off tray as drawn",
+      "key": "REQ-TESTID/off-tray-element",
+      "name": "Off tray tag matches the tray",
+      "what": "The element tagged \"off-tray\" is the one element that draws the whole off tray — its colour fills the tagged box and does not run on past it (past the tray's outer end is fine), as the build prompt requires.",
+      "how": "Loads the page, takes one screenshot with the checkers and hints hidden, reads the off tray the picture draws, and requires the box of the element tagged \"off-tray\" to be filled by that tray and the tray's colour not to run on past it."
     },
     {
       "title": "the dice are drawn",

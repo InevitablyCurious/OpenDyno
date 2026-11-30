@@ -907,9 +907,17 @@
       "first": "The bar shows up on screen, but their automation can't select it — it looks for the bar column tagged \"bar\".",
       "repeat": "The bar is still on screen without the tagging their automation looks for — the bar column tagged \"bar\"."
     },
+    "REQ-TESTID/bar-element": {
+      "first": "Their automation finds the bar by the element tagged \"bar\" and takes that element to be the whole bar as drawn, but the two don't match: the bar's colour runs on past the tagged element, or the tagged element covers board that isn't bar.",
+      "repeat": "The element tagged \"bar\" still doesn't match the bar drawn on screen — their automation takes the tagged element to be the whole bar."
+    },
     "REQ-TESTID/off-tray": {
       "first": "The off tray shows up on screen, but their automation can't select it — it looks for the off tray tagged \"off-tray\".",
       "repeat": "The off tray is still on screen without the tagging their automation looks for — the off tray tagged \"off-tray\"."
+    },
+    "REQ-TESTID/off-tray-element": {
+      "first": "Their automation finds the off tray by the element tagged \"off-tray\" and takes that element to be the whole off tray as drawn, but the two don't match: the off tray's colour runs on past the tagged element, or the tagged element covers board that isn't off tray.",
+      "repeat": "The element tagged \"off-tray\" still doesn't match the off tray drawn on screen — their automation takes the tagged element to be the whole off tray."
     },
     "REQ-TESTID/die": {
       "first": "The dice show up on screen, but their automation can't select them — it looks for each die tagged \"die\", at least two showing after a roll.",
