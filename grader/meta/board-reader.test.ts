@@ -463,6 +463,27 @@ describe("measureDrawnBoard — tag box matches the drawn part", () => {
     expect(drawn.trayMatch!.runsOn).toBe(false);
   });
 
+  it("accepts a tray whose soft drop shadow fades out just past its tag", () => {
+    // Saved build sel-9c163ce7b29d3080 (2026-11-30): a tray with a box-shadow was
+    // told "the off tray's colour runs on past the tagged element".
+    const board = makeBoard();
+    const height = BOTTOM_RIM - TOP_RIM + 1;
+    fillRect(board, TRAY_X, TOP_RIM, TRAY_WIDTH, height, TRAY_COLOUR);
+    for (let i = 1; i <= 5; i++) {
+      for (let y = TOP_RIM; y < TOP_RIM + height; y++) {
+        const f = feltAt(y);
+        const k = 1 - i / 6; // fades from near the tray's colour to the felt
+        fillRect(board, TRAY_X - i, y, 1, 1, f.map((v, c) => Math.round(v + (TRAY_COLOUR[c] - v) * k)));
+      }
+    }
+
+    const drawn = read(board, { trayTags: [rimToRimBox(TRAY_X, TRAY_WIDTH)] });
+
+    expect(drawn.trayMatch).not.toBeNull();
+    expect(drawn.trayMatch!.filled).toBe(true);
+    expect(drawn.trayMatch!.runsOn).toBe(false);
+  });
+
   it("accepts the golden shape (tag on the whole bar and the whole tray)", () => {
     const board = makeBoard();
     const height = BOTTOM_RIM - TOP_RIM + 1;

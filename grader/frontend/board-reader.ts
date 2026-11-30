@@ -46,6 +46,8 @@ export function colourDeltaE(a: number[], b: number[]): number {
 export const FAINT_FROM = 3;
 /** ΔE from which a colour stands out from the board (or an RGB distance over 45). */
 export const STANDS_OUT_FROM = 8;
+/** How far a part's paint must run past its tag box before it "runs on" (a shadow or anti-aliased edge does not). */
+const RUN_ON_PX = 8;
 
 /** A box in buffer pixels: left edge, top edge, width, height. */
 export interface ReaderRect {
@@ -447,9 +449,10 @@ function partHorizontalExtent(
   felt: number[],
   boardWidth: number,
   at: AtFn,
+  apartFrom: number = FAINT_FROM,
 ): { left: number; right: number } {
   const yy = Math.round(y);
-  const isPart = (x: number): boolean => colourDeltaE(at(x, yy), felt) >= FAINT_FROM;
+  const isPart = (x: number): boolean => colourDeltaE(at(x, yy), felt) >= apartFrom;
   const leftBound = 0;
   const rightBound = Math.max(0, boardWidth - 1);
   const start = Math.min(rightBound, Math.max(leftBound, Math.round(box.x + box.width / 2)));
@@ -492,10 +495,17 @@ function measureTagBoxMatch(args: {
   const filled = h.left <= box.x + tol && h.right >= box.x + box.width - 1 - tol;
   // (b) COLOUR DOES NOT RUN ON PAST THE BOX: not past left/right (skip a side
   //     that sits at the board's outer edge, past the points) and not past top/bottom.
-  const runsLeft = !outerLeft && h.left < box.x - tol;
-  const runsRight = !outerRight && h.right > box.x + box.width - 1 + tol;
-  const runsTop = extent.top < box.y - tol;
-  const runsBottom = extent.bottom > box.y + box.height + tol;
+  //     "Runs on" is paint that stands out from the felt (STANDS_OUT_FROM, not
+  //     the faint FAINT_FROM) for more than RUN_ON_PX past the box: a drop
+  //     shadow or anti-aliased edge fades out within a few pixels (saved build
+  //     sel-9c163ce7b29d3080's tray, told "the colour runs on past" of its own
+  //     box-shadow, 2026-11-30), while a part drawn past its tag runs on for a
+  //     seam's or a label's whole bar or tray.
+  const run = partHorizontalExtent(box, walkY, felt, boardWidth, at, STANDS_OUT_FROM);
+  const runsLeft = !outerLeft && run.left < box.x - RUN_ON_PX;
+  const runsRight = !outerRight && run.right > box.x + box.width - 1 + RUN_ON_PX;
+  const runsTop = extent.top < box.y - RUN_ON_PX;
+  const runsBottom = extent.bottom > box.y + box.height + RUN_ON_PX;
   return { filled, runsOn: runsLeft || runsRight || runsTop || runsBottom };
 }
 
