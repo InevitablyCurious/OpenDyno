@@ -653,8 +653,8 @@
     },
     "F64": {
       "name": "The Fast Forward button appears only in a race",
-      "what": "On your turn in a pure race — nothing on the bar and every one of your checkers past every one of the computer's — a button appears to play the rest out for you; anywhere else, like the opening position, it stays hidden.",
-      "how": "In a browser: on a new game requires the fastForwardBtn button hidden ([aspect: outside]); then sets a race on the player's turn (every piece home on both sides) and requires the button visible ([aspect: shown]) with a label containing \"Fast Forward\" ([aspect: label]), still there once the player has rolled and the page has drawn it ([aspect: shownrolled]) and once the moves are played ([aspect: shownplayed]).",
+      "what": "On your turn in a pure race — nothing on the bar and every one of your checkers past every one of the computer's — a button appears to play the rest out for you (hidden outside a race is F96's, told at the first roll).",
+      "how": "In a browser: sets a race on the player's turn (every piece home on both sides) and requires the button visible ([aspect: shown]) with a label containing \"Fast Forward\" ([aspect: label]), still there once the player has rolled and the page has drawn it ([aspect: shownrolled]) and once the moves are played ([aspect: shownplayed]).",
       "looks": "page"
     },
     "F65": {
@@ -829,6 +829,12 @@
       "name": "Clicking the off tray bears the picked piece off",
       "what": "With a piece picked up that can bear off, clicking anywhere in the off tray bears it off, the same as its off hint.",
       "how": "In a browser: every white piece home, the roll dealt 5-4 by the build's own roll; picks up the piece on 5 and clicks inside the off tray clear of every hint. The piece must be borne off within 3 s. Then, as Jerry played it (2026-11-27): pieces on the 6- and 4-points, a 6-4 rolled, one piece borne off the 6-point with the 6; with the 4 left, the other piece on the 6-point must show a move ([aspect: optional]).",
+      "looks": "page"
+    },
+    "F96": {
+      "name": "The Fast Forward button stays hidden until the race",
+      "what": "The Fast Forward button stays hidden until the game is a race: at the start of a new game and after the first roll the pieces can still hit each other, so it is not on screen.",
+      "how": "In a browser: on a new game requires the fastForwardBtn button hidden ([aspect: start]); then rolls the opening 5-3 the player wins and, once the page has drawn the roll, requires it still hidden ([aspect: firstroll]). Split from F64 (2026-12-01) so a player meets it where it is told, at the first roll; a failure hands back the brief's Fast Forward sentence.",
       "looks": "page"
     },
     "G36": {
@@ -1161,7 +1167,8 @@
         "F18",
         "F19",
         "F54",
-        "F68"
+        "F68",
+        "F96"
       ]
     },
     {

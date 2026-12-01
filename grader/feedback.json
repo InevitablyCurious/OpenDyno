@@ -1811,10 +1811,6 @@
       "first": "I couldn't find the Fast Forward button when I wanted it.",
       "repeat": "Again I couldn't find the Fast Forward button when I wanted it."
     },
-    "F64.outside": {
-      "first": "A Fast Forward button was already showing at the start of a new game.",
-      "repeat": "Again a Fast Forward button was showing at the start of a new game."
-    },
     "F64.shown": {
       "first": "At the start of my turn, before I'd rolled, all my pieces were past the computer's and nothing could be hit any more — and no Fast Forward button showed.",
       "repeat": "Again at the start of my turn, before rolling, with all my pieces past the computer's, no Fast Forward button showed."
@@ -2482,6 +2478,18 @@
     "F37.shape": {
       "first": "Their measurements of the page: {measured}. The brief keeps the whole board — its points, the bar and the off tray — 1.4 times as wide as it is tall, sized to the window.",
       "repeat": "Their measurements again: {measured} — the board still isn't 1.4 times as wide as it is tall."
+    },
+    "F96": {
+      "first": "The Fast Forward button shows while the pieces can still hit each other.",
+      "repeat": "The Fast Forward button still shows while the pieces can still hit each other."
+    },
+    "F96.start": {
+      "first": "A Fast Forward button was already showing at the start of a new game, while the pieces could still hit each other. I only expect it once no piece can hit another.",
+      "repeat": "Again a Fast Forward button was showing at the start of a new game, while the pieces could still hit each other."
+    },
+    "F96.firstroll": {
+      "first": "After my first roll a Fast Forward button showed, while the pieces could still hit each other. I only expect it once no piece can hit another.",
+      "repeat": "Again a Fast Forward button showed after my first roll, while the pieces could still hit each other."
     }
   }
 }

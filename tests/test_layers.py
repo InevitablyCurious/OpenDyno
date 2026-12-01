@@ -39,8 +39,9 @@ def test_load_layers_reads_the_map() -> None:
     # F74 removed; F93, F94 and F95 added (the operator, 2026-11-12/13); G37 split
     # from G23, G38 added (2026-11-16); REQ-TESTID/bar-element and
     # REQ-TESTID/off-tray-element added (WO-C01-PHASE1, 2026-11-30);
-    # REQ-TESTID/point-element added (WO-C01-POINTS-CONTRACT, 2026-11-30).
-    assert len(LAYERS.checks) == 169
+    # REQ-TESTID/point-element added (WO-C01-POINTS-CONTRACT, 2026-11-30); F96 split from
+    # F64 (the operator, 2026-12-01: Fast Forward hidden until the race, told at the first roll).
+    assert len(LAYERS.checks) == 170
     assert len(LAYERS.stages) == 19
     assert LAYERS.stages[1] == 1  # first look, the board surface
     assert LAYERS.stages[6] == 1  # first look's last stage, the pieces

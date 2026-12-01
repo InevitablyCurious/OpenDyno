@@ -3439,12 +3439,9 @@ async function pageKeepsAnswering(page: Page, message: string): Promise<void> {
 
 test("[F64] REQ-FASTFORWARD-SHOW — the Fast Forward button appears only in a race", async ({ page }) => {
   test.setTimeout(60_000);
-  // A new game is no race: the button is not on screen.
+  // Hidden outside a race — at the start of a new game and after the first roll — is
+  // F96's, told at the first roll where a player meets it (the operator, 2026-12-01).
   await openApp(page);
-  await expect(
-    page.getByTestId("fastForwardBtn"),
-    "[aspect: outside] a Fast Forward button showed at the start of a new game",
-  ).toBeHidden();
 
   // A race on the player's turn, every piece home on both sides.
   const points = emptyPoints();
@@ -3492,6 +3489,26 @@ test("[F64] REQ-FASTFORWARD-SHOW — the Fast Forward button appears only in a r
   await page.reload();
   await expect(page.getByTestId("board"), "[needs: F01]").toBeVisible();
   await expect(button, "[aspect: shownplayed] no Fast Forward button showed in a race once the player's moves were played").toBeVisible();
+});
+
+// [F96] Hidden until the race. The operator, 2026-12-01: "When i open the game and roll my first move the
+// fast forward button is immediately available. The fast forward button can only be
+// played after there are no pieces that are able to hit one another." A player meets
+// it at the first roll, so it is told there (stage 7), not at bearing off with the
+// rest of F64 (split from F64's [aspect: outside]): run 1796135330's build tested the
+// race on each side's most advanced piece instead of its rearmost and showed the
+// button from the first roll, while every later stage was still failing. Judged at
+// the start of a new game and once the player has won the opening roll and is to move.
+test("[F96] REQ-FASTFORWARD-HIDDEN — the Fast Forward button stays hidden until the race", async ({ page }) => {
+  test.setTimeout(60_000);
+  await openApp(page);
+  const button = page.getByTestId("fastForwardBtn");
+  await expect(button, "[aspect: start] [brief] a Fast Forward button showed at the start of a new game").toBeHidden();
+  // The opening roll the player wins (5 against 3), so the turn and its moves are theirs.
+  await postJson<ApiState>(page, "/api/debug/roll", { dice: [5, 3] });
+  await rollAndCheck(page, [5, 3], () => clickOpeningRoll(page));
+  await waitForBoardSettled(page);
+  await expect(button, "[aspect: firstroll] [brief] a Fast Forward button showed after the player's first roll").toBeHidden();
 });
 
 test("[F65] REQ-FASTFORWARD-PLAYOUT — Fast Forward plays the race out to a win", async ({ page }) => {
