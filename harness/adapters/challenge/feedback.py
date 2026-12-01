@@ -503,9 +503,14 @@ def no_answer_line(observed: str, *, pass_kind: str) -> str | None:
 MOVE_REFUSED = "MOVE REFUSED"
 _MOVE_REFUSED_RE = re.compile(
     r"MOVE REFUSED:\s*(?P<frm>\d+)->(?P<to>\d+) with the (?P<die>\d)"
+    r"(?:\s*\[position: (?P<pos>[^\]]+)\])?"
 )
 _MOVE_REFUSED_FIRST = "They played {frm}->{to} with the {die} through your server, a legal move in that position, and it did not take."
 _MOVE_REFUSED_REPEAT = "They played {frm}->{to} with the {die} through your server again, and it still did not take."
+# The position it was refused in, from the grader's `[position: …]` (grader/lib/harness.ts
+# describePosition): proof run 1796155153 heard the move three rounds without the position
+# and never found it (open issue O-007, 2026-12-01).
+_MOVE_REFUSED_WHERE = " The position: {pos}."
 
 
 def move_refused_line(observed: str, *, pass_kind: str) -> str | None:
@@ -517,7 +522,10 @@ def move_refused_line(observed: str, *, pass_kind: str) -> str | None:
     if not m:
         return None
     template = _MOVE_REFUSED_REPEAT if pass_kind == "repeat" else _MOVE_REFUSED_FIRST
-    return template.format(frm=m.group("frm"), to=m.group("to"), die=m.group("die"))
+    line = template.format(frm=m.group("frm"), to=m.group("to"), die=m.group("die"))
+    if m.group("pos"):
+        line += _MOVE_REFUSED_WHERE.format(pos=m.group("pos").strip())
+    return line
 
 
 # ── A PRESS OF ROLL THAT ROLLED NOTHING ─────────────────────────────────────

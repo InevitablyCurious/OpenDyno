@@ -457,8 +457,50 @@ export const MOVE_REFUSED = "MOVE REFUSED";
 export async function playMove(m: { from: number; to: number; die: number }): Promise<any> {
   const before = await getState();
   const after = await api("/api/move", { from: m.from, to: m.to, die: m.die });
-  if (!moveTook(before, after)) throw new Error(`${MOVE_REFUSED}: ${m.from}->${m.to} with the ${m.die}`);
+  if (!moveTook(before, after)) {
+    throw new Error(`${MOVE_REFUSED}: ${m.from}->${m.to} with the ${m.die} [position: ${describePosition(before)}]`);
+  }
   return after;
+}
+
+/**
+ * The position a refused move was played in, as an integrating team reads it: where each
+ * side's checkers stand (white from 24 down, black from 1 up, a count when more than one),
+ * the bar and borne off when not empty, the dice left, and the moves the server listed.
+ * Proof run 1796155153 (2026-12-01) heard "They played 3->2 with the 1 … a legal move in
+ * that position" three rounds and never found it: the line named a move, not the position.
+ * Read by feedback.py's `move_refused_line` from the `[position: …]` marker.
+ */
+export function describePosition(s: any): string {
+  const pts: number[] = Array.isArray(s?.points) ? s.points : [];
+  const on = (white: boolean): string[] => {
+    const at: string[] = [];
+    for (let i = 1; i <= 24; i++) {
+      const v = Number(pts[i] ?? 0);
+      if (white ? v > 0 : v < 0) at.push(Math.abs(v) > 1 ? `${i} (${Math.abs(v)})` : `${i}`);
+    }
+    return white ? at.reverse() : at;
+  };
+  const list = (xs: string[]) =>
+    xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : (xs[0] ?? "nowhere");
+  const parts = [`white on ${list(on(true))}`, `black on ${list(on(false))}`];
+  const bar = s?.bar ?? {};
+  const off = s?.off ?? {};
+  if (bar.white || bar.black) parts.push(`on the bar white ${bar.white ?? 0}, black ${bar.black ?? 0}`);
+  if (off.white || off.black) parts.push(`borne off white ${off.white ?? 0}, black ${off.black ?? 0}`);
+  const dice = Array.isArray(s?.remainingDice) ? s.remainingDice : [];
+  parts.push(`dice left ${dice.length ? dice.join(", ") : "none"}`);
+  const where = (n: number, isFrom: boolean) => (isFrom && n === 0 ? "bar" : !isFrom && (n === 25 || n === 0) ? "off" : String(n));
+  if (Array.isArray(s?.legalMoves)) {
+    const legal = s.legalMoves as { from: number; to: number; die: number }[];
+    const shown = legal.slice(0, 8).map((x) => `${where(x.from, true)}->${where(x.to, false)} with the ${x.die}`);
+    parts.push(
+      legal.length === 0
+        ? "your server's legalMoves listed nothing"
+        : `your server's legalMoves listed ${legal.length > 8 ? `${legal.length}, among them` : "only"} ${list(shown)}`,
+    );
+  }
+  return parts.join("; ").replace(/[[\]]/g, "");
 }
 
 /** Whether a move changed the game: the board moved, or a die was spent. */

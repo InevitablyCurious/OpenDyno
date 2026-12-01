@@ -891,6 +891,30 @@ def test_a_call_that_got_no_answer_is_told_as_that_in_any_gate() -> None:
     assert repeat == "They called POST /api/state again and still nothing answered."
 
 
+def test_a_refused_move_line_says_the_position_it_was_refused_in() -> None:
+    # Open issue O-007 (2026-12-01): proof run 1796155153 heard "They played 3->2 with
+    # the 1 … a legal move in that position" three rounds and never found it. The
+    # grader's marker carries the position (harness.ts describePosition); the line says it.
+    from harness.adapters.challenge import ChallengeRunner as R
+
+    pos = (
+        "white on 3 and 1; black on 7; borne off white 13, black 14; dice left 1; "
+        "your server's legalMoves listed only 1->off with the 1"
+    )
+    record = {
+        "check": "[G39] REQ-DEBUG-ROLL — the computer's roll takes the queued dice",
+        "observed": f"Error: MOVE REFUSED: 3->2 with the 1 [position: {pos}]\n    at playMove",
+    }
+    first, voice = R._told_label(record, pass_kind="first")
+    assert voice == "team"
+    assert first == (
+        "They played 3->2 with the 1 through your server, a legal move in that position, "
+        f"and it did not take. The position: {pos}."
+    )
+    repeat, _ = R._told_label(record, pass_kind="repeat")
+    assert repeat.endswith(f"it still did not take. The position: {pos}.")
+
+
 def test_a_setup_move_the_build_refused_is_told_as_that_in_any_gate() -> None:
     # Checks play to their positions (class C08). A scripted setup move the build
     # refuses is marked by the grader (MOVE REFUSED: <from>-><to> with the <die>),
