@@ -2490,6 +2490,14 @@
     "F96.firstroll": {
       "first": "After my first roll a Fast Forward button showed, while the pieces could still hit each other. I only expect it once no piece can hit another.",
       "repeat": "Again a Fast Forward button showed after my first roll, while the pieces could still hit each other."
+    },
+    "G41": {
+      "first": "Their checks of your server: your legalMoves leave out a number the player can play.",
+      "repeat": "Their checks of your server again: your legalMoves still leave out a number the player can play."
+    },
+    "G41.bothdice": {
+      "first": "Their checks of your server: {measured}. When both numbers can be played, legalMoves list moves for each of them.",
+      "repeat": "Their checks of your server again: {measured}."
     }
   }
 }

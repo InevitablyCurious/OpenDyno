@@ -794,6 +794,23 @@ describe("Backgammon backend server-path integrity", () => {
     }
   });
 
+  // [G41] The player's served move list holds every number that can be played (open
+  // issue O-002, 2026-12-01; the operator, 11-19: a server fault is told by the team as
+  // well as the player). Proof run 1796135330's server answered the opening 5-3 with
+  // the 5's moves only — every 3 was missing — and only the player's hints line (F04)
+  // said anything: the model reworked the page for a round before it found the server.
+  it("[G41] REQ-LEGAL-BOTH — legalMoves carry each playable die", async () => {
+    await api("/api/new", { difficulty: "easy" });
+    const state = await debugRollVerified([5, 3]);
+    expect(state.turn, "[needs: G31] the player did not win the opening 5-3").toBe("white");
+    const listed = new Set(((state.legalMoves ?? []) as Move[]).map((m) => m.die));
+    const missing = [5, 3].filter((d) => !listed.has(d));
+    expect(
+      missing,
+      `[aspect: bothdice] after the opening 5-3 the player wins, your server's legalMoves list no move for the ${missing.join(" or the ")}`,
+    ).toEqual([]);
+  });
+
   // The computer's higher-die rule as a game plays it (2026-11-12): the
   // computer's dice come from its own roll, handed over the way its game hands
   // them, never in the check's order. Run 1794511349's engine took its dice in

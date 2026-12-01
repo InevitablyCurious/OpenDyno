@@ -177,6 +177,12 @@
       "how": "allInHome on three reachable boards (all 15 home; one piece on 8; one on the bar); shouldAiAccept declared with (board, player, difficulty); shouldAiAccept and shouldAiDouble answer only \"double\" or \"no-double\" at every difficulty. Told by the team with the function's name and the brief's rule (the operator, 2026-11-23: no untold checks — the contract is conformance).",
       "looks": "code"
     },
+    "G41": {
+      "name": "legalMoves carry each playable die",
+      "what": "When the player can play both numbers of a roll, the server's legalMoves list moves for each of them.",
+      "how": "Through the API: a new game, the opening 5-3 the player wins (debug roll), then legalMoves must hold a move for the 5 and a move for the 3 ([aspect: bothdice]). Told by the software team at the hints moment, beside the player's F04 (the operator, 11-19: a server fault is told by both).",
+      "looks": "code"
+    },
     "G24": {
       "name": "Accepting the computer's double",
       "what": "Accepting the computer's double makes the cube 2 and owned by the player.",
@@ -1185,6 +1191,7 @@
       "name": "Starting a game: the hints",
       "checks": [
         "F04",
+        "G41",
         "F75"
       ]
     },
