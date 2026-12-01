@@ -32,6 +32,7 @@ import {
   coveredPoints,
   trayOnBoard,
 } from "./board-geometry.ts";
+import { reachInBoardWords, seenMarker } from "./player-words.ts";
 
 // The shared opening: load the app, start a fresh game through the API, reload
 // so the board renders from that state.
@@ -708,9 +709,25 @@ test("[F30] REQ-GEOMETRY — triangles point inward", async ({ page }) => {
   // of them stopped standing out before half way — told as some, not all, and
   // never as "too short" (the paint, not the shape, ends there).
   const short = judged.filter((s) => s.reach < 0.5).map((s) => s.num);
+  // Every triangle short: said against the whole board, measured — how far down
+  // the board the top row's tips come, how far up the bottom row's, how much is
+  // left empty ([seen: …], player-words.ts) — and the brief's triangle sentence
+  // handed back ([brief], respec/F30.md). Run 1796119467 heard "less than half
+  // way … about nine-tenths of the way" three rounds running and crept from 38%
+  // to 50%: it took the middle of its point box for the middle of the board.
+  const rowOf = (row: "top" | "bottom") => {
+    const inRow = judged.filter((s) => s.row === row && s.tipY !== null);
+    const rims = points
+      .filter((p) => inRow.some((s) => s.num === p.num))
+      .map((p) => (row === "top" ? p.y : p.y + p.height))
+      .sort((a, b) => a - b);
+    return { rim: rims.length ? rims[Math.floor(rims.length / 2)] : 0, tips: inRow.map((s) => s.tipY as number) };
+  };
+  const reachSeen = reachInBoardWords(rowOf("top"), rowOf("bottom"));
+  const allShort = `[aspect: short] [brief] ${reachSeen ? seenMarker(reachSeen) + " " : ""}`;
   expect(
     short,
-    `${needsRows}${short.length === judged.length ? "[aspect: short]" : "[aspect: someshort]"} triangles standing out less than half way in from the rim on points: ${short.join(", ")}`,
+    `${needsRows}${short.length === judged.length ? allShort : "[aspect: someshort] "}triangles standing out less than half way in from the rim on points: ${short.join(", ")}`,
   ).toEqual([]);
 
   // And its wide (rim-side) end sits at the edge of the board: `first` is

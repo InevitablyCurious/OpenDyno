@@ -844,7 +844,7 @@ class FeedbackMixin:
         sentence still reads as English either way. A bare number would leave
         the fallback as "a long while seconds".
         """
-        line = cls._fill_parts(cls._fill_measured(line, observed), observed)
+        line = cls._fill_seen(cls._fill_measured(line, observed), observed)
         if "{seconds}" not in line:
             return line
         m = re.search(r"(\d+)\s*s\b", str(observed or ""))
@@ -866,29 +866,36 @@ class FeedbackMixin:
         first = str(observed or "").strip().split("\n", 1)[0]
         first = re.sub(r"^\w*Error:\s*", "", first)
         first = re.sub(
-            r"\[(?:aspect|needs|parts):[^\]]*\]\s*|\[(?:setup|brief)\]\s*", "", first
+            r"\[(?:aspect|needs|seen):[^\]]*\]\s*|\[(?:setup|brief)\]\s*", "", first
         ).strip()
         first = re.split(r":\s*expected\b", first, maxsplit=1)[0].strip().rstrip(".")
         return line.replace("{measured}", first or "what their check measured")
 
-    _PARTS_RE = re.compile(r"\[parts: ([^\]]+)\]")
+    _SEEN_RE = re.compile(r"\[seen: ([^\]]+)\]")
+    _SEEN_SLOT = re.compile(r"\{seen\|([^}]+)\}")
 
     @classmethod
-    def _fill_parts(cls, line: str, observed: str | None) -> str:
-        """Substitute `{parts}` with the parts the check found wrong, in a player's words.
+    def _fill_seen(cls, line: str, observed: str | None) -> str:
+        """Fill `{seen|fallback}` with what the check saw, in a player's words.
 
         A LINE NEVER LEANS ON WHAT THE MODEL WAS TOLD BEFORE (the operator,
         2026-12-01). "Some of the buttons and game info aren't on the right of
         the board, like I asked" pointed a model that may have been compacted at
-        a brief it no longer holds. The check names the parts in the words a
-        player uses for them (`[parts: the difficulty setting and the New Game
-        button]`, from its own name map), and the line says them: what is wrong,
-        not "what I asked".
+        a brief it no longer holds; "the triangles reach less than half way …
+        about nine-tenths of the way", told three rounds running, gave a target
+        the model could not place itself against. The check says what this build
+        shows in a player's words (`[seen: the difficulty setting and the New Game
+        button]`, `[seen: the ones along the top reach only about a quarter of the
+        way down the board …]`, grader/frontend/player-words.ts) and the line says
+        it. Every slot carries the words it falls back to when the check could not
+        measure (a guard test pins both).
         """
-        if "{parts}" not in line:
+        if "{seen|" not in line:
             return line
-        m = cls._PARTS_RE.search(finding_message(observed))
-        return line.replace("{parts}", m.group(1).strip() if m else "some of them")
+        m = cls._SEEN_RE.search(finding_message(observed))
+        return cls._SEEN_SLOT.sub(
+            lambda slot: m.group(1).strip() if m else slot.group(1), line
+        )
 
     @classmethod
     def _humanize_check(

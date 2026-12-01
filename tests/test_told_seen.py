@@ -1,11 +1,13 @@
-"""A line that says which parts are wrong names them in a player's words.
+"""A line says what the check saw, in a player's words.
 
 The operator, 2026-12-01, on F35.controls "Some of the buttons and game info aren't on
 the right of the board, like I asked.": "if the buttons on the right are wrong we should
 either tell them what is missing (more work on the grader side) or reference the build
-spec". The layout check names the items it found out of place (`[parts: …]`, from its
-own name map, grader/frontend/layout.spec.ts PLAYER_NAME), the line says them
-(`{parts}`), and the brief's layout sentence comes back word for word (respec/F35.md).
+spec". And on F30.short, told three rounds running while the model crept from 38% to 50%
+of the way: say where the triangles reach now, measured, in whole-board words, and hand
+back the brief's triangle sentence. The check puts what it saw in a `[seen: …]` marker
+(grader/frontend/player-words.ts), the line says it through `{seen|fallback}`, and the
+brief's own sentence comes back word for word (respec/F35.md, respec/F30.md).
 """
 
 import re
@@ -18,10 +20,20 @@ REPO = Path(__file__).resolve().parents[1]
 PROMPTS = REPO / "task" / "backgammon" / "prompts"
 GRADER = REPO / "grader"
 CONTROLS = "[F35] REQ-LAYOUT — board and controls placement"
+TRIANGLES = "[F30] REQ-GEOMETRY — triangles point inward"
 TWO_OFF = (
-    "Error: [aspect: controls] [brief] [parts: the difficulty setting and the New Game button] "
+    "Error: [aspect: controls] [brief] [seen: the difficulty setting and the New Game button] "
     "at 1280×800 not right of the board (it ends at x=1037): difficulty, newGameBtn\n\n"
     "expect(received).toEqual(expected)"
+)
+REACH = (
+    "the ones along the top reach only about a quarter of the way down the board and the ones "
+    "along the bottom about a quarter of the way up, so about half of the board's height is "
+    "empty across the middle"
+)
+SHORT = (
+    f"Error: [aspect: short] [brief] [seen: {REACH}] triangles standing out less than half way "
+    "in from the rim on points: 13, 14, 15\n\nexpect(received).toEqual(expected)"
 )
 
 
@@ -32,8 +44,30 @@ def test_the_line_names_the_parts_the_check_found() -> None:
         "I find the difficulty setting and the New Game button somewhere else on the page"
         in prompt
     )
-    assert "{parts}" not in prompt and "[parts:" not in prompt
+    assert "{seen" not in prompt and "[seen:" not in prompt
     assert "like I asked" not in prompt
+
+
+def test_the_repeat_says_how_far_the_triangles_reach() -> None:
+    line = ChallengeRunner._fill_seen(
+        "The triangles still stop well short of the middle: {seen|more than half the "
+        "board's height is empty across the middle}. I expect …",
+        SHORT,
+    )
+    assert (
+        line
+        == f"The triangles still stop well short of the middle: {REACH}. I expect …"
+    )
+
+
+def test_an_unmeasured_slot_says_its_own_fallback() -> None:
+    unmeasured = (
+        "Error: [aspect: short] [brief] triangles standing out less than half way"
+    )
+    line = ChallengeRunner._fill_seen(
+        "Short: {seen|more than half the board's height is empty}.", unmeasured
+    )
+    assert line == "Short: more than half the board's height is empty."
 
 
 def test_the_brief_comes_back_with_the_layout_lines() -> None:
@@ -53,6 +87,15 @@ def test_the_brief_comes_back_with_the_layout_lines() -> None:
     )
 
 
+def test_short_triangles_hand_back_the_briefs_triangle_sentence() -> None:
+    respec = ChallengeRunner._respec_for([{"check": TRIANGLES, "observed": SHORT}])
+    assert len(respec) == 1
+    assert "its tip reaching most of the way to the middle" in respec[0]
+    # Some short (paint fading before half way) is not the reach rule: nothing comes back.
+    some = "Error: [aspect: someshort] triangles standing out less than half way in from the rim on points: 3"
+    assert ChallengeRunner._respec_for([{"check": TRIANGLES, "observed": some}]) == []
+
+
 def test_pieces_drawn_early_hand_back_the_brief() -> None:
     told = [
         {
@@ -64,7 +107,7 @@ def test_pieces_drawn_early_hand_back_the_brief() -> None:
     assert len(respec) == 1 and "Draw NO pieces in this phase" in respec[0]
 
 
-def test_the_parts_marker_never_reaches_a_measured_line() -> None:
+def test_the_seen_marker_never_reaches_a_measured_line() -> None:
     line = ChallengeRunner._fill_measured("Their measurements: {measured}.", TWO_OFF)
     assert line == (
         "Their measurements: at 1280×800 not right of the board (it ends at x=1037): "
@@ -72,12 +115,12 @@ def test_the_parts_marker_never_reaches_a_measured_line() -> None:
     )
 
 
-def test_a_parts_marker_on_a_later_line_is_not_read() -> None:
+def test_a_seen_marker_on_a_later_line_is_not_read() -> None:
     # Markers are read from the message alone (stages.finding_message): a code frame
-    # showing a neighbouring assertion never names the parts.
-    observed = "Error: [aspect: controls] at 1280×800 not right\n\n  > 12 | `[parts: the Roll button]`"
+    # showing a neighbouring assertion never names what was seen.
+    observed = "Error: [aspect: controls] at 1280×800 not right\n\n  > 12 | `[seen: the Roll button]`"
     assert (
-        ChallengeRunner._fill_parts("I find {parts}.", observed)
+        ChallengeRunner._fill_seen("I find {seen|some of them}.", observed)
         == "I find some of them."
     )
 
@@ -98,23 +141,35 @@ def _assertions_with(gate: str, aspect: str) -> list[str]:
     return found
 
 
-def test_every_parts_line_has_a_check_that_names_the_parts() -> None:
+def _seen_lines() -> dict[str, dict[str, str]]:
     lines = load_feedback_overrides_from_failures(PROMPTS)
-    keys = [
-        k
-        for k, v in lines.items()
-        if "{parts}" in v["first"] or "{parts}" in v["repeat"]
-    ]
-    assert keys, "no line says {parts} — the scan is broken"
+    return {k: v for k, v in lines.items() if "{seen" in v["first"] + v["repeat"]}
+
+
+def test_every_seen_line_has_a_check_that_says_what_it_saw() -> None:
+    keys = _seen_lines()
+    assert keys, "no line says {seen|…} — the scan is broken"
     for key in keys:
         gate, _, aspect = key.partition(".")
-        assert aspect, f"{key}: a {{parts}} line belongs to one aspect"
+        assert aspect, f"{key}: a {{seen|…}} line belongs to one aspect"
         sources = _assertions_with(gate, aspect)
         assert sources, f"{key}: no assertion carries [aspect: {aspect}]"
         for src in sources:
-            assert "partsMarker(" in src or "[parts:" in src, (
-                f"{key}: its assertion names no parts, and the line would say 'some of them': {src.strip()}"
+            assert "seenMarker(" in src or "[seen:" in src, (
+                f"{key}: its assertion says nothing it saw, and the line would say its fallback: {src.strip()}"
             )
+
+
+def test_every_seen_slot_carries_its_fallback() -> None:
+    for key, forms in _seen_lines().items():
+        for form, text in forms.items():
+            if not isinstance(text, str):
+                continue
+            slots = re.findall(r"\{seen[^}]*\}", text)
+            for slot in slots:
+                assert re.fullmatch(r"\{seen\|[^}|]+\}", slot), (
+                    f"{key} {form}: {slot} needs its fallback words, {{seen|…}}"
+                )
 
 
 def test_the_name_map_covers_every_item_the_layout_check_places() -> None:

@@ -1,6 +1,7 @@
 import { type Page } from "@playwright/test";
 import { expect, pictureChange, test } from "./fixtures.ts";
 import { drawnBoardBox, readBoardParts, readDrawnBoard } from "./board-geometry.ts";
+import { listInWords, seenMarker } from "./player-words.ts";
 
 // [F35]–[F38] REQ-LAYOUT — the page the build prompt asks for (chunk-04,
 // The operator 2026-09-25): "The board should be on the left and fill the screen,
@@ -44,8 +45,8 @@ const ASPECT_OF: Record<string, string> = {
   message: "[aspect: message]",
 };
 // What a player calls each item on the right, the words of its F38 line. A placement line
-// names the items that are out of place in these words (`[parts: …]`, filled into the
-// line's `{parts}`): "like I asked" pointed a compacted model at a brief it may no longer
+// names the items that are out of place in these words (`[seen: …]`, filled into the
+// line's `{seen|…}`): "like I asked" pointed a compacted model at a brief it may no longer
 // hold (the operator, 2026-12-01, on F35.controls: "if the buttons on the right are wrong
 // we should either tell them what is missing … or reference the build spec").
 const PLAYER_NAME: Record<string, string> = {
@@ -61,11 +62,7 @@ const PLAYER_NAME: Record<string, string> = {
   turnIndicator: "whose turn it is",
   message: "the game's messages",
 };
-const partsMarker = (ids: string[]) => {
-  const names = ids.map((id) => PLAYER_NAME[id] ?? id);
-  const said = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names.join("");
-  return `[parts: ${said}]`;
-};
+const namedInWords = (ids: string[]) => listInWords(ids.map((id) => PLAYER_NAME[id] ?? id));
 // The name each button's label carries (the build prompt, chunk-04: "the
 // buttons read Roll, Double, Undo, End Turn and New Game").
 const BUTTON_NAMES: Record<string, string> = {
@@ -279,7 +276,7 @@ test("[F35] REQ-LAYOUT — board and controls placement", async ({ page }) => {
     ).toBeTruthy();
     expect(
       notRight,
-      `[aspect: controls] [brief] ${partsMarker(notRight)} at ${layout.size} not right of the board (it ends at x=${Math.round(board.x + board.w)}): ${notRight.join(", ")}`,
+      `[aspect: controls] [brief] ${seenMarker(namedInWords(notRight))} at ${layout.size} not right of the board (it ends at x=${Math.round(board.x + board.w)}): ${notRight.join(", ")}`,
     ).toEqual([]);
     expect(
       board.x <= 0.1 * layout.vw,

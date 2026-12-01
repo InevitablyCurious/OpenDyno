@@ -356,7 +356,7 @@ def test_no_override_states_what_should_happen(key: str, kind: str, text: str) -
 # F35.controls "Some of the buttons and game info aren't on the right of the board, like
 # I asked."): "the model is compacted, the 'like i asked' assumes it has memory or knows
 # where to look to understand what was asked." The brief is not in the model's worktree.
-# A line names what is wrong ({parts}, {measured}) or the brief comes back word for word
+# A line names what is wrong ({seen|…}, {measured}) or the brief comes back word for word
 # ([brief], prompts/respec/<gate>.md).
 _LEANS_ON_MEMORY = re.compile(
     r"\b(?:like|as|the way|what|that) I (?:asked|said|told you|wanted you to)\b"

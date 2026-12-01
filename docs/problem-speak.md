@@ -58,9 +58,12 @@ for a reason the general line doesn't describe must carry an aspect of its own.
 line, markers removed. "hard won 3 of 25 games against easy's 20" beats "hard isn't stronger than easy". A model
 that has been compacted can't look up what "the thresholds" were; the line gives the numbers.
 
-**Named parts.** A player line can name the parts the check found wrong with `{parts}`, filled from the assertion's
-`[parts: …]` marker in the words a player uses for them: "I find the difficulty setting and the New Game button
-somewhere else on the page." The check keeps the map from hidden names to those words.
+**What I see.** A player line can say what the check saw with `{seen|…}`, filled from the assertion's `[seen: …]`
+marker in a player's words (`grader/frontend/player-words.ts`): "I find the difficulty setting and the New Game button
+somewhere else on the page", or "the ones along the top reach only about a quarter of the way down the board …". The
+words after the `|` are said when the check could not measure. A size is said against the whole board, not a target
+alone: a model told "about nine-tenths of the way" three rounds running crept from 38% to 50%, measuring against the
+wrong box.
 
 **Never "like I asked".** A line never points back at what the agent was told before ("like I asked", "the way I
 asked"). An agent that has been compacted may no longer hold it, and the spec is not in its folder. The line says

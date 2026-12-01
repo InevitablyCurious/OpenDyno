@@ -1117,7 +1117,7 @@
     },
     "F30.short": {
       "first": "The triangles reach less than half way from the board's edge to the middle — the empty space across the middle of the board is taller than the triangles themselves. I expect each one to reach about nine-tenths of the way, leaving only a small gap between its tip and the tip straight across from it.",
-      "repeat": "The triangles still reach less than half way from the board's edge to the middle — the empty space across the middle of the board is still taller than the triangles themselves. I expect each one to reach about nine-tenths of the way, leaving only a small gap between its tip and the tip straight across from it."
+      "repeat": "The triangles still stop well short of the middle: {seen|more than half the board's height is empty across the middle}. I expect each one to reach nearly to the middle of the board, leaving only a small gap between its tip and the tip straight across from it."
     },
     "F30.someshort": {
       "first": "Some of the triangles reach less than half way from the board's edge to the middle — I expect each one to reach about nine-tenths of the way, leaving only a small gap between its tip and the tip straight across from it.",
@@ -1372,8 +1372,8 @@
       "repeat": "Their measurements again: {measured} — the board still starts too far in from the left edge."
     },
     "F35.controls": {
-      "first": "Not all the buttons and game info are on the right of the board: I find {parts} somewhere else on the page.",
-      "repeat": "Still not everything is on the right of the board: I find {parts} somewhere else on the page."
+      "first": "Not all the buttons and game info are on the right of the board: I find {seen|some of them} somewhere else on the page.",
+      "repeat": "Still not everything is on the right of the board: I find {seen|some of them} somewhere else on the page."
     },
     "F36": {
       "first": "The board and the buttons on the right aren't sized the way I'd like, can you give me something like an 80%/20% ratio, board/buttons",

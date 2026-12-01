@@ -1,0 +1,62 @@
+// WHAT A PLAYER SEES, IN A PLAYER'S WORDS (frontend/player-words.ts).
+//
+// The words a told line says through `{seen|…}` come from these functions. Each
+// case pins one fact a line must not get wrong:
+//
+//   - a share is the nearest common fraction, never a raw percentage;
+//   - the reach of run 1796119467's attempt-4 board (tips 184 px down a 732 px
+//     board, the same up) reads "a quarter" each way and "half" empty;
+//   - a row with no readable tip, or crossed rims, says nothing (the line's own
+//     fallback is told instead);
+//   - a `]` inside the words cannot end the marker early.
+import { describe, expect, it } from "vitest";
+
+import { listInWords, reachInBoardWords, seenMarker, shareInWords } from "../frontend/player-words.ts";
+
+describe("shareInWords", () => {
+  it("names the nearest common fraction", () => {
+    expect(shareInWords(0.251)).toBe("a quarter");
+    expect(shareInWords(0.19)).toBe("a fifth");
+    expect(shareInWords(0.496)).toBe("half");
+    expect(shareInWords(0.13)).toBe("an eighth");
+    expect(shareInWords(0.74)).toBe("three-quarters");
+  });
+});
+
+describe("reachInBoardWords", () => {
+  it("says run 1796119467's attempt-4 board in whole-board words", () => {
+    const words = reachInBoardWords(
+      { rim: 34, tips: [218, 218, 219, 218] },
+      { rim: 766, tips: [582, 581, 582] },
+    );
+    expect(words).toBe(
+      "the ones along the top reach only about a quarter of the way down the board and the ones along the " +
+        "bottom about a quarter of the way up, so about half of the board's height is empty across the middle",
+    );
+  });
+
+  it("tells each row its own reach", () => {
+    // Top tips a tenth of the way down, bottom a fifth of the way up.
+    const words = reachInBoardWords({ rim: 0, tips: [100] }, { rim: 1000, tips: [800] });
+    expect(words).toContain("about a tenth of the way down the board");
+    expect(words).toContain("about a fifth of the way up");
+    expect(words).toContain("about two-thirds of the board's height is empty");
+  });
+
+  it("says nothing when a row has no readable tip or the rims are crossed", () => {
+    expect(reachInBoardWords({ rim: 0, tips: [] }, { rim: 700, tips: [600] })).toBeNull();
+    expect(reachInBoardWords({ rim: 700, tips: [650] }, { rim: 0, tips: [50] })).toBeNull();
+  });
+});
+
+describe("seenMarker and listInWords", () => {
+  it("joins names the way a player lists them", () => {
+    expect(listInWords(["the Roll button"])).toBe("the Roll button");
+    expect(listInWords(["A", "B"])).toBe("A and B");
+    expect(listInWords(["A", "B", "C"])).toBe("A, B and C");
+  });
+
+  it("keeps the marker whole", () => {
+    expect(seenMarker("the [left] half")).toBe("[seen: the [left) half]");
+  });
+});
