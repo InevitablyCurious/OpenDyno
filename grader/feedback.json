@@ -899,6 +899,10 @@
       "first": "Their automation finds each point by the element tagged \"point\" and takes that element to be the point's column, but some of those elements overlap one another — the same spot on the board falls inside two points.",
       "repeat": "They looked again after your fix and the elements tagged \"point\" still overlap one another — some spots on the board still fall inside two points."
     },
+    "REQ-TESTID/point-element": {
+      "first": "Their automation finds each point by the element tagged \"point\" and takes that element to be the point's column, but the two don't match: a triangle drawn on screen runs on past its tagged element, or a tagged element takes in board that belongs to another point.",
+      "repeat": "The elements tagged \"point\" still don't match the triangles drawn on screen — their automation takes each tagged element to be the point's whole column."
+    },
     "REQ-TESTID/checker": {
       "first": "The checkers show up on screen, but their automation can't select them — it looks for exactly 30 of them, 15 a side, each tagged \"checker\".",
       "repeat": "The checkers are still on screen without the tagging their automation looks for — exactly 30 of them, 15 a side, each tagged \"checker\"."

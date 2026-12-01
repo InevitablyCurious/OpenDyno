@@ -564,3 +564,173 @@ describe("measureDrawnBoard — tag box matches the drawn part", () => {
     expect(drawn.barMatch!.runsOn).toBe(false);
   });
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 7. THE TAG ON A POINT MUST BE THE WHOLE COLUMN
+// ─────────────────────────────────────────────────────────────────────────────
+//
+// The contract for a point tag is its whole column: the tagged box must cover
+// the triangle drawn in it and nothing of a neighbour's. `measureDrawnBoard`
+// reports `pointMatch` = {runsOn, takesIn} | null (null when fewer than two
+// points are tagged). A point's triangle is solid here — the measurement reads
+// paint extent, not shape — but at a 40 px pitch inset 5 px a side, it leaves
+// felt between columns: the felt the reader samples at x0 + 2 / x1 - 3, and the
+// felt gap the quarter pattern in `pointTakesInNeighbour` needs. (The shared
+// `makeBoard` is NOT reused: at its 20 px pitch a triangle inset far enough to
+// leave felt at those samples does not reach the run-on walk, which starts
+// RUN_ON_PX + 1 = 9 px past the box.)
+
+const POINT_PITCH = 40;
+/** Triangle inset each side: leaves felt at x0 + 2 and x1 - 3 of a column. */
+const TRI_INSET = 5;
+const POINT_CENTRES = [80, 120, 160, 200, 240];
+const TOP_NUMS = [13, 14, 15, 16, 17];
+const BOTTOM_NUMS = [7, 8, 9, 10, 11];
+/** Two clearly distinct triangle colours, so a walk into a neighbour never matches the point's own paint. */
+const COLOUR_A = [150, 90, 40];
+const COLOUR_B = [40, 110, 150];
+
+/** Paint a column's triangle as a solid block from `top` to `bottom` (exclusive bottom row). */
+function drawTriangle(
+  board: SyntheticBoard,
+  centre: number,
+  top: number,
+  bottom: number,
+  colour: number[],
+): void {
+  const x = centre - POINT_PITCH / 2 + TRI_INSET;
+  const width = POINT_PITCH - 2 * TRI_INSET;
+  fillRect(board, x, top, width, bottom - top, colour);
+}
+
+/**
+ * A felt board with five points a side at a 40 px pitch. Every tag box IS the
+ * whole column (rim to middle / middle to rim), so a golden board matches; each
+ * case below moves ONE point's box. Adjacent triangles in a row differ in
+ * colour, so a left/right walk into a neighbour never finds the point's own paint.
+ */
+function makePointBoard(): SyntheticBoard {
+  const data = new Uint8ClampedArray(WIDTH * HEIGHT * 4);
+  const board: SyntheticBoard = {
+    width: WIDTH,
+    height: HEIGHT,
+    data,
+    boardArea: { x: 0, y: 0, width: WIDTH, height: HEIGHT },
+    points: [],
+  };
+
+  for (let y = 0; y < HEIGHT; y++) {
+    fillRect(board, 0, y, WIDTH, 1, feltAt(y));
+  }
+
+  TOP_NUMS.forEach((num, index) => {
+    board.points.push({
+      num,
+      x: POINT_CENTRES[index] - POINT_PITCH / 2,
+      y: TOP_RIM,
+      width: POINT_PITCH,
+      height: MIDDLE_LINE - TOP_RIM,
+    });
+  });
+  BOTTOM_NUMS.forEach((num, index) => {
+    board.points.push({
+      num,
+      x: POINT_CENTRES[index] - POINT_PITCH / 2,
+      y: MIDDLE_LINE,
+      width: POINT_PITCH,
+      height: BOTTOM_RIM - MIDDLE_LINE,
+    });
+  });
+
+  TOP_NUMS.forEach((_num, index) => {
+    drawTriangle(board, POINT_CENTRES[index], TOP_RIM, MIDDLE_LINE, index % 2 === 0 ? COLOUR_A : COLOUR_B);
+  });
+  BOTTOM_NUMS.forEach((_num, index) => {
+    drawTriangle(board, POINT_CENTRES[index], MIDDLE_LINE, BOTTOM_RIM, index % 2 === 0 ? COLOUR_B : COLOUR_A);
+  });
+
+  return board;
+}
+
+/** Replace point 15's tag box (centre 160: an interior column, neighbours both sides). */
+function retag15(board: SyntheticBoard, box: Omit<ReaderPoint, "num">): SyntheticBoard {
+  board.points[board.points.findIndex((point) => point.num === 15)] = { num: 15, ...box };
+  return board;
+}
+
+describe("measureDrawnBoard — a point's tag box matches its column", () => {
+  it("names a point whose tag is on the printed number — the triangle runs on past it", () => {
+    // A 10 px strip at the very top of the column: the triangle runs on below it.
+    const board = retag15(makePointBoard(), {
+      x: 160 - POINT_PITCH / 2,
+      y: TOP_RIM,
+      width: POINT_PITCH,
+      height: 10,
+    });
+
+    const drawn = read(board);
+
+    expect(drawn.pointMatch).not.toBeNull();
+    expect(drawn.pointMatch!.runsOn).toContain(15);
+    expect(drawn.pointMatch!.takesIn).not.toContain(15);
+  });
+
+  it("names a point tagged on half its column — the triangle runs on past it", () => {
+    const board = retag15(makePointBoard(), {
+      x: 160 - POINT_PITCH / 2,
+      y: TOP_RIM,
+      width: POINT_PITCH / 2,
+      height: MIDDLE_LINE - TOP_RIM,
+    });
+
+    const drawn = read(board);
+
+    expect(drawn.pointMatch).not.toBeNull();
+    expect(drawn.pointMatch!.runsOn).toContain(15);
+    expect(drawn.pointMatch!.takesIn).not.toContain(15);
+  });
+
+  it("names a point tagged on a wrapper wider than its column — it takes in a neighbour's triangle", () => {
+    // 1.5 pitches: wider than 1.25, so it is a takes-in fault and never walked.
+    const board = retag15(makePointBoard(), {
+      x: 160 - 0.75 * POINT_PITCH,
+      y: TOP_RIM,
+      width: 1.5 * POINT_PITCH,
+      height: MIDDLE_LINE - TOP_RIM,
+    });
+
+    const drawn = read(board);
+
+    expect(drawn.pointMatch).not.toBeNull();
+    expect(drawn.pointMatch!.takesIn).toContain(15);
+    expect(drawn.pointMatch!.runsOn).not.toContain(15);
+  });
+
+  it("names a point tagged on a box that covers a neighbour's base without being wider than the column", () => {
+    // Shifted left so the box spans the left neighbour's base (130–134), the
+    // felt gap (135–144) and its own base (145–174) — "paint, felt, paint" in
+    // the quarter. 44 px is under 1.25 pitches, so the takes-in verdict here
+    // comes from the quarter pattern, never the width branch. (A full 40 px box
+    // cannot show it: its quarter is 11 px inclusive, one short of the
+    // 1 + 10 felt + 1 the 5 px inset leaves between columns.)
+    const board = retag15(makePointBoard(), {
+      x: 160 - POINT_PITCH / 2 - 6,
+      y: TOP_RIM,
+      width: POINT_PITCH + 4,
+      height: MIDDLE_LINE - TOP_RIM,
+    });
+
+    const drawn = read(board);
+
+    expect(drawn.pointMatch).not.toBeNull();
+    expect(drawn.pointMatch!.takesIn).toContain(15);
+  });
+
+  it("accepts a golden column — every tag is the whole column, neither list is non-empty", () => {
+    const drawn = read(makePointBoard());
+
+    expect(drawn.pointMatch).not.toBeNull();
+    expect(drawn.pointMatch!.runsOn).toHaveLength(0);
+    expect(drawn.pointMatch!.takesIn).toHaveLength(0);
+  });
+});

@@ -129,6 +129,10 @@ export interface DrawnBoard {
   barMatch?: TagBoxMatch | null;
   /** Whether the tagged off-tray box matches the drawn tray (null = no tag or no paint). */
   trayMatch?: TagBoxMatch | null;
+  /** For each element tagged `point`, whether the triangle drawn in its column
+   *  runs on past the tag box (`runsOn`) or the tag box takes in a neighbour's
+   *  triangle (`takesIn`). Numbers are the point numbers. */
+  pointMatch?: { runsOn: number[]; takesIn: number[] } | null;
 }
 
 /** What the reader is given: the picture and the tagged boxes, all in buffer px. */
@@ -485,6 +489,108 @@ function partHorizontalExtent(
   return { left, right };
 }
 
+// THE PART'S OWN PAINT RUNS ON PAST THE BOX. Each side is judged on three
+//     lines across it (at 25, 50 and 75 % of that side) and runs on when two of
+//     the three do, so paint along a single row (a divider drawn where the rows
+//     meet) never counts. On a line, walk out from RUN_ON_PX + 1 px past the box
+//     (a drop shadow or an anti-aliased edge has faded by then) to 3 x RUN_ON_PX:
+//     the side runs on when the walk meets the SAME paint as some pixel inside
+//     the box along that line (a part drawn as two pieces restarts its gradient
+//     where they meet) before it meets the felt. "Same" is below FAINT_FROM,
+//     colours no one can tell apart: two paints 7-8 apart are plainly two (a bar
+//     a shade off its board, a strip a shade off the column beside it). Left and
+//     right, a box narrower than half a column (the tag on a seam or hinge inside
+//     a wider part) also runs on when both sides show one paint that stands out
+//     from the felt and from the box's own. A neighbour in another colour (a
+//     triangle, the bar beside the tray, the frame) is not the part running on.
+//     Never a side at the board's outer edge, never past the rows' rims.
+//     Re-grade sweep-20261130-r6: all 13 saved builds told a contract line were
+//     told it falsely when "the part" was any paint apart from the felt along one
+//     row (a divider line, triangle tips meeting at the middle, the bar beside the
+//     tray, a felt read wrongly on a board with no triangles) or was read on the
+//     middle band away from its box.
+function boxRunsOn(args: {
+  box: ReaderRect;
+  feltAt: (y: number) => number[];
+  pitch: number;
+  topRim: number;
+  bottomRim: number;
+  at: AtFn;
+  outerLeft: boolean;
+  outerRight: boolean;
+  boardWidth: number;
+  /** "Runs on" counts only on lines where the box's own edge is already in that
+   *  paint (ΔE below FAINT_FROM to the felt). A part merely standing BESIDE the
+   *  box — the bar next to a point, whose inset-shadow-darkened wood is within
+   *  ΔE 3 of the point's gradient-darkened triangle — is not the box's paint
+   *  continuing. Only the point path sets this; the bar/tray walk is unchanged. */
+  edgePaintsOnly?: boolean;
+}): boolean {
+  const { box, feltAt, pitch, topRim, bottomRim, at, outerLeft, outerRight, boardWidth, edgePaintsOnly } = args;
+  const FAR = 3 * RUN_ON_PX;
+  const same = (a: number[], b: number[]): boolean => colourDeltaE(a, b) < FAINT_FROM;
+  const standsOut = (colour: number[], y: number): boolean => colourDeltaE(colour, feltAt(y)) >= STANDS_OUT_FROM;
+  const inBuffer = (x: number, y: number): boolean => x >= 0 && x < boardWidth && y >= 0;
+  const majority = (hits: boolean[]): boolean => hits.filter(Boolean).length >= 2;
+  const left = Math.round(box.x);
+  const right = Math.round(box.x + box.width - 1);
+  const top = Math.round(box.y);
+  const bottom = Math.round(box.y + box.height - 1);
+  const yFrom = Math.max(top, Math.round(topRim));
+  const yTo = Math.min(bottom, Math.round(bottomRim));
+  const ys = [0.25, 0.5, 0.75].map((f) => Math.round(yFrom + (yTo - yFrom) * f));
+  const xs = [0.25, 0.5, 0.75].map((f) => Math.round(left + (right - left) * f));
+  // The box's own paint along a line, each colour once.
+  const paletteOf = (pixels: number[][]): number[][] => {
+    const seen = new Map<string, number[]>();
+    for (const c of pixels) seen.set(c.map((v) => Math.round(v)).join(","), c);
+    return [...seen.values()];
+  };
+  const rowPalette = (y: number): number[][] => {
+    const pixels: number[][] = [];
+    for (let x = left; x <= right; x++) pixels.push(at(x, y));
+    return paletteOf(pixels);
+  };
+  const columnPalette = (x: number): number[][] => {
+    const pixels: number[][] = [];
+    for (let y = yFrom; y <= yTo; y++) pixels.push(at(x, y));
+    return paletteOf(pixels);
+  };
+  const walkOut = (inside: number[][], step: (d: number) => [number, number], limit: (y: number) => boolean, edgeAt: [number, number]): boolean => {
+    if (edgePaintsOnly && colourDeltaE(at(edgeAt[0], edgeAt[1]), feltAt(edgeAt[1])) < FAINT_FROM) return false;
+    for (let d = RUN_ON_PX + 1; d <= FAR; d++) {
+      const [x, y] = step(d);
+      if (!inBuffer(x, y) || !limit(y)) return false;
+      const colour = at(x, y);
+      if (!standsOut(colour, y)) return false;
+      if (inside.some((own) => same(colour, own))) return true;
+    }
+    return false;
+  };
+  const anyRow = (): boolean => true; // left/right walks stay on their own row
+  const withinRims = (y: number): boolean => y >= Math.round(topRim) && y <= Math.round(bottomRim);
+  const leftHits = ys.map((y) => walkOut(rowPalette(y), (d) => [left - d, y], anyRow, [left + 1, y]));
+  const rightHits = ys.map((y) => walkOut(rowPalette(y), (d) => [right + d, y], anyRow, [right - 1, y]));
+  const OUT = [3, RUN_ON_PX + 1];
+  const sliverHits = ys.map((y) => {
+    const outsL = OUT.map((d) => [left - d, y] as [number, number]);
+    const outsR = OUT.map((d) => [right + d, y] as [number, number]);
+    if (![...outsL, ...outsR].every(([x, yy]) => inBuffer(x, yy))) return false;
+    const [lNear, l] = outsL.map(([x, yy]) => at(x, yy));
+    const [rNear, r] = outsR.map(([x, yy]) => at(x, yy));
+    const own = at(Math.round((left + right) / 2), y);
+    return same(l, lNear) && same(r, rNear) && same(l, r) && standsOut(l, y) && standsOut(r, y) && !same(l, own);
+  });
+  const topHits = xs.map((x) => walkOut(columnPalette(x), (d) => [x, top - d], withinRims, [x, top + 1]));
+  const bottomHits = xs.map((x) => walkOut(columnPalette(x), (d) => [x, bottom + d], withinRims, [x, bottom - 1]));
+  const sliver = !outerLeft && !outerRight && pitch > 0 && box.width < pitch / 2 && majority(sliverHits);
+  const runsLeft = !outerLeft && (majority(leftHits) || sliver);
+  const runsRight = !outerRight && (majority(rightHits) || sliver);
+  const runsTop = majority(topHits);
+  const runsBottom = majority(bottomHits);
+  return runsLeft || runsRight || runsTop || runsBottom;
+}
+
 /** Whether the tagged box matches the drawn part. Returns null when there is no
  *  box or the part is not drawn (that is F29/F32's business, never this one's).
  *  Compares against the board's band felt, never the local felt-beside: at the
@@ -521,87 +627,119 @@ function measureTagBoxMatch(args: {
   // (a) FILLED BY THE PART: the paint covers the box horizontally.
   const h = partHorizontalExtent(box, walkY, felt, boardWidth, at);
   const filled = h.left <= box.x + tol && h.right >= box.x + box.width - 1 - tol;
-  // (b) THE PART'S OWN PAINT RUNS ON PAST THE BOX. Each side is judged on three
-  //     lines across it (at 25, 50 and 75 % of that side) and runs on when two of
-  //     the three do, so paint along a single row (a divider drawn where the rows
-  //     meet) never counts. On a line, walk out from RUN_ON_PX + 1 px past the box
-  //     (a drop shadow or an anti-aliased edge has faded by then) to 3 x RUN_ON_PX:
-  //     the side runs on when the walk meets the SAME paint as some pixel inside
-  //     the box along that line (a part drawn as two pieces restarts its gradient
-  //     where they meet) before it meets the felt. "Same" is below FAINT_FROM,
-  //     colours no one can tell apart: two paints 7-8 apart are plainly two (a bar
-  //     a shade off its board, a strip a shade off the column beside it). Left and
-  //     right, a box narrower than half a column (the tag on a seam or hinge inside
-  //     a wider part) also runs on when both sides show one paint that stands out
-  //     from the felt and from the box's own. A neighbour in another colour (a
-  //     triangle, the bar beside the tray, the frame) is not the part running on.
-  //     Never a side at the board's outer edge, never past the rows' rims.
-  //     Re-grade sweep-20261130-r6: all 13 saved builds told a contract line were
-  //     told it falsely when "the part" was any paint apart from the felt along one
-  //     row (a divider line, triangle tips meeting at the middle, the bar beside the
-  //     tray, a felt read wrongly on a board with no triangles) or was read on the
-  //     middle band away from its box.
-  const FAR = 3 * RUN_ON_PX;
-  const same = (a: number[], b: number[]): boolean => colourDeltaE(a, b) < FAINT_FROM;
-  const standsOut = (colour: number[], y: number): boolean => colourDeltaE(colour, feltAt(y)) >= STANDS_OUT_FROM;
-  const inBuffer = (x: number, y: number): boolean => x >= 0 && x < boardWidth && y >= 0;
-  const majority = (hits: boolean[]): boolean => hits.filter(Boolean).length >= 2;
-  const left = Math.round(box.x);
-  const right = Math.round(box.x + box.width - 1);
-  const top = Math.round(box.y);
-  const bottom = Math.round(box.y + box.height - 1);
-  const yFrom = Math.max(top, Math.round(topRim));
-  const yTo = Math.min(bottom, Math.round(bottomRim));
-  const ys = [0.25, 0.5, 0.75].map((f) => Math.round(yFrom + (yTo - yFrom) * f));
-  const xs = [0.25, 0.5, 0.75].map((f) => Math.round(left + (right - left) * f));
-  // The box's own paint along a line, each colour once.
-  const paletteOf = (pixels: number[][]): number[][] => {
-    const seen = new Map<string, number[]>();
-    for (const c of pixels) seen.set(c.map((v) => Math.round(v)).join(","), c);
-    return [...seen.values()];
-  };
-  const rowPalette = (y: number): number[][] => {
-    const pixels: number[][] = [];
-    for (let x = left; x <= right; x++) pixels.push(at(x, y));
-    return paletteOf(pixels);
-  };
-  const columnPalette = (x: number): number[][] => {
-    const pixels: number[][] = [];
-    for (let y = yFrom; y <= yTo; y++) pixels.push(at(x, y));
-    return paletteOf(pixels);
-  };
-  const walkOut = (inside: number[][], step: (d: number) => [number, number], limit: (y: number) => boolean): boolean => {
-    for (let d = RUN_ON_PX + 1; d <= FAR; d++) {
-      const [x, y] = step(d);
-      if (!inBuffer(x, y) || !limit(y)) return false;
-      const colour = at(x, y);
-      if (!standsOut(colour, y)) return false;
-      if (inside.some((own) => same(colour, own))) return true;
+  const runsOn = boxRunsOn({ box, feltAt, pitch, topRim, bottomRim, at, outerLeft, outerRight, boardWidth });
+  return { filled, runsOn };
+}
+
+/**
+ * Whether the box TAKES IN A NEIGHBOUR'S TRIANGLE: its left or right quarter
+ * holds the pattern "paint, a felt gap, paint" along the row's base — the
+ * neighbour's triangle base, the felt between columns, then the point's own
+ * base. A single point's own triangle is one contiguous paint run, and a
+ * quarter of a normal column shows at most "felt then paint" or "paint then
+ * felt", never "paint, gap, paint". The base sits at the row's rim: a top-row
+ * triangle has its base at its top edge, a bottom-row one at its bottom edge.
+ * A side at the board's outer edge is never scanned: beyond it lies the frame
+ * or page, which stands out from the felt exactly as a neighbour's triangle
+ * would, and there is no neighbour there.
+ */
+function pointTakesInNeighbour(args: {
+  box: ReaderRect;
+  row: "top" | "bottom";
+  feltAt: (y: number) => number[];
+  at: AtFn;
+  outerLeft: boolean; // the box's left edge is the board's outer-left edge
+  outerRight: boolean; // …and mirrored
+}): boolean {
+  const baseRow = args.row === "top" ? Math.round(args.box.y) + 2 : Math.round(args.box.y + args.box.height) - 3;
+  const left = Math.round(args.box.x);
+  const right = Math.round(args.box.x + args.box.width - 1);
+  const quarter = Math.max(1, Math.round(args.box.width / 4));
+  const felt = args.feltAt(baseRow);
+  const paint = (x: number): boolean => colourDeltaE(args.at(x, baseRow), felt) >= STANDS_OUT_FROM;
+  // paint-run, then a felt-run of length >= 2, then another paint-run.
+  const twoBases = (from: number, to: number): boolean => {
+    let run: "none" | "paint" | "felt" = "none";
+    let feltRun = 0;
+    let sawPaint = false;
+    for (let x = from; x <= to; x++) {
+      if (paint(x)) {
+        if (run === "felt" && feltRun >= 2 && sawPaint) return true;
+        run = "paint";
+        sawPaint = true;
+        feltRun = 0;
+      } else if (run === "paint") {
+        run = "felt";
+        feltRun = 1;
+      } else if (run === "felt") {
+        feltRun += 1;
+      }
     }
     return false;
   };
-  const anyRow = (): boolean => true; // left/right walks stay on their own row
-  const withinRims = (y: number): boolean => y >= Math.round(topRim) && y <= Math.round(bottomRim);
-  const leftHits = ys.map((y) => walkOut(rowPalette(y), (d) => [left - d, y], anyRow));
-  const rightHits = ys.map((y) => walkOut(rowPalette(y), (d) => [right + d, y], anyRow));
-  const OUT = [3, RUN_ON_PX + 1];
-  const sliverHits = ys.map((y) => {
-    const outsL = OUT.map((d) => [left - d, y] as [number, number]);
-    const outsR = OUT.map((d) => [right + d, y] as [number, number]);
-    if (![...outsL, ...outsR].every(([x, yy]) => inBuffer(x, yy))) return false;
-    const [lNear, l] = outsL.map(([x, yy]) => at(x, yy));
-    const [rNear, r] = outsR.map(([x, yy]) => at(x, yy));
-    const own = at(Math.round((left + right) / 2), y);
-    return same(l, lNear) && same(r, rNear) && same(l, r) && standsOut(l, y) && standsOut(r, y) && !same(l, own);
+  return (!args.outerLeft && twoBases(left, left + quarter)) || (!args.outerRight && twoBases(right - quarter, right));
+}
+
+/**
+ * The tag-versus-drawn contract for the 24 points, by point number. Each
+ * element tagged `point` is measured on its OWN box (never the widened column):
+ * `runsOn` names the points whose triangle paint runs on past the tag box (the
+ * box is a printed number, half a column, anything narrower than the triangle),
+ * `takesIn` names the points whose box is too wide for one column or holds a
+ * neighbour's triangle base as well as its own. A box wider than 1.25 columns is
+ * a takes-in fault and is never walked for a run-on fault.
+ */
+function measurePointMatch(args: {
+  points: ReaderPoint[];
+  drawnPoints: DrawnPoint[];
+  pitch: number;
+  feltAt: (y: number) => number[];
+  topRim: number;
+  bottomRim: number;
+  at: AtFn;
+  outerLeft: (box: ReaderRect) => boolean;
+  outerRight: (box: ReaderRect) => boolean;
+  boardWidth: number;
+}): { runsOn: number[]; takesIn: number[] } {
+  const { points, drawnPoints, pitch, feltAt, topRim, bottomRim, at, outerLeft, outerRight, boardWidth } = args;
+  const runsOn: number[] = [];
+  const takesIn: number[] = [];
+  points.forEach((point, i) => {
+    const box: ReaderRect = { x: point.x, y: point.y, width: point.width, height: point.height };
+    const wide = pitch > 0 && box.width > 1.25 * pitch;
+    if (wide) {
+      // A too-wide box is a takes-in fault; the run-on walk would read the
+      // neighbour's paint as the point's own and lie.
+      takesIn.push(point.num);
+    } else {
+      const { region } = drawnPoints[i];
+      if (
+        boxRunsOn({
+          box, feltAt, pitch,
+          topRim: region.y,
+          bottomRim: region.y + region.height,
+          at,
+          outerLeft: outerLeft(box),
+          outerRight: outerRight(box),
+          boardWidth,
+          edgePaintsOnly: true,
+        })
+      ) {
+        runsOn.push(point.num);
+      }
+      if (
+        pointTakesInNeighbour({
+          box,
+          row: drawnPoints[i].row,
+          feltAt,
+          at,
+          outerLeft: outerLeft(box),
+          outerRight: outerRight(box),
+        })
+      ) takesIn.push(point.num);
+    }
   });
-  const topHits = xs.map((x) => walkOut(columnPalette(x), (d) => [x, top - d], withinRims));
-  const bottomHits = xs.map((x) => walkOut(columnPalette(x), (d) => [x, bottom + d], withinRims));
-  const sliver = !outerLeft && !outerRight && pitch > 0 && box.width < pitch / 2 && majority(sliverHits);
-  const runsLeft = !outerLeft && (majority(leftHits) || sliver);
-  const runsRight = !outerRight && (majority(rightHits) || sliver);
-  const runsTop = majority(topHits);
-  const runsBottom = majority(bottomHits);
-  return { filled, runsOn: runsLeft || runsRight || runsTop || runsBottom };
+  return { runsOn, takesIn };
 }
 
 /** Read the drawn board from the picture. Pure: no DOM, no browser, no globals. */
@@ -618,6 +756,7 @@ export function measureDrawnBoard(input: BoardReaderInput): DrawnBoard {
       tray: undrawnPart(),
       barMatch: null,
       trayMatch: null,
+      pointMatch: null,
     };
   }
 
@@ -773,6 +912,8 @@ export function measureDrawnBoard(input: BoardReaderInput): DrawnBoard {
     boardWidth: width,
   });
 
+  const pointMatch = measurePointMatch({ points, drawnPoints, pitch, feltAt, topRim, bottomRim, at, outerLeft, outerRight, boardWidth: width });
+
   return {
     boardArea,
     points: drawnPoints,
@@ -783,5 +924,6 @@ export function measureDrawnBoard(input: BoardReaderInput): DrawnBoard {
     barMatch,
     tray,
     trayMatch,
+    pointMatch,
   };
 }

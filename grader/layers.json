@@ -153,6 +153,7 @@
     "REQ-RENDER/point": 1,
     "REQ-TESTID/point": 1,
     "REQ-TESTID/point-column": 1,
+    "REQ-TESTID/point-element": 1,
     "REQ-RENDER/bar": 1,
     "REQ-TESTID/bar": 1,
     "REQ-TESTID/bar-element": 1,

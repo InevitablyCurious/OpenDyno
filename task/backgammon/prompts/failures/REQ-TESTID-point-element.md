@@ -1,0 +1,1 @@
+Their automation finds each point by the element tagged "point" and takes that element to be the point's column, but the two don't match: a triangle drawn on screen runs on past its tagged element, or a tagged element takes in board that belongs to another point.

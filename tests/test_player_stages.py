@@ -774,6 +774,7 @@ _ALLOWLIST: dict[str, str] = {
     "REQ-TESTID/point-column": "the overlap fault is named by the general line exactly",
     "REQ-TESTID/bar-element": "the mismatch fault is named by the general line exactly (runs on past, or covers board that isn't the bar)",
     "REQ-TESTID/off-tray-element": "the mismatch fault is named by the general line exactly (runs on past, or covers board that isn't the off tray)",
+    "REQ-TESTID/point-element": "the mismatch fault is named by the general line exactly (runs on past its tagged element, or takes in board that belongs to another point)",
     "REQ-TESTID/pregate": "fires only on an outer browser-launch error, exactly 'the whole run fell over'",
     "REQ-TESTID/testid.${testId}": "each of the tag templates is true for the missing-tag fault",
 }

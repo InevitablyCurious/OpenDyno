@@ -952,6 +952,13 @@
       "how": "Loads the page, reads the box of every element tagged as a point, and requires no two to overlap by more than a sliver (4 px each way)."
     },
     {
+      "title": "each element tagged \"point\" is its point's column as drawn",
+      "key": "REQ-TESTID/point-element",
+      "name": "Point tag matches the triangle",
+      "what": "The element tagged \"point\" is the one element that draws the whole point — its box holds that point's whole triangle and no neighbour's, as the build prompt requires.",
+      "how": "Loads the page, takes one screenshot with the checkers and hints hidden, reads each point the picture draws, and requires the box of the element tagged \"point\" to hold that point's whole triangle and no neighbour's."
+    },
+    {
       "title": "30 checkers are drawn",
       "key": "REQ-RENDER/checker",
       "name": "30 checkers drawn",

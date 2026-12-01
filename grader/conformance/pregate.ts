@@ -904,6 +904,20 @@ export async function runPreGate(): Promise<PreGateResult> {
             "the off tray's colour runs on past the tagged element",
           );
         }
+        const pointMatch = drawn.pointMatch;
+        if (pointMatch && pointMatch.runsOn.length > 0) {
+          add(
+            'REQ-TESTID/point-element — each element tagged "point" is its point\'s column as drawn',
+            'each element tagged "point" is its point\'s column as drawn',
+            `the triangles on points ${pointMatch.runsOn.slice(0, 3).join(", ")} run on past their tagged elements`,
+          );
+        } else if (pointMatch && pointMatch.takesIn.length > 0) {
+          add(
+            'REQ-TESTID/point-element — each element tagged "point" is its point\'s column as drawn',
+            'each element tagged "point" is its point\'s column as drawn',
+            `the tagged elements for points ${pointMatch.takesIn.slice(0, 3).join(", ")} take in their neighbours' triangles`,
+          );
+        }
       }
 
       // ── RELOAD SURVIVAL, MANUALLY SPLIT ────────────────────────────────────
@@ -1032,6 +1046,7 @@ export async function runPreGate(): Promise<PreGateResult> {
         "REQ-TESTID/point-column",
         "REQ-TESTID/bar-element",
         "REQ-TESTID/off-tray-element",
+        "REQ-TESTID/point-element",
         ...(gameplayScoped ? ["REQ-RENDER/die-reload", "REQ-HINT/hint"] : []),
       );
     } catch (error) {

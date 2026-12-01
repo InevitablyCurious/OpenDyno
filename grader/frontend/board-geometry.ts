@@ -1297,6 +1297,7 @@ export async function readDrawnBoard(page: Page): Promise<DrawnBoard> {
         tray: { present: false, x: 0, width: 0, heightCoverage: 0, middleBandColour: null, hasEdge: false, classification: "undrawn", feltBeside: null, deltaE: null },
         barMatch: null,
         trayMatch: null,
+        pointMatch: null,
       };
     }
 
@@ -1338,6 +1339,7 @@ export async function readDrawnBoard(page: Page): Promise<DrawnBoard> {
       tray: { ...measured.tray, x: measured.tray.x / raw.dpr, width: measured.tray.width / raw.dpr },
       barMatch: measured.barMatch,
       trayMatch: measured.trayMatch,
+      pointMatch: measured.pointMatch,
     };
   } finally {
     await hideStyle.evaluate((el) => (el as HTMLElement).remove()).catch(() => undefined);
