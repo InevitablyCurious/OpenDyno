@@ -21,6 +21,14 @@ import {
   withinParityBand,
 } from "../lib/acceptance.ts";
 
+// The board a test builds, as the other backend files declare it (the grader's tsc found
+// `Board` undeclared here; open issue O-012, 2026-12-01).
+type Board = {
+  points: number[];
+  bar: { white: number; black: number };
+  off: { white: number; black: number };
+};
+
 const { game, ai } = await loadEngine();
 
 const bd = (

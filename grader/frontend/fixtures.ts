@@ -300,10 +300,10 @@ export async function playerClick(target: Locator): Promise<void> {
   let thing = "button";
   let point: { x: number; y: number } | null = null;
   for (let tries = 0; tries < 20 && !point; tries++) {
-    let probe: { thing: string; point?: { x: number; y: number }; cause?: "covered" } | null = null;
+    let probe: { thing: string; point?: { x: number; y: number }; cause?: "covered" | "moving" } | null = null;
     try {
       probe = await target.evaluate(
-        async (el): Promise<{ thing: string; point?: { x: number; y: number }; cause?: "covered" }> => {
+        async (el): Promise<{ thing: string; point?: { x: number; y: number }; cause?: "covered" | "moving" }> => {
           // A naming read that fails must not take the click down with it: it
           // names no more than the default.
           let named = "button";
