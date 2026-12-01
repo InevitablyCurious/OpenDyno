@@ -2416,8 +2416,8 @@
       "repeat": "They played hard against easy again: {measured}."
     },
     "G14.unfinished": {
-      "first": "They play your computer against itself — hard against easy — and none of the games ever comes to an end.",
-      "repeat": "They played hard against easy again, and still none of the games came to an end."
+      "first": "They play your computer against itself — hard against easy — and {measured}.",
+      "repeat": "They played hard against easy again: {measured}."
     },
     "G14.board": {
       "first": "They ask your computer's move-chooser for moves in hundreds of positions and rolls; when they replay exactly the moves it gave, the position it hands back isn't the one those moves reach.",

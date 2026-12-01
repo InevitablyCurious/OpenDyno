@@ -260,7 +260,13 @@ describe("Backgammon backend gates 14-30 (the computer's engine)", () => {
         else noResult++;
       }
 
-      expect(hardWins + easyWins, `[aspect: unfinished] none of ${games} games of hard against easy came to an end`).toBeGreaterThan(0);
+      // Most games still going is the finding, not who won the few that ended (proof run 1796155153, 2026-12-01:
+      // "hard won 0 of 25 games against easy's 4 (21 unfinished)" was told three rounds as strength, while
+      // the measured fault was games that never end). Told with the counts, so it is true for any number.
+      expect(
+        noResult * 2 <= games,
+        `[aspect: unfinished] ${hardWins + easyWins} of ${games} games came to an end; ${noResult} were still going after 200 turns a side`,
+      ).toBe(true);
       expect(hardWins, `[aspect: strength] hard won ${hardWins} of ${games} games against easy's ${easyWins} (${noResult} unfinished)`).toBeGreaterThan(
         easyWins,
       );
