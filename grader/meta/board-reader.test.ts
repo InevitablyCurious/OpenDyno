@@ -659,6 +659,39 @@ function retag15(board: SyntheticBoard, box: Omit<ReaderPoint, "num">): Syntheti
 }
 
 describe("measureDrawnBoard — a point's tag box matches its column", () => {
+  it("does not take a button drawn across the middle of the columns for a triangle running on", () => {
+    // Re-grade r9, saved build sel-c43f39c54f30c7b0 (2026-12-01): Double / Undo /
+    // End Turn buttons drawn across points 12/11/10 under transparent point click
+    // areas (the page's hit test sees the points on top). Real triangles narrow
+    // toward the middle, so the button's paint beside a column never connects to
+    // the rim; a triangle's always does.
+    const board = makePointBoard();
+    const depth = MIDDLE_LINE - TOP_RIM;
+    // Repaint the top row as narrowing triangles (felt first, then each row narrower).
+    fillRect(board, 0, TOP_RIM, WIDTH, depth, [0, 0, 0]);
+    for (let y = TOP_RIM; y < MIDDLE_LINE; y++) fillRect(board, 0, y, WIDTH, 1, feltAt(y));
+    TOP_NUMS.forEach((_num, index) => {
+      const full = POINT_PITCH - 2 * TRI_INSET;
+      for (let y = TOP_RIM; y < MIDDLE_LINE; y++) {
+        const width = Math.max(2, Math.round(full * (1 - (y - TOP_RIM) / depth)));
+        fillRect(board, POINT_CENTRES[index] - width / 2, y, width, 1, index % 2 === 0 ? COLOUR_A : COLOUR_B);
+      }
+    });
+    // The buttons: two thin bars across columns 13-15, on the lines the run-on
+    // test reads at half and three quarters of the column's depth; the triangles
+    // still show above and between them.
+    fillRect(board, 60, TOP_RIM + Math.round(depth * 0.5) - 2, 120, 5, [120, 110, 95]);
+    fillRect(board, 60, TOP_RIM + Math.round(depth * 0.75) - 2, 120, 5, [120, 110, 95]);
+
+    const drawn = read(board);
+
+    // Every tag here is on its column: no point may be named (the previous reader
+    // named 16 and 17 here, plain narrowing triangles beside the buttons' row).
+    expect(drawn.pointMatch).not.toBeNull();
+    expect(drawn.pointMatch!.runsOn).toEqual([]);
+    expect(drawn.pointMatch!.takesIn).toEqual([]);
+  });
+
   it("does not judge a point whose column the off tray is drawn over", () => {
     // Saved build sel-340e21a6ec08fefd (2026-11-30): the tray drawn over the last
     // column and part of the one before it; its paint running across their tag

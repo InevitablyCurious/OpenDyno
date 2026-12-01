@@ -529,8 +529,11 @@ function boxRunsOn(args: {
    *  ΔE 3 of the point's gradient-darkened triangle — is not the box's paint
    *  continuing. Only the point path sets this; the bar/tray walk is unchanged. */
   edgePaintsOnly?: boolean;
+  /** When set, a matched pixel counts only if this holds for it (points: it
+   *  connects to the point's rim through paint — see measurePointMatch). */
+  connected?: (x: number, y: number) => boolean;
 }): boolean {
-  const { box, feltAt, pitch, topRim, bottomRim, at, outerLeft, outerRight, boardWidth, edgePaintsOnly } = args;
+  const { box, feltAt, pitch, topRim, bottomRim, at, outerLeft, outerRight, boardWidth, edgePaintsOnly, connected } = args;
   const FAR = 3 * RUN_ON_PX;
   const same = (a: number[], b: number[]): boolean => colourDeltaE(a, b) < FAINT_FROM;
   const standsOut = (colour: number[], y: number): boolean => colourDeltaE(colour, feltAt(y)) >= STANDS_OUT_FROM;
@@ -567,7 +570,7 @@ function boxRunsOn(args: {
       if (!inBuffer(x, y) || !limit(y)) return false;
       const colour = at(x, y);
       if (!standsOut(colour, y)) return false;
-      if (inside.some((own) => same(colour, own))) return true;
+      if (inside.some((own) => same(colour, own))) return !connected || connected(x, y);
     }
     return false;
   };
@@ -765,6 +768,23 @@ function measurePointMatch(args: {
     }
     return false;
   };
+  // A triangle widens toward its base, so any pixel of it connects to the point's
+  // rim through paint: walking from the pixel to the rim along its own column of
+  // pixels, the paint stands out from the felt the whole way (two stray pixels
+  // forgiven). A button or a panel drawn across the middle of a column does not:
+  // between it and the rim lies felt (re-grade r9, sel-c43f39c54f30c7b0: the
+  // Double/Undo/End Turn buttons over points 12/11/10, under transparent point
+  // click areas the page's hit test sees on top).
+  const reachesRim = (x: number, y: number, row: "top" | "bottom", region: ReaderRect): boolean => {
+    const rim = row === "top" ? Math.round(region.y) : Math.round(region.y + region.height - 1);
+    const step = rim < y ? -1 : 1;
+    let gaps = 0;
+    for (let yy = y; step < 0 ? yy >= rim : yy <= rim; yy += step) {
+      if (colourDeltaE(at(x, yy), feltAt(yy)) < STANDS_OUT_FROM) gaps += 1;
+      if (gaps > 2) return false;
+    }
+    return true;
+  };
   points.forEach((point, i) => {
     const box: ReaderRect = { x: point.x, y: point.y, width: point.width, height: point.height };
     if (point.covered || overlapsPart(box) || !showsTriangle(box, drawnPoints[i].region, drawnPoints[i].row)) return;
@@ -785,6 +805,7 @@ function measurePointMatch(args: {
           outerRight: outerRight(box),
           boardWidth,
           edgePaintsOnly: true,
+          connected: (x, y) => reachesRim(x, y, drawnPoints[i].row, region),
         })
       ) {
         runsOn.push(point.num);
