@@ -1251,9 +1251,24 @@ export async function readDrawnBoard(page: Page): Promise<DrawnBoard> {
         return { x: r.left, y: r.top, width: r.width, height: r.height };
       };
       const boxes = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)].map(box);
+      // A point is covered when two or more of five spots inside its box land on
+      // an element that is neither the tagged element, inside it, nor one of its
+      // ancestors (the checkers and hints are hidden for this read, so they never
+      // count). Off-screen spots are never counted as covered.
+      const covered = (el: Element): boolean => {
+        const r = el.getBoundingClientRect();
+        const spots = [[0.5, 0.5], [0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]];
+        let hits = 0;
+        for (const [fx, fy] of spots) {
+          const hit = document.elementFromPoint(r.left + r.width * fx, r.top + r.height * fy);
+          if (hit && hit !== el && !el.contains(hit) && !hit.contains(el)) hits += 1;
+        }
+        return hits >= 2;
+      };
       const points = [...document.querySelectorAll<HTMLElement>('[data-testid="point"]')].map((el) => ({
         num: Number(el.dataset.point),
         ...box(el),
+        covered: covered(el),
       }));
       const barTags = boxes('[data-testid="bar"]');
       const trayTags = boxes('[data-testid="off-tray"]');
@@ -1314,7 +1329,7 @@ export async function readDrawnBoard(page: Page): Promise<DrawnBoard> {
       height: raw.height,
       data,
       boardArea: toDevice(raw.boardArea),
-      points: raw.points.map((p) => ({ num: p.num, ...toDevice(p) })),
+      points: raw.points.map((p) => ({ num: p.num, covered: p.covered, ...toDevice(p) })),
       barTags: raw.barTags.map(toDevice),
       trayTags: raw.trayTags.map(toDevice),
     });

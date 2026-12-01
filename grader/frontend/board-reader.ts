@@ -64,6 +64,10 @@ export interface ReaderPoint {
   y: number;
   width: number;
   height: number;
+  /** Another element is drawn over the point's box (the page's own hit test: two
+   *  or more of five spots inside it land on an element that is neither the
+   *  tagged element, inside it, nor one of its ancestors). */
+  covered?: boolean;
 }
 
 /**
@@ -700,12 +704,70 @@ function measurePointMatch(args: {
   outerLeft: (box: ReaderRect) => boolean;
   outerRight: (box: ReaderRect) => boolean;
   boardWidth: number;
+  /** The bar's and the off tray's merged tag boxes (null when untagged). */
+  partBoxes: (ReaderRect | null)[];
 }): { runsOn: number[]; takesIn: number[] } {
-  const { points, drawnPoints, pitch, feltAt, topRim, bottomRim, at, outerLeft, outerRight, boardWidth } = args;
+  const { points, drawnPoints, pitch, feltAt, topRim, bottomRim, at, outerLeft, outerRight, boardWidth, partBoxes } = args;
   const runsOn: number[] = [];
   const takesIn: number[] = [];
+  // A point is judged only where its own triangle is what the box holds.
+  // (1) Not where the bar or the off tray is drawn over its column: that paint is
+  //     the part's, not the triangle's, and a part over the points is F29/F32's
+  //     to tell (re-grade r8 preview, 2026-11-30: sel-340e21a6ec08fefd's tray over
+  //     points 23/24/2/1 and sel-bd47f86ee82c328e's bar over 18/19/7/6 were told
+  //     "the triangles … run on past their tagged elements").
+  // (2) Not where the column shows no triangle (see showsTriangle): that is F30's /
+  //     the render check's to tell (sel-fcd1b5977cff3b8f draws no triangles, half
+  //     its columns under the side panel; every point was told "runs on").
+  // (3) Not where another element is drawn over the point (ReaderPoint.covered):
+  //     its paint is not the triangle's (re-grade r8: sel-c43f39c54f30c7b0's
+  //     Double/Undo/End Turn buttons over points 12/11/10 were told "the triangles
+  //     … run on past their tagged elements"). A covered point is the click
+  //     checks' to tell.
+  const overlapsPart = (box: ReaderRect): boolean =>
+    partBoxes.some((part) => {
+      if (!part) return false;
+      const w = Math.min(box.x + box.width, part.x + part.width) - Math.max(box.x, part.x);
+      const h = Math.min(box.y + box.height, part.y + part.height) - Math.max(box.y, part.y);
+      return w > RUN_ON_PX && h > RUN_ON_PX;
+    });
+  // A triangle drawn at or beside the box: some vertical line, within half a
+  // column of the box, along which a shape stands apart from the column edges
+  // either side of it (half a column away, the same background on both sides)
+  // on all but one row from 15 % to 60 %
+  // of the way from the rim toward the middle — one shape narrowing toward its
+  // tip. A uniform board, or a side panel's buttons and gaps, show none. The line
+  // is searched, not taken at the box's centre: a tag on half a column is off
+  // its triangle's centre line, and that is the fault this contract tells.
+  const showsTriangle = (box: ReaderRect, region: ReaderRect, row: "top" | "bottom"): boolean => {
+    const half = Math.max(2, Math.round((pitch > 0 ? pitch : box.width) * 0.45));
+    const ys: number[] = [];
+    for (let f = 0.15; f <= 0.6001; f += 0.05) {
+      ys.push(row === "top" ? Math.round(region.y + region.height * f) : Math.round(region.y + region.height * (1 - f)));
+    }
+    const from = Math.round(box.x - half);
+    const to = Math.round(box.x + box.width + half);
+    for (let x = from; x <= to; x += 2) {
+      let apart = 0;
+      for (const y of ys) {
+        const left = at(x - half, y);
+        const right = at(x + half, y);
+        const centre = at(x, y);
+        // The same background either side (a board's edge or a panel beside it is
+        // not a triangle), and the line apart from both.
+        if (
+          colourDeltaE(left, right) < STANDS_OUT_FROM &&
+          colourDeltaE(centre, left) >= STANDS_OUT_FROM &&
+          colourDeltaE(centre, right) >= STANDS_OUT_FROM
+        ) apart += 1;
+      }
+      if (apart >= ys.length - 1) return true;
+    }
+    return false;
+  };
   points.forEach((point, i) => {
     const box: ReaderRect = { x: point.x, y: point.y, width: point.width, height: point.height };
+    if (point.covered || overlapsPart(box) || !showsTriangle(box, drawnPoints[i].region, drawnPoints[i].row)) return;
     const wide = pitch > 0 && box.width > 1.25 * pitch;
     if (wide) {
       // A too-wide box is a takes-in fault; the run-on walk would read the
@@ -912,7 +974,7 @@ export function measureDrawnBoard(input: BoardReaderInput): DrawnBoard {
     boardWidth: width,
   });
 
-  const pointMatch = measurePointMatch({ points, drawnPoints, pitch, feltAt, topRim, bottomRim, at, outerLeft, outerRight, boardWidth: width });
+  const pointMatch = measurePointMatch({ points, drawnPoints, pitch, feltAt, topRim, bottomRim, at, outerLeft, outerRight, boardWidth: width, partBoxes: [barBox, trayBox] });
 
   return {
     boardArea,

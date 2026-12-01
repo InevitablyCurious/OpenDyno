@@ -659,6 +659,54 @@ function retag15(board: SyntheticBoard, box: Omit<ReaderPoint, "num">): Syntheti
 }
 
 describe("measureDrawnBoard — a point's tag box matches its column", () => {
+  it("does not judge a point whose column the off tray is drawn over", () => {
+    // Saved build sel-340e21a6ec08fefd (2026-11-30): the tray drawn over the last
+    // column and part of the one before it; its paint running across their tag
+    // boxes was told "the triangles on points 23, 24 … run on past their tagged
+    // elements". A part drawn over the points is F32's to tell, not this contract's.
+    const board = makePointBoard();
+    const tray = { x: 205, y: TOP_RIM, width: 75, height: BOTTOM_RIM - TOP_RIM };
+    fillRect(board, tray.x, tray.y, tray.width, tray.height, TRAY_COLOUR);
+
+    const drawn = read(board, { trayTags: [tray] });
+
+    expect(drawn.pointMatch).not.toBeNull();
+    for (const num of [16, 17, 10, 11]) expect(drawn.pointMatch!.runsOn).not.toContain(num);
+  });
+
+  it("does not judge columns that show no triangle (a bare board, half of it under a side panel)", () => {
+    // Saved build sel-fcd1b5977cff3b8f (2026-11-30): no triangles drawn and half
+    // the columns under the side panel; every point was told "runs on".
+    const board = makePointBoard();
+    fillRect(board, 0, TOP_RIM, WIDTH, BOTTOM_RIM - TOP_RIM, [44, 24, 16]);
+    fillRect(board, 180, TOP_RIM, WIDTH - 180, BOTTOM_RIM - TOP_RIM, [22, 33, 62]);
+
+    const drawn = read(board);
+
+    expect(drawn.pointMatch).not.toBeNull();
+    expect(drawn.pointMatch!.runsOn).toEqual([]);
+    expect(drawn.pointMatch!.takesIn).toEqual([]);
+  });
+
+  it("does not judge a point that another element is drawn over", () => {
+    // Re-grade r8, saved build sel-c43f39c54f30c7b0 (2026-12-01): the Double /
+    // Undo / End Turn buttons drawn over points 12/11/10 were told "the triangles
+    // … run on past their tagged elements". The page's own hit test marks such a
+    // point covered; the paint over it is not the triangle's.
+    const board = retag15(makePointBoard(), {
+      x: 160 - POINT_PITCH / 2,
+      y: TOP_RIM,
+      width: POINT_PITCH,
+      height: 10,
+    });
+    board.points[board.points.findIndex((point) => point.num === 15)].covered = true;
+
+    const drawn = read(board);
+
+    expect(drawn.pointMatch).not.toBeNull();
+    expect(drawn.pointMatch!.runsOn).not.toContain(15);
+  });
+
   it("names a point whose tag is on the printed number — the triangle runs on past it", () => {
     // A 10 px strip at the very top of the column: the triangle runs on below it.
     const board = retag15(makePointBoard(), {
