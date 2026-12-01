@@ -2044,8 +2044,19 @@ test("[F48] REQ-TURN — a no-move roll passes by itself", async ({ page }) => {
   await expect(page.getByTestId("board"), "[needs: F01]").toBeVisible();
   const before = await readState(page);
   await postJson<ApiState>(page, "/api/debug/roll", { dice: [6, 5] });
-  await rollAndCheck(page, [6, 5], () => page.getByTestId("rollBtn").click());
+  // The clock starts at the press (open issue O-006, 2026-12-01): the press comes
+  // before the dice show, so a turn seen passed under 0.9 s after it held less than
+  // a second for certain. Started after the roll's answer instead, and read only
+  // once the settle loop below was done, a build that held exactly a second (run
+  // 1794583093's setTimeout 1000) was told "passed before a second" under load.
+  let pressedAt = 0;
+  await rollAndCheck(page, [6, 5], () => {
+    pressedAt = Date.now();
+    return page.getByTestId("rollBtn").click();
+  });
   const rolledAt = Date.now();
+  // The first moment the turn is seen to have passed, if it has.
+  let passedAt: number | null = null;
 
   // The dice stay up, dimmed, inside the second the turn must hold. A roll
   // animates before it settles (run 1793559891 round 2: the dice faded in for
@@ -2070,7 +2081,9 @@ test("[F48] REQ-TURN — a no-move roll passes by itself", async ({ page }) => {
   let look = await diceLook();
   while (Date.now() - rolledAt < 1_500) {
     await page.waitForTimeout(100);
-    if ((await shownDice()).length === 0 || (await readState(page)).turn !== "white") break;
+    const seen = await readState(page);
+    if (seen.turn !== "white" && passedAt === null) passedAt = Date.now();
+    if ((await shownDice()).length === 0 || seen.turn !== "white") break;
     const now = await diceLook();
     if (now === look && !now.includes("moving")) break;
     look = now;
@@ -2083,9 +2096,19 @@ test("[F48] REQ-TURN — a no-move roll passes by itself", async ({ page }) => {
     `[aspect: dim] [needs: F03 F45] the dice of a roll with no move stand out ${brightest.toFixed(2)} against ${liveFaintest.toFixed(2)} for a live roll`,
   ).toBe(true);
 
-  // It holds for about a second: the turn is still white's.
-  await page.waitForTimeout(Math.max(0, 900 - (Date.now() - rolledAt)));
-  expect((await readState(page)).turn, "[aspect: pause] [needs: F03 F45] the turn passed before a second had gone by").toBe("white");
+  // It holds for about a second: judged on the first moment the turn was seen to
+  // pass, against the press. A pass first seen 0.9 s or more after the press is not
+  // called early — the check cannot say it was.
+  // Watched, not slept through: a settle loop that ended early left a 0.3 s hold
+  // unseen until 0.9 s, and so not called early (matrix f48pause, short-hold row).
+  while (passedAt === null && Date.now() - pressedAt < 900) {
+    if ((await readState(page)).turn !== "white") passedAt = Date.now();
+    else await page.waitForTimeout(50);
+  }
+  expect(
+    passedAt === null || passedAt - pressedAt >= 900,
+    "[aspect: pause] [needs: F03 F45] the turn passed before a second had gone by",
+  ).toBe(true);
 
   // Then it passes by itself: without touching End Turn, the computer's turn
   // happens — black shows in a poll, or the computer's pieces have moved, or
