@@ -43,6 +43,29 @@ const ASPECT_OF: Record<string, string> = {
   turnIndicator: "[aspect: turn]",
   message: "[aspect: message]",
 };
+// What a player calls each item on the right, the words of its F38 line. A placement line
+// names the items that are out of place in these words (`[parts: …]`, filled into the
+// line's `{parts}`): "like I asked" pointed a compacted model at a brief it may no longer
+// hold (the operator, 2026-12-01, on F35.controls: "if the buttons on the right are wrong
+// we should either tell them what is missing … or reference the build spec").
+const PLAYER_NAME: Record<string, string> = {
+  rollBtn: "the Roll button",
+  doubleBtn: "the Double button",
+  undoBtn: "the Undo button",
+  endTurnBtn: "the End Turn button",
+  newGameBtn: "the New Game button",
+  difficulty: "the difficulty setting",
+  cube: "the doubling cube",
+  pipWhite: "my pip count",
+  pipBlack: "the computer's pip count",
+  turnIndicator: "whose turn it is",
+  message: "the game's messages",
+};
+const partsMarker = (ids: string[]) => {
+  const names = ids.map((id) => PLAYER_NAME[id] ?? id);
+  const said = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names.join("");
+  return `[parts: ${said}]`;
+};
 // The name each button's label carries (the build prompt, chunk-04: "the
 // buttons read Roll, Double, Undo, End Turn and New Game").
 const BUTTON_NAMES: Record<string, string> = {
@@ -249,13 +272,14 @@ test("[F35] REQ-LAYOUT — board and controls placement", async ({ page }) => {
     // empty box has nothing to place.
     const placed = Object.entries(layout.controls).filter(([, c]) => c && c.shown && !c.empty);
     const notRight = placed.filter(([, c]) => c!.x < board.x + board.w - SLIVER).map(([id]) => id);
+    // Both judge the brief's layout sentence, handed back with the line ([brief], respec/F35.md).
     expect(
       placed.length === 0 || notRight.length < placed.length,
-      `at ${layout.size} none of the buttons and game info is right of the board (it ends at x=${Math.round(board.x + board.w)}): ${notRight.join(", ")}`,
+      `[brief] at ${layout.size} none of the buttons and game info is right of the board (it ends at x=${Math.round(board.x + board.w)}): ${notRight.join(", ")}`,
     ).toBeTruthy();
     expect(
       notRight,
-      `[aspect: controls] at ${layout.size} not right of the board (it ends at x=${Math.round(board.x + board.w)}): ${notRight.join(", ")}`,
+      `[aspect: controls] [brief] ${partsMarker(notRight)} at ${layout.size} not right of the board (it ends at x=${Math.round(board.x + board.w)}): ${notRight.join(", ")}`,
     ).toEqual([]);
     expect(
       board.x <= 0.1 * layout.vw,

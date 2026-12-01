@@ -58,6 +58,14 @@ for a reason the general line doesn't describe must carry an aspect of its own.
 line, markers removed. "hard won 3 of 25 games against easy's 20" beats "hard isn't stronger than easy". A model
 that has been compacted can't look up what "the thresholds" were; the line gives the numbers.
 
+**Named parts.** A player line can name the parts the check found wrong with `{parts}`, filled from the assertion's
+`[parts: …]` marker in the words a player uses for them: "I find the difficulty setting and the New Game button
+somewhere else on the page." The check keeps the map from hidden names to those words.
+
+**Never "like I asked".** A line never points back at what the agent was told before ("like I asked", "the way I
+asked"). An agent that has been compacted may no longer hold it, and the spec is not in its folder. The line says
+what is wrong, or the spec's own words come back with it (below), or both.
+
 **The spec's own words.** When an assertion judges a rule the spec states, it carries `[brief]`, and the spec's
 passage for that check (`task/backgammon/prompts/respec/<gate>.md`) is handed back word for word alongside the
 line. When the agent swings between two halves of one rule, the passage carries both halves.

@@ -474,7 +474,7 @@
     "F35": {
       "name": "Board left, controls right",
       "what": "The board sits on the left and every button and piece of game info on the right, as the build prompt asks.",
-      "how": "At 1280×800 and 1440×900 on a new game: the drawn board (points, bar and off tray) starts in the left tenth of the window, and roll, double, undo, end turn, cube, pip counts, turn, message, difficulty and New Game all sit to its right.",
+      "how": "At 1280×800 and 1440×900 on a new game: the drawn board (points, bar and off tray) starts in the left tenth of the window, and roll, double, undo, end turn, cube, pip counts, turn, message, difficulty and New Game all sit to its right; a failure names the items that don't, in a player's words ([aspect: controls]), and hands back the brief's layout sentence.",
       "looks": "page"
     },
     "F36": {
@@ -804,7 +804,7 @@
     "F91": {
       "name": "No pieces before the pieces layer",
       "what": "While the first layer is being built, the board and the buttons show with no pieces on the board yet.",
-      "how": "On a layer-1 pass, opens the page, waits a moment and requires that no tagged piece is visible.",
+      "how": "On a layer-1 pass, opens the page, waits a moment and requires that no tagged piece is visible; a failure hands back the brief's no-pieces sentence.",
       "looks": "page"
     },
     "F92": {

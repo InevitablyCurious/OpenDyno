@@ -352,6 +352,32 @@ def test_no_override_states_what_should_happen(key: str, kind: str, text: str) -
     )
 
 
+# A LINE NEVER LEANS ON WHAT THE MODEL WAS TOLD BEFORE (the operator, 2026-12-01, on
+# F35.controls "Some of the buttons and game info aren't on the right of the board, like
+# I asked."): "the model is compacted, the 'like i asked' assumes it has memory or knows
+# where to look to understand what was asked." The brief is not in the model's worktree.
+# A line names what is wrong ({parts}, {measured}) or the brief comes back word for word
+# ([brief], prompts/respec/<gate>.md).
+_LEANS_ON_MEMORY = re.compile(
+    r"\b(?:like|as|the way|what|that) I (?:asked|said|told you|wanted you to)\b"
+    r"|\bI asked (?:for|you)\b|\bI told you\b|\bas (?:requested|agreed|before)\b"
+    r"|\bwe agreed\b|\bI asked\b",
+    re.IGNORECASE,
+)
+
+
+@pytest.mark.parametrize("key,kind,text", _lines(), ids=_line_ids())
+def test_no_line_leans_on_what_the_model_was_told_before(
+    key: str, kind: str, text: str
+) -> None:
+    found = _LEANS_ON_MEMORY.search(text)
+    assert not found, (
+        f"{key}/{kind}: says {found.group(0)!r}. A model that has been compacted no "
+        "longer holds what it was asked; say what is wrong, or hand the brief back "
+        "with [brief] and a respec excerpt."
+    )
+
+
 @pytest.mark.parametrize("key,kind,text", _channel_lines("tester"))
 def test_no_override_speaks_in_developer_voice(key: str, kind: str, text: str) -> None:
     """The TESTER is a player, not a reviewer with the source open.

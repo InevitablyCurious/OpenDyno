@@ -1364,20 +1364,20 @@
       "repeat": "Started another game and the cube on the board still reads wrong, or still looks owned."
     },
     "F35": {
-      "first": "The board isn't on the left with all the buttons and game info on the right, like I asked.",
-      "repeat": "Still not the layout I asked for — the board on the left, with all the buttons and game info on the right."
+      "first": "The board isn't on the left with all the buttons and game info on the right.",
+      "repeat": "Still the board isn't on the left with all the buttons and game info on the right."
     },
     "F35.leftedge": {
       "first": "Their measurements of the page: {measured}. The brief puts the board at the left of the window, with all the buttons and game info on its right.",
       "repeat": "Their measurements again: {measured} — the board still starts too far in from the left edge."
     },
     "F35.controls": {
-      "first": "Some of the buttons and game info aren't on the right of the board, like I asked.",
-      "repeat": "Still some of the buttons and game info aren't on the right of the board."
+      "first": "Not all the buttons and game info are on the right of the board: I find {parts} somewhere else on the page.",
+      "repeat": "Still not everything is on the right of the board: I find {parts} somewhere else on the page."
     },
     "F36": {
-      "first": "The board and the buttons on the right aren't sized the way I asked, can you give me something like an 80%/20% ratio, board/buttons",
-      "repeat": "The board and the buttons still aren't sized the way I asked, can you give me something like an 80%/20% ratio, board/buttons"
+      "first": "The board and the buttons on the right aren't sized the way I'd like, can you give me something like an 80%/20% ratio, board/buttons",
+      "repeat": "The board and the buttons still aren't sized the way I'd like, can you give me something like an 80%/20% ratio, board/buttons"
     },
     "F36.wide": {
       "first": "Their measurements of the page: {measured}. The brief gives the board about 80% of the width, with the buttons and game info in the rest.",
@@ -2268,8 +2268,8 @@
       "repeat": "I took the computer's double again and its pop-up still stays up over the game."
     },
     "F91": {
-      "first": "I see pieces on the board already — I asked for just the board and the buttons first, with no pieces yet.",
-      "repeat": "There are still pieces on the board — I asked for just the board and the buttons first, with no pieces yet."
+      "first": "I see pieces on the board already.",
+      "repeat": "There are still pieces on the board."
     },
     "F89": {
       "first": "I pressed Roll and nothing happened.",

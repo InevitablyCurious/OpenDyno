@@ -844,7 +844,7 @@ class FeedbackMixin:
         sentence still reads as English either way. A bare number would leave
         the fallback as "a long while seconds".
         """
-        line = cls._fill_measured(line, observed)
+        line = cls._fill_parts(cls._fill_measured(line, observed), observed)
         if "{seconds}" not in line:
             return line
         m = re.search(r"(\d+)\s*s\b", str(observed or ""))
@@ -866,10 +866,29 @@ class FeedbackMixin:
         first = str(observed or "").strip().split("\n", 1)[0]
         first = re.sub(r"^\w*Error:\s*", "", first)
         first = re.sub(
-            r"\[(?:aspect|needs):[^\]]*\]\s*|\[(?:setup|brief)\]\s*", "", first
+            r"\[(?:aspect|needs|parts):[^\]]*\]\s*|\[(?:setup|brief)\]\s*", "", first
         ).strip()
         first = re.split(r":\s*expected\b", first, maxsplit=1)[0].strip().rstrip(".")
         return line.replace("{measured}", first or "what their check measured")
+
+    _PARTS_RE = re.compile(r"\[parts: ([^\]]+)\]")
+
+    @classmethod
+    def _fill_parts(cls, line: str, observed: str | None) -> str:
+        """Substitute `{parts}` with the parts the check found wrong, in a player's words.
+
+        A LINE NEVER LEANS ON WHAT THE MODEL WAS TOLD BEFORE (the operator,
+        2026-12-01). "Some of the buttons and game info aren't on the right of
+        the board, like I asked" pointed a model that may have been compacted at
+        a brief it no longer holds. The check names the parts in the words a
+        player uses for them (`[parts: the difficulty setting and the New Game
+        button]`, from its own name map), and the line says them: what is wrong,
+        not "what I asked".
+        """
+        if "{parts}" not in line:
+            return line
+        m = cls._PARTS_RE.search(finding_message(observed))
+        return line.replace("{parts}", m.group(1).strip() if m else "some of them")
 
     @classmethod
     def _humanize_check(

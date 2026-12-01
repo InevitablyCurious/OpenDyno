@@ -227,7 +227,8 @@ test("[F91] REQ-RENDER — no pieces before the pieces layer", async ({ page }) 
     const drawn = await page.locator('[data-testid="checker"]').evaluateAll(
       (els) => els.filter((el) => (el as HTMLElement).checkVisibility()).length,
     );
-    expect(drawn, `at layer 1 ${drawn} pieces are drawn on the board`).toBe(0);
+    // Judges the brief's "Draw NO pieces in this phase", handed back with the line ([brief], respec/F91.md).
+    expect(drawn, `[brief] at layer 1 ${drawn} pieces are drawn on the board`).toBe(0);
   }
 });
 
