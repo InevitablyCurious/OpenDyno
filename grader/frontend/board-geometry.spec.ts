@@ -908,23 +908,43 @@ test("[F70] REQ-GEOMETRY — the points' tips stand clear of the middle", async 
     return { col: `${t.num}/${b.num}`, gap, fraction: gap / pointHeight };
   });
 
+  // Said once, never column by column (open issue O-004, 2026-12-01: twelve identical
+  // columns were listed and the message was cut mid-word, "77% of a poin…"): every
+  // column or how many, and the gap as one value or its range.
+  const gapWords = (list: typeof gaps, withShare: boolean): string => {
+    const span = (xs: number[], unit: string, close: number) => {
+      const lo = Math.min(...xs);
+      const hi = Math.max(...xs);
+      return hi - lo < close ? `about ${Math.round(lo)}${unit}` : `${Math.round(lo)}–${Math.round(hi)}${unit}`;
+    };
+    const where =
+      list.length === gaps.length
+        ? "on every column"
+        : list.length <= 3
+          ? `on columns ${list.map((g) => g.col).join(", ")}`
+          : `on ${list.length} of ${gaps.length} columns`;
+    const px = span(list.map((g) => g.gap), " px", 6);
+    const share = withShare ? `, ${span(list.map((g) => g.fraction * 100), "%", 2)} of a point's height` : "";
+    return `${where} (gap ${px}${share})`;
+  };
+
   // One fault, one line: the first band that fails is the one told. Tips that
   // meet or cross leave no gap at all; tips that stop short of the middle (or
   // stand too far from it) are a gap a player cannot read as the reference's.
   const touching = gaps.filter((g) => g.fraction <= 0);
   expect(
     touching.length === 0,
-    `[needs: F30] [aspect: touching] expected the triangles' tips to stand clear of the middle, found tips meeting or crossing it on columns: ${touching.map((g) => `${g.col} (gap ${g.gap.toFixed(1)} px)`).join(", ")}`,
+    `[needs: F30] [aspect: touching] expected the triangles' tips to stand clear of the middle, found tips meeting or crossing it ${gapWords(touching, false)}`,
   ).toBe(true);
   const tooclose = gaps.filter((g) => g.fraction < 0.19);
   expect(
     tooclose.length === 0,
-    `[needs: F30] [aspect: tooclose] expected a clear gap between the tips across the middle, found them too close on columns: ${tooclose.map((g) => `${g.col} (gap ${g.gap.toFixed(1)} px, ${Math.round(g.fraction * 100)}% of a point's height)`).join(", ")}`,
+    `[needs: F30] [aspect: tooclose] expected a clear gap between the tips across the middle, found them too close ${gapWords(tooclose, true)}`,
   ).toBe(true);
   const toowide = gaps.filter((g) => g.fraction > 0.29);
   expect(
     toowide.length === 0,
-    `[needs: F30] [aspect: toowide] expected the tips to stand off the middle by a readable gap, found the gap too wide on columns: ${toowide.map((g) => `${g.col} (gap ${g.gap.toFixed(1)} px, ${Math.round(g.fraction * 100)}% of a point's height)`).join(", ")}`,
+    `[needs: F30] [aspect: toowide] expected the tips to stand off the middle by a readable gap, found the gap too wide ${gapWords(toowide, true)}`,
   ).toBe(true);
 });
 
