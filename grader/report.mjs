@@ -611,6 +611,14 @@ function gradability({ backend, frontend, conformance, folded }) {
  * no-positions the team has nothing to add, so only the player speaks — and
  * geometry-not-drawn is player-only for the same reason.
  *
+ * STATE-EMPTY MEANS GENUINELY EMPTY. The team cause fires only when the
+ * backend ANSWERED /api/state and carried NONE of the required state fields —
+ * every `REQ-STATE/state.<key>` presence problem reports observed:"missing".
+ * A state that answered with SOME fields present and one (or a few) missing is
+ * NOT empty: the board may draw and play fine, so it hears each missing
+ * field's OWN line and never a render-blocked cause. One absent `lastRoll`
+ * cannot be told as "the board cannot be rendered" (see REQUIRED_STATE_KEY_COUNT).
+ *
  * PRIORITY IS LOAD-BEARING: the frontend "numeric data-loc" throw fires in ALL
  * render-blocked cases, so it can only be attributed to no-positions once
  * server-not-answering and state-empty are ruled out. geometry-not-drawn
@@ -618,11 +626,29 @@ function gradability({ backend, frontend, conformance, folded }) {
  * never drew" throw — which by definition only fires once a checker DID reach
  * a numeric data-loc.
  */
+// ── HOW MANY ABSENCES MAKE A STATE "EMPTY" ──────────────────────────────────
+//
+// "Genuinely empty" means /api/state ANSWERED but carried NONE of the required
+// state fields. That is observable as every `REQ-STATE/state.<key>` presence
+// problem reporting observed:"missing" — one per key, and no key present.
+//
+// The count is `REQUIRED_STATE_KEYS.length` in grader/conformance/pregate.ts
+// (21 keys as of 2026-12-02; `lastRoll` was the most recent addition), and
+// tests/test_challenge_feedback_channels.py pins the two together so this
+// literal cannot drift from the array it mirrors.
+//
+// ONE ABSENT FIELD IS NOT AN EMPTY STATE. A state that answered with some
+// fields present and one (or a few) missing must hear each missing field's own
+// line — the board drew and play ran, so "the board cannot be rendered" is
+// false. A build whose /api/state lacked only `lastRoll` was told "empty state"
+// AND "blank board" while the board was on screen and played deep.
+const REQUIRED_STATE_KEY_COUNT = 21;
+
 function deriveRenderBlocked(problems) {
   const stateProblems = problems.filter((p) => p.check.includes("REQ-STATE/state."));
 
   const emptyState = stateProblems.filter((p) => p.observed === "missing");
-  if (emptyState.length > 0) {
+  if (emptyState.length === REQUIRED_STATE_KEY_COUNT) {
     return {
       reason: "state-empty",
       evidence:

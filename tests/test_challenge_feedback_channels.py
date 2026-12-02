@@ -307,6 +307,18 @@ def test_every_conformance_check_the_pregate_can_emit_has_a_line() -> None:
             if x.strip().strip('",')
         ]
 
+    # report.mjs decides "state-empty" (a render-blocked cause) from a literal
+    # count of the missing state keys, while pregate.ts owns the array it must
+    # mirror. If the array grows and the literal does not, a state missing a
+    # handful of fields is told "the board cannot be rendered" instead of each
+    # field's own line — or a genuinely empty one is no longer recognised.
+    report_src = (GATES / "report.mjs").read_text(encoding="utf-8")
+    count = re.search(r"const REQUIRED_STATE_KEY_COUNT = (\d+);", report_src)
+    assert count, "REQUIRED_STATE_KEY_COUNT not found in report.mjs"
+    assert int(count.group(1)) == len(block("REQUIRED_STATE_KEYS")), (
+        "report.mjs REQUIRED_STATE_KEY_COUNT drifted from pregate.ts REQUIRED_STATE_KEYS"
+    )
+
     expected = [f"REQ-STATE/state.{k}" for k in block("REQUIRED_STATE_KEYS")]
     expected += [f"REQ-TESTID/testid.{t}" for t in block("REQUIRED_STATIC_TESTIDS")]
     expected += [f"REQ-TESTID/id.{t}" for t in block("REQUIRED_STATIC_TESTIDS")]
