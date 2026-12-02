@@ -384,8 +384,8 @@
       "repeat": "The suggestions still don't say which of my numbers each one uses."
     },
     "F04.perdie": {
-      "first": "When I pick up a piece that can move with either number, only one of its moves shows — I expect a hint for each number it can use.",
-      "repeat": "When I pick up a piece that can move with either number, still only one of its moves shows — I expect a hint for each number it can use."
+      "first": "When I pick up a piece that can move with either number, only one of its moves shows — I expect a hint for each number it can use. Only when just one of my two numbers can be played at all do I expect it to be the bigger one.",
+      "repeat": "When I pick up a piece that can move with either number, still only one of its moves shows — I expect a hint for each number it can use, and the bigger one alone only when just one of the two can be played."
     },
     "F04.extra": {
       "first": "When I pick up a piece, its move hints show more than the number on the die — I expect each one to show just the die it uses.",
@@ -2496,8 +2496,8 @@
       "repeat": "Their checks of your server again: your legalMoves still leave out a number the player can play."
     },
     "G41.bothdice": {
-      "first": "Their checks of your server: {measured}. When both numbers can be played, legalMoves list moves for each of them.",
-      "repeat": "Their checks of your server again: {measured}."
+      "first": "Their checks of your server: {measured}. The rule for which numbers are played: both of them whenever they can both be played, in either order (on doubles, as many of the four as can be played). When the two can't both be played, only one is: the bigger one if it has a move, the smaller one only when the bigger one has nowhere to go. legalMoves list every move that keeps to that rule.",
+      "repeat": "Their checks of your server again: {measured} — both numbers are listed whenever both can be played; only when just one can is it the bigger one alone."
     },
     "F09.offbar": {
       "first": "When I hit one of the computer's pieces it doesn't go up onto the bar: {seen|it's drawn somewhere else on the board}.",
@@ -2508,8 +2508,8 @@
       "repeat": "My piece on the bar still isn't drawn on the bar: {seen|it's drawn somewhere else on the board}."
     },
     "G41.missing": {
-      "first": "Their checks of your server: {measured}. legalMoves list every move the player can make with the dice left.",
-      "repeat": "Their checks of your server again: {measured}."
+      "first": "Their checks of your server: {measured}. The rule for which numbers are played: both of them whenever they can both be played, in either order (on doubles, as many of the four as can be played). When the two can't both be played, only one is: the bigger one if it has a move, the smaller one only when the bigger one has nowhere to go. legalMoves list every move that keeps to that rule.",
+      "repeat": "Their checks of your server again: {measured} — every move that keeps to the rule is listed: both numbers whenever both can be played, the bigger one alone only when just one can."
     },
     "G41.extra": {
       "first": "Their checks of your server: {measured}. legalMoves list only moves the player can make.",
