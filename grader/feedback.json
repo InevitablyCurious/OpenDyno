@@ -2506,6 +2506,14 @@
     "F10.offbar": {
       "first": "My piece on the bar isn't drawn on the bar: {seen|it's drawn somewhere else on the board}.",
       "repeat": "My piece on the bar still isn't drawn on the bar: {seen|it's drawn somewhere else on the board}."
+    },
+    "G41.missing": {
+      "first": "Their checks of your server: {measured}. legalMoves list every move the player can make with the dice left.",
+      "repeat": "Their checks of your server again: {measured}."
+    },
+    "G41.extra": {
+      "first": "Their checks of your server: {measured}. legalMoves list only moves the player can make.",
+      "repeat": "Their checks of your server again: {measured}."
     }
   }
 }

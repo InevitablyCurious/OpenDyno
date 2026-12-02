@@ -180,7 +180,7 @@
     "G41": {
       "name": "legalMoves carry each playable die",
       "what": "When the player can play both numbers of a roll, the server's legalMoves list moves for each of them.",
-      "how": "Through the API: a new game, the opening 5-3 the player wins (debug roll), then legalMoves must hold a move for the 5 and a move for the 3 ([aspect: bothdice]). Told by the software team at the hints moment, beside the player's F04 (the operator, 11-19: a server fault is told by both).",
+      "how": "Through the API: a new game, the opening 5-3 the player wins (debug roll), then legalMoves must hold a move for the 5 and a move for the 3 ([aspect: bothdice]), and exactly the six legal first moves of that position — none left out ([aspect: missing]), none that can't be played ([aspect: extra]). Told by the software team at the hints moment, beside the player's F04 (the operator, 11-19: a server fault is told by both).",
       "looks": "code"
     },
     "G24": {

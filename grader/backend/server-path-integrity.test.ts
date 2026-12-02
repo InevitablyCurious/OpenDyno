@@ -809,6 +809,21 @@ describe("Backgammon backend server-path integrity", () => {
       missing,
       `[aspect: bothdice] after the opening 5-3 the player wins, your server's legalMoves list no move for the ${missing.join(" or the ")}`,
     ).toEqual([]);
+    // Every first move, and nothing else (proof run 1796184351, 2026-12-01: each die
+    // was listed, but 13->8 with the 5 was not, and only the player's hints line said
+    // so). The starting position with 5-3: the 5 plays 13->8 and 8->3 (24->19 and 6->1
+    // land on the computer's points); the 3 plays 24->21, 13->10, 8->5 and 6->3.
+    const key = (m: Move) => `${m.from}->${m.to} with the ${m.die}`;
+    const all = ["13->8 with the 5", "8->3 with the 5", "24->21 with the 3", "13->10 with the 3", "8->5 with the 3", "6->3 with the 3"];
+    const served = new Set(((state.legalMoves ?? []) as Move[]).map(key));
+    const left = all.filter((k) => !served.has(k));
+    const said = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : xs.join(""));
+    expect(left, `[aspect: missing] after the opening 5-3 the player wins, your server's legalMoves leave out ${said(left)}`).toEqual([]);
+    const extra = [...served].filter((k) => !all.includes(k));
+    expect(
+      extra,
+      `[aspect: extra] after the opening 5-3 the player wins, your server's legalMoves list ${said(extra)}, which can't be played`,
+    ).toEqual([]);
   });
 
   // The computer's higher-die rule as a game plays it (2026-11-12): the
