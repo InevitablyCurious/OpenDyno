@@ -2022,7 +2022,10 @@ test("[F48] REQ-TURN — a no-move roll passes by itself", async ({ page }) => {
   await rollAndCheck(page, [6, 5], () => page.getByTestId("rollBtn").click());
   await expect.poll(async () => (await shownDice()).length, "[needs: REQ-RENDER/die F39]").toBe(2);
   await page.waitForTimeout(1_000);
-  const live = (await sampleBoxContrast(page, await shownDice())) as number[];
+  // Left to right, so each no-move die is judged against the same die of the live roll
+  // (class C02, 2026-12-01: see the dim judgment below).
+  const byX = <T extends { x: number }>(boxes: T[]): T[] => [...boxes].sort((a, b) => a.x - b.x);
+  const live = (await sampleBoxContrast(page, byX(await shownDice()))) as number[];
 
   // The no-move 6-5.
   const points = emptyPoints();
@@ -2088,12 +2091,18 @@ test("[F48] REQ-TURN — a no-move roll passes by itself", async ({ page }) => {
     if (now === look && !now.includes("moving")) break;
     look = now;
   }
-  const settled = await shownDice();
-  const liveFaintest = Math.min(...live);
-  const brightest = settled.length ? Math.max(...((await sampleBoxContrast(page, settled)) as number[])) : Infinity;
+  // Each die against ITS OWN look in the live roll (class C02, 2026-12-01): against the
+  // faintest live die, a build that draws a roll's dice in their owners' colours (the
+  // computer's die dark on a dark panel, 0.13) was told its no-move dice "stand out
+  // 0.28 against 0.13" after dimming them correctly (matrix dimref, owner-colours row).
+  const settled = byX(await shownDice());
+  const deadLook = settled.length ? ((await sampleBoxContrast(page, settled)) as number[]) : [];
+  const ratio = (i: number) => deadLook[i] / Math.max(live[i] ?? live[live.length - 1] ?? 1, 1e-6);
+  const dimmed = deadLook.length > 0 && deadLook.every((_, i) => ratio(i) <= 0.8);
+  const fmt = (xs: number[]) => xs.map((x) => x.toFixed(2)).join(" and ");
   expect(
-    brightest <= 0.8 * liveFaintest,
-    `[aspect: dim] [needs: F03 F45] the dice of a roll with no move stand out ${brightest.toFixed(2)} against ${liveFaintest.toFixed(2)} for a live roll`,
+    dimmed,
+    `[aspect: dim] [needs: F03 F45] the dice of a roll with no move stand out ${fmt(deadLook)} against ${fmt(live)} for the same dice of a live roll`,
   ).toBe(true);
 
   // It holds for about a second: judged on the first moment the turn was seen to
@@ -3901,7 +3910,11 @@ test("[F78] REQ-DICE-USED — a played die stays on screen, greyed", async ({ pa
     );
   const before = await shownDice();
   expect(before.length, "[needs: REQ-RENDER/die REQ-TESTID/die F39] the 3-5 roll did not show two dice").toBe(2);
-  const contrastBefore = (await sampleBoxContrast(page, before)) as number[];
+  // Left to right: each die is judged against its own look before the move (class C02,
+  // 2026-12-01: the faintest die after against the faintest before broke when a roll's
+  // dice were drawn in their owners' colours — the computer's dark die set "before").
+  const leftToRight = <T extends { x: number }>(boxes: T[]): T[] => [...boxes].sort((a, b) => a.x - b.x);
+  const contrastBefore = (await sampleBoxContrast(page, leftToRight(before))) as number[];
 
   const hints = page.getByTestId("hint");
   const back = page.locator('[data-testid="checker"][data-color="white"][data-loc="13"]');
@@ -3918,18 +3931,21 @@ test("[F78] REQ-DICE-USED — a played die stays on screen, greyed", async ({ pa
 
   const after = await shownDice();
   expect(after.length, `[aspect: gone] [needs: F45] after a move ${after.length} of the two dice are left on screen`).toBe(2);
-  const contrastAfter = (await sampleBoxContrast(page, after)) as number[];
-  const faintest = Math.min(...contrastAfter);
-  const was = Math.min(...contrastBefore);
+  const contrastAfter = (await sampleBoxContrast(page, leftToRight(after))) as number[];
+  // The die that changed most against its own look before; its numbers are told.
+  const changes = contrastAfter.map((c, i) => c / Math.max(contrastBefore[i] ?? c, 1e-6));
+  const most = changes.indexOf(Math.min(...changes));
+  const faintest = contrastAfter[most];
+  const was = contrastBefore[most] ?? faintest;
   // No change a player could see (under a twentieth) is the player's "looks the
   // same"; a die dimmed, but by less than the fifth that reads as greyed out, is
   // a measurement near its limit, told by the team with the numbers.
   expect(
     faintest <= 0.95 * was,
-    `[aspect: grey] [needs: F45] after a move the faintest die stands out ${faintest.toFixed(2)} against ${was.toFixed(2)} before it`,
+    `[aspect: grey] [needs: F45] after a move no die is fainter than before: the most changed stands out ${faintest.toFixed(2)} against ${was.toFixed(2)} before it`,
   ).toBe(true);
   expect(
     faintest <= 0.8 * was,
-    `[aspect: slight] [needs: F45] after a move the faintest die stands out ${faintest.toFixed(2)} against ${was.toFixed(2)} before it`,
+    `[aspect: slight] [needs: F45] after a move the most greyed die stands out ${faintest.toFixed(2)} against ${was.toFixed(2)} before it`,
   ).toBe(true);
 });
