@@ -83,26 +83,34 @@ export async function loadEngine(): Promise<{ game: any; ai: any }> {
 }
 
 /**
- * Free the port, by killing whatever inside this container is holding it.
+ * Free the port, deciding what a foreign listener MEANS by where this runs.
  *
- * ── WHY THE SIMPLE THING IS NOW THE RIGHT THING ────────────────────────────
+ * ── TWO PLACES, TWO ANSWERS ────────────────────────────────────────────────
  *
- * On the host this was indefensible: it `lsof`ed the port and SIGKILLed every
- * pid it found, ours or not — the operator's editor, an unrelated dev server,
- * the game they were playing. An ownership registry under `runs/servers/` was
- * added to make it discriminate, and that registry is what coupled the gates to
- * `control/` four directories up.
+ * The split keys on the ONE existing container signal, `BENCH_TARGET ===
+ * "/candidate"` (image-baked at images/grader/Dockerfile:33) — read at call
+ * time, never at module load, so it is whatever the run's own environment says.
  *
- * Inside the grading container there is nobody else. Every process here belongs
- * to this grading run, so "kill whoever holds the port" is both complete and
+ * INSIDE THE GRADING CONTAINER there is nobody else. Every process there belongs
+ * to this grading run, so "SIGKILL whoever holds the port" is both complete and
  * harmless — the two properties that could not hold at the same time on a
- * shared machine. The registry is gone with the problem it solved.
+ * shared machine. And it is still NEEDED: the container's runners execute
+ * SEQUENTIALLY and share its port namespace, so a runner that dies without
+ * tearing down its server leaves the port held and the NEXT runner cannot bind.
+ * Measured: gates-09-12 crashed mid-file and frontend then failed with "8002 is
+ * already used".
  *
- * IT IS STILL NEEDED, which is the part I had wrong when I first removed it:
- * the container's runners execute SEQUENTIALLY and share its port namespace, so
- * a runner that dies without tearing down its server leaves the port held and
- * the NEXT runner cannot bind. Measured: gates-09-12 crashed mid-file and
- * frontend then failed with "8002 is already used".
+ * ON THE HOST it was indefensible: it `lsof`ed the port and SIGKILLed every pid
+ * it found, ours or not — the operator's editor, an unrelated dev server, the
+ * game they were playing (it killed a dev-tools service on :8720). A grader
+ * must never kill a process it did not start. So on the host a held port is a
+ * LOUD HARNESS INFRA failure naming the port and the pids — the backend runner
+ * reroutes that marker to a grader-infra abort, not a gate failure, because it
+ * is the grader's environment that is wrong, never the candidate's build.
+ *
+ * The ownership registry under `runs/servers/` that once made the host case
+ * discriminate is gone: the host no longer kills at all, so it has nothing to
+ * discriminate.
  */
 export async function freePort(port = PORT): Promise<void> {
   let stdout = "";
@@ -112,6 +120,26 @@ export async function freePort(port = PORT): Promise<void> {
     // lsof exits nonzero when nothing holds the port. That is the goal state.
     return;
   }
+
+  // Who holds it, for the host's message below.
+  const pids: number[] = [];
+  for (const raw of String(stdout).split(/\s+/)) {
+    const pid = Number(raw.trim());
+    if (!Number.isInteger(pid) || pid <= 0 || pid === process.pid) continue;
+    pids.push(pid);
+  }
+  if (pids.length === 0) return;
+
+  // THE HOST: a listener we did not start is the operator's process, not ours
+  // to kill. Fails as harness infrastructure so the run stops with a plain
+  // instruction instead of silently taking a service down.
+  if (process.env.BENCH_TARGET !== "/candidate") {
+    throw new Error(
+      `${HARNESS_INFRA}: BENCH_PORT ${port} is held by a foreign process (pid ${pids.join(", ")}) — this grader will not kill a process it did not start. Free the port, then re-run.`,
+    );
+  }
+
+  // THE CONTAINER: unchanged kill, as it has always been.
   for (const raw of String(stdout).split(/\s+/)) {
     const pid = Number(raw.trim());
     if (!Number.isInteger(pid) || pid <= 0 || pid === process.pid) continue;
