@@ -1,7 +1,8 @@
-import { type Page } from "@playwright/test";
+import { type Locator, type Page } from "@playwright/test";
 import { expect, pickUpAPiece, playerClick, playerClickUntilShown, rollAndCheck, settledHintPositions, setupState, test } from "./fixtures.ts";
 import { BASE_URL, SETUP_REFUSED } from "../lib/harness.ts";
 import { isPainted, readDrawnBoard, readPointBoxes } from "./board-geometry.ts";
+import { seenMarker } from "./player-words.ts";
 
 function emptyPts() {
   return new Array(26).fill(0);
@@ -60,6 +61,26 @@ async function fetchState(page: Page) {
   return response.json();
 }
 
+// A piece on the bar is drawn on the bar (class C01, 2026-12-01): proof run 1796164819's
+// page tagged a white checker data-loc="bar" but drew it in the board's top-left corner,
+// over the computer's stack on 13, with the bar strip empty. F10 counted the tag, passed
+// "on the bar", and told "I clicked my checker on the bar and no hints appeared" three
+// rounds — a click that landed on the point under it. Where it is drawn is read against
+// the bar's paint (readDrawnBoard), and said in a player's words; null when it sits on
+// the bar or there is nothing to judge (no bar paint, no box: other steps tell those).
+async function whereOffTheBar(page: Page, piece: Locator): Promise<string | null> {
+  const board = await readDrawnBoard(page);
+  const box = await piece.first().boundingBox();
+  if (!box || !board.bar.present) return null;
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  const slack = Math.max(4, box.width * 0.25);
+  if (cx >= board.bar.x - slack && cx <= board.bar.x + board.bar.width + slack) return null;
+  const row = cy < board.middleLine ? "top" : "bottom";
+  const side = cx < board.bar.x + board.bar.width / 2 ? "left" : "right";
+  return `it's drawn at the ${row} ${side} of the board instead`;
+}
+
 test("[F09] REQ-HIT — hit -> bar visual", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator('[data-testid="board"]'), "[needs: F01]").toBeVisible();
@@ -105,6 +126,8 @@ test("[F09] REQ-HIT — hit -> bar visual", async ({ page }) => {
   // Drawn so a player sees it: run 1790661859's page styled its pieces only on
   // the points, and its bar piece, found here by its tag, showed nothing.
   expect(await isPainted(onBar), "the piece on the bar is drawn with nothing a player can see").toBe(true);
+  const away = await whereOffTheBar(page, onBar);
+  expect(away, `[aspect: offbar] ${away ? seenMarker(away) : ""} the computer's piece on the bar is drawn away from the bar`).toBeNull();
 });
 
 test("[F10] REQ-BAR — bar re-entry visual", async ({ page }) => {
@@ -135,6 +158,8 @@ test("[F10] REQ-BAR — bar re-entry visual", async ({ page }) => {
     '[data-testid="checker"][data-color="white"][data-loc="bar"]',
   );
   await expect(whiteBarChecker, "[aspect: onbar] [needs: F09] the player's piece on the bar is not drawn there").toHaveCount(1);
+  const away = await whereOffTheBar(page, whiteBarChecker);
+  expect(away, `[aspect: offbar] [needs: F09] ${away ? seenMarker(away) : ""} the player's piece on the bar is drawn away from the bar`).toBeNull();
   // The roll animates before the state is applied: wait for the dice to stop
   // changing so the bar checker is clickable when we click it.
   await expect

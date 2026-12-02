@@ -348,13 +348,13 @@
     "F09": {
       "name": "Hit checker shown on the bar",
       "what": "A hit checker is drawn on the bar.",
-      "how": "Sets a position with one black checker on the bar and reloads: the bar must be visible with exactly one black checker drawn on it.",
+      "how": "Sets a position with one black checker on the bar and reloads: the bar must be visible with exactly one black checker drawn on it. The piece must be drawn on the bar's paint, not just tagged there ([aspect: offbar], told with where it is drawn).",
       "looks": "page"
     },
     "F10": {
       "name": "Re-entering shown on the board",
       "what": "Coming back in from the bar is shown on the board.",
-      "how": "After the page is reloaded with the dice queued, a Roll button must be on screen ([aspect: rollbutton]). White on the bar with the roll fixed to 3-5. After Roll, clicking the bar checker shows the two entry hints, one per playable entry die; the white checker must be drawn on the bar first ([aspect: onbar], waits on F09) and the dice must hold still (waits on F93); clicking one must take the checker off the bar ([aspect: reentry]), the server must agree (waits on G06), and a white checker must appear on point 20 or 22 (waits on G06).",
+      "how": "After the page is reloaded with the dice queued, a Roll button must be on screen ([aspect: rollbutton]). White on the bar with the roll fixed to 3-5. After Roll, clicking the bar checker shows the two entry hints, one per playable entry die; the white checker must be drawn on the bar first ([aspect: onbar], waits on F09) and the dice must hold still (waits on F93); clicking one must take the checker off the bar ([aspect: reentry]), the server must agree (waits on G06), and a white checker must appear on point 20 or 22 (waits on G06). The bar piece must be drawn on the bar's paint ([aspect: offbar], told with where it is drawn) before its hints are judged.",
       "looks": "page"
     },
     "F11": {
