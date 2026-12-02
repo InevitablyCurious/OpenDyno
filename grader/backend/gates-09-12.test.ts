@@ -220,13 +220,38 @@ describe("[G11] REQ-CUBE-STATE — doubling-cube STATE machine (via server)", ()
     for (let guard = 0; guard < 12 && played.turn === "black"; guard++) {
       played = await api("/api/ai", {});
     }
-    expect((await getState()).canDouble, "[needs: G11]").toBe(true);
+    const before = await getState();
+    expect(before.canDouble, "[needs: G11]").toBe(true);
+    // The board the server held at the moment the player doubled, read back into
+    // the build's own AI with the same side (black), the same cube (centred,
+    // worth 1) and the same difficulty the server would use, to learn the
+    // computer's OWN take decision on exactly that board (G12's takeAnswer
+    // helper — no second way of calling the AI). A told line never says more
+    // than was measured.
+    const board = bd(before.points, before.bar, before.off);
+    const difficulty = before.difficulty ?? "medium";
+    let aiTake: string | null = null;
+    try {
+      aiTake = takeAnswer(board, difficulty);
+    } catch {
+      aiTake = null;
+    }
+    expect(
+      aiTake === "double" || aiTake === "no-double",
+      "[setup] [needs: G12] the build's own AI take decision could not be read on the board the server held at the double",
+    ).toBe(true);
+
     const res = await api("/api/double");
     const state = await getState();
-    // A double the computer passes ends the game with nobody taking the cube:
-    // that is its take decision (G12), not the cube's (run 1793659780's build
-    // passed even doubles, and the player was told the taker wasn't shown).
-    expect(res.winner ?? null, "[needs: G12] the computer passed an even double").toBeNull();
+    // A double the computer passes ends the game with nobody taking the cube. Two
+    // different truths, told by two aspects: the server turning down a double its
+    // own AI would take (passed), or the AI itself turning down an even double
+    // (aidown). Both wait on G12, whose line owns the AI's take decision.
+    if (aiTake === "double") {
+      expect(res.winner ?? null, "[aspect: passed] [needs: G12] the computer passed an even double").toBeNull();
+    } else {
+      expect(res.winner ?? null, "[aspect: aidown] [needs: G12] the computer passed an even double its own AI would also turn down").toBeNull();
+    }
     // An unanswered double is no take: run 1793709280's server left the
     // player's double waiting for a reply that never came, and the player was
     // told the taker wasn't shown as the owner.

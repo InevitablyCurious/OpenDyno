@@ -43,12 +43,14 @@ const forcedDiceQueue: number[][] = [];
 interface FullState extends GameState {
   aiCubeDone: boolean;
   aiOpening: boolean; // the computer won the opening roll and has yet to play those dice
+  lastRoll: { owner: Player | "both"; dice: number[] } | null;
 }
 let game: FullState = init("medium");
 function init(difficulty: GameState["difficulty"]): FullState {
   const g = createGame(difficulty) as FullState;
   g.aiCubeDone = false;
   g.aiOpening = false;
+  g.lastRoll = null;
   return g;
 }
 
@@ -82,6 +84,7 @@ function serialize(g: FullState, extra: Record<string, unknown> = {}) {
     phase: g.phase,
     dice: g.dice,
     remainingDice: g.remainingDice,
+    lastRoll: g.lastRoll,
     cube: g.cube,
     difficulty: g.difficulty,
     score: g.score,
@@ -191,6 +194,7 @@ function actionDebugState(body: any) {
     }
   }
   game.aiOpening = false; // a position set by hand is never the opening's pending move
+  game.lastRoll = null; // a position set by hand is never a roll — the last roll is unknown
 }
 
 function actionDebugRoll(body: any) {
@@ -223,6 +227,9 @@ function actionRoll() {
     const dice = rollOpeningDice();
     const [playerDie, computerDie] = dice;
     game.dice = dice;
+    // Record before the tie check, so a tie still records the roll. This is the
+    // ONE place dice are not sorted: [playerDie, computerDie].
+    game.lastRoll = { owner: "both", dice: dice.slice() };
     if (playerDie === computerDie) {
       // Tie — phase stays "openingRoll", turn stays HUMAN, roll again.
       game.remainingDice = [];
@@ -243,6 +250,7 @@ function actionRoll() {
   }
   if (game.phase !== "roll") return;
   game.dice = rollDice();
+  game.lastRoll = { owner: HUMAN, dice: game.dice.slice() };
   game.remainingDice = game.dice.slice();
   game.phase = "move";
   game.history = [];
@@ -383,6 +391,7 @@ function actionAi() {
   // 2) roll and move
   const dice = rollDice();
   game.dice = dice;
+  game.lastRoll = { owner: AI, dice: dice.slice() };
   return aiPlayDice(b, dice);
 }
 

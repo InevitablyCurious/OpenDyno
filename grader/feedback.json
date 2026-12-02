@@ -435,6 +435,10 @@
       "first": "After I doubled and the computer took it, the cube on screen didn't change to match.",
       "repeat": "Doubled again and the cube on screen still didn't change to match."
     },
+    "F07.passed": {
+      "first": "Early in the game, with the game about even, I doubled and the computer turned it down.",
+      "repeat": "Early in the game, with the game about even, I doubled and the computer turned it down again."
+    },
     "F07.value": {
       "first": "After I doubled and the computer took it, the cube on screen doesn't read 2.",
       "repeat": "Doubled again, the computer took it, and the cube still doesn't read 2."
@@ -498,6 +502,10 @@
     "REQ-STATE/state.remainingDice": {
       "first": "They're reading the state your app reports and it doesn't include \"remainingDice\" — the dice not used up yet this turn. Without it they can't wire that part of their side up.",
       "repeat": "They read your state again after your fix and \"remainingDice\" — the dice not used up yet this turn — still isn't in there."
+    },
+    "REQ-STATE/state.lastRoll": {
+      "first": "They're reading the state your app reports and \"lastRoll\" is missing, or it isn't the last roll's owner and its dice. Without it they can't tell whose dice are on screen.",
+      "repeat": "They read your state again after your fix and \"lastRoll\" is still missing, or still isn't the last roll's owner and its dice."
     },
     "REQ-STATE/state.cube": {
       "first": "They're reading the state your app reports and it doesn't include \"cube\" — the doubling cube as its value plus who owns it, with no owner meaning centered. Without it they can't wire that part of their side up.",
@@ -995,6 +1003,10 @@
       "first": "I refreshed the page and the doubling cube went back to the middle on its own, so the game offered me a double all over again.",
       "repeat": "Same thing after another refresh — the cube reset to the middle and I could double as if the game had just started."
     },
+    "F20.passed": {
+      "first": "Early in the game, with the game about even, I doubled and the computer turned it down.",
+      "repeat": "Early in the game, with the game about even, I doubled and the computer turned it down again."
+    },
     "F21": {
       "first": "I'd already used one of my dice and was about to move with the other, refreshed the page, and my turn went back to before I'd rolled.",
       "repeat": "It happened again — partway through a turn after playing one die, I refreshed and the game put me back to the start of the turn."
@@ -1331,6 +1343,14 @@
       "first": "Their checks of your server: {measured}. Whoever takes a double owns the cube from then on: the computer took the player's double, so the cube is the computer's (black).",
       "repeat": "Their checks again: {measured} — the side that takes a double owns the cube, so after the computer takes the player's double it is black's."
     },
+    "G20.passed": {
+      "first": "Their checks: the player doubled early in an even game, and your server turned the double down and ended the game — but your computer's own take decision, read on that same board, is to take it.",
+      "repeat": "Their checks again: the player doubled early in an even game, and your server turned the double down and ended the game — your computer's own take decision on that board is still to take it."
+    },
+    "G20.aidown": {
+      "first": "Their checks: the player doubled early in an even game, and your computer's own take decision, read on the board your server held, is to turn the double down.",
+      "repeat": "Their checks again: the player doubled early in an even game, and your computer's own take decision on the board your server held is still to turn the double down."
+    },
     "E01.doubles": {
       "first": "They ask your engine how many moves a double allows from the opening position, and it doesn't come to four.",
       "repeat": "Your engine still doesn't give a double four moves."
@@ -1655,6 +1675,10 @@
       "first": "When the computer turns down my double, no pop-up comes up to say I won.",
       "repeat": "The computer turned down my double again, and still no pop-up comes up to say I won."
     },
+    "F46.playedon": {
+      "first": "I doubled when I was well ahead, and the game didn't end.",
+      "repeat": "I doubled when I was well ahead again, and the game still didn't end."
+    },
     "F47": {
       "first": "After I play my moves, my turn ends by itself before I click End Turn.",
       "repeat": "My turn still ends by itself after my moves, before I click End Turn."
@@ -1674,6 +1698,10 @@
     "F50": {
       "first": "When the computer answers my double, the message goes into its working — odds, pip counts, its reasoning. I just want to know whether it took the double.",
       "repeat": "I doubled again and the computer's answer still goes into its working — odds, pip counts, its reasoning."
+    },
+    "F50.playedon": {
+      "first": "I doubled when I was well ahead, and the game didn't end.",
+      "repeat": "I doubled when I was well ahead again, and the game still didn't end."
     },
     "F50.winner": {
       "first": "When the computer turned down my double, the game declared the computer the winner.",
@@ -2490,6 +2518,18 @@
     "F96.firstroll": {
       "first": "After my first roll a Fast Forward button showed, while the pieces could still hit each other. I only expect it once no piece can hit another.",
       "repeat": "Again a Fast Forward button showed after my first roll, while the pieces could still hit each other."
+    },
+    "F97": {
+      "first": "After the opening roll, the dice don't match the colours of our pieces — I expect my two dice white like my pieces and the computer's two dice black like its pieces.",
+      "repeat": "After the opening roll, the dice still don't match the colours of our pieces."
+    },
+    "F97.colour": {
+      "first": "After the opening roll, the two dice that come up aren't both in the colour of the side that rolled — I expect my two dice white like my pieces and the computer's two dice black like its pieces.",
+      "repeat": "After the opening roll, the two dice that come up still aren't both in the colour of the side that rolled."
+    },
+    "F97.dice": {
+      "first": "After the opening roll, the screen doesn't show the two dice of the side that rolled — I see a different number of dice.",
+      "repeat": "After the opening roll, the screen still doesn't show the two dice of the side that rolled."
     },
     "G41": {
       "first": "Their checks of your server: your legalMoves leave out a number the player can play.",

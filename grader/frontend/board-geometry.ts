@@ -1363,16 +1363,16 @@ export async function readDrawnBoard(page: Page): Promise<DrawnBoard> {
 
 
 /**
- * How light or dark each box looks to a player: the median brightness (0 black ..
- * 1 white) over a 9 by 9 grid of points inside the box, inset 15% from its sides.
- * The median is the box's own face — the spots of a die or the rim of a piece are
- * a minority of the samples — whether it is drawn as a fill, a gradient or an
- * image. Read from a screenshot. null for a box that is not there.
+ * The 9 by 9 grid of RGB samples every box is read from: points inset 15% from
+ * the box's sides, so a die's spots or a piece's rim — a minority of the grid —
+ * never set its face. ONE read for every box measurement built on a box's
+ * median (sampleBoxBrightness, sampleBoxMedianColour), so both look at exactly
+ * the same spots. Read from a screenshot. null for a box that is not there.
  */
-export async function sampleBoxBrightness(
+async function sampleBoxGrid(
   page: Page,
   boxes: ({ x: number; y: number; width: number; height: number } | null)[],
-): Promise<(number | null)[]> {
+): Promise<(number[][] | null)[]> {
   const buf = await page.screenshot({ type: "png" });
   const dataUrl = "data:image/png;base64," + buf.toString("base64");
   return page.evaluate(
@@ -1390,25 +1390,67 @@ export async function sampleBoxBrightness(
       if (!ctx) throw new Error("canvas 2d context unavailable");
       ctx.drawImage(img, 0, 0);
       const dpr = img.naturalWidth / window.innerWidth;
-      const brightness = (x: number, y: number): number => {
+      const at = (x: number, y: number): number[] => {
         const d = ctx.getImageData(Math.round(x * dpr), Math.round(y * dpr), 1, 1).data;
-        return (0.2126 * d[0] + 0.7152 * d[1] + 0.0722 * d[2]) / 255;
+        return [d[0], d[1], d[2]];
       };
       return boxes.map((b) => {
         if (!b) return null;
-        const values: number[] = [];
+        const samples: number[][] = [];
         for (let i = 0; i < 9; i++) {
           for (let j = 0; j < 9; j++) {
-            values.push(
-              brightness(b.x + b.width * (0.15 + (0.7 * i) / 8), b.y + b.height * (0.15 + (0.7 * j) / 8)),
-            );
+            samples.push(at(b.x + b.width * (0.15 + (0.7 * i) / 8), b.y + b.height * (0.15 + (0.7 * j) / 8)));
           }
         }
-        values.sort((p, q) => p - q);
-        return values[Math.floor(values.length / 2)];
+        return samples;
       });
     },
     { dataUrl, boxes },
+  );
+}
+
+/** The median of one channel over a box's grid samples — the box's own face. */
+function medianChannel(samples: number[][], channel: number): number {
+  const values = samples.map((c) => c[channel]).sort((p, q) => p - q);
+  return values[Math.floor(values.length / 2)];
+}
+
+/**
+ * How light or dark each box looks to a player: the median brightness (0 black ..
+ * 1 white) over its 9 by 9 grid of points. The median is the box's own face —
+ * the spots of a die or the rim of a piece are a minority of the samples —
+ * whether it is drawn as a fill, a gradient or an image. Read from a screenshot.
+ * null for a box that is not there.
+ */
+export async function sampleBoxBrightness(
+  page: Page,
+  boxes: ({ x: number; y: number; width: number; height: number } | null)[],
+): Promise<(number | null)[]> {
+  const grid = await sampleBoxGrid(page, boxes);
+  return grid.map((samples) => {
+    if (samples === null) return null;
+    const values = samples
+      .map(([r, g, b]) => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255)
+      .sort((p, q) => p - q);
+    return values[Math.floor(values.length / 2)];
+  });
+}
+
+/**
+ * The colour each box is painted, read from the SAME 9 by 9 grid: the
+ * per-channel median RGB (0–255). It is what is DRAWN, never a stylesheet value
+ * — a face that is an image or a gradient reads as the colour a player sees. It
+ * is also the fill the faded dice are recovered to (F97): a die at opacity .32
+ * composites toward its backdrop, and the median maps back linearly. null for a
+ * box that is not there.
+ */
+export async function sampleBoxMedianColour(
+  page: Page,
+  boxes: ({ x: number; y: number; width: number; height: number } | null)[],
+): Promise<(number[] | null)[]> {
+  const grid = await sampleBoxGrid(page, boxes);
+  return grid.map((samples) =>
+    samples === null ? null : [medianChannel(samples, 0), medianChannel(samples, 1), medianChannel(samples, 2)],
   );
 }
 

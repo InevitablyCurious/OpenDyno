@@ -41,8 +41,10 @@ def test_load_layers_reads_the_map() -> None:
     # REQ-TESTID/off-tray-element added (WO-C01-PHASE1, 2026-11-30);
     # REQ-TESTID/point-element added (WO-C01-POINTS-CONTRACT, 2026-11-30); F96 split from
     # F64 (the operator, 2026-12-01: Fast Forward hidden until the race, told at the first roll);
-    # G41 added (open issue O-002, 2026-12-01: the served legalMoves carry each playable die).
-    assert len(LAYERS.checks) == 171
+    # G41 added (open issue O-002, 2026-12-01: the served legalMoves carry each playable die);
+    # F97 added (WO-DICE-COLOUR-CHECK, 2026-12-02: later rolls show the roller's own dice in the
+    # roller's colour).
+    assert len(LAYERS.checks) == 172
     assert len(LAYERS.stages) == 19
     assert LAYERS.stages[1] == 1  # first look, the board surface
     assert LAYERS.stages[6] == 1  # first look's last stage, the pieces

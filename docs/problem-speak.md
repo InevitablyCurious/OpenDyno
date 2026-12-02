@@ -76,10 +76,15 @@ line. When the agent swings between two halves of one rule, the passage carries 
 ## Steps that wait on other checks
 
 - **`[needs: X Y]`**: this step only means something if checks X and Y pass. If either failed, this finding is
-  held back and theirs is told instead. A needed check sits at the same or an earlier moment.
+  held back and theirs is told instead. A needed check sits at the same or an earlier moment. A step can wait on a
+  check yet judge a different seam — the named check reads the engine or the AI directly, while the step goes
+  through the server or the page — so the step can fail even when its check passes. Such a step must carry its own
+  `[aspect:]` line saying what it saw, and never fall back to the check's general line.
 - **`[setup]`**: this step only sets the scene, and is never told. If the check that owns the step failed, the
   finding waits on it. If that check passed and the setup still failed, the grader itself is wrong: the run stops
-  with a **grader alarm** instead of telling the agent anything.
+  with a **grader alarm** instead of telling the agent anything. A step that fails for the grader's reasons — it
+  cannot attribute the roller, there is no backdrop or piece paint to compare against, or a sampled paint did not
+  read — is a `[setup]` step: an alarm to the operator, never a told line.
 
 ## What is never told
 

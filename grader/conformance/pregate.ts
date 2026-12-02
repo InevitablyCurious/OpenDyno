@@ -109,6 +109,7 @@ export const REQUIRED_STATE_KEYS: string[] = [
   "phase",
   "dice",
   "remainingDice",
+  "lastRoll",
   "cube",
   "difficulty",
   "score",

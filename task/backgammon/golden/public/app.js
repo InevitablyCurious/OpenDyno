@@ -375,7 +375,7 @@ async function doRoll() {
       (state.phase !== "roll" && state.phase !== "openingRoll")) return;
   const wasOpening = state.phase === "openingRoll";
   busy = true;
-  animateDiceRolling();
+  animateDiceRolling("you");
   const s = await api("/api/roll");
   await sleep(480);
   state = s;
@@ -482,6 +482,9 @@ function showAiDoubleOffer(s) {
 
 async function runAi() {
   busy = true;
+  // The ONE AI turn entered with phase "move" is the opening the computer WON
+  // (the dice are already on the table). Every normal AI turn enters at "roll".
+  const opening = state.phase === "move";
   updateUI();
   await sleep(1000); // a second after End Turn before the computer rolls, so the player can follow
   const s = await api("/api/ai");
@@ -495,9 +498,13 @@ async function runAi() {
   }
 
   // animate AI dice + moves
-  if (s.aiDice) animateDiceRolling();
+  if (s.aiDice) animateDiceRolling("ai");
   await sleep(520);
-  if (s.aiDice) renderDice(s.aiDice, []);
+  // An AI-won opening keeps the opening pair's per-side marks (pale "you" die,
+  // dark "ai" die) through the computer's reply — drawing it as the AI's two
+  // dark dice would erase which opening die was whose, the whole point of the
+  // opening roll. Every other AI roll is just the AI's own pair.
+  if (s.aiDice) opening ? renderOpeningDice(s.aiDice, null) : renderDice(s.aiDice, [], "ai");
   await sleep(1000);
   const moves = s.aiMoves || [];
   for (const m of moves) {
@@ -564,7 +571,7 @@ async function runFastForward() {
 }
 
 async function ffRoll() {
-  animateDiceRolling();
+  animateDiceRolling("you");
   const s = await api("/api/roll");
   await sleep(480);
   state = s;
@@ -572,7 +579,7 @@ async function ffRoll() {
   render();
   updateUI();
   clearHints();
-  renderDice(s.dice, s.remainingDice);
+  renderDice(s.dice, s.remainingDice, "you");
   await sleep(1000); // dice readable ~1s, like the computer's turn
   if (ffRunning && s.turnOver) await ffEndTurn();
 }
@@ -637,10 +644,14 @@ async function doNewGame() {
 const DICE_DOTS = {
   1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8],
 };
-function dieEl(value, used, rolling) {
+function dieEl(value, used, rolling, owner) {
   const d = document.createElement("div");
   d.className = "die" + (used ? " used" : "") + (rolling ? " rolling" : "");
   d.dataset.testid = "die";
+  // A die's owner rides the same data-owner mechanism the opening pair uses:
+  // "you" keeps the pale .die look, "ai" turns dark (style.css). Marking every
+  // roll — not just the opening — is what tells the player whose dice these are.
+  if (owner) d.dataset.owner = owner;
   const on = new Set(DICE_DOTS[value] || []);
   for (let i = 0; i < 9; i++) {
     const dot = document.createElement("div");
@@ -649,7 +660,7 @@ function dieEl(value, used, rolling) {
   }
   return d;
 }
-function renderDice(dice, remaining) {
+function renderDice(dice, remaining, owner) {
   const box = $("dice");
   box.innerHTML = "";
   if (!dice || dice.length === 0) return;
@@ -657,7 +668,7 @@ function renderDice(dice, remaining) {
   if (isDouble) {
     const total = 4, left = remaining.length;
     // Two dice on screen, four moves (the operator, 2026-09-25: "only 2 dice should be visible on the front end").
-    for (let i = 0; i < 2; i++) box.appendChild(dieEl(dice[0], i >= left, false));
+    for (let i = 0; i < 2; i++) box.appendChild(dieEl(dice[0], i >= left, false, owner));
   } else {
     // two distinct dice; a die is "used" if its value not remaining
     const rem = remaining.slice();
@@ -665,7 +676,7 @@ function renderDice(dice, remaining) {
       const idx = rem.indexOf(v);
       const used = idx < 0;
       if (!used) rem.splice(idx, 1);
-      box.appendChild(dieEl(v, used, false));
+      box.appendChild(dieEl(v, used, false, owner));
     });
   }
 }
@@ -694,12 +705,12 @@ function renderOpeningDice(dice, remaining) {
   ai.dataset.owner = "ai";
   box.appendChild(ai);
 }
-function animateDiceRolling() {
+function animateDiceRolling(owner) {
   const box = $("dice");
   box.innerHTML = "";
   const n = 2;
   const els = [];
-  for (let i = 0; i < n; i++) { const e = dieEl(1 + Math.floor(Math.random() * 6), false, true); box.appendChild(e); els.push(e); }
+  for (let i = 0; i < n; i++) { const e = dieEl(1 + Math.floor(Math.random() * 6), false, true, owner); box.appendChild(e); els.push(e); }
   let ticks = 0;
   const iv = setInterval(() => {
     ticks++;
@@ -739,7 +750,7 @@ function updateUI() {
   // in the move phase; on a tie remainingDice is empty and must not dim.
   if (state.turn === "white" && (openingDiceActive || state.phase === "openingRoll")) {
     renderOpeningDice(state.dice, state.phase === "move" ? state.remainingDice : null);
-  } else if (state.phase === "move" && state.turn === "white") renderDice(state.dice, state.turnOver ? [] : state.remainingDice); // a die that can't be played is dimmed
+  } else if (state.phase === "move" && state.turn === "white") renderDice(state.dice, state.turnOver ? [] : state.remainingDice, "you"); // a die that can't be played is dimmed
   else if (state.phase !== "move" && state.turn === "white" && (!state.dice || state.dice.length === 0)) $("dice").innerHTML = "";
 
   // buttons

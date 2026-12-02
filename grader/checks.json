@@ -132,7 +132,7 @@
     "G20": {
       "name": "An accepted double transfers the cube",
       "what": "When a double is accepted, the cube becomes 2 and belongs to whoever took it.",
-      "how": "Through the running server: the player doubles, the computer accepts, and the cube must become 2 owned by black.",
+      "how": "Through the running server: the player doubles on an even board and the computer must accept, leaving the cube worth two and owned by black. The build's own AI take decision is read on the board the server held, so a turn-down is told as either the server ignoring its own AI's take or the AI itself turning down the even double.",
       "looks": "code"
     },
     "G21": {
@@ -848,6 +848,12 @@
       "what": "Once the dice are down, a roll asked for through the API is ignored or refused.",
       "how": "Wins the opening 5-3 through the API: throwing higher must give the player the first move ([aspect: won]); plays both dice and requires nothing left to play ([aspect: dice]); then calls /api/roll, and requires the same dice and nothing left to play (a refusal counts as ignoring it).",
       "looks": "code"
+    },
+    "F97": {
+      "name": "Later rolls show the roller's own dice in the roller's colour",
+      "what": "On every roll after the opening the two dice are the rolling side's own, both in that side's piece colour — the player's two dice pale like the player's pieces, the computer's two dark like its pieces — and a played die greys out but keeps its colour.",
+      "how": "In a browser: seeds a later roll for the player and a later roll for the computer and reads the served lastRoll to name the roller ([aspect: colour]), never the message line; samples each die's fill and the panel's backdrop from one picture, un-fades the .32 used-die opacity against the backdrop, and requires both dice to read like the roller's piece colour (each die nearer the white or the black pieces' paint) — the player's two pale, the computer's two dark; a failure hands back the brief's later-roll sentence ([brief]).",
+      "looks": "page"
     }
   },
   "setup": [
@@ -1232,7 +1238,8 @@
         "F93",
         "REQ-RESPONSIVE/awkwardroll",
         "F92",
-        "G36"
+        "G36",
+        "F97"
       ]
     },
     {

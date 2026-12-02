@@ -1,6 +1,6 @@
 import { type Locator, type Page } from "@playwright/test";
 import { expect, expectPopupShown, hintPositions, pickUpAPiece, pictureChange, playerClick, playerClickUntilShown, playMoveThroughServer, PORT, press, rollAndCheck, seedRolled, settledHintPositions, setupState, test } from "./fixtures.ts";
-import { readColumnBox, readDrawnBoard, readPointBoxes, sampleBoxBrightness, sampleBoxContrast, waitForBoardSettled } from "./board-geometry.ts";
+import { readColumnBox, readDrawnBoard, readPointBoxes, sampleBoxBrightness, sampleBoxContrast, sampleBoxMedianColour, waitForBoardSettled } from "./board-geometry.ts";
 
 type Player = "white" | "black";
 type Difficulty = "easy" | "medium" | "hard";
@@ -23,6 +23,9 @@ interface ApiState {
   points: number[];
   bar: { white: number; black: number };
   off: { white: number; black: number };
+  // Whose the last roll was and its dice, from the game's own state — the only
+  // attribution a check may use (F97): the message line is display text.
+  lastRoll?: { owner: "white" | "black" | "both"; dice: number[] } | null;
 }
 
 const BAR = 0;
@@ -2588,7 +2591,7 @@ test("[F07] REQ-CUBEUI — cube UI", async ({ page }) => {
   const doubled = await postJson<ApiState>(page, "/api/double", {});
   // A passed double ends the game with nobody taking the cube — G12's take
   // decision, as in G20 (run 1793659780 passed even doubles).
-  expect(doubled.winner ?? null, "[needs: G12] the computer passed an even double").toBeNull();
+  expect(doubled.winner ?? null, "[aspect: passed] [needs: G12] the computer passed an even double").toBeNull();
   await page.reload();
   await expect(page.getByTestId("board"), "[needs: F01]").toBeVisible();
 
@@ -2656,7 +2659,7 @@ test("[F46] REQ-DOUBLE-DECLINE — the decline pop-up says you won", async ({ pa
   // line and F50's "the message goes into its working" — neither what happened.
   let winner: string | null = null;
   await expect
-    .poll(async () => (winner = (await readState(page)).winner ?? null), { message: "[needs: G12 G22]", timeout: 5_000 })
+    .poll(async () => (winner = (await readState(page)).winner ?? null), { message: "[aspect: playedon] [needs: G12 G22]", timeout: 5_000 })
     .not.toBeNull();
   expect(winner, "[aspect: winner] the computer turned down the player's double and the game gave the win to the computer").toBe("white");
   await expectPopupShown(page, "[aspect: nopopup] [needs: F01] the computer passed the double and no pop-up came up");
@@ -2953,7 +2956,7 @@ test("[F50] REQ-DOUBLE-ANSWER — the computer's answer to a double is plain", a
   // line and F50's "the message goes into its working" — neither what happened.
   let winner: string | null = null;
   await expect
-    .poll(async () => (winner = (await readState(page)).winner ?? null), { message: "[needs: G12 G22]", timeout: 5_000 })
+    .poll(async () => (winner = (await readState(page)).winner ?? null), { message: "[aspect: playedon] [needs: G12 G22]", timeout: 5_000 })
     .not.toBeNull();
   expect(winner, "[aspect: winner] the computer turned down the player's double and the game gave the win to the computer").toBe("white");
   await expect
@@ -3412,7 +3415,7 @@ test("[F20] REQ-RELOAD — the doubling cube survives a reload", async ({ page }
   await expect(page.getByTestId("board"), "[needs: F01]").toBeVisible();
   expect((await readState(page)).canDouble, "[needs: G11 G35]").toBe(true);
   const doubled = await postJson<ApiState>(page, "/api/double", {});
-  expect(doubled.winner ?? null, "[needs: G12] the computer passed an even double").toBeNull();
+  expect(doubled.winner ?? null, "[aspect: passed] [needs: G12] the computer passed an even double").toBeNull();
   const taken = await readState(page);
   expect(taken.cube?.value === 2 && taken.cube?.owner === "black", "[needs: F07 G12] the computer's take did not leave the cube at 2 with it").toBe(true);
   await page.reload();
@@ -3948,4 +3951,183 @@ test("[F78] REQ-DICE-USED — a played die stays on screen, greyed", async ({ pa
     faintest <= 0.8 * was,
     `[aspect: slight] [needs: F45] after a move the most greyed die stands out ${faintest.toFixed(2)} against ${was.toFixed(2)} before it`,
   ).toBe(true);
+});
+
+// ── F97: a later roll in the roller's own colour ─────────────────────────────
+// F61 judges the OPENING pair only; nothing judged a later roll, so a build
+// that drew one pale and one dark die after the opening passed silently. This
+// plays a later WHITE roll and a later COMPUTER roll, attributes each from the
+// game's own state (lastRoll.owner — never the message line), and reads the two
+// dice from the PICTURE: each die's fill against a white and a black piece.
+test("[F97] REQ-DICE-COLOUR — later rolls show the roller's own dice in the roller's colour", async ({ page }) => {
+  test.setTimeout(60_000);
+  await openApp(page);
+
+  const visibleDice = () =>
+    page.getByTestId("die").evaluateAll((els) =>
+      els
+        .filter((el) => (el as HTMLElement).checkVisibility())
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          return { x: r.x, y: r.y, width: r.width, height: r.height };
+        }),
+    );
+
+  // A clear 10×10 patch of the dice panel's own backdrop: the panel behind the
+  // dice and the cube, at least 10 px from either (their shadows fall just
+  // outside their boxes). Faded dice are un-faded against this.
+  const backdropBox = () =>
+    page.evaluate(() => {
+      const diceBox = document.querySelector('[data-testid="dice"]');
+      const panel = (diceBox?.closest(".panelcard") ?? diceBox?.parentElement ?? null) as HTMLElement | null;
+      if (!diceBox || !panel) return null;
+      const p = panel.getBoundingClientRect();
+      const obstacles = [...document.querySelectorAll('[data-testid="die"], [data-testid="cube"]')]
+        .map((el) => el.getBoundingClientRect())
+        .filter((r) => r.width > 0 && r.height > 0);
+      const size = 10;
+      const clear = (x: number, y: number) =>
+        obstacles.every((r) => Math.max(r.left - (x + size), x - r.right, r.top - (y + size), y - r.bottom) >= 10);
+      for (let x = p.right - 14 - size; x >= p.left + 14; x -= 2) {
+        for (let y = p.top + 14; y + size <= p.bottom - 14; y += 2) {
+          if (clear(x, y)) return { x, y, width: size, height: size };
+        }
+      }
+      return null;
+    });
+
+  // The first fully on-screen piece of each side, as drawn — the paint the dice
+  // are judged against. Never a data-owner tag and never a stylesheet value.
+  const pieceBox = async (colour: "white" | "black") => {
+    const boxes = await page.locator(`[data-testid="checker"][data-color="${colour}"]`).evaluateAll((els) =>
+      els
+        .filter((el) => (el as HTMLElement).checkVisibility())
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          return { x: r.x, y: r.y, width: r.width, height: r.height };
+        })
+        .filter(
+          (r) =>
+            r.width > 8 && r.height > 8 && r.x >= 0 && r.y >= 0 && r.x + r.width <= innerWidth && r.y + r.height <= innerHeight,
+        ),
+    );
+    return boxes[0] ?? null;
+  };
+
+  const dist = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+  const judgeRoll = async (when: string) => {
+    // WHO ROLLED comes from the game's own state, never the message line.
+    const st = await readState(page);
+    const owner = st.lastRoll?.owner;
+    expect(
+      owner === "white" || owner === "black",
+      `[setup] [needs: REQ-STATE/state.lastRoll] ${when}: the game's own state says lastRoll.owner is ${JSON.stringify(owner)}, so this check cannot name the side whose colour the dice must match — a grader/attribution problem, never a skip`,
+    ).toBe(true);
+    const roller = owner as "white" | "black";
+
+    const dice = await visibleDice();
+    expect(
+      dice.length,
+      `[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die] ${when}: the screen shows ${dice.length} dice, not the roller's two`,
+    ).toBe(2);
+
+    const backdrop = await backdropBox();
+    const [whitePiece, blackPiece] = [await pieceBox("white"), await pieceBox("black")];
+    expect(
+      backdrop !== null,
+      `[setup] [needs: REQ-RENDER/die] ${when}: no clear patch beside the dice to read the panel's backdrop from`,
+    ).toBe(true);
+    expect(
+      whitePiece !== null && blackPiece !== null,
+      "[setup] [needs: REQ-RENDER/checker] expected a white and a black piece on the board to read",
+    ).toBe(true);
+
+    // ONE picture: the panel backdrop, both dice, and the two piece paints.
+    const [backdropColour, ...rest] = await sampleBoxMedianColour(page, [backdrop, ...dice, whitePiece, blackPiece]);
+    const whitePaint = rest[2];
+    const blackPaint = rest[3];
+    expect(
+      backdropColour !== null && whitePaint !== null && blackPaint !== null,
+      `[setup] [needs: REQ-RENDER/die REQ-RENDER/checker] ${when}: the backdrop or a piece paint did not read from the picture`,
+    ).toBe(true);
+
+    // A played die fades to opacity .32 (`.die.used`), and the computer's later
+    // dice ALL render faded (renderDice(s.aiDice, [], "ai") draws every one
+    // used). A faded pale die composites toward the #1b2735 panel and would
+    // misread as dark under nearest-of-two, so each die's observed median is
+    // UN-FADED assuming .32: fill = clamp((observed − .68·backdrop) / .32).
+    // Clamping is what lets ONE formula serve fresh dice too: at full opacity
+    // the same arithmetic drives a pale face past 255 and a dark one below 0,
+    // so fresh and faded dice both recover their own colour. Verified on the
+    // golden's fresh white pair and its all-faded computer pair.
+    const unfade = (observed: number[]) =>
+      observed.map((v, i) => Math.max(0, Math.min(255, Math.round((v - 0.68 * backdropColour![i]) / 0.32))));
+    const likeBlack = (fill: number[]) => dist(fill, blackPaint!) < dist(fill, whitePaint!);
+    const fills = rest.slice(0, 2).map((observed) => (observed === null ? null : unfade(observed)));
+    // BOTH dice must read as the roller's colour — the opposite of F61, which
+    // asks the opening pair to differ. A two-tone pair, a pair in the other
+    // side's colour, or one off-colour die all fail here.
+    const wrong = fills.filter((fill) => fill === null || likeBlack(fill) !== (roller === "black"));
+    const read = (fill: number[] | null) =>
+      fill === null ? "unread" : `rgb(${fill.join(",")}) reads ${likeBlack(fill) ? "dark" : "pale"}`;
+    expect(
+      wrong.length,
+      `[brief] a roll after the opening did not show both dice in the rolling side's colour — [aspect: colour] [needs: REQ-RENDER/die REQ-TESTID/die] ${when}: ${roller} rolled; the two dice's un-faded faces are ${read(fills[0])} and ${read(fills[1])}, against white pieces rgb(${whitePaint!.join(",")}) and black pieces rgb(${blackPaint!.join(",")})`,
+    ).toBe(0);
+  };
+
+  // ── A later roll by the HUMAN: seeded at the player's roll, rolled by the
+  // page's own /api/roll (lastRoll.owner "white"), then reloaded. ──
+  await seedRolled(
+    page,
+    {
+      points: startingPoints(),
+      bar: { white: 0, black: 0 },
+      off: { white: 0, black: 0 },
+      cube: { value: 1, owner: null },
+      message: "",
+      turn: "white",
+      phase: "roll",
+      dice: [],
+      remainingDice: [],
+    },
+    [3, 5],
+  );
+  await page.reload();
+  await expect(page.getByTestId("board"), "[needs: F01]").toBeVisible();
+  await waitForBoardSettled(page).catch(() => undefined);
+  await judgeRoll("on the roll after the opening");
+
+  // ── A later roll by the COMPUTER: seeded on its roll phase and reloaded, so
+  // init() runs the client's AI turn (golden app.js:831-832). The AI's real
+  // pair exists only in the window after /api/ai answers (app.js:483-516): the
+  // rolling placeholders give way at +520 ms and the pair holds for a second
+  // before the AI's moves start. lastRoll.owner flips to "black" the instant
+  // /api/ai runs, so the sample is keyed on the response — a lastRoll-keyed
+  // poll could never catch the human's leftover dice. The cube seated with the
+  // player keeps the computer from doubling instead of rolling. ──
+  await setupState(page, {
+    points: startingPoints(),
+    bar: { white: 0, black: 0 },
+    off: { white: 0, black: 0 },
+    cube: { value: 2, owner: "white" },
+    message: "",
+    turn: "black",
+    phase: "roll",
+    dice: [],
+    remainingDice: [],
+  });
+  const answered = page.waitForResponse((r) => r.url().includes("/api/ai"), { timeout: 15_000 });
+  await page.reload();
+  await answered;
+  // Past the rolling placeholders (520 ms) and their shake (.5 s).
+  await page.waitForTimeout(700);
+  await expect
+    .poll(async () => (await visibleDice()).length, {
+      message: "[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die] the computer's roll left fewer than two dice on screen",
+      timeout: 5_000,
+    })
+    .toBe(2);
+  await judgeRoll("on the computer's roll after the opening");
 });

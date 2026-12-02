@@ -67,6 +67,11 @@ ALLOWLIST = {
     ("frontend/core.spec.ts", "F17"): (
         "route-acceptance scalar read-back of the score; no position judged"
     ),
+    ("frontend/core.spec.ts", "F97"): (
+        "parked cube: the cube sits at 2 in the player's hands (a reachable "
+        "doubled position) so the computer cannot double during the judged turn; "
+        "the write seeds no dice, remainingDice or turnOver"
+    ),
     ("frontend/edges.spec.ts", "F12"): (
         "terminal announcement write (phase gameover + winner); judged only as "
         "the win message, not as a played position"
@@ -812,6 +817,7 @@ _EXPECTED_EMPTY_SITES = frozenset(
         ("backend/server-path-integrity.test.ts", "G39"),
         ("backend/server-path-integrity.test.ts", "G30"),
         ("frontend/core.spec.ts", "F17"),
+        ("frontend/core.spec.ts", "F97"),
         ("frontend/edges.spec.ts", "F12"),
         ("frontend/edges.spec.ts", "F22"),
         ("frontend/edges.spec.ts", "F23"),

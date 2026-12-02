@@ -652,6 +652,7 @@ _ONE_LINE_FITS_EVERY_BRANCH: dict[str, str] = {
     "F49.answer": "the line names both answers, Accept (or Take) and Decline (or Pass)",
     "F61.dice": "a tied opening roll is an opening roll; the line says fewer than two dice stayed",
     "F66.running": "both are the running Fast Forward button never reading Pause",
+    "F97.dice": "both failures are a screen showing other than two dice; the line says a different number of dice",
     "G33.early": "both are the computer doubling on its first turn from the even start",
 }
 

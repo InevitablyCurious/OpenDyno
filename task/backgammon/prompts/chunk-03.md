@@ -22,8 +22,8 @@ The API surface (EXACT):
 Serialized state — every game-route response carries exactly these top-level keys (plus any route-specific `extra` fields spread in):
 
 ```
-points, bar, off, turn, phase, dice, remainingDice, cube, difficulty, score,
-winner, winType, pointsWon, doubleOfferedBy, message, turnOver, gamesPlayed,
+points, bar, off, turn, phase, dice, remainingDice, lastRoll, cube, difficulty,
+score, winner, winType, pointsWon, doubleOfferedBy, message, turnOver, gamesPlayed,
 pip, legalMoves, canDouble
 ```
 
