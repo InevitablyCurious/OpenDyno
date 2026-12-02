@@ -231,6 +231,11 @@ describe("Backgammon backend gates 14-30 (the computer's engine)", () => {
       let hardWins = 0;
       let easyWins = 0;
       let noResult = 0;
+      // Unfinished games whose checkers no longer add up to 15 a side (on the points, the bar
+      // and borne off): proof run 1796155153's engine dropped checkers while bearing off, so its
+      // games stopped with an empty board and white 14, black 11 borne off — every later turn a
+      // pass. The line says so; "19 were still going" alone was told twice without a change.
+      const uncounted: { white: number; black: number }[] = [];
 
       for (let g = 0; g < games; g++) {
         const start = game.createGame("medium");
@@ -257,7 +262,14 @@ describe("Backgammon backend gates 14-30 (the computer's engine)", () => {
 
         if (winner === "black") hardWins++;
         else if (winner === "white") easyWins++;
-        else noResult++;
+        else {
+          noResult++;
+          const count = (white: boolean) =>
+            board.points.reduce((n, v) => n + (white ? Math.max(v, 0) : Math.max(-v, 0)), 0) +
+            (white ? board.bar.white + board.off.white : board.bar.black + board.off.black);
+          const tally = { white: count(true), black: count(false) };
+          if (tally.white !== 15 || tally.black !== 15) uncounted.push(tally);
+        }
       }
 
       // Most games still going is the finding, not who won the few that ended (proof run 1796155153, 2026-12-01:
@@ -265,7 +277,11 @@ describe("Backgammon backend gates 14-30 (the computer's engine)", () => {
       // the measured fault was games that never end). Told with the counts, so it is true for any number.
       expect(
         noResult * 2 <= games,
-        `[aspect: unfinished] ${hardWins + easyWins} of ${games} games came to an end; ${noResult} were still going after 200 turns a side`,
+        `[aspect: unfinished] ${hardWins + easyWins} of ${games} games came to an end; ${noResult} were still going after 200 turns a side${
+          uncounted.length
+            ? `, and in ${uncounted.length} of those the checkers no longer added up to 15 a side on the points, the bar and borne off (one stopped with white ${uncounted[0].white} and black ${uncounted[0].black})`
+            : ""
+        }`,
       ).toBe(true);
       expect(hardWins, `[aspect: strength] hard won ${hardWins} of ${games} games against easy's ${easyWins} (${noResult} unfinished)`).toBeGreaterThan(
         easyWins,
