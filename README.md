@@ -27,12 +27,12 @@ So I built the bench I wanted. It is a small but real build task, a code grader,
 ## How it works
 
 - **Variant A** is the harness as it is today. Run it, and every completed, non-void A cell that produced a cost total becomes a baseline on that exact setup.
-- **Variant B** is the same harness with one change in — shipped as a plugin that is baked into the worker image but loaded only in B.
-- Both arms use the same model, the same challenge, the same grader, the same feedback lines, and the same image. The change is the only difference.
+- **Variant B** is the same setup with one component swapped. The first shipped adapter is an opencode plugin: baked into the worker image but loaded only in B.
+- Both arms hold the model, the challenge, the grader, the feedback and the measurement fixed. The swapped component is the only difference.
 
 A **cell** is one agent session building the app through every phase, graded after every attempt.
 
-![How OpenDyno compares variant A and variant B: a fixed setup feeds a baseline arm and a one-plugin arm, and the difference is read against the baseline average](docs/diagrams/ab-comparison.svg)
+![How OpenDyno compares variant A and variant B: a fixed setup feeds a baseline arm and a swapped-component arm, and the difference is read against the baseline average](docs/diagrams/ab-comparison.svg)
 
 ## What makes it different
 
@@ -62,13 +62,15 @@ Feedback is a fixed artifact, not a runtime summary. The same fault produces the
 
 The lines never say *grader*, *gate*, *benchmark*, *test suite* or *assertion* — a guard in `tests/` enforces that. The agent is never told it is being measured, and the feedback stays a constant across A and B.
 
-### One change, swapped in as a plugin
+### One change, at any layer of the loop
 
-Both variants run on **one worker image**. The plugin is installed in that image, but only a variant B cell lists it in its opencode config; variant A never loads it. A variant B cell on a vanilla image refuses to start.
+The target is a general swap surface: the agent harness or runtime, AGENTS.md and SKILL.md packs, plugins, MCP servers, tool sets, memory, prompts, feedback delivery, orchestration and stop rules — anything that shapes the loop between the model and the work. Each is an adapter into the same measurement.
 
-The model, the challenge (including its rules and spec) and the compaction mode are baseline settings. Changing one starts a new baseline, not a B comparison.
+The first shipped adapter is an opencode plugin. Both variants run on one worker image; the plugin is installed in that image but listed only in a variant B cell's config, and variant A never loads it. A B cell on a vanilla image refuses to start. That is the first seam, not the boundary.
 
-A plugin can bring its own server, its own settings, a ready command that waits for background work, and a cost command that reports its own model spend. [docs/variants.md](docs/variants.md) walks through a memory system as the worked example.
+The model and the challenge (including its rules and spec) are baseline settings. The compaction mode is held fixed within a comparison so it cannot confound the swap; a change that targets compaction is run as its own baseline. Everything else is a candidate for the one variable.
+
+A plugin variant can bring its own server, its own settings, a ready command that waits for background work, and a cost command that reports its own model spend. [docs/variants.md](docs/variants.md) walks through a memory system as the first worked example; the roadmap widens the adapters from there.
 
 ### A result is not one run
 
@@ -117,20 +119,21 @@ The bench was built and tuned on **Qwen3.6-35B-A3B-MLX-8bit** through opencode. 
 
 ## What you can put on the dyno
 
-Anything you can package as an opencode plugin:
+The target is anything that shapes the loop between the model and the work:
 
-| Change | Examples |
+| Layer | What a variant can change |
 |---|---|
-| **Memory** | long-term memory, retrieval, notes files, skill libraries |
-| **Context** | when compaction fires, how it summarises, what it keeps, caching |
-| **Delegation** | sub-agents against inline work, manager and worker tiers |
-| **Loops** | plan / act / check, retry and repair, self-critique, stop rules |
-| **Tools and hooks** | tool sets, how they are described, permissions, MCP servers |
-| **Prompts and instructions** | system prompts, instruction files, spec delivery |
+| **Harness / runtime** | the agent runtime, its turn loop, its tool protocol |
+| **Instructions** | AGENTS.md, system prompts, spec delivery |
+| **Skills** | SKILL.md packs, procedures, checklists |
+| **Plugins and hooks** | lifecycle hooks, permission modes, tool interception |
+| **MCP servers and tools** | tool sets, how they are described, what they can reach |
+| **Memory and context** | long-term memory, retrieval, notes files, context selection |
+| **Orchestration** | sub-agents, delegation, retry and repair, stop rules |
 | **Feedback** | how the agent is told after each attempt, in whose voice, at what detail |
 | **Self-verification** | agents that run their own tests or look at their own screen |
 
-**Today the agent runtime is opencode.** The change must ship as an opencode plugin, so the bench measures the harness around the model, not a replacement for opencode itself. Swapping the entire runtime is not a supported variant yet.
+The first shipped adapter is an opencode plugin, because that is the smallest seam that lets the whole loop be measured today. The roadmap widens that seam to the rest of the table. The measurement rule does not change: hold the model, challenge, grader, feedback and fingerprint fixed; swap one component; compare.
 
 ## What you measure
 
@@ -222,7 +225,7 @@ Leave the control plane running. It is the only process that writes.
 3. **Read the board.** If the fingerprints differ, or either side is void, there is no comparison — and the board says why instead of inventing a number.
 4. **Stop, resume, inspect.** Stop tears down the cell's containers. Dev mode pauses before every feedback round so you can inspect and play the exact build. Any graded attempt can be resumed from its checkpoint.
 
-Variant B is not part of the first run: a B cell on a vanilla image refuses to start. [docs/variants.md](docs/variants.md) shows the plugin, its server, its settings and its cost hook.
+Today's plugin adapter is not part of the first run: a B cell on a vanilla image refuses to start. [docs/variants.md](docs/variants.md) shows that first shape — the plugin, its server, its settings and its cost hook — and the roadmap widens the swap surface from there.
 
 ## The bundled challenge
 
@@ -264,8 +267,9 @@ The model is not the point. The instrument is. If you have a memory system, a co
 
 - **Done:** the run loop, board, fingerprints, cost records, live mirror, checkpoints and resume work end to end.
 - **Now:** finish the grader audit. Every check, finding and told line is being checked against the build it describes. Until that settles, a run is evidence to inspect, not a final measurement.
-- **Next:** run the first published baseline set, with its spread visible, and exercise the first variant B.
-- **Later:** broaden the corpus with a second challenge and more variant kits, so the instrument is not tied to backgammon or one change.
+- **Next:** run the first published baseline set, with its spread visible, and exercise the first variant B through the plugin adapter.
+- **Then:** widen the swap surface beyond the first plugin adapter — more plugin kits, harness and runtime adapters, AGENTS.md and SKILL.md packs, MCP servers, tool sets, memory and orchestration loops, and any other component of the coding loop. Each becomes a variant kit under the same fingerprint and feedback rules.
+- **Later:** broaden the corpus with a second challenge, so the instrument is not tied to backgammon or one component.
 
 ## Documentation
 
