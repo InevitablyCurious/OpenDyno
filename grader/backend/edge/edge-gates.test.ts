@@ -198,14 +198,14 @@ describe("Backgammon edge gates", () => {
     b.bar.white = 1;
     // A player meets this only once hit, after playing moves (the operator,
     // 2026-10-17: "these are the problems that i would get through").
-    expect(game.pipCount(b, "white"), "[needs: F45]").toBe(25);
+    expect(game.pipCount(b, "white"), "[aspect: barpips] [needs: G02]").toBe(25);
 
     b.points[6] = 1;
-    expect(game.pipCount(b, "white"), "[needs: F45]").toBe(31);
+    expect(game.pipCount(b, "white"), "[aspect: barpips] [needs: G02]").toBe(31);
 
     // Borne-off checkers contribute nothing.
     b.off.white = 3;
-    expect(game.pipCount(b, "white"), "[needs: F45]").toBe(31);
+    expect(game.pipCount(b, "white"), "[aspect: barpips] [needs: G02]").toBe(31);
 
     // Moved here from [G02] (stage 2 → stage 4, where bar positions belong):
     // white on the bar and on point 4, and black with two on the bar and one
@@ -213,12 +213,12 @@ describe("Backgammon edge gates", () => {
     const w = emptyBoard();
     w.bar.white = 1;
     w.points[4] = 1;
-    expect(game.pipCount(w, "white"), "[needs: F45]").toBe(29);
+    expect(game.pipCount(w, "white"), "[aspect: barpips] [needs: G02]").toBe(29);
 
     const k = emptyBoard();
     k.bar.black = 2;
     k.points[20] = -1;
-    expect(game.pipCount(k, "black"), "[needs: F45]").toBe(55);
+    expect(game.pipCount(k, "black"), "[aspect: barpips] [needs: G02]").toBe(55);
   });
 
   // E07 (allInHome with a checker on the bar) was cut 2026-11-23: its two

@@ -253,6 +253,6 @@ describe("Backgammon backend gates 01-08", () => {
     const dieFiveMoves = game.singleMoves(overshootRejectedBoard, "white", 5) as Move[];
     expect(norm(dieFiveMoves)).not.toContain("3-25-5");
     // The exact 5 not bearing off is the exact-die gate's finding (E03).
-    expect(norm(dieFiveMoves), "[needs: E03]").toEqual(norm([{ from: 5, to: 25, die: 5 }]));
+    expect(norm(dieFiveMoves), "[aspect: exact] [needs: E03]").toEqual(norm([{ from: 5, to: 25, die: 5 }]));
   });
 });

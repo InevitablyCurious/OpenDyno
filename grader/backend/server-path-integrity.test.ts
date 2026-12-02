@@ -159,7 +159,7 @@ describe("Backgammon backend server-path integrity", () => {
     );
     const rolled = await debugRollVerified([1, 2]);
     const winMove = (rolled.legalMoves as Move[]).find((m) => m.from === 1 && m.to === 25);
-    expect(winMove, "[needs: G08]").toBeTruthy();
+    expect(winMove, "[aspect: nomove] [needs: G08]").toBeTruthy();
     await api("/api/move", { from: winMove!.from, to: winMove!.to, die: winMove!.die });
     const state = await getState();
     expect(state.winner, "[aspect: winner]").toBe("white");
@@ -220,7 +220,7 @@ describe("Backgammon backend server-path integrity", () => {
     await seedRolled(makeState({ points, bar: { white: 0, black: 0 }, off: { white: 0, black: 0 } }), [3, 1]);
     const hitBefore = await getState();
     const hitMove = (hitBefore.legalMoves as Move[]).find((m) => m.from === 13 && m.to === 10);
-    expect(hitMove, "[needs: G04 G17 G07] the hit from 13 to 10 was not offered").toBeTruthy();
+    expect(hitMove, "[aspect: missinghit] [needs: G04 G17 G07] the hit from 13 to 10 was not offered").toBeTruthy();
     await api("/api/move", { from: 13, to: 10, die: 3 });
     const hitUndone = await api("/api/undo", {});
     // Told as what a player sees, in the order they would see it (2026-11-16:
@@ -512,7 +512,7 @@ describe("Backgammon backend server-path integrity", () => {
     const rolled = await debugRollVerified([1, 2]);
     // Finishing the game is the bear-off and win checks' ground (a needs marker).
     const winMove = (rolled.legalMoves as Move[]).find((m) => m.from === 1 && m.to === 25);
-    expect(winMove, "[needs: G08]").toBeTruthy();
+    expect(winMove, "[aspect: nomove] [needs: G08]").toBeTruthy();
     await api("/api/move", { from: winMove!.from, to: winMove!.to, die: winMove!.die });
     const finished = await getState();
     expect(finished.winner, "[needs: G10]").toBe("white");
@@ -872,7 +872,7 @@ describe("Backgammon backend server-path integrity", () => {
       await playMove({ from: 3, to: 2, die: 1 });
       await debugRoll([...dice]);
       const state = await playParkedCubeTurn({ points, bar: { white: 0, black: 0 }, off: { white: 13, black: 14 } }, "easy");
-      expect(state.turn, "[needs: G25] the computer never finished its turn").toBe("white");
+      expect(state.turn, "[aspect: turn] [needs: G25] the computer never finished its turn").toBe("white");
       const now = (state.points as number[]).findIndex((v, i) => i >= 1 && i <= 24 && v < 0);
       const moved = now - 7;
       expect(
@@ -939,7 +939,7 @@ describe("Backgammon backend server-path integrity", () => {
           for (const m of spot.moves) await playMove(m);
           await debugRoll(spot.dice);
           const state = await playParkedCubeTurn({ points, bar: { white: 0, black: 0 }, off: spot.off }, difficulty);
-          expect(state.turn, "[needs: G25 G39] the computer never finished its turn").toBe("white");
+          expect(state.turn, "[aspect: turn] [needs: G25 G39] the computer never finished its turn").toBe("white");
           const now = (state.points as number[]).findIndex((v, i) => i >= 1 && i <= 24 && v < 0);
           expect(now, "[aspect: passed] [needs: G25 G39] the computer rolled and passed without moving its piece").not.toBe(spot.black);
           // Told by the setting it broke on (the operator: name the spot): run

@@ -251,7 +251,7 @@ describe("Backgammon backend gates 13-16", () => {
       // for a missing turnOver alone, the wrong voice and the wrong fault.
       const legal = Array.isArray(state.legalMoves) ? `${state.legalMoves.length} legal moves` : "no legalMoves list";
       const entry = `[aspect: stuckstate] [brief] [needs: G06] a turn stuck on the bar answered turnOver ${state.turnOver} with ${legal}`;
-      const notice = "[needs: F05]";
+      const notice = `[aspect: message] [needs: F05] a turn stuck on the bar answered with the message "${state.message}"`;
       expect(state.turnOver, entry).toBe(true);
       expect(Array.isArray(state.legalMoves), entry).toBe(true);
       expect(state.legalMoves.length, entry).toBe(0);

@@ -178,7 +178,7 @@ describe("Backgammon backend gates 14-30 (the computer's engine)", () => {
           board: Board;
         };
       } catch (err) {
-        throw new Error(`[needs: G38] chooseMoves threw at ${difficulty}: ${(err as Error).message}`);
+        throw new Error(`[aspect: throws] [needs: G38] chooseMoves threw at ${difficulty}: ${(err as Error).message}`);
       }
     }
 

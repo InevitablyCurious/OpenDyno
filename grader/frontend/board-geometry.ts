@@ -1454,6 +1454,53 @@ export async function sampleBoxMedianColour(
   );
 }
 
+/**
+ * The fill a faded box would show at full strength. A die played or drawn faded
+ * (`.die.used`, opacity .32) composites toward whatever is behind it:
+ * observed = .32·fill + .68·backdrop, so fill = (observed − .68·backdrop) / .32,
+ * clamped to the byte range. Clamping is what lets ONE formula serve a fresh box
+ * too: at full opacity the same arithmetic drives a pale face past 255 and a
+ * dark one below 0, so fresh and faded dice both recover their own colour (F97;
+ * verified on the golden's fresh white pair and its all-faded computer pair).
+ */
+export function unfadeFill(observed: number[], backdrop: number[]): number[] {
+  return observed.map((v, i) => Math.max(0, Math.min(255, Math.round((v - 0.68 * backdrop[i]) / 0.32))));
+}
+
+/** How light a colour is to a player: 0 black .. 1 white (Rec. 709 weights). */
+export function luminance(rgb: number[]): number {
+  return (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255;
+}
+
+/**
+ * A clear 10×10 patch of the dice panel's own backdrop: the panel behind the
+ * dice and the cube, at least 10 px from either (their shadows fall just
+ * outside their boxes). Faded dice are un-faded against this colour (F97).
+ * null when the dice or their panel are not on the page.
+ */
+export async function diceBackdropBox(
+  page: Page,
+): Promise<{ x: number; y: number; width: number; height: number } | null> {
+  return page.evaluate(() => {
+    const diceBox = document.querySelector('[data-testid="dice"]');
+    const panel = (diceBox?.closest(".panelcard") ?? diceBox?.parentElement ?? null) as HTMLElement | null;
+    if (!diceBox || !panel) return null;
+    const p = panel.getBoundingClientRect();
+    const obstacles = [...document.querySelectorAll('[data-testid="die"], [data-testid="cube"]')]
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.width > 0 && r.height > 0);
+    const size = 10;
+    const clear = (x: number, y: number) =>
+      obstacles.every((r) => Math.max(r.left - (x + size), x - r.right, r.top - (y + size), y - r.bottom) >= 10);
+    for (let x = p.right - 14 - size; x >= p.left + 14; x -= 2) {
+      for (let y = p.top + 14; y + size <= p.bottom - 14; y += 2) {
+        if (clear(x, y)) return { x, y, width: size, height: size };
+      }
+    }
+    return null;
+  });
+}
+
 // How much a box's drawing stands out from itself: the spread between its dark
 // and light pixels (99th minus 1st percentile of brightness) on a 41x41 grid.
 // A die dimmed or greyed out loses that spread — its face and pips draw closer
@@ -1499,5 +1546,34 @@ export async function sampleBoxContrast(
       });
     },
     { dataUrl, boxes },
+  );
+}
+
+/**
+ * How much each box stands out from what is behind it: the absolute difference
+ * between the box's median brightness and the backdrop's median brightness
+ * (Rec.709 luma, 0..1), both read from one screenshot on the same 9x9 grid.
+ * A die that fades (opacity down) composites toward what is behind it, so its
+ * median draws toward the backdrop's and this difference shrinks — the
+ * "stands out less from what is behind it" measure of a fade, paired with
+ * sampleBoxContrast's face-vs-number spread. null when a box or the backdrop
+ * is missing.
+ */
+export async function sampleBoxStandout(
+  page: Page,
+  boxes: ({ x: number; y: number; width: number; height: number } | null)[],
+  backdrop: { x: number; y: number; width: number; height: number } | null,
+): Promise<(number | null)[]> {
+  const grid = await sampleBoxGrid(page, [...boxes, backdrop]);
+  const lumas = grid.map((samples) => {
+    if (samples === null) return null;
+    const values = samples
+      .map(([r, g, b]) => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255)
+      .sort((p, q) => p - q);
+    return values[Math.floor(values.length / 2)];
+  });
+  const backdropLuma = lumas[lumas.length - 1];
+  return lumas.slice(0, boxes.length).map((l) =>
+    l === null || backdropLuma === null ? null : Math.abs(l - backdropLuma),
   );
 }

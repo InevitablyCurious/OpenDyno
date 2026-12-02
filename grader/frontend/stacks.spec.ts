@@ -159,7 +159,7 @@ test("[F58] REQ-GEOMETRY — the top piece slides away", async ({ page }) => {
     .toBeGreaterThanOrEqual(2);
 
   const before = await readState(page);
-  expect(before.legalMoves.some((m) => m.from === 13 && m.to === 11), "[needs: G03 G31]").toBe(true);
+  expect(before.legalMoves.some((m) => m.from === 13 && m.to === 11), "[aspect: missingmove] [needs: G03 G31]").toBe(true);
 
   // The pieces on 13 before the move, held in the page. Point 13 is a
   // top-row point: the stack grows down from the top edge, so the top piece —
@@ -171,7 +171,7 @@ test("[F58] REQ-GEOMETRY — the top piece slides away", async ({ page }) => {
     (window as unknown as { __stack13: unknown }).__stack13 = { top, rest: els.filter((el) => el !== top) };
     return els.length;
   });
-  expect(held, "[needs: F02] the opening position drew no white checker on point 13").toBeGreaterThan(0);
+  expect(held, "[aspect: missingpiece] [needs: F02] the opening position drew no white checker on point 13").toBeGreaterThan(0);
 
   const hints = page.getByTestId("hint");
   const back = page.locator('[data-testid="checker"][data-color="white"][data-loc="13"]');
@@ -205,12 +205,12 @@ test("[F58] REQ-GEOMETRY — the top piece slides away", async ({ page }) => {
     const box = point.getBoundingClientRect();
     return { x: box.x + box.width / 2, y: firsts[Math.floor(firsts.length / 2)] };
   });
-  expect(spot, "[needs: F28 F02] the board drew no point 11, and no bottom-row stack to aim the click at").not.toBeNull();
+  expect(spot, "[setup] [needs: F28 F02] the board drew no point 11, and no bottom-row stack to aim the click at").not.toBeNull();
   await page.mouse.click(spot!.x, spot!.y);
 
   await expect
     .poll(async () => page.locator('[data-testid="checker"][data-color="white"][data-loc="11"]').count(), {
-      message: "[needs: F45] the click where the piece could go played no move — no white checker carries data-loc 11",
+      message: "[aspect: arrived] [needs: F45] the click where the piece could go played no move — no white checker carries data-loc 11",
       timeout: 3_000,
     })
     .toBeGreaterThan(0);
@@ -273,7 +273,7 @@ test("[F59] REQ-GEOMETRY — a piece lands at the far end", async ({ page }) => 
     [...(before.remainingDice ?? [])].sort((a, b) => a - b),
     `the 6 played through the server as 24→18 is still unspent: the dice left to play read ${JSON.stringify(before.remainingDice)} where only the 2 may be left`,
   ).toEqual([2]);
-  expect(before.legalMoves.some((m) => m.from === 13 && m.to === 11), "[needs: G03]").toBe(true);
+  expect(before.legalMoves.some((m) => m.from === 13 && m.to === 11), "[aspect: missingmove] [needs: G03]").toBe(true);
 
   // The mover and the piece already on 11, held in the page.
   const held = await page.evaluate(() => {
@@ -282,7 +282,7 @@ test("[F59] REQ-GEOMETRY — a piece lands at the far end", async ({ page }) => 
     (window as unknown as { __arrival: unknown }).__arrival = { mover, resident };
     return !!mover && !!resident;
   });
-  expect(held, "[needs: F02] the position's pieces on 13 and 11 were not drawn").toBe(true);
+  expect(held, "[aspect: missingpiece] [needs: F02] the position's pieces on 13 and 11 were not drawn").toBe(true);
 
   const hints = page.getByTestId("hint");
   const piece = page.locator('[data-testid="checker"][data-color="white"][data-loc="13"]');
@@ -321,12 +321,12 @@ test("[F59] REQ-GEOMETRY — a piece lands at the far end", async ({ page }) => 
     const far = stack.reduce((a, b) => (b.y < a.y ? b : a));
     return { x: pb.x + pb.width / 2, y: far.y + far.height / 2 - far.height };
   });
-  expect(dest, "[needs: F28 F02 F03] the board drew no point 11, no hint over it, and no tagged checker on it").not.toBeNull();
+  expect(dest, "[setup] [needs: F28 F02 F03] the board drew no point 11, no hint over it, and no tagged checker on it").not.toBeNull();
   await page.mouse.click(dest!.x, dest!.y);
 
   await expect
     .poll(async () => page.locator('[data-testid="checker"][data-color="white"][data-loc="11"]').count(), {
-      message: "[needs: F45] the click on point 11 played no move — 11 never gained the arriving checker",
+      message: "[aspect: arrived] [needs: F45] the click on point 11 played no move — 11 never gained the arriving checker",
       timeout: 3_000,
     })
     .toBeGreaterThanOrEqual(2);
@@ -441,7 +441,7 @@ test("[F71] REQ-GEOMETRY — a point keeps an even pitch", async ({ page }) => {
     const ys = centresAt(loc);
     expect(
       ys.length,
-      `[needs: F02] the game holds ${held} checkers on point ${loc}, and the board drew ${ys.length} of them — no pitch to read`,
+      `[setup] [needs: F02] the game holds ${held} checkers on point ${loc}, and the board drew ${ys.length} of them — no pitch to read`,
     ).toBeGreaterThanOrEqual(2);
     const pitches = pitchesOf(ys);
     const avg = pitches.reduce((sum, p) => sum + p, 0) / pitches.length;
@@ -487,7 +487,7 @@ test("[F71] REQ-GEOMETRY — a point keeps an even pitch", async ({ page }) => {
   const sixYs = centresAt(13);
   expect(
     sixYs.length,
-    `[needs: F02] the game holds six black checkers on point 13, and the board drew ${sixYs.length} of them — no pitch to read`,
+    `[setup] [needs: F02] the game holds six black checkers on point 13, and the board drew ${sixYs.length} of them — no pitch to read`,
   ).toBeGreaterThanOrEqual(2);
   const sixPitches = pitchesOf(sixYs);
   const sixPitch = sixPitches.reduce((sum, p) => sum + p, 0) / sixPitches.length;

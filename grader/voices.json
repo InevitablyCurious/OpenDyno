@@ -70,6 +70,12 @@
     "F47.turnover",
     "G05.listed",
     "G05.pagehint",
-    "F24.stuckstate"
+    "F24.stuckstate",
+    "F45.missingmove",
+    "F60.missingmove",
+    "F58.missingmove",
+    "F59.missingmove",
+    "F47.nomove",
+    "F10.barheld"
   ]
 }

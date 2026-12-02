@@ -1808,7 +1808,24 @@ class ChallengeRunner(
                             is_infra=self._is_harness_infra_check,
                             layer=phase.layer,
                             layer_map=self._player_layers(),
+                            aspect_alarm=lambda p: self._missing_aspect_key(
+                                str(p.get("check", "")), p.get("observed")
+                            ),
                         )
+                        # A NAMED ASPECT WITH NO LINE IS A GRADER ALARM THAT DOES
+                        # NOT STOP THE CELL (operator: "a loud grader alarm, the
+                        # way `[setup]` is, never the general line"). The step's
+                        # measurement is valid but the grader's feedback data is
+                        # misconfigured, so the step was withheld by `player_view`
+                        # — never told, never the gate's general line — and the
+                        # grade continues so every other finding is still told.
+                        for check, key in stage_view.aspect_alarms:
+                            gate, aspect = (key.split(".", 1) + [""])[:2]
+                            self._progress(
+                                f"GRADER ALARM run_label={run_label} step=missing-aspect-line "
+                                f"gate={gate!r} aspect={aspect!r} key={key!r} check={check!r} — the "
+                                "step is withheld from the model (never the general line); the grade continues"
+                            )
                         # A GRADER ALARM STOPS THE CELL (operator, 2026-11-23: no
                         # untold checks). A `[setup]` step failed while every check
                         # it names passed: the grader's setup is wrong, and no line

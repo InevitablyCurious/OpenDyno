@@ -1,6 +1,6 @@
 import { type Locator, type Page } from "@playwright/test";
 import { expect, expectPopupShown, hintPositions, pickUpAPiece, pictureChange, playerClick, playerClickUntilShown, playMoveThroughServer, PORT, press, rollAndCheck, seedRolled, settledHintPositions, setupState, test } from "./fixtures.ts";
-import { readColumnBox, readDrawnBoard, readPointBoxes, sampleBoxBrightness, sampleBoxContrast, sampleBoxMedianColour, waitForBoardSettled } from "./board-geometry.ts";
+import { readColumnBox, readDrawnBoard, readPointBoxes, sampleBoxContrast, sampleBoxStandout, sampleBoxMedianColour, waitForBoardSettled, diceBackdropBox, luminance, unfadeFill } from "./board-geometry.ts";
 
 type Player = "white" | "black";
 type Difficulty = "easy" | "medium" | "hard";
@@ -492,7 +492,7 @@ test("[F84] REQ-HINT — a roll alone draws no hints", async ({ page }) => {
   // window — so a build that paints hints shortly after the roll is caught
   // here, not passed on a board still mid-roll.
   const earlyHints = await waitForEarlyHintsStable(page);
-  expect(earlyHints, "[needs: REQ-RENDER/die] move hints are shown before any piece is selected").toBe(0);
+  expect(earlyHints, "[aspect: early] [needs: REQ-RENDER/die] move hints are shown before any piece is selected").toBe(0);
 });
 
 test("[F04] REQ-HINT — legal-move affordance + die attribution", async ({ page }) => {
@@ -658,7 +658,7 @@ test("[F45] REQ-HINT — clicking where a piece can go plays the move", async ({
     // With 2-1 at the opening the back piece on 13 has one move, to the empty 11
     // (black holds 12). A game that doesn't offer it is the dice checks' finding.
     const before = await readState(page);
-    expect(before.legalMoves.some((m) => m.from === 13 && m.to === 11), "[needs: G03 G31]").toBe(true);
+    expect(before.legalMoves.some((m) => m.from === 13 && m.to === 11), "[aspect: missingmove] [needs: G03 G31]").toBe(true);
 
     const hints = page.getByTestId("hint");
     const back = page.locator('[data-testid="checker"][data-color="white"][data-loc="13"]');
@@ -676,7 +676,7 @@ test("[F45] REQ-HINT — clicking where a piece can go plays the move", async ({
     // A game whose hints play no move either is told that first (F25).
     await expect
       .poll(async () => (await readState(page)).points[11], {
-        message: "[needs: F25 F03] the piece did not go to 11",
+        message: "[aspect: arrived] [needs: F25 F03] the piece did not go to 11",
         timeout: 3_000,
       })
       .toBeGreaterThan(0);
@@ -705,7 +705,7 @@ test("[F60] REQ-HINT — picking a piece up from its column", async ({ page }) =
 
   // At the 2-1 opening the back piece on 13 is a movable source.
   const state = await readState(page);
-  expect(state.legalMoves.some((m) => m.from === 13), "[needs: G03 G31]").toBe(true);
+  expect(state.legalMoves.some((m) => m.from === 13), "[aspect: missingmove] [needs: G03 G31]").toBe(true);
 
   // Point 13 is a top-row point: its checkers stack from the top edge (box.y)
   // downward. The opening 5-checker stack fills most of the column, so a fixed
@@ -808,7 +808,7 @@ test("[F89] REQ-ROLL — pressing Roll rolls the dice", async ({ page }) => {
         ? `[aspect: seeded] ${pressed ? "" : "[needs: REQ-TESTID/testid.rollBtn F38] "}${setUp}, ${pressed ? "pressing Roll sent no roll" : "the Roll button could not be pressed"}`
         : pressed
           ? `${when}, pressing Roll made no roll`
-          : `[needs: REQ-TESTID/testid.rollBtn F38] ${when}, Roll could not be pressed`,
+          : `[aspect: rollbutton] [needs: REQ-TESTID/testid.rollBtn F38] ${when}, Roll could not be pressed`,
     ).toBe(true);
   };
   await postJson<ApiState>(page, "/api/new", {});
@@ -960,7 +960,7 @@ test("[F88] REQ-OPENING — the computer plays when it wins the opening", async 
       blackOf(await readState(page)) === blackOf(before),
       "[aspect: stuck] [needs: F89] after three ties and a 3-5 opening the computer moved, then its turn never ended — the turn never came back",
     ).toBe(true);
-    throw new Error("[needs: F89] after three ties and a 3-5 opening the computer's first turn never ended — the turn never came back");
+    throw new Error("[aspect: nomove] [needs: F89] after three ties and a 3-5 opening the computer's first turn never ended — the turn never came back");
   }
   // Back, but played or not: run 1794902330's server answered the 3-5 with
   // "black rolled 3, 5 — No moves available" and handed the turn straight back,
@@ -1114,27 +1114,44 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
   const dieBoxes = await page.locator('[data-testid="die"]').evaluateAll((els) =>
     els
       .filter((el) => (el as HTMLElement).checkVisibility())
-      .slice(0, 2)
       .map((el) => {
         const r = el.getBoundingClientRect();
         return { x: r.x, y: r.y, width: r.width, height: r.height };
       }),
   );
-  if (dieBoxes.length === 2) {
-    const pieceBox = (color: "white" | "black") =>
-      page.locator(`[data-testid="checker"][data-color="${color}"]`).first().boundingBox();
-    const [a, b, white, black] = await sampleBoxBrightness(page, [
-      ...dieBoxes,
-      await pieceBox("white"),
-      await pieceBox("black"),
-    ]);
-    expect(white !== null && black !== null, "[needs: REQ-RENDER/checker] expected a white and a black piece to read").toBe(true);
-    const likeBlack = (v: number) => Math.abs(v - black!) < Math.abs(v - white!);
-    expect(
-      a !== null && b !== null && likeBlack(a) !== likeBlack(b),
-      `[aspect: match] [needs: REQ-RENDER/die REQ-TESTID/die] the opening dice do not match the pieces: die brightness ${a?.toFixed(2)} and ${b?.toFixed(2)} against white pieces ${white?.toFixed(2)} and black pieces ${black?.toFixed(2)}`,
-    ).toBe(true);
-  }
+  expect(
+    dieBoxes.length,
+    `[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die] the opening roll did not leave two dice on screen to read their colours: saw ${dieBoxes.length}`,
+  ).toBe(2);
+  const [first, second] = dieBoxes.slice(0, 2);
+  const backdrop = await diceBackdropBox(page);
+  expect(backdrop !== null, "[setup] [needs: REQ-RENDER/die] no clear patch beside the dice to read the panel's backdrop from").toBe(true);
+  const pieceBox = (color: "white" | "black") =>
+    page.locator(`[data-testid="checker"][data-color="${color}"]`).first().boundingBox();
+  const [backdropColour, dieAFill, dieBFill, whitePaint, blackPaint] = await sampleBoxMedianColour(page, [
+    backdrop,
+    first,
+    second,
+    await pieceBox("white"),
+    await pieceBox("black"),
+  ]);
+  expect(whitePaint !== null && blackPaint !== null, "[setup] [needs: REQ-RENDER/checker] expected a white and a black piece to read").toBe(true);
+  expect(
+    backdropColour !== null && dieAFill !== null && dieBFill !== null && whitePaint !== null && blackPaint !== null,
+    "[setup] [needs: REQ-RENDER/die REQ-RENDER/checker] the backdrop or a die or piece paint did not read from the picture",
+  ).toBe(true);
+  // A played opening die is faded (opacity .32) and reads at its composited
+  // brightness, so each die is un-faded against the panel before it is
+  // classified; a fresh die comes back unchanged (unfadeFill's clamp).
+  const a = luminance(unfadeFill(dieAFill!, backdropColour!));
+  const b = luminance(unfadeFill(dieBFill!, backdropColour!));
+  const white = luminance(whitePaint!);
+  const black = luminance(blackPaint!);
+  const likeBlack = (v: number) => Math.abs(v - black) < Math.abs(v - white);
+  expect(
+    likeBlack(a) !== likeBlack(b),
+    `[aspect: match] [needs: REQ-RENDER/die REQ-TESTID/die] the opening dice do not match the pieces: recovered die brightness ${a.toFixed(2)} and ${b.toFixed(2)} against white pieces ${white.toFixed(2)} and black pieces ${black.toFixed(2)}`,
+  ).toBe(true);
 
   // The computer winning the opening is F88's: a game that freezes there blocks
   // everything after it, so it is its own stage-1 gate.
@@ -1690,7 +1707,7 @@ test("[F76] REQ-HINT — clicking a hint moves the piece that was picked up", as
           .map((d) => d.pt);
         expect(
           left.includes(13),
-          `[needs: REQ-HINT/hint F03 F45] picked up the piece on 13, clicked its hint, and a piece left ${left.join(", ") || "nowhere"}`,
+          `[aspect: wrongpiece] [needs: REQ-HINT/hint F03 F45] picked up the piece on 13, clicked its hint, and a piece left ${left.join(", ") || "nowhere"}`,
         ).toBe(true);
       }
     }
@@ -1734,8 +1751,8 @@ test("[F05] REQ-TURN — no-legal-move notice", async ({ page }) => {
   // they should (G06): run 1790633807's entered at the wrong end.
   const message = page.getByTestId("message");
   await expect(message).toBeVisible();
-  await expect(message, "[needs: G06 F03 F45]").not.toHaveText(/^\s*$/);
-  await expect(message, "[needs: G06 F03 F45]").toContainText(/no moves available/i);
+  await expect(message, "[aspect: notice] [needs: G06 F03 F45]").not.toHaveText(/^\s*$/);
+  await expect(message, "[aspect: notice] [needs: G06 F03 F45]").toContainText(/no moves available/i);
   // The player's own notice: shown while the page still says it is the
   // player's turn. Run 1791204055's build wiped the player's notice and handed
   // over at once; the computer's random 6-5 then printed "AI rolled [6, 5] — No
@@ -1749,7 +1766,7 @@ test("[F05] REQ-TURN — no-legal-move notice", async ({ page }) => {
     turnAtNotice !== yourTurn &&
     !turnAtNotice.startsWith(yourTurn) &&
     /\b(ai|computer|black|opponent|cpu)\b/i.test(turnAtNotice);
-  expect(handedOver, "[needs: G06 F03 F45] the notice showed only after the turn indicator moved on from the player").toBe(false);
+  expect(handedOver, "[aspect: late] [needs: G06 F03 F45] the notice showed only after the turn indicator moved on from the player").toBe(false);
 });
 
 test("[F24] REQ-TURN — stuck turn state", async ({ page }) => {
@@ -1788,7 +1805,7 @@ test("[F24] REQ-TURN — stuck turn state", async ({ page }) => {
   await whiteBarChecker.first().click({ force: true });
   // Stuck only once pieces come in off the bar where they should (G06): run
   // 1790633807's entered at the wrong end and showed hints there.
-  await expect(page.getByTestId("hint"), "[needs: G06]").toHaveCount(0);
+  await expect(page.getByTestId("hint"), "[aspect: hints] [needs: G06]").toHaveCount(0);
 
   // The server's own fields for a stuck turn are its contract: told by the team as
   // exactly that (the operator 2026-11-23: no untold checks). Run 1794516809's page passed
@@ -1838,7 +1855,7 @@ test("[F47] REQ-TURN — the turn waits for End Turn", async ({ page }) => {
   await expect
     .poll(
       async () => (await readState(page)).legalMoves.length,
-      "[needs: F03] [needs: F25] [needs: F45] the forced [6,5] roll gave white no move",
+      "[aspect: nomove] [needs: F03] [needs: F25] [needs: F45] the forced [6,5] roll gave white no move",
     )
     .toBeGreaterThan(0);
 
@@ -1911,8 +1928,8 @@ test("[F47] REQ-TURN — the turn waits for End Turn", async ({ page }) => {
   // exactly 2 s, pass; a player reading "End your turn" takes longer than that.
   await page.waitForTimeout(4000);
   const held = await readState(page);
-  expect(held.turn, "[brief] [needs: F45] the turn ended by itself before End Turn was clicked").toBe("white");
-  expect(held.phase, "[brief] [needs: F45] the turn left the move phase by itself").toBe("move");
+  expect(held.turn, "[brief] [aspect: endsitself] My turn ended by itself before I clicked End Turn.").toBe("white");
+  expect(held.phase, "[brief] [aspect: endsitself] My turn left the move phase by itself.").toBe("move");
 
   // The other half of the turnOver rule: once nothing is left to play, the turn
   // waits with turnOver true. That is the state every later check LOADS for a
@@ -2028,7 +2045,10 @@ test("[F48] REQ-TURN — a no-move roll passes by itself", async ({ page }) => {
   // Left to right, so each no-move die is judged against the same die of the live roll
   // (class C02, 2026-12-01: see the dim judgment below).
   const byX = <T extends { x: number }>(boxes: T[]): T[] => [...boxes].sort((a, b) => a.x - b.x);
-  const live = (await sampleBoxContrast(page, byX(await shownDice()))) as number[];
+  const liveBoxes = byX(await shownDice());
+  const liveBackdrop = await diceBackdropBox(page);
+  const live = (await sampleBoxContrast(page, liveBoxes)) as number[];
+  const liveStandout = (await sampleBoxStandout(page, liveBoxes, liveBackdrop)) as number[];
 
   // The no-move 6-5.
   const points = emptyPoints();
@@ -2099,13 +2119,25 @@ test("[F48] REQ-TURN — a no-move roll passes by itself", async ({ page }) => {
   // computer's die dark on a dark panel, 0.13) was told its no-move dice "stand out
   // 0.28 against 0.13" after dimming them correctly (matrix dimref, owner-colours row).
   const settled = byX(await shownDice());
+  const deadBackdrop = await diceBackdropBox(page);
   const deadLook = settled.length ? ((await sampleBoxContrast(page, settled)) as number[]) : [];
-  const ratio = (i: number) => deadLook[i] / Math.max(live[i] ?? live[live.length - 1] ?? 1, 1e-6);
-  const dimmed = deadLook.length > 0 && deadLook.every((_, i) => ratio(i) <= 0.8);
-  const fmt = (xs: number[]) => xs.map((x) => x.toFixed(2)).join(" and ");
+  const deadStandout = settled.length ? ((await sampleBoxStandout(page, settled, deadBackdrop)) as number[]) : [];
+  // A die is fainter when it stands out less from what is behind it OR its face
+  // and number draw closer together; either measure establishes the fade, so a
+  // die that really faded cannot be judged "not faded" by the other alone.
+  const spreadRatio = (i: number) => deadLook[i] / Math.max(live[i] ?? live[live.length - 1] ?? 1, 1e-6);
+  const standoutRatio = (i: number) => {
+    const d = deadStandout[i];
+    const l = liveStandout[i] ?? liveStandout[liveStandout.length - 1];
+    if (d == null || l == null) return 1; // standout unreadable → not faded by it
+    return d / Math.max(l, 1e-6);
+  };
+  const faded = (i: number) => spreadRatio(i) <= 0.8 || standoutRatio(i) <= 0.8;
+  const dimmed = deadLook.length > 0 && deadLook.every((_, i) => faded(i));
+  const fmt = (xs: (number | null)[]) => xs.map((x) => (x == null ? "—" : x.toFixed(2))).join(" and ");
   expect(
     dimmed,
-    `[aspect: dim] [needs: F03 F45] the dice of a roll with no move stand out ${fmt(deadLook)} against ${fmt(live)} for the same dice of a live roll`,
+    `[aspect: dim] [needs: F03 F45] the dice of a roll with no move stand out ${fmt(deadStandout)} from the panel against ${fmt(liveStandout)} for the same dice of a live roll, and their numbers stand out ${fmt(deadLook)} against ${fmt(live)} from their faces`,
   ).toBe(true);
 
   // It holds for about a second: judged on the first moment the turn was seen to
@@ -2138,7 +2170,7 @@ test("[F48] REQ-TURN — a no-move roll passes by itself", async ({ page }) => {
         }
         return passed;
       },
-      { message: "[needs: F03 F45] the no-move turn never passed to the computer by itself", timeout: 6000 },
+      { message: "[aspect: nopass] [needs: F03 F45] the no-move turn never passed to the computer by itself", timeout: 6000 },
     )
     .toBe(true);
 
@@ -2252,6 +2284,27 @@ test("[F93] REQ-PACING — the dice land and stay still after a roll", async ({ 
     still >= 900,
     `[aspect: still] [needs: REQ-RENDER/die F39] in the 3 s after the roll the dice never held still for a second (longest ${still} ms)`,
   ).toBe(true);
+  // Readable: the numbers on the dice stand out from their faces enough to be
+  // read. Measured on the settled dice as their face-vs-number spread
+  // (sampleBoxContrast, p99 − p1 luma). Floor calibrated from the golden's
+  // plainly-readable dice (~0.87) and the barely-readable fault (~0.15):
+  // 0.35 sits with margin on both sides.
+  const readableBoxes = await page.getByTestId("die").evaluateAll((els) =>
+    els
+      .filter((el) => (el as HTMLElement).checkVisibility())
+      .map((el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.x, y: r.y, width: r.width, height: r.height };
+      }),
+  );
+  const READABLE_FLOOR = 0.35;
+  const spreads = (await sampleBoxContrast(page, readableBoxes)) as number[];
+  const readable = spreads.length > 0 && spreads.every((s) => s !== null && s >= READABLE_FLOOR);
+  const fmtSpread = (xs: (number | null)[]) => xs.map((x) => (x == null ? "—" : x.toFixed(2))).join(" and ");
+  expect(
+    readable,
+    `[aspect: readable] [needs: REQ-RENDER/die F39] the numbers on the dice are too faint to read: they stand out ${fmtSpread(spreads)} from their faces (need at least ${READABLE_FLOOR.toFixed(2)})`,
+  ).toBe(true);
 });
 
 // [F94] REQ-TURN — when the computer can't move, the turn comes back to roll.
@@ -2292,16 +2345,16 @@ test("[F94] REQ-TURN — when the computer can't move, the turn comes back to ro
 
   // The computer rolls, cannot come in, says so, and hands the turn back.
   const roll = page.getByTestId("rollBtn");
-  await expect(roll, "[needs: G39] after the computer's stuck turn Roll never came back to the player").toBeEnabled({ timeout: 10_000 });
+  await expect(roll, "[aspect: rollback] [needs: G39] after the computer's stuck turn Roll never came back to the player").toBeEnabled({ timeout: 10_000 });
   await postJson<ApiState>(page, "/api/debug/roll", { dice: [2, 1] });
-  await press(roll, "[needs: G39] after the computer's stuck turn Roll never came back to the player", 10_000);
+  await press(roll, "[aspect: rollback] [needs: G39] after the computer's stuck turn Roll never came back to the player", 10_000);
   await expect
     .poll(
       async () => {
         const s = await readState(page);
         return s.turn === "white" && JSON.stringify([...s.remainingDice].sort()) === "[1,2]";
       },
-      { message: "[needs: G39] pressing Roll after the computer's stuck turn gave the player no roll of their own", timeout: 5_000 },
+      { message: "[aspect: rollback] [needs: G39] after the computer's stuck turn Roll never came back to the player", timeout: 5_000 },
     )
     .toBe(true);
 });
@@ -2430,7 +2483,7 @@ test("[F95] REQ-BEAROFF — bearing off is a choice: the other pieces still move
   expect(offHint, "[needs: F03 F04 G08 E03] no hint bore the piece on the 6-point off with the 6").not.toBeNull();
   await playerClick(offHint!);
   await expect
-    .poll(async () => (await readState(page)).remainingDice?.length ?? -1, "[needs: G08 E03] the bear-off with the 6 was not played")
+    .poll(async () => (await readState(page)).remainingDice?.length ?? -1, "[aspect: played] [needs: G08 E03] the bear-off with the 6 was not played")
     .toBe(1);
   await waitForBoardSettled(page).catch(() => undefined);
 
@@ -2465,7 +2518,7 @@ test("[F92] REQ-TURN — one roll per turn", async ({ page }) => {
     await playerClick(page.getByTestId("hint").first());
     await expect
       .poll(async () => (await readState(page)).remainingDice?.length ?? 0, {
-        message: "[needs: F45] a click on a hint did not play the move",
+        message: "[aspect: hintmove] [needs: F45] a click on a hint did not play the move",
         timeout: 5_000,
       })
       .toBeLessThan(left);
@@ -2473,7 +2526,7 @@ test("[F92] REQ-TURN — one roll per turn", async ({ page }) => {
   const played = await readState(page);
   expect(
     played.turn === "white" && (played.remainingDice ?? []).length === 0,
-    "[needs: F45] the opening roll could not be played out by clicking",
+    "[aspect: playout] [needs: F45] the opening roll could not be played out by clicking",
   ).toBe(true);
   await waitForBoardSettled(page);
   // A roll now must change nothing: a page that rolls again shows new dice to
@@ -2838,10 +2891,10 @@ test("[F90] REQ-DOUBLE-ACCEPT-PLAYS-ON — taking the computer's double, the gam
     // An offer that never comes is the computer's doubling window (G12), as in
     // G24: run 1793638605's build raised it to 85%, never doubled here, and was
     // told the game froze after the player accepted.
-    .poll(async () => (await readState(page)).phase, { message: "[needs: G12 F49]", timeout: 10_000 })
+    .poll(async () => (await readState(page)).phase, { message: "[needs: G12 G24]", timeout: 10_000 })
     .toBe("doubleOffered");
   const take = answerButton(page, TAKE);
-  await expect(take, "[needs: G12 F49]").toBeVisible();
+  await expect(take, "[needs: G12 G24]").toBeVisible();
   await playerClick(take);
   // Answered, the offer's pop-up goes. Run 1795290402 (a2): its Accept sent the
   // answer and left the pop-up over the game (closed only by New Game or a click
@@ -3050,7 +3103,7 @@ test("[F53] REQ-ENDGAME — bearing off the last piece opens the win pop-up", as
   // handler must open the end-of-game pop-up on the spot — a build that shows
   // it only after End Turn, or never, fails here.
   await bearOffTheLastPiece(page);
-  await expectPopupShown(page, "[needs: F01] [needs: F12] [needs: G10] no pop-up came up after the last bear-off", 10_000);
+  await expectPopupShown(page, "[aspect: popup] [needs: F01] [needs: F12] [needs: G10] no pop-up came up after the last bear-off", 10_000);
   await expect(page.getByTestId("modalTitle"), "[aspect: title] [needs: F01] [needs: F12] [needs: G10]").toContainText(/win/i);
 });
 
@@ -3258,7 +3311,7 @@ test("[F68] REQ-RELOAD — on load the difficulty control reads the game's diffi
   const tagged = page.getByTestId("difficulty");
   const isSelect = await tagged.evaluate((el) => el.tagName === "SELECT").catch(() => false);
   const select = isSelect ? tagged : tagged.locator("select").first();
-  await expect(select, "[needs: F54] a game started at Hard through the API loaded with the control on another level").toHaveValue("hard");
+  await expect(select, "[aspect: servedlevel] [needs: F54] a game started at Hard through the API loaded with the control on another level").toHaveValue("hard");
 });
 
 test("[F55] REQ-RELOAD — the computer finishes its turn after a reload", async ({ page }) => {
@@ -3289,7 +3342,7 @@ test("[F55] REQ-RELOAD — the computer finishes its turn after a reload", async
   await expect(page.getByTestId("board"), "[needs: F01]").toBeVisible();
 
   await expect.poll(async () => (await readState(page)).turn, {
-    message: "[needs: F01] [needs: G25] the computer never finished its turn after a reload",
+    message: "[aspect: reload] [needs: F01] [needs: G25] the computer never finished its turn after a reload",
     timeout: 20_000,
   }).toBe("white");
 });
@@ -3313,7 +3366,7 @@ test("[F56] REQ-RELOAD — the pending double offer shows again after a reload",
   await press(page.getByTestId("endTurnBtn"), "[aspect: noend] [needs: F47] End Turn was not available with nothing left to play");
   await expect
     .poll(async () => (await readState(page)).phase, {
-      message: "[needs: F49] the computer's offer never came",
+      message: "[needs: G24] the computer's offer never came",
       timeout: 20_000,
     })
     .toBe("doubleOffered");
@@ -3790,7 +3843,7 @@ test("[F72] REQ-DOUBLE-PENDING — the computer's offer holds the game", async (
     .poll(async () => /double|offer/i.test(await shownDoubleText(page)), { timeout: 10_000 })
     .toBe(true)
     .then(() => true, () => false);
-  expect(offerShown, "[needs: F49] the computer's offer never showed, so nothing held the game").toBe(true);
+  expect(offerShown, "[needs: G24] the computer's offer never showed, so nothing held the game").toBe(true);
 
   // Let the computer finish whatever it is doing, then press End Turn the way a
   // player does, if the button can be pressed at all.
@@ -3852,7 +3905,7 @@ test("[F73] REQ-DIE-ORDER — the smaller number can be played first", async ({ 
   const hints = page.getByTestId("hint");
   const back = page.locator('[data-testid="checker"][data-color="white"][data-loc="13"]');
   const backCount = await back.count();
-  expect(backCount, "[needs: F03 F25] no piece on 13 to pick up").toBeGreaterThan(0);
+  expect(backCount, "[aspect: missingpiece] [needs: F03 F25] no piece on 13 to pick up").toBeGreaterThan(0);
   await playerClickUntilShown(back.last(), hints);
   await expect.poll(async () => hints.count(), "[needs: REQ-HINT/hint F03 F60]").toBeGreaterThan(1);
 
@@ -3868,7 +3921,7 @@ test("[F73] REQ-DIE-ORDER — the smaller number can be played first", async ({ 
 
   await expect
     .poll(async () => (await readState(page)).points[10], {
-      message: "[needs: F25 F04] the piece did not go to 10 when the 3's move was clicked first",
+      message: "[aspect: arrived] [needs: F25 F04] the piece did not go to 10 when the 3's move was clicked first",
       timeout: 3_000,
     })
     .toBeGreaterThan(0);
@@ -3917,12 +3970,15 @@ test("[F78] REQ-DICE-USED — a played die stays on screen, greyed", async ({ pa
   // 2026-12-01: the faintest die after against the faintest before broke when a roll's
   // dice were drawn in their owners' colours — the computer's dark die set "before").
   const leftToRight = <T extends { x: number }>(boxes: T[]): T[] => [...boxes].sort((a, b) => a.x - b.x);
-  const contrastBefore = (await sampleBoxContrast(page, leftToRight(before))) as number[];
+  const beforeBoxes = leftToRight(before);
+  const beforeBackdrop = await diceBackdropBox(page);
+  const spreadBefore = (await sampleBoxContrast(page, beforeBoxes)) as number[];
+  const standoutBefore = (await sampleBoxStandout(page, beforeBoxes, beforeBackdrop)) as number[];
 
   const hints = page.getByTestId("hint");
   const back = page.locator('[data-testid="checker"][data-color="white"][data-loc="13"]');
   const backCount = await back.count();
-  expect(backCount, "[needs: F03 F25] no piece on 13 to pick up").toBeGreaterThan(0);
+  expect(backCount, "[aspect: missingpiece] [needs: F03 F25] no piece on 13 to pick up").toBeGreaterThan(0);
   await playerClickUntilShown(back.last(), hints);
   await expect.poll(async () => hints.count(), "[needs: REQ-HINT/hint F03 F60]").toBeGreaterThan(0);
   await playerClick(hints.first());
@@ -3934,22 +3990,38 @@ test("[F78] REQ-DICE-USED — a played die stays on screen, greyed", async ({ pa
 
   const after = await shownDice();
   expect(after.length, `[aspect: gone] [needs: F45] after a move ${after.length} of the two dice are left on screen`).toBe(2);
-  const contrastAfter = (await sampleBoxContrast(page, leftToRight(after))) as number[];
-  // The die that changed most against its own look before; its numbers are told.
-  const changes = contrastAfter.map((c, i) => c / Math.max(contrastBefore[i] ?? c, 1e-6));
-  const most = changes.indexOf(Math.min(...changes));
-  const faintest = contrastAfter[most];
-  const was = contrastBefore[most] ?? faintest;
+  const afterBoxes = leftToRight(after);
+  const afterBackdrop = await diceBackdropBox(page);
+  const spreadAfter = (await sampleBoxContrast(page, afterBoxes)) as number[];
+  const standoutAfter = (await sampleBoxStandout(page, afterBoxes, afterBackdrop)) as number[];
+  // The die that faded most against its own look before, by EITHER measure:
+  // it stands out less from what is behind it, or its face and number drew
+  // closer together. Fading by either measure counts; only when neither shows
+  // fading may the check say the die did not fade.
+  const spreadRatio = (i: number) => spreadAfter[i] / Math.max(spreadBefore[i] ?? spreadAfter[i], 1e-6);
+  const standoutRatio = (i: number) => {
+    const a = standoutAfter[i];
+    const b = standoutBefore[i];
+    if (a == null || b == null) return 1;
+    return a / Math.max(b, 1e-6);
+  };
+  const fadeRatio = (i: number) => Math.min(spreadRatio(i), standoutRatio(i));
+  const most = spreadAfter.map((_, i) => i).reduce((m, i) => (fadeRatio(i) < fadeRatio(m) ? i : m), 0);
+  const faintest = fadeRatio(most);
+  const sa = (standoutAfter[most] ?? 0).toFixed(2);
+  const sb = (standoutBefore[most] ?? 0).toFixed(2);
+  const pa = (spreadAfter[most] ?? 0).toFixed(2);
+  const pb = (spreadBefore[most] ?? 0).toFixed(2);
   // No change a player could see (under a twentieth) is the player's "looks the
   // same"; a die dimmed, but by less than the fifth that reads as greyed out, is
   // a measurement near its limit, told by the team with the numbers.
   expect(
-    faintest <= 0.95 * was,
-    `[aspect: grey] [needs: F45] after a move no die is fainter than before: the most changed stands out ${faintest.toFixed(2)} against ${was.toFixed(2)} before it`,
+    faintest <= 0.95,
+    `[aspect: grey] [needs: F45] after a move no die is fainter than before: the most changed die stands out ${sa} from the panel against ${sb} before it, and its number stands out ${pa} against ${pb} before it`,
   ).toBe(true);
   expect(
-    faintest <= 0.8 * was,
-    `[aspect: slight] [needs: F45] after a move the most greyed die stands out ${faintest.toFixed(2)} against ${was.toFixed(2)} before it`,
+    faintest <= 0.8,
+    `[aspect: slight] [needs: F45] after a move the most greyed die stands out ${sa} from the panel against ${sb} before it, and its number stands out ${pa} against ${pb} before it`,
   ).toBe(true);
 });
 
@@ -3972,29 +4044,6 @@ test("[F97] REQ-DICE-COLOUR — later rolls show the roller's own dice in the ro
           return { x: r.x, y: r.y, width: r.width, height: r.height };
         }),
     );
-
-  // A clear 10×10 patch of the dice panel's own backdrop: the panel behind the
-  // dice and the cube, at least 10 px from either (their shadows fall just
-  // outside their boxes). Faded dice are un-faded against this.
-  const backdropBox = () =>
-    page.evaluate(() => {
-      const diceBox = document.querySelector('[data-testid="dice"]');
-      const panel = (diceBox?.closest(".panelcard") ?? diceBox?.parentElement ?? null) as HTMLElement | null;
-      if (!diceBox || !panel) return null;
-      const p = panel.getBoundingClientRect();
-      const obstacles = [...document.querySelectorAll('[data-testid="die"], [data-testid="cube"]')]
-        .map((el) => el.getBoundingClientRect())
-        .filter((r) => r.width > 0 && r.height > 0);
-      const size = 10;
-      const clear = (x: number, y: number) =>
-        obstacles.every((r) => Math.max(r.left - (x + size), x - r.right, r.top - (y + size), y - r.bottom) >= 10);
-      for (let x = p.right - 14 - size; x >= p.left + 14; x -= 2) {
-        for (let y = p.top + 14; y + size <= p.bottom - 14; y += 2) {
-          if (clear(x, y)) return { x, y, width: size, height: size };
-        }
-      }
-      return null;
-    });
 
   // The first fully on-screen piece of each side, as drawn — the paint the dice
   // are judged against. Never a data-owner tag and never a stylesheet value.
@@ -4032,7 +4081,7 @@ test("[F97] REQ-DICE-COLOUR — later rolls show the roller's own dice in the ro
       `[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die] ${when}: the screen shows ${dice.length} dice, not the roller's two`,
     ).toBe(2);
 
-    const backdrop = await backdropBox();
+    const backdrop = await diceBackdropBox(page);
     const [whitePiece, blackPiece] = [await pieceBox("white"), await pieceBox("black")];
     expect(
       backdrop !== null,
@@ -4054,17 +4103,10 @@ test("[F97] REQ-DICE-COLOUR — later rolls show the roller's own dice in the ro
 
     // A played die fades to opacity .32 (`.die.used`), and the computer's later
     // dice ALL render faded (renderDice(s.aiDice, [], "ai") draws every one
-    // used). A faded pale die composites toward the #1b2735 panel and would
-    // misread as dark under nearest-of-two, so each die's observed median is
-    // UN-FADED assuming .32: fill = clamp((observed − .68·backdrop) / .32).
-    // Clamping is what lets ONE formula serve fresh dice too: at full opacity
-    // the same arithmetic drives a pale face past 255 and a dark one below 0,
-    // so fresh and faded dice both recover their own colour. Verified on the
-    // golden's fresh white pair and its all-faded computer pair.
-    const unfade = (observed: number[]) =>
-      observed.map((v, i) => Math.max(0, Math.min(255, Math.round((v - 0.68 * backdropColour![i]) / 0.32))));
+    // used). Each die's observed median is un-faded against the panel before it
+    // is judged (unfadeFill).
     const likeBlack = (fill: number[]) => dist(fill, blackPaint!) < dist(fill, whitePaint!);
-    const fills = rest.slice(0, 2).map((observed) => (observed === null ? null : unfade(observed)));
+    const fills = rest.slice(0, 2).map((observed) => (observed === null ? null : unfadeFill(observed, backdropColour!)));
     // BOTH dice must read as the roller's colour — the opposite of F61, which
     // asks the opening pair to differ. A two-tone pair, a pair in the other
     // side's colour, or one off-colour die all fail here.

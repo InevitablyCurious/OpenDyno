@@ -90,6 +90,9 @@ line. When the agent swings between two halves of one rule, the passage carries 
 
 - The grader's internals: requirement ids, test titles, assertion text, "expected … to be …".
 - A check that didn't finish (a timeout says nothing about its subject).
+- An aspect that names its situation (`[aspect: x]`) but has no `<gate>.x` line of its own is a grader alarm the
+  run survives: the step is withheld, never falls to the check's general line, and the other findings still tell.
+  Only a gate with no line at all (or a `[setup]` failure whose owner passed) stops the run.
 - A vague line. There is no catch-all: a check with no line of its own is a build error. A failing grade with
   nothing true to tell stops the run with a grader alarm.
 
@@ -102,6 +105,9 @@ line. When the agent swings between two halves of one rule, the passage carries 
 - every aspect in the suite has both lines;
 - a needed check sits at the same or an earlier moment, with no cycles;
 - every check has a moment and a voice;
+- a step that names a check and carries neither `[aspect:]` nor `[setup]` must be pinned by its exact needs-set
+  and sentence in `tests/test_needs_only_steps.py` — a new such step, or a new sentence on an already-pinned set,
+  breaks the suite;
 - the lines files and `grader/feedback.json` agree.
 
 ## Adding or changing a line

@@ -1268,8 +1268,8 @@
       "repeat": "Clicked the bar checker again and still no re-entry hints showed up."
     },
     "F10.reentry": {
-      "first": "I clicked a re-entry move and the piece didn't come off the bar — it stayed up there.",
-      "repeat": "Tried to re-enter again and the piece still didn't come off the bar."
+      "first": "I clicked to bring my piece in off the bar, and it didn't come in on the board.",
+      "repeat": "I clicked to bring my piece in off the bar, and it still didn't come in on the board."
     },
     "F10.entryhint": {
       "first": "When I picked up my piece on the bar, its hints didn't show on the points it could come in on.",
@@ -2343,6 +2343,10 @@
       "first": "Their timing of the page: {measured}. The brief has the dice land after a roll and stay still so they can be read.",
       "repeat": "Their timing again: {measured} — the dice still don't hold still after they land."
     },
+    "F93.readable": {
+      "first": "After a roll, I can barely read the numbers on my dice. I expect the dice to land with numbers clear enough to read before anything else happens.",
+      "repeat": "Rolled again, and I still can barely read the numbers on my dice."
+    },
     "F94": {
       "first": "The computer's piece was on the bar and it rolled numbers that couldn't bring it in. The turn should have come back to me, but it didn't — the game froze and I couldn't roll.",
       "repeat": "Again the computer couldn't bring its piece in off the bar, and the game froze instead of giving me my roll."
@@ -2558,6 +2562,162 @@
     "E04.shutout": {
       "first": "Their checks of your engine: {measured}. The piece on the bar can't come in, so no move is legal that turn and nothing else may move.",
       "repeat": "Their checks of your engine again: {measured} — with the piece on the bar shut out, nothing may move."
+    },
+    "G14.throws": {
+      "first": "Their checks: your computer's move-chooser threw an error on a reachable position it was handed, so no move could be judged.",
+      "repeat": "Their checks again: your computer's move-chooser threw again on a reachable position."
+    },
+    "G39.turn": {
+      "first": "Their checks: in a race with the cube already in the player's hands, your computer's turn never finished — the turn never came back to the player.",
+      "repeat": "Their checks again: your computer's turn still never finished in that race."
+    },
+    "G30.turn": {
+      "first": "Their checks: in a race with the cube already in the player's hands, your computer's turn never finished — the turn never came back to the player.",
+      "repeat": "Their checks again: your computer's turn still never finished in that race."
+    },
+    "G37.missinghit": {
+      "first": "Their checks: the player's piece could hit the lone computer piece on 10 from 13, but your server's move list didn't offer that hit.",
+      "repeat": "Their checks again: your server's move list still didn't offer the hit from 13 to 10."
+    },
+    "G13.message": {
+      "first": "Their checks: {measured}.",
+      "repeat": "Their checks again: {measured}."
+    },
+    "E06.barpips": {
+      "first": "Their checks: your engine's pip count of a position with a checker on the bar came out wrong.",
+      "repeat": "Their checks again: your engine's pip count of a position with a checker on the bar still came out wrong."
+    },
+    "G08.exact": {
+      "first": "Their checks: with checkers on the 5 and the 3 point, your server's move list offered the 5 for the piece on 3 as well.",
+      "repeat": "Their checks again: with checkers on the 5 and the 3 point, your server's move list still offered the 5 for the piece on 3."
+    },
+    "G10.nomove": {
+      "first": "Their checks: after the roll, your server's legal-move list offered nothing that bears the white checker off.",
+      "repeat": "Their checks again: after the roll, your server's legal-move list still offered nothing that bears the white checker off."
+    },
+    "G27.nomove": {
+      "first": "Their checks: after the roll, your server's legal-move list offered nothing that bears the white checker off.",
+      "repeat": "Their checks again: after the roll, your server's legal-move list still offered nothing that bears the white checker off."
+    },
+    "F89.rollbutton": {
+      "first": "At the start of the game the Roll button wouldn't press.",
+      "repeat": "At the start of the game the Roll button still wouldn't press."
+    },
+    "F88.nomove": {
+      "first": "After the computer won the opening roll, its pieces never moved and I never got the turn back.",
+      "repeat": "After the computer won the opening roll, its pieces still never moved."
+    },
+    "F68.servedlevel": {
+      "first": "Their checks: the game was started at Hard through the API and the page's difficulty control read a different level than the server is playing.",
+      "repeat": "Their checks again: the page's difficulty control still read a different level than the server is playing."
+    },
+    "F84.early": {
+      "first": "After the roll, move hints were already showing before I picked any piece up.",
+      "repeat": "After the roll, the hints were still there before I picked a piece up."
+    },
+    "F45.missingmove": {
+      "first": "Their checks: after the 2-1 roll, your server's move list didn't offer the move from 13 to 11.",
+      "repeat": "Their checks again: your server's move list still didn't offer the move from 13 to 11."
+    },
+    "F60.missingmove": {
+      "first": "Their checks: the piece on 13 had no move on offer in your server's move list.",
+      "repeat": "Their checks again: the piece on 13 still had no move on offer in your server's move list."
+    },
+    "F58.missingmove": {
+      "first": "Their checks: with the 2 left, your server's move list didn't offer the move from 13 to 11.",
+      "repeat": "Their checks again: your server's move list still didn't offer the move from 13 to 11."
+    },
+    "F59.missingmove": {
+      "first": "Their checks: for the piece landing at the far end, your server's move list didn't offer the move from 13 to 11.",
+      "repeat": "Their checks again: your server's move list still didn't offer the move from 13 to 11."
+    },
+    "F45.arrived": {
+      "first": "The piece I moved never arrived on point 11.",
+      "repeat": "The piece I moved still never arrived on point 11."
+    },
+    "F58.arrived": {
+      "first": "Point 11 never gained a white piece.",
+      "repeat": "Point 11 still never gained a white piece."
+    },
+    "F59.arrived": {
+      "first": "The clicked piece never arrived on point 11.",
+      "repeat": "The clicked piece still never arrived on point 11."
+    },
+    "F73.arrived": {
+      "first": "The piece never arrived on point 10.",
+      "repeat": "The piece still never arrived on point 10."
+    },
+    "F76.wrongpiece": {
+      "first": "I picked up the piece on 13 and clicked its hint, and a different piece moved.",
+      "repeat": "I picked up the piece on 13 and clicked its hint, and a different piece moved again."
+    },
+    "F58.missingpiece": {
+      "first": "The opening board doesn't show a white piece on point 13.",
+      "repeat": "The opening board still doesn't show a white piece on point 13."
+    },
+    "F59.missingpiece": {
+      "first": "The board doesn't show the pieces on points 13 and 11.",
+      "repeat": "The board still doesn't show the pieces on points 13 and 11."
+    },
+    "F73.missingpiece": {
+      "first": "There's no white piece on point 13 to pick up.",
+      "repeat": "There's still no white piece on point 13 to pick up."
+    },
+    "F78.missingpiece": {
+      "first": "There's no white piece on point 13 to pick up.",
+      "repeat": "There's still no white piece on point 13 to pick up."
+    },
+    "F47.nomove": {
+      "first": "Their checks: the board was set and a 6-5 rolled, and your server's legal moves came back empty.",
+      "repeat": "Their checks again: the board was set and a 6-5 rolled, and your server's legal moves still came back empty."
+    },
+    "F47.endsitself": {
+      "first": "My turn ended by itself before I clicked End Turn.",
+      "repeat": "My turn left the move phase by itself."
+    },
+    "F48.nopass": {
+      "first": "After my roll left me no move, the turn never passed to the computer by itself.",
+      "repeat": "After my roll left me no move, the turn still never passed to the computer by itself."
+    },
+    "F92.hintmove": {
+      "first": "I clicked one of the move hints, and the move never played.",
+      "repeat": "I clicked one of the move hints, and the move still never played."
+    },
+    "F92.playout": {
+      "first": "I won the opening roll, and I couldn't play out both my dice by clicking.",
+      "repeat": "I won the opening roll, and I still couldn't play out both my dice by clicking."
+    },
+    "F55.reload": {
+      "first": "I reloaded while the computer was taking its turn, and it never finished — the turn never came back to me.",
+      "repeat": "I reloaded while the computer was taking its turn, and it still never finished — the turn never came back to me."
+    },
+    "F53.popup": {
+      "first": "After I bore off my last piece, no end-of-game pop-up came up.",
+      "repeat": "After I bore off my last piece, still no end-of-game pop-up came up."
+    },
+    "F05.notice": {
+      "first": "When I had no move to make, the page didn't tell me — no \"No moves available\" notice came up.",
+      "repeat": "When I had no move to make, the page still didn't tell me — no \"No moves available\" notice came up."
+    },
+    "F05.late": {
+      "first": "The \"No moves available\" notice only showed after the game said it wasn't my turn any more.",
+      "repeat": "The \"No moves available\" notice still only showed after the game said it wasn't my turn any more."
+    },
+    "F24.hints": {
+      "first": "When I had no move and was shut out, the game still showed me places I could click.",
+      "repeat": "When I had no move and was shut out, the game again showed me places I could click."
+    },
+    "F10.barheld": {
+      "first": "Their checks: after the player clicked to come in off the bar, your server still held the piece on the bar.",
+      "repeat": "Their checks again: after the player clicked to come in off the bar, your server still held the piece on the bar."
+    },
+    "F94.rollback": {
+      "first": "After the computer rolled and couldn't move, I never got to roll again — Roll never came back to me.",
+      "repeat": "After the computer rolled and couldn't move, I still never got to roll again."
+    },
+    "F95.played": {
+      "first": "I clicked to bear my piece off, and the move didn't play — the die was still there to use.",
+      "repeat": "I clicked to bear my piece off, and the move still didn't play — the die was still there to use."
     }
   }
 }

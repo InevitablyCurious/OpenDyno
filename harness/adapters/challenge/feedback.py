@@ -906,6 +906,37 @@ class FeedbackMixin:
         )
 
     @classmethod
+    def _missing_aspect_key(cls, check: str, observed: Any = None) -> str | None:
+        """The `<gate>.<aspect>` key a named aspect is missing, or None.
+
+        A step that names its situation — `[aspect: arrived]` — must carry that
+        situation's own told line. When `<gate>.<aspect>` is absent, the
+        measurement is still valid but the grader's feedback data is
+        misconfigured: the step must never be told, and must never fall back to
+        the gate's general line (C21 root). So it is surfaced as a GRADER ALARM
+        in `player_view.aspect_alarms` — the operator fixes the grader, the
+        model is told nothing for it, and the grade CONTINUES so every other
+        finding is still told.
+
+        The BARE-gate miss still raises: a gate with no line at all has no
+        `<gate>.x` to withhold the step for, and `_humanize_check` refuses to
+        invent one.
+
+        Mirrors `_humanize_check`'s own aspect detection exactly, so the two
+        can never disagree about which key a finding names.
+        """
+        raw = str(check or "").strip()
+        token_key = m.group(1) if (m := cls._GATE_TOKEN_KEY_RE.match(raw)) else None
+        conf_key = m.group(1) if (m := cls._CONF_KEY_RE.match(raw)) else None
+        aspect = (
+            m.group(1) if (m := _ASPECT_RE.search(finding_message(observed))) else None
+        )
+        if not (aspect and (token_key or conf_key)):
+            return None
+        key = f"{token_key or conf_key}.{aspect}"
+        return None if key in cls._feedback_overrides() else key
+
+    @classmethod
     def _humanize_check(
         cls, check: str, *, pass_kind: str = "first", observed: str | None = None
     ) -> str:
@@ -960,6 +991,11 @@ class FeedbackMixin:
             if (token_key or conf_key) and aspect
             else None
         )
+        # A named aspect with no line of its own is a grader alarm, routed to
+        # `player_view.aspect_alarms` BEFORE feedback composition —
+        # `_humanize_check` is never reached with a missing aspect in a run. The
+        # bare-gate miss below still raises. Do NOT raise here: the run must
+        # continue and other findings must still be told.
         for key in (aspect_key, raw, token_key, conf_key):
             if key and key in overrides:
                 return cls._fill_seconds(overrides[key][line], observed)

@@ -112,7 +112,7 @@ async function gameReady(page: Page): Promise<void> {
         }).length,
     );
     throw new Error(
-      `[needs: REQ-RENDER/point] board geometry never drew: no point renders a visible triangle within 5000ms (${showing} pieces showing)`,
+      `[needs: REQ-RENDER/point REQ-TESTID/point] board geometry never drew: no point renders a visible triangle within 5000ms (${showing} pieces showing)`,
     );
   }
 }

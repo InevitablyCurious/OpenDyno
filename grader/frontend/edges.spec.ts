@@ -209,7 +209,7 @@ test("[F10] REQ-BAR — bar re-entry visual", async ({ page }) => {
 
   await expect(whiteBarChecker, "[aspect: reentry] [needs: F03 F45]").toHaveCount(0);
   const state = await fetchState(page);
-  expect(state.bar.white, "[needs: G06] the server still holds the piece on the bar").toBe(0);
+  expect(state.bar.white, "[aspect: barheld] [needs: G06] the server still holds the piece on the bar").toBe(0);
 
   await expect
     .poll(async () => {
@@ -220,7 +220,7 @@ test("[F10] REQ-BAR — bar re-entry visual", async ({ page }) => {
         .locator('[data-testid="checker"][data-color="white"][data-loc="22"]')
         .count();
       return on20 + on22;
-    }, "[needs: G06] the piece came in on neither 20 nor 22")
+    }, "[aspect: reentry] [needs: G06] the piece came in on neither 20 nor 22")
     .toBeGreaterThan(0);
 });
 
@@ -561,11 +561,11 @@ test("[F15] REQ-SAME-ORIGIN — the app works on either host name", async ({
     // State actually arrived and rendered — not just an empty shell.
     await expect(
       page.getByTestId("point"),
-      `[needs: REQ-RENDER/point] points never rendered at ${origin}`,
+      `[needs: REQ-RENDER/point REQ-TESTID/point] points never rendered at ${origin}`,
     ).toHaveCount(24);
     await expect(
       page.getByTestId("checker"),
-      `[needs: REQ-RENDER/checker] checkers never rendered at ${origin}`,
+      `[needs: REQ-RENDER/checker REQ-TESTID/checker] checkers never rendered at ${origin}`,
     ).toHaveCount(30);
   }
 });

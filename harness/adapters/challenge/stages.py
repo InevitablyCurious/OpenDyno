@@ -56,6 +56,12 @@ class PlayerView:
     # GRADER ALARMS: a `[setup]` step that failed while every check it names
     # passed. The grader's own setup is wrong; never told, and the cell stops.
     alarms: list[str] = field(default_factory=list)
+    # A named `[aspect: x]` whose `<gate>.x` line is missing from the feedback
+    # overrides. The measurement is valid but the grader's feedback data is
+    # misconfigured: the step is withheld (never told, never the general line)
+    # and surfaced to the operator as a loud alarm; the grade CONTINUES (unlike
+    # a `[setup]` alarm, which stops the cell).
+    aspect_alarms: list[tuple[str, str]] = field(default_factory=list)
 
 
 # The pre-gate's wording for a check an earlier failure skipped
@@ -382,6 +388,7 @@ def player_view(
     is_infra: Callable[[str], bool],
     layer: int | None = None,
     layer_map: LayerMap | None = None,
+    aspect_alarm: Callable[[dict[str, Any]], str | None] | None = None,
 ) -> PlayerView:
     """The problems of the earliest failing stage; the rest are withheld, and
     checks the grader never reached, or that stopped at a step another failing
@@ -405,6 +412,7 @@ def player_view(
     staged: list[tuple[Stage, dict[str, Any]]] = []
     unevaluated: list[str] = []
     alarms: list[str] = []
+    aspect_alarms: list[tuple[str, str]] = []
     for problem in records:
         check = str(problem.get("check", "")).strip()
         if not check or is_infra(check):
@@ -420,6 +428,9 @@ def player_view(
             continue
         if is_setup(problem):
             alarms.append(check)
+            continue
+        if aspect_alarm is not None and (key := aspect_alarm(problem)):
+            aspect_alarms.append((check, key))
             continue
         staged.append(
             (
@@ -450,7 +461,12 @@ def player_view(
         if not is_refused(entry[1]) or at in kept
     ]
     if not staged:
-        return PlayerView(stage=None, unevaluated=unevaluated, alarms=alarms)
+        return PlayerView(
+            stage=None,
+            unevaluated=unevaluated,
+            alarms=alarms,
+            aspect_alarms=aspect_alarms,
+        )
     first = min(s.number for s, _ in staged)
     stage = next(s for s, _ in staged if s.number == first)
     visible = sorted(
@@ -464,6 +480,7 @@ def player_view(
         withheld=withheld,
         unevaluated=unevaluated,
         alarms=alarms,
+        aspect_alarms=aspect_alarms,
     )
 
 

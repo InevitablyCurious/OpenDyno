@@ -105,6 +105,81 @@ def test_humanize_hard_fails_on_an_uncovered_gate() -> None:
         ChallengeRunner._humanize_check("")
 
 
+def test_a_named_aspect_without_a_line_alarms_instead_of_generalising(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """C21 ROOT — an aspect with no line of its own is a GRADER ALARM, never a
+    told line and never the gate's general line.
+
+    `_humanize_check` tries `<gate>.<aspect>` first, then the raw check title,
+    then the bare gate token, so an aspect whose line was never written used to
+    quietly resolve to the check's general line — the mechanism behind stranded
+    lines. A named aspect with no line is now routed by `player_view` BEFORE
+    feedback composition: the step is WITHHELD (never told, never the gate's
+    general line), the operator gets a loud alarm, and the grade CONTINUES —
+    every other step is still told. `_humanize_check` no longer raises for this
+    case; the bare-gate miss still does.
+    """
+    from pathlib import Path
+
+    from harness.adapters.challenge.stages import load_stages, player_view
+
+    overrides = ChallengeRunner._feedback_overrides()
+    check = "[F73] REQ-DIE-ORDER — the smaller number can be played first"
+    aspect_key = "F73.arrived"
+    assert aspect_key in overrides, "the fixture assumes F73.arrived has its own line"
+    # ONE TEST, SEVERAL SITUATIONS: both problems come from the same gate's test,
+    # so they share the check title and are told apart by the aspect each names.
+    missing_aspect_problem = {
+        "check": check,
+        "observed": (
+            "AssertionError: [aspect: arrived] the piece never arrived on point 10"
+        ),
+    }
+    other_problem = {
+        "check": check,
+        "observed": (
+            "AssertionError: [aspect: missingpiece] a piece went missing from the board"
+        ),
+    }
+    assert "F73.missingpiece" in overrides, (
+        "the fixture assumes the other aspect has a real line"
+    )
+
+    # WITH the line present: the aspect's own line is told, never the gate's
+    # general one — the other side of the rule.
+    told = ChallengeRunner._humanize_check(
+        check, observed=missing_aspect_problem["observed"]
+    )
+    assert told == overrides[aspect_key]["first"]
+    assert told != overrides["F73"]["first"]
+
+    # WITHOUT it: `player_view` withholds that step as an aspect alarm, the
+    # other step is still told, and the gate's general line is told to no one.
+    reduced = {key: value for key, value in overrides.items() if key != aspect_key}
+    monkeypatch.setattr(ChallengeRunner, "_FEEDBACK_OVERRIDES_CACHE", reduced)
+    view = player_view(
+        [missing_aspect_problem, other_problem],
+        load_stages(Path(__file__).resolve().parents[1] / "grader" / "checks.json"),
+        is_infra=lambda c: False,
+        aspect_alarm=lambda p: ChallengeRunner._missing_aspect_key(
+            str(p.get("check", "")), p.get("observed")
+        ),
+    )
+    assert view.aspect_alarms == [(check, "F73.arrived")]
+    # The withheld step is the one that named the missing aspect; the other step
+    # of the same test is still told (the run continues), and nothing was
+    # withheld to a later stage or reported unevaluated.
+    assert view.visible == [other_problem]
+    assert view.withheld == [] and view.unevaluated == []
+
+    message = ChallengeRunner._build_feedback_prompt(
+        problems=view.visible, repeat_complaints=set()
+    )
+    assert overrides["F73.missingpiece"]["first"] in message
+    assert overrides["F73"]["first"] not in message, "the general line is never told"
+
+
 def test_pass_verdict_no_longer_truncates_mid_word() -> None:
     """The old 80-char hard slice cut mid-phrase and left a dangling space —
     a tell that no human wrote the line."""

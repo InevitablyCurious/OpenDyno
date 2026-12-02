@@ -55,7 +55,7 @@ test("[F28] REQ-GEOMETRY — points in board order", async ({ page }) => {
   await openFreshBoard(page);
 
   const points = await readPointBoxes(page);
-  expect(points.length, "[needs: REQ-RENDER/point] expected 24 points to read").toBe(24);
+  expect(points.length, "[needs: REQ-RENDER/point REQ-TESTID/point] expected 24 points to read").toBe(24);
   // Two rows, one above the other, before any order within them (FIX-24: run
   // 1790407044's rows sat side by side and passed on page order alone).
   const rows = splitRows(points);
@@ -402,7 +402,7 @@ test("[F32] REQ-GEOMETRY — off tray is visible", async ({ page }) => {
   // order is the order check's complaint.
   const one = points.find((p) => p.num === 1);
   const twelve = points.find((p) => p.num === 12);
-  expect(one && twelve, "[needs: REQ-RENDER/point] expected points 1 and 12 to read").toBeTruthy();
+  expect(one && twelve, "[needs: REQ-RENDER/point REQ-TESTID/point] expected points 1 and 12 to read").toBeTruthy();
   const homeOnRight = one!.centerX > twelve!.centerX;
   const rowsRight = Math.max(...points.map((p) => p.x + p.width));
   const rowsLeft = Math.min(...points.map((p) => p.x));
@@ -487,9 +487,9 @@ test("[F41] REQ-GEOMETRY — checkers drawn as circles sized to their points", a
   await openFreshBoard(page);
 
   const points = await readPointBoxes(page);
-  expect(points.length, "[needs: REQ-RENDER/point] expected 24 points to read").toBe(24);
+  expect(points.length, "[needs: REQ-RENDER/point REQ-TESTID/point] expected 24 points to read").toBe(24);
   const shapes = await readCheckerShapes(page);
-  expect(shapes.length, "[needs: REQ-RENDER/checker] expected the checkers on the points to read").toBeGreaterThan(0);
+  expect(shapes.length, "[needs: REQ-RENDER/checker REQ-TESTID/checker] expected the checkers on the points to read").toBeGreaterThan(0);
   // Each checker is a perfect circle, sized to about 80% of the width of the
   // point it sits on (the build prompt, chunk-04; the operator 2026-09-25).
   const notCircles = shapes.filter((s) => !s.round || Math.abs(s.width - s.height) > Math.max(2, 0.04 * s.width));
@@ -513,7 +513,7 @@ test("[F41] REQ-GEOMETRY — checkers drawn as circles sized to their points", a
 test("[F43] REQ-GEOMETRY — every piece shows", async ({ page }) => {
   await openFreshBoard(page);
   const pieces = await readCheckerVisibility(page);
-  expect(pieces.length, "[needs: REQ-RENDER/checker] expected the checkers on the points to read").toBeGreaterThan(0);
+  expect(pieces.length, "[needs: REQ-RENDER/checker REQ-TESTID/checker] expected the checkers on the points to read").toBeGreaterThan(0);
   // A piece mostly past the edge of the window is the fit check's complaint.
   const shown = pieces.filter((c) => c.onScreen >= 0.5);
   // On one spot: another piece on the same point with its centre closer than
@@ -572,7 +572,7 @@ test("[F30] REQ-GEOMETRY — triangles point inward", async ({ page }) => {
       centerY: p.column.y + p.column.height / 2,
     })),
   );
-  expect(points.length, "[needs: REQ-RENDER/point] expected 24 points to read").toBe(24);
+  expect(points.length, "[needs: REQ-RENDER/point REQ-TESTID/point] expected 24 points to read").toBe(24);
   // The triangles are read from a screenshot of the window, so a board that
   // runs past it cannot be read: a page that scrolls is the fit check's
   // complaint (a needs marker, harness/adapters/challenge/stages.py), and a
@@ -763,7 +763,7 @@ test("[F30] REQ-GEOMETRY — triangles point inward", async ({ page }) => {
 test("[F40] REQ-GEOMETRY — the two rows line up", async ({ page }) => {
   await openFreshBoard(page);
   const points = await readPointBoxes(page);
-  expect(points.length, "[needs: REQ-RENDER/point] expected 24 points to read").toBe(24);
+  expect(points.length, "[needs: REQ-RENDER/point REQ-TESTID/point] expected 24 points to read").toBe(24);
   const mid = boardMidY(points);
   const top = points.filter((p) => p.centerY < mid).sort((a, b) => a.centerX - b.centerX);
   const bottom = points.filter((p) => p.centerY >= mid).sort((a, b) => a.centerX - b.centerX);
@@ -789,7 +789,7 @@ test("[F40] REQ-GEOMETRY — the two rows line up", async ({ page }) => {
 test("[F42] REQ-GEOMETRY — the points alternate in colour", async ({ page }) => {
   await openFreshBoard(page);
   const points = await readPointBoxes(page);
-  expect(points.length, "[needs: REQ-RENDER/point] expected 24 points to read").toBe(24);
+  expect(points.length, "[needs: REQ-RENDER/point REQ-TESTID/point] expected 24 points to read").toBe(24);
   // A point the bar or the tray is drawn over shows their colour, not its
   // own: it is not judged (FIX-22: M47's bar drawn over points made 21/22 and
   // 4/3 read as one colour, M54's tray made 24/1). Where they sit is the bar
@@ -860,7 +860,7 @@ test("[F70] REQ-GEOMETRY — the points' tips stand clear of the middle", async 
   await expect(page.locator('[data-testid="board"]'), "[needs: F01]").toBeVisible();
 
   const points = await readPointBoxes(page);
-  expect(points.length, "[needs: REQ-RENDER/point] expected 24 points to read").toBe(24);
+  expect(points.length, "[needs: REQ-RENDER/point REQ-TESTID/point] expected 24 points to read").toBe(24);
 
   // The board middle and the two rows drawn across it: each TOP point pairs
   // with the BOTTOM point whose x-centre matches — the column straight across.
@@ -962,7 +962,7 @@ const EVEN = 1.05; // a part at most 5% bigger than its match
 test("[F79] REQ-GEOMETRY — every point is the same size", async ({ page }) => {
   await openFreshBoard(page);
   const points = await readPointBoxes(page);
-  expect(points.length, "[needs: REQ-RENDER/point]").toBe(24);
+  expect(points.length, "[needs: REQ-RENDER/point REQ-TESTID/point]").toBe(24);
   // Sizes are compared among the points drawn with one: a point collapsed to
   // nothing is the triangle check's complaint (F30 undrawn), not a size that
   // differs. Run 1795196230 (a1) drew every point 0 px long and was told
@@ -995,7 +995,7 @@ test("[F80] REQ-GEOMETRY — the bar is in the middle", async ({ page }) => {
   // A bar not drawn at all is F29's (undrawn), at this same stage.
   expect(bar.present, "[needs: REQ-RENDER/bar F29]").toBeTruthy();
   const points = await readPointBoxes(page);
-  expect(points.length, "[needs: REQ-RENDER/point]").toBe(24);
+  expect(points.length, "[needs: REQ-RENDER/point REQ-TESTID/point]").toBe(24);
   // Points that stop short of the bar leave empty board beside it: the bar sits
   // where it should and the points are what is off (run 1794311852: the left
   // half's points packed against the outer edge, 207 px of board by the bar —
@@ -1025,7 +1025,7 @@ test("[F81] REQ-GEOMETRY — the off tray sits right beside points 1 and 24", as
   const tray = (await readDrawnBoard(page)).tray;
   expect(tray.present, "[needs: F32]").toBeTruthy();
   const points = await readPointBoxes(page);
-  expect(points.length, "[needs: REQ-RENDER/point]").toBe(24);
+  expect(points.length, "[needs: REQ-RENDER/point REQ-TESTID/point]").toBe(24);
   // The build prompt puts the tray at the right-hand end, beside points 1 and
   // 24; a tray elsewhere is F32's finding. Beside means no strip of empty board
   // between the last points and the tray wider than a quarter of a point (a
@@ -1051,7 +1051,7 @@ test("[F81] REQ-GEOMETRY — the off tray sits right beside points 1 and 24", as
 test("[F83] REQ-GEOMETRY — facing points differ in colour", async ({ page }) => {
   await openFreshBoard(page);
   const points = await readPointBoxes(page);
-  expect(points.length, "[needs: REQ-RENDER/point]").toBe(24);
+  expect(points.length, "[needs: REQ-RENDER/point REQ-TESTID/point]").toBe(24);
   const covered = await coveredPoints(page, points);
   const samples = await sampleTriangleOrientation(page, points);
   const colourOf = new Map(samples.map((x) => [x.num, x.colour]));

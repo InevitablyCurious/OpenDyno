@@ -240,7 +240,7 @@ async function openAt(page: Page, size: { width: number; height: number }): Prom
 
 function drawnBoard(layout: Layout): Box {
   // No points, bar or tray drawn is the render checks' complaint.
-  expect(layout.drawn, "[needs: REQ-RENDER/point]").not.toBeNull();
+  expect(layout.drawn, "[needs: REQ-RENDER/point REQ-TESTID/point]").not.toBeNull();
   return layout.drawn as Box;
 }
 

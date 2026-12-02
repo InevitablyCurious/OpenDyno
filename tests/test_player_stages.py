@@ -379,6 +379,7 @@ _HELPER_MARKERS = {
     # choose (gates-14-30.test.ts): a chooser that throws waits on G38, the
     # check that asks it a turn with no move (2026-11-16).
     ("backend/gates-14-30.test.ts", "[needs: G38]"): ("G14",),
+    ("backend/gates-14-30.test.ts", "[aspect: throws]"): ("G14",),
     # rollAndCheck (fixtures.ts): a press of Roll that made no roll waits on F89.
     ("frontend/fixtures.ts", "[needs: F89]"): (
         "F03",
@@ -446,6 +447,7 @@ _HELPER_MARKERS = {
     ("frontend/fixtures.ts", "[needs: REQ-RENDER/point]"): _FRONTEND,
     ("frontend/layout.spec.ts", "[needs: F01]"): _LAYOUT,
     ("frontend/layout.spec.ts", "[needs: REQ-RENDER/point]"): _LAYOUT,
+    ("frontend/layout.spec.ts", "[needs: REQ-RENDER/point REQ-TESTID/point]"): _LAYOUT,
     # Every spec's shared open-the-page helper waits on the board check: with no
     # board, the checks that read it defer to F01 (run 1790452916).
     **{
@@ -649,6 +651,7 @@ _ONE_LINE_FITS_EVERY_BRANCH: dict[str, str] = {
     "F07.owner": "the page is judged against the server's cube on purpose (run 1795107958): wrong either way, "
     "the cube on screen does not show the computer owning it",
     "F07.value": "the same: wrong either way, the cube on screen does not read 2",
+    "F47.endsitself": "both failures are the turn ending on its own — it ended, or left the move phase — and the line names the turn ending before End Turn",
     "F49.answer": "the line names both answers, Accept (or Take) and Decline (or Pass)",
     "F61.dice": "a tied opening roll is an opening roll; the line says fewer than two dice stayed",
     "F66.running": "both are the running Fast Forward button never reading Pause",
