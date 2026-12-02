@@ -163,8 +163,17 @@ describe("Backgammon edge gates", () => {
     // 1790633807's came in at the wrong end, so a "shut" home was no shut-out
     // and the moves on offer were the bar piece's, not other pieces'.
     const needs = "[needs: G06]";
-    expect(game.maxPlies(b, "white", [3, 5]), needs).toBe(0);
-    expect(game.legalMovesNow(b, "white", [3, 5]), needs).toEqual([]);
+    // Told with the position and what came back (2026-12-01: proof run 1796190808 heard
+    // the bare line, and its next fix broke move generation elsewhere). A throw keeps
+    // the general line ("… or it fails outright").
+    const where =
+      "with white's piece on the bar, points 19 to 24 each held by two of black's and a white pair on 13, a 3 and a 5 to play";
+    const plies = game.maxPlies(b, "white", [3, 5]);
+    expect(plies, `${needs} [aspect: shutout] ${where}, your maxPlies answered ${plies}`).toBe(0);
+    const listed = (game.legalMovesNow(b, "white", [3, 5]) as { from: number; to: number; die: number }[]).map(
+      (m) => `${m.from === 0 ? "bar" : m.from}->${m.to === 25 ? "off" : m.to} with the ${m.die}`,
+    );
+    expect(listed, `${needs} [aspect: shutout] ${where}, your legalMovesNow listed ${listed.join(", ")}`).toEqual([]);
   });
 
   it("[E05] REQ-BAR-PRIORITY — a checker on the bar freezes every other checker", () => {

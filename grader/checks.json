@@ -252,7 +252,7 @@
     "E04": {
       "name": "Shut out on the bar",
       "what": "A player shut out on the bar has no legal move at all — not even with other checkers.",
-      "how": "White on the bar, black holding all of 19–24, and white also on 13: with a 3 and a 5, no die may be used and the list of legal moves must be empty.",
+      "how": "White on the bar, black holding all of 19–24, and white also on 13: with a 3 and a 5, no die may be used and the list of legal moves must be empty. A wrong answer is told with the position, what maxPlies answered and the moves legalMovesNow listed ([aspect: shutout]).",
       "looks": "code"
     },
     "E05": {

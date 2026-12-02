@@ -2514,6 +2514,10 @@
     "G41.extra": {
       "first": "Their checks of your server: {measured}. legalMoves list only moves the player can make.",
       "repeat": "Their checks of your server again: {measured}."
+    },
+    "E04.shutout": {
+      "first": "Their checks of your engine: {measured}. The piece on the bar can't come in, so no move is legal that turn and nothing else may move.",
+      "repeat": "Their checks of your engine again: {measured} — with the piece on the bar shut out, nothing may move."
     }
   }
 }
