@@ -190,6 +190,86 @@ def test_a_resumed_cell_starts_at_its_checkpoints_grade(
     assert marker["measurement"] is False and marker["build_phase"] == 4
 
 
+def test_a_backend_phase_checkpoint_resumes_to_its_grade(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Resume at phase 2 — a BACKEND phase (``layer: null``), graded since
+    a8c6bc9 — is accepted and starts at that phase's grade like a layer resume.
+
+    Since backend phases are graded and check-pointed, a check-point whose
+    ``build_phase`` is 2 must resume: phases 1-2 are seeded (never driven),
+    phase 2 is graded by its CUMULATIVE check set with NO ``--layer`` flag, its
+    first failed grade repairs in the fresh session, and the cell then builds
+    phases 3-7. The refusal this test used to hit is gone.
+    """
+    cp = _scaffold_checkpoint(tmp_path, build_phase=2, layer=None)
+    runner = _resumed_runner(tmp_path, monkeypatch, cp)
+
+    drives: list[tuple[str, str]] = []
+
+    def _fake_opencode(**kwargs: Any) -> _OpencodeRunStats:
+        drives.append((str(kwargs.get("phase") or ""), str(kwargs.get("prompt") or "")))
+        return _stats(session_id="sess-1", exit_code=0, cost_usd=0.0)
+
+    # (layer, checks) of every grade, in order: layer is None for a backend
+    # phase, and the check set is the phase's cumulative one.
+    grades: list[tuple[int | None, tuple[str, ...] | None]] = []
+
+    def _fake_gate(**kwargs: Any) -> dict[str, Any]:
+        grades.append((kwargs.get("layer"), kwargs.get("checks")))
+        if len(grades) == 1:
+            return {
+                "verdict": "FAIL",
+                "conformed": True,
+                "problems": [dict(_L1_PROBLEM)],
+                "failed_gates": [L1_CHECK],
+            }
+        return dict(_PASS)
+
+    monkeypatch.setattr(runner, "_run_opencode_serve", _fake_opencode)
+    monkeypatch.setattr(runner, "_run_gate_report", _fake_gate)
+    monkeypatch.setattr(runner, "_run_operator_pause", lambda **_: 0.0)
+
+    run_dir = tmp_path / "resumed-backend"
+    # The old guard raised ValueError here; a backend-phase check-point is a
+    # graded check-point like any other.
+    result = runner._run_cell_impl(
+        run_label="resumed-backend", run_dir=run_dir, task_id="backgammon"
+    )
+
+    # (1)/(3) The resumed (backend) phase WAS graded — with no layer and with
+    # the cumulative check set phases 1..2 declare.
+    assert grades, "the backend-phase check-point was never graded"
+    expected_checks = PromptPack(TASK_DIR / "prompts").cumulative_checks(2)
+    assert grades[0][0] is None
+    assert grades[0][1] == expected_checks
+    # (2) Phase 1 is seeded, never rebuilt: the first build driven is phase 3.
+    builds = [phase for phase, _ in drives if phase.startswith("initial-chunk-")]
+    assert builds == [f"initial-chunk-{index}" for index in range(3, 8)]
+    # (4) The repair loop ran like a layer's: the first message is the repair
+    # after the failed grade, carrying the phase-2 header and the whole spec.
+    first_prompt = drives[0][1]
+    assert not drives[0][0].startswith("initial-chunk-")
+    assert first_prompt.startswith(
+        PromptPack(TASK_DIR / "prompts").build_step_message(2)
+    )
+    # The model's code was the worktree (the helper's sentinel file).
+    model_file = run_dir / "worktree" / "MODEL_WROTE_THIS.txt"
+    assert model_file.read_text() == "layer 1 work"
+    # Seeded, not complete, up to and including the check-point's phase.
+    assert result.build_chunks is not None
+    assert [row["state"] for row in result.build_chunks] == ["seeded"] * 2 + [
+        "complete"
+    ] * 5
+    # The cell completed on the repaired phase's grade.
+    assert result.verdict == "PASS"
+    assert result.termination_reason == "gates_green"
+    # (5) And it says what it is.
+    marker = json.loads((run_dir / "resume.json").read_text())
+    assert marker["measurement"] is False and marker["build_phase"] == 2
+
+
 def test_a_resume_needs_the_operator_pause(tmp_path: Path) -> None:
     cp = _checkpoint(tmp_path, {"a.txt": "a"}, build_phase=4)
     with pytest.raises(ValueError, match="dev-mode"):

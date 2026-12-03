@@ -1402,12 +1402,6 @@ class ChallengeRunner(
                         and phase.index <= self.resume_phase
                     )
                     if seeded:
-                        if phase.index == self.resume_phase and phase.layer is None:
-                            raise ValueError(
-                                f"resume phase {phase.index} ('{phase.name}') is a "
-                                "backend phase — only a graded (layered) phase has "
-                                "a check-point to resume from"
-                            )
                         chunk_reports.append(
                             {"chunk": phase.index, "exit_code": 0, "seeded": True}
                         )
