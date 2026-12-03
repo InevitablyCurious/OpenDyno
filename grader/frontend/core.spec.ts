@@ -1,6 +1,6 @@
 import { type Locator, type Page } from "@playwright/test";
 import { expect, expectPopupShown, hintPositions, pickUpAPiece, pictureChange, playerClick, playerClickUntilShown, playMoveThroughServer, PORT, press, rollAndCheck, seedRolled, settledHintPositions, setupState, test } from "./fixtures.ts";
-import { readColumnBox, readDrawnBoard, readPointBoxes, sampleBoxContrast, sampleBoxStandout, sampleBoxMedianColour, waitForBoardSettled, diceBackdropBox, luminance, unfadeFill } from "./board-geometry.ts";
+import { readColumnBox, readDrawnBoard, readPointBoxes, sampleBoxContrast, sampleBoxStandout, sampleBoxMedianColour, waitForBoardSettled, diceBackdropBox, luminance, effectiveDieOpacities, recoverFill } from "./board-geometry.ts";
 
 type Player = "white" | "black";
 type Difficulty = "easy" | "medium" | "hard";
@@ -1124,33 +1124,53 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
     `[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die] the opening roll did not leave two dice on screen to read their colours: saw ${dieBoxes.length}`,
   ).toBe(2);
   const [first, second] = dieBoxes.slice(0, 2);
-  const backdrop = await diceBackdropBox(page);
-  expect(backdrop !== null, "[setup] [needs: REQ-RENDER/die] no clear patch beside the dice to read the panel's backdrop from").toBe(true);
+
+  // The opening pair is read FRESH — right after the throw resolves, before the
+  // player plays either die. A die the player has already played is faded
+  // (`.die.used`, opacity .32) and its colour is no longer its own, so if the
+  // dice are already played the check looked too late and must not guess.
+  const playedDice = await page.locator('[data-testid="die"]').evaluateAll((els) =>
+    els
+      .filter((el) => (el as HTMLElement).checkVisibility())
+      .filter((el) => Number.parseFloat(getComputedStyle(el as HTMLElement).opacity) < 0.9).length,
+  );
+  expect(
+    playedDice,
+    "[setup] [needs: REQ-RENDER/die REQ-TESTID/die] the opening dice were already played (faded) when the check looked, so their colour can no longer be read — the grader looked too late",
+  ).toBe(0);
+
   const pieceBox = (color: "white" | "black") =>
     page.locator(`[data-testid="checker"][data-color="${color}"]`).first().boundingBox();
-  const [backdropColour, dieAFill, dieBFill, whitePaint, blackPaint] = await sampleBoxMedianColour(page, [
-    backdrop,
+  // The panel behind the dice — the backdrop a faded die composites toward.
+  const backdrop = await diceBackdropBox(page);
+  const [dieAFill, dieBFill, whitePaint, blackPaint, backdropPaint] = await sampleBoxMedianColour(page, [
     first,
     second,
     await pieceBox("white"),
     await pieceBox("black"),
+    backdrop,
   ]);
   expect(whitePaint !== null && blackPaint !== null, "[setup] [needs: REQ-RENDER/checker] expected a white and a black piece to read").toBe(true);
   expect(
-    backdropColour !== null && dieAFill !== null && dieBFill !== null && whitePaint !== null && blackPaint !== null,
-    "[setup] [needs: REQ-RENDER/die REQ-RENDER/checker] the backdrop or a die or piece paint did not read from the picture",
+    dieAFill !== null && dieBFill !== null && whitePaint !== null && blackPaint !== null,
+    "[setup] [needs: REQ-RENDER/die REQ-RENDER/checker] a die or piece paint did not read from the picture",
   ).toBe(true);
-  // A played opening die is faded (opacity .32) and reads at its composited
-  // brightness, so each die is un-faded against the panel before it is
-  // classified; a fresh die comes back unchanged (unfadeFill's clamp).
-  const a = luminance(unfadeFill(dieAFill!, backdropColour!));
-  const b = luminance(unfadeFill(dieBFill!, backdropColour!));
+  // Recover each die's face through its OWN effective opacity (own × ancestors),
+  // never a fixed amount: the opening pair is owner-coloured, so a faded die is
+  // un-composited from the panel behind it and classified at full strength. At
+  // opacity 1 nothing changes, so a die faded by a filter or a colour swap is
+  // judged as drawn.
+  const [alphaA, alphaB] = await effectiveDieOpacities(page);
+  const faceA = dieAFill && backdropPaint ? recoverFill(dieAFill, backdropPaint, alphaA ?? 1) : dieAFill;
+  const faceB = dieBFill && backdropPaint ? recoverFill(dieBFill, backdropPaint, alphaB ?? 1) : dieBFill;
+  const a = luminance(faceA!);
+  const b = luminance(faceB!);
   const white = luminance(whitePaint!);
   const black = luminance(blackPaint!);
   const likeBlack = (v: number) => Math.abs(v - black) < Math.abs(v - white);
   expect(
     likeBlack(a) !== likeBlack(b),
-    `[aspect: match] [needs: REQ-RENDER/die REQ-TESTID/die] the opening dice do not match the pieces: recovered die brightness ${a.toFixed(2)} and ${b.toFixed(2)} against white pieces ${white.toFixed(2)} and black pieces ${black.toFixed(2)}`,
+    `[aspect: match] [needs: REQ-RENDER/die REQ-TESTID/die] the opening dice do not match the pieces: die brightness ${a.toFixed(2)} and ${b.toFixed(2)} against white pieces ${white.toFixed(2)} and black pieces ${black.toFixed(2)}`,
   ).toBe(true);
 
   // The computer winning the opening is F88's: a game that freezes there blocks
@@ -4081,32 +4101,48 @@ test("[F97] REQ-DICE-COLOUR — later rolls show the roller's own dice in the ro
       `[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die] ${when}: the screen shows ${dice.length} dice, not the roller's two`,
     ).toBe(2);
 
-    const backdrop = await diceBackdropBox(page);
+    // A die the HUMAN has already played is faded (`.die.used`, opacity .32) and
+    // its colour is no longer its own. The computer's own dice render faded from
+    // the moment they appear (renderDice(s.aiDice, [], "ai")), so a fade there is
+    // the normal look — only a faded die on the human's roll signals the moment
+    // was missed and the check looked too late.
+    if (roller === "white") {
+      const played = await page.getByTestId("die").evaluateAll((els) =>
+        els
+          .filter((el) => (el as HTMLElement).checkVisibility())
+          .filter((el) => Number.parseFloat(getComputedStyle(el as HTMLElement).opacity) < 0.9).length,
+      );
+      expect(
+        played,
+        `[setup] [needs: REQ-RENDER/die REQ-TESTID/die] ${when}: the dice were already played (faded) when the check looked, so their colour can no longer be read — the grader looked too late`,
+      ).toBe(0);
+    }
+
     const [whitePiece, blackPiece] = [await pieceBox("white"), await pieceBox("black")];
-    expect(
-      backdrop !== null,
-      `[setup] [needs: REQ-RENDER/die] ${when}: no clear patch beside the dice to read the panel's backdrop from`,
-    ).toBe(true);
     expect(
       whitePiece !== null && blackPiece !== null,
       "[setup] [needs: REQ-RENDER/checker] expected a white and a black piece on the board to read",
     ).toBe(true);
 
-    // ONE picture: the panel backdrop, both dice, and the two piece paints.
-    const [backdropColour, ...rest] = await sampleBoxMedianColour(page, [backdrop, ...dice, whitePiece, blackPiece]);
-    const whitePaint = rest[2];
-    const blackPaint = rest[3];
+    // ONE picture: both dice, the two piece paints and the panel behind the dice.
+    const backdrop = await diceBackdropBox(page);
+    const [dieAFill, dieBFill, whitePaint, blackPaint, backdropPaint] = await sampleBoxMedianColour(page, [...dice, whitePiece, blackPiece, backdrop]);
     expect(
-      backdropColour !== null && whitePaint !== null && blackPaint !== null,
-      `[setup] [needs: REQ-RENDER/die REQ-RENDER/checker] ${when}: the backdrop or a piece paint did not read from the picture`,
+      whitePaint !== null && blackPaint !== null,
+      `[setup] [needs: REQ-RENDER/die REQ-RENDER/checker] ${when}: a piece paint did not read from the picture`,
     ).toBe(true);
 
-    // A played die fades to opacity .32 (`.die.used`), and the computer's later
-    // dice ALL render faded (renderDice(s.aiDice, [], "ai") draws every one
-    // used). Each die's observed median is un-faded against the panel before it
-    // is judged (unfadeFill).
+    // Recover each die's face through its OWN effective opacity (own × ancestors),
+    // never a fixed amount. The computer's dice render faded from birth — a dark
+    // die fading into the dark panel is recovered to its dark face; a PALE die
+    // faded the same way is recovered to its pale face and fails. At opacity 1
+    // nothing changes, so a die faded by a filter or a colour swap is judged as
+    // drawn.
+    const alphas = await effectiveDieOpacities(page);
     const likeBlack = (fill: number[]) => dist(fill, blackPaint!) < dist(fill, whitePaint!);
-    const fills = rest.slice(0, 2).map((observed) => (observed === null ? null : unfadeFill(observed, backdropColour!)));
+    const fills = [dieAFill, dieBFill].map((fill, i) =>
+      fill && backdropPaint ? recoverFill(fill, backdropPaint, alphas[i] ?? 1) : fill,
+    );
     // BOTH dice must read as the roller's colour — the opposite of F61, which
     // asks the opening pair to differ. A two-tone pair, a pair in the other
     // side's colour, or one off-colour die all fail here.
@@ -4115,7 +4151,7 @@ test("[F97] REQ-DICE-COLOUR — later rolls show the roller's own dice in the ro
       fill === null ? "unread" : `rgb(${fill.join(",")}) reads ${likeBlack(fill) ? "dark" : "pale"}`;
     expect(
       wrong.length,
-      `[brief] a roll after the opening did not show both dice in the rolling side's colour — [aspect: colour] [needs: REQ-RENDER/die REQ-TESTID/die] ${when}: ${roller} rolled; the two dice's un-faded faces are ${read(fills[0])} and ${read(fills[1])}, against white pieces rgb(${whitePaint!.join(",")}) and black pieces rgb(${blackPaint!.join(",")})`,
+      `[brief] a roll after the opening did not show both dice in the rolling side's colour — [aspect: colour] [needs: REQ-RENDER/die REQ-TESTID/die] ${when}: ${roller} rolled; the two dice's faces are ${read(fills[0])} and ${read(fills[1])}, against white pieces rgb(${whitePaint!.join(",")}) and black pieces rgb(${blackPaint!.join(",")})`,
     ).toBe(0);
   };
 

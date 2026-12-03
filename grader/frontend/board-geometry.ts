@@ -1439,10 +1439,8 @@ export async function sampleBoxBrightness(
 /**
  * The colour each box is painted, read from the SAME 9 by 9 grid: the
  * per-channel median RGB (0–255). It is what is DRAWN, never a stylesheet value
- * — a face that is an image or a gradient reads as the colour a player sees. It
- * is also the fill the faded dice are recovered to (F97): a die at opacity .32
- * composites toward its backdrop, and the median maps back linearly. null for a
- * box that is not there.
+ * — a face that is an image or a gradient reads as the colour a player sees.
+ * null for a box that is not there.
  */
 export async function sampleBoxMedianColour(
   page: Page,
@@ -1454,19 +1452,6 @@ export async function sampleBoxMedianColour(
   );
 }
 
-/**
- * The fill a faded box would show at full strength. A die played or drawn faded
- * (`.die.used`, opacity .32) composites toward whatever is behind it:
- * observed = .32·fill + .68·backdrop, so fill = (observed − .68·backdrop) / .32,
- * clamped to the byte range. Clamping is what lets ONE formula serve a fresh box
- * too: at full opacity the same arithmetic drives a pale face past 255 and a
- * dark one below 0, so fresh and faded dice both recover their own colour (F97;
- * verified on the golden's fresh white pair and its all-faded computer pair).
- */
-export function unfadeFill(observed: number[], backdrop: number[]): number[] {
-  return observed.map((v, i) => Math.max(0, Math.min(255, Math.round((v - 0.68 * backdrop[i]) / 0.32))));
-}
-
 /** How light a colour is to a player: 0 black .. 1 white (Rec. 709 weights). */
 export function luminance(rgb: number[]): number {
   return (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255;
@@ -1475,8 +1460,7 @@ export function luminance(rgb: number[]): number {
 /**
  * A clear 10×10 patch of the dice panel's own backdrop: the panel behind the
  * dice and the cube, at least 10 px from either (their shadows fall just
- * outside their boxes). Faded dice are un-faded against this colour (F97).
- * null when the dice or their panel are not on the page.
+ * outside their boxes). null when the dice or their panel are not on the page.
  */
 export async function diceBackdropBox(
   page: Page,
@@ -1499,6 +1483,49 @@ export async function diceBackdropBox(
     }
     return null;
   });
+}
+
+/**
+ * Each visible die's EFFECTIVE opacity — its own computed opacity multiplied by
+ * every ancestor's computed opacity up to the document root. A die faded by a
+ * CSS filter, a colour swap or an overlay leaves this at 1 (those never touch
+ * the `opacity` property), so a recovered fill is only ever computed for an
+ * opacity-based fade. Read from the page, in the same DOM order that
+ * `page.locator('[data-testid="die"]')` yields after its `checkVisibility()`
+ * filter.
+ */
+export async function effectiveDieOpacities(page: Page): Promise<number[]> {
+  return page.evaluate(() => {
+    const effective = (el: HTMLElement): number => {
+      let alpha = 1;
+      let node: HTMLElement | null = el;
+      while (node) {
+        const o = Number.parseFloat(getComputedStyle(node).opacity);
+        if (Number.isFinite(o)) alpha *= o;
+        node = node.parentElement;
+      }
+      return alpha;
+    };
+    return [...document.querySelectorAll('[data-testid="die"]')]
+      .filter((el) => (el as HTMLElement).checkVisibility())
+      .map((el) => effective(el as HTMLElement));
+  });
+}
+
+/**
+ * The fill a box would show at FULL opacity, given the colour it is DRAWN, the
+ * colour of the backdrop behind it, and its EFFECTIVE opacity (own × ancestors).
+ * A faded box composites toward the backdrop: drawn = (1−α)·backdrop + α·fill,
+ * so fill = (drawn − (1−α)·backdrop) / α, clamped to the byte range. α is the
+ * build's own computed value — never a fixed constant. At α ≥ 1 this returns
+ * the drawn colour untouched, so a die faded by a filter or a colour swap
+ * (which leave opacity at 1) is judged as drawn.
+ */
+export function recoverFill(observed: number[], backdrop: number[], alpha: number): number[] {
+  if (alpha >= 1) return observed;
+  return observed.map((v, i) =>
+    Math.max(0, Math.min(255, Math.round((v - (1 - alpha) * backdrop[i]) / alpha))),
+  );
 }
 
 // How much a box's drawing stands out from itself: the spread between its dark
