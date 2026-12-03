@@ -1,1 +1,1 @@
-When they roll against your API again, the numbers that come back still don't match.
+They asked again how many moves a roll allows, and the number it gives back still doesn't match.

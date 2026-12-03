@@ -72,8 +72,8 @@
       "repeat": "They counted the starting position's pips with your engine again, and it still doesn't come to 167 a side."
     },
     "G03": {
-      "first": "When they roll against your app's API, the numbers that come back don't match: a double doesn't give four moves, or two different numbers don't give two.",
-      "repeat": "When they roll against your API again, the numbers that come back still don't match."
+      "first": "They ask how many moves a roll allows, and the number it gives back doesn't match the brief: a double doesn't give four moves, or two different numbers don't give two.",
+      "repeat": "They asked again how many moves a roll allows, and the number it gives back still doesn't match."
     },
     "G04": {
       "first": "They ask your engine for moves onto a point the other side holds with two or more checkers, and it offers them — a point held by two or more is closed.",
@@ -116,8 +116,8 @@
       "repeat": "Your engine still lets white take checkers off with one still out on the other side of the board."
     },
     "G10": {
-      "first": "They ask your engine how finished games end, and its answer doesn't follow the brief's rules for a single win, a gammon and a backgammon.",
-      "repeat": "Your engine still classifies finished games against the brief's rules."
+      "first": "They ask how finished games end, and the answer doesn't follow the brief's rules for a single win, a gammon and a backgammon.",
+      "repeat": "The classification of finished games still doesn't follow the brief's rules."
     },
     "G11": {
       "first": "On the player's turn, before the roll, with the cube in the middle, your app won't let them double.",
@@ -1316,12 +1316,12 @@
       "repeat": "Your engine still brings a piece in off the bar on the wrong point."
     },
     "G10.points": {
-      "first": "They finish a gammon through your engine and it's scored as one point — a gammon counts double.",
-      "repeat": "Your engine still scores a gammon as one point."
+      "first": "They finish a gammon and it's scored as one point — a gammon counts double.",
+      "repeat": "A gammon is still scored as one point."
     },
     "G10.gammon": {
-      "first": "They ask your engine to classify a win where black has borne off none, has none on the bar and none in white's home board, and it isn't called a gammon.",
-      "repeat": "Your engine still doesn't call that win a gammon."
+      "first": "They ask to classify a win where black has borne off none, has none on the bar and none in white's home board, and it isn't called a gammon.",
+      "repeat": "That win is still not called a gammon."
     },
     "G10.backgammon": {
       "first": "They ask your engine to classify a win where black has borne off none and still has a checker in white's home board or on the bar, and it isn't called a backgammon.",
@@ -1372,8 +1372,8 @@
       "repeat": "They roll a double through your API again and it still gives them no move to make."
     },
     "G03.doublemoves": {
-      "first": "They ask your engine how many moves a double allows, and the number it gives back is wrong.",
-      "repeat": "They asked your engine again how many moves a double allows, and the number is still wrong."
+      "first": "They ask how many moves a double allows, and the number it gives back is wrong.",
+      "repeat": "They asked again how many moves a double allows, and the number is still wrong."
     },
     "G03.plainmoves": {
       "first": "They ask your engine how many moves two different numbers allow, and the number it gives back is wrong.",
@@ -2592,8 +2592,8 @@
       "repeat": "Their checks again: your engine's pip count of a position with a checker on the bar still came out wrong."
     },
     "G08.exact": {
-      "first": "Their checks: with checkers on the 5 and the 3 point, your server's move list offered the 5 for the piece on 3 as well.",
-      "repeat": "Their checks again: with checkers on the 5 and the 3 point, your server's move list still offered the 5 for the piece on 3."
+      "first": "Their checks: with checkers on the 5 and the 3 point, your engine's move list offered the 5 for the piece on 3 as well.",
+      "repeat": "Their checks again: with checkers on the 5 and the 3 point, your engine's move list still offered the 5 for the piece on 3."
     },
     "G10.nomove": {
       "first": "Their checks: after the roll, your server's legal-move list offered nothing that bears the white checker off.",

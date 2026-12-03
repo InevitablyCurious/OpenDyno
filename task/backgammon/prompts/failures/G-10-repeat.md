@@ -1,1 +1,1 @@
-Your engine still classifies finished games against the brief's rules.
+The classification of finished games still doesn't follow the brief's rules.
