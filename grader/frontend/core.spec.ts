@@ -1,6 +1,6 @@
 import { type Locator, type Page } from "@playwright/test";
 import { expect, expectPopupShown, hintPositions, pickUpAPiece, pictureChange, playerClick, playerClickUntilShown, playMoveThroughServer, PORT, press, rollAndCheck, seedRolled, settledHintPositions, setupState, test } from "./fixtures.ts";
-import { readColumnBox, readDrawnBoard, readPointBoxes, sampleBoxContrast, sampleBoxStandout, sampleBoxMedianColour, waitForBoardSettled, diceBackdropBox, luminance, effectiveDieOpacities, recoverFill } from "./board-geometry.ts";
+import { readColumnBox, readDrawnBoard, readPointBoxes, sampleBoxContrast, sampleBoxStandout, sampleBoxMedianColour, waitForBoardSettled, waitForDiceSettled, diceAppearance, diceBackdropBox, luminance, effectiveDieOpacities, recoverFill } from "./board-geometry.ts";
 
 type Player = "white" | "black";
 type Difficulty = "easy" | "medium" | "hard";
@@ -1125,19 +1125,50 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
   ).toBe(2);
   const [first, second] = dieBoxes.slice(0, 2);
 
+  // A build may draw its dice with a fading roll animation (a `die rolling`
+  // class that starts them see-through for ~0.6 s), and the colour and the
+  // "played" state below are read off each die's computed style. Read only once
+  // the dice have settled on the picture: a die caught mid-fade reads as already
+  // played. Dice that never settle cannot be read at all — that is F93's
+  // finding ("the dice land and stay still after a roll"), which runs on its
+  // own and tells the build — so nothing is guessed or alarmed here. A bare
+  // `return` would record this check as passed without ever judging the
+  // colour; the check records itself not_run instead and says why. (F93
+  // cannot be named in a [needs:] marker: F61 → F93 would close the existing
+  // needs cycle F93 → F39 → F61.)
+  if (!(await waitForDiceSettled(page))) {
+    test.skip(true, "the dice never settled, so no colour could be read; F93 owns that finding");
+  }
+
   // The opening pair is read FRESH — right after the throw resolves, before the
-  // player plays either die. A die the player has already played is faded
+  // player plays either die. A die the player has ALREADY played is faded
   // (`.die.used`, opacity .32) and its colour is no longer its own, so if the
-  // dice are already played the check looked too late and must not guess.
+  // dice are already played the check looked too late and must not guess — that
+  // is decided from the game's OWN state (the remaining dice are shorter than
+  // the roll, or the roll is gone (the move was made)), never from the fade alone. A build that
+  // draws its UNPLAYED dice faded is the build's fault and is told, not alarmed.
   const playedDice = await page.locator('[data-testid="die"]').evaluateAll((els) =>
     els
       .filter((el) => (el as HTMLElement).checkVisibility())
       .filter((el) => Number.parseFloat(getComputedStyle(el as HTMLElement).opacity) < 0.9).length,
   );
-  expect(
-    playedDice,
-    "[setup] [needs: REQ-RENDER/die REQ-TESTID/die] the opening dice were already played (faded) when the check looked, so their colour can no longer be read — the grader looked too late",
-  ).toBe(0);
+  const stateNow = await readState(page);
+  // "played" is read from the dice, never the turn: the opening hands the turn to
+  // black by right of the throw before any die is played, so `turn !== "white"`
+  // would flag an unplayed pair as already spent. A die is spent when it leaves
+  // the roll (remainingDice shorter than dice) or the roll is gone (dice cleared).
+  const alreadyPlayed = stateNow.dice.length === 0 || stateNow.remainingDice.length < stateNow.dice.length;
+  if (alreadyPlayed) {
+    expect(
+      playedDice,
+      "[setup] [needs: REQ-RENDER/die REQ-TESTID/die] the opening dice were already played (faded) when the check looked, so their colour can no longer be read — the grader looked too late",
+    ).toBe(0);
+  } else {
+    expect(
+      playedDice,
+      `[aspect: faded] [needs: REQ-RENDER/die REQ-TESTID/die] the opening dice already look greyed out as if played before either was played: ${playedDice} of the two dice read faded (opacity < 0.9) while the game's state says no die is spent`,
+    ).toBe(0);
+  }
 
   const pieceBox = (color: "white" | "black") =>
     page.locator(`[data-testid="checker"][data-color="${color}"]`).first().boundingBox();
@@ -2090,48 +2121,66 @@ test("[F48] REQ-TURN — a no-move roll passes by itself", async ({ page }) => {
   await expect(page.getByTestId("board"), "[needs: F01]").toBeVisible();
   const before = await readState(page);
   await postJson<ApiState>(page, "/api/debug/roll", { dice: [6, 5] });
-  // The clock starts at the press (open issue O-006, 2026-12-01): the press comes
-  // before the dice show, so a turn seen passed under 0.9 s after it held less than
-  // a second for certain. Started after the roll's answer instead, and read only
-  // once the settle loop below was done, a build that held exactly a second (run
-  // 1794583093's setTimeout 1000) was told "passed before a second" under load.
-  let pressedAt = 0;
-  await rollAndCheck(page, [6, 5], () => {
-    pressedAt = Date.now();
+  // The clock starts at the press (open issue O-006, 2026-12-01) and is watched by
+  // its own in-page timer, never the settle loop below: that loop's first read is
+  // preceded by a screenshot (diceAppearance), which is slow enough that a turn read
+  // after it lands ~1 s late and a 0.3 s hold (matrix f48pause, short-hold row)
+  // escapes the pause check. The watch polls /api/state from inside the page every
+  // 50 ms on the page's own clock from the press — the same `turn` the rest of the
+  // check reads — and records the first performance.now() it sees the turn leave
+  // white, so it keeps running while the settle loop takes its screenshots.
+  await rollAndCheck(page, [6, 5], async () => {
+    await page.evaluate(() => {
+      const started = performance.now();
+      let changed: number | null = null;
+      let busy = false;
+      let stopped = false;
+      const tick = async () => {
+        if (busy || stopped) return;
+        busy = true;
+        try {
+          const res = await fetch("/api/state", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: "{}",
+          });
+          const state = (await res.json()) as { turn?: string };
+          if (changed === null && state && state.turn !== "white") changed = performance.now();
+        } catch {
+          // A poll that missed is not the turn passing; keep watching.
+        }
+        busy = false;
+      };
+      void tick();
+      const iv = window.setInterval(() => void tick(), 50);
+      (window as any).__f48TurnWatch = {
+        elapsed: () => (changed === null ? null : changed - started),
+        stop: () => {
+          stopped = true;
+          window.clearInterval(iv);
+        },
+      };
+    });
     return page.getByTestId("rollBtn").click();
   });
   const rolledAt = Date.now();
-  // The first moment the turn is seen to have passed, if it has.
-  let passedAt: number | null = null;
 
   // The dice stay up, dimmed, inside the second the turn must hold. A roll
   // animates before it settles (run 1793559891 round 2: the dice faded in for
   // ~0.6 s, then sat at opacity 0.3 — a single read at 0.5 s caught the fade-in
   // and told a player "they don't dim" about dice that did). A fade-in is not a
-  // dim either, so judge the dice once they have settled — no animation running
-  // and the same look twice in a row — while the turn is still white, within
-  // 1.5 s of the roll.
+  // dim either, so judge the dice once they have settled — the same picture
+  // twice in a row — while the turn is still white, within 1.5 s of the roll.
   await page.waitForTimeout(300);
   const dead = await shownDice();
   expect(dead.length, "[aspect: dim] [needs: REQ-RENDER/die F39 F03 F45] the dice of a roll with no move left the screen").toBeGreaterThan(0);
-  const diceLook = () =>
-    page.getByTestId("die").evaluateAll((els) =>
-      els
-        .filter((el) => (el as HTMLElement).checkVisibility())
-        .map((el) => {
-          const s = getComputedStyle(el);
-          return el.getAnimations().length > 0 ? "moving" : `${s.opacity} ${s.filter} ${s.backgroundColor} ${s.color}`;
-        })
-        .join("|"),
-    );
-  let look = await diceLook();
+  let look = await diceAppearance(page);
   while (Date.now() - rolledAt < 1_500) {
     await page.waitForTimeout(100);
     const seen = await readState(page);
-    if (seen.turn !== "white" && passedAt === null) passedAt = Date.now();
     if ((await shownDice()).length === 0 || seen.turn !== "white") break;
-    const now = await diceLook();
-    if (now === look && !now.includes("moving")) break;
+    const now = await diceAppearance(page);
+    if (look.pixels !== null && now.pixels !== null && look.boxes === now.boxes && look.pixels.equals(now.pixels)) break;
     look = now;
   }
   // Each die against ITS OWN look in the live roll (class C02, 2026-12-01): against the
@@ -2160,17 +2209,20 @@ test("[F48] REQ-TURN — a no-move roll passes by itself", async ({ page }) => {
     `[aspect: dim] [needs: F03 F45] the dice of a roll with no move stand out ${fmt(deadStandout)} from the panel against ${fmt(liveStandout)} for the same dice of a live roll, and their numbers stand out ${fmt(deadLook)} against ${fmt(live)} from their faces`,
   ).toBe(true);
 
-  // It holds for about a second: judged on the first moment the turn was seen to
-  // pass, against the press. A pass first seen 0.9 s or more after the press is not
-  // called early — the check cannot say it was.
-  // Watched, not slept through: a settle loop that ended early left a 0.3 s hold
-  // unseen until 0.9 s, and so not called early (matrix f48pause, short-hold row).
-  while (passedAt === null && Date.now() - pressedAt < 900) {
-    if ((await readState(page)).turn !== "white") passedAt = Date.now();
-    else await page.waitForTimeout(50);
-  }
+  // It holds for about a second: judged on the first moment the watch saw the turn
+  // leave the player, against the press. A pass first seen 0.9 s or more after the
+  // press is not called early — the check cannot say it was. The watch ran its own
+  // 50 ms poll from the press while the settle loop took its screenshots, so a
+  // 0.3 s hold (matrix f48pause, short-hold row) is seen for what it is.
+  const pauseElapsed = await page.evaluate<number | null>(() => {
+    const watch = (window as any).__f48TurnWatch;
+    if (!watch) return null;
+    const elapsed = watch.elapsed();
+    watch.stop();
+    return elapsed;
+  });
   expect(
-    passedAt === null || passedAt - pressedAt >= 900,
+    pauseElapsed === null || pauseElapsed >= 900,
     "[aspect: pause] [needs: F03 F45] the turn passed before a second had gone by",
   ).toBe(true);
 
@@ -4101,21 +4153,45 @@ test("[F97] REQ-DICE-COLOUR — later rolls show the roller's own dice in the ro
       `[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die] ${when}: the screen shows ${dice.length} dice, not the roller's two`,
     ).toBe(2);
 
+    // A build may draw its dice with a fading roll animation (a `die rolling`
+    // class that starts them see-through for ~0.6 s), and the colour and the
+    // "played" state below are read off each die's computed style. Read only once
+    // the dice have settled on the picture: a die caught mid-fade reads as already
+    // played. Dice that never settle are F93's finding, never a guess made here.
+    expect(
+      await waitForDiceSettled(page),
+      "[needs: F93] the dice never held still after the roll",
+    ).toBe(true);
+
     // A die the HUMAN has already played is faded (`.die.used`, opacity .32) and
     // its colour is no longer its own. The computer's own dice render faded from
     // the moment they appear (renderDice(s.aiDice, [], "ai")), so a fade there is
-    // the normal look — only a faded die on the human's roll signals the moment
-    // was missed and the check looked too late.
+    // the normal look — only a faded die on the human's roll is judged. Whether
+    // it was really played is the game's OWN state (remaining dice shorter than
+    // the roll, or the roll gone), never the fade alone: played → looked too
+    // late (setup alarm); unplayed and faded → the build's fault, told.
     if (roller === "white") {
       const played = await page.getByTestId("die").evaluateAll((els) =>
         els
           .filter((el) => (el as HTMLElement).checkVisibility())
           .filter((el) => Number.parseFloat(getComputedStyle(el as HTMLElement).opacity) < 0.9).length,
       );
-      expect(
-        played,
-        `[setup] [needs: REQ-RENDER/die REQ-TESTID/die] ${when}: the dice were already played (faded) when the check looked, so their colour can no longer be read — the grader looked too late`,
-      ).toBe(0);
+      const now = await readState(page);
+      // Same dice-only rule as F61: a die left the roll (remainingDice shorter than
+      // dice) or the roll is gone (dice cleared). The turn is not used — the opening
+      // hands the turn to black by right of the throw before any die is played.
+      const alreadyPlayed = now.dice.length === 0 || now.remainingDice.length < now.dice.length;
+      if (alreadyPlayed) {
+        expect(
+          played,
+          `[setup] [needs: REQ-RENDER/die REQ-TESTID/die] ${when}: the dice were already played (faded) when the check looked, so their colour can no longer be read — the grader looked too late`,
+        ).toBe(0);
+      } else {
+        expect(
+          played,
+          `[aspect: faded] [needs: REQ-RENDER/die REQ-TESTID/die] ${when}: the dice already look greyed out as if played before any was played: ${played} of the two dice read faded (opacity < 0.9) while the game's state says no die is spent`,
+        ).toBe(0);
+      }
     }
 
     const [whitePiece, blackPiece] = [await pieceBox("white"), await pieceBox("black")];

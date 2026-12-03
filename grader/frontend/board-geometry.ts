@@ -700,6 +700,96 @@ export async function waitForBoardSettled(page: Page): Promise<void> {
   }
 }
 
+/**
+ * What the dice look like RIGHT NOW, read as a PICTURE: the drawn box of every
+ * visible `[data-testid="die"]` (each rounded `x,y,width,height`, joined with
+ * `|`) and the PNG of the patch those dice occupy — padded by 4 px and clamped
+ * to the viewport. The grader judges the picture a player sees, so "is it still
+ * moving?" is answered by comparing photographs, never by asking the DOM which
+ * animations it thinks are running: a build may fade or shake a die with no
+ * running animation listed at all, and one with a declared-but-finished
+ * animation is perfectly still.
+ *
+ * `animations: "allow"` is stated rather than left to the default so the
+ * capture photographs live motion — disabling animations here would make every
+ * die look settled. `boxes` is empty and `pixels` null when no die is visible:
+ * there is nothing on screen to settle on or to photograph.
+ */
+export async function diceAppearance(page: Page): Promise<{ boxes: string; pixels: Buffer | null }> {
+  const { boxes, clip } = await page.evaluate((): {
+    boxes: string;
+    clip: { x: number; y: number; width: number; height: number } | null;
+  } => {
+    const dice = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="die"]'))
+      .filter((element) => element.checkVisibility())
+      .map((element) => element.getBoundingClientRect())
+      .filter((rect) => rect.width > 2 && rect.height > 2);
+    if (dice.length === 0) return { boxes: "", clip: null };
+    const pad = 4;
+    const x = Math.max(0, Math.min(...dice.map((rect) => rect.x)) - pad);
+    const y = Math.max(0, Math.min(...dice.map((rect) => rect.y)) - pad);
+    const right = Math.min(innerWidth, Math.max(...dice.map((rect) => rect.right)) + pad);
+    const bottom = Math.min(innerHeight, Math.max(...dice.map((rect) => rect.bottom)) + pad);
+    const boxes = dice
+      .map((rect) => `${Math.round(rect.x)},${Math.round(rect.y)},${Math.round(rect.width)},${Math.round(rect.height)}`)
+      .join("|");
+    return {
+      boxes,
+      clip: { x, y, width: Math.max(1, right - x), height: Math.max(1, bottom - y) },
+    };
+  });
+  const pixels = clip ? await page.screenshot({ clip, animations: "allow" }).catch(() => null) : null;
+  return { boxes, pixels };
+}
+
+/**
+ * Wait until the dice STOP MOVING, judged on the picture alone. A build may
+ * draw a roll with a fade-in (a `die rolling` class that starts the dice
+ * see-through for ~0.6 s, or the golden's `.die.rolling` shake), and a
+ * computed-style read mid-flight samples a die at an opacity it will never
+ * hold. F61 and F97 judge a die's colour and its "played" state (computed
+ * opacity below 0.9), so a die caught mid-fade-in reads as already played and
+ * raises the "looked too late" setup alarm about dice that were never played.
+ *
+ * `diceAppearance` is sampled ten times a second — 100 ms apart, by default —
+ * and the dice count as settled only when two consecutive samples have BOTH the
+ * same drawn boxes AND byte-identical pixels. Both halves matter: a re-render
+ * that moves the dice restarts the window even when the old patch happens to
+ * match, and a die fading or shaking inside an unchanged box is caught by the
+ * pixels. Nothing asks the DOM about animations, transitions or their names, so
+ * a build that animates without saying so is still held to the wait, and a
+ * build that declares an animation it never runs is not.
+ *
+ * Gives up after `timeoutMs` (default 3000 — comfortably past a 0.6 s roll
+ * animation) and returns false, as it does when the dice leave the screen
+ * between samples or anything at all is thrown. It NEVER throws: dice that
+ * never settle are F93's finding, not this helper's, and the caller withholds
+ * on the false.
+ */
+export async function waitForDiceSettled(
+  page: Page,
+  opts?: { timeoutMs?: number; intervalMs?: number },
+): Promise<boolean> {
+  const timeoutMs = opts?.timeoutMs ?? 3000;
+  const intervalMs = opts?.intervalMs ?? 100;
+  try {
+    let previous = await diceAppearance(page);
+    if (previous.pixels === null) return false;
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      await page.waitForTimeout(intervalMs);
+      const current = await diceAppearance(page);
+      // The dice went away between samples: there is nothing left to settle on.
+      if (current.pixels === null) return false;
+      if (current.boxes === previous.boxes && current.pixels.equals(previous.pixels)) return true;
+      previous = current;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 export interface TriangleSample {
   num: number;
   row: "top" | "bottom";
