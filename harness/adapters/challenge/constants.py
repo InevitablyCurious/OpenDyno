@@ -385,6 +385,12 @@ _CONSTRAINTS = _PACK.text("repair/constraints.md")
 _TEAM_HEADER = _PACK.text("repair/team-header.md")
 # The team's opener when the tester has nothing they could say (feedback.py).
 _TEAM_HEADER_ALONE = _PACK.text("repair/team-header-alone.md")
+# The team's opener at a BACKEND build phase, where the team was in the code
+# alone and must say only what that phase's checks covered. Chosen by the
+# build-phase index: 1 = engine, 2 = AI, 3 = server.
+_TEAM_HEADER_ENGINE = _PACK.text("repair/team-header-engine.md")
+_TEAM_HEADER_AI = _PACK.text("repair/team-header-ai.md")
+_TEAM_HEADER_SERVER = _PACK.text("repair/team-header-server.md")
 
 # The two list headers and the fixed-problems opener. Singular and plural are
 # separate files rather than a formatted string: a challenge author writes the
@@ -394,6 +400,10 @@ _FEEDBACK_HEADER_FIRST = _PACK.text("repair/first-round.md")
 _FEEDBACK_HEADER_REPEAT = _PACK.text("repair/repeat-round.md")
 _FIXED_OPENER_ONE = _PACK.text("repair/fixed-one.md")
 _FIXED_OPENER_MANY = _PACK.text("repair/fixed-many.md")
+# The same two openers in the team's voice, for a backend build phase: the
+# team's own checks pass now, rather than the player saying "that fixed it".
+_FIXED_OPENER_ONE_BACKEND = _PACK.text("repair/fixed-one-backend.md")
+_FIXED_OPENER_MANY_BACKEND = _PACK.text("repair/fixed-many-backend.md")
 
 # The two regression openers, one per channel. A check that PASSED the
 # immediately-previous graded round and fails now is the model's own fix

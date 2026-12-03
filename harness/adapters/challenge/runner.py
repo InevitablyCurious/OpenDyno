@@ -2239,10 +2239,15 @@ class ChallengeRunner(
                         # The pass verdict is no longer a separate `_run_cell_attempt`
                         # (`verdict-pass-N`); it is folded into the single feedback
                         # message below. Empty string when nothing newly passed.
+                        # A BACKEND PHASE HAS NO PLACE AND NO GAME: the grade is
+                        # its backend check set alone, so the player never plays
+                        # and the telling is the team's alone (feedback.py).
+                        backend_phase = self._is_backend_phase(phase.layer)
                         pass_verdict = self._build_pass_verdict(
                             newly_passing=newly_passing,
                             told=told_first_label,
                             still_failing=still_failing,
+                            backend_phase=backend_phase,
                         )
 
                         feedback_checks = [
@@ -2398,6 +2403,7 @@ class ChallengeRunner(
                             broke_earlier=broke_earlier,
                             phase_work=phase.work,
                             respec=self._respec_for(stage_view.visible),
+                            backend_phase=backend_phase,
                         )
                         # WO-FEEDBACK-ONEPHASE: fold the pass verdict into the single
                         # round message — the player acknowledges what is fixed, then

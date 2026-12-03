@@ -35,8 +35,10 @@ from .constants import (
     _FEEDBACK_HEADER_FIRST,
     _FEEDBACK_HEADER_REPEAT,
     _FIXED_OPENER_MANY,
+    _FIXED_OPENER_MANY_BACKEND,
     _GRADER_DIR,
     _FIXED_OPENER_ONE,
+    _FIXED_OPENER_ONE_BACKEND,
     _PACK,
     _SPEC,
     _PASS_VERDICT_MAX_LISTED,
@@ -45,7 +47,10 @@ from .constants import (
     _STUB_SENTINEL,
     _TEAM_EXCUSE_ELIMINATOR,
     _TEAM_HEADER,
+    _TEAM_HEADER_AI,
     _TEAM_HEADER_ALONE,
+    _TEAM_HEADER_ENGINE,
+    _TEAM_HEADER_SERVER,
     _TEAM_REGRESSION_HEADER,
 )
 from .exceptions import MissingFeedbackOverrideError
@@ -54,6 +59,15 @@ from .stages import (
     finding_message,
     is_brief,
 )
+
+
+# One backend team header per backend phase, keyed by the phase-plan index
+# (phase 1 = engine, 2 = AI, 3 = server — the phase plan's fixed order).
+_BACKEND_TEAM_HEADERS = {
+    1: _TEAM_HEADER_ENGINE,
+    2: _TEAM_HEADER_AI,
+    3: _TEAM_HEADER_SERVER,
+}
 
 
 def load_feedback_overrides(path: Path) -> dict[str, dict[str, str]]:
@@ -743,6 +757,29 @@ class FeedbackMixin:
         return "team"
 
     @classmethod
+    def _is_backend_phase(cls, layer: int | None) -> bool:
+        """A phase is backend-only when it declares no grader layer (engine/AI/server).
+
+        THE ONE PLACE the telling branches on phase. The phase plan declares
+        ``layer: null`` for the three backend phases and ``1..3`` for the layered
+        frontend phases; a backend phase's grade is its backend check set alone —
+        no page/layer checks — so the player never plays there and the team
+        speaks alone.
+        """
+        return layer is None
+
+    @classmethod
+    def _backend_team_header(cls, phase_index: int) -> str:
+        """The team header for one backend phase, naming only what it checked."""
+        try:
+            return _BACKEND_TEAM_HEADERS[phase_index]
+        except KeyError:
+            raise ValueError(
+                f"no backend team header for phase {phase_index}; a backend "
+                "phase is exactly engine (1), AI (2) or server (3)"
+            ) from None
+
+    @classmethod
     def _feedback_overrides(cls) -> dict[str, dict[str, str]]:
         """Human-written symptom lines, keyed by gate token or exact check text.
 
@@ -1141,6 +1178,7 @@ class FeedbackMixin:
         newly_passing: list[str],
         told: dict[str, str],
         still_failing: list[str] | tuple[str, ...] = (),
+        backend_phase: bool = False,
     ) -> str:
         """What the player says about the complaints that are now gone.
 
@@ -1204,7 +1242,14 @@ class FeedbackMixin:
         if not deduped:
             return ""
 
-        opener = _FIXED_OPENER_ONE if len(deduped) == 1 else _FIXED_OPENER_MANY
+        if backend_phase:
+            opener = (
+                _FIXED_OPENER_ONE_BACKEND
+                if len(deduped) == 1
+                else _FIXED_OPENER_MANY_BACKEND
+            )
+        else:
+            opener = _FIXED_OPENER_ONE if len(deduped) == 1 else _FIXED_OPENER_MANY
         # Generous, but bounded: naming what got fixed is the signal that stops
         # the model undoing it, and a numbered list holds far more than the old
         # comma-spliced sentence could. The tail keeps a mass pass from turning
@@ -1217,7 +1262,14 @@ class FeedbackMixin:
         if remaining:
             noun = "thing" if remaining == 1 else "things"
             lines.append("")
-            lines.append(f"({remaining} other {noun} I mentioned look fine now too.)")
+            if backend_phase:
+                lines.append(
+                    f"({remaining} other {noun} the team mentioned look fine now too.)"
+                )
+            else:
+                lines.append(
+                    f"({remaining} other {noun} I mentioned look fine now too.)"
+                )
         return "\n".join(lines)
 
     @classmethod
@@ -1236,6 +1288,7 @@ class FeedbackMixin:
         phase_index: int | None = None,
         broke_earlier: set[str] | None = None,
         phase_work: str | None = None,
+        backend_phase: bool = False,
     ) -> str:
         """Compose the message the model receives after a failed attempt.
 
@@ -1440,6 +1493,12 @@ class FeedbackMixin:
             if not label or label in seen:
                 continue
             seen.add(label)
+            if backend_phase and channel == "tester":
+                # At a backend phase the player never plays, so the team speaks
+                # alone: a check the per-check routing assigned to the tester
+                # (only a server-phase boot finding can be one) is told by the
+                # team under the per-phase header, never dropped.
+                channel = "team"
             by_channel[channel].append(label)
             if channel == "tester" and raw_check in (broke_earlier or set()):
                 broke.append(label)
@@ -1490,9 +1549,9 @@ class FeedbackMixin:
             bool(by_channel["tester"])
             or not by_channel["team"]
             or not tester_fell_silent
-        )
+        ) and not backend_phase
 
-        lines: list[str] = [_EXCUSE_ELIMINATOR, ""]
+        lines: list[str] = [] if backend_phase else [_EXCUSE_ELIMINATOR, ""]
         if tester_speaks:
             # A REGRESSION GETS ITS OWN OPENER, FIRST: a check that passed the
             # immediately-previous graded round and fails now is the model's own
@@ -1563,7 +1622,10 @@ class FeedbackMixin:
                 team_alone = not tester_speaks and not regressed["team"]
                 if not team_alone:
                     lines.append("")
-                lines += [_TEAM_HEADER_ALONE if team_alone else _TEAM_HEADER, ""]
+                if backend_phase:
+                    lines += [cls._backend_team_header(phase_index), ""]
+                else:
+                    lines += [_TEAM_HEADER_ALONE if team_alone else _TEAM_HEADER, ""]
                 for n, label in enumerate(ordinary_team, start=1):
                     lines.append(f"{n}) {label}")
             lines += ["", _TEAM_EXCUSE_ELIMINATOR]
