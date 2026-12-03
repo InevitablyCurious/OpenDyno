@@ -900,9 +900,6 @@ describe("Backgammon backend server-path integrity", () => {
         off: { white: 13, black: 14 },
         dice: [2, 4],
         higher: 4,
-        // Said in the finding, so a model can set the same position up and see it (proof run 1796322005: it heard
-        // "only one of the two can be used" and filtered for a roll where one number never appears at all).
-        where: "black's last checker on 5 and white holding 11 with two, a roll of 2-4: the 2 alone (5 to 7) or the 4 alone (5 to 9) can be played, but not both",
       },
       {
         black: 6,
@@ -915,7 +912,6 @@ describe("Backgammon backend server-path integrity", () => {
         off: { white: 12, black: 14 },
         dice: [5, 2],
         higher: 5,
-        where: "black's last checker on 6 and white holding 13 with two, a roll of 5-2: the 2 alone (6 to 8) or the 5 alone (6 to 11) can be played, but not both",
       },
     ];
     for (const spot of spots) {
@@ -976,7 +972,7 @@ describe("Backgammon backend server-path integrity", () => {
                 hard: `[aspect: hardlist] [seen: your engine's own list for that roll offers the ${smaller} alone as well as the ${spot.higher} alone]`,
               }[difficulty]
             : { easy: "[aspect: easy]", medium: "[aspect: medium]", hard: "[aspect: hard]" }[difficulty];
-          expect(played, `${level} [needs: G39] the computer played the ${played} when only the ${spot.higher} could be used, on ${difficulty} (${spot.where})`).toBe(
+          expect(played, `${level} [needs: G39] the computer played the ${played} when only the ${spot.higher} could be used, on ${difficulty}`).toBe(
             spot.higher,
           );
         }
