@@ -2432,15 +2432,15 @@
       "repeat": "Their timing again: {measured} — on the board itself, the computer's opening moves still aren't half a second apart."
     },
     "G30.easy": {
-      "first": "On the easy setting, they let your computer take a turn through your server where either of its two numbers moves its checker but not both, and it plays the smaller one — when only one number can be used, the bigger one is played, on every setting.",
+      "first": "On the easy setting, they let your computer take a turn through your server (POST /api/ai) where either of its two numbers moves its checker but not both: {measured} — when only one number can be used, the bigger one is played, on every setting.",
       "repeat": "Through your server (POST /api/ai), {measured}: the smaller number, where only one of the two can be used."
     },
     "G30.medium": {
-      "first": "On the medium setting, they let your computer take a turn through your server where either of its two numbers moves its checker but not both, and it plays the smaller one — when only one number can be used, the bigger one is played, on every setting.",
+      "first": "On the medium setting, they let your computer take a turn through your server (POST /api/ai) where either of its two numbers moves its checker but not both: {measured} — when only one number can be used, the bigger one is played, on every setting.",
       "repeat": "Through your server (POST /api/ai), {measured}: the smaller number, where only one of the two can be used."
     },
     "G30.hard": {
-      "first": "On the hard setting, they let your computer take a turn through your server where either of its two numbers moves its checker but not both, and it plays the smaller one — when only one number can be used, the bigger one is played, on every setting.",
+      "first": "On the hard setting, they let your computer take a turn through your server (POST /api/ai) where either of its two numbers moves its checker but not both: {measured} — when only one number can be used, the bigger one is played, on every setting.",
       "repeat": "Through your server (POST /api/ai), {measured}: the smaller number, where only one of the two can be used."
     },
     "F88.passed": {
