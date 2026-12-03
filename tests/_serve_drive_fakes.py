@@ -397,6 +397,20 @@ def _pack_factory(phases: list[Phase]) -> type:
         def build_step_message(self, k: int) -> str:
             return f"BUILD STEP {k}"
 
+        def cumulative_checks(self, up_to_index: int) -> tuple[str, ...]:
+            """The real rule (``harness/prompt_pack.py``): phases 1..K's own
+            ``checks``, in plan order, each id kept at its first position.
+
+            The runner hands this straight to the grader's ``--checks``, so the
+            fake must answer with the same union — a plan of plain ``Phase``s
+            carries ``checks=()`` unless the test declared them."""
+            merged: dict[str, None] = {}
+            for phase in phases:
+                if phase.index <= up_to_index:
+                    for check in phase.checks:
+                        merged.setdefault(check, None)
+            return tuple(merged)
+
         def whole_spec(self) -> str:
             return "\n\n".join(p.text for p in phases)
 

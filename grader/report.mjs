@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   foldGateResults,
+  gateInScope,
   layerVerdict,
   loadRoster,
   makeMatcher,
@@ -90,6 +91,88 @@ if (layerArg != null && !(Number.isInteger(layerParsed) && layerParsed >= 1 && l
 }
 const LAYER = layerParsed;
 
+// ── CHECKS — grade an explicit set of gates ─────────────────────────────────
+//
+// `--checks G01,F20,REQ-BIND/boot` grades exactly the named gates and reports
+// every other gate as `not_graded` (never `fail`): it did not fail, it was not
+// asked. A token is one of the three roster identities a reader can quote — a
+// bare token that names exactly one test (`G01`), the slug id
+// (`backend/gates-01-08.test.ts::[G01] …`), or a conformance REQ key
+// (`REQ-BIND/boot`, or a template such as `REQ-STATE/state.{x}`).
+//
+// `--checks-file <path>` grades the ids in that file, one per line, trimmed.
+// It is the unambiguous form for an id whose own text contains a comma (a
+// vitest title like "…no off, no bar, and none in winner home"), where the
+// comma form would split one id into several. Blank lines are ignored; an
+// empty file is refused, exactly like a bare `--checks`.
+//
+// A PRESENT SELECTOR THAT NAMES NOTHING IS AN ERROR, NEVER A FULL GRADE. This
+// process reads only the flags it asks for (`argValue`), so a selector nobody
+// validated falls through to "no scope" and grades everything — the exact
+// opposite of what was asked, with a confident verdict attached. A bare
+// `--checks` (no value) is refused here; an unknown id is refused once the
+// roster is loaded, because resolving an id needs the roster.
+const checksFilePresent = process.argv.includes("--checks-file");
+const checksFileArg = argValue("--checks-file");
+const checksPresent = process.argv.includes("--checks");
+const checksArg = argValue("--checks");
+let CHECK_SET = null;
+
+if (checksFilePresent && checksPresent) {
+  process.stderr.write(
+    "[report] pass exactly one of --checks or --checks-file, never both — this is never a full grade\n",
+  );
+  process.exit(2);
+}
+
+if (checksFilePresent) {
+  if (checksFileArg == null) {
+    process.stderr.write(
+      "[report] --checks-file needs a path to a file listing one check id per line — this is never a full grade\n",
+    );
+    process.exit(2);
+  }
+  let fileText;
+  try {
+    fileText = fs.readFileSync(checksFileArg, "utf8");
+  } catch (error) {
+    process.stderr.write(
+      `[report] --checks-file ${JSON.stringify(checksFileArg)} is unreadable: ${error?.message ?? error} — this is never a full grade\n`,
+    );
+    process.exit(2);
+  }
+  const tokens = fileText
+    .split(/\r?\n/)
+    .map((token) => token.trim())
+    .filter((token) => token.length > 0);
+  if (tokens.length === 0) {
+    process.stderr.write(
+      `[report] --checks-file ${JSON.stringify(checksFileArg)} names no check ids: expected one id per line — this is never a full grade\n`,
+    );
+    process.exit(2);
+  }
+  CHECK_SET = new Set(tokens);
+} else if (checksPresent) {
+  const tokens = String(checksArg ?? "")
+    .split(",")
+    .map((token) => token.trim())
+    .filter((token) => token.length > 0);
+  if (tokens.length === 0) {
+    process.stderr.write(
+      `[report] --checks ${JSON.stringify(checksArg ?? "")} names no check ids: expected a `
+        + "comma-separated list of gate ids — this is never a full grade\n",
+    );
+    process.exit(2);
+  }
+  CHECK_SET = new Set(tokens);
+}
+
+// THE SELECTOR THIS PASS RUNS UNDER. Both fields null is the full grade — the
+// exact behaviour every existing consumer reads. One object is handed unchanged
+// to the fold, the membership test and the verdict, so the three can never
+// disagree about which gates were asked for.
+const SCOPE = LAYER != null || CHECK_SET != null ? { layer: LAYER, checks: CHECK_SET } : null;
+
 // The layer a told problem belongs to, as layers.json places it: the check's own
 // entry (a number or {layer}) — `[F03] …` → F03, `conformance:REQ-RENDER/x — …`
 // → that requirement, a key ending in "/" covering its family — else the layer of
@@ -121,6 +204,101 @@ function problemLayer(check) {
     }
   }
   return 1;
+}
+
+// ── WHICH GATE A TOLD CHECK NAMES ───────────────────────────────────────────
+//
+// `problems[]` and `failed_gates[]` carry check STRINGS, not roster rows, and
+// the phases shape them differently:
+//   conformance  "conformance:REQ-RENDER/die — the dice are drawn after a roll"
+//                (the REQ key, then the description the pregate wrote)
+//   backend/page "[G20] the AI accepts a take"  (the bracket token, then the
+//                test's own title, as vitest/playwright report it)
+// Resolving that string back to a roster gate is what lets a check-id selector
+// scope both lists. An id that names no gate is kept IN SCOPE — the same
+// conservative `return 1` problemLayer has always used for an id no layer names
+// — because a scoped run must never hide a finding it cannot classify.
+const CHECK_TOKEN_RE = /^\[([A-Z]+\d+)\]/;
+const CHECK_REQ_RE = /(?:^|:)(REQ-[A-Z]+\/[^\s—]*)/;
+
+/** A title as comparable text: the bracket token removed, whitespace collapsed. */
+function checkText(raw) {
+  return String(raw ?? "")
+    .replace(/^\s*\[[A-Z]+\d*\]\s*/, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * The roster gate a check string names, or null.
+ *
+ * A bracket token names its gate only when it is unique. A reused token
+ * (G03/G10/G12/G13/G14/G24/G35/E03) names several gates, so the check's own
+ * text picks the one — and when it picks none, the answer is null, which keeps
+ * the finding in scope rather than guessing a gate.
+ */
+function problemGate(check) {
+  const raw = String(check ?? "");
+  const token = CHECK_TOKEN_RE.exec(raw)?.[1] ?? null;
+  if (token == null) return null;
+  const candidates = ROSTER.gates.filter((g) => g.gate_token === token);
+  if (candidates.length <= 1) return candidates[0] ?? null;
+  const wanted = checkText(raw);
+  const matches = candidates.filter(
+    (g) => checkText(g.title) === wanted || checkText(g.test_name) === wanted,
+  );
+  return matches.length === 1 ? matches[0] : null;
+}
+
+/** The conformance REQ-* key a check string carries, or null. */
+function checkKey(check) {
+  return CHECK_REQ_RE.exec(String(check ?? ""))?.[1] ?? null;
+}
+
+const escapeForPattern = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Is a REQ-* key covered by the requested set?
+ *
+ * Keyed by COVERAGE, not equality: the conformance join names 97 gates with 31
+ * setup keys, three of them templates — `REQ-STATE/state.{x}` covers all 21
+ * state gates. A template token is matched by substituting `{x}` for one
+ * non-space run and anchoring the result, so `REQ-STATE/state.{x}` covers
+ * `REQ-STATE/state.pip` and nothing in another family.
+ */
+function keyCovered(key) {
+  if (CHECK_SET == null) return false;
+  if (CHECK_SET.has(key)) return true;
+  for (const token of CHECK_SET) {
+    if (!token.includes("{x}")) continue;
+    const pattern = `^${token.split("{x}").map(escapeForPattern).join("\\S+")}$`;
+    if (new RegExp(pattern).test(key)) return true;
+  }
+  return false;
+}
+
+/**
+ * Is this check string inside the pass's scope?
+ *
+ * The ONE predicate both `problems` and `failed_gates` are filtered by, so the
+ * two lists can never disagree about what a scoped run told.
+ */
+function checkInScope(check) {
+  if (SCOPE == null) return true;
+  const gate = problemGate(check);
+  if (gate != null) return gateInScope(gate, SCOPE);
+  const key = checkKey(check);
+  if (key != null && keyCovered(key)) return true;
+  // A check no gate or key resolved is placed by the layer map when this pass
+  // carries a layer — the authored fallback a `--layer` run has always used, and
+  // the union a `--layer … --checks …` run promises (a gate in EITHER is in).
+  if (SCOPE.layer != null) return problemLayer(check) <= SCOPE.layer;
+  // A conformance key outside the requested set is the one case a set run can
+  // classify as out: it named a gate and the pass did not ask for it.
+  if (key != null) return false;
+  // Unclassifiable with no layer to place it by: keep it (see the note above).
+  return true;
 }
 
 // Null when absent or unparseable — the phase notice omits a null `attempt`
@@ -195,6 +373,30 @@ if (LAYER != null && !ROSTER.available) {
 if (LAYER != null && ROSTER.gates.some((g) => g.layer == null)) {
   process.stderr.write("[report] --layer requires a roster carrying per-gate layer (regenerate with roster.mjs); the supplied roster does not\n");
   process.exit(2);
+}
+
+// A CHECK-ID SELECTOR NEEDS GATES TO SELECT. An id nobody can resolve would
+// otherwise select nothing, and a scope that selects nothing must never be
+// published as a pass — `layerVerdict` refuses the empty scope, but an early,
+// NAMED refusal is the honest one and it is the only place the unknown id can
+// still be quoted back.
+if (CHECK_SET != null) {
+  if (!ROSTER.available) {
+    process.stderr.write(
+      `[report] the check-id selector requires a roster to resolve ids: ${ROSTER.reason ?? "no roster"}\n`,
+    );
+    process.exit(2);
+  }
+  const unknown = [...CHECK_SET].filter(
+    (token) => !ROSTER.gates.some((g) => g.id === token || g.key === token),
+  );
+  if (unknown.length > 0) {
+    process.stderr.write(
+      `[report] the check-id selector names gate(s) this roster does not carry: ${unknown.join(", ")} — `
+        + "a check-id selector never falls back to a full grade\n",
+    );
+    process.exit(2);
+  }
 }
 
 /**
@@ -719,18 +921,18 @@ async function runPhase(phase, fn) {
 }
 
 /**
- * Does this phase hold any gate the requested layers cover?
+ * Does this phase hold any gate the requested selector covers?
  *
- * A phase whose gates are ALL above the requested layer has nothing to measure,
- * so running it would spend the board's time to produce rows that are reported
- * `not_graded` regardless. `backend` is the case that matters: it carries no
- * layer-1 or layer-2 gate at all, so `--layer 1|2` must not boot it.
+ * A phase whose gates are ALL out of scope has nothing to measure, so running
+ * it would spend the board's time to produce rows that are reported
+ * `not_graded` regardless. The layer case the map makes honest: `--layer 2`
+ * must not boot the backend (its only low gate is G40, stamped layer 1; the
+ * other 39 sit at layer 3), and a `--checks REQ-BIND/boot` pass must not boot
+ * the backend or the browser at all. Membership decides it, never a phase name.
  */
 function phaseSelected(phase) {
-  if (LAYER == null) return true;
-  return ROSTER.gates.some(
-    (g) => g.phase === phase && typeof g.layer === "number" && g.layer <= LAYER,
-  );
+  if (SCOPE == null) return true;
+  return ROSTER.gates.some((g) => g.phase === phase && gateInScope(g, SCOPE));
 }
 
 /**
@@ -744,7 +946,10 @@ function phaseSelected(phase) {
  * phase the board would then wait to see close.
  */
 function skippedPhase(phase) {
-  process.stderr.write(`[report] skip phase=${phase} reason=no gate selected at layer ${LAYER}\n`);
+  const reason = CHECK_SET != null
+    ? "no gate in the requested check set"
+    : `no gate selected at layer ${LAYER}`;
+  process.stderr.write(`[report] skip phase=${phase} reason=${reason}\n`);
   return {
     passed: true,
     problems: [],
@@ -832,22 +1037,24 @@ async function main() {
     frontend: frontend.passed,
   };
 
-  // A LAYER RUN TELLS ONLY ITS LAYERS. The verdict is scoped by the fold; the
+  // A SCOPED RUN TELLS ONLY ITS SCOPE. The verdict is scoped by the fold; the
   // problem list is what the harness turns into told lines, so it is scoped the
-  // same way. A layer-1 pass of the golden listed REQ-RENDER/die-reload (layer 3)
-  // as "never evaluated", which would reach a model building only the board.
+  // same way, by the same predicate. A layer-1 pass of the golden listed
+  // REQ-RENDER/die-reload (layer 3) as "never evaluated", which would reach a
+  // model building only the board — and a `--checks G01` pass must not tell
+  // every other gate's line either.
   const problems = dedupeProblems([
     ...conformance.problems,
     ...backend.problems,
     ...frontend.problems,
-  ]).filter((p) => LAYER == null || problemLayer(p.check) <= LAYER);
+  ]).filter((p) => checkInScope(p.check));
   // Scoped like the problems: run 1794248721's layer-1 grade counted 60 failed
   // gates, 52 of them layer-2/3 gates this pass never graded (8 truly failed).
   const failedGates = dedupeStrings([
     ...conformance.failedGates,
     ...backend.failedGates,
     ...frontend.failedGates,
-  ]).filter((check) => LAYER == null || problemLayer(check) <= LAYER);
+  ]).filter((check) => checkInScope(check));
 
   // RENDER-BLOCKED: one structured fact for the report, plus synthetic
   // problems in TWO VOICES so the model hears both what the integration team
@@ -926,17 +1133,19 @@ async function main() {
     phaseRan,
     timedOutFiles: new Set(backend.timedOutFiles ?? []),
     layer: LAYER,
+    checks: CHECK_SET,
   });
 
   // THE VERDICT IS DECIDED AFTER THE FOLD, because only the fold knows which
   // gates this pass was asked to grade. Unscoped it stays exactly the phase
-  // conjunction it always was; scoped it is the conjunction over layers 1..N,
-  // where everything above N came back `not_graded` and is out of the
-  // denominator rather than failing it.
+  // conjunction it always was; scoped it is the conjunction over the selected
+  // gates (layers 1..N and/or the named check set), where everything out of
+  // scope came back `not_graded` and is out of the denominator rather than
+  // failing it.
   const verdict =
-    LAYER == null
+    SCOPE == null
       ? (Object.values(results).every(Boolean) ? "PASS" : "FAIL")
-      : (layerVerdict(folded.gate_results, LAYER) ? "PASS" : "FAIL");
+      : (layerVerdict(folded.gate_results, SCOPE) ? "PASS" : "FAIL");
 
   const report = {
     target: TARGET,
@@ -950,11 +1159,19 @@ async function main() {
     failed_gates: failedGates,
     // WO-GATE-ROSTER additions. Purely additive — nothing above is altered.
     ...folded,
-    // WHICH PASS THIS WAS. Only present on a `--layer` run: an unscoped report
-    // keeps its exact prior shape, and a scoped one states both the layers it
-    // covered and the phases that therefore never booted — so a reader can tell
-    // "not measured" from "not asked for" without diffing two reports.
-    ...(LAYER != null ? { layer: LAYER, skipped_phases: skippedPhases } : {}),
+    // WHICH PASS THIS WAS. Only present on a scoped run (`--layer` and/or
+    // `--checks`): an unscoped report keeps its exact prior shape, and a scoped
+    // one states the selectors it ran under and the phases that therefore never
+    // booted — so a reader can tell "not measured" from "not asked for" without
+    // diffing two reports. `checks` is the list the scope was built from (the
+    // bare tokens, before roster resolution), never null on a set run.
+    ...(SCOPE == null
+      ? {}
+      : {
+          layer: LAYER,
+          checks: CHECK_SET == null ? null : [...CHECK_SET],
+          skipped_phases: skippedPhases,
+        }),
     // ── IS THIS ATTEMPT A MEASUREMENT AT ALL? ────────────────────────────
     ...gradability({ backend, frontend, conformance, folded }),
     // AFTER both spreads, deliberately: nothing may shadow this field.
@@ -1017,6 +1234,8 @@ main().catch((error) => {
       matcher: MATCHER,
       observed: [],
       phaseRan: { conformance: false, backend: false, frontend: false },
+      layer: LAYER,
+      checks: CHECK_SET,
     }),
     // The runner threw: nothing was measured, so no render-blocked cause can
     // be claimed.

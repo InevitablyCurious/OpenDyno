@@ -156,8 +156,12 @@
       "repeat": "The game reached a winner again, and the win reported was still none of single, gammon, or backgammon."
     },
     "G16": {
-      "first": "They start a second copy of your server while one is already running, and it doesn't stop with an error saying the port is in use.",
-      "repeat": "They started a second copy again, and it still doesn't stop with an error saying the port is in use."
+      "first": "They start your server and read the game state it answers, and {measured}.",
+      "repeat": "They start your server and read the game state it answers again, and {measured}."
+    },
+    "G16.port": {
+      "first": "They start a second copy of your server while one is already running, and {measured}.",
+      "repeat": "They start a second copy of your server again, and {measured}."
     },
     "G17": {
       "first": "They ask your engine for moves onto a point the other side holds with a single checker, and it doesn't offer the hit.",

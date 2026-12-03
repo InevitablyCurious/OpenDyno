@@ -121,6 +121,7 @@ def gate_argv(
     image: str = IMAGE,
     run_identity: str | None = None,
     layer: int | None = None,
+    checks: tuple[str, ...] | None = None,
     gates_dir: Path | None = None,
 ) -> list[str]:
     """`docker run ...` for one grading pass.
@@ -135,6 +136,11 @@ def gate_argv(
     nothing and grades the baked source. ``node_modules`` is never overlaid:
     the image's is the linux build the container runs, and a host copy mounted
     over it would shadow it.
+
+    ``checks`` is this pass's gate scope: the ids to grade, written one per line
+    to a file under the report's output dir (the one writable mount) and passed
+    as ``--checks-file``, so an id whose vitest title itself contains a comma
+    stays unambiguous. Empty or None omits the flag, which grades everything.
     """
     out_dir = report_path.parent.resolve()
     argv = [
@@ -189,4 +195,13 @@ def gate_argv(
     # apart, and the container must not inherit a layer from its environment.
     if layer is not None:
         argv += ["--layer", str(layer)]
+    # The phase's cumulative gate scope, same rule: an ARGUMENT, never an env
+    # var. The ids are written one per line to a file under /out (the one
+    # writable mount) and passed as --checks-file, so an id whose vitest title
+    # itself contains a comma stays unambiguous. The grader accepts each id
+    # verbatim (bare token, roster slug or conformance key) and exits 2 when one
+    # resolves to no test — a declared check can never quietly grade nothing.
+    if checks:
+        (out_dir / "checks.txt").write_text("\n".join(checks) + "\n", encoding="utf-8")
+        argv += ["--checks-file", f"{OUT}/checks.txt"]
     return argv

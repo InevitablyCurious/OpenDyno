@@ -1,1 +1,1 @@
-They started a second copy again, and it still doesn't stop with an error saying the port is in use.
+They start your server and read the game state it answers again, and {measured}.

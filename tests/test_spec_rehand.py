@@ -65,6 +65,16 @@ from tests.test_layered_sequence import (
 L1_PHASE = 4
 
 
+def _feedback_labels(count: int) -> list[str]:
+    """The drive labels a layer-1 stretch takes.
+
+    The attempt counter is the CELL's, not the phase's: the three backend phases
+    are graded first now (each green on its first try here), so layer 1's rounds
+    are ``feedback-4``, ``feedback-5``, … — one grade per phase before it.
+    """
+    return [f"feedback-{L1_PHASE + k}" for k in range(count)]
+
+
 def _pack() -> PromptPack:
     """The challenge's own pack — the build's composer, read from disk."""
     return PromptPack(TASK_DIR / "prompts")
@@ -125,16 +135,23 @@ def _drive_layer_one(
     monkeypatch.setattr(runner, "_run_opencode_serve", _fake_opencode)
 
     grades: list[int | None] = []
+    # ONLY THE LAYER-1 STRETCH FAILS. The three backend phases are graded now
+    # too — by the checks they declare — and they pass, so the feedback rounds
+    # under test are layer 1's, which is the stretch this module is about.
+    layer_one_grades = 0
 
     def _fake_gate(**kwargs: Any) -> dict[str, Any]:
+        nonlocal layer_one_grades
         grades.append(kwargs.get("layer"))
-        if len(grades) <= fail_grades:
-            return {
-                "verdict": "FAIL",
-                "conformed": True,
-                "problems": [dict(_L1_PROBLEM)],
-                "failed_gates": [L1_CHECK],
-            }
+        if kwargs.get("layer") == 1:
+            layer_one_grades += 1
+            if layer_one_grades <= fail_grades:
+                return {
+                    "verdict": "FAIL",
+                    "conformed": True,
+                    "problems": [dict(_L1_PROBLEM)],
+                    "failed_gates": [L1_CHECK],
+                }
         return dict(_PASS)
 
     monkeypatch.setattr(runner, "_run_gate_report", _fake_gate)
@@ -224,11 +241,7 @@ def test_one_compaction_rehands_the_spec_on_the_very_next_message_only(
         monkeypatch, tmp_path, observed=[1, 0, 0], fail_grades=3
     )
 
-    assert [phase for phase, _ in feedback] == [
-        "feedback-1",
-        "feedback-2",
-        "feedback-3",
-    ]
+    assert [phase for phase, _ in feedback] == _feedback_labels(3)
     assert result.verdict == "PASS"
 
     first, second, third = (prompt for _, prompt in feedback)
@@ -295,11 +308,7 @@ def test_two_compactions_in_one_stretch_produce_two_rehands(
         monkeypatch, tmp_path, observed=[1, 1, 0], fail_grades=3
     )
 
-    assert [phase for phase, _ in feedback] == [
-        "feedback-1",
-        "feedback-2",
-        "feedback-3",
-    ]
+    assert [phase for phase, _ in feedback] == _feedback_labels(3)
     assert result.verdict == "PASS"
 
     first, second, third = (prompt for _, prompt in feedback)
@@ -338,7 +347,7 @@ def test_the_builds_own_compaction_rehands_the_spec_on_the_first_feedback(
         monkeypatch, tmp_path, observed=[0, 0], fail_grades=2, compact=True
     )
 
-    assert [phase for phase, _ in feedback] == ["feedback-1", "feedback-2"]
+    assert [phase for phase, _ in feedback] == _feedback_labels(2)
     assert result.verdict == "PASS"
 
     first, second = (prompt for _, prompt in feedback)

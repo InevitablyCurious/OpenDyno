@@ -225,7 +225,7 @@ _LINE_ASPECT_RE = re.compile(r"\[aspect: ([a-z]+)\]")
 def _regressed_checks(
     attempt_reports: list[dict[str, Any]],
     visible: list[dict[str, Any]],
-    layer_of: Callable[[str], int] | None = None,
+    first_phase_of: Callable[[str], int] | None = None,
 ) -> set[str]:
     """The checks told THIS round that PASSED the immediately-previous graded round.
 
@@ -238,11 +238,16 @@ def _regressed_checks(
     instrument fault) graded nothing, so nothing is known to have "worked";
     unchanged code cannot regress anything. Both return the empty set.
 
-    A layered previous round graded only its own layers (``--layer N``): a check
-    above N never ran there, so it cannot have worked. ``layer_of`` names each
-    check's layer and those checks are excluded (run 1794307865: the first
-    layer-2 grade told the stack checks as "working last time" — layer 1 had no
-    pieces to stack).
+    WHICH ROUND, BY PHASE INDEX (operator ruling, 2026-12-02). A phase is
+    graded by its own checks PLUS every earlier phase's, so the previous
+    round's ``phase_index`` says exactly how far the graded checks reach: a
+    check whose FIRST graded phase is above that index never ran there, so it
+    cannot have worked. ``first_phase_of`` names that first phase for each
+    check. Layer was the wrong key twice over — a backend phase has no layer at
+    all, and two phases can share one (6 and 7 both grade 3), so a layer
+    comparison could neither exclude a later phase's check nor tell which phase
+    finished it (run 1794307865: the first layer-2 grade told the stack checks
+    as "working last time" — layer 1 had no pieces to stack).
     """
     if len(attempt_reports) < 2:
         return set()
@@ -253,15 +258,16 @@ def _regressed_checks(
         return set()
     prev_failed = {str(g).strip() for g in (prev.get("failed_gates") or [])}
     checks = [p for p in visible if isinstance(p, dict)]
-    # The round record's layer key is ``phase_layer`` (``phase_label``, the
-    # one serialization of a phase): reading ``layer`` here found nothing on
-    # every real record, so the filter never fired (step-4 sweep, 34 false
-    # "working last time" lines it should have dropped).
-    prev_layer = prev.get("phase_layer")
+    # The round record's phase key is ``phase_index``, which ``phase_label``
+    # writes on EVERY row (a backend row carries no ``phase_layer`` at all).
+    # Reading the layer here found nothing on a backend round and collapsed
+    # two phases into one on the frontend (step-4 sweep, 34 false "working
+    # last time" lines it should have dropped).
+    prev_index = prev.get("phase_index")
     eligible = checks
-    if layer_of is not None and isinstance(prev_layer, int):
+    if first_phase_of is not None and isinstance(prev_index, int):
         eligible = [
-            p for p in checks if layer_of(str(p.get("check", ""))) <= prev_layer
+            p for p in checks if first_phase_of(str(p.get("check", ""))) <= prev_index
         ]
     # A pass on a board whose groundwork was broken did not "work": a check
     # whose [needs:] failed last round passed on the broken part, not on its
@@ -515,6 +521,12 @@ class ChallengeRunner(
         # constructor kwarg, because it is not an operator knob — it is a
         # workaround for one known-stale image, not a supported run condition.
         self.grader_gates_dir: Path | None = None
+        # ONE LOOK AT THE GRADER IMAGE PER RUN, latched. None until the pin runs
+        # (`_assert_grader_image_current_once`), then True (current) or False
+        # (stale, or absent). Instance state because one cell grades many times
+        # and the image cannot change mid-run: a second look would be a second
+        # answer to a question already answered.
+        self._grader_image_currency: bool | None = None
         # ── HOW MUCH OF THE MACHINE GRADING MAY USE ────────────────────────
         #
         # Passed INTO the container, never read from this host: the container
@@ -841,6 +853,53 @@ class ChallengeRunner(
             last["retried"] = True
             last["retry_kind"] = "harness_resume"
 
+    def _assert_grader_image_current_once(self) -> None:
+        """ONE look at the grader image per run: refuse a STALE instrument.
+
+        The grader image IS the instrument (`harness/grader_image.py`): it bakes
+        the gate suite, so an image built from a different tree grades with
+        gates nobody wrote here. Its digest is the content-addressed identity of
+        what it baked, and ``report.mjs`` has no strict argv parse — an old
+        image silently ignores a selector it does not know and runs a FULL
+        grade, so staleness has to be refused rather than reported.
+
+        WHY IT LATCHES. A cell grades once per phase and repairs between them;
+        the image cannot change mid-run, and asking docker again per grade would
+        be a second answer to a question already answered. ``None`` means
+        "not looked yet"; after the first call it is True (current) or False
+        (stale or absent) forever.
+
+        A MISSING IMAGE IS NOT A STALE ONE. ``baked`` None means no image, or
+        one the sanctioned builder did not make — a different failure, whose own
+        message and remedy the per-grade availability guard already gives
+        (`grader_run.assert_image_available`). It is recorded here as not
+        current and NOT raised, so the failure is reported once, by the guard
+        that owns it, rather than twice in two vocabularies.
+        """
+        if self._grader_image_currency is not None:
+            return
+        baked = grader_image_mod.image_digest(grader_image_mod.IMAGE)
+        if baked is None:
+            self._grader_image_currency = False
+            return
+        # The overlay (`grader_gates_dir`) is the source a pass actually grades
+        # with when it is set, so THAT is what the image must match.
+        live = grader_image_mod.source_digest(
+            self.grader_gates_dir or _GRADER_DIR,
+            self._repo_root / "images" / "grader" / "Dockerfile",
+        )
+        self._grader_image_currency = baked == live
+        if not self._grader_image_currency:
+            raise RuntimeError(
+                f"the grading image {grader_image_mod.IMAGE} is STALE: it was "
+                f"built from a different gate suite than the source on disk "
+                f"(baked {baked}, live {live}). Grading in it would measure the "
+                "candidate with an instrument nobody wrote in this tree, and an "
+                "old image ignores a scope flag it does not know — the grade "
+                "would not even be the one that was asked for. Build it with:\n"
+                "    python3 scripts/rebuild_grader_image.py"
+            )
+
     def _run_cell_impl(
         self,
         *,
@@ -1030,6 +1089,13 @@ class ChallengeRunner(
                 "Docker worker image missing. "
                 "Build it with: .venv/bin/python scripts/rebuild_worker_image.py"
             )
+        # ── THE GRADER IMAGE IS THE INSTRUMENT: PIN IT BEFORE THE BUILD ──────
+        #
+        # Once per run, latched (`_assert_grader_image_current_once`). Staleness
+        # is refused HERE — before the first token is spent building — because
+        # an old image silently ignores a scope flag it does not know and runs a
+        # full grade: a cell that looked scoped and measured everything.
+        self._assert_grader_image_current_once()
         # WHAT THIS CELL RUNS ON, recorded before it runs (harness/fingerprint.py).
         # The batch is fingerprinted from these files alone; a cell that
         # cannot record one refuses to start rather than run unrecorded.
@@ -1232,6 +1298,16 @@ class ChallengeRunner(
             pack = PromptPack(self.task_dir / "prompts")
             phases = pack.phases()
             build_chunk_expected = len(phases)
+            # THE FIRST PHASE EACH CHECK IS GRADED AT, from the plan itself.
+            # A phase's OWN ``checks`` are disjoint across phases (0 cross-phase
+            # duplicates), so the first phase that declares an id is where that
+            # check is first graded. This is the phase-index replacement for the
+            # retired per-layer question, and it is what "did the previous round
+            # even grade this check?" is answered with. First phase wins.
+            first_phase_of_check: dict[str, int] = {}
+            for plan_phase in phases:
+                for ident in plan_phase.checks:
+                    first_phase_of_check.setdefault(ident, plan_phase.index)
             # THE LAST PHASE THIS CELL ACTUALLY REACHED, held OUTSIDE the loop
             # below because the FINAL pause fires after it. A `for` variable is
             # not a scope: if the loop never ran (a budget stop before the first
@@ -1279,12 +1355,15 @@ class ChallengeRunner(
                 # verify") fall out of the data rather than a special case.
                 #
                 # PER PHASE: drive that phase's build message over the one serve
-                # session, then — for a LAYERED phase — grade `--layer N` and
-                # troubleshoot until that layer PASSes before the next phase is
-                # built. A BACKEND phase (layer None) is build + harness
-                # compaction only: nothing is scoped to grade yet.
+                # session, then grade what the plan says this phase is graded
+                # by — its cumulative check set (`--checks`, all phases up to
+                # this one) AND, when the phase declares one, its `--layer N`.
+                # Troubleshoot until that grade PASSes before the next phase is
+                # built. A BACKEND phase declares no layer: it is graded by its
+                # check set alone, or — when it declares no checks either —
+                # built and compacted with nothing to grade.
                 #
-                # A LAYER ADVANCES ONLY ON A SCOPED PASS. Building layer 2 over
+                # A SCOPE ADVANCES ONLY ON ITS PASS. Building layer 2 over
                 # layer 1's unresolved failures would measure a task nobody was
                 # asked for: the model is told one layer at a time, and repaired
                 # one layer at a time.
@@ -1529,11 +1608,19 @@ class ChallengeRunner(
                                     f"(expected {build_chunk_expected} chunks)"
                                 )
 
-                    if phase.layer is None:
-                        # BACKEND PHASE: built and compacted, nothing to grade.
+                    # WHAT THIS PHASE IS GRADED BY: its own checks PLUS every
+                    # earlier phase's (the grade-K rule, one place —
+                    # `PromptPack.cumulative_checks`). Computed BEFORE the skip
+                    # because a BACKEND phase (layer None) that declares checks
+                    # is graded like any other: it is built, then this set is
+                    # graded, and it repairs until it passes.
+                    checks = pack.cumulative_checks(phase.index)
+                    if phase.layer is None and not checks:
+                        # BACKEND PHASE WITH NOTHING TO GRADE: built and
+                        # compacted, and there is no check set to measure it by.
                         self._progress(
                             f"PROGRESS run_label={run_label} step=build-phase-end "
-                            f"phase={phase.index} graded=0"
+                            f"phase={phase.index} graded=0 layer=none checks=0"
                         )
                         continue
 
@@ -1588,11 +1675,15 @@ class ChallengeRunner(
                             f"PROGRESS run_label={run_label} step=gate-attempt-start attempt={attempt} target={worktree}"
                         )
                         try:
-                            # THE LAYER IS A GRADER ARGUMENT, NEVER AN ENV VAR:
-                            # `--layer N` scopes the pass to the checks this
-                            # phase was built for, so layer 1's grade cannot
-                            # report a layer-3 check the model has not been
-                            # asked for yet.
+                            # THE SCOPE IS A GRADER ARGUMENT, NEVER AN ENV VAR:
+                            # `--layer N` and `--checks <ids>` together scope the
+                            # pass to what this phase is graded by, so an
+                            # earlier phase's grade cannot report a later one's
+                            # check the model has not been asked for yet. The two
+                            # add (grader/gate-results.mjs gateInScope), so a
+                            # layered phase still grades layer 1..N while every
+                            # phase ALSO re-grades the checks its predecessors
+                            # declared.
                             report = self._grade_measured(
                                 worktree=worktree,
                                 report_path=report_json,
@@ -1600,6 +1691,7 @@ class ChallengeRunner(
                                 attempt=attempt,
                                 run_identity=run_identity,
                                 layer=phase.layer,
+                                checks=checks,
                                 gates_dir=self.grader_gates_dir,
                             )
                         except GateTimeoutError as exc:
@@ -2233,37 +2325,45 @@ class ChallengeRunner(
                                     pass_kind="first",
                                     among=[q for q in problems if isinstance(q, dict)],
                                 )[0]
+
+                        # WHICH PHASE A CHECK IS FIRST GRADED AT, in the phase
+                        # vocabulary the records now carry. A backend phase has no
+                        # layer at all and two phases can share one (6 and 7 both
+                        # grade 3), so the layer could neither place a backend
+                        # check nor tell 6's work from 7's. An id `check_id` cannot
+                        # resolve (a roster slug) counts as THIS phase: it is told
+                        # as an ordinary complaint, never claimed as "working last
+                        # time" or as broken from an earlier phase.
+                        def first_graded_phase(check: str) -> int:
+                            return first_phase_of_check.get(
+                                check_id(check) or "", phase.index
+                            )
+
                         # A check told this round that PASSED the immediately-previous
                         # graded round is a REGRESSION — the model's own fix undid code
                         # that worked — and is told under its own opener (feedback.py).
                         regressions = _regressed_checks(
                             attempt_reports,
                             stage_view.visible,
-                            layer_of=lambda c: self._player_layers().layer_of(
-                                c, self._player_stages()
-                            ),
+                            first_phase_of=first_graded_phase,
                         )
-                        # BROKE AN EARLIER PHASE (operator, 2026-11-13): a layer
-                        # advances only on a scoped PASS, so a told check from a
-                        # layer an earlier phase finished was right when that
-                        # phase ended. Told first, under its own opener, the
-                        # first time it is told; a repeat is "still seeing".
-                        first_phase_of_layer = {
-                            ph.layer: ph.index for ph in reversed(phases) if ph.layer
-                        }
 
+                        # BROKE AN EARLIER PHASE (operator, 2026-11-13): a grade
+                        # advances only on a scoped PASS, so a told check from a
+                        # phase an earlier one finished was right when that phase
+                        # ended. Told first, under its own opener, the first time
+                        # it is told; a repeat is "still seeing".
+                        #
                         # And only when THIS cell saw it pass in an earlier
                         # round: a resumed cell never graded the phase that
                         # finished it, and a check tightened since (F71's
                         # spacing, 2026-11-16) never met the new bar — "it was
                         # working before" must be something the record shows.
                         def seen_passing(check: str) -> bool:
-                            layer = self._player_layers().layer_of(
-                                check, self._player_stages()
-                            )
+                            first = first_graded_phase(check)
                             return any(
-                                isinstance(rep.get("phase_layer"), int)
-                                and rep["phase_layer"] >= layer
+                                isinstance(rep.get("phase_index"), int)
+                                and rep["phase_index"] >= first
                                 and check
                                 not in {
                                     str(g).strip()
@@ -2272,17 +2372,15 @@ class ChallengeRunner(
                                 for rep in attempt_reports[:-1]
                             )
 
+                        # A BACKEND REGRESSION NEVER GETS THE TESTER'S OPENER:
+                        # backend checks are told by the team channel, so a backend
+                        # regression rides the existing team-regression.md header
+                        # ONLY — never the tester broke-earlier header.
                         broke_earlier = {
                             str(p.get("check", "")).strip()
                             for p in stage_view.visible
                             if self._complaint_id(p) not in repeat_complaints
-                            and first_phase_of_layer.get(
-                                self._player_layers().layer_of(
-                                    str(p.get("check", "")).strip(),
-                                    self._player_stages(),
-                                ),
-                                phase.index,
-                            )
+                            and first_graded_phase(str(p.get("check", "")).strip())
                             < phase.index
                             and seen_passing(str(p.get("check", "")).strip())
                         }

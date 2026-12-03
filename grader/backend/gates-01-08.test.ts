@@ -40,8 +40,11 @@ describe("Backgammon backend gates 01-08", () => {
 
   beforeAll(async () => {
     ({ game, ai } = await loadEngine());
+    // ONLY the engine is asserted here. `loadEngine` guards `ai.ts` (a broken AI
+    // yields `ai = null`), so a broken engine still fails this hook — correct —
+    // while an import-time AI fault must NOT fail the engine gates G01–G08.
+    // An AI gate that touches `ai.*` (G40) fails on its own at the AI grade.
     expect(game).toBeTruthy();
-    expect(ai).toBeTruthy();
   });
 
   it("[G01] REQ-INIT — initial position", () => {

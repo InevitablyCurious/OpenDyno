@@ -6,10 +6,13 @@ interface and every behavioural requirement. It moved out of `scaffold/` on
 relocated into the five build prompts in `../prompts/`.
 
 The five build prompts in `../prompts/` are now the complete specification —
-file and function names, board and state shapes, routes, page tags, the exact
-wording tests search for, and the full rules of backgammon (movement, hitting,
-bar entry, bear-off, dice usage, the higher-die rule, the doubling cube, win
-classification). There is no separate spec file any more.
+file and function names, board and state shapes, routes, page tags, and the
+exact wording tests search for. They deliberately do NOT state the rules of
+backgammon: an unambiguous game rule is the model's to know (P-032), so the
+prompts leave movement, hitting, bar entry, bear-off, dice usage (including the
+higher-die rule), the doubling cube and win classification to the model, and
+the grader checks standard backgammon — the team's line states the rule when a
+build breaks one. There is no separate spec file any more.
 
 If you change what the tests require, change the prompts too.
 

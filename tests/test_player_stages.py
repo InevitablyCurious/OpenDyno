@@ -745,7 +745,7 @@ _ALLOWLIST: dict[str, str] = {
     "G13": "turn-flow and die-spending deviations are covered by the general line",
     "G14": "an illegal move returned by the chooser, or a die spent outside the roll, is the general line's fault",
     "G15": "a stuck or failing game is the general line's 'stops partway — stuck, or failing'",
-    "G16": "a second copy hanging, exiting clean, or missing the port message is the general line",
+    "G16": "each unmarked point is a state-shape assertion whose message fills the general line's {measured} slot, so the team hears its own measurement",
     "G17": "the only legal move being the one offered means 'no hit on offer' is exactly the line",
     "G18": "which checkers can move six, and onto-board-only, are the general line's clauses",
     "G19": "bearing off while a checker is on the bar is the general line exactly",

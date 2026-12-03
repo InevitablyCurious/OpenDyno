@@ -287,3 +287,123 @@ describe("layer map completeness — every enumerable gate is layered exactly on
     }
   });
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 4. THE PHASE PLAN NAMES REAL GATES
+//
+// A phase plan's `checks` is the set a scoped phase grade grades. An id there
+// naming no roster gate is an orphan: the plan claims coverage of a check that
+// does not exist, and the scoped grade silently steps over the hole. Three id
+// shapes are in use — a bare token (`G16`), a roster slug (`backend/…::…`), and
+// a conformance REQ-* key (`REQ-BIND/boot`, or the one-to-many template
+// `REQ-STATE/state.{x}`) — and each must resolve the way the roster publishes it.
+// ─────────────────────────────────────────────────────────────────────────────
+
+const PHASE_PLAN = path.resolve(GRADER, "..", "task", "backgammon", "prompts", "phase-plan.json");
+
+const BARE_TOKEN = /^[A-Z]+[0-9]+$/;
+const CONF_KEY = /^REQ-/;
+
+describe("phase-plan ids resolve to roster gates with no orphan", () => {
+  it("resolves every phase-plan check id to a real gate", { timeout: 120_000 }, () => {
+    const plan = JSON.parse(fs.readFileSync(PHASE_PLAN, "utf8"));
+    const ids: string[] = [
+      ...new Set<string>(
+        plan.phases.flatMap((phase: any) => (Array.isArray(phase.checks) ? phase.checks : [])),
+      ),
+    ];
+    expect(ids.length, "phase plan carries no checks to resolve").toBeGreaterThan(0);
+
+    const { gates, complete } = enumerateGates();
+    expect(complete, "enumeration incomplete — a phase failed to list").toBe(true);
+
+    // Every mismatch names the offending id: an assertion that fails without
+    // saying WHICH id orphaned is not a claim anyone can act on.
+    const orphans: string[] = [];
+    const miscounts: string[] = [];
+
+    for (const id of ids) {
+      if (CONF_KEY.test(id)) {
+        const hits = gates.filter((g: any) => g.key === id);
+        if (hits.length === 0) orphans.push(`${id} (conformance key, 0 gates)`);
+        // A concrete key names exactly one gate; the `{x}` template is
+        // one-to-many by design and only requires at least one.
+        else if (!id.includes("{x}") && hits.length !== 1) {
+          miscounts.push(`${id} (conformance key, ${hits.length} gates, expected 1)`);
+        }
+      } else if (id.includes("::")) {
+        const hits = gates.filter((g: any) => g.id === id);
+        if (hits.length === 0) orphans.push(`${id} (slug, 0 gates)`);
+        else if (hits.length !== 1) miscounts.push(`${id} (slug, ${hits.length} gates, expected 1)`);
+      } else if (BARE_TOKEN.test(id)) {
+        // A reused token is never spelled bare — the plan names it by slug — so
+        // a bare token must identify exactly one gate.
+        const hits = gates.filter((g: any) => g.gate_token === id);
+        if (hits.length === 0) orphans.push(`${id} (bare token, 0 gates)`);
+        else if (hits.length !== 1) miscounts.push(`${id} (bare token, ${hits.length} gates, expected 1)`);
+      } else {
+        orphans.push(`${id} (unrecognised id shape)`);
+      }
+    }
+
+    expect(orphans, "phase-plan ids naming no roster gate").toEqual([]);
+    expect(miscounts, "phase-plan ids resolving to the wrong number of gates").toEqual([]);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 5. A SCOPED PHASE GRADE DOES NOT READ not_run AS PASS
+//
+// `not_run` is the status of a gate the pass was asked to grade and did not
+// measure. A verdict that greened it would be the "absence is indistinguishable
+// from success" defect one level up: no failure recorded, so the scope passed.
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe("a scoped phase grade treats not_run as not-passing", () => {
+  const scopedRoster = {
+    available: true,
+    fingerprint: "scoped-fixture",
+    gates: [
+      { id: "S01", key: null, phase: "backend", file: "backend/s.test.ts", layer: 1, full_name: "backend > s > one", test_name: "one" },
+      { id: "S02", key: null, phase: "backend", file: "backend/s.test.ts", layer: 1, full_name: "backend > s > two", test_name: "two" },
+    ],
+  };
+  const scopedRow = (out: any, id: string) => out.gate_results.find((g: any) => g.id === id);
+
+  it("fails a scope whose in-scope gate is not_run, even with zero failures", () => {
+    const out = foldGateResults({
+      roster: scopedRoster,
+      matcher: { unmatched: [] },
+      observed: [], // nothing observed: S01 was never measured
+      phaseRan: { backend: true },
+      timedOutFiles: null,
+      checks: new Set(["S01"]),
+    });
+    const s01 = scopedRow(out, "S01");
+    expect(s01.status).toBe("not_run");
+    expect(s01.not_run_cause).toBeUndefined();
+    // S02 is outside this pass: stated as not graded, never as a failure.
+    expect(scopedRow(out, "S02").not_run_cause).toBe("not_graded");
+    expect(out.gate_totals.fail).toBe(0);
+    // Nothing failed, yet the pass did not grade its gate through: `not_run` is
+    // not `pass`, so absence cannot read as success.
+    expect(layerVerdict(out.gate_results, { checks: new Set(["S01"]) })).toBe(false);
+  });
+
+  it("passes a scope holding only passing gates, with the not_run gate outside it", () => {
+    const out = foldGateResults({
+      roster: scopedRoster,
+      matcher: { unmatched: [] },
+      observed: [{ id: "S01", status: "pass", phase: "backend", duration_ms: 4 }],
+      phaseRan: { backend: true },
+      timedOutFiles: null,
+      checks: new Set(["S01", "S02"]),
+    });
+    expect(scopedRow(out, "S01").status).toBe("pass");
+    expect(scopedRow(out, "S02").status).toBe("not_run");
+    expect(layerVerdict(out.gate_results, { checks: new Set(["S01"]) })).toBe(true);
+    // Widening the same rows to include the unmeasured gate is not a pass — it
+    // was never graded.
+    expect(layerVerdict(out.gate_results, { checks: new Set(["S01", "S02"]) })).toBe(false);
+  });
+});

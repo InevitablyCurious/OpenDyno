@@ -128,13 +128,15 @@ def test_every_phase_is_built_in_order_and_layer_three_is_graded_twice(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    """(a) Seven builds in phase order; grades land on layers [1, 2, 3, 3].
+    """(a) Seven builds in phase order; every phase is graded — the backend
+    ones by their checks, the frontend ones by their layer [1, 2, 3, 3].
 
     THIS IS THE CHALLENGE'S OWN PLAN — the runner constructs ``PromptPack`` from
     the task dir, so nothing here scripts the phases: the three backend phases
-    declare no layer, the four frontend phases declare 1, 2, 3, 3.
+    declare no layer (they are graded by the checks they declare), the four
+    frontend phases declare layers 1, 2, 3, 3.
 
-    The gate PASSes every time, so each layer is green on its first scoped
+    The gate PASSes every time, so each phase is green on its first scoped
     grade and the cell ends ``gates_green`` with nothing to repair.
     """
     runner = _cell_runner(tmp_path, monkeypatch)
@@ -163,9 +165,11 @@ def test_every_phase_is_built_in_order_and_layer_three_is_graded_twice(
 
     # THE ORDER IS THE PACK'S: one drive per phase, phase indices 1..7.
     assert builds == [f"initial-chunk-{k}" for k in range(1, 8)]
+    # EVERY PHASE IS GRADED: the three backend phases grade their own checks
+    # (`--checks`, no layer), then the frontend phases grade layers 1, 2, 3, 3.
     # THE TWO LAYER-3 GRADES: phase 6 ("Layer 3 — gameplay") and phase 7
     # ("Wire and verify") both declare layer 3, so 3 is graded twice.
-    assert layers == [1, 2, 3, 3]
+    assert layers == [None, None, None, 1, 2, 3, 3]
 
     assert result.verdict == "PASS"
     assert result.termination_reason == "gates_green"
@@ -389,12 +393,13 @@ def test_dev_mode_pauses_after_a_passing_layer_before_the_next_is_built(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    """A passing layer grade pauses too, then the next phase is built.
+    """A passing phase grade pauses too, then the next phase is built.
 
     Run 1794248721 passed layer 1 and went straight into building layer 2: the
-    round pause sat on the repair path only. Every layer passes here, so the
-    pauses are one round pause after each non-last layered phase's PASS, then
-    the final pause; the told text of each round pause is the next build.
+    round pause sat on the repair path only. Every phase passes here (the
+    backend ones by their checks, the frontend ones by layer), so the pauses are
+    one round pause after each non-last phase's PASS, then the final pause; the
+    told text of each round pause is the next build.
     """
     runner = _cell_runner(tmp_path, monkeypatch)
     runner.pause_after_grade = True
@@ -421,11 +426,11 @@ def test_dev_mode_pauses_after_a_passing_layer_before_the_next_is_built(
 
     assert result.verdict == "PASS"
     pauses = [e for e in events if e[0] == "pause"]
-    # Layers on phases 4, 5, 6, 7: a round pause after the PASS of 4, 5 and 6,
-    # and the final pause after 7.
-    assert [p[1] for p in pauses] == ["round", "round", "round", "final"]
+    # Every phase grades, so a round pause follows the PASS of phases 1..6 and
+    # the final pause closes phase 7.
+    assert [p[1] for p in pauses] == ["round"] * 6 + ["final"]
     # Each round pause comes BEFORE the next phase's build and shows it.
-    for k in (5, 6, 7):
+    for k in (2, 3, 4, 5, 6, 7):
         pause_at = next(
             i for i, e in enumerate(events) if e[0] == "pause" and f"phase {k}:" in e[2]
         )

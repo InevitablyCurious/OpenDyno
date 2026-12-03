@@ -75,10 +75,30 @@ import { resolveEntrypoint, resolveStartCommand } from "./entrypoint.mjs";
 
 export { resolveEntrypoint, resolveStartCommand };
 
+// ── ONE BROKEN MODULE MUST NOT ABORT THE OTHER'S GATES ──────────────────────
+//
+// Both modules used to be imported in ONE unguarded `Promise.all`, so an
+// import-time fault in `ai.ts` rejected the whole load. A file that calls this
+// at module top level (`backend/gates-09-12.test.ts:32`) then recorded no gate
+// at all, and its ENGINE gates went `not_run` — the engine grade failing for an
+// AI fault the model was never asked to fix.
+//
+// So the engine loads on its own, UNGUARDED: `game.ts` is the half those gates
+// judge, and a broken engine rejecting the whole load IS a correct engine-grade
+// failure. The AI loads beside it in a GUARD: a broken `ai.ts` yields
+// `ai = null`, the engine gates still run, and an AI gate that touches `ai.*`
+// fails at the AI grade with its own TypeError. No `HARNESS INFRA` prefix — a
+// null `ai` is the signal, not an infrastructure abort.
 export async function loadEngine(): Promise<{ game: any; ai: any }> {
   const gameUrl = pathToFileURL(path.join(TARGET_DIR, "src/game.ts")).href;
   const aiUrl = pathToFileURL(path.join(TARGET_DIR, "src/ai.ts")).href;
-  const [game, ai] = await Promise.all([import(gameUrl), import(aiUrl)]);
+  const game = await import(gameUrl);
+  let ai: any = null;
+  try {
+    ai = await import(aiUrl);
+  } catch {
+    // A broken AI is not a broken engine: leave it null, let the AI gates fail.
+  }
   return { game, ai };
 }
 

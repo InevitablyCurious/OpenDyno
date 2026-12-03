@@ -52,6 +52,7 @@ class GradingMixin:
         attempt: int | None = None,
         run_identity: str | None = None,
         layer: int | None = None,
+        checks: tuple[str, ...] | None = None,
         gates_dir: Path | None = None,
     ) -> dict[str, Any]:
         """Run the gate oracle, STREAMING its output to ``log_path`` as it runs.
@@ -109,6 +110,7 @@ class GradingMixin:
             worker_target=self.grader_worker_target,
             run_identity=run_identity,
             layer=layer,
+            checks=checks,
             gates_dir=gates_dir,
         )
         # `docker` is invoked from the repo root; the gates travel inside the
@@ -243,6 +245,7 @@ class GradingMixin:
         attempt: int | None = None,
         run_identity: str | None = None,
         layer: int | None = None,
+        checks: tuple[str, ...] | None = None,
         gates_dir: Path | None = None,
     ) -> dict[str, Any]:
         """Grade, and regrade ONCE a pass that measured nothing (see
@@ -258,6 +261,7 @@ class GradingMixin:
                     attempt=attempt,
                     run_identity=run_identity,
                     layer=layer,
+                    checks=checks,
                     gates_dir=gates_dir,
                 )
                 if report.get("gradable") is not False:

@@ -23,7 +23,9 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +35,24 @@ TASK_DIR_ENV = "BENCH_TASK_DIR"
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 _DEFAULT_TASK_DIR = _REPO_ROOT / "task" / "backgammon"
+
+#: The grader's id registries, relative to the repo root — the same `grader/`
+#: directory `constants._GRADER_DIR` resolves from the challenge manifest. A
+#: phase's `checks` are validated against them at load, so a typo in one id is a
+#: load failure rather than a grade that silently tests less than it reports.
+_GRADER_DIR = _REPO_ROOT / "grader"
+
+#: The three id shapes a phase's `checks` entries may take. One parser for all
+#: three lives in `_validate_checks`; adding a fourth shape means adding it here
+#: AND on the grader side (`--checks`), which is why the shapes are named.
+#:
+#:   G12                       a bare bracket token — one unique test
+#:   phase/board.spec.ts::name a roster slug — one named test in one file
+#:   REQ-STATE/state.points    a conformance key from the setup checks
+_BARE_TOKEN_RE = re.compile(r"^[A-Z]+[0-9]+$")
+_ROSTER_SLUG_RE = re.compile(r"^[a-z][a-z-]*/.*::.*$")
+_CONFORMANCE_KEY_RE = re.compile(r"^REQ-[A-Z0-9-]+/\S+$")
+
 
 #: The machine-readable build-phase declaration, beside the chunk texts. This is
 #: the single source of truth for phase order, names and grader layers; the
@@ -61,6 +81,84 @@ class MissingPromptError(RuntimeError):
     """A prompt file the run needs is absent or empty."""
 
 
+@lru_cache(maxsize=4)
+def _registry_keys(name: str) -> frozenset[str]:
+    """The ``checks`` keys of one grader registry, e.g. ``"checks.json"``.
+
+    Read from the repo's ``grader/`` directory (never from the challenge dir):
+    the registries describe this repo's grader, which is what a phase's
+    ``checks`` ids are resolved against. Cached per name — the files are data on
+    disk, not per-pack state.
+    """
+    path = _GRADER_DIR / name
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except OSError as exc:
+        raise MissingPromptError(
+            f"{path} could not be read ({exc}). A phase's `checks` ids are "
+            "validated against the grader's own registries; without them a typo "
+            "would grade less than the phase says it grades."
+        ) from exc
+    except json.JSONDecodeError as exc:
+        raise MissingPromptError(f"{path} is not valid JSON ({exc}).") from exc
+    checks = raw.get("checks") if isinstance(raw, dict) else None
+    if not isinstance(checks, dict):
+        raise MissingPromptError(f"{path} has no `checks` object to resolve ids in.")
+    return frozenset(checks)
+
+
+def _validate_checks(decl_path: Path, index: Any, raw_checks: Any) -> tuple[str, ...]:
+    """Validate one phase's declared ``checks`` and return them in declared order.
+
+    Fails loudly on a malformed id: a silently dropped check is a phase graded
+    by less than it declares, which is exactly the failure this loader exists to
+    refuse. Slugs are shape-checked only — the grader resolves them against the
+    roster and exits 2 when a slug matches no test.
+    """
+    where = f"{decl_path}: phase {index}"
+    if not isinstance(raw_checks, list):
+        raise MissingPromptError(
+            f"{where} has `checks` {raw_checks!r}; expected a list of gate ids."
+        )
+    checks: list[str] = []
+    for check in raw_checks:
+        if not isinstance(check, str) or not check.strip():
+            raise MissingPromptError(
+                f"{where} has `checks` entry {check!r}; every id must be a "
+                "non-empty string."
+            )
+        if check in checks:
+            raise MissingPromptError(
+                f"{where} lists the check {check!r} more than once."
+            )
+        checks.append(check)
+
+    tokens = _registry_keys("checks.json")
+    conformance = _registry_keys("layers.json")
+    for check in checks:
+        if _BARE_TOKEN_RE.fullmatch(check):
+            if check not in tokens:
+                raise MissingPromptError(
+                    f"{where} names check {check!r}, which is not a check in "
+                    "grader/checks.json."
+                )
+        elif _ROSTER_SLUG_RE.fullmatch(check):
+            continue  # shape-only: the grader resolves slugs against the roster
+        elif _CONFORMANCE_KEY_RE.fullmatch(check):
+            if check not in conformance:
+                raise MissingPromptError(
+                    f"{where} names conformance check {check!r}, which is not a "
+                    "check in grader/layers.json."
+                )
+        else:
+            raise MissingPromptError(
+                f"{where} has check id {check!r} in no accepted shape: a bare "
+                "token (`G12`), a roster slug (`phase/file::test`), or a "
+                "conformance key (`REQ-STATE/state.points`)."
+            )
+    return tuple(checks)
+
+
 @dataclass(frozen=True)
 class Phase:
     """One build phase, as declared in the prompt pack.
@@ -72,6 +170,12 @@ class Phase:
     ``work`` is what the phase is doing, in a player's words ("putting the
     pieces on the board"), said when this phase breaks an earlier one — None
     for a phase that never follows a graded one.
+
+    ``checks`` is the phase's OWN grader scope: the ids this phase is graded by
+    on top of every earlier phase's (see ``PromptPack.cumulative_checks``). It
+    is keyword-only on purpose — it sits beside ``layer`` in the declaration,
+    but a positional ``Phase(index, name, layer, file, text)`` must keep meaning
+    what it always meant.
     """
 
     index: int
@@ -79,6 +183,7 @@ class Phase:
     layer: int | None
     file: str
     text: str
+    checks: tuple[str, ...] = field(default=(), kw_only=True)
     work: str | None = None
 
 
@@ -154,7 +259,8 @@ class PromptPack:
 
         Reads `phase-plan.json` beside the chunk texts. Fails loudly — never
         falls back to filename sort — when the declaration is missing, malformed,
-        or disagrees with the chunk files on disk.
+        or disagrees with the chunk files on disk. A declared ``checks`` list is
+        validated here too (shape, uniqueness, resolvability), never dropped.
         """
         decl_path = self.dir / _PHASE_DECLARATION
         try:
@@ -221,6 +327,11 @@ class PromptPack:
                     f"{decl_path}: `file` {file!r} declared more than once."
                 )
             declared.add(file)
+            checks = (
+                _validate_checks(decl_path, index, entry["checks"])
+                if "checks" in entry
+                else ()
+            )
             phases.append(
                 Phase(
                     index=index,
@@ -228,6 +339,7 @@ class PromptPack:
                     layer=layer,
                     file=file,
                     text=self.text(file),
+                    checks=checks,
                     work=work,
                 )
             )
@@ -245,6 +357,29 @@ class PromptPack:
         if not 1 <= k <= len(plan):
             raise MissingPromptError(f"no phase {k}; the build has {len(plan)} phases.")
         return plan[k - 1]
+
+    def cumulative_checks(self, up_to_index: int) -> tuple[str, ...]:
+        """Every check phase K is graded by: phases 1..K's own ``checks``, unioned.
+
+        THE GRADE-K RULE, IN ONE PLACE. A phase is graded by its own checks PLUS
+        every earlier phase's, so phase K's grade proves the whole product still
+        does what phases 1..K asked for. Order-preserving and de-duplicated:
+        phase order first, then the declared order inside each phase, with a
+        repeated id kept at its first position. This is the only place the union
+        is computed — callers hand the result straight to the grader's
+        ``--checks``.
+        """
+        plan = self.phases()
+        if not 1 <= up_to_index <= len(plan):
+            raise MissingPromptError(
+                f"no phase {up_to_index}; the build has {len(plan)} phases."
+            )
+        merged: dict[str, None] = {}
+        for phase in plan:
+            if phase.index <= up_to_index:
+                for check in phase.checks:
+                    merged.setdefault(check, None)
+        return tuple(merged)
 
     def spec_through(self, k: int) -> str:
         """Phases 1..K's chunk texts in order, each under a label naming its phase."""

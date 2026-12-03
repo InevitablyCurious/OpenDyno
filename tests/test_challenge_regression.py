@@ -38,7 +38,7 @@ from harness.adapters.challenge.constants import (
     _TEAM_REGRESSION_HEADER,
 )
 from harness.adapters.challenge.runner import _regressed_checks
-from harness.adapters.challenge.stages import load_stages, player_view
+from harness.adapters.challenge.stages import check_id, load_stages, player_view
 from harness.prompt_pack import Phase, phase_label
 
 STAGES = load_stages(_GRADER_DIR / "checks.json")
@@ -328,12 +328,21 @@ def test_a_line_another_check_kept_failing_is_still_not_regressed() -> None:
 def test_check_above_previous_layer_is_never_a_regression() -> None:
     # Run 1794307865: the first layer-2 grade told the stack checks under
     # "these were working last time" — the layer-1 grade never ran them (no
-    # pieces), so absence from its failed_gates says nothing. A layer-1 check
-    # that passed at layer 1 and fails now IS still a regression.
-    # The records carry their layer the way the runner writes them — through
-    # phase_label — so this test cannot pass on a key production never emits
-    # (it did: it hand-built {"layer": 1} while real rounds carry phase_layer).
-    layers = {HINT: 2, PIP: 1}
+    # pieces), so absence from its failed_gates says nothing.
+    #
+    # THE KEY IS THE PHASE INDEX NOW, not the layer: a phase is graded by its
+    # own checks plus every earlier phase's, so the previous round's
+    # `phase_index` says how far the graded checks reach (a backend row carries
+    # no `phase_layer` at all, and phases 6 and 7 share layer 3). A check whose
+    # FIRST graded phase is above that index never ran there — no regression;
+    # one first graded at or before it did run, and did pass.
+    # The records carry their identity the way the runner writes them — through
+    # phase_label — so this test cannot pass on a key production never emits.
+    first_phase = {"F04": 5, "F06": 1}  # HINT is first graded at 5, PIP at 1
+
+    def first_graded(check: str) -> int:
+        return first_phase[check_id(check) or ""]
+
     l1 = Phase(index=4, name="l1-board", layer=1, file="chunk-04-l1.md", text="")
     l2 = Phase(index=5, name="l2-pieces", layer=2, file="chunk-04-l2.md", text="")
     reports = [
@@ -341,10 +350,10 @@ def test_check_above_previous_layer_is_never_a_regression() -> None:
         {**phase_label(l2, "build"), "state_hash": "h1"},
     ]
     told = [_problem(HINT), _problem(PIP)]
-    assert _regressed_checks(reports, told, layer_of=layers.__getitem__) == {PIP}
-    # Unlayered previous report: unchanged behaviour.
+    assert _regressed_checks(reports, told, first_phase_of=first_graded) == {PIP}
+    # A previous row with no phase index: no filter, unchanged behaviour.
     flat = [{"state_hash": "h0"}, {"state_hash": "h1"}]
-    assert _regressed_checks(flat, told, layer_of=layers.__getitem__) == {HINT, PIP}
+    assert _regressed_checks(flat, told, first_phase_of=first_graded) == {HINT, PIP}
 
 
 def test_an_earlier_phase_broken_now_is_told_first_with_what_broke_it() -> None:

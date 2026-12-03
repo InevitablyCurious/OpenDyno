@@ -106,9 +106,9 @@
       "looks": "code"
     },
     "G16": {
-      "name": "Port 8002, and a clear error when taken",
-      "what": "The server listens on port 8002, and a second copy fails clearly instead of hanging.",
-      "how": "With the server already running, starts a second copy on the same port: within 6 seconds it must exit with an error, and its output must name 8002 and say the port is in use or already taken.",
+      "name": "The server starts and serves a well-formed state",
+      "what": "The server starts and answers POST /api/state with a complete, well-formed game state; a second copy on the same port then fails clearly instead of hanging.",
+      "how": "Starts the server and POSTs /api/state: the answer must be a state object whose points is a 26-slot array of numbers, bar and off each count white and black, dice and remainingDice are arrays, and turn and phase are strings. Then starts a second copy on the same port: within 6 seconds it must exit non-zero with output naming the port and saying it is in use or already taken ([aspect: port]).",
       "looks": "code"
     },
     "G17": {
@@ -558,7 +558,7 @@
     "F48": {
       "name": "A roll with no move passes by itself",
       "what": "When the player rolls and no die can be played, the dice stay up dimmed for about a second, then the turn passes to the computer with no End Turn click.",
-      "how": "In a browser: rolls a fixed 6-5 on the opening layout and reads the two dice's pixel contrast (90th minus 10th percentile brightness) a second after they land; then sets white's whole stack on 12 with black holding 6 and 7 and rolls the same 6-5. Requires the dice still on screen half a second later, the brightest no more than 0.8 of the faintest live die ([aspect: dim]); the turn still white's about a second after the roll ([aspect: pause]); and then, with no click, the computer's turn happening (black shows, or its pieces moved, or the turn is back to white for a roll).",
+      "how": "In a browser: rolls a fixed 6-5 on the opening layout where both numbers play and reads each die on two measures once it settles — its face-against-number spread (99th minus 1st percentile brightness on a 41x41 grid) and how far it stands out from the panel behind it (its median brightness against the panel's, on the same 9x9 grid) — then sets white's whole stack on 12 with black holding 6 and 7 and rolls the same 6-5. Requires each settled die compared with ITS OWN look in the live roll and counted faded when either ratio — spread or stand-out-from-panel — is at most 0.8 of it ([aspect: dim], both figures told); the dice still on screen half a second later; the turn still white's about a second after the roll ([aspect: pause]); and then, with no click, the computer's turn happening (black shows, or its pieces moved, or the turn is back to white for a roll).",
       "looks": "page"
     },
     "F49": {
@@ -726,7 +726,7 @@
     "F78": {
       "name": "A played die stays on screen, greyed",
       "what": "After a move, the die it used stays on screen and is drawn visibly fainter.",
-      "how": "In a browser: the opening layout with a 3-5 to play; reads the two dice's pixel contrast (90th minus 10th percentile brightness), picks up the piece on 13 and clicks a hint, waits 1.5 s, then requires two dice still on screen ([aspect: gone]) and the faintest of them visibly dimmed — at most 0.95 of the faintest contrast before the move ([aspect: grey]) — and at most 0.8 of it ([aspect: slight], told by the team with the numbers).",
+      "how": "In a browser: the opening layout with a 3-5 to play; reads each die on two measures — its face-against-number spread (99th minus 1st percentile brightness on a 41x41 grid) and how far it stands out from the panel behind it (its median brightness against the panel's, on the same 9x9 grid) — picks up the piece on 13 and clicks a hint, waits 1.5 s, then requires two dice still on screen ([aspect: gone]) and the most-changed die, judged against ITS OWN look before the move and faded by whichever measure dropped further, at most 0.95 of it before ([aspect: grey]) and at most 0.8 of it before ([aspect: slight], told by the team with both numbers).",
       "looks": "page"
     },
     "F79": {
@@ -822,7 +822,7 @@
     "F93": {
       "name": "The dice land and stay still after a roll",
       "what": "After the player's roll the dice settle and stay still and readable for about a second, and nothing on the board moves by itself in that second.",
-      "how": "In a browser: presses Roll for a fixed 6-5 on the opening layout, then for three seconds reads the dice's boxes and pixels and where the player's pieces are tagged, about ten times a second. No piece may move within a second of the roll, and the dice must hold still — same boxes, same pixels — for at least 0.9 s.",
+      "how": "In a browser: presses Roll for a fixed 6-5 on the opening layout, then for three seconds reads the dice's boxes and pixels and where the player's pieces are tagged, about ten times a second. No piece may move within a second of the roll ([aspect: moved]), and the dice must hold still — same boxes, same pixels — for at least 0.9 s ([aspect: still]). Each settled die must also be readable: its face-against-number spread (99th minus 1st percentile brightness on a 41x41 grid) at least 0.35 ([aspect: readable]).",
       "looks": "page"
     },
     "F94": {

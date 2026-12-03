@@ -117,8 +117,9 @@ def test_a_named_aspect_without_a_line_alarms_instead_of_generalising(
     lines. A named aspect with no line is now routed by `player_view` BEFORE
     feedback composition: the step is WITHHELD (never told, never the gate's
     general line), the operator gets a loud alarm, and the grade CONTINUES —
-    every other step is still told. `_humanize_check` no longer raises for this
-    case; the bare-gate miss still does.
+    every other step is still told. A DIRECT `_humanize_check` call with the
+    aspect line removed is the one path that still reaches the lookup, and it
+    RAISES rather than generalising (pinned by the direct-call test below).
     """
     from pathlib import Path
 
@@ -178,6 +179,40 @@ def test_a_named_aspect_without_a_line_alarms_instead_of_generalising(
     )
     assert overrides["F73.missingpiece"]["first"] in message
     assert overrides["F73"]["first"] not in message, "the general line is never told"
+
+
+def test_direct_humanize_of_a_named_aspect_without_its_line_raises(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A named situation is never handed the gate's general line — even directly.
+
+    The runtime grade path withholds the step first (`player_view` above), so a
+    run never reaches `_humanize_check` with this gap. But the method itself must
+    still refuse: a DIRECT caller that names `[aspect: x]` and has no
+    `<gate>.x` line gets `MissingFeedbackOverrideError`, never the general line
+    that describes a different situation. The no-aspect path keeps its general
+    line unchanged — only the NAMED aspect is mandatory.
+    """
+    from harness.adapters.challenge import MissingFeedbackOverrideError
+
+    overrides = ChallengeRunner._feedback_overrides()
+    check = "[F73] REQ-DIE-ORDER — the smaller number can be played first"
+    observed = "AssertionError: [aspect: arrived] the piece never arrived on point 10"
+    aspect_key = "F73.arrived"
+    assert aspect_key in overrides, "the fixture assumes F73.arrived has its own line"
+
+    reduced = {key: value for key, value in overrides.items() if key != aspect_key}
+    monkeypatch.setattr(ChallengeRunner, "_FEEDBACK_OVERRIDES_CACHE", reduced)
+
+    with pytest.raises(MissingFeedbackOverrideError) as excinfo:
+        ChallengeRunner._humanize_check(check, observed=observed)
+    message = str(excinfo.value)
+    assert "F73.arrived" in message, "the error names the missing aspect line"
+    assert "arrived" in message
+
+    # REGRESSION GUARD: with no `[aspect: …]` marker the check still resolves to
+    # the gate's own general line — removing an aspect line changes nothing here.
+    assert ChallengeRunner._humanize_check(check) == reduced["F73"]["first"]
 
 
 def test_pass_verdict_no_longer_truncates_mid_word() -> None:

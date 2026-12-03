@@ -210,6 +210,13 @@ function gatesFromRows(rows, phase, tiers) {
       // board can render an edge-case square differently and a scorecard can
       // quote a core-only bar — WITHOUT removing anything from the denominator.
       tier: tierOf(row.file, tiers),
+      // The conformance REQ-* key this gate resolves to when its title names a
+      // `checks.json` setup row (a template like `REQ-STATE/state.{x}` or a
+      // singleton like `REQ-BIND/boot`). Conformance gates have no bracket id
+      // that names one test, so this is the only way to name one in a check-id
+      // selector. Stamped in `stampLayers`; null for backend/frontend gates,
+      // which are already addressable by their own `id`/`gate_token`.
+      key: null,
     };
   });
 }
@@ -293,6 +300,12 @@ export function stampLayers(gates, { gatesDir = GATES_DIR } = {}) {
       gate.phase === "conformance"
         ? (setup.find((entry) => entry.pattern.test(gate.title))?.key ?? null)
         : gate.gate_token;
+    // PERSIST the conformance REQ-* key. The layer lookup below uses it and then
+    // used to drop it, leaving a conformance gate nameable only by its generated
+    // slug. A `--checks` selector must be able to name it by requirement key, so
+    // the key lands on the published gate record. Backend/frontend gates keep
+    // null: their membership is by `gate.id`, already the bare token or slug.
+    gate.key = gate.phase === "conformance" ? key : null;
     const entry = key === null ? undefined : layerMap.checks[key];
     // The map holds either the integer, or the integer alongside its reasoning.
     const layer = entry !== null && typeof entry === "object" ? entry.layer : entry;

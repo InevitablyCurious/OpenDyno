@@ -376,26 +376,55 @@ describe("Backgammon backend gates 13-16", () => {
   });
 
   describe("[G16] REQ-BIND — port 8002 bind + clear failure when taken", () => {
-    it("[G16] REQ-BIND — second server exits non-zero with clear 8002 in-use message", async () => {
+    it("[G16] REQ-BIND — serves a well-formed state, then a second server exits non-zero with clear 8002 in-use message", async () => {
       await freePort(PORT);
+
+      // PRIMARY, load-bearing: the server BOOTS AND ANSWERS. `startServer`'s
+      // readiness poll already proves the bind and `GET /health` 200
+      // (lib/harness.ts:308-314); `getState()` then POSTs `/api/state` and
+      // throws on any non-2xx, so a build whose state route is a stub answers
+      // 500 here and fails. Printing the right words from an EADDRINUSE handler
+      // is no longer enough to pass this gate.
+      const h = await startServer({ debug: true });
+
       // Its own writable checkout, like every server the gates boot: on the
       // read-only mount an app that writes a file would fail for THAT reason,
       // and this gate would pass or fail on EROFS instead of on the port.
-      const checkout2 = freshCheckout();
-      const startCmd = resolveBootCommand(checkout2);
-      const h = await startServer({ debug: true });
-
+      let checkout2: string | null = null;
       let p2: ChildProcessWithoutNullStreams | null = null;
       let stdout = "";
       let stderr = "";
 
       try {
-        // The SAME start command the first server used — a second copy that
-        // could not boot at all would "pass" this gate for the wrong reason.
+        const state = await getState();
+        expect(state, "POST /api/state did not answer a state object").toBeTruthy();
+        expect(typeof state, "the state it answered is not an object").toBe("object");
+        // The shape the golden's `serialize()` answers (golden/src/server.ts:75-104),
+        // which the conformance pre-gate pins too (pregate.ts:520): a 26-slot
+        // numeric points array (index 1..24 in play), dice, and whose turn it is.
+        expect(Array.isArray(state.points), "the state carries no points array").toBe(true);
+        expect(state.points.length, "the points array does not hold 26 slots (index 1..24 in play)").toBe(26);
+        expect(state.points.every((p: unknown) => typeof p === "number"), "the points array holds something that is not a checker count").toBe(true);
+        expect(state.bar && typeof state.bar === "object", "the state carries no bar").toBe(true);
+        expect(typeof state.bar?.white, "the bar does not count white's checkers").toBe("number");
+        expect(typeof state.bar?.black, "the bar does not count black's checkers").toBe("number");
+        expect(state.off && typeof state.off === "object", "the state carries no off tray").toBe(true);
+        expect(typeof state.off?.white, "the off tray does not count white's checkers").toBe("number");
+        expect(typeof state.off?.black, "the off tray does not count black's checkers").toBe("number");
+        expect(Array.isArray(state.dice), "the state carries no dice").toBe(true);
+        expect(Array.isArray(state.remainingDice), "the state carries no remaining dice").toBe(true);
+        expect(typeof state.turn, "the state does not say whose turn it is").toBe("string");
+        expect(typeof state.phase, "the state does not say which phase it is in").toBe("string");
+
+        // SECONDARY: the same start command a second time, on a port already
+        // taken. A second copy that could not boot at all would "pass" this
+        // clause for the wrong reason, so it is the artifact's own command.
+        checkout2 = freshCheckout();
+        const startCmd = resolveBootCommand(checkout2);
         p2 = spawn("node", [...startCmd.flags, startCmd.entrypoint], {
           cwd: checkout2,
           // PORT must match the first server's, or there is no collision to
-          // observe: this gate is about what happens when the port is TAKEN,
+          // observe: this clause is about what happens when the port is TAKEN,
           // and a second copy left to its own default would simply bind a
           // different port and run happily forever.
           env: { ...process.env, PORT: String(PORT), DEBUG_API: "1" },
@@ -412,12 +441,12 @@ describe("Backgammon backend gates 13-16", () => {
         });
 
         const result = await waitForExitWithTimeout(p2, 6_000);
-        expect(result.timedOut).toBe(false);
-        expect(result.code).not.toBe(0);
+        expect(result.timedOut, "[aspect: port] it never stopped within 6 seconds").toBe(false);
+        expect(result.code, "[aspect: port] it exited clean, as if it had bound").not.toBe(0);
 
         const combined = `${stdout}\n${stderr}`;
-        expect(combined).toContain(String(PORT));
-        expect(combined).toMatch(/in use|already/i);
+        expect(combined, "[aspect: port] its output never named the port it collided on").toContain(String(PORT));
+        expect(combined, "[aspect: port] its output never said the port was in use").toMatch(/in use|already/i);
       } finally {
         if (p2 && p2.exitCode === null) {
           try {
@@ -428,7 +457,7 @@ describe("Backgammon backend gates 13-16", () => {
         }
 
         await stopServer(h);
-        fs.rmSync(checkout2, { recursive: true, force: true });
+        if (checkout2) fs.rmSync(checkout2, { recursive: true, force: true });
         await freePort(PORT);
       }
     });

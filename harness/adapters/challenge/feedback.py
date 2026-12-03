@@ -970,11 +970,12 @@ class FeedbackMixin:
         overrides = cls._feedback_overrides()
         line = "repeat" if pass_kind == "repeat" else "first"
 
-        # Lookup order: the aspect's line, the exact check text, the bracket
-        # token, then the conformance sub-check key. There is no catch-all
-        # (operator, 2026-11-24: no vague lines): "Something about the app isn't
-        # behaving, but I couldn't pin down what." is gone, and a conformance
-        # check with no line of its own raises like any gate.
+        # Lookup order: a named aspect's line, else — when no aspect is named —
+        # the exact check text, the bracket token, then the conformance
+        # sub-check key. There is no catch-all (operator, 2026-11-24: no vague
+        # lines): "Something about the app isn't behaving, but I couldn't pin
+        # down what." is gone, and a conformance check with no line of its own
+        # raises like any gate.
         token_key = m.group(1) if (m := cls._GATE_TOKEN_KEY_RE.match(raw)) else None
         conf_key = m.group(1) if (m := cls._CONF_KEY_RE.match(raw)) else None
         # ONE TEST, SEVERAL SITUATIONS: a gate whose assertions carry an
@@ -991,12 +992,31 @@ class FeedbackMixin:
             if (token_key or conf_key) and aspect
             else None
         )
-        # A named aspect with no line of its own is a grader alarm, routed to
-        # `player_view.aspect_alarms` BEFORE feedback composition —
-        # `_humanize_check` is never reached with a missing aspect in a run. The
-        # bare-gate miss below still raises. Do NOT raise here: the run must
-        # continue and other findings must still be told.
-        for key in (aspect_key, raw, token_key, conf_key):
+        if aspect is not None:
+            # A NAMED ASPECT'S LINE IS MANDATORY. The runtime grade path
+            # withholds a step whose `<gate>.<aspect>` line is missing
+            # (`_missing_aspect_key` → `player_view.aspect_alarms`), so a run
+            # never reaches here with that gap; a DIRECT caller does — and so
+            # does a bare gate id, which cannot form `<gate>.<aspect>` at all.
+            # Neither may be handed the gate's general line: the step named one
+            # situation, and that line describes another.
+            if aspect_key is None or aspect_key not in overrides:
+                gate = token_key or conf_key or raw
+                raise MissingFeedbackOverrideError(
+                    f"no feedback override for aspect {aspect!r} of gate "
+                    f"{gate!r} (check: {raw!r}). A step that names its "
+                    f"situation '[aspect: {aspect}]' must carry its own "
+                    f"'{gate}.{aspect}' symptom line — the gate's general line "
+                    "describes a different situation and is never told for this "
+                    "one. Add the missing line to the challenge's "
+                    "prompts/failures files (and the feedback.json mirror)."
+                )
+            return cls._fill_seconds(overrides[aspect_key][line], observed)
+
+        # No aspect named: the check's own text, then the gate token, then the
+        # conformance sub-check key. The bare-gate and no-line misses raise
+        # below.
+        for key in (raw, token_key, conf_key):
             if key and key in overrides:
                 return cls._fill_seconds(overrides[key][line], observed)
 
