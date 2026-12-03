@@ -14,7 +14,7 @@ The difference is the answer to the question every harness author is really aski
 
 I wanted a benchmark that answered questions I could act on:
 
-- Did the memory system help the agent make fewer mistakes?
+- Did the changes to this system help the agent make fewer mistakes?
 - Did it reach the same quality in fewer turns, tokens, or dollars?
 - Did it help on a long, multi-phase build — not a one-shot puzzle?
 - Could I watch the run while it happened?
