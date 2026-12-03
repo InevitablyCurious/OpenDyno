@@ -888,8 +888,8 @@
       "repeat": "Setting your game to a specific position still comes back with an error."
     },
     "REQ-DEBUG/debug.roll": {
-      "first": "They queue a roll through the debug route so their tests get the same dice every time, but the dice that come back aren't the ones they queued.",
-      "repeat": "They queued the roll again and the dice still come back different from the ones they asked for."
+      "first": "They queue two rolls through the debug route, 6-1 and then 5-2, and roll twice: the dice that come back are {measured}, not 6-1 then 5-2.",
+      "repeat": "They queued the two rolls again and the dice still come back {measured}, not 6-1 then 5-2."
     },
     "REQ-DEBUG/debug.roll.error": {
       "first": "They queue a roll through the debug route so their tests get the same dice every time, but when they roll, they get an error back.",
