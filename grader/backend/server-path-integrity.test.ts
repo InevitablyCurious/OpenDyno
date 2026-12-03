@@ -4,6 +4,7 @@ import {
   debugRoll,
   debugRollVerified,
   debugSetState,
+  describePosition,
   emptyPoints,
   getState,
   loadEngine,
@@ -915,21 +916,52 @@ describe("Backgammon backend server-path integrity", () => {
       },
     ];
     for (const spot of spots) {
-      // G30 also measures the build's own engine on the SAME spot it just judged:
-      // when the engine's own move list offers the smaller die too (not only the
-      // higher one the rule demands), the told line names the engine's list — the
-      // computer is not the only one at fault. A build whose engine offers only
-      // the higher die keeps the plain line: the pick is then the computer's own.
+      // G30 also measures the build's own engine on the SAME spot it just judged.
+      // When the engine's own list offers the smaller die too (not only the higher
+      // one the rule demands), the told line carries the measured position, roll
+      // and each number's single move — each alone, no play uses both — so the
+      // model sees it is not "only one number is legal". A build whose engine
+      // offers only the higher die, or cannot be measured, keeps the plain line.
       const judged: Board = { points: emptyPoints(), bar: { white: 0, black: 0 }, off: spot.off };
       judged.points[spot.black] = -1;
       for (const [at, n] of Object.entries(spot.white)) judged.points[Number(at)] = n;
       const smaller = Math.min(spot.dice[0], spot.dice[1]);
+      const higher = Math.max(spot.dice[0], spot.dice[1]);
       let engineOffersSmaller = false;
+      let seenClause: string | null = null;
       try {
-        engineOffersSmaller = game.allSequences(judged, "black", spot.dice).some((s) => s.moves.some((m) => m.die === smaller));
+        const seqs = game.allSequences(judged, "black", spot.dice);
+        engineOffersSmaller = seqs.some((s) => s.moves.some((m) => m.die === smaller));
+        if (engineOffersSmaller) {
+          // Build the clause the told line carries — every word measured on the
+          // build's own engine: the judged board, the roll, each number's single
+          // move alone, and whether any play uses both. When any piece cannot be
+          // measured, no clause is built and the plain per-setting line is told.
+          const aMove = game.singleMoves(judged, "black", smaller)[0];
+          const bMove = game.singleMoves(judged, "black", higher)[0];
+          const hasBoth = seqs.some((s) => s.moves.length >= 2);
+          if (aMove && bMove) {
+            const where = (n: number, isFrom: boolean) =>
+              isFrom && n === 0 ? "bar" : !isFrom && (n === 25 || n === 0) ? "off" : String(n);
+            // describePosition always appends a "dice left …" clause; the judged
+            // board carries no remainingDice, so it would read "dice left none" —
+            // the roll is stated once, below, so strip that trailing clause.
+            const position = describePosition(judged).replace(/; dice left none$/, "");
+            const a = `${where(aMove.from, true)} to ${where(aMove.to, false)}`;
+            const b = `${where(bMove.from, true)} to ${where(bMove.to, false)}`;
+            const singles = `the ${smaller} alone (${a}) or the ${higher} alone (${b}) could be played`;
+            seenClause = hasBoth
+              ? `the board was ${position}, a roll of ${smaller} and ${higher}: ${singles}, and a play using both numbers was offered as well`
+              : `the board was ${position}, a roll of ${smaller} and ${higher}: ${singles}, but no play used both`;
+          } else {
+            // One of the numbers offered no single move to name: no clause.
+            engineOffersSmaller = false;
+          }
+        }
       } catch {
-        // An engine that cannot list its sequences is not measured: no accusation.
+        // An engine that cannot be measured is not accused: no clause.
         engineOffersSmaller = false;
+        seenClause = null;
       }
 
       for (const difficulty of ["easy", "medium", "hard"]) {
@@ -965,11 +997,11 @@ describe("Backgammon backend server-path integrity", () => {
           // preferred the bigger die; told without the setting three rounds
           // running, its model kept tuning the paths that already obeyed.
           const played = now - spot.black;
-          const level = engineOffersSmaller
+          const level = engineOffersSmaller && seenClause
             ? {
-                easy: `[aspect: easylist] [seen: your engine's own list for that roll offers the ${smaller} alone as well as the ${spot.higher} alone]`,
-                medium: `[aspect: mediumlist] [seen: your engine's own list for that roll offers the ${smaller} alone as well as the ${spot.higher} alone]`,
-                hard: `[aspect: hardlist] [seen: your engine's own list for that roll offers the ${smaller} alone as well as the ${spot.higher} alone]`,
+                easy: `[aspect: easylist] [seen: ${seenClause}]`,
+                medium: `[aspect: mediumlist] [seen: ${seenClause}]`,
+                hard: `[aspect: hardlist] [seen: ${seenClause}]`,
               }[difficulty]
             : { easy: "[aspect: easy]", medium: "[aspect: medium]", hard: "[aspect: hard]" }[difficulty];
           expect(played, `${level} [needs: G39] the computer played the ${played} when only the ${spot.higher} could be used, on ${difficulty}`).toBe(
