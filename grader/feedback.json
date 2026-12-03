@@ -2433,15 +2433,15 @@
     },
     "G30.easy": {
       "first": "On the easy setting, they let your computer take a turn through your server where either of its two numbers moves its checker but not both, and it plays the smaller one — when only one number can be used, the bigger one is played, on every setting.",
-      "repeat": "On the easy setting, your computer still plays the smaller number when only one of its two can be used."
+      "repeat": "Through your server (POST /api/ai), {measured}: the smaller number, where only one of the two can be used."
     },
     "G30.medium": {
       "first": "On the medium setting, they let your computer take a turn through your server where either of its two numbers moves its checker but not both, and it plays the smaller one — when only one number can be used, the bigger one is played, on every setting.",
-      "repeat": "On the medium setting, your computer still plays the smaller number when only one of its two can be used."
+      "repeat": "Through your server (POST /api/ai), {measured}: the smaller number, where only one of the two can be used."
     },
     "G30.hard": {
       "first": "On the hard setting, they let your computer take a turn through your server where either of its two numbers moves its checker but not both, and it plays the smaller one — when only one number can be used, the bigger one is played, on every setting.",
-      "repeat": "On the hard setting, your computer still plays the smaller number when only one of its two can be used."
+      "repeat": "Through your server (POST /api/ai), {measured}: the smaller number, where only one of the two can be used."
     },
     "F88.passed": {
       "first": "When the computer won the opening roll, it handed the turn straight back to me without moving a single piece.",
