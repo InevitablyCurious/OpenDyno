@@ -311,7 +311,7 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
     ),
     frozenset({"G39"}): (
         "the difficulty aspect is chosen inside `${}` (`level`), so only needs is static; every branch carries its aspect",
-        ("the computer played the when only the could be used, on",),
+        ("the computer played the when only the could be used, on ()",),
     ),
     frozenset({"REQ-HINT/hint"}): (
         "legal moves existing is the hint state the conformance hint check measures",
