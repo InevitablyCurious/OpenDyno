@@ -2443,6 +2443,18 @@
       "first": "On the hard setting, they let your computer take a turn through your server (POST /api/ai) where either of its two numbers moves its checker but not both: {measured} — when only one number can be used, the bigger one is played, on every setting.",
       "repeat": "Through your server (POST /api/ai), {measured}: the smaller number, where only one of the two can be used."
     },
+    "G30.easylist": {
+      "first": "On the easy setting, they let your computer take a turn through your server (POST /api/ai) where either of its two numbers moves its checker but not both: {measured} — when only one number can be used, the bigger one is played, on every setting, and {seen|your engine's own list for that roll offers the smaller number alone as well as the bigger one}.",
+      "repeat": "Through your server (POST /api/ai), {measured}: the smaller number, where only one of the two can be used — and {seen|your engine's own list for that roll offers the smaller number alone as well as the bigger one}."
+    },
+    "G30.mediumlist": {
+      "first": "On the medium setting, they let your computer take a turn through your server (POST /api/ai) where either of its two numbers moves its checker but not both: {measured} — when only one number can be used, the bigger one is played, on every setting, and {seen|your engine's own list for that roll offers the smaller number alone as well as the bigger one}.",
+      "repeat": "Through your server (POST /api/ai), {measured}: the smaller number, where only one of the two can be used — and {seen|your engine's own list for that roll offers the smaller number alone as well as the bigger one}."
+    },
+    "G30.hardlist": {
+      "first": "On the hard setting, they let your computer take a turn through your server (POST /api/ai) where either of its two numbers moves its checker but not both: {measured} — when only one number can be used, the bigger one is played, on every setting, and {seen|your engine's own list for that roll offers the smaller number alone as well as the bigger one}.",
+      "repeat": "Through your server (POST /api/ai), {measured}: the smaller number, where only one of the two can be used — and {seen|your engine's own list for that roll offers the smaller number alone as well as the bigger one}."
+    },
     "F88.passed": {
       "first": "When the computer won the opening roll, it handed the turn straight back to me without moving a single piece.",
       "repeat": "The computer won the opening roll again and still handed the turn back without moving a piece."

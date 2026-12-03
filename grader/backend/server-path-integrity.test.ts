@@ -915,6 +915,23 @@ describe("Backgammon backend server-path integrity", () => {
       },
     ];
     for (const spot of spots) {
+      // G30 also measures the build's own engine on the SAME spot it just judged:
+      // when the engine's own move list offers the smaller die too (not only the
+      // higher one the rule demands), the told line names the engine's list — the
+      // computer is not the only one at fault. A build whose engine offers only
+      // the higher die keeps the plain line: the pick is then the computer's own.
+      const judged: Board = { points: emptyPoints(), bar: { white: 0, black: 0 }, off: spot.off };
+      judged.points[spot.black] = -1;
+      for (const [at, n] of Object.entries(spot.white)) judged.points[Number(at)] = n;
+      const smaller = Math.min(spot.dice[0], spot.dice[1]);
+      let engineOffersSmaller = false;
+      try {
+        engineOffersSmaller = game.allSequences(judged, "black", spot.dice).some((s) => s.moves.some((m) => m.die === smaller));
+      } catch {
+        // An engine that cannot list its sequences is not measured: no accusation.
+        engineOffersSmaller = false;
+      }
+
       for (const difficulty of ["easy", "medium", "hard"]) {
         // Eight tries a level: a computer that picks among its sequences at
         // random breaks the rule on some turns only (run 1794839567's easy
@@ -948,7 +965,13 @@ describe("Backgammon backend server-path integrity", () => {
           // preferred the bigger die; told without the setting three rounds
           // running, its model kept tuning the paths that already obeyed.
           const played = now - spot.black;
-          const level = { easy: "[aspect: easy]", medium: "[aspect: medium]", hard: "[aspect: hard]" }[difficulty];
+          const level = engineOffersSmaller
+            ? {
+                easy: `[aspect: easylist] [seen: your engine's own list for that roll offers the ${smaller} alone as well as the ${spot.higher} alone]`,
+                medium: `[aspect: mediumlist] [seen: your engine's own list for that roll offers the ${smaller} alone as well as the ${spot.higher} alone]`,
+                hard: `[aspect: hardlist] [seen: your engine's own list for that roll offers the ${smaller} alone as well as the ${spot.higher} alone]`,
+              }[difficulty]
+            : { easy: "[aspect: easy]", medium: "[aspect: medium]", hard: "[aspect: hard]" }[difficulty];
           expect(played, `${level} [needs: G39] the computer played the ${played} when only the ${spot.higher} could be used, on ${difficulty}`).toBe(
             spot.higher,
           );

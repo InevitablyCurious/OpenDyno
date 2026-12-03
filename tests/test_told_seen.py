@@ -131,7 +131,7 @@ _TITLE = re.compile(r"""\b(?:test|it)\(\s*["'`]\[([A-Z]+[0-9]*)\]""")
 def _assertions_with(gate: str, aspect: str) -> list[str]:
     """The source lines of `gate`'s test that carry `[aspect: <aspect>]`."""
     found: list[str] = []
-    for path in GRADER.glob("frontend/*.spec.ts"):
+    for path in [*GRADER.glob("frontend/*.spec.ts"), *GRADER.glob("backend/*.test.ts")]:
         owner = None
         for line in path.read_text(encoding="utf-8").splitlines():
             if m := _TITLE.search(line):
