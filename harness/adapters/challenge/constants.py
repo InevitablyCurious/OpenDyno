@@ -416,15 +416,6 @@ _REGRESSION_HEADER = _PACK.text("repair/regression-round.md")
 _BROKE_EARLIER_HEADER = _PACK.text("repair/broke-earlier.md")
 _TEAM_REGRESSION_HEADER = _PACK.text("repair/team-regression.md")
 
-# ── A ROUND THAT CHANGED NOTHING ────────────────────────────────────────────
-#
-# Runs 1789536879 and 1789564423 each had repair rounds whose code was
-# byte-identical to the round before (same state hash), and the model answered
-# the unchanged list with "hard-refresh your browser". The player can see that
-# nothing moved; saying so is a fact about the round, not a hint about any check.
-_NO_CHANGE_NOTE = _PACK.text("repair/no-change.md")
-
-
 # WO-ERRDATA-C1: the max per-error-type total allowed per benchmark before
 # fast-fail abort — the 21st instance of any one type aborts the run.
 ERROR_CAP_PER_TYPE = 20

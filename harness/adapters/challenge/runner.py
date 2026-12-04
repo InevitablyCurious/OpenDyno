@@ -98,7 +98,6 @@ from .stages import (
 from .constants import (
     _GRADER_DIR,
     _HARNESS_LIMIT_REASONS,
-    _NO_CHANGE_NOTE,
     _REASONING_EFFORT_ENV,
     _REPO_ROOT,
     _RESERVATION_SAFETY_FACTOR,
@@ -1633,27 +1632,17 @@ class ChallengeRunner(
                     # one would charge this layer's repair for compactions it
                     # did not cause.
                     compaction_watermark: int | None = None
-                    # EDGE-TRIGGERED SPEC RE-HAND, ARMED FROM TWO SOURCES.
-                    # Both are compactions that can leave the model's context
-                    # without the spec it was handed at build time:
-                    #   (i) THE HARNESS'S OWN BUILD COMPACTION. The chunked
-                    #       build fires one summarize after every chunk
-                    #       (serve.py, `if self.compact`), so a build that
-                    #       returned successfully compacted IFF self.compact —
-                    #       and this stretch therefore OPENS armed, with the
-                    #       FIRST feedback message carrying the spec back.
-                    #  (ii) A LIVE `session.compacted` DURING A DRIVE. Counted
-                    #       per drive and read back after it returns, arming
-                    #       the NEXT message mid-stretch.
-                    # Either way the flag is consumed (and cleared) by the very
-                    # next feedback composition, so it never repeats on the
-                    # following rounds: one event — build-built or live —
-                    # yields exactly one re-hand, never two in a row.
-                    # Independent of the >= 2 abort: one compaction is healthy
-                    # and still worth re-handing.
-                    # A resumed phase opens a FRESH session: its first message
-                    # must carry the phase header and the spec so far as well.
-                    spec_rehand_pending = self.compact or (
+                    # EDGE-TRIGGERED SPEC RE-HAND, ARMED FROM ONE SOURCE.
+                    # A RESUMED phase only: it opens a FRESH session with nothing
+                    # in it, so its first message must still carry the phase
+                    # header and the spec so far. A COMPACTION — the harness's own
+                    # build summarize, or a live `session.compacted` — no longer
+                    # re-hands the spec: a compacted model reads the problems as
+                    # the task, so the next message is the problems, composed
+                    # exactly as any other round composes them. The flag is
+                    # consumed (and cleared) by the very next feedback composition,
+                    # so it never repeats on the following rounds.
+                    spec_rehand_pending = (
                         self.resume_phase is not None
                         and phase.index == self.resume_phase
                     )
@@ -2404,22 +2393,10 @@ class ChallengeRunner(
                         # lists what is still broken. One prompt, not two.
                         if pass_verdict:
                             feedback = f"{pass_verdict}\n\n{feedback}"
-                        # A ROUND THAT CHANGED NOTHING: the graded code is byte-identical
-                        # to the round before. Said first, before anything else the
-                        # player reports. Unknown hashes (None) never count as unchanged,
-                        # and a round where something newly passed is never called
-                        # unchanged — "nothing changed" beside "that fixed it" would
-                        # contradict itself (identical code can only pass differently
-                        # through a flaky check, which is not the model's news).
-                        code_unchanged = (
-                            not pass_verdict
-                            and _code_unchanged_since_last_round(attempt_reports)
-                        )
-                        if code_unchanged:
-                            feedback = f"{_NO_CHANGE_NOTE}\n\n{feedback}"
-                            self._progress(
-                                f"PROGRESS run_label={run_label} step=feedback-code-unchanged attempt={attempt}"
-                            )
+                        # NO "you didn't change any code" NOTE: it is self-evident to
+                        # the model, so it is never sent. The unchanged-code test
+                        # (`_code_unchanged_since_last_round`) STAYS — it still gates
+                        # the regression opener in `_regressed_checks`.
                         # FIRST TROUBLESHOOTING MESSAGE ONLY: orient the model with the
                         # GOAL/PROBLEM/TASK frame. Chunk (build) prompts are a separate
                         # emission path (serve.py, before this loop), so this prepend
@@ -2427,10 +2404,8 @@ class ChallengeRunner(
                         # chunk and never a later round.
                         if attempt == 1:
                             feedback = f"{_FIRST_MESSAGE_PREAMBLE}\n\n{feedback}"
-                        # AFTER A COMPACTION, THE SPEC GOES BACK IN. The context
-                        # that compaction rewrote may no longer carry the spec the
-                        # build handed over, so the first feedback message after an
-                        # observed compaction re-hands it — the SAME composer the
+                        # A RESUMED PHASE ONLY: its fresh session starts empty, so the
+                        # first message re-hands the spec — the SAME composer the
                         # build step uses, so there is one string for the plan and
                         # never a second paraphrase. Consumed here and cleared, so
                         # exactly one message carries it.
@@ -2527,19 +2502,10 @@ class ChallengeRunner(
                             f"output={feedback_run.output_tokens} reasoning={feedback_run.reasoning_tokens} "
                             f"cost_usd={feedback_run.cost_usd:.4f} cell_cost_usd={cell_cost_usd:.4f}"
                         )
-                        # ARM THE RE-HAND FOR THE NEXT MESSAGE. This drive is the
-                        # only place the model's live compaction count reaches the
-                        # runner, so the flag is set here — after the drive returns
-                        # — and read at the NEXT feedback composition. ONE observed
-                        # compaction is enough: it is recovery, not the >= 2 stuck
-                        # signal below, but the spec still has to go back in.
-                        if feedback_run.compactions_observed >= 1:
-                            spec_rehand_pending = True
-                            self._progress(
-                                f"PROGRESS run_label={run_label} step=spec-rehand-armed "
-                                f"phase={phase.index} attempt={attempt} "
-                                f"compactions_observed={feedback_run.compactions_observed}"
-                            )
+                        # A live compaction no longer re-hands the spec: a compacted
+                        # model reads the problems as the task, so the next message is
+                        # the problems — composed exactly as any other round composes
+                        # them. (The >= 2 stuck signal below is unchanged.)
                         # ── TWO COMPACTIONS BEFORE A GRADE ENDS THE CELL ────────────
                         #
                         # Enforced IN-DRIVE now: `_run_opencode_serve` counts completed

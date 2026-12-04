@@ -1,12 +1,14 @@
-"""A repair round that changed no code is told so, first.
+"""A repair round that changed no code is not told so.
 
-Runs 1789536879 and 1789564423 each had rounds whose graded code was identical
-to the round before, and the model answered with "hard-refresh your browser".
+The note ("You didn't change any code since my last message.") is self-evident
+to the model and is never sent. The unchanged-code predicate stays because it
+still gates the regression opener: a complaint that was fixed and then came
+back on byte-identical code is a regression, never "still there".
 """
 
 from __future__ import annotations
 
-from harness.adapters.challenge.constants import _LOOP_RECOVERY_NUDGE, _NO_CHANGE_NOTE
+from harness.adapters.challenge.constants import _LOOP_RECOVERY_NUDGE
 from harness.adapters.challenge.runner import _code_unchanged_since_last_round
 
 
@@ -28,10 +30,7 @@ def test_an_unknown_hash_never_counts_as_unchanged() -> None:
     assert not _code_unchanged_since_last_round([{}, {"state_hash": "a"}])
 
 
-def test_the_texts_the_model_receives() -> None:
-    assert (
-        _NO_CHANGE_NOTE.strip() == "You didn't change any code since my last message."
-    )
+def test_the_recovery_nudge_text() -> None:
     assert _LOOP_RECOVERY_NUDGE.strip() == (
         "You started going in circles there and repeating yourself, so I stopped it. "
         # Not "continue where you left off": after a real loop that is an

@@ -1,41 +1,39 @@
-"""DECISION 3: AFTER A COMPACTION, THE SPEC GOES BACK IN.
+"""DECISION 3 (REVISED): A COMPACTION DOES NOT RE-HAND THE SPEC.
 
 THE RULE (harness/adapters/challenge/runner.py, ``_run_cell_impl``). A build
 step sends the phase header plus the spec so far — phases 1..K, never a later
 one (``pack.build_step_message``) — because a phase is only honest if the model
-holds everything it has been asked to build up to it. The window between the
-build and the grades is long enough for the model's own context to compact, and
-a compaction rewrites the transcript the spec was handed in — so the spec can
-silently stop being in context while the model keeps being graded against it.
+holds everything it has been asked to build up to it.
 
-So the re-hand is EDGE-TRIGGERED on the observed compaction: a feedback drive
-that reports ``compactions_observed >= 1`` arms ``spec_rehand_pending``, and the
-NEXT feedback composition prepends ``pack.build_step_message(phase.index)`` —
-the SAME composer the build used, so the plan has one string and never a second
-paraphrase. The flag is consumed by that one message, so the round after does
-not repeat it, and one observable compaction is enough: a second re-hand per
-compaction, not per stretch.
+A COMPACTION — the harness's own build summarize, or a live
+``session.compacted`` observed during a drive — does NOT re-hand the spec. A
+compacted model reads the problems in the message as its task, so the next
+feedback message is the normal round's body: the told problems and nothing
+else. Prepending the whole plan buried the only news in it under a wall of
+spec.
 
-WHY IT IS A RULE AND NOT AN IMPLEMENTATION DETAIL. Without the re-hand, a
-model that compacted is graded on a spec it can no longer read; with a re-hand
-on every round the message becomes a wall of spec and the complaint — the only
-news in it — is buried. The told problems must still be in the re-handed
-message: the spec says what to build, the complaint says what is still broken,
-and the model needs both at once.
+A RESUMED phase is different. It opens a FRESH session with nothing in it, so
+its first message still carries the phase header and the spec so far — the SAME
+composer the build used (``pack.build_step_message``), so the plan has one
+string and never a second paraphrase. That re-hand is pinned in
+tests/test_resume_from_checkpoint.py, not here.
+
+The "you didn't change any code" note is never sent either: it is self-evident
+to the model. The unchanged-code predicate survives only to gate the regression
+opener (tests/test_challenge_regression.py, tests/test_no_change_round.py).
 
 WHAT THESE TESTS STATE, one rule each:
 
   (a) every build message carries the phase header and the labels of phases
       1..K and no later one, so the build-side hand-over is the plan so far;
-  (b) one observed compaction during troubleshooting re-hands the spec on
-      exactly the next feedback message, and the message after does not repeat;
-  (c) the re-handed message still carries the layer-1 told problem — the spec
-      is added to the complaint, never sent instead of it;
-  (d) two compactions in one stretch produce two re-hands, not one;
-  (e) the harness's OWN build compaction (``self.compact``) arms the re-hand,
-      so the FIRST feedback of the stretch carries the spec and the second
-      does not — the build compacts after the model stops building, which is
-      exactly where no drive can report it.
+  (b) one observed compaction during troubleshooting re-hands NOTHING: the
+      next message is the ordinary complaint, and the one after it too;
+  (c) that message is the complaint itself — the told problem is the body,
+      never buried under a spec;
+  (d) two compactions in one stretch still re-hand nothing;
+  (e) the harness's OWN build compaction (``self.compact``) re-hands nothing
+      either;
+  (f) a BACKEND phase (``layer`` None) obeys the same rule.
 
 No model runs: the serve drive, the gate oracle and Docker are the shared fakes
 from tests/_serve_drive_fakes.py, tests/test_layered_sequence.py and
@@ -60,6 +58,9 @@ from tests.test_layered_sequence import (
     L1_CHECK,
     _cell_runner,
 )
+
+# The removed no-change note's exact text: asserted ABSENT, never emitted.
+_NO_CHANGE_TEXT = "You didn't change any code since my last message."
 
 # The real plan: 7 phases, phase 4 is layer 1 ("Layer 1 — board and controls").
 L1_PHASE = 4
@@ -106,9 +107,10 @@ def _drive_layer_one(
 
     ``compact`` is the runner's build-compaction switch. True means the
     harness's own chunked build summarized after every chunk (serve.py, ``if
-    self.compact``), which is the SECOND arming source of the spec re-hand and
-    the one no drive reports. Default False keeps every existing test's
-    behaviour: no build compaction, so the flag opens disarmed.
+    self.compact``). A compaction no longer arms the spec re-hand, so this
+    switch now only lets a test prove the build's own summarize re-hands
+    nothing. Default False keeps every existing test's behaviour: no build
+    compaction.
 
     Each returned entry is ``(phase, prompt)``: the phase label the drive was
     called with (``feedback-1``, ...) and the message the runner composed for
@@ -220,22 +222,22 @@ def test_every_build_message_carries_the_header_and_the_spec_so_far(
                 assert label not in message, f"build step {k} shows {label}"
 
 
-def test_one_compaction_rehands_the_spec_on_the_very_next_message_only(
+def test_a_compaction_does_not_rehand_the_spec(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    """(b) Observed once -> the next feedback message carries the spec, then no more.
+    """(b) Observed once -> the next message is the ordinary complaint, no spec.
 
-    Layer 1 fails three grades, so three feedback rounds run. Only the FIRST
-    round's drive observed a compaction, so only the SECOND message is the
-    re-hand: it is armed by the drive that just returned and consumed by the
-    composition right after it. The first message cannot carry it (nothing has
-    been observed yet — the edge, not a steady state), and the third does not
-    repeat it (the flag was cleared).
+    Layer 1 fails three grades, so three feedback rounds run. The FIRST round's
+    drive observed a compaction; that no longer arms anything. A compacted
+    model reads the problems as its task, so every one of the three messages is
+    the normal round's body: none starts with the spec, the spec's opening line
+    appears in none of them, and the removed "you didn't change any code" note
+    never appears either.
     """
     pack = _pack()
     spec = pack.build_step_message(L1_PHASE)
-    labels = _all_phase_labels(pack)
+    spec_opening = spec.split("\n\n", 1)[0]
 
     result, feedback = _drive_layer_one(
         monkeypatch, tmp_path, observed=[1, 0, 0], fail_grades=3
@@ -245,30 +247,27 @@ def test_one_compaction_rehands_the_spec_on_the_very_next_message_only(
     assert result.verdict == "PASS"
 
     first, second, third = (prompt for _, prompt in feedback)
-    # EDGE-TRIGGER, NOT A STEADY STATE: round one has nothing armed yet.
     assert not first.startswith(spec)
-    # THE RE-HAND: the very next message, and the plan so far with it.
-    assert second.startswith(spec)
-    assert second.count(spec) == 1, "one re-hand per message, never a duplicate"
-    for label in labels[:L1_PHASE]:
-        assert label in second
-    for label in labels[L1_PHASE:]:
-        assert label not in second, f"the re-hand shows a later phase: {label}"
-    # CONSUMED: the message after it is a plain complaint again.
+    assert not second.startswith(spec)
     assert not third.startswith(spec)
+    # The spec's opening header line is absent from the round after the
+    # compaction — not merely not a prefix.
+    assert spec_opening not in second
+    # The removed no-change note is gone from the repeat rounds it used to
+    # fire on.
+    assert _NO_CHANGE_TEXT not in second and _NO_CHANGE_TEXT not in third
 
 
-def test_the_rehanded_message_still_carries_the_told_problem(
+def test_the_compactions_next_message_is_the_normal_complaint(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    """(c) The spec is ADDED to the complaint, never sent instead of it.
+    """(c) After a compaction the told problem IS the message — the complaint itself.
 
-    The re-hand exists so the model can act on the complaint with the plan in
-    context — a message that re-handed the spec and dropped the told problem
-    would be worse than no re-hand at all. The told line is the one the runner
-    records for this gate (``_told_label``), so this asserts the model's own
-    message, not a paraphrase the test composed.
+    The compaction adds nothing, so what the model reads is exactly the normal
+    round's body: the told problem, with no spec above it. The told line is the
+    one the runner records for this gate (``_told_label``), so this asserts the
+    model's own message, not a paraphrase the test composed.
     """
     pack = _pack()
     spec = pack.build_step_message(L1_PHASE)
@@ -282,24 +281,22 @@ def test_the_rehanded_message_still_carries_the_told_problem(
     _, feedback = _drive_layer_one(
         monkeypatch, tmp_path, observed=[1, 0, 0], fail_grades=3
     )
-    rehand = feedback[1][1]
+    message = feedback[1][1]
 
-    assert rehand.startswith(spec)
-    assert told in rehand, "the told problem survives the re-hand"
-    # The complaint comes AFTER the spec it is about.
-    assert rehand.index(told) > rehand.index(spec)
+    assert not message.startswith(spec)
+    assert told in message, "the told problem survives without a re-hand"
+    assert spec.split("\n\n", 1)[0] not in message
 
 
-def test_two_compactions_in_one_stretch_produce_two_rehands(
+def test_two_compactions_do_not_rehand_the_spec(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    """(d) Two observed compactions -> two re-hands, not one.
+    """(d) Two observed compactions -> still no re-hand.
 
-    The flag is armed by EVERY drive that observed a compaction, so a stretch
-    whose context was rewritten twice re-hands twice: each message follows the
-    compaction that made it necessary. Disarming after the first would leave
-    the second rewrite unanswered.
+    A drive that observed a compaction arms nothing, so a stretch whose context
+    was rewritten twice receives the ordinary complaint every time. Neither
+    rewrite puts the spec back in.
     """
     pack = _pack()
     spec = pack.build_step_message(L1_PHASE)
@@ -313,29 +310,25 @@ def test_two_compactions_in_one_stretch_produce_two_rehands(
 
     first, second, third = (prompt for _, prompt in feedback)
     assert not first.startswith(spec)
-    assert second.startswith(spec), "the first compaction re-hands the spec"
-    assert third.startswith(spec), "the second compaction re-hands it again"
+    assert not second.startswith(spec)
+    assert not third.startswith(spec)
 
 
-def test_the_builds_own_compaction_rehands_the_spec_on_the_first_feedback(
+def test_the_builds_own_compaction_does_not_rehand_the_spec(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    """(e) The harness's OWN build compaction arms the re-hand, exactly once.
+    """(e) The harness's OWN build compaction re-hands nothing.
 
     NOTHING HERE OBSERVES A LIVE COMPACTION: every feedback drive reports zero,
-    so the only compaction in the stretch is the harness's own — the summarize
-    ``serve.py`` fires after each build chunk when ``self.compact`` is on. That
-    is the seam this test pins: the build compacts after the model is done
-    building, so the FIRST message the model reads afterwards is the attempt-1
-    feedback, and it must carry the plan the compaction just rewrote away.
-
-    Then the edge: the flag is consumed by that message, so attempt 2's
-    complaint arrives WITHOUT the spec — one re-hand per event, never a wall.
+    and ``compact=True`` makes ``serve.py`` summarize after the build chunk —
+    the one compaction no drive reports. That used to arm the first feedback
+    message with the spec. It no longer does: the first message the model reads
+    after the build is the ordinary complaint, and the second is the same
+    ordinary complaint again.
     """
     pack = _pack()
     spec = pack.build_step_message(L1_PHASE)
-    labels = _all_phase_labels(pack)
     # ATTEMPT ONE IS A FIRST SIGHTING, so the told line is the first-sighting
     # voice (contrast the live-compaction test, whose round two is a repeat).
     told = ChallengeRunner._told_label(
@@ -351,21 +344,102 @@ def test_the_builds_own_compaction_rehands_the_spec_on_the_first_feedback(
     assert result.verdict == "PASS"
 
     first, second = (prompt for _, prompt in feedback)
-    # THE RE-HAND AFTER THE BUILD'S OWN COMPACTION: the very first message.
-    assert first.startswith(spec)
-    assert first.count(spec) == 1, "one re-hand per message, never a duplicate"
-    # The header names the phase that was just built, and the whole plan rides
-    # with it — the spec, not a paraphrase of it.
-    header = spec.split("\n\n", 1)[0]
-    assert f"phase {L1_PHASE}" in header
-    assert "Layer 1" in header
-    for label in labels[:L1_PHASE]:
-        assert label in first, f"the re-hand must carry {label}"
-    for label in labels[L1_PHASE:]:
-        assert label not in first, f"the re-hand shows a later phase: {label}"
-    # THE COMPLAINT IS STILL THERE, after the spec it is about.
-    assert told in first, "the told problem survives the re-hand"
-    assert first.index(told) > first.index(spec)
-    # CONSUMED: no drive observed a compaction and the build's was answered, so
-    # the second message is a plain complaint again.
+    assert not first.startswith(spec)
+    # The complaint is still there — without any spec above it.
+    assert told in first, "the told problem survives without a re-hand"
+    assert spec.split("\n\n", 1)[0] not in first
+    assert _NO_CHANGE_TEXT not in first and _NO_CHANGE_TEXT not in second
     assert not second.startswith(spec)
+
+
+def _drive_backend_phase(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    *,
+    observed: list[int],
+    fail_grades: int,
+) -> tuple[Any, list[tuple[str, str]]]:
+    """Drive the REAL plan until a BACKEND phase goes green; return feedback.
+
+    The same drive as ``_drive_layer_one`` — the same serve fake, the same one
+    transport — except the grade that FAILs is a BACKEND phase's (``layer`` is
+    None) rather than layer 1's. Phase 1 is a backend phase, so ``fail_grades``
+    counts backend grades: it takes that many FAILs before one passes.
+
+    The FAIL payload is the layer-1 problem. A backend phase has no ``--layer``
+    flag, but the PASS/FAIL payload is the same shape, and
+    tests/test_resume_from_checkpoint.py's backend-phase resume test uses this
+    exact payload for a failing backend grade.
+    """
+    runner = _cell_runner(tmp_path, monkeypatch)
+
+    feedback: list[tuple[str, str]] = []
+
+    def _fake_opencode(**kwargs: Any) -> _OpencodeRunStats:
+        phase = str(kwargs.get("phase") or "")
+        if phase.startswith("initial-chunk-"):
+            return _stats(session_id="sess-1", exit_code=0, cost_usd=0.0)
+        compactions = observed[len(feedback)] if len(feedback) < len(observed) else 0
+        feedback.append((phase, str(kwargs.get("prompt") or "")))
+        return _stats(
+            session_id="sess-1",
+            exit_code=0,
+            cost_usd=0.0,
+            compactions_observed=compactions,
+        )
+
+    monkeypatch.setattr(runner, "_run_opencode_serve", _fake_opencode)
+
+    backend_grades = 0
+
+    def _fake_gate(**kwargs: Any) -> dict[str, Any]:
+        nonlocal backend_grades
+        if kwargs.get("layer") is None:
+            backend_grades += 1
+            if backend_grades <= fail_grades:
+                return {
+                    "verdict": "FAIL",
+                    "conformed": True,
+                    "problems": [dict(_L1_PROBLEM)],
+                    "failed_gates": [L1_CHECK],
+                }
+        return dict(_PASS)
+
+    monkeypatch.setattr(runner, "_run_gate_report", _fake_gate)
+
+    result = runner._run_cell_impl(
+        run_label="spec-rehand-backend",
+        run_dir=tmp_path / "spec-rehand-backend",
+        task_id="backgammon",
+    )
+    return result, feedback
+
+
+def test_a_backend_phase_compaction_does_not_rehand_the_spec(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """(f) A BACKEND phase (layer None) obeys the same rule.
+
+    The compaction rule is not a frontend-layer rule. Phase 1 is a backend
+    phase, it fails three grades, its first feedback drive observed a
+    compaction, and none of its three feedback messages carries the spec —
+    only the ordinary complaint body.
+    """
+    pack = _pack()
+    spec = pack.build_step_message(1)
+    spec_opening = spec.split("\n\n", 1)[0]
+
+    result, feedback = _drive_backend_phase(
+        monkeypatch, tmp_path, observed=[1, 0, 0], fail_grades=3
+    )
+
+    assert result.verdict == "PASS"
+    assert len(feedback) == 3
+
+    first, second, third = (prompt for _, prompt in feedback)
+    assert not first.startswith(spec)
+    assert not second.startswith(spec)
+    assert not third.startswith(spec)
+    assert spec_opening not in second
+    assert _NO_CHANGE_TEXT not in second
