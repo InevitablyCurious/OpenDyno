@@ -43,6 +43,7 @@ import {
 
 let problems: Problem[] = [];
 let resolved: Set<string> = new Set();
+let notGraded: Set<string> = new Set();
 let preGateError: unknown = null;
 
 test.beforeAll(async () => {
@@ -50,6 +51,7 @@ test.beforeAll(async () => {
     const result = await runPreGate();
     problems = result.problems;
     resolved = result.resolved;
+    notGraded = result.notGraded;
   } catch (error) {
     // A pre-gate that throws must fail every gate loudly rather than reporting
     // an empty problem list, which would read as a clean sweep.
@@ -81,12 +83,16 @@ function findingFor(id: string): Problem | undefined {
   // how a scaffold with no implementation scored 65 of 68 conformance gates:
   // the server stub threw, the boot catch returned, and every check after it
   // went green. `verdictFor` is where that is now decided.
-  return verdictFor(id, { problems, resolved });
+  return verdictFor(id, { problems, resolved, notGraded });
 }
 
 function checkGate(id: string, title: string): void {
   test(`[CONF] ${title}`, () => {
     const found = findingFor(id);
+    if (found === undefined && notGraded.has(id)) {
+      test.skip(true, "not graded: the debug seam refused, so this check could not run");
+      return;
+    }
     if (found) {
       // ── THE `PROBLEM` LINE IS A CONTRACT WITH report.mjs ──────────────────
       //
@@ -160,6 +166,7 @@ for (const label of COUNTED_ELEMENT_LABELS) {
 }
 // The prompt puts each point's tag on its column; no two may overlap.
 checkGate("REQ-TESTID/point-column", "each point's tag is on its own column");
+checkGate("REQ-TESTID/point-text", "nothing is written on a point");
 checkGate("REQ-TESTID/bar-element", 'the element tagged "bar" is the whole bar as drawn');
 checkGate("REQ-TESTID/off-tray-element", 'the element tagged "off-tray" is the whole off tray as drawn');
 checkGate("REQ-TESTID/point-element", 'each element tagged "point" is its point\'s column as drawn');

@@ -132,6 +132,41 @@ export interface AiMoveResult {
   board: Board;
 }
 
+// Deterministic pseudo-randomness for move tie-breaking. A given
+// (board, player, dice, difficulty) must always choose the same moves, so the
+// "random-looking" easy/medium behaviour is driven by a seeded PRNG whose seed
+// is a pure hash of the decision inputs — no unseeded randomness.
+
+// FNV-1a 32-bit hash of a canonical string.
+function hashString(s: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+// mulberry32: small, fast, deterministic 32-bit PRNG returning [0, 1).
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Canonical serialization of the choice inputs. Read from the INPUT board `b`
+// (never a clone), so identical logical positions seed identically.
+function moveSeed(b: Board, player: Player, dice: number[], difficulty: string): number {
+  const points = b.points.slice(1, 25).join(",");
+  const bar = `${b.bar.white},${b.bar.black}`;
+  const off = `${b.off.white},${b.off.black}`;
+  return hashString(`${points}|${bar}|${off}|${player}|${dice.join(",")}|${difficulty}`);
+}
+
 // Pick the AI's full-turn move sequence for the given dice.
 export function chooseMoves(
   b: Board,
@@ -143,11 +178,15 @@ export function chooseMoves(
   if (seqs.length === 0) return { moves: [], board: cloneBoard(b) };
   if (seqs.length === 1) return { moves: seqs[0].moves, board: seqs[0].board };
 
+  // Seed from the ORIGINAL inputs (before the easy fall-through rewrites
+  // `difficulty`), so easy and medium draw from distinct reproducible streams.
+  const rng = mulberry32(moveSeed(b, player, dice, difficulty));
+
   if (difficulty === "easy") {
     // Mostly random, with a mild bias against blundering huge blots.
     // 65% pure random, 35% avoid the worst.
-    if (Math.random() < 0.65) {
-      const pick = seqs[Math.floor(Math.random() * seqs.length)];
+    if (rng() < 0.65) {
+      const pick = seqs[Math.floor(rng() * seqs.length)];
       return { moves: pick.moves, board: pick.board };
     }
     difficulty = "medium";
@@ -161,8 +200,8 @@ export function chooseMoves(
     const topN = Math.max(1, Math.ceil(scored.length / 3));
     const top = scored.slice(0, topN);
     // 70% best, else random within top group
-    if (Math.random() < 0.7) return { moves: top[0].moves, board: top[0].board };
-    const pick = top[Math.floor(Math.random() * top.length)];
+    if (rng() < 0.7) return { moves: top[0].moves, board: top[0].board };
+    const pick = top[Math.floor(rng() * top.length)];
     return { moves: pick.moves, board: pick.board };
   }
 

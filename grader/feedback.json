@@ -919,6 +919,10 @@
       "first": "Their automation finds each point by the element tagged \"point\" and takes that element to be the point's column, but the two don't match: a triangle drawn on screen runs on past its tagged element, or a tagged element takes in board that belongs to another point.",
       "repeat": "The elements tagged \"point\" still don't match the triangles drawn on screen — their automation takes each tagged element to be the point's whole column."
     },
+    "REQ-TESTID/point-text": {
+      "first": "Their automation found text written on a point: {measured}. A point's number, if the board shows one, sits outside the point.",
+      "repeat": "They looked again after your fix, and {measured}."
+    },
     "REQ-TESTID/checker": {
       "first": "The checkers show up on screen, but their automation can't select them — it looks for exactly 30 of them, 15 a side, each tagged \"checker\".",
       "repeat": "The checkers are still on screen without the tagging their automation looks for — exactly 30 of them, 15 a side, each tagged \"checker\"."
@@ -2578,6 +2582,14 @@
     "G41": {
       "first": "Their checks of your server: your legalMoves leave out a number the player can play.",
       "repeat": "Their checks of your server again: your legalMoves still leave out a number the player can play."
+    },
+    "G42": {
+      "first": "They asked your computer the same question twice and it answered differently: {measured}.",
+      "repeat": "They asked your computer the same question again, and it still answered differently: {measured}."
+    },
+    "G43": {
+      "first": "They played the computer's move through your server two times on the same position and dice, and it answered differently: {measured}.",
+      "repeat": "They played the computer's move through your server again on the same position and dice, and it still answered differently: {measured}."
     },
     "G41.bothdice": {
       "first": "Their checks of your server: {measured}. The rule for which numbers are played: both of them whenever they can both be played, in either order (on doubles, as many of the four as can be played). When the two can't both be played, only one is: the bigger one if it has a move, the smaller one only when the bigger one has nowhere to go. legalMoves list every move that keeps to that rule.",

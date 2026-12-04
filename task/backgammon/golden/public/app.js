@@ -33,6 +33,9 @@ function buildBoard() {
   $("checkerLayer").innerHTML = "";
   pointDivs = {};
 
+  // A point's NUMBER is not written inside the point element: a point carries no
+  // text. The number is a sibling grid item in the point's own cell, appended
+  // after the point so it paints on top of it (still under the checker layer).
   const makePoint = (num, row, col, isTop) => {
     const d = document.createElement("div");
     const colorClass = (col % 2 === (isTop ? 0 : 1)) ? "a" : "b";
@@ -41,11 +44,13 @@ function buildBoard() {
     d.style.gridColumn = String(col);
     d.dataset.testid = "point";
     d.dataset.point = String(num);
-    const lbl = document.createElement("div");
-    lbl.className = "plabel";
-    lbl.textContent = num;
-    d.appendChild(lbl);
     pf.appendChild(d);
+    const lbl = document.createElement("div");
+    lbl.className = `plabel ${isTop ? "top" : "bottom"}`;
+    lbl.textContent = String(num);
+    lbl.style.gridRow = String(row);
+    lbl.style.gridColumn = String(col);
+    pf.appendChild(lbl);
     pointDivs[num] = d;
   };
 

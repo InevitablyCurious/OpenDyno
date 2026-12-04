@@ -100,11 +100,21 @@ select:hover, .btn:not(:disabled):hover { background: #2c4763; }
 .point.top.b::before { background: linear-gradient(var(--tri-b), color-mix(in srgb, var(--tri-b) 55%, #000)); clip-path: polygon(0 0, 100% 0, 50% 100%); }
 .point.bottom.a::before { background: linear-gradient(color-mix(in srgb, var(--tri-a) 55%, #000), var(--tri-a)); clip-path: polygon(50% 0, 0 100%, 100% 100%); }
 .point.bottom.b::before { background: linear-gradient(color-mix(in srgb, var(--tri-b) 55%, #000), var(--tri-b)); clip-path: polygon(50% 0, 0 100%, 100% 100%); }
-.point .plabel {
-  position: absolute; left: 0; right: 0; text-align: center; font-size: 9px; color: rgba(255,255,255,.35);
+/* A point's number is its own grid item in the point's cell (a point element
+   carries no text). Its column is the point's full column, so flex alignment
+   pins the number to the outer edge — the top edge of a top point, the bottom
+   edge of a bottom point — 1px in, as it was drawn inside the point. */
+.plabel {
+  /* position: relative puts the number in the same PAINTED layer as the point
+     (which is position: relative): a static grid item would paint under the
+     point's absolutely-positioned triangle, however late it came in DOM order. */
+  position: relative;
+  display: flex; justify-content: center;
+  font-size: 9px; color: rgba(255,255,255,.35); pointer-events: none;
+  padding: 1px 0;
 }
-.point.top .plabel { top: 1px; }
-.point.bottom .plabel { bottom: 1px; }
+.plabel.top { align-items: flex-start; }
+.plabel.bottom { align-items: flex-end; }
 
 .bar {
   grid-row: 1 / span 2;

@@ -44,7 +44,8 @@ def test_load_layers_reads_the_map() -> None:
     # G41 added (open issue O-002, 2026-12-01: the served legalMoves carry each playable die);
     # F97 added (WO-DICE-COLOUR-CHECK, 2026-12-02: later rolls show the roller's own dice in the
     # roller's colour).
-    assert len(LAYERS.checks) == 172
+    # G42 and G43 added (2026-12-04: the two determinism gates, layers.json "G42": 3, "G43": 3).
+    assert len(LAYERS.checks) == 175
     assert len(LAYERS.stages) == 19
     assert LAYERS.stages[1] == 1  # first look, the board surface
     assert LAYERS.stages[6] == 1  # first look's last stage, the pieces

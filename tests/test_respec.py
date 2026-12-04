@@ -15,7 +15,7 @@ def test_every_respec_line_is_the_briefs_own() -> None:
         (PROMPTS / f).read_text(encoding="utf-8")
         for f in sorted(p.name for p in PROMPTS.glob("chunk-*.md"))
     )
-    for path in (PROMPTS / "respec").glob("*.md"):
+    for path in (PROMPTS / "respec").rglob("*.md"):
         body = path.read_text(encoding="utf-8").splitlines()[1:]
         for line in body:
             if line.strip() and not line.startswith("```"):
@@ -95,13 +95,33 @@ def _brief_gates() -> set[str]:
             code = line.split("//", 1)[0]
             if owner and _BRIEF_LINE.search(code):
                 gates.add(owner)
+    # A conformance REQ-* gate keys its respec by check id ("REQ-TESTID/point"),
+    # not a bracketed token, so its excerpt lives at respec/REQ-TESTID/<label>.md.
+    # The only conformance [brief] today is the board-picture branch (pregate.ts
+    # countedElement) — ONE shared marker that serves the three labels passing
+    # boardPicture: point, bar, off-tray.
+    picture_brief = False
+    for path in GRADER.glob("conformance/**/*.ts"):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            code = line.split("//", 1)[0]
+            if _BRIEF_LINE.search(code):
+                assert "[aspect: picture]" in code, (
+                    f"{path}: a conformance [brief] not on the picture branch — "
+                    "declare its gate(s) in _brief_gates"
+                )
+                picture_brief = True
+    if picture_brief:
+        gates.update(("REQ-TESTID/point", "REQ-TESTID/bar", "REQ-TESTID/off-tray"))
     return gates
 
 
 def test_every_excerpt_has_an_assertion_it_explains_and_no_other() -> None:
     # An excerpt with no [brief] assertion is never handed back; a [brief]
     # assertion with no excerpt marks nothing.
-    excerpts = {p.stem for p in (PROMPTS / "respec").glob("*.md")}
+    excerpts = {
+        str(p.relative_to(PROMPTS / "respec")).removesuffix(".md")
+        for p in (PROMPTS / "respec").rglob("*.md")
+    }
     assert _brief_gates() == excerpts
 
 

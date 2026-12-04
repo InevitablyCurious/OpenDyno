@@ -183,6 +183,18 @@
       "how": "Through the API: a new game, the opening 5-3 the player wins (debug roll), then legalMoves must hold a move for the 5 and a move for the 3 ([aspect: bothdice]), and exactly the six legal first moves of that position — none left out ([aspect: missing]), none that can't be played ([aspect: extra]). Told by the software team at the hints moment, beside the player's F04 (the operator, 11-19: a server fault is told by both).",
       "looks": "code"
     },
+    "G42": {
+      "name": "The computer answers the same question the same way",
+      "what": "For the same position, the same dice and the same difficulty, the computer chooses the same moves and makes the same take, pass and double decisions — it carries no randomness of its own.",
+      "how": "The software team asks the computer's AI the same question twice — chooseMoves, shouldAiDouble and shouldAiAccept over a handful of positions, several dice and all three difficulties — and the two answers must be identical. A difference is told with the position, the dice, the difficulty and the two different answers.",
+      "looks": "code"
+    },
+    "G43": {
+      "name": "The computer's turn through the server answers the same way twice",
+      "what": "Run twice on the same state and dice, the computer's turn through POST /api/ai makes the same moves both times.",
+      "how": "The software team seeds the same position and dice and runs the computer's turn through POST /api/ai twice; the two answers must be identical. A difference is told with the position, the dice, the difficulty and the two different answers.",
+      "looks": "code"
+    },
     "G24": {
       "name": "Accepting the computer's double",
       "what": "Accepting the computer's double makes the cube 2 and owned by the player.",
@@ -977,6 +989,13 @@
       "how": "Loads the page, takes one screenshot with the checkers and hints hidden, reads each point the picture draws, and requires the box of the element tagged \"point\" to hold that point's whole triangle and no neighbour's."
     },
     {
+      "title": "nothing is written on a point",
+      "key": "REQ-TESTID/point-text",
+      "name": "No text on a point",
+      "what": "No element tagged \"point\" carries text of its own or a child's, as the build prompt requires \u2014 if a point is numbered, the number sits outside it.",
+      "how": "Loads the page and reads the text of every element tagged as a point: none may carry any."
+    },
+    {
       "title": "30 checkers are drawn",
       "key": "REQ-RENDER/checker",
       "name": "30 checkers drawn",
@@ -1256,7 +1275,9 @@
         "G14",
         "G39",
         "G30",
-        "E08"
+        "E08",
+        "G42",
+        "G43"
       ]
     },
     {

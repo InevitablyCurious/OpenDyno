@@ -199,6 +199,28 @@ describe("layerVerdict + foldGateResults scoping — the scoped verdict", () => 
       }
     }
   });
+
+  it("folds a gate on a refused debug seam as not_graded, never as fail", () => {
+    // The build refused the seam, so F01 never got its subject even though a
+    // refusal marker was recorded as a failure. On a full grade (no layer, no
+    // check set) F01 is refused → not graded, and F02/E01 are in scope but
+    // absent → not_run with no cause. Nothing is a failure.
+    const out = foldGateResults({
+      roster,
+      matcher,
+      observed: [{ id: "F01", status: "fail", phase: "frontend", duration_ms: 10 }],
+      phaseRan,
+      timedOutFiles: null,
+      layer: null,
+      checks: null,
+      refusedGates: new Set(["F01"]),
+    });
+    const f01 = row(out, "F01");
+    expect(f01.status).toBe("not_run");
+    expect(f01.not_run_cause).toBe("not_graded");
+    expect(out.gate_totals.fail).toBe(0);
+    expect(out.gate_totals.not_run).toBe(3);
+  });
 });
 
 // ─────────────────────────────────────────────────────────────────────────────

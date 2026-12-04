@@ -767,6 +767,8 @@ _ALLOWLIST: dict[str, str] = {
     "G36": "rolling again and getting a new roll is literally the general line",
     "G37": "the board or bar not coming back exactly is the general line",
     "G39": "the {measured} pip slot is filled from this very message, so the team hears its own measurement",
+    "G42": "every failure point is a same-question-twice divergence the general line states exactly",
+    "G43": "every failure point is a server-turn divergence the general line states exactly",
     "REQ-API/health.body": "fires only on a JSON parse throw, which the general line names exactly",
     "REQ-API/health.body.status": "fires only when the body status is not 'ok', which the general line names",
     "REQ-API/health.status": "fires only when a response was obtained but status is not 200, which the general line names",
@@ -787,6 +789,7 @@ _ALLOWLIST: dict[str, str] = {
     "REQ-TESTID/bar-element": "the mismatch fault is named by the general line exactly (runs on past, or covers board that isn't the bar)",
     "REQ-TESTID/off-tray-element": "the mismatch fault is named by the general line exactly (runs on past, or covers board that isn't the off tray)",
     "REQ-TESTID/point-element": "the mismatch fault is named by the general line exactly (runs on past its tagged element, or takes in board that belongs to another point)",
+    "REQ-TESTID/point-text": "text written on a point is the general line's own wording, filled by {measured}",
     "REQ-TESTID/pregate": "fires only on an outer browser-launch error, exactly 'the whole run fell over'",
     "REQ-TESTID/testid.${testId}": "each of the tag templates is true for the missing-tag fault",
 }

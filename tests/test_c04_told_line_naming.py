@@ -63,6 +63,7 @@ EXPECTED_TOKENS = frozenset(
         "G22",
         "G38",
         "G40",
+        "G42",
         "E01",
         "E02",
         "E03",
@@ -295,9 +296,9 @@ def _mirror_items():
 # ── tests ────────────────────────────────────────────────────────────────────
 
 
-def test_phase12_token_set_is_the_expected_25() -> None:
+def test_phase12_token_set_is_the_expected_26() -> None:
     assert _phase12_tokens() == EXPECTED_TOKENS
-    assert len(EXPECTED_TOKENS) == 25
+    assert len(EXPECTED_TOKENS) == 26
 
 
 def test_no_forbidden_words_in_phase12_told_lines() -> None:

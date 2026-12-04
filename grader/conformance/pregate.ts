@@ -26,10 +26,16 @@ export interface Problem {
  * `resolved` is the second half of the verdict. A check id absent from it was
  * never reached — an earlier failure skipped past it — so its silence says
  * nothing about the candidate and must not be read as a pass.
+ *
+ * `notGraded` is the third: an id whose step never ran because the build
+ * REFUSED a setup it was asked for (a refused debug seam). That is already told
+ * once, on the step's own gate, so these ids are neither a pass nor a "never
+ * evaluated" failure — the spec skips them.
  */
 export interface PreGateResult {
   problems: Problem[];
   resolved: Set<string>;
+  notGraded: Set<string>;
 }
 
 /** The counted elements, each asked separately whether it is DRAWN and TAGGED. */
@@ -51,6 +57,9 @@ export const COUNTED_ELEMENT_LABELS = [
  *   not in `resolved`    -> never evaluated, which is a failure, not a pass
  *   otherwise            -> pass
  *
+ * `notGraded` ids are exempted from the "never evaluated" arm: their step was
+ * skipped because the build refused a setup, which is told once elsewhere.
+ *
  * Matched on the id PLUS a trailing space, never a bare prefix: `state.off`
  * and `state.off.white` are different checks, as are `health.body` and
  * `health.body.status`, and a bare prefix would let one swallow the other's
@@ -64,7 +73,7 @@ export function verdictFor(
   if (found) {
     return found;
   }
-  if (!result.resolved.has(id)) {
+  if (!result.resolved.has(id) && !result.notGraded.has(id)) {
     return {
       check: id,
       expected: "this check is evaluated",
@@ -399,7 +408,7 @@ async function countedElement(opts: {
       add(
         `REQ-TESTID/${label} — ${opts.testIdText}`,
         want,
-        `0 elements tagged ${label} — ${clause} [aspect: picture]`,
+        `0 elements tagged ${label} — ${clause} [aspect: picture] [brief]`,
       );
       return;
     }
@@ -443,6 +452,7 @@ export async function runPreGate(): Promise<PreGateResult> {
   // loudly rather than passing quietly, which is the safe direction for a
   // mistake to fall.
   const resolved = new Set<string>();
+  const notGraded = new Set<string>();
   const resolve = (...ids: string[]) => {
     for (const id of ids) resolved.add(id);
   };
@@ -460,7 +470,7 @@ export async function runPreGate(): Promise<PreGateResult> {
         bootObserved(error),
       );
       resolve("REQ-BIND/boot");
-      return { problems, resolved };
+      return { problems, resolved, notGraded };
     }
     resolve("REQ-BIND/boot");
 
@@ -626,6 +636,7 @@ export async function runPreGate(): Promise<PreGateResult> {
     }
     resolve("REQ-DEBUG/debug.roll.error");
 
+    let pageIds: string[] = [];
     try {
       browser = await chromium.launch();
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -694,6 +705,25 @@ export async function runPreGate(): Promise<PreGateResult> {
       // the L1 and L2 grades it has nothing to do with.
       const gameplayScoped =
         process.env.BENCH_LAYER == null || process.env.BENCH_LAYER === "3";
+
+      // Every check the page phase owns. Declared HERE, before the first thing
+      // that can refuse a setup, because a refused debug seam throws out of this
+      // try — and the catch can only mark these ids not-graded if the list
+      // already exists. The same list is resolved at the end of the phase.
+      pageIds = [
+        ...REQUIRED_STATIC_TESTIDS.map((testId) => `REQ-TESTID/testid.${testId}`),
+        ...REQUIRED_STATIC_TESTIDS.map((id) => `REQ-TESTID/id.${id}`),
+        ...COUNTED_ELEMENT_LABELS.filter((label) => gameplayScoped || label !== "die").flatMap((label) => [
+          `REQ-RENDER/${label}`,
+          `REQ-TESTID/${label}`,
+        ]),
+        "REQ-TESTID/point-column",
+        "REQ-TESTID/bar-element",
+        "REQ-TESTID/off-tray-element",
+        "REQ-TESTID/point-element",
+        "REQ-TESTID/point-text",
+        ...(gameplayScoped ? ["REQ-RENDER/die-reload", "REQ-HINT/hint"] : []),
+      ];
 
       // What the two L3 gates below read to say whether they had a subject at
       // all. Out of scope it stays false, so they report "never evaluated"
@@ -902,6 +932,30 @@ export async function runPreGate(): Promise<PreGateResult> {
         }
       }
 
+      // ── NOTHING IS WRITTEN ON A POINT ────────────────────────────────
+      // The prompt says nothing is written on a point — a point's number,
+      // if shown, sits outside it. No element tagged "point" may carry text
+      // (its own or a child's), or a checker-count badge or number that the
+      // build drew inside the point would hide the point from the automation.
+      {
+        const written = await page.locator('[data-testid="point"]').evaluateAll((elements) =>
+          elements
+            .map((element) => {
+              const num = (element as HTMLElement).dataset.point ?? "?";
+              const text = ((element as HTMLElement).textContent ?? "").trim();
+              return text ? `"${text}" is written on point ${num}` : null;
+            })
+            .filter((x): x is string => x !== null),
+        );
+        if (written.length > 0) {
+          add(
+            "REQ-TESTID/point-text — nothing is written on a point",
+            "no element tagged point carries text",
+            written.join("; "),
+          );
+        }
+      }
+
       // ── THE BAR'S TAG IS ON THE ELEMENT THAT DRAWS THE WHOLE BAR ──────────
       // The build prompt puts `data-testid="bar"` on the one element that draws
       // the whole bar, in its own visible colour. This check reads the picture
@@ -1075,21 +1129,17 @@ export async function runPreGate(): Promise<PreGateResult> {
       // layer-scoped report sets them aside as not graded (report.mjs --layer).
       // They used to be resolved here unconditionally, so a layer 1–2 record
       // said "passed" for checks nobody ran (2026-11-21 audit; the operator 11-23).
-      resolve(
-        ...REQUIRED_STATIC_TESTIDS.map((testId) => `REQ-TESTID/testid.${testId}`),
-        ...REQUIRED_STATIC_TESTIDS.map((id) => `REQ-TESTID/id.${id}`),
-        ...COUNTED_ELEMENT_LABELS.filter((label) => gameplayScoped || label !== "die").flatMap((label) => [
-          `REQ-RENDER/${label}`,
-          `REQ-TESTID/${label}`,
-        ]),
-        "REQ-TESTID/point-column",
-        "REQ-TESTID/bar-element",
-        "REQ-TESTID/off-tray-element",
-        "REQ-TESTID/point-element",
-        ...(gameplayScoped ? ["REQ-RENDER/die-reload", "REQ-HINT/hint"] : []),
-      );
+      resolve(...pageIds);
     } catch (error) {
       add("REQ-TESTID/dom — page DOM exposes the required testids and hint flow", "DOM testids and hint flow are present", errorLine(error));
+      // A REFUSED DEBUG SEAM IS THE BUILD'S FINDING, NOT A WALL OF FAILURES.
+      // The tag/counted checks after it never ran, so they are NOT GRADED —
+      // never "never evaluated", never a fail. The one team line is the
+      // SETUP REFUSED recorded on REQ-TESTID/dom above, which already says
+      // what was sent versus what came back.
+      if (String(error).includes(SETUP_REFUSED)) {
+        for (const id of pageIds) notGraded.add(id);
+      }
     }
     resolve("REQ-TESTID/dom");
   } catch (error) {
@@ -1112,5 +1162,5 @@ export async function runPreGate(): Promise<PreGateResult> {
   }
 
   resolve("REQ-TESTID/pregate");
-  return { problems, resolved };
+  return { problems, resolved, notGraded };
 }

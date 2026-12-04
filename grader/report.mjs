@@ -301,6 +301,75 @@ function checkInScope(check) {
   return true;
 }
 
+/**
+ * Does this finding record the debug-seam refusal?
+ *
+ * A build that refuses the seam fails every gate riding on it with the SAME
+ * `SETUP REFUSED` marker (`/api/debug/roll` dice queue or `/api/debug/state`
+ * fields). That is ONE true thing, never 87 separate failures.
+ */
+function isSeamRefusal(problem) {
+  return typeof problem?.observed === "string" && problem.observed.includes("SETUP REFUSED");
+}
+
+/** The roster gate a refused check string names, by bracket token or REQ key. */
+function seamRefusalGateId(check) {
+  const gate = problemGate(check);
+  if (gate) return gate.id;
+  const key = checkKey(check);
+  if (key != null) {
+    const g = ROSTER.gates.find((r) => r.key === key);
+    if (g) return g.id;
+  }
+  return null;
+}
+
+/**
+ * Collapse every SEAM-REFUSAL problem but one, and mark the gates they failed
+ * as NOT GRADED.
+ *
+ * A set of refusals is one line: the seam line, which the conformance phase
+ * already emits in its clean `conformance:` form. The backend/frontend gates
+ * that fell with it never got their subject, so they are not graded — never
+ * failed. The dropped problems are spliced out of `problems` and their failed
+ * gate strings out of `failedGates`, both in place (the caller owns fresh,
+ * const arrays and the render-blocked pass already mutates them the same way).
+ *
+ * Returns the ids the fold must stamp `not_run` / `not_graded`.
+ */
+function collapseSeamRefusals(problems, failedGates) {
+  const refused = problems.filter(isSeamRefusal);
+  if (refused.length <= 1) return { refusedGateIds: new Set() };
+
+  // KEEP ONE. The conformance line is the canonical, clean one; failing that, a
+  // line that names the dice queue; failing that, whichever came first.
+  const kept =
+    refused.find(
+      (p) => String(p.check).startsWith("conformance:") && p.observed.includes("/api/debug/roll"),
+    ) ??
+    refused.find((p) => p.observed.includes("/api/debug/roll")) ??
+    refused[0];
+
+  const refusedGateIds = new Set();
+  const droppedChecks = new Set();
+  for (const p of refused) {
+    if (p === kept) continue;
+    const gateId = seamRefusalGateId(p.check);
+    if (gateId != null) refusedGateIds.add(gateId);
+    droppedChecks.add(p.check);
+  }
+
+  // Splice in place, descending, so indices stay valid.
+  for (let i = problems.length - 1; i >= 0; i -= 1) {
+    if (isSeamRefusal(problems[i]) && problems[i] !== kept) problems.splice(i, 1);
+  }
+  for (let i = failedGates.length - 1; i >= 0; i -= 1) {
+    if (droppedChecks.has(failedGates[i])) failedGates.splice(i, 1);
+  }
+
+  return { refusedGateIds };
+}
+
 // Null when absent or unparseable — the phase notice omits a null `attempt`
 // from its detail rather than putting one on the wire (absence is a state).
 const attemptParsed = Number.parseInt(attemptArg ?? "", 10);
@@ -1056,6 +1125,12 @@ async function main() {
     ...frontend.failedGates,
   ]).filter((check) => checkInScope(check));
 
+  // ── ONE REFUSED SEAM IS ONE LINE ────────────────────────────────────────
+  // A build that refuses the debug seam fails every gate riding on it with
+  // the same SETUP REFUSED marker. The ONE true thing is the seam line; the
+  // gates that could not run are not graded, never failed.
+  const seamCollapse = collapseSeamRefusals(problems, failedGates);
+
   // RENDER-BLOCKED: one structured fact for the report, plus synthetic
   // problems in TWO VOICES so the model hears both what the integration team
   // hit and what the player actually saw. problems ONLY — failedGates is
@@ -1134,6 +1209,7 @@ async function main() {
     timedOutFiles: new Set(backend.timedOutFiles ?? []),
     layer: LAYER,
     checks: CHECK_SET,
+    refusedGates: seamCollapse.refusedGateIds,
   });
 
   // THE VERDICT IS DECIDED AFTER THE FOLD, because only the fold knows which
