@@ -491,6 +491,14 @@ _HELPER_MARKERS = {
     ("conformance/pregate.ts", "[aspect: dup]"): tuple(
         f"REQ-TESTID/testid.{t}" for t in _STATIC_TESTIDS
     ),
+    # countedElement (conformance/pregate.ts): a part drawn as one picture (a
+    # canvas) with zero tagged elements is the team's untagged finding, carried
+    # by the REQ-TESTID/{point,bar,off-tray} gates.
+    ("conformance/pregate.ts", "[aspect: picture]"): (
+        "REQ-TESTID/point",
+        "REQ-TESTID/bar",
+        "REQ-TESTID/off-tray",
+    ),
 }
 
 

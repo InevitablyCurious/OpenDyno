@@ -907,6 +907,10 @@
       "first": "The points show up on screen, but their automation can't select them — it looks for exactly 24 of them, each tagged \"point\".",
       "repeat": "The points are still on screen without the tagging their automation looks for — exactly 24 of them, each tagged \"point\"."
     },
+    "REQ-TESTID/point.picture": {
+      "first": "The board is drawn, but none of its points is an element of its own tagged \"point\" — their automation found 0 elements tagged \"point\".",
+      "repeat": "The board is still drawn, but none of its points is an element of its own tagged \"point\"."
+    },
     "REQ-TESTID/point-column": {
       "first": "Their automation finds each point by the element tagged \"point\" and takes that element to be the point's column, but some of those elements overlap one another — the same spot on the board falls inside two points.",
       "repeat": "They looked again after your fix and the elements tagged \"point\" still overlap one another — some spots on the board still fall inside two points."
@@ -923,6 +927,10 @@
       "first": "The bar shows up on screen, but their automation can't select it — it looks for the bar column tagged \"bar\".",
       "repeat": "The bar is still on screen without the tagging their automation looks for — the bar column tagged \"bar\"."
     },
+    "REQ-TESTID/bar.picture": {
+      "first": "The board is drawn, but its bar is not an element of its own tagged \"bar\" — their automation found 0 elements tagged \"bar\".",
+      "repeat": "The board is still drawn, but its bar is not an element of its own tagged \"bar\"."
+    },
     "REQ-TESTID/bar-element": {
       "first": "Their automation finds the bar by the element tagged \"bar\" and takes that element to be the whole bar as drawn, but the two don't match: the bar's colour runs on past the tagged element, or the tagged element covers board that isn't bar.",
       "repeat": "The element tagged \"bar\" still doesn't match the bar drawn on screen — their automation takes the tagged element to be the whole bar."
@@ -930,6 +938,10 @@
     "REQ-TESTID/off-tray": {
       "first": "The off tray shows up on screen, but their automation can't select it — it looks for the off tray tagged \"off-tray\".",
       "repeat": "The off tray is still on screen without the tagging their automation looks for — the off tray tagged \"off-tray\"."
+    },
+    "REQ-TESTID/off-tray.picture": {
+      "first": "The board is drawn, but its off tray is not an element of its own tagged \"off-tray\" — their automation found 0 elements tagged \"off-tray\".",
+      "repeat": "The board is still drawn, but its off tray is not an element of its own tagged \"off-tray\"."
     },
     "REQ-TESTID/off-tray-element": {
       "first": "Their automation finds the off tray by the element tagged \"off-tray\" and takes that element to be the whole off tray as drawn, but the two don't match: the off tray's colour runs on past the tagged element, or the tagged element covers board that isn't off tray.",

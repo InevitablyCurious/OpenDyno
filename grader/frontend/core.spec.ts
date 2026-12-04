@@ -2507,7 +2507,7 @@ test("[F95] REQ-BEAROFF — clicking the off tray bears the picked piece off", a
     }
     return null;
   });
-  expect(spot, "[needs: REQ-RENDER/off-tray] no part of the off tray clear of the hints to click").not.toBeNull();
+  expect(spot, "[needs: REQ-RENDER/off-tray REQ-TESTID/off-tray] no part of the off tray clear of the hints to click").not.toBeNull();
   await page.mouse.click(spot!.x, spot!.y);
   await expect
     .poll(async () => (await readState(page)).off.white, {

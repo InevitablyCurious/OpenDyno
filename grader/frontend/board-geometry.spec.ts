@@ -93,7 +93,7 @@ test("[F29] REQ-GEOMETRY — bar between the halves", async ({ page }) => {
   // drawn where the tag says the bar is.
   expect(
     board.bar.present,
-    "[aspect: undrawn] [needs: REQ-RENDER/bar] a bar element is on the page but no bar is drawn on the board",
+    "[aspect: undrawn] [needs: REQ-RENDER/bar REQ-TESTID/bar] a bar element is on the page but no bar is drawn on the board",
   ).toBeTruthy();
 
   const bar = board.bar;
@@ -993,7 +993,7 @@ test("[F80] REQ-GEOMETRY — the bar is in the middle", async ({ page }) => {
   // fix as F29.
   const bar = (await readDrawnBoard(page)).bar;
   // A bar not drawn at all is F29's (undrawn), at this same stage.
-  expect(bar.present, "[needs: REQ-RENDER/bar F29]").toBeTruthy();
+  expect(bar.present, "[needs: REQ-RENDER/bar REQ-TESTID/bar F29]").toBeTruthy();
   const points = await readPointBoxes(page);
   expect(points.length, "[needs: REQ-RENDER/point REQ-TESTID/point]").toBe(24);
   // Points that stop short of the bar leave empty board beside it: the bar sits

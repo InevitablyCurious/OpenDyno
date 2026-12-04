@@ -11,7 +11,7 @@ import {
   startServer,
   stopServer,
 } from "../lib/harness.ts";
-import { overlaps, readDrawnBoard, readOffTray } from "../frontend/board-geometry.ts";
+import { boardAreaPainted, overlaps, readDrawnBoard, readOffTray } from "../frontend/board-geometry.ts";
 import { countDrawnCheckers } from "./checker-drawn.ts";
 
 export interface Problem {
@@ -366,6 +366,7 @@ async function countedElement(opts: {
   renderText: string;
   testIdText: string;
   readDrawn?: (page: import("@playwright/test").Page) => Promise<DrawnCheckers>;
+  boardPicture?: { painted: boolean; picture: string; onePicture: boolean };
 }): Promise<void> {
   const { add, page, label, expected, exact } = opts;
   const meets = (count: number) => (exact ? count === expected : count >= expected);
@@ -381,6 +382,24 @@ async function countedElement(opts: {
         `REQ-TESTID/${label} — ${opts.testIdText}`,
         want,
         `${withTestId} (${drawn} drawn without the attribute)`,
+      );
+      return;
+    }
+    // No element for this part. Before claiming it is missing, look at the
+    // picture: a board drawn as one picture (a canvas/svg/img) has no per-part
+    // elements at all, so the part is present but untagged — the team's finding,
+    // not the player's. An untagged DOM board is drawn but is not one picture,
+    // so the clause only says "one picture" when the whole-board element really
+    // is a canvas/svg/img. A short-but-nonzero count is a genuine render defect
+    // and keeps the player line.
+    if (drawn === 0 && opts.boardPicture?.painted) {
+      const clause = opts.boardPicture.onePicture
+        ? `the board is drawn as one picture (${opts.boardPicture.picture})`
+        : `the board area is drawn (${opts.boardPicture.picture})`;
+      add(
+        `REQ-TESTID/${label} — ${opts.testIdText}`,
+        want,
+        `0 elements tagged ${label} — ${clause} [aspect: picture]`,
       );
       return;
     }
@@ -759,6 +778,16 @@ export async function runPreGate(): Promise<PreGateResult> {
         )
         .catch(() => undefined);
 
+      let boardPicture: { painted: boolean; picture: string; onePicture: boolean };
+      try {
+        boardPicture = await boardAreaPainted(page);
+      } catch {
+        // A picture read that fails must never abort the pre-gate or fabricate a
+        // team line — it degrades to the blank-board (player) path, which is the
+        // pre-existing behaviour.
+        boardPicture = { painted: false, picture: "board picture unreadable", onePicture: false };
+      }
+
       // ── ELEMENT COUNTS ARE TWO QUESTIONS, NOT ONE ────────────────────────
       //
       // "24 points with data-testid" conflates a board that renders 20 points
@@ -776,6 +805,12 @@ export async function runPreGate(): Promise<PreGateResult> {
       // attribute check stays silent: we cannot prove an element exists to be
       // unlabelled, and accusing the integration of a missing attribute on an
       // element that was never drawn would be a fabricated finding.
+      //
+      // ONE EXCEPTION, and only at zero: a board drawn as a single picture
+      // (a canvas) has no per-part elements to count at all, so the part is
+      // there but untagged — a team finding (`countedElement`'s
+      // `boardPicture` branch), never a render defect told to the player. A
+      // short-but-nonzero count is still a genuine render defect.
       await countedElement({
         add,
         page,
@@ -784,6 +819,7 @@ export async function runPreGate(): Promise<PreGateResult> {
         renderSelector: "[data-point]",
         expected: 24,
         exact: true,
+        boardPicture,
         renderText: "board renders 24 points",
         testIdText: 'board renders 24 data-testid "point" elements',
       });
@@ -812,6 +848,7 @@ export async function runPreGate(): Promise<PreGateResult> {
         renderSelector: '#bar, .bar, [data-loc="bar"]',
         expected: 1,
         exact: false,
+        boardPicture,
         renderText: "the board shows a bar",
         testIdText: 'a data-testid "bar" element is present',
       });
@@ -829,6 +866,7 @@ export async function runPreGate(): Promise<PreGateResult> {
         readDrawn: readDrawnOffTray,
         expected: 1,
         exact: false,
+        boardPicture,
         renderText: "the board shows an off tray",
         testIdText: 'a data-testid "off-tray" element is present',
       });

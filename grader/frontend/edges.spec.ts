@@ -110,7 +110,7 @@ test("[F09] REQ-HIT — hit -> bar visual", async ({ page }) => {
   // go up onto the bar" about a piece sitting on the bar.
   // Read from the drawn picture now: the bar's paint on the felt, not its tag's box.
   const bar = (await readDrawnBoard(page)).bar;
-  expect(bar.present, "[needs: REQ-RENDER/bar]").toBeTruthy();
+  expect(bar.present, "[needs: REQ-RENDER/bar REQ-TESTID/bar]").toBeTruthy();
   const onBar = page.locator('[data-testid="checker"][data-color="black"][data-loc="bar"]');
   // None drawn is the gate's own line. More than the one on the bar is its own:
   // history build sel-eebccfa9eeea8b2b drew each bar piece once in every tagged
@@ -256,7 +256,7 @@ test("[F11] REQ-BEAROFF — bear-off visual", async ({ page }) => {
   const rowsTop = Math.min(...pointBoxes.map((p) => p.y));
   const rowsBottom = Math.max(...pointBoxes.map((p) => p.y + p.height));
   const trayFrame = { left: drawn.tray.x, right: drawn.tray.x + drawn.tray.width, top: rowsTop, bottom: rowsBottom };
-  expect(drawn.tray.classification !== "undrawn", "[needs: REQ-RENDER/off-tray] no off tray drawn").toBeTruthy();
+  expect(drawn.tray.classification !== "undrawn", "[needs: REQ-RENDER/off-tray REQ-TESTID/off-tray] no off tray drawn").toBeTruthy();
   // The three pieces already off, as a player sees them: checkers tagged off,
   // or pieces drawn in the player's tray without the tag. Run 1790650821 drew
   // three discs there untagged and was told they "don't show up in the off

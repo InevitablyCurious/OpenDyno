@@ -317,14 +317,6 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
         "legal moves existing is the hint state the conformance hint check measures",
         ("", "clicking a movable piece showed no hints"),
     ),
-    frozenset({"REQ-RENDER/bar"}): (
-        "the drawn bar present is exactly REQ-RENDER/bar's measure",
-        ("",),
-    ),
-    frozenset({"REQ-RENDER/off-tray"}): (
-        "the drawn off tray clear of the hints is REQ-RENDER/off-tray's measure",
-        ("no off tray drawn", "no part of the off tray clear of the hints to click"),
-    ),
     frozenset({"REQ-TESTID/point"}): (
         "a point column box found is what REQ-TESTID/point checks",
         ("",),
@@ -393,16 +385,16 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
         "24 triangle samples need the point columns F28 names and the tag REQ-TESTID/point-column checks",
         ("expected 24 triangle samples, found",),
     ),
-    frozenset({"F29", "REQ-RENDER/bar"}): (
-        "the drawn bar present with F29's between-the-halves is the bar render check's own measure",
+    frozenset({"F29", "REQ-RENDER/bar", "REQ-TESTID/bar"}): (
+        "the bar read inside F80's between-the-halves test is the bar render/tag pair; a bar not drawn at all is F29's own undrawn line",
         ("",),
     ),
     frozenset({"F30", "F37"}): (
         "a board wider than the window is F37's fit measured on F30's drawn geometry",
         ("at the board is of the width — wider than the window",),
     ),
-    frozenset({"F32", "REQ-RENDER/off-tray"}): (
-        "the tray drawn and clear is REQ-RENDER/off-tray's own measure with F32's visibility",
+    frozenset({"F32", "REQ-RENDER/off-tray", "REQ-TESTID/off-tray"}): (
+        "F36's tray drawn clear of the points is exactly the tray render/tag pair",
         ("",),
     ),
     frozenset({"F38", "F44"}): (
@@ -438,13 +430,21 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
         "the computer's double offer arriving is the doubles state G12/G24 judge",
         ("",),
     ),
+    frozenset({"REQ-RENDER/bar", "REQ-TESTID/bar"}): (
+        "a bar on the board is exactly the bar render/tag pair the same element carries",
+        ("",),
+    ),
     frozenset({"REQ-RENDER/checker", "REQ-TESTID/checker"}): (
         "checkers read off the points is the drawn+tagged checker pair the same element carries",
         ("expected the checkers on the points to read", "checkers never rendered at"),
     ),
     frozenset({"REQ-RENDER/off-tray", "REQ-TESTID/off-tray"}): (
         "an off-tray element on the board is exactly that render/tag pair",
-        ('expected an [data-testid="off-tray"] element on the board, found none',),
+        (
+            'expected an [data-testid="off-tray"] element on the board, found none',
+            "no off tray drawn",
+            "no part of the off tray clear of the hints to click",
+        ),
     ),
     frozenset({"REQ-RENDER/point", "REQ-TESTID/point"}): (
         "24 points to read is the render/tag pair every board read waits on (gameReady fixture)",

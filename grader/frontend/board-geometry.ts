@@ -1311,6 +1311,50 @@ export async function sampleBoxColours(
 
 
 /**
+ * The board AREA read from the drawn element boxes: the union of the visible
+ * `board`, `playfield`, `bar` and `off-tray` boxes — ONE union, shared by
+ * readDrawnBoard and boardAreaPainted. `picture` names the whole-board element a
+ * player would call the picture (the playfield first, else the board frame), or
+ * "board elements" when neither is drawn. `onePicture` says whether that element
+ * is a single canvas/svg/img — a picture by definition — which informs a
+ * caller's wording but NEVER decides painted-ness: the pixels do that.
+ */
+async function boardAreaBox(page: Page): Promise<{
+  box: { x: number; y: number; width: number; height: number } | null;
+  picture: string;
+  onePicture: boolean;
+}> {
+  return page.evaluate(() => {
+    const shown = (sel: string) =>
+      [...document.querySelectorAll<HTMLElement>(sel)]
+        .map((el) => ({ el, r: el.getBoundingClientRect() }))
+        .filter(({ r }) => r.width > 0 && r.height > 0);
+    const drawn = [
+      ...shown('[data-testid="board"]'),
+      ...shown('[data-testid="playfield"]'),
+      ...shown('[data-testid="bar"]'),
+      ...shown('[data-testid="off-tray"]'),
+    ];
+    if (drawn.length === 0) return { box: null, picture: "no board element drawn", onePicture: false };
+    const x = Math.min(...drawn.map(({ r }) => r.left));
+    const y = Math.min(...drawn.map(({ r }) => r.top));
+    const right = Math.max(...drawn.map(({ r }) => r.right));
+    const bottom = Math.max(...drawn.map(({ r }) => r.bottom));
+    // The element a player would call "the picture": the whole-board canvas
+    // first, then the board frame itself.
+    const whole = shown('[data-testid="playfield"]')[0] ?? shown('[data-testid="board"]')[0];
+    const picture = whole
+      ? `a <${whole.el.tagName.toLowerCase()} data-testid="${whole.el.dataset.testid}"> element`
+      : "board elements";
+    // `tagName` is uppercased for HTML elements but not for SVG ones, so
+    // normalise before matching.
+    const onePicture = whole ? ["CANVAS", "SVG", "IMG"].includes(whole.el.tagName.toUpperCase()) : false;
+    return { box: { x, y, width: right - x, height: bottom - y }, picture, onePicture };
+  });
+}
+
+
+/**
  * The drawn board, read once from the picture. One screenshot, checkers and
  * hints hidden (as the other picture helpers hide them); every answer below is
  * measured from that picture, with the tags used only to say WHERE to look.
@@ -1320,9 +1364,27 @@ export async function readDrawnBoard(page: Page): Promise<DrawnBoard> {
     content: '[data-testid="checker"], [data-testid="hint"] { visibility: hidden !important; }',
   });
   try {
+    // ONE union for the board area, shared with boardAreaPainted. When no board
+    // element is drawn there is no extent to read: return the same empty board
+    // the no-picture path has always returned.
+    const area = await boardAreaBox(page);
+    if (area.box === null) {
+      return {
+        boardArea: { x: 0, y: 0, width: 0, height: 0 },
+        points: [],
+        middleLine: 0,
+        middleBand: { x: 0, y: 0, width: 0, height: 0 },
+        feltMedians: [],
+        bar: { present: false, x: 0, width: 0, heightCoverage: 0, middleBandColour: null, hasEdge: false, classification: "undrawn", feltBeside: null, deltaE: null },
+        tray: { present: false, x: 0, width: 0, heightCoverage: 0, middleBandColour: null, hasEdge: false, classification: "undrawn", feltBeside: null, deltaE: null },
+        barMatch: null,
+        trayMatch: null,
+        pointMatch: null,
+      };
+    }
     const buf = await page.screenshot({ type: "png" });
     const dataUrl = "data:image/png;base64," + buf.toString("base64");
-    const raw = await page.evaluate(async ({ dataUrl }) => {
+    const raw = await page.evaluate(async ({ dataUrl, boardArea }) => {
       const img = new Image();
       await new Promise<void>((resolve, reject) => {
         img.onload = () => resolve();
@@ -1362,15 +1424,6 @@ export async function readDrawnBoard(page: Page): Promise<DrawnBoard> {
       }));
       const barTags = boxes('[data-testid="bar"]');
       const trayTags = boxes('[data-testid="off-tray"]');
-      // The board area to read: the union of board/playfield/bar/tray tag boxes.
-      const rects = [...boxes('[data-testid="board"]'), ...boxes('[data-testid="playfield"]'), ...barTags, ...trayTags].filter(
-        (r) => r.width > 0 && r.height > 0,
-      );
-      if (rects.length === 0) return { ok: false as const };
-      const bx0 = Math.min(...rects.map((r) => r.x));
-      const by0 = Math.min(...rects.map((r) => r.y));
-      const bx1 = Math.max(...rects.map((r) => r.x + r.width));
-      const by1 = Math.max(...rects.map((r) => r.y + r.height));
       // The RGBA bytes as base64 (built in chunks so the call stack never overflows).
       const bytes = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
       let binary = "";
@@ -1379,32 +1432,16 @@ export async function readDrawnBoard(page: Page): Promise<DrawnBoard> {
         binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
       }
       return {
-        ok: true as const,
         width: canvas.width,
         height: canvas.height,
         data: btoa(binary),
         dpr,
-        boardArea: { x: bx0, y: by0, width: bx1 - bx0, height: by1 - by0 },
+        boardArea,
         points,
         barTags,
         trayTags,
       };
-    }, { dataUrl });
-
-    if (!raw.ok) {
-      return {
-        boardArea: { x: 0, y: 0, width: 0, height: 0 },
-        points: [],
-        middleLine: 0,
-        middleBand: { x: 0, y: 0, width: 0, height: 0 },
-        feltMedians: [],
-        bar: { present: false, x: 0, width: 0, heightCoverage: 0, middleBandColour: null, hasEdge: false, classification: "undrawn", feltBeside: null, deltaE: null },
-        tray: { present: false, x: 0, width: 0, heightCoverage: 0, middleBandColour: null, hasEdge: false, classification: "undrawn", feltBeside: null, deltaE: null },
-        barMatch: null,
-        trayMatch: null,
-        pointMatch: null,
-      };
-    }
+    }, { dataUrl, boardArea: area.box });
 
     const bytes = Buffer.from(raw.data, "base64");
     const data = new Uint8ClampedArray(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -1693,4 +1730,50 @@ export async function sampleBoxStandout(
   return lumas.slice(0, boxes.length).map((l) =>
     l === null || backdropLuma === null ? null : Math.abs(l - backdropLuma),
   );
+}
+
+/**
+ * Whether the board AREA shows a drawn board — judged from the PIXELS, not from
+ * the point tags. `boardGeometryDrawn` and `readDrawnBoard` anchor on
+ * `[data-testid="point"]`: a build that draws the whole board inside one
+ * `<canvas data-testid="playfield">`, with no tagged points, bar or tray, has no
+ * anchor and reads "not drawn" even when a complete board is on screen. This
+ * helper asks the other question — is there a picture in the board area, or is
+ * that area blank? — by sampling the union of the visible `board`, `playfield`,
+ * `bar` and `off-tray` boxes (checkers and hints hidden, as the other picture
+ * readers hide them).
+ *
+ * Painted-ness is judged from the PIXEL spread alone: the union box is read
+ * through the shared `sampleBoxContrast` (the 99th-minus-1st-percentile
+ * luminance spread — a drawn board reads wide, a blank area flat) and a spread
+ * above 0.15 counts as painted. The tag SHAPE never decides it — a
+ * correctly-sized but empty `<canvas>` is blank, whatever element draws it — it
+ * only informs the `picture` wording and the `onePicture` flag a caller may use
+ * to say what it saw.
+ *
+ * `picture` names the element that was sampled (or says no element was drawn /
+ * the area was blank) so a caller can tell the player what it saw.
+ */
+export async function boardAreaPainted(
+  page: Page,
+): Promise<{ painted: boolean; picture: string; onePicture: boolean }> {
+  // The hide must not outlive the read: an injected style tag left behind keeps
+  // every checker on the page invisible for the rest of the run — the same
+  // try/finally readDrawnBoard uses.
+  const hideStyle = await page.addStyleTag({
+    content: '[data-testid="checker"], [data-testid="hint"] { visibility: hidden !important; }',
+  });
+  try {
+    const area = await boardAreaBox(page);
+    if (area.box === null) return { painted: false, picture: area.picture, onePicture: false };
+    // PIXELS decide painted-ness: the union box through the shared contrast
+    // reader. A drawn board reads wide (light triangles against dark felt), a
+    // blank area flat (felt/wood gradients only); the tag shape only informs the
+    // wording below.
+    const [spread] = await sampleBoxContrast(page, [area.box]);
+    const painted = (spread ?? 0) > 0.15;
+    return { painted, picture: painted ? area.picture : "a blank board area", onePicture: area.onePicture };
+  } finally {
+    await hideStyle.evaluate((el) => (el as HTMLElement).remove()).catch(() => undefined);
+  }
 }

@@ -294,7 +294,7 @@ test("[F36] REQ-LAYOUT — the board takes about 80% of the width", async ({ pag
     // A tray drawn over the points leaves its own column empty, and the board
     // reads narrower than the frame the player sees (FIX-5 M54). Either is the
     // tray checks' complaint.
-    expect(layout.trayDrawn && layout.trayClearOfPoints, "[needs: REQ-RENDER/off-tray F32]").toBeTruthy();
+    expect(layout.trayDrawn && layout.trayClearOfPoints, "[needs: REQ-RENDER/off-tray REQ-TESTID/off-tray F32]").toBeTruthy();
     const share = drawnBoard(layout).w / layout.vw;
     // A board too big is itself why the buttons don't fit on the right; a board
     // too small can be the buttons' doing — run 1790381377's controls down the
