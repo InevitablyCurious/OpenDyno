@@ -1883,6 +1883,7 @@ class ChallengeRunner(
                             is_infra=self._is_harness_infra_check,
                             layer=phase.layer,
                             layer_map=self._player_layers(),
+                            checks=checks,
                             aspect_alarm=lambda p: self._missing_aspect_key(
                                 str(p.get("check", "")), p.get("observed")
                             ),
@@ -2180,6 +2181,7 @@ class ChallengeRunner(
                             raise RuntimeError(
                                 "GRADER ALARM: the build failed, but no finding can be "
                                 f"told — unevaluated={stage_view.unevaluated} "
+                                f"dropped_by_layer={stage_view.dropped_by_layer} "
                                 f"failed={[str(g) for g in failed_gates]}"
                             )
 

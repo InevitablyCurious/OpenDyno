@@ -25,6 +25,10 @@ from pathlib import Path
 from typing import Any
 
 _TOKEN_RE = re.compile(r"^\s*\[([A-Z]+[0-9]*)\]")
+# Every bracket token in a string, in order. A roster slug carries one or two
+# (`… > [G14] REQ-AILEGAL — … > [G14] REQ-AISTRENGTH — …`), and only the LAST
+# names the gate the slug's test reports.
+_BRACKET_TOKEN_RE = re.compile(r"\[([A-Z]+[0-9]*)\]")
 _CONF_KEY_RE = re.compile(r"^\s*(?:conformance:)?(REQ-[A-Z0-9-]+/\S+)")
 
 
@@ -62,6 +66,10 @@ class PlayerView:
     # and surfaced to the operator as a loud alarm; the grade CONTINUES (unlike
     # a `[setup]` alarm, which stops the cell).
     aspect_alarms: list[tuple[str, str]] = field(default_factory=list)
+    # A finding dropped because its check belongs to a LATER layer than this
+    # pass and the pass's checks set does not name it. Recorded (never
+    # silently dropped) so the GRADER ALARM can say what was withheld and why.
+    dropped_by_layer: list[str] = field(default_factory=list)
 
 
 # The pre-gate's wording for a check an earlier failure skipped
@@ -238,6 +246,66 @@ def _canonical(check: str) -> str:
     return token.removeprefix("conformance:")
 
 
+def _slug_token(entry: str) -> str | None:
+    """The TRAILING bracket token a roster slug names, or None.
+
+    A slug is the identity a check-id selector quotes for ONE test
+    (``backend/gates-01-08.test.ts::Backgammon backend gates 01-08 > [G03]
+    REQ-DICE — dice → moves``). Its chain can carry the token twice — the
+    describe block's and the test's — so only the LAST names the gate this
+    entry reports: ``… > [G11] REQ-CUBE-STATE — … > [G35] REQ-DEBUG-STATE — …``
+    names G35, never G11. A bare token (``G03``) and a conformance key
+    (``REQ-STATE/state.{x}``) carry no bracket, so they name nothing here."""
+    tokens = _BRACKET_TOKEN_RE.findall(str(entry or ""))
+    return tokens[-1] if tokens else None
+
+
+def _checks_cover(check: str, checks: Iterable[str]) -> bool:
+    """Mirror grader/report.mjs ``keyCovered``: a check is named by a pass's
+    checks set by its exact token/key, by a ``{x}`` template token covering it
+    (``REQ-STATE/state.{x}`` covers ``REQ-STATE/state.lastRoll``), or by a
+    roster SLUG whose trailing bracket token is the check's token.
+
+    The instance class of the template is ``\\S+`` anchored ``^…$`` — exactly
+    the grader's, never the layer map's ``[^.]+`` (which would miss a dotted key
+    like ``state.points.length``).
+
+    The slug path exists because the phase plan names eight gates (G03, E03,
+    G10, G12, G13, G14, G24, G35) by their full roster slug only, never by a
+    bare token: without it a layer-1/2 pass that graded ``[G03] …`` dropped the
+    finding as a later layer's, the same "told nothing" class that crashed run
+    1796403007. ``check`` is the RAW finding check, not ``_canonical(check)``:
+    ``_canonical`` mangles a slug to its first whitespace token, so the
+    trailing-bracket lookup must read the raw string.
+
+    DELIBERATELY CONSERVATIVE. Coverage is by token, so a slug for one test
+    covers every finding carrying that token — report.mjs resolves a reused
+    token to one gate by its title, and this is coarser. Over-covering within
+    the same token is acceptable (a later phase re-measures earlier checks,
+    and a kept finding is merely staged in player order); UNDER-covering is
+    not (it aborts the cell)."""
+    canonical = _canonical(check)
+    entries = tuple(checks)
+    if canonical in entries:
+        return True
+    for token in entries:
+        if "{x}" not in token:
+            continue
+        pattern = (
+            "^" + "\\S+".join(re.escape(part) for part in token.split("{x}")) + "$"
+        )
+        if re.match(pattern, canonical):
+            return True
+    named = {last for entry in entries if (last := _slug_token(entry)) is not None}
+    if canonical in named:
+        return True
+    # The finding's own check can itself be a slug (findings never are today —
+    # report.mjs emits `[TOKEN] …` — but the predicate must not drop one if a
+    # future shape is).
+    own = _slug_token(check)
+    return own is not None and own != canonical and (own in entries or own in named)
+
+
 @dataclass(frozen=True)
 class LayerMap:
     """Which layer each check belongs to (``grader/layers.json``).
@@ -389,6 +457,7 @@ def player_view(
     layer: int | None = None,
     layer_map: LayerMap | None = None,
     aspect_alarm: Callable[[dict[str, Any]], str | None] | None = None,
+    checks: Iterable[str] | None = None,
 ) -> PlayerView:
     """The problems of the earliest failing stage; the rest are withheld, and
     checks the grader never reached, or that stopped at a step another failing
@@ -406,13 +475,26 @@ def player_view(
     check's own (``layer_map.layer_of``), never its stage's: layer 2 has no
     stage of its own — stages 7-19 default to layer 3 — so reading ``Stage.layer``
     here would drop every layer-2 problem. Without a scope the result is
-    unchanged."""
+    unchanged.
+
+    ``checks`` mirrors the grader's own scope: a problem whose canonical check
+    is named by the pass's checks set — exactly, by a ``{x}`` template
+    (``REQ-STATE/state.{x}`` covering ``REQ-STATE/state.lastRoll``), or by a
+    roster SLUG whose trailing bracket token is the check's token (the phase
+    plan names G03/G10/G12/G13/G14/G24/G35/E03 by slug only) — is KEPT even
+    when it belongs to a later layer, because the grader graded it in this pass
+    (grader/report.mjs ``checkInScope`` + ``keyCovered``). It is then staged in
+    player order like any other finding. A problem in neither the layer nor the
+    checks set is dropped as before — but the drop is recorded on
+    ``dropped_by_layer`` so a GRADER ALARM can name it."""
     records = [p for p in problems if isinstance(p, dict)]
     failed = met_failures(records)
     staged: list[tuple[Stage, dict[str, Any]]] = []
     unevaluated: list[str] = []
     alarms: list[str] = []
     aspect_alarms: list[tuple[str, str]] = []
+    dropped_by_layer: list[str] = []
+    checks_set = frozenset(checks) if checks else frozenset()
     for problem in records:
         check = str(problem.get("check", "")).strip()
         if not check or is_infra(check):
@@ -421,7 +503,9 @@ def player_view(
             layer is not None
             and layer_map is not None
             and layer_map.layer_of(check, stages) > layer
+            and not _checks_cover(check, checks_set)
         ):
+            dropped_by_layer.append(check)
             continue
         if is_unevaluated(problem) or needs_unmet(problem, failed):
             unevaluated.append(check)
@@ -466,6 +550,7 @@ def player_view(
             unevaluated=unevaluated,
             alarms=alarms,
             aspect_alarms=aspect_alarms,
+            dropped_by_layer=dropped_by_layer,
         )
     first = min(s.number for s, _ in staged)
     stage = next(s for s, _ in staged if s.number == first)
@@ -481,6 +566,7 @@ def player_view(
         unevaluated=unevaluated,
         alarms=alarms,
         aspect_alarms=aspect_alarms,
+        dropped_by_layer=dropped_by_layer,
     )
 
 
