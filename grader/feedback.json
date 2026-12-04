@@ -2588,8 +2588,8 @@
       "repeat": "They asked your computer the same question again, and it still answered differently: {measured}."
     },
     "G43": {
-      "first": "They played the computer's move through your server two times on the same position and dice, and it answered differently: {measured}.",
-      "repeat": "They played the computer's move through your server again on the same position and dice, and it still answered differently: {measured}."
+      "first": "They played the computer's move through your server two times on the same position and dice, and the board it left differed: {measured}.",
+      "repeat": "They played the computer's move through your server again on the same position and dice, and the board it left still differed: {measured}."
     },
     "G41.bothdice": {
       "first": "Their checks of your server: {measured}. The rule for which numbers are played: both of them whenever they can both be played, in either order (on doubles, as many of the four as can be played). When the two can't both be played, only one is: the bigger one if it has a move, the smaller one only when the bigger one has nowhere to go. legalMoves list every move that keeps to that rule.",

@@ -61,6 +61,124 @@ function positionText(board: Board): string {
   return describePosition(board).replace(/; dice left none$/, "");
 }
 
+// G43 JUDGES THE STATE, NOT THE ANSWER'S EXTRAS. `aiMoves` is a golden-only
+// route extra the spec never promises; the keys read here are the ones the
+// spec fixes on every serialized state, so a build that plays the same turn
+// twice is judged on what it does promise.
+function readState(answer: any): { state: any } | { unreadable: string } {
+  if (!answer || typeof answer !== "object") {
+    return { unreadable: "the answer was not a state object" };
+  }
+  if (!Array.isArray(answer.points)) {
+    return { unreadable: "the answer carried no points array" };
+  }
+  if (!answer.bar || typeof answer.bar !== "object") {
+    return { unreadable: "the answer carried no counts of the checkers on the bar" };
+  }
+  if (!answer.off || typeof answer.off !== "object") {
+    return { unreadable: "the answer carried no counts of the checkers borne off" };
+  }
+  return {
+    state: {
+      points: answer.points,
+      bar: { white: answer.bar.white, black: answer.bar.black },
+      off: { white: answer.off.white, black: answer.off.black },
+      turn: answer.turn ?? null,
+      dice: answer.dice ?? null,
+      remainingDice: answer.remainingDice ?? null,
+    },
+  };
+}
+
+// "one white checker on point 7", "no checker on point 7", "three black checkers on point 7".
+function stackText(value: any, point: number): string {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return `a checker count of ${JSON.stringify(value)} on point ${point}`;
+  if (n === 0) return `no checker on point ${point}`;
+  const colour = n > 0 ? "white" : "black";
+  const count = Math.abs(n) === 1 ? "one" : String(Math.abs(n));
+  return `${count} ${colour} checker${Math.abs(n) === 1 ? "" : "s"} on point ${point}`;
+}
+
+// "one white checker on the bar", "no black checker borne off", "two white checkers borne off".
+function countText(value: any, colour: string, where: string): string {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return `a ${colour} count of ${JSON.stringify(value)} ${where}`;
+  if (n <= 0) return `no ${colour} checker ${where}`;
+  return `${n === 1 ? "one" : n} ${colour} checker${n === 1 ? "" : "s"} ${where}`;
+}
+
+function diceText(value: any): string {
+  if (!Array.isArray(value) || value.length === 0) return "no dice";
+  return `the dice ${value.join("-")}`;
+}
+
+function sameDice(a: any, b: any): boolean {
+  const left = Array.isArray(a) ? a : [];
+  const right = Array.isArray(b) ? b : [];
+  return left.length === right.length && left.every((value: any, i: number) => value === right[i]);
+}
+
+// The FIRST difference between the two resulting states, in plain words: the
+// playable points (positive = white, negative = black), then the bar, the tray,
+// the turn and the dice still to play.
+function diffText(first: any, second: any): string {
+  for (let point = 1; point <= 24; point++) {
+    const left = first?.points?.[point] ?? 0;
+    const right = second?.points?.[point] ?? 0;
+    if (left !== right) {
+      return `the first left ${stackText(left, point)}, the second left ${stackText(right, point)}`;
+    }
+  }
+  for (const colour of ["white", "black"]) {
+    const left = first?.bar?.[colour];
+    const right = second?.bar?.[colour];
+    if (left !== right) {
+      return `the first left ${countText(left, colour, "on the bar")}, the second left ${countText(
+        right,
+        colour,
+        "on the bar",
+      )}`;
+    }
+  }
+  for (const colour of ["white", "black"]) {
+    const left = first?.off?.[colour];
+    const right = second?.off?.[colour];
+    if (left !== right) {
+      return `the first left ${countText(left, colour, "borne off")}, the second left ${countText(
+        right,
+        colour,
+        "borne off",
+      )}`;
+    }
+  }
+  if ((first?.turn ?? null) !== (second?.turn ?? null)) {
+    return `the first ended its turn with ${first?.turn ?? "nobody"} to move, the second with ${
+      second?.turn ?? "nobody"
+    } to move`;
+  }
+  if (!sameDice(first?.dice, second?.dice)) {
+    return `the first left ${diceText(first?.dice)}, the second left ${diceText(second?.dice)}`;
+  }
+  if (!sameDice(first?.remainingDice, second?.remainingDice)) {
+    return `the first left ${diceText(first?.remainingDice)} still to play, the second left ${diceText(
+      second?.remainingDice,
+    )} still to play`;
+  }
+  // The bars and trays are read as white/black pairs, so the only part of the
+  // compared points array not already described above is its non-playing slots.
+  const leftSlots: any[] = Array.isArray(first?.points) ? first.points : [];
+  const rightSlots: any[] = Array.isArray(second?.points) ? second.points : [];
+  for (let slot = 0; slot < Math.max(leftSlots.length, rightSlots.length); slot++) {
+    if ((leftSlots[slot] ?? 0) !== (rightSlots[slot] ?? 0)) {
+      return `the first's points array held ${leftSlots[slot] ?? 0} in slot ${slot}, the second's held ${
+        rightSlots[slot] ?? 0
+      } in slot ${slot}`;
+    }
+  }
+  return "the two states are not the same, but they differ in nothing this check reads";
+}
+
 function boardFrom(sets: [number, number][]): Board {
   const points = emptyPoints();
   for (const [point, value] of sets) points[point] = value;
@@ -179,22 +297,31 @@ describe("computer determinism", () => {
 
     for (const difficulty of difficulties) {
       await debugSetState(seed(difficulty));
-      const first = await api("/api/ai", {});
+      const firstAnswer = await api("/api/ai", {});
 
       await debugSetState(seed(difficulty));
-      const second = await api("/api/ai", {});
+      const secondAnswer = await api("/api/ai", {});
 
-      expect(
-        Array.isArray(first.aiMoves),
-        `on ${positionText(board)}, with ${dice.join("-")} to play at ${difficulty}, your server did not report the moves its computer played`,
-      ).toBe(true);
+      const first = readState(firstAnswer);
+      const second = readState(secondAnswer);
+      const where = `on ${positionText(board)}, with ${dice.join("-")} to play at ${difficulty}`;
 
+      // A setup guard, never a determinism claim: an answer this check cannot
+      // read is the grader looking at the wrong thing, and G16 is what promises
+      // the server answers at all.
+      const unreadable =
+        "unreadable" in first ? first.unreadable : "unreadable" in second ? second.unreadable : null;
       expect(
-        second.aiMoves,
-        `on ${positionText(board)}, with ${dice.join("-")} to play at ${difficulty}, it played ${movesText(
-          first.aiMoves,
-        )} the first time and ${movesText(second.aiMoves)} the second time`,
-      ).toEqual(first.aiMoves);
+        unreadable,
+        `[setup] [needs: G16] ${where}, ${unreadable ?? ""}`,
+      ).toBeNull();
+
+      const firstState = "state" in first ? first.state : null;
+      const secondState = "state" in second ? second.state : null;
+      expect(
+        secondState,
+        `${where}, ${diffText(firstState, secondState)}`,
+      ).toEqual(firstState);
     }
   });
 });
