@@ -305,6 +305,97 @@ export interface Rect {
   height: number;
 }
 
+// The box of a button's label text versus the button's own box, gathered in the
+// browser and adjudicated here on the node side. A button's name is "cut off"
+// ONLY when the words themselves run past the button as drawn — never when
+// padding makes the element's scroll box taller than its client box.
+export interface BoxRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+export interface ButtonLabelFit {
+  button: BoxRect;
+  label: BoxRect | null;
+  scrollClip: boolean;
+}
+
+// Gathers, per button testid, the button's border box, its label's own text box
+// (a Range over the button's text nodes, so inline children are included — null
+// when there is no text to measure), and the old scroll-box clip flag. Only
+// visible <button> elements are measured (a <select> reports its option list,
+// not its face). The callback is self-contained (only DOM globals) so
+// page.evaluate can serialize it.
+export async function readButtonLabelFit(
+  page: Page,
+  ids: string[],
+): Promise<Record<string, ButtonLabelFit | null>> {
+  return page.evaluate(
+    ({ ids }) => {
+      const box = (r: DOMRect) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+      const labelBox = (el: HTMLElement) => {
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        const first = walker.nextNode();
+        if (!first) return null;
+        let last: Node = first;
+        for (let n = walker.nextNode(); n !== null; n = walker.nextNode()) last = n;
+        const range = document.createRange();
+        range.setStart(first, 0);
+        range.setEnd(last, last.textContent ? last.textContent.length : 0);
+        const rects = range.getClientRects();
+        if (!rects.length) return null;
+        let left = Infinity;
+        let top = Infinity;
+        let right = -Infinity;
+        let bottom = -Infinity;
+        for (let i = 0; i < rects.length; i++) {
+          const r = rects[i];
+          if (r.left < left) left = r.left;
+          if (r.top < top) top = r.top;
+          if (r.right > right) right = r.right;
+          if (r.bottom > bottom) bottom = r.bottom;
+        }
+        return { left, top, right, bottom };
+      };
+      const out: Record<string, ButtonLabelFit | null> = {};
+      for (const id of ids) {
+        const el = document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+        if (!el || el.tagName !== "BUTTON" || !el.checkVisibility()) {
+          out[id] = null;
+          continue;
+        }
+        out[id] = {
+          button: box(el.getBoundingClientRect()),
+          label: labelBox(el),
+          scrollClip: el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1,
+        };
+      }
+      return out;
+    },
+    { ids },
+  );
+}
+
+// A button's name is cut off only when its label text box overflows the button's
+// border box by MORE THAN 2 px on any side. 2 px (not 0) absorbs
+// getClientRects/getBoundingClientRect rounding and a one-pixel line-box
+// baseline hanging past the button — a real run showed the label's line box
+// 1 px below the button while every letter stayed inside. When the label cannot
+// be measured (label === null), fall back to the old scroll-box measure
+// (scrollClip) rather than inventing a cut-off.
+export function buttonLabelCutOff(fit: ButtonLabelFit): boolean {
+  if (fit.label === null) return fit.scrollClip;
+  const over = Math.max(
+    fit.button.left - fit.label.left,
+    fit.button.top - fit.label.top,
+    fit.label.right - fit.button.right,
+    fit.label.bottom - fit.button.bottom,
+  );
+  return over > 2;
+}
+
 /**
  * Whether the off tray belongs to the drawn board — ONE rule for every check that judges or measures
  * the board: F32 tells a tray standing off the board, F37 and F87 measure the board's shape with it.

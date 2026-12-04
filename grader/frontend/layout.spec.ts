@@ -1,6 +1,6 @@
 import { type Page } from "@playwright/test";
 import { expect, pictureChange, test } from "./fixtures.ts";
-import { drawnBoardBox, readBoardParts, readDrawnBoard } from "./board-geometry.ts";
+import { buttonLabelCutOff, drawnBoardBox, readBoardParts, readButtonLabelFit, readDrawnBoard } from "./board-geometry.ts";
 import { listInWords, seenMarker } from "./player-words.ts";
 
 // [F35]–[F38] REQ-LAYOUT — the page the build prompt asks for (chunk-04,
@@ -121,7 +121,7 @@ async function openAt(page: Page, size: { width: number; height: number }): Prom
   await page.reload();
   await expect(page.locator('[data-testid="board"]'), "[needs: F01]").toBeVisible();
   const layout = (await page.evaluate(
-    ({ ids, buttons }) => {
+    ({ ids }) => {
       const controls: Record<string, unknown> = {};
       // What is drawn on top at a control decides whether a player sees it: a
       // control the board is drawn over is not showing, however its own style
@@ -163,12 +163,10 @@ async function openAt(page: Page, size: { width: number; height: number }): Prom
           (onTop(el, r) || !(r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight));
         // A squished button cuts its own label off; a <select> reports its
         // option list, not its face, so only buttons are read for this.
-        const clipped =
-          buttons.includes(id) && el.tagName === "BUTTON"
-            ? el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1
-            : false;
+        // Measured on the node side, from the label's own text box
+        // (readButtonLabelFit + buttonLabelCutOff below).
         const empty = !(el.textContent ?? "").trim() && !el.querySelector("img,svg,canvas,button,select,input,option");
-        controls[id] = { x: r.left, y: r.top, w: r.width, h: r.height, shown, clipped, tag: el.tagName, empty };
+        controls[id] = { x: r.left, y: r.top, w: r.width, h: r.height, shown, clipped: false, tag: el.tagName, empty };
       }
       probe.remove();
       const board = document.querySelector<HTMLElement>('[data-testid="board"]');
@@ -214,8 +212,12 @@ async function openAt(page: Page, size: { width: number; height: number }): Prom
         controls,
       };
     },
-    { ids: RIGHT_SIDE, buttons: BUTTONS },
+    { ids: RIGHT_SIDE },
   )) as Omit<Layout, "drawn" | "trayDrawn" | "trayClearOfPoints">;
+  const labelFits = await readButtonLabelFit(page, BUTTONS);
+  for (const [id, c] of Object.entries(layout.controls)) {
+    if (c && labelFits[id]) c.clipped = buttonLabelCutOff(labelFits[id]!);
+  }
   // The drawn tray — the strip the player sees at the far right — not the tag
   // box: a see-through zone tagged "off-tray" is not the tray.
   const drawnBoard = await readDrawnBoard(page);
@@ -618,14 +620,12 @@ async function readWindowFit(page: Page) {
         const r = e.getBoundingClientRect();
         return r.width > 0 && (r.left < -1 || r.top < -1 || r.right > vw + 1 || r.bottom > vh + 1);
       });
-    const squashed = buttonEls
-      .filter(([id, b]) => {
-        if (offscreen.includes(id)) return false;
+    const buttonRects = Object.fromEntries(
+      buttonEls.map(([id, b]) => {
         const r = b.getBoundingClientRect();
-        const clipped = b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1;
-        return r.width < 60 || r.height < 24 || clipped;
-      })
-      .map(([id]) => id);
+        return [id, { width: r.width, height: r.height }];
+      }),
+    );
     const el = document.scrollingElement ?? document.documentElement;
     return {
       size: `${vw}×${vh}`,
@@ -633,7 +633,7 @@ async function readWindowFit(page: Page) {
       offscreen,
       shownButtons: buttonEls.map(([id]) => id),
       infoPast,
-      squashed,
+      buttonRects,
       scrolls: el.scrollWidth > vw + 2 || el.scrollHeight > vh + 2,
       off,
       pieces: cs.length,
@@ -645,12 +645,21 @@ async function readWindowFit(page: Page) {
       trays: boxes('[data-testid="off-tray"]').length,
     };
   });
+  const labelFits = await readButtonLabelFit(page, Object.keys(fit.buttonRects));
+  const squashed = Object.keys(fit.buttonRects).filter((id) => {
+    if (fit.offscreen.includes(id)) return false;
+    const rect = fit.buttonRects[id];
+    if (!rect) return false;
+    const f = labelFits[id];
+    return rect.width < 60 || rect.height < 24 || (f ? buttonLabelCutOff(f) : false);
+  });
   // The board's shape, how much of the window it fills and whether it runs past an edge, all from the
   // drawn board by the one rule every check shares (board-geometry.ts trayOnBoard).
   const box = drawnBoardBox(await readBoardParts(page));
   const vp = page.viewportSize() ?? { width: 0, height: 0 };
   return {
     ...fit,
+    squashed,
     shape: box ? box.w / box.h : 0,
     boardPast: !!box && (box.x < -2 || box.y < -2 || box.x + box.w > vp.width + 2 || box.y + box.h > vp.height + 2),
     fills: box ? Math.max(box.w / vp.width, box.h / vp.height) : 0,
