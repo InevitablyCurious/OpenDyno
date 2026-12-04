@@ -508,8 +508,8 @@
       "repeat": "They read your state again after your fix and \"remainingDice\" — the dice not used up yet this turn — still isn't in there."
     },
     "REQ-STATE/state.lastRoll": {
-      "first": "They're reading the state your app reports and \"lastRoll\" is missing, or it isn't the last roll's owner and its dice. Without it they can't tell whose dice are on screen.",
-      "repeat": "They read your state again after your fix and \"lastRoll\" is still missing, or still isn't the last roll's owner and its dice."
+      "first": "They're reading the state your app reports and \"lastRoll\" is {measured}, not null before the first roll or the last roll's owner and its dice after a roll. Without it they can't tell whose dice are on screen.",
+      "repeat": "They read your state again after your fix and \"lastRoll\" is {measured}, not null before the first roll or the last roll's owner and its dice after a roll. Without it they can't tell whose dice are on screen."
     },
     "REQ-STATE/state.cube": {
       "first": "They're reading the state your app reports and it doesn't include \"cube\" — the doubling cube as its value plus who owns it, with no owner meaning centered. Without it they can't wire that part of their side up.",

@@ -778,6 +778,7 @@ _ALLOWLIST: dict[str, str] = {
     "REQ-RENDER/${label}": "each label's drawn-count fault is named by its own matching line",
     "REQ-STATE/state.${key}": "each of the field templates is true for the missing-field fault",
     "REQ-STATE/state.canDouble": "fires only when present but not boolean, which the general line covers",
+    "REQ-STATE/state.lastRoll": "each unmarked point is a lastRoll shape assertion whose message fills the general line's {measured} slot, so the team hears its own measurement",
     "REQ-STATE/state.legalMoves": "fires only when present but not an array, which the general line covers",
     "REQ-STATE/state.off.white": "fires only when the echoed off count is not 7, exactly the general line",
     "REQ-STATE/state.pip": "fires only when pip is present but malformed, which the general line covers",

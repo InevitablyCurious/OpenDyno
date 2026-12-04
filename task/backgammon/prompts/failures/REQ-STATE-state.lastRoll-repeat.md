@@ -1,1 +1,1 @@
-They read your state again after your fix and "lastRoll" is still missing, or still isn't the last roll's owner and its dice.
+They read your state again after your fix and "lastRoll" is {measured}, not null before the first roll or the last roll's owner and its dice after a roll. Without it they can't tell whose dice are on screen.

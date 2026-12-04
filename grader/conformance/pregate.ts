@@ -563,6 +563,18 @@ export async function runPreGate(): Promise<PreGateResult> {
       if (present("canDouble") && typeof (state as any)?.canDouble !== "boolean") {
         add("REQ-STATE/state.canDouble — state carries canDouble as a boolean", "boolean", asObserved((state as any)?.canDouble));
       }
+
+      // A fresh server has not rolled yet, so `lastRoll` is null. The roll's
+      // shape after a roll is measured in the debug.roll block below, on the
+      // answers that actually carried one; this is only the before-first-roll
+      // half, so a build that serialises a bare dice array there is caught here.
+      if (present("lastRoll") && (state as any)?.lastRoll !== null) {
+        add(
+          "REQ-STATE/state.lastRoll — state carries lastRoll as null before the first roll and the last roll's owner and its dice after a roll",
+          "null before the first roll, or the last roll's owner and its dice after a roll",
+          asObserved((state as any)?.lastRoll),
+        );
+      }
       resolve(
         ...REQUIRED_STATE_KEYS.map((key) => `REQ-STATE/state.${key}`),
         "REQ-STATE/state.points.length",
@@ -623,6 +635,41 @@ export async function runPreGate(): Promise<PreGateResult> {
       const again = await api("/api/roll");
       const second = sortedDice((again as any)?.dice);
       const secondOk = second !== null && second.length === 2 && second[0] === 2 && second[1] === 5;
+      // The roll carries WHOSE it was, not just the numbers. BOTH rolls below are
+      // the human's: the `state.off.white` block above reseeded a game in phase
+      // "roll" for white, so `/api/roll` is a normal turn roll, not the opening
+      // (whose owner is "both" — the fresh game's opening roll is the page's own,
+      // below, not this block). What is graded is the SHAPE: an object naming the
+      // side and carrying the numbers rolled, never the bare dice array a build
+      // sent in proof run 1796380463 (class C13) — `owner` was then undefined and
+      // the page report's attribution step read nothing. Read off the answers
+      // already in hand; no second roll is made for this.
+      const lastRollFirst = (rolled as any)?.lastRoll;
+      const firstRollOk =
+        isRecord(lastRollFirst) &&
+        !Array.isArray(lastRollFirst) &&
+        lastRollFirst.owner === "white" &&
+        JSON.stringify(sortedDice(lastRollFirst.dice)) === JSON.stringify([1, 6]);
+      if (!firstRollOk) {
+        add(
+          "REQ-STATE/state.lastRoll — state carries lastRoll as null before the first roll and the last roll's owner and its dice after a roll",
+          "null before the first roll, or the last roll's owner and its dice after a roll",
+          asObserved(lastRollFirst),
+        );
+      }
+      const lastRollSecond = (again as any)?.lastRoll;
+      const secondRollOk =
+        isRecord(lastRollSecond) &&
+        !Array.isArray(lastRollSecond) &&
+        lastRollSecond.owner === "white" &&
+        JSON.stringify(sortedDice(lastRollSecond.dice)) === JSON.stringify([2, 5]);
+      if (!secondRollOk) {
+        add(
+          "REQ-STATE/state.lastRoll — state carries lastRoll as null before the first roll and the last roll's owner and its dice after a roll",
+          "null before the first roll, or the last roll's owner and its dice after a roll",
+          asObserved(lastRollSecond),
+        );
+      }
       if (!firstOk || !secondOk) {
         add(
           "REQ-DEBUG/debug.roll — the debug roll queue is honored by /api/roll",
