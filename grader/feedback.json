@@ -1151,6 +1151,10 @@
       "first": "Some of the triangles reach less than half way from the board's edge to the middle — I expect each one to reach about nine-tenths of the way, leaving only a small gap between its tip and the tip straight across from it.",
       "repeat": "Some of the triangles still reach less than half way from the board's edge to the middle — I expect each one to reach about nine-tenths of the way, leaving only a small gap between its tip and the tip straight across from it."
     },
+    "F30.stripe": {
+      "first": "Every point is a solid stripe of colour from the board's edge right to the middle — I expect each point drawn as a triangle: wide at the board's edge, narrowing to a tip that points toward the middle, and standing out from the board.",
+      "repeat": "Every point is still a solid stripe of colour from the edge to the middle, not a triangle — wide at the board's edge, narrowing to a tip toward the middle."
+    },
     "F30.float": {
       "first": "The triangles don't sit at the edge of the board — I expect each triangle's wide end right at the edge.",
       "repeat": "The triangles still don't sit at the edge of the board — I expect each triangle's wide end right at the edge."

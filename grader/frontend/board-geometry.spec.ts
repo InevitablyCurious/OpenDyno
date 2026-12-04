@@ -607,7 +607,9 @@ test("[F30] REQ-GEOMETRY — triangles point inward", async ({ page }) => {
   // more a triangle to a player (run 1790388597 painted the board area in a
   // gradient). Every point, or some of them, told as such.
   const judged = samples.filter((s) => !underBar.has(s.num));
-  const noTriangle = judged.filter((s) => s.shape === "none" || s.shape === "block").map((s) => s.num);
+  const notATriangle = judged.filter((s) => s.shape === "none" || s.shape === "block" || s.shape === "stripe").map((s) => s.num);
+  const solid = judged.filter((s) => s.shape === "stripe" || s.shape === "block").map((s) => s.num);
+  const none = judged.filter((s) => s.shape === "none").map((s) => s.num);
   // With no two rows a point's box has no rim to read from either: a box the
   // whole height of the board holds its own triangle and the one opposite, not
   // "no triangle" — the order check, and the point-column check it waits on,
@@ -621,16 +623,18 @@ test("[F30] REQ-GEOMETRY — triangles point inward", async ({ page }) => {
     judged.filter((s) => (points.find((p) => p.num === s.num)?.centerX ?? 0) > middle === (side === "right"));
   const wholeHalf = (side: "left" | "right") => {
     const members = half(side);
-    return members.length > 0 && members.every((s) => noTriangle.includes(s.num));
+    return members.length > 0 && members.every((s) => notATriangle.includes(s.num));
   };
   const spread =
-    noTriangle.length === judged.length
-      ? "[aspect: undrawn]"
-      : wholeHalf("right")
-        ? "[aspect: someundrawnright]"
-        : wholeHalf("left")
-          ? "[aspect: someundrawnleft]"
-          : "[aspect: someundrawn]";
+    solid.length === judged.length
+      ? "[aspect: stripe]"
+      : none.length === judged.length
+        ? "[aspect: undrawn]"
+        : wholeHalf("right")
+          ? "[aspect: someundrawnright]"
+          : wholeHalf("left")
+            ? "[aspect: someundrawnleft]"
+            : "[aspect: someundrawn]";
   // Pointing outward: wider further in than at the rim, however short it is.
   // Asked of the triangles that can be read, BEFORE the faint or missing ones:
   // which way the points face is the bigger picture (the operator, 2026-11-11). Run
@@ -653,8 +657,8 @@ test("[F30] REQ-GEOMETRY — triangles point inward", async ({ page }) => {
     `${outwardRow}${needsRows}expected every point's triangle to point inward (wider at the rim than further in), found outward-pointing point numbers: ${outward.join(", ")}`,
   ).toEqual([]);
   expect(
-    noTriangle,
-    `${needsRows}${spread} no triangle drawn on points: ${noTriangle.join(", ")}`,
+    notATriangle,
+    `${needsRows}${spread} no triangle drawn on points: ${notATriangle.join(", ")}`,
   ).toEqual([]);
   // A triangle a player can see that doesn't stand out from the board, by the
   // bar's and the tray's rule (an RGB distance over 45, or ΔE from 8): how far
@@ -663,7 +667,7 @@ test("[F30] REQ-GEOMETRY — triangles point inward", async ({ page }) => {
   // player "some of the points don't show a clear triangle" about tan triangles
   // plainly visible on a tan board, ΔE 8.6 (run 1794918036 round 2).
   const faint = judged
-    .filter((s) => !noTriangle.includes(s.num) && s.peak <= 45)
+    .filter((s) => !notATriangle.includes(s.num) && s.peak <= 45)
     .map((s) => ({ num: s.num, apart: colourDeltaE(s.peakColour, s.felt), colour: s.peakColour, felt: s.felt }))
     .filter((s) => s.apart < STANDS_OUT_FROM)
     .sort((a, b) => a.apart - b.apart);
@@ -692,7 +696,7 @@ test("[F30] REQ-GEOMETRY — triangles point inward", async ({ page }) => {
   // its [needs: F30] blend aspect — so the two waits can never both apply
   // (tests/test_player_stages.py).
   const needsBar = points.some((p) => covers(bar, p)) ? "[needs: F29] " : "";
-  const visible = new Set(judged.filter((s) => !noTriangle.includes(s.num)).map((s) => s.num));
+  const visible = new Set(judged.filter((s) => !notATriangle.includes(s.num)).map((s) => s.num));
   const colourPoints = points.filter((p) => visible.has(p.num));
   if (colourPoints.length > 0) {
     const boardColour = await sampleBoardColour(page, colourPoints, points);

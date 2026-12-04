@@ -804,8 +804,10 @@ export interface TriangleSample {
   reach: number;
   // What the paint is: nothing; a block or band (about as wide at both ends of
   // the painted stretch — no triangle to a player); a triangle wider at the rim
-  // (pointing inward) or wider further in (pointing outward).
-  shape: "none" | "block" | "inward" | "outward";
+  // (pointing inward) or wider further in (pointing outward); or a stripe — a
+  // solid bar of colour standing in for a point, where the point column is
+  // filled edge-to-edge so no triangle and no felt beside it can be read.
+  shape: "none" | "block" | "inward" | "outward" | "stripe";
   // The triangle's own colour: down its middle at its widest painted depth
   // (null when nothing is painted). Compared only with other points' colours.
   colour: number[] | null;
@@ -862,7 +864,7 @@ export async function sampleTriangleOrientation(
     const dataUrl = "data:image/png;base64," + buf.toString("base64");
 
     return await page.evaluate(
-      async ({ dataUrl, points, floor }) => {
+      async ({ dataUrl, points, floor, stripeMargin }) => {
         const img = new Image();
         await new Promise<void>((resolve, reject) => {
           img.onload = () => resolve();
@@ -977,23 +979,89 @@ export async function sampleTriangleOrientation(
         // end of it is wider.
         const depths = Array.from({ length: 19 }, (_, i) => 0.05 * (i + 1));
         const mean = (xs: number[]) => xs.reduce((sum, x) => sum + x, 0) / xs.length;
-        return points.map((p) => {
+        // ---- BARE BOARD reading — what "the bare board" is, and why ----
+        // The board's background is the colour shown in the strips BESIDE each
+        // point where a triangle narrows away from the box's sides — the same
+        // places sampleBoardColour reads (depths 0.55/0.65/0.75, fx 0.04/0.96).
+        // A triangle leaves those strips as bare felt, so their median is the
+        // felt. On a board whose point columns are filled edge-to-edge with
+        // solid colour (run 1796345891 draws each point a full-bleed div),
+        // those strips are themselves painted and no felt is visible anywhere;
+        // the ONLY honest signal left is the points' own alternation — a board
+        // whose adjacent points swap between two colours is a board of solid
+        // stripes, while a blank board shows one colour everywhere. So a point
+        // with no triangle is a STRIPE when its fill stands apart from this
+        // background by more than the board's own shading (which runs <= ~21 RGB
+        // end-to-end; `stripeMargin` = 45 is safely above it and is the same
+        // "plainly visible" cap boardGeometryDrawn already uses for a block),
+        // OR when the board's uniform points alternate.
+        const boxColour = (p: (typeof points)[number]): number[] => {
+          const top = p.y + p.height / 2 < midY;
+          const cs = [0.3, 0.5, 0.7].map((d) =>
+            at(p.x + p.width / 2, top ? p.y + p.height * d : p.y + p.height * (1 - d)),
+          );
+          return [0, 1, 2].map((k) => Math.round(cs.reduce((s, c) => s + c[k], 0) / cs.length));
+        };
+        const beside: number[][] = [];
+        for (const p of points) {
+          const top = p.y + p.height / 2 < midY;
+          for (const depth of [0.55, 0.65, 0.75]) {
+            const y = top ? p.y + p.height * depth : p.y + p.height * (1 - depth);
+            beside.push(at(p.x + p.width * 0.04, y), at(p.x + p.width * 0.96, y));
+          }
+        }
+        const medianOf = (samples: number[][], k: number) =>
+          samples.map((c) => c[k]).sort((a, b) => a - b)[Math.floor(samples.length / 2)];
+        const bareBoard = [0, 1, 2].map((k) => medianOf(beside, k));
+
+        // One measurement pass, then a shape pass, so the alternation signal
+        // can see every point before any shape is decided.
+        const pre = points.map((p) => {
           const top = p.y + p.height / 2 < midY;
           const peak = peakOf(p);
           const cut = cutFor(peak.best);
           const profile = depths.map((d) => coverage(p, top, d, cut));
           const first = profile.findIndex((c) => c > 0.1);
           const last = profile.length - 1 - [...profile].reverse().findIndex((c) => c > 0.1);
-          let shape: "none" | "block" | "inward" | "outward" = "none";
-          let reach = 0;
+          let triShape: "block" | "inward" | "outward" | null = null;
           if (first >= 0) {
-            reach = depths[last];
             const span = profile.slice(first, last + 1);
             const third = Math.max(1, Math.round(span.length / 3));
             const rim = mean(span.slice(0, third));
             const inner = mean(span.slice(-third));
             const flat = Math.min(...span) >= 0.35 && Math.max(...span) - Math.min(...span) < 0.3;
-            shape = flat ? "block" : rim > inner + 0.15 ? "inward" : inner > rim + 0.15 ? "outward" : "block";
+            triShape = flat ? "block" : rim > inner + 0.15 ? "inward" : inner > rim + 0.15 ? "outward" : "block";
+          }
+          return { p, top, peak, cut, profile, first, last, box: boxColour(p), triShape };
+        });
+
+        // A real triangle on the board (inward or outward) — if any point is one,
+        // the board is not a solid-stripe board.
+        const hasTriangle = pre.some((q) => q.triShape === "inward" || q.triShape === "outward");
+        // Alternation over ALL the points' fills, per row (top/bottom, sorted
+        // left→right by x): a full-bleed striped board alternates A/B, a blank
+        // board is one colour everywhere, and a proper board alternates too — but
+        // its triangles are real, so the alternation signal is gated off below
+        // and a blank point beside a triangle stays "none".
+        let adjDiff = 0;
+        let adjTotal = 0;
+        for (const rowTop of [true, false]) {
+          const row = pre.filter((q) => q.top === rowTop).sort((a, b) => a.p.x - b.p.x);
+          for (let i = 0; i + 1 < row.length; i++) {
+            adjTotal += 1;
+            if (dist(row[i].box, row[i + 1].box) > stripeMargin) adjDiff += 1;
+          }
+        }
+        const alternating = !hasTriangle && adjTotal > 0 && adjDiff / adjTotal >= 0.5;
+
+        return pre.map(({ p, top, peak, cut, profile, first, last, box, triShape }) => {
+          let shape: "none" | "block" | "inward" | "outward" | "stripe" = "none";
+          let reach = 0;
+          if (first >= 0) {
+            reach = depths[last];
+            shape = triShape!;
+          } else if (dist(box, bareBoard) > stripeMargin || alternating) {
+            shape = "stripe";
           }
           let colour: number[] | null = null;
           if (first >= 0) {
@@ -1085,7 +1153,7 @@ export async function sampleTriangleOrientation(
           };
         });
       },
-      { dataUrl, points, floor: FAINT_WEDGE_FLOOR },
+      { dataUrl, points, floor: FAINT_WEDGE_FLOOR, stripeMargin: STRIPE_MARGIN },
     );
   } finally {
     await hideStyle.evaluate((element) => (element as Element).remove());
@@ -1094,23 +1162,26 @@ export async function sampleTriangleOrientation(
 
 /**
  * Whether the board's GEOMETRY actually drew: at least one point renders a
- * visible triangle. `waitForBoardSettled` only sees tagged elements holding
- * still — a board whose checkers place but whose points never paint sails
- * past it and is judged by every downstream geometry check. This is the
- * pixel-side precondition: read the point boxes, sample what is drawn inside
- * them, and require one real shape. No points at all is never "drawn".
+ * visible triangle, or a solid stripe of colour standing in for one.
+ * `waitForBoardSettled` only sees tagged elements holding still — a board whose
+ * checkers place but whose points never paint sails past it and is judged by
+ * every downstream geometry check. This is the pixel-side precondition: read
+ * the point boxes, sample what is drawn inside them, and require one real
+ * shape. No points at all is never "drawn".
  */
 export async function boardGeometryDrawn(page: Page): Promise<boolean> {
   const points = await readPointBoxes(page);
   if (points.length === 0) return false;
   const samples = await sampleTriangleOrientation(page, points);
   // Drawn: a point that reads as a triangle, or a block painted in a colour that
-  // stands out from the board (the bar's and tray's rule). A block the felt's own
+  // stands out from the board (the bar's and tray's rule), or a stripe — a solid
+  // bar of colour standing in for a point (a full-bleed striped board draws no
+  // triangle and no felt, so its stripes are the drawing). A block the felt's own
   // shading makes — paint read against a point's own contrast reaches down to
   // the felt's noise — is not a board drawn (test set X-blank-board: a plain
   // shaded board was judged drawn and its "board comes up blank" never told).
   const standsOut = (s: TriangleSample) => s.peak > 45 || colourDeltaE(s.peakColour, s.felt) >= STANDS_OUT_FROM;
-  if (samples.some((s) => s.shape === "inward" || s.shape === "outward" || (s.shape === "block" && standsOut(s)))) return true;
+  if (samples.some((s) => s.shape === "inward" || s.shape === "outward" || s.shape === "stripe" || (s.shape === "block" && standsOut(s)))) return true;
   return (await faintWedgesShown(page, points)) >= FAINT_WEDGES_FOR_A_BOARD;
 }
 
@@ -1190,6 +1261,8 @@ async function faintWedgesShown(page: Page, points: PointBox[]): Promise<number>
 const FAINT_WEDGE_FLOOR = 15;
 /** Three points, so a stray mark on one box (a label, a border) never reads as a board. */
 const FAINT_WEDGES_FOR_A_BOARD = 3;
+/** A solid bar the player sees is far more than 45 from the felt; the felt's own shading runs <= ~21. */
+const STRIPE_MARGIN = 45;
 
 
 /**
