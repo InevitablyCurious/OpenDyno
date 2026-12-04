@@ -1041,9 +1041,12 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
   };
 
   // ── First, the Roll button can be used at all at the start of a game. The
-  // game opens with the tie queued: a debug queue may outlive a new game (the
-  // golden's does), so nothing is queued that this game does not roll. ──
-  await openWith([4, 4]);
+  // game opens with NOTHING queued: the check inspects the untouched page
+  // before it queues the tie pair, so what it measures is a real on-load roll,
+  // never its own seed. ──
+  await postJson<ApiState>(page, "/api/new", {});
+  await page.reload();
+  await expect(page.getByTestId("board"), "[needs: F01]").toBeVisible();
   // Nothing rolls before the player presses Roll (chunk-04: a new game waits
   // for the press; nothing rolls by itself when the page opens). Run 1793897465
   // round 10 played the opening on load, and every check that went on to press
@@ -1052,9 +1055,13 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
   await page.waitForTimeout(2_500);
   const untouched = await readState(page);
   expect(
-    untouched.phase === "openingRoll" && (untouched.dice ?? []).length === 0,
-    `[aspect: autoroll] [needs: F01] the opening roll was played before Roll was pressed: phase ${untouched.phase}, dice ${JSON.stringify(untouched.dice)}`,
+    untouched.phase === "openingRoll" &&
+      (untouched.dice ?? []).length === 0 &&
+      untouched.lastRoll === null,
+    `[aspect: autoroll] [needs: F01] the opening roll was played before Roll was pressed: phase ${untouched.phase}, dice ${JSON.stringify(untouched.dice)}, lastRoll ${JSON.stringify(untouched.lastRoll)}`,
   ).toBe(true);
+  // Only now queue the tie pair the Roll press below will consume.
+  await postJson<ApiState>(page, "/api/debug/roll", { dice: [4, 4] });
   const canRoll = await page
     .getByTestId("rollBtn")
     .click({ trial: true, timeout: 5_000 })

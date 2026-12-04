@@ -2104,8 +2104,8 @@
       "repeat": "Their measurements again: {measured} — the stack still drifts sideways."
     },
     "F61.autoroll": {
-      "first": "When I opened the game, the opening roll had already been played by itself — I never got to press Roll.",
-      "repeat": "The opening roll still plays itself as soon as the game opens — I never get to press Roll."
+      "first": "When I opened the game, dice were already showing before I pressed Roll.",
+      "repeat": "I opened another game, and dice were still showing before I pressed Roll."
     },
     "F61.match": {
       "first": "On the opening sequence, when the two players roll, their dice don't match the colours of our pieces — I expect my die white like my pieces and the computer's die black like its pieces.",
