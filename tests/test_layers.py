@@ -45,11 +45,13 @@ def test_load_layers_reads_the_map() -> None:
     # F97 added (WO-DICE-COLOUR-CHECK, 2026-12-02: later rolls show the roller's own dice in the
     # roller's colour).
     # G42 and G43 added (2026-12-04: the two determinism gates, layers.json "G42": 3, "G43": 3).
-    assert len(LAYERS.checks) == 175
-    assert len(LAYERS.stages) == 19
+    # F98 added (whole-game driver, stage 20, layer 3).
+    assert len(LAYERS.checks) == 176
+    assert len(LAYERS.stages) == 20
     assert LAYERS.stages[1] == 1  # first look, the board surface
     assert LAYERS.stages[6] == 1  # first look's last stage, the pieces
     assert LAYERS.stages[19] == 3  # finished: gameplay, the last pass
+    assert LAYERS.stages[20] == 3  # playing: the whole game, the last stage
 
 
 def test_layer_of_resolves_exact_template_and_stage() -> None:
@@ -73,9 +75,9 @@ def test_layer_of_resolves_exact_template_and_stage() -> None:
 
 
 def test_stages_carry_layer() -> None:
-    assert len(STAGES) == 19
+    assert len(STAGES) == 20
     assert STAGES[0].name == "First look: the game opens" and STAGES[0].layer == 1
-    assert STAGES[-1].number == 19 and STAGES[-1].layer == 3
+    assert STAGES[-1].number == 20 and STAGES[-1].layer == 3
 
 
 def _contains_pair(argv: list[str], left: str, right: str) -> bool:

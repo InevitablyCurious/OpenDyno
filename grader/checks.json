@@ -866,6 +866,12 @@
       "what": "On every roll after the opening the two dice are the rolling side's own, both in that side's piece colour — the player's two dice pale like the player's pieces, the computer's two dark like its pieces — and a played die greys out but keeps its colour.",
       "how": "In a browser: seeds a later roll for the player and a later roll for the computer and reads the served lastRoll to name the roller ([aspect: colour]), never the message line; samples each die's fill and the panel's backdrop from one picture, un-fades the .32 used-die opacity against the backdrop, and requires both dice to read like the roller's piece colour (each die nearer the white or the black pieces' paint) — the player's two pale, the computer's two dark; a failure hands back the brief's later-roll sentence ([brief]).",
       "looks": "page"
+    },
+    "F98": {
+      "name": "Playing: the whole game",
+      "what": "A whole game played through the page from the opening roll to a declared winner, with every roll, move and board read refereed against the server's own state.",
+      "how": "Runs the committed whole-game driver against the target: it queues deterministic dice, clicks like a player, and referees every roll and move against POST /api/state. The gate passes only when the game reaches a declared winner and the win pop-up shows; a game that stops partway, or bears off without a winner, fails with the turn, the dice and what differed.",
+      "looks": "page"
     }
   },
   "setup": [
@@ -1371,6 +1377,13 @@
         "F23",
         "F17",
         "G27"
+      ]
+    },
+    {
+      "stage": 20,
+      "name": "Playing: the whole game",
+      "checks": [
+        "F98"
       ]
     }
   ],

@@ -2567,6 +2567,18 @@
       "first": "After the opening roll, the dice don't match the colours of our pieces — I expect my two dice white like my pieces and the computer's two dice black like its pieces.",
       "repeat": "After the opening roll, the dice still don't match the colours of our pieces."
     },
+    "F98": {
+      "first": "I played a whole game from the opening roll to the end, and it never finished: {measured}.",
+      "repeat": "I played a whole game through again, and it still never finished: {measured}."
+    },
+    "F98.stopped": {
+      "first": "I played a whole game from the opening roll to the end, and partway through it stopped: {measured}.",
+      "repeat": "I played a whole game through again, and it still stopped partway through: {measured}."
+    },
+    "F98.unfinished": {
+      "first": "I played a whole game to the end and took my last piece off the board, but the game never ended — it just kept going without telling me I'd won.",
+      "repeat": "I played a whole game through again, took my last piece off, and the game still never ended — it kept going without telling me I'd won."
+    },
     "F97.colour": {
       "first": "After the opening roll, the two dice that come up aren't both in the colour of the side that rolled — I expect my two dice white like my pieces and the computer's two dice black like its pieces.",
       "repeat": "After the opening roll, the two dice that come up still aren't both in the colour of the side that rolled."

@@ -192,6 +192,7 @@
     "F95": 3,
     "F96": 3,
     "F97": 3,
+    "F98": 3,
     "G36": 3
   },
   "stages": {
@@ -270,6 +271,10 @@
     "19": {
       "layer": 3,
       "reason": "gameplay/backend — rolling, moves, cube, bearing off, game over"
+    },
+    "20": {
+      "layer": 3,
+      "reason": "gameplay/backend — the whole game plays to a winner"
     }
   }
 }

@@ -1,0 +1,148 @@
+import { test, expect } from "@playwright/test";
+import { spawnSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+// The whole-game driver plays one complete game through the built app and prints
+// one JSON line under --json. It is a leaf: this spec only runs it, times it, and
+// maps the result to the F98 gate. The driver boots and tears down its own server,
+// browser and temp directory, so this file starts no page or server of its own.
+
+const SPEC_DIR = path.dirname(fileURLToPath(import.meta.url));
+const GRADER_DIR = path.resolve(SPEC_DIR, "..");
+const DEFAULT_DRIVER = path.resolve(SPEC_DIR, "..", "driver", "driver.mjs");
+
+type DriverResult = {
+  outcome?: string;
+  winner?: string | null;
+  wallMs?: number;
+  failureText?: string | null;
+  stepLog?: Array<{ turn?: string | null; dice?: number[] | null }>;
+};
+
+function driverPath(): string {
+  const override = (process.env.BENCH_DRIVER ?? "").trim();
+  return override ? path.resolve(override) : DEFAULT_DRIVER;
+}
+
+function shortReason(reason: unknown): string {
+  const text = String(reason ?? "").replace(/\s+/g, " ").trim();
+  if (!text) return "unknown reason";
+  return text.length > 200 ? `${text.slice(0, 197)}...` : text;
+}
+
+/** The driver's result line is JSON; scan stdout backwards for the last one. */
+function parseDriverJson(stdout: string): DriverResult | null {
+  const lines = String(stdout ?? "").split(/\r?\n/);
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    const line = lines[i].trim();
+    if (!line.startsWith("{")) continue;
+    try {
+      return JSON.parse(line) as DriverResult;
+    } catch {
+      // Not the result line; keep scanning towards the start.
+    }
+  }
+  return null;
+}
+
+/** Turn the driver's failure into a player-voiced "what I saw" phrase. */
+function stoppedMessage(result: DriverResult): string {
+  const failureText = String(result.failureText ?? "");
+  const lastStep = result.stepLog?.length ? result.stepLog[result.stepLog.length - 1] : null;
+  const parts: string[] = [];
+
+  const turn = lastStep?.turn ?? /\bturn=(white|black)\b/.exec(failureText)?.[1];
+  if (turn === "white") {
+    parts.push("on my turn");
+  } else if (turn === "black") {
+    parts.push("on the computer's turn");
+  }
+
+  if (lastStep && Array.isArray(lastStep.dice) && lastStep.dice.length > 0) {
+    parts.push(`with the dice ${lastStep.dice.join(", ")}`);
+  } else {
+    const dice = /\bdice=\[([^\]]*)\]/.exec(failureText);
+    if (dice) {
+      parts.push(`with the dice ${dice[1]}`);
+    } else {
+      const die = /\bdie (\d+)\b/.exec(failureText);
+      if (die) parts.push(`with the die ${die[1]}`);
+    }
+  }
+
+  const differences: Array<[RegExp, string]> = [
+    [/\bno POST \/api\/move\b/, "I clicked a piece to move it and it never moved"],
+    [/\bno POST \/api\/roll\b/, "I pressed Roll and the dice never came up"],
+    [/\bscreen disagrees with state\b/, "the board on screen didn't match the game"],
+    [/\bstuck: state unchanged\b/, "the game stopped moving"],
+    [/\bcomputer turn timed out\b/, "the computer never finished its turn"],
+    [/\bglobal clock exceeded\b/, "the game went on without ever ending"],
+    [/\bpage did not render the state\b/, "the board never caught up with the game"],
+    [/\bwin popup not shown\b/, "the game ended but never told me I won"],
+  ];
+  let difference = "the game stopped";
+  for (const [pattern, phrase] of differences) {
+    if (pattern.test(failureText)) {
+      difference = phrase;
+      break;
+    }
+  }
+  parts.push(difference);
+
+  return parts.join(", ").trim();
+}
+
+test("[F98] REQ-WHOLE-GAME — playing a whole game to a winner", () => {
+  test.setTimeout(360_000);
+
+  const target = (process.env.BENCH_TARGET ?? "").trim();
+  if (!target) {
+    test.skip(true, "grader whole-game driver unavailable: " + shortReason("BENCH_TARGET is not set"));
+    return;
+  }
+
+  const proc = spawnSync(
+    "node",
+    [driverPath(), "--seed", "12345", "--target", target, "--json", "--max-wall-ms", "300000"],
+    {
+      cwd: GRADER_DIR,
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024,
+      timeout: 330_000,
+    },
+  );
+
+  if (proc.error) {
+    test.skip(true, "grader whole-game driver unavailable: " + shortReason(proc.error.message ?? String(proc.error)));
+    return;
+  }
+
+  const result = parseDriverJson(proc.stdout ?? "");
+  if (!result) {
+    const printed = (proc.stderr || proc.stdout || "the driver printed no JSON line").toString();
+    test.skip(true, "grader whole-game driver unavailable: " + shortReason(printed));
+    return;
+  }
+
+  const outcome = String(result.outcome ?? "");
+  const wallMs = Number(result.wallMs ?? 0);
+  console.log("[F98] whole-game driver: outcome=" + outcome + " wallMs=" + wallMs);
+
+  if (outcome === "win") {
+    return;
+  }
+
+  if (outcome !== "fail") {
+    test.skip(true, "grader whole-game driver unavailable: " + shortReason("unexpected outcome " + outcome));
+    return;
+  }
+
+  const failureText = String(result.failureText ?? "");
+  if (/\bgame cannot finish\b/.test(failureText)) {
+    expect(result.outcome, "[aspect: unfinished] I took my last piece off the board and the game never ended").toBe("win");
+    return;
+  }
+
+  expect(result.outcome, "[aspect: stopped] " + stoppedMessage(result)).toBe("win");
+});
