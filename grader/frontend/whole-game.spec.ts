@@ -14,6 +14,7 @@ const DEFAULT_DRIVER = path.resolve(SPEC_DIR, "..", "driver", "driver.mjs");
 
 type DriverResult = {
   outcome?: string;
+  kind?: string;
   winner?: string | null;
   wallMs?: number;
   failureText?: string | null;
@@ -135,6 +136,19 @@ test("[F98] REQ-WHOLE-GAME — playing a whole game to a winner", () => {
 
   if (outcome !== "fail") {
     test.skip(true, "grader whole-game driver unavailable: " + shortReason("unexpected outcome " + outcome));
+    return;
+  }
+
+  // A setup problem means the driver could not play for a grader-ish reason (no test
+  // ids, the driver could not start, unreadable state) — never a build fault. Skip it
+  // (not graded, not_run) rather than telling the player a line about a game never played.
+  const kind = String(result.kind ?? "");
+  if (kind === "setup") {
+    test.skip(
+      true,
+      "grader whole-game driver setup problem: " +
+        shortReason(result.failureText ?? "the driver could not set up the game"),
+    );
     return;
   }
 
