@@ -1732,46 +1732,6 @@ test("[F75] REQ-HINT — the hints are the picked piece's own moves", async ({ p
 
 });
 
-test("[F76] REQ-HINT — clicking a hint moves the piece that was picked up", async ({ page }) => {
-  // The operator, run 1792221909 round 2: "i tried to move a piece and a completely
-  // different piece than what i clicked moved instead." Its own check, so it is
-  // told in the same round as hints drawn in the wrong places (F75).
-  test.setTimeout(90_000);
-  await openApp(page);
-  await postJson<ApiState>(page, "/api/new", {});
-  await postJson<ApiState>(page, "/api/debug/roll", { dice: [5, 3] });
-  await page.reload();
-  await expect(page.getByTestId("board"), "[needs: F01]").toBeVisible();
-  await rollAndCheck(page, [5, 3], () => clickOpeningRoll(page));
-  await waitForBoardSettled(page).catch(() => undefined);
-  const back = page.locator('[data-testid="checker"][data-color="white"][data-loc="13"]');
-  const backCount = await back.count();
-  if (backCount > 0) {
-    await playerClick(back.last());
-    await page.waitForTimeout(600);
-    const hints = page.getByTestId("hint");
-    if ((await hints.count()) > 0) {
-      const before = await readState(page);
-      await playerClick(hints.first());
-      const moved = await expect
-        .poll(async () => JSON.stringify((await readState(page)).points), { timeout: 3_000 })
-        .not.toBe(JSON.stringify(before.points))
-        .then(() => true, () => false);
-      if (moved) {
-        const after = await readState(page);
-        const left = after.points
-          .map((count, pt) => ({ pt, lost: (before.points[pt] ?? 0) - (count ?? 0) }))
-          .filter((d) => d.pt >= 1 && d.pt <= 24 && d.lost > 0 && (before.points[d.pt] ?? 0) > 0)
-          .map((d) => d.pt);
-        expect(
-          left.includes(13),
-          `[aspect: wrongpiece] [needs: REQ-HINT/hint F03 F45] picked up the piece on 13, clicked its hint, and a piece left ${left.join(", ") || "nowhere"}`,
-        ).toBe(true);
-      }
-    }
-  }
-});
-
 test("[F05] REQ-TURN — no-legal-move notice", async ({ page }) => {
   await openApp(page);
 

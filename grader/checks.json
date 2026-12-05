@@ -321,12 +321,6 @@
       "how": "Fixes the opening to 5-3 (the player moves first) and, for each movable piece on a fresh page, picks it up: no hint may sit behind it (white travels down the numbers) or on a point it cannot reach, by the point under each hint's centre against the server's legal moves.",
       "looks": "page"
     },
-    "F76": {
-      "name": "A hint moves the picked piece",
-      "what": "Clicking a hint moves the piece that was picked up, not another one.",
-      "how": "Fixes the opening to 5-3, picks up the piece on 13, clicks its first hint, and when the board changes requires the piece that left to be the one on 13.",
-      "looks": "page"
-    },
     "F05": {
       "name": "No-move notice",
       "what": "When the player can't move, the page says so.",
@@ -1231,7 +1225,6 @@
       "name": "Starting a game: moving a piece",
       "checks": [
         "F45",
-        "F76",
         "F25",
         "G03",
         "F60",

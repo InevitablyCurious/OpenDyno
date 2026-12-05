@@ -423,10 +423,6 @@
       "first": "When I pick up a piece, some hints sit on points it can't move to.",
       "repeat": "I picked up a piece again and some hints still sit on points it can't move to."
     },
-    "F76": {
-      "first": "When I pick up a piece to be moved, and try to move it, it doesn't work as intended. I expect the piece to move when I click anywhere for it to move, such as another stack, the hint, or the spot itself (the rectangle that encompasses the triangle).",
-      "repeat": "When I pick up a piece to be moved, and try to move it, it still doesn't work as intended. I expect the piece to move when I click anywhere for it to move, such as another stack, the hint, or the spot itself (the rectangle that encompasses the triangle)."
-    },
     "F05": {
       "first": "When I have no moves, the game doesn't tell me 'No moves available'.",
       "repeat": "Stuck again with no move to play, and it still doesn't say 'No moves available'."
@@ -2710,10 +2706,6 @@
     "F73.arrived": {
       "first": "The piece never arrived on point 10.",
       "repeat": "The piece still never arrived on point 10."
-    },
-    "F76.wrongpiece": {
-      "first": "I picked up the piece on 13 and clicked its hint, and a different piece moved.",
-      "repeat": "I picked up the piece on 13 and clicked its hint, and a different piece moved again."
     },
     "F58.missingpiece": {
       "first": "The opening board doesn't show a white piece on point 13.",

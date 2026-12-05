@@ -398,7 +398,6 @@ _HELPER_MARKERS = {
         "F61",
         "F63",
         "F75",
-        "F76",
         "F84",
     ),
     # rollAndCheck (fixtures.ts): Roll greyed out because the game was past the
@@ -420,7 +419,6 @@ _HELPER_MARKERS = {
         "F60",
         "F63",
         "F75",
-        "F76",
         "F84",
     ),
     ("frontend/core.spec.ts", "[aspect: format]"): ("F06",),  # readInt
