@@ -18,10 +18,10 @@ GRADER = ROOT / "grader"
 
 STEP = {
     "check": "[G25] REQ-AI-TURN — the computer plays its whole roll",
-    "observed": "AssertionError: [setup] [needs: F25] the game refused every move it listed",
+    "observed": "AssertionError: [setup] [needs: F92] the game refused every move it listed",
 }
 OWNER = {
-    "check": "[F25] REQ-MOVE — a listed move is accepted",
+    "check": "[F92] REQ-TURN — one roll per turn",
     "observed": "Error: the game refused the move 13→8",
 }
 OTHER = {

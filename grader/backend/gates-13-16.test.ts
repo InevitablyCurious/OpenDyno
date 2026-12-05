@@ -147,7 +147,7 @@ describe("Backgammon backend gates 13-16", () => {
       // No move after the roll is not the computer's finding: the
       // movable-checker gate reports it when an ordinary roll gives none either
       // (a needs marker, harness/adapters/challenge/stages.py).
-      const noMove = "[aspect: nomove] [needs: REQ-HINT/hint F03 F25]";
+      const noMove = "[aspect: nomove] [needs: REQ-HINT/hint F03]";
       expect(state.turn, "[aspect: afterroll] after the roll the turn was not white's").toBe("white");
       expect(state.phase, noMove).toBe("move");
 
@@ -165,7 +165,7 @@ describe("Backgammon backend gates 13-16", () => {
       // SETUP: when it fails the computer was never judged. [setup]: it waits on
       // the check that owns the step; if that check passed, the grader's own
       // equipment failed and the run stops with a GRADER ALARM (stages.py).
-      const refused = "[setup] [needs: F25] the game refused every move it listed";
+      const refused = "[setup] [needs: F92] the game refused every move it listed";
       const playedOut = (s: any): boolean => Boolean(s.turnOver) || (s.remainingDice ?? []).length === 0;
       let moveSteps = 0;
       while (!playedOut(state) && moveSteps < 16) {
@@ -185,7 +185,7 @@ describe("Backgammon backend gates 13-16", () => {
         moveSteps++;
       }
 
-      expect(playedOut(state), "[setup] [needs: F25 F47] the player's roll could not be played out").toBe(true);
+      expect(playedOut(state), "[setup] [needs: F92 F47] the player's roll could not be played out").toBe(true);
 
       // The computer's turn, however the app runs it: step by step through
       // /api/ai, or whole inside /api/endturn. Run 1790608868's server played

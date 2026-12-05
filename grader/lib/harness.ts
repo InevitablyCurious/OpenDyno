@@ -720,7 +720,7 @@ export function assertRollTook(sent: number[], answer: unknown, before?: unknown
     // taken as one die) are dice SEEN and wrong, not an answer with none: passing
     // them let every check riding on this roll tell the player their pieces showed
     // no moves, when the roll the check set up never gave them the dice (run
-    // 1791304274: F03, F04, F25, F45, F58, F60 and the pre-gate's hint check).
+    // 1791304274: F03, F04, F45, F58, F60 and the pre-gate's hint check).
     throw new Error(`${SETUP_REFUSED}: /api/debug/roll did not take dice (sent ${sent.join(", ")}) [rolled ${JSON.stringify(rolled)}]`);
   }
   if (got === null || got.length === 0) return;

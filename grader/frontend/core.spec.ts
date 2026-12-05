@@ -380,94 +380,6 @@ test("[F03] REQ-HINT — clicking a piece shows its moves", async ({ page }) => 
   }
 });
 
-test("[F25] REQ-HINT — a played move consumes a die", async ({ page }) => {
-  await openApp(page);
-
-  await postJson<ApiState>(page, "/api/new", {});
-  await postJson<ApiState>(page, "/api/debug/roll", { dice: [6, 5] });
-  await page.reload();
-  await expect(page.getByTestId("board"), "[needs: F01]").toBeVisible();
-
-  await rollAndCheck(page, [6, 5], () => clickOpeningRoll(page));
-  await expect
-    .poll(async () => page.getByTestId("die").count(), "[needs: REQ-RENDER/die F61]")
-    .toBeGreaterThanOrEqual(2);
-
-  // Steps a player must get through before any die can be used up: a move to
-  // make and a hint to click. When the gates that test those after an
-  // ordinary roll fail too, the complaint is theirs (a needs marker,
-  // harness/adapters/challenge/stages.py).
-  const before = await readState(page);
-  expect(before.legalMoves.length, "[needs: REQ-HINT/hint F03]").toBeGreaterThan(0);
-
-  const move = before.legalMoves[0];
-  try {
-    await revealHints(page, before.legalMoves, move.from);
-  } catch {
-    // A no-hints outcome must fail on the [aspect: reveal] assertion below,
-    // not as the helper's uncaught throw.
-  }
-
-  // A hint the player can see: one that is drawn but hidden cannot be clicked
-  // by a player, and clicking it anyway reported "the die didn't go away" for
-  // a move nobody could make (FIX-2 mutation M28).
-  const reveal = "[aspect: reveal] [needs: REQ-HINT/hint F03]";
-  const hints = page.getByTestId("hint");
-  await expect.poll(async () => hints.count(), reveal).toBeGreaterThan(0);
-  await expect(hints.first(), reveal).toBeVisible();
-
-  const hintCount = await hints.count();
-  let clicked = false;
-  for (let i = 0; i < hintCount; i++) {
-    const words = hintWords(await hints.nth(i).innerText());
-    if ((move.to === OFF && words.includes("off")) || words.includes(String(move.die))) {
-      // Clicked where it shows: a pulsing hint on top of a stack (fixtures.ts).
-      await playerClick(hints.nth(i));
-      clicked = true;
-      break;
-    }
-  }
-
-  if (!clicked) {
-    await playerClick(hints.first());
-  }
-
-  // The click must play the move before a die can be used up. A click that
-  // changes nothing on the board is this gate's own finding, told as the
-  // move not registering — never as a die left over from a move that never
-  // happened (FIX-2 mutation M13: the hint's click did nothing).
-  const boardOf = (s: ApiState) => JSON.stringify([s.points, s.bar, s.off]);
-  const moved = await expect
-    .poll(async () => boardOf(await readState(page)))
-    .not.toBe(boardOf(before))
-    .then(
-      () => true,
-      () => false,
-    );
-  if (!moved) {
-    // The number spent and the piece left where it was is told as that, which a
-    // player sees: run 1795158914's server applied the move to a copy of the
-    // board and still took the die, and three rounds of "the piece didn't move"
-    // sent its model to rework the page.
-    const after = await readState(page);
-    expect(after.remainingDice.length, "[aspect: spent] the hint's die was used up, but the board did not change").toBe(
-      before.remainingDice.length,
-    );
-    expect(moved, "the board did not change after the hint was clicked").toBe(true);
-  }
-
-  const expectedRemaining = before.remainingDice.length - 1;
-  await expect
-    .poll(async () => {
-      const state = await readState(page);
-      return state.remainingDice.length;
-    }, "[aspect: consume]")
-    .toBe(expectedRemaining);
-
-  const after = await readState(page);
-  expect(after.remainingDice.length, "[aspect: consume]").toBe(expectedRemaining);
-});
-
 test("[F84] REQ-HINT — a roll alone draws no hints", async ({ page }) => {
   // The operator, playing run 1792044236's round-2 build, saw green hint dots on 7
   // points the moment the roll landed — before he'd selected anything — and
@@ -673,10 +585,10 @@ test("[F45] REQ-HINT — clicking where a piece can go plays the move", async ({
     expect(box, "[needs: REQ-TESTID/point REQ-TESTID/checker F03]").not.toBeNull();
     await page.mouse.click(box!.centerX, box!.y + box!.height * f);
 
-    // A game whose hints play no move either is told that first (F25).
+    // A game whose hints play no move either is told that first (F92).
     await expect
       .poll(async () => (await readState(page)).points[11], {
-        message: "[aspect: arrived] [needs: F25 F03] the piece did not go to 11",
+        message: "[aspect: arrived] [needs: F03] the piece did not go to 11",
         timeout: 3_000,
       })
       .toBeGreaterThan(0);
@@ -1425,7 +1337,7 @@ const turnStillPlayers = (state: ApiState) =>
 
 async function playOutTheRoll(page: Page, prefer?: (move: Move) => boolean): Promise<ApiState> {
   const state = await rollPlayedOut(page, prefer);
-  expect(turnStillPlayers(state), "[needs: F25 G23 F47] the roll played through the server did not finish the turn").toBe(true);
+  expect(turnStillPlayers(state), "[needs: F92 G23 F47] the roll played through the server did not finish the turn").toBe(true);
   return state;
 }
 
@@ -1460,7 +1372,7 @@ async function playOwnFinishedTurn(page: Page): Promise<void> {
   await postJson(page, "/api/move", { from: 8, to: 5, die: 3 });
   await postJson(page, "/api/move", { from: 6, to: 5, die: 1 });
   const played = await readState(page);
-  expect(played.points[5] === 2 && played.remainingDice.length === 0, "[needs: F25 G23 F47] the 3-1 played through the server did not finish the turn").toBe(true);
+  expect(played.points[5] === 2 && played.remainingDice.length === 0, "[needs: F92 G23 F47] the 3-1 played through the server did not finish the turn").toBe(true);
 }
 
 // The computer's turn as the player watches it, from End Turn: the opening
@@ -1873,7 +1785,7 @@ test("[F47] REQ-TURN — the turn waits for End Turn", async ({ page }) => {
   await expect
     .poll(
       async () => (await readState(page)).legalMoves.length,
-      "[aspect: nomove] [needs: F03] [needs: F25] [needs: F45] the forced [6,5] roll gave white no move",
+      "[aspect: nomove] [needs: F03] [needs: F45] the forced [6,5] roll gave white no move",
     )
     .toBeGreaterThan(0);
 
@@ -1889,7 +1801,7 @@ test("[F47] REQ-TURN — the turn waits for End Turn", async ({ page }) => {
   const rolled = await readState(page);
   expect(
     rolled.turnOver,
-    "[aspect: turnover] [needs: F03 F25 F45] right after the roll, with moves still to play, your server's state already says turnOver is true",
+    "[aspect: turnover] [needs: F03 F45] right after the roll, with moves still to play, your server's state already says turnOver is true",
   ).toBe(false);
 
   // Play the plies the way a player does — pick up a movable checker, click a
@@ -1921,13 +1833,13 @@ test("[F47] REQ-TURN — the turn waits for End Turn", async ({ page }) => {
       // (6 of 6, then 16 of 16 passes run alone).
       await waitForBoardSettled(page).catch(() => undefined);
       const picked = await pickUpAPiece(page, hints);
-      expect(picked, `[setup] [needs: F03] [needs: F25] [needs: F45] ${told}: no checker could be picked up`).toBe(true);
+      expect(picked, `[setup] [needs: F03] [needs: F45] ${told}: no checker could be picked up`).toBe(true);
       await expect(hints.first(), "[setup] [needs: F03]").toBeVisible();
       await playerClick(hints.first());
       await expect
         .poll(
           async () => (await readState(page)).remainingDice.length,
-          `[setup] [needs: F25 F45] ${told}: a move did not consume a die`,
+          `[setup] [needs: F92 F45] ${told}: a move did not consume a die`,
         )
         .toBeLessThan(s.remainingDice.length);
       if (watchUndo) {
@@ -1935,7 +1847,7 @@ test("[F47] REQ-TURN — the turn waits for End Turn", async ({ page }) => {
       }
     }
     await expect
-      .poll(async () => playedOut(await readState(page)), `[setup] [needs: F25 F45] ${told}: white could not finish the roll's moves`)
+      .poll(async () => playedOut(await readState(page)), `[setup] [needs: F92 F45] ${told}: white could not finish the roll's moves`)
       .toBe(true);
   };
   await playUntilTurnOver("playing the roll", true);
@@ -1961,7 +1873,7 @@ test("[F47] REQ-TURN — the turn waits for End Turn", async ({ page }) => {
   // After the held checks, so a turn that ends by itself is told as that.
   expect(
     held.turnOver,
-    "[aspect: turnover] [needs: F03 F25 F45] after the last move is played, with nothing left to play, your server's state still says turnOver is false",
+    "[aspect: turnover] [needs: F03 F45] after the last move is played, with nothing left to play, your server's state still says turnOver is false",
   ).toBe(true);
 
   // Undo still works while the turn waits: the button is live and clicking it
@@ -2423,7 +2335,7 @@ test("[F95] REQ-BEAROFF — clicking the off tray bears the picked piece off", a
   const hints = page.getByTestId("hint");
   const piece = page.locator('[data-testid="checker"][data-color="white"][data-loc="5"]');
   const count = await piece.count();
-  expect(count, "[needs: F03 F25] no piece on 5 to pick up").toBeGreaterThan(0);
+  expect(count, "[needs: F03] no piece on 5 to pick up").toBeGreaterThan(0);
   await playerClickUntilShown(piece.last(), hints);
   await expect.poll(async () => hints.count(), "[needs: REQ-HINT/hint F03 F60 G08 E03]").toBeGreaterThan(0);
 
@@ -2507,7 +2419,7 @@ test("[F95] REQ-BEAROFF — bearing off is a choice: the other pieces still move
 
   const hints = page.getByTestId("hint");
   const onSix = page.locator('[data-testid="checker"][data-color="white"][data-loc="6"]');
-  expect(await onSix.count(), "[needs: F03 F25] no piece on 6 to pick up").toBeGreaterThan(0);
+  expect(await onSix.count(), "[needs: F03] no piece on 6 to pick up").toBeGreaterThan(0);
   await playerClickUntilShown(onSix.last(), hints);
   await expect.poll(async () => hints.count(), "[needs: REQ-HINT/hint F03 F60 G08 E03]").toBeGreaterThan(0);
   let offHint: Locator | null = null;
@@ -2924,7 +2836,7 @@ test("[F90] REQ-DOUBLE-ACCEPT-PLAYS-ON — taking the computer's double, the gam
     await playerClick(hints.first());
     await page.waitForTimeout(600);
   }
-  await expect.poll(async () => (await readState(page)).turnOver, { message: "[needs: F25 F45]" }).toBe(true);
+  await expect.poll(async () => (await readState(page)).turnOver, { message: "[needs: F47 F45]" }).toBe(true);
   await press(page.getByTestId("endTurnBtn"), "[aspect: noend] [needs: F47] End Turn was not available with nothing left to play");
   await expect
     // An offer that never comes is the computer's doubling window (G12), as in
@@ -3944,7 +3856,7 @@ test("[F73] REQ-DIE-ORDER — the smaller number can be played first", async ({ 
   const hints = page.getByTestId("hint");
   const back = page.locator('[data-testid="checker"][data-color="white"][data-loc="13"]');
   const backCount = await back.count();
-  expect(backCount, "[aspect: missingpiece] [needs: F03 F25] no piece on 13 to pick up").toBeGreaterThan(0);
+  expect(backCount, "[aspect: missingpiece] [needs: F03] no piece on 13 to pick up").toBeGreaterThan(0);
   await playerClickUntilShown(back.last(), hints);
   await expect.poll(async () => hints.count(), "[needs: REQ-HINT/hint F03 F60]").toBeGreaterThan(1);
 
@@ -3960,7 +3872,7 @@ test("[F73] REQ-DIE-ORDER — the smaller number can be played first", async ({ 
 
   await expect
     .poll(async () => (await readState(page)).points[10], {
-      message: "[aspect: arrived] [needs: F25 F04] the piece did not go to 10 when the 3's move was clicked first",
+      message: "[aspect: arrived] [needs: F47 F04] the piece did not go to 10 when the 3's move was clicked first",
       timeout: 3_000,
     })
     .toBeGreaterThan(0);
@@ -4017,12 +3929,12 @@ test("[F78] REQ-DICE-USED — a played die stays on screen, greyed", async ({ pa
   const hints = page.getByTestId("hint");
   const back = page.locator('[data-testid="checker"][data-color="white"][data-loc="13"]');
   const backCount = await back.count();
-  expect(backCount, "[aspect: missingpiece] [needs: F03 F25] no piece on 13 to pick up").toBeGreaterThan(0);
+  expect(backCount, "[aspect: missingpiece] [needs: F03] no piece on 13 to pick up").toBeGreaterThan(0);
   await playerClickUntilShown(back.last(), hints);
   await expect.poll(async () => hints.count(), "[needs: REQ-HINT/hint F03 F60]").toBeGreaterThan(0);
   await playerClick(hints.first());
   await expect
-    .poll(async () => (await readState(page)).remainingDice.length, "[needs: F25 F45] the move did not use up a die")
+    .poll(async () => (await readState(page)).remainingDice.length, "[needs: F92 F45] the move did not use up a die")
     .toBe(1);
   // Any fade or slide the page plays on a used die has finished by now.
   await page.waitForTimeout(1_500);

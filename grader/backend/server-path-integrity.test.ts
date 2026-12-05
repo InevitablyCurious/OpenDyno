@@ -128,7 +128,7 @@ describe("Backgammon backend server-path integrity", () => {
     // roll gives none either (a needs marker, harness/adapters/challenge/stages.py).
     expect(
       state.legalMoves.length,
-      "[aspect: nomove] [needs: REQ-HINT/hint F03 F25]",
+      "[aspect: nomove] [needs: REQ-HINT/hint F03]",
     ).toBeGreaterThan(0);
     const board: Board = { points: state.points, bar: state.bar, off: state.off };
     expect(
@@ -179,7 +179,7 @@ describe("Backgammon backend server-path integrity", () => {
     // No move to undo is not an undo finding: the movable-checker gates report
     // a roll that leaves no move when they fail too (a needs marker,
     // harness/adapters/challenge/stages.py).
-    const noMove = "[aspect: nomove] [needs: REQ-HINT/hint F03 F25]";
+    const noMove = "[aspect: nomove] [needs: REQ-HINT/hint F03]";
     expect(before.phase, noMove).toBe("move");
     const move = (before.legalMoves as Move[])[0];
     expect(move, noMove).toBeTruthy();
@@ -192,7 +192,7 @@ describe("Backgammon backend server-path integrity", () => {
     // The move landed before it is undone. Run 1795158914's server applied a
     // move to a copy of the board and still took its die; with nothing to take
     // back, "undo restores the board" passed while the player's piece never
-    // moved, and only the page check (F25) said so — the server's first word on
+    // moved, and only the page check (F92) said so — the server's first word on
     // it was the hitting stage's (G07), three stages later (The operator: "if its a
     // server problem the problem statement belongs in both").
     const usedDie = (afterMove.remainingDice as number[]).length < (before.remainingDice as number[]).length;

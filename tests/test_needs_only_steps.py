@@ -11,8 +11,8 @@ message is normalised by stripping every `[needs: …]` marker and collapsing
 whitespace, so a genuine duplicate of a pinned assertion lands on the same key
 while a brand-new sentence on an already-pinned set does NOT. A step that adds
 a new measurement to a known set therefore still fails, until someone gives it
-its own `[aspect:]` or pins that exact set + message. Today 72 needs-sets, 103
-distinct sentences and 229 sites are pinned.
+its own `[aspect:]` or pins that exact set + message. Today 70 needs-sets, 102
+distinct sentences and 227 sites are pinned.
 
 The scan is static, and honest about it: a marker built inside a `${…}`
 interpolation is invisible here (only the literal text around it is read); the
@@ -196,7 +196,11 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
     ),
     frozenset({"F03"}): (
         "a click that raised no move hint measures the same click-and-hint behaviour F03 judges",
-        ("the last white checker on point 1 could not be picked up",),
+        (
+            "the last white checker on point 1 could not be picked up",
+            "no piece on 5 to pick up",
+            "no piece on 6 to pick up",
+        ),
     ),
     frozenset({"F08"}): (
         "starting a Hard game after choosing Hard measures the difficulty change F08 judges",
@@ -342,13 +346,17 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
         "a bear-off hint that names neither 'off' nor its die is the hint wording F03/F04 own",
         ('no hint said "off" for the bear-off',),
     ),
-    frozenset({"F03", "F25"}): (
-        "picking a piece up and playing it is the pick-up/click behaviour F03/F25 measure",
-        ("no piece on 5 to pick up", "no piece on 6 to pick up"),
-    ),
     frozenset({"F03", "F45"}): (
         "picking up a piece and clicking its destination is the same pick-up/click pair",
         ("",),
+    ),
+    frozenset({"F45", "F47"}): (
+        "the turn ending after a clicked move is what F47/F45 measure",
+        ("",),
+    ),
+    frozenset({"F45", "F92"}): (
+        "the move using up a die is what F92/F45 measure",
+        ("the move did not use up a die",),
     ),
     frozenset({"F03", "REQ-HINT/hint"}): (
         "legal moves existing is the hint state F03 and the conformance hint check share",
@@ -361,10 +369,6 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
     frozenset({"F07", "G12"}): (
         "the cube at 2 with the computer after a take is what F07 and G12 measure",
         ("the computer's take did not leave the cube at 2 with it",),
-    ),
-    frozenset({"F25", "F45"}): (
-        "the turn ending after a clicked move is what F25/F45 measure",
-        ("", "the move did not use up a die"),
     ),
     frozenset({"F28", "F30"}): (
         "points that should differ in colour and match: F28's order and F30's triangles read the same drawn points",
@@ -472,24 +476,20 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
             "no way to take the double after the reload",
         ),
     ),
-    frozenset({"F03", "F25", "REQ-HINT/hint"}): (
-        "the visible hint is the hint state F03/F25 and the conformance hint check share",
-        ("",),
-    ),
     frozenset({"F03", "F60", "REQ-HINT/hint"}): (
         "a hint after a column click is the hint state F03/F60 and the conformance hint check share",
         ("",),
     ),
-    frozenset({"F03", "REQ-TESTID/checker", "REQ-TESTID/point"}): (
-        "the tagged column box is what those tags and F03's click need",
-        ("",),
-    ),
-    frozenset({"F25", "F47", "G23"}): (
-        "the played-out turn finishing and staying put is what F25, F47 and G23 measure",
+    frozenset({"F92", "G23", "F47"}): (
+        "the played-out turn finishing and staying put is what F92, F47 and G23 measure",
         (
             "the 3-1 played through the server did not finish the turn",
             "the roll played through the server did not finish the turn",
         ),
+    ),
+    frozenset({"F03", "REQ-TESTID/checker", "REQ-TESTID/point"}): (
+        "the tagged column box is what those tags and F03's click need",
+        ("",),
     ),
     frozenset({"F28", "F29", "F40"}): (
         "the two board halves about the bar: F28's order, F29's bar and F40's straight-across",

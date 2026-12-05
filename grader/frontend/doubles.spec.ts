@@ -78,7 +78,7 @@ test("[F33] REQ-DOUBLES — a double lets the player make four moves", async ({ 
   await rollAndCheck(page, [6, 6, 6, 6], () => page.getByTestId("rollBtn").click());
   await expect(page.locator('[data-testid="board"]'), "[aspect: nomove] [needs: F01]").toBeVisible();
 
-  const firstMove = "[aspect: nomove] [needs: REQ-HINT/hint F03 F25]";
+  const firstMove = "[aspect: nomove] [needs: REQ-HINT/hint F03 F92]";
   const movesMade = ["", "[aspect: one]", "[aspect: two]", "[aspect: three]"];
 
   const hints = page.locator('[data-testid="hint"]');
@@ -237,7 +237,7 @@ test("[F39] REQ-DICE — a roll shows two dice, and two different numbers give t
 
   // A first move that cannot be made is the ordinary-roll gates' complaint
   // when they fail too (a needs marker, harness/adapters/challenge/stages.py).
-  const first = "[aspect: moves] [needs: REQ-HINT/hint F03 F25]";
+  const first = "[aspect: moves] [needs: REQ-HINT/hint F03 F92]";
   expect(await move(first), `${first} rolled 5-6 and could not make a first move`).toBe(true);
   // The moves played are the game's own legal ones (fixtures.ts pickUpAPiece):
   // when its move generation is wrong, the first can be one the rules forbid,

@@ -223,7 +223,7 @@ def test_a_stuck_check_is_not_told_when_the_check_for_that_step_failed_too() -> 
     # double and could only make two moves" to a player who could make none.
     problems = [
         _doubles(
-            "Error: move 1: no hint appeared [aspect: nomove] [needs: REQ-HINT/hint F03 F25]"
+            "Error: move 1: no hint appeared [aspect: nomove] [needs: REQ-HINT/hint F03]"
         ),
         {
             "check": "[F03] REQ-HINT — clicking a piece shows its moves",
@@ -239,7 +239,7 @@ def test_a_stuck_check_is_told_when_the_step_failed_only_in_its_own_situation() 
     # Hints vanish only on a double: every ordinary-roll check passes, so the
     # double's own line is what the player saw — hiding it would skip stage 6.
     view = player_view(
-        [_doubles("Error: move 1: no hint appeared [aspect: nomove] [needs: F25]")],
+        [_doubles("Error: move 1: no hint appeared [aspect: nomove] [needs: F92]")],
         STAGES,
         is_infra=_infra,
     )
@@ -268,10 +268,10 @@ def test_a_stuck_check_is_told_when_the_check_it_needs_was_never_evaluated() -> 
 
 def test_a_chain_of_stuck_checks_is_told_as_the_one_step_that_failed() -> None:
     problems = [
-        _doubles("move 1: no checker to pick up [aspect: nomove] [needs: F25]"),
+        _doubles("move 1: no checker to pick up [aspect: nomove] [needs: F03]"),
         {
-            "check": "[F25] REQ-HINT — a played move consumes a die",
-            "observed": "[needs: REQ-HINT/hint F03]",
+            "check": "[F03] REQ-HINT — clicking a piece shows its moves",
+            "observed": "[needs: REQ-HINT/hint]",
         },
         {
             "check": "conformance:REQ-HINT/hint — selecting a movable checker shows move hints",
@@ -282,19 +282,19 @@ def test_a_chain_of_stuck_checks_is_told_as_the_one_step_that_failed() -> None:
     assert [p["check"].split(" ")[0] for p in view.visible] == [
         "conformance:REQ-HINT/hint"
     ]
-    assert sorted(c[:5] for c in view.unevaluated) == ["[F25]", "[F33]"]
+    assert sorted(c[:5] for c in view.unevaluated) == ["[F03]", "[F33]"]
 
 
 def test_moves_after_the_first_are_the_doubles_checks_own_finding() -> None:
     # The player has made moves, so how many is the complaint. Moving a piece is
-    # an earlier step than using the dice (the operator, 2026-10-28), so while F25 fails
+    # an earlier step than using the dice (the operator, 2026-10-28), so while F45 fails
     # the doubles line waits behind it; on its own it is told.
     problems = [
         _doubles("move 3: no hint appeared [aspect: two]"),
-        {"check": "[F25] REQ-HINT — x", "observed": "x"},
+        {"check": "[F45] REQ-HINT — x", "observed": "x"},
     ]
     view = player_view(problems, STAGES, is_infra=_infra)
-    assert [p["check"][:5] for p in view.visible] == ["[F25]"]
+    assert [p["check"][:5] for p in view.visible] == ["[F45]"]
     assert [c[:5] for c in view.withheld] == ["[F33]"]
     alone = player_view(problems[:1], STAGES, is_infra=_infra)
     assert [p["check"][:5] for p in alone.visible] == ["[F33]"]
@@ -364,7 +364,7 @@ _HELPER_MARKERS = {
     # playOutTheRoll / playRolledTurn (core.spec.ts): the player's roll played out
     # through the server, for checks that need the finished turn to stay theirs
     # (2026-11-21): F64's "after your moves", F67's race before the offer.
-    ("frontend/core.spec.ts", "[needs: F25 G23 F47]"): (
+    ("frontend/core.spec.ts", "[needs: F92 G23 F47]"): (
         "F55",
         "F62",
         "F64",
@@ -387,7 +387,6 @@ _HELPER_MARKERS = {
         "F05",
         "F10",
         "F24",
-        "F25",
         "F33",
         "F39",
         "F45",
@@ -409,7 +408,6 @@ _HELPER_MARKERS = {
         "F05",
         "F10",
         "F24",
-        "F25",
         "F33",
         "F39",
         "F45",
@@ -432,7 +430,6 @@ _HELPER_MARKERS = {
     ("frontend/doubles.spec.ts", "[needs: F61]"): ("F39",),  # rollThroughThePage
     ("frontend/core.spec.ts", "[needs: F61]"): (
         "F03",
-        "F25",
         "F04",
         "F45",
         "F60",
@@ -719,7 +716,6 @@ _ALLOWLIST: dict[str, str] = {
     "F20": "the cube resetting after a refresh is the general line exactly",
     "F21": "the remaining dice not surviving the reload is the general line exactly",
     "F23": "starting a fresh game by reloading the page is the general line's subject",
-    "F25": "a hint click that never lands is 'clicked where it could go and it didn't move'",
     "F27": "console errors on load are the general line exactly",
     "F28": "top/bottom row numbers in the wrong order are the general line's two clauses verbatim",
     "F30": "the outward branch spanning both rows carries no aspect and the general line states it exactly",
@@ -1048,10 +1044,13 @@ def _scan_ts(
             if not closure.get(n):
                 continue
             for cm in re.finditer(rf"\b{re.escape(n)}\s*\(", body):
+                off = s + cm.start()
+                if _in(off, trys):
+                    continue  # a caught call tells nothing, like a caught expect
                 op = body.index("(", cm.end() - 1)
                 end = _call_end(body, op)
                 callargs = _resolve(body[op + 1 : end - 1], consts)
-                callsites.append((tok, _line_of(code, s + cm.start()), n, callargs))
+                callsites.append((tok, _line_of(code, off), n, callargs))
     return direct, callsites, closure
 
 

@@ -645,7 +645,7 @@ def test_a_roll_that_ignored_the_queued_dice_is_told_as_what_came_up() -> None:
             "observed": "Error: SETUP REFUSED: /api/debug/roll did not take dice (sent 6, 5) [rolled 2, 3]",
         },
         {
-            "check": "[F25] REQ-HINT — a played move consumes a die",
+            "check": "[F45] REQ-HINT — clicking where a piece can go plays the move",
             "observed": "Error: SETUP REFUSED: /api/debug/roll did not take dice (sent 6, 5) [rolled 2, 3]",
         },
     ]

@@ -508,7 +508,7 @@ test("[F86] REQ-HINT — a move hint looks like a faint green piece", async ({ p
   // moment before, read "a hint is 0 px across" in 1 of 3 grades.
   await settledHintPositions(page);
   const hint = page.locator('[data-testid="hint"]').filter({ visible: true }).first();
-  await expect(hint, "[needs: REQ-HINT/hint F03 F25]").toBeVisible();
+  await expect(hint, "[needs: REQ-HINT/hint F03]").toBeVisible();
 
   const look = await hint.evaluate((el) => {
     const css = getComputedStyle(el);
