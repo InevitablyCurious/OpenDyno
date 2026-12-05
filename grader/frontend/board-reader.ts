@@ -1010,3 +1010,668 @@ export function measureDrawnBoard(input: BoardReaderInput): DrawnBoard {
     pointMatch,
   };
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CHECKER INK — the drawn checkers, found by their PAINT alone.
+//
+// The visual tier can count checkers from the DOM (`[data-color][data-loc]`),
+// but a build that tags a checker and never draws it must be caught. This is
+// the pure half of that: given the pixels, the 24 points' boxes, the bar's
+// merged box and the off tray's merged box (all in buffer px), it segments the
+// ink and finds every circle-like blob — no DOM, no Playwright, no imports.
+//
+// THE CLASSIFIER (thresholds pinned from the golden's measured paints at dpr 1,
+// viewport 1280x800: white checker [245,247,249], white border #b9c2cc, black
+// checker [43,49,58], black body/highlight luma 7..66, black border #4a5568,
+// felt [18,78,53], wood bar [92,58,28], tray [34,21,11], badge gold
+// [253,208,121]):
+//   - pale (label 1): luma >= 200 AND max(r,g,b) - min(r,g,b) <= 40. White
+//     checkers render ~luma 247 and near-neutral; nothing else on the board is
+//     both that bright and that grey. The white BORDER (luma 193) sits below the
+//     floor, so tangent white stacks never fuse through their borders.
+//   - dark (label 2): luma < 75 AND r < b AND g < max(r,g,b). Black checkers
+//     render ~luma 48 (body) with a highlight at luma 66 — both under the
+//     ceiling — and are the ONLY cool (r<b) AND non-green (g<max) dark surface:
+//     the felt is green (g is the max channel), the wood bar and tray are warm
+//     (r>b), and the frame is wood too. The black BORDER (luma 84) sits ABOVE
+//     the ceiling, so it is background: two tangent black checkers keep their
+//     bodies apart exactly as white ones already do, instead of fusing into one
+//     blob through their touching borders.
+//   - everything else is background (label 0): the gold count badge and the
+//     green hint are bright or chromatic and fall outside both tests.
+//
+// The search is confined to the bounding union of the point, bar and tray
+// boxes, so the dice, the doubling cube, the side panel and the frame are never
+// looked at. Components are 4-connected and flooded with an EXPLICIT STACK
+// (never recursion — a blob can span a large part of the buffer). Each is kept
+// only when it can be a painted checker: mostly filled (a filled circle covers
+// pi/4 ~ 0.79 of its box; the slack forgives anti-aliased rims and the badge
+// glyph's holes) and, when a column width is known, of ONE checker's short-side
+// size (0.18..0.80 of a point column's width — the golden's checker radius is
+// ~0.43 of its point width). An ELONGATED component is NOT junk: it is a stack
+// of tangent or overlapping circles, so its count comes from the width profile
+// along the long axis — each circle's middle is a plateau of near-max width and
+// a real dip between two plateaus splits them into two checkers.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Where a found checker sits: on one of the 24 points, on the bar, or in the off tray. */
+export type CheckerRegion =
+  | { kind: "point"; num: number }
+  | { kind: "bar" }
+  | { kind: "tray" };
+
+/** One painted checker found in the picture, in buffer pixels. */
+export interface DrawnChecker {
+  centerX: number;
+  centerY: number;
+  radius: number;
+  colour: "pale" | "dark";
+  region: CheckerRegion;
+}
+
+/** What the ink finder is given: the picture and the boxes to search, buffer px. */
+export interface CheckerInkInput {
+  width: number;
+  height: number;
+  /** RGBA, 4 bytes per pixel, row-major. Alpha ignored. */
+  data: Uint8ClampedArray;
+  /** The 24 point columns (num, x, y, width, height in buffer px). */
+  points: ReaderPoint[];
+  /** The bar's merged box in buffer px, or null. */
+  bar: ReaderRect | null;
+  /** The off tray's merged box in buffer px, or null. */
+  tray: ReaderRect | null;
+}
+
+/** Rec.709 luma floor a pale (white) checker clears. */
+const PALE_LUMA = 200;
+/** Largest channel spread (max - min) a pale pixel may show: white is near-neutral. */
+const PALE_CHROMA_MAX = 40;
+/** Rec.709 luma ceiling a dark (black) checker's BODY stays under. The body and
+ *  highlight are luma 7..66; the border (#4a5568) is luma 84, so the ceiling
+ *  sits between them and the border is background — tangent black checkers
+ *  separate instead of fusing through their touching borders. */
+const DARK_LUMA_MAX = 75;
+
+/**
+ * Classify one pixel as checker ink: 1 pale, 2 dark, 0 background. The two
+ * tests cannot both hold — their luma ranges do not overlap — so order is free.
+ */
+function checkerInkLabel(r: number, g: number, b: number): number {
+  const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  if (luma >= PALE_LUMA) return Math.max(r, g, b) - Math.min(r, g, b) <= PALE_CHROMA_MAX ? 1 : 0;
+  if (luma >= DARK_LUMA_MAX) return 0;
+  return r - b < 0 && g - Math.max(r, g, b) < 0 ? 2 : 0;
+}
+
+/** An ink component's raw stats, in buffer pixels. The row/column extents are
+ *  collected per pixel so the width profile along the component's long axis can
+ *  be read: a stack of tangent or overlapping circles is one component, and the
+ *  profile's peaks are its circle count (see findCheckerBlobs). */
+interface InkComponent {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  area: number;
+  /** y -> smallest x painted on that row. */
+  rowMin: Map<number, number>;
+  /** y -> largest x painted on that row. */
+  rowMax: Map<number, number>;
+  /** x -> smallest y painted in that column. */
+  colMin: Map<number, number>;
+  /** x -> largest y painted in that column. */
+  colMax: Map<number, number>;
+}
+
+/** The integer region the ink search is confined to (inclusive bounds). */
+interface InkRegion {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/**
+ * Flood every 4-connected component of `target` ink inside `region`, zeroing
+ * each pixel as it is consumed so no pixel is counted twice. An explicit stack
+ * of pixel indices — never recursion. Returns the components' raw stats.
+ */
+function floodInkTarget(labels: Uint8Array, width: number, region: InkRegion, target: number): InkComponent[] {
+  const components: InkComponent[] = [];
+  for (let y = region.y0; y <= region.y1; y++) {
+    for (let x = region.x0; x <= region.x1; x++) {
+      const seed = y * width + x;
+      if (labels[seed] !== target) continue;
+      labels[seed] = 0;
+      const stack: number[] = [seed];
+      const component: InkComponent = {
+        minX: x,
+        maxX: x,
+        minY: y,
+        maxY: y,
+        area: 0,
+        rowMin: new Map(),
+        rowMax: new Map(),
+        colMin: new Map(),
+        colMax: new Map(),
+      };
+      while (stack.length > 0) {
+        const index = stack.pop() as number;
+        const py = Math.floor(index / width);
+        const px = index - py * width;
+        component.area += 1;
+        if (px < component.minX) component.minX = px;
+        if (px > component.maxX) component.maxX = px;
+        if (py < component.minY) component.minY = py;
+        if (py > component.maxY) component.maxY = py;
+        const rowLo = component.rowMin.get(py);
+        if (rowLo === undefined || px < rowLo) component.rowMin.set(py, px);
+        const rowHi = component.rowMax.get(py);
+        if (rowHi === undefined || px > rowHi) component.rowMax.set(py, px);
+        const colLo = component.colMin.get(px);
+        if (colLo === undefined || py < colLo) component.colMin.set(px, py);
+        const colHi = component.colMax.get(px);
+        if (colHi === undefined || py > colHi) component.colMax.set(px, py);
+        if (px > region.x0) {
+          const n = index - 1;
+          if (labels[n] === target) {
+            labels[n] = 0;
+            stack.push(n);
+          }
+        }
+        if (px < region.x1) {
+          const n = index + 1;
+          if (labels[n] === target) {
+            labels[n] = 0;
+            stack.push(n);
+          }
+        }
+        if (py > region.y0) {
+          const n = index - width;
+          if (labels[n] === target) {
+            labels[n] = 0;
+            stack.push(n);
+          }
+        }
+        if (py < region.y1) {
+          const n = index + width;
+          if (labels[n] === target) {
+            labels[n] = 0;
+            stack.push(n);
+          }
+        }
+      }
+      components.push(component);
+    }
+  }
+  return components;
+}
+
+/** Whether (x, y) lies in a box, half-open on the far edges (x..x+width). */
+function insideBox(box: ReaderRect, x: number, y: number): boolean {
+  return x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height;
+}
+
+/**
+ * Where a centre sits: inside the bar, else inside the tray, else the point
+ * whose box holds it, else the nearest point by squared centre-to-centre
+ * distance. The points array is never empty here (the finder returns early).
+ */
+function checkerRegionOf(
+  x: number,
+  y: number,
+  points: ReaderPoint[],
+  bar: ReaderRect | null,
+  tray: ReaderRect | null,
+): CheckerRegion {
+  if (bar && insideBox(bar, x, y)) return { kind: "bar" };
+  if (tray && insideBox(tray, x, y)) return { kind: "tray" };
+  for (const point of points) {
+    if (insideBox(point, x, y)) return { kind: "point", num: point.num };
+  }
+  let nearest = points[0];
+  let best = Infinity;
+  for (const point of points) {
+    const dx = point.x + point.width / 2 - x;
+    const dy = point.y + point.height / 2 - y;
+    const distance = dx * dx + dy * dy;
+    if (distance < best) {
+      best = distance;
+      nearest = point;
+    }
+  }
+  return { kind: "point", num: nearest.num };
+}
+
+/**
+ * Find every painted checker in the picture. Pure: no DOM, no browser, no
+ * globals, no imports. Centres and radii are in buffer px; the caller scales
+ * back by dpr.
+ */
+export function findCheckerBlobs(input: CheckerInkInput): DrawnChecker[] {
+  const { width, height, data, points, bar, tray } = input;
+  if (points.length === 0 || width < 1 || height < 1) return [];
+
+  // A checker's expected radius: half a point column's width, taken as the
+  // median of the tagged columns that have one (0 disables the size gate).
+  const pointWidth = median(points.filter((point) => point.width > 0).map((point) => point.width));
+
+  // The search region: the union of every point's box plus the bar's and the
+  // tray's, clamped to the buffer. Everything outside is ignored — that is what
+  // keeps the dice, the cube, the side panel and the frame out of the count.
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  const include = (box: ReaderRect | null): void => {
+    if (!box) return;
+    minX = Math.min(minX, box.x);
+    minY = Math.min(minY, box.y);
+    maxX = Math.max(maxX, box.x + box.width);
+    maxY = Math.max(maxY, box.y + box.height);
+  };
+  for (const point of points) include(point);
+  include(bar);
+  include(tray);
+  if (!Number.isFinite(minX)) return [];
+  const region: InkRegion = {
+    x0: Math.max(0, Math.min(width - 1, Math.floor(minX))),
+    y0: Math.max(0, Math.min(height - 1, Math.floor(minY))),
+    x1: Math.max(0, Math.min(width - 1, Math.ceil(maxX) - 1)),
+    y1: Math.max(0, Math.min(height - 1, Math.ceil(maxY) - 1)),
+  };
+  if (region.x1 < region.x0 || region.y1 < region.y0) return [];
+
+  const labels = new Uint8Array(width * height);
+  for (let y = region.y0; y <= region.y1; y++) {
+    for (let x = region.x0; x <= region.x1; x++) {
+      const offset = (y * width + x) * 4;
+      labels[y * width + x] = checkerInkLabel(data[offset], data[offset + 1], data[offset + 2]);
+    }
+  }
+
+  const found: DrawnChecker[] = [];
+  const passes: { target: number; colour: "pale" | "dark" }[] = [
+    { target: 1, colour: "pale" },
+    { target: 2, colour: "dark" },
+  ];
+  for (const pass of passes) {
+    for (const component of floodInkTarget(labels, width, region, pass.target)) {
+      const bboxW = component.maxX - component.minX + 1;
+      const bboxH = component.maxY - component.minY + 1;
+      const longLen = Math.max(bboxW, bboxH);
+      const shortAxis = Math.min(bboxW, bboxH);
+
+      // COUNT THE CIRCLES ALONG THE LONG AXIS. A component taller than it is
+      // wide is a vertical stack; one wider than tall is horizontal. The width
+      // profile along that axis (row widths, or column heights transposed) has
+      // one plateau per circle near its middle, and a real dip between two
+      // checkers drops below the 3% floor and splits them. A plateau is one
+      // circle because a circle's profile rises then falls with no dip in it.
+      const vertical = bboxH >= bboxW;
+      const longMin = vertical ? component.minY : component.minX;
+      const longMax = vertical ? component.maxY : component.maxX;
+      const extentAt = (k: number): [number, number] | null => {
+        const lo = vertical ? component.rowMin.get(k) : component.colMin.get(k);
+        const hi = vertical ? component.rowMax.get(k) : component.colMax.get(k);
+        return lo === undefined || hi === undefined ? null : [lo, hi];
+      };
+      let maxWidth = 0;
+      for (let k = longMin; k <= longMax; k++) {
+        const extent = extentAt(k);
+        if (extent) maxWidth = Math.max(maxWidth, extent[1] - extent[0] + 1);
+      }
+      if (maxWidth === 0) continue;
+      const peakFloor = maxWidth * 0.97;
+      const runs: { start: number; end: number }[] = [];
+      let runStart: number | null = null;
+      for (let k = longMin; k <= longMax; k++) {
+        const extent = extentAt(k);
+        const isPeak = extent !== null && extent[1] - extent[0] + 1 >= peakFloor;
+        if (isPeak) {
+          if (runStart === null) runStart = k;
+        } else if (runStart !== null) {
+          runs.push({ start: runStart, end: k - 1 });
+          runStart = null;
+        }
+      }
+      if (runStart !== null) runs.push({ start: runStart, end: longMax });
+
+      const fillRatio = component.area / (bboxW * bboxH);
+      // A plain circle or a stack tiles its box, so a LOW fill is the visible
+      // part of a checker PARTLY HIDDEN behind a same-colour checker: the front
+      // piece's border (excluded from the ink) cuts the back one down to a
+      // crescent whose box is far from filled. That crescent still spans a whole
+      // checker's diameter on its longer side, and its two side arms can make
+      // more than one width plateau, so it is ONE checker, not a stack: emit it
+      // once with the full diameter as its size. The page's L-shaped surround
+      // and the point-number labels fail the radius band below.
+      if (fillRatio < 0.62) {
+        const hiddenRadius = longLen / 2;
+        if (pointWidth > 0 && (hiddenRadius < 0.18 * pointWidth || hiddenRadius > 0.8 * pointWidth)) continue;
+        // The hidden checker's centre is on its TRUE equator: the row (or
+        // column) where its visible ink is widest. A crescent's bbox middle is
+        // the middle of what is left, not of the circle it belongs to.
+        let hiddenX: number;
+        let hiddenY: number;
+        if (bboxW >= bboxH) {
+          let widest = 0;
+          for (let y = component.minY; y <= component.maxY; y++) {
+            const lo = component.rowMin.get(y);
+            const hi = component.rowMax.get(y);
+            if (lo !== undefined && hi !== undefined && hi - lo + 1 > widest) widest = hi - lo + 1;
+          }
+          let firstRow = -1;
+          let lastRow = -1;
+          for (let y = component.minY; y <= component.maxY; y++) {
+            const lo = component.rowMin.get(y);
+            const hi = component.rowMax.get(y);
+            if (lo !== undefined && hi !== undefined && hi - lo + 1 === widest) {
+              if (firstRow < 0) firstRow = y;
+              lastRow = y;
+            }
+          }
+          if (firstRow < 0) continue;
+          hiddenY = (firstRow + lastRow) / 2;
+          const midRow = Math.round(hiddenY);
+          const lo = component.rowMin.get(midRow) ?? component.rowMin.get(firstRow) ?? component.minX;
+          const hi = component.rowMax.get(midRow) ?? component.rowMax.get(firstRow) ?? component.maxX;
+          hiddenX = (lo + hi) / 2;
+        } else {
+          let tallest = 0;
+          for (let x = component.minX; x <= component.maxX; x++) {
+            const lo = component.colMin.get(x);
+            const hi = component.colMax.get(x);
+            if (lo !== undefined && hi !== undefined && hi - lo + 1 > tallest) tallest = hi - lo + 1;
+          }
+          let firstCol = -1;
+          let lastCol = -1;
+          for (let x = component.minX; x <= component.maxX; x++) {
+            const lo = component.colMin.get(x);
+            const hi = component.colMax.get(x);
+            if (lo !== undefined && hi !== undefined && hi - lo + 1 === tallest) {
+              if (firstCol < 0) firstCol = x;
+              lastCol = x;
+            }
+          }
+          if (firstCol < 0) continue;
+          hiddenX = (firstCol + lastCol) / 2;
+          const midCol = Math.round(hiddenX);
+          const lo = component.colMin.get(midCol) ?? component.colMin.get(firstCol) ?? component.minY;
+          const hi = component.colMax.get(midCol) ?? component.colMax.get(firstCol) ?? component.maxY;
+          hiddenY = (lo + hi) / 2;
+        }
+        found.push({
+          centerX: hiddenX,
+          centerY: hiddenY,
+          radius: hiddenRadius,
+          colour: pass.colour,
+          region: checkerRegionOf(hiddenX, hiddenY, points, bar, tray),
+        });
+        continue;
+      }
+
+      // One checker's radius must be 0.18..0.80 of a point column's width: it
+      // rejects the tiny labels and the huge page background, and it is stated
+      // the way the old gate was, on the radius, so a normal piece is never
+      // mistaken for junk.
+      const radius = shortAxis / 2;
+      if (pointWidth > 0 && (radius < 0.18 * pointWidth || radius > 0.8 * pointWidth)) continue;
+
+      for (const run of runs) {
+        const middle = (run.start + run.end) / 2;
+        const extent = extentAt(Math.round(middle)) ?? extentAt(Math.floor(middle)) ?? extentAt(run.start);
+        if (!extent) continue;
+        const shortCentre = (extent[0] + extent[1]) / 2;
+        const centerX = vertical ? shortCentre : middle;
+        const centerY = vertical ? middle : shortCentre;
+        found.push({
+          centerX,
+          centerY,
+          radius,
+          colour: pass.colour,
+          region: checkerRegionOf(centerX, centerY, points, bar, tray),
+        });
+      }
+    }
+  }
+  return found;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CHECKER THREE-WAY — seeded state vs DOM declarations vs ink.
+//
+// `findCheckerBlobs` reads the circles the picture actually paints; this
+// reconciles them with the seeded state and with the DOM's
+// `[data-color][data-loc]` declarations into ONE verdict, so a page that
+// declares a piece and draws none (or two, or the wrong colour) is told in
+// stable, greppable lines.
+//
+// Pure: no DOM, no imports, no clock. The caller supplies the 26-slot state,
+// the declarations, the found ink and the badge texts. Counts are per location
+// and colour; a point's DRAWN count caps at six (a seventh piece is parked
+// off-board and never painted — its true total lives in the count badge). The
+// match tolerance is half a point width, so it cannot cross-match the two rows
+// of a stack (adjacent checkers are ~0.86 x point width apart) while it still
+// forgives a drawn centre a few pixels off its declared box.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** One `[data-color][data-loc]` checker the DOM declares, in CSS px. */
+export interface CheckerDeclaration {
+  loc: string;            // "13" | "bar" | "off"
+  color: "white" | "black";
+  centerX: number;
+  centerY: number;
+}
+
+/** A `checkerCount` badge: its text, and the data-loc of the checker it sits on. */
+export interface CheckerBadge {
+  parentLoc: string | null;   // the data-loc of the checker the badge sits on
+  text: string;               // badge textContent, trimmed
+}
+
+/** Everything the comparison is given. `points` is the 26-slot serialized array. */
+export interface CheckerCompareArgs {
+  points: number[];                 // 26-slot state array: 0 = bar space, 25 = off, 1..24 = points
+  bar: { white: number; black: number };
+  off: { white: number; black: number };
+  declarations: CheckerDeclaration[];
+  ink: DrawnChecker[];
+  badges: CheckerBadge[];
+  pointWidth: number;               // median point width (CSS px), for the match tolerance
+}
+
+/** The three-way verdict: totals, per-location rows and one line per fault. */
+export interface CheckerCompareVerdict {
+  ok: boolean;
+  problems: string[];
+  stateTotal: number;
+  declaredTotal: number;
+  inkTotal: number;
+  missing: CheckerDeclaration[];                                  // declared, no matching ink circle
+  extraInk: DrawnChecker[];                                       // ink circle no declaration matches
+  colourWrong: { loc: string; declared: "white" | "black"; drawn: "pale" | "dark" }[];
+  perPoint: { loc: string; colour: string; state: number; declared: number; ink: number; ok: boolean }[];
+  badgeChecks: { loc: string; text: string; stateTotal: number; ok: boolean }[];
+}
+
+/** The declaration colour an ink circle's paint stands for. */
+const DECLARED_COLOUR_OF_INK: Record<"pale" | "dark", "white" | "black"> = {
+  pale: "white",
+  dark: "black",
+};
+
+/** The location key an ink circle's region names: "13", "bar" or "off". */
+function checkerLoc(region: CheckerRegion): string {
+  if (region.kind === "point") return String(region.num);
+  return region.kind === "bar" ? "bar" : "off";
+}
+
+/** The human name of a region, for a problem line: "point 13", "bar" or "tray". */
+function regionName(region: CheckerRegion): string {
+  if (region.kind === "point") return `point ${region.num}`;
+  return region.kind === "bar" ? "bar" : "tray";
+}
+
+/**
+ * Reconcile the seeded state, the DOM declarations and the ink finder's circles.
+ * Pure: every count comes from its argument. See the section comment for why the
+ * match tolerance is half a point width.
+ */
+export function compareCheckerInk(args: CheckerCompareArgs): CheckerCompareVerdict {
+  const pts = Array.isArray(args.points) ? args.points : [];
+  const declarations = Array.isArray(args.declarations) ? args.declarations : [];
+  const ink = Array.isArray(args.ink) ? args.ink : [];
+  const badges = Array.isArray(args.badges) ? args.badges : [];
+
+  // 1. The state's counts, per location and colour. A point draws at most six
+  //    pieces, so its DRAWN count caps at six; the uncapped count is kept for
+  //    the count badge. The bar and the off tray have no cap.
+  const drawn: Record<string, Record<"white" | "black", number>> = {};
+  const uncapped: Record<string, Record<"white" | "black", number>> = {};
+  const slot = (loc: string): { drawn: Record<"white" | "black", number>; uncapped: Record<"white" | "black", number> } => {
+    drawn[loc] ??= { white: 0, black: 0 };
+    uncapped[loc] ??= { white: 0, black: 0 };
+    return { drawn: drawn[loc], uncapped: uncapped[loc] };
+  };
+  for (let n = 1; n <= 24; n++) {
+    const value = pts[n] ?? 0;
+    const white = Math.max(0, value);
+    const black = Math.max(0, -value);
+    const counts = slot(String(n));
+    counts.drawn.white = Math.min(white, 6);
+    counts.drawn.black = Math.min(black, 6);
+    counts.uncapped.white = white;
+    counts.uncapped.black = black;
+  }
+  const barSlot = slot("bar");
+  barSlot.drawn.white = args.bar?.white ?? 0;
+  barSlot.drawn.black = args.bar?.black ?? 0;
+  barSlot.uncapped.white = barSlot.drawn.white;
+  barSlot.uncapped.black = barSlot.drawn.black;
+  const offSlot = slot("off");
+  offSlot.drawn.white = args.off?.white ?? 0;
+  offSlot.drawn.black = args.off?.black ?? 0;
+  offSlot.uncapped.white = offSlot.drawn.white;
+  offSlot.uncapped.black = offSlot.drawn.black;
+
+  const stateOf = (loc: string, colour: "white" | "black"): number => drawn[loc]?.[colour] ?? 0;
+  const stateUncapped = (loc: string, colour: "white" | "black"): number => uncapped[loc]?.[colour] ?? 0;
+
+  // 2-3. Match each declaration (in array order) to the nearest unmatched ink
+  //      circle of the same colour within the tolerance.
+  const tolerance = Math.max(8, 0.5 * (Number.isFinite(args.pointWidth) && args.pointWidth > 0 ? args.pointWidth : 0));
+  const matchedInk = new Array<boolean>(ink.length).fill(false);
+  const missing: CheckerDeclaration[] = [];
+  const colourWrong: CheckerCompareVerdict["colourWrong"] = [];
+
+  for (const declaration of declarations) {
+    const declared = declaration.color;
+    let bestIndex = -1;
+    let bestDistance = Infinity;
+    ink.forEach((circle, index) => {
+      if (matchedInk[index] || DECLARED_COLOUR_OF_INK[circle.colour] !== declared) return;
+      const distance = Math.hypot(circle.centerX - declaration.centerX, circle.centerY - declaration.centerY);
+      if (distance <= tolerance && distance < bestDistance) {
+        bestDistance = distance;
+        bestIndex = index;
+      }
+    });
+    if (bestIndex >= 0) {
+      matchedInk[bestIndex] = true;
+      continue;
+    }
+    // 4. No same-colour ink sits there. An OPPOSITE-colour circle at the same
+    //    spot is a colour fault; anything else is a missing piece. An adjacent
+    //    opposite piece is ~0.86 point width away, beyond the tolerance.
+    const opposite = declared === "white" ? "dark" : "pale";
+    const wrongPlace = ink.some((circle) => {
+      if (circle.colour !== opposite) return false;
+      return Math.hypot(circle.centerX - declaration.centerX, circle.centerY - declaration.centerY) <= tolerance;
+    });
+    if (wrongPlace) colourWrong.push({ loc: declaration.loc, declared, drawn: opposite });
+    else missing.push(declaration);
+  }
+
+  // 5. Every ink circle the declarations did not claim declares nothing.
+  const extraInk = ink.filter((_, index) => !matchedInk[index]);
+
+  // 6. Per location and colour: the state, the declarations and the ink.
+  const locs: string[] = [];
+  for (let n = 1; n <= 24; n++) locs.push(String(n));
+  locs.push("bar", "off");
+  const colours: ("white" | "black")[] = ["white", "black"];
+  const perPoint: CheckerCompareVerdict["perPoint"] = [];
+  for (const loc of locs) {
+    for (const colour of colours) {
+      const state = stateOf(loc, colour);
+      const declared = declarations.filter((declaration) => declaration.loc === loc && declaration.color === colour).length;
+      const found = ink.filter((circle) => checkerLoc(circle.region) === loc && DECLARED_COLOUR_OF_INK[circle.colour] === colour).length;
+      if (state === 0 && declared === 0 && found === 0) continue;
+      perPoint.push({ loc, colour, state, declared, ink: found, ok: state === declared && declared === found });
+    }
+  }
+
+  // 7. The count badge matters only where the state stacks more than six on a
+  //    point: the six drawn circles plus a badge carrying the true total.
+  const badgeChecks: CheckerCompareVerdict["badgeChecks"] = [];
+  for (let n = 1; n <= 24; n++) {
+    const value = pts[n] ?? 0;
+    if (Math.abs(value) <= 6) continue;
+    const loc = String(n);
+    const badge = badges.find((candidate) => candidate.parentLoc === loc);
+    const text = badge?.text ?? "";
+    const declared = declarations.filter((declaration) => declaration.loc === loc).length;
+    const found = ink.filter((circle) => checkerLoc(circle.region) === loc).length;
+    const total = stateUncapped(loc, value > 0 ? "white" : "black");
+    badgeChecks.push({ loc, text, stateTotal: total, ok: declared === 6 && found === 6 && text === String(total) });
+  }
+
+  // 8. Stable problem lines, in a fixed section order.
+  const problems: string[] = [];
+  for (const declaration of missing) {
+    problems.push(`missing: declared ${declaration.color} at ${declaration.loc} has no ink circle`);
+  }
+  for (const circle of extraInk) {
+    problems.push(
+      `extra: ${circle.colour} circle at (${Math.round(circle.centerX)}, ${Math.round(circle.centerY)}) in ${regionName(circle.region)} declares nothing`,
+    );
+  }
+  for (const wrong of colourWrong) {
+    problems.push(`colour: declared ${wrong.declared} at ${wrong.loc} is drawn ${wrong.drawn}`);
+  }
+  for (const row of perPoint) {
+    if (row.ok) continue;
+    problems.push(`count: ${row.loc} ${row.colour} state ${row.state} declared ${row.declared} ink ${row.ink}`);
+  }
+  for (const check of badgeChecks) {
+    if (check.ok) continue;
+    problems.push(`badge: point ${check.loc} badge "${check.text}" expected "${check.stateTotal}"`);
+  }
+
+  // 9. Totals and the one verdict.
+  let stateTotal = 0;
+  for (const loc of locs) {
+    for (const colour of colours) stateTotal += stateOf(loc, colour);
+  }
+  const ok =
+    missing.length === 0 &&
+    extraInk.length === 0 &&
+    colourWrong.length === 0 &&
+    perPoint.every((row) => row.ok) &&
+    badgeChecks.every((check) => check.ok);
+
+  return {
+    ok,
+    problems,
+    stateTotal,
+    declaredTotal: declarations.length,
+    inkTotal: ink.length,
+    missing,
+    extraInk,
+    colourWrong,
+    perPoint,
+    badgeChecks,
+  };
+}

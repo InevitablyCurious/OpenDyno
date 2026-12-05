@@ -11,12 +11,19 @@
 
 import { type Locator, type Page } from "@playwright/test";
 import { BOARD_RESTLESS } from "../lib/harness.ts";
-import { colourDeltaE, STANDS_OUT_FROM, measureDrawnBoard, type DrawnBoard, type DrawnPart } from "./board-reader.ts";
+import { colourDeltaE, STANDS_OUT_FROM, findCheckerBlobs, measureDrawnBoard, type DrawnBoard, type DrawnPart, type DrawnChecker, type CheckerDeclaration, type CheckerBadge } from "./board-reader.ts";
 
-export { colourDeltaE, STANDS_OUT_FROM, FAINT_FROM, measureDrawnBoard } from "./board-reader.ts";
+export { colourDeltaE, STANDS_OUT_FROM, FAINT_FROM, measureDrawnBoard, findCheckerBlobs, compareCheckerInk } from "./board-reader.ts";
 export type {
   BoardReaderInput,
+  CheckerBadge,
+  CheckerCompareArgs,
+  CheckerCompareVerdict,
+  CheckerDeclaration,
+  CheckerInkInput,
+  CheckerRegion,
   DrawnBoard,
+  DrawnChecker,
   DrawnPart,
   DrawnPoint,
   PartClassification,
@@ -1940,4 +1947,108 @@ export async function boardAreaPainted(
   } finally {
     await hideStyle.evaluate((el) => (el as HTMLElement).remove()).catch(() => undefined);
   }
+}
+
+/**
+ * Find every drawn checker in the picture, with no help from the DOM
+ * declarations: one screenshot, decoded in-browser, then `findCheckerBlobs`
+ * (the pure ink finder) given the point, bar and tray boxes as the search
+ * regions. Checkers are left VISIBLE on purpose — the finder reads their ink —
+ * and hints are excluded by colour inside the pure finder, so a build that
+ * never tags its hints is still read correctly.
+ *
+ * The caller settles the board first (e.g. `waitForBoardSettled`): this is a
+ * photograph, so a piece caught mid-slide would be measured where it was.
+ * The returned centres and radii are CSS px, like every other box this file
+ * returns; the pure finder works in device px and the conversion happens here.
+ */
+export async function findDrawnCheckers(page: Page): Promise<DrawnChecker[]> {
+  const points = await readPointBoxes(page);
+  const bar = await readBarBox(page);
+  const tray = await readOffTray(page);
+  const buf = await page.screenshot({ type: "png" });
+  const dataUrl = "data:image/png;base64," + buf.toString("base64");
+  const raw = await page.evaluate(async ({ dataUrl }) => {
+    const img = new Image();
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error("screenshot PNG failed to decode in-browser"));
+      img.src = dataUrl;
+    });
+    const canvas = document.createElement("canvas");
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("canvas 2d context unavailable");
+    ctx.drawImage(img, 0, 0);
+    // Sampled coordinates are CSS/viewport px; the screenshot is device px.
+    const dpr = img.naturalWidth / window.innerWidth;
+    // The RGBA bytes as base64 (built in chunks so the call stack never overflows).
+    const bytes = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let binary = "";
+    const CHUNK = 0x8000;
+    for (let i = 0; i < bytes.length; i += CHUNK) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+    }
+    return { width: canvas.width, height: canvas.height, data: btoa(binary), dpr };
+  }, { dataUrl });
+
+  const bytes = Buffer.from(raw.data, "base64");
+  const data = new Uint8ClampedArray(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const toDevice = (r: { x: number; y: number; width: number; height: number }) => ({
+    x: r.x * raw.dpr,
+    y: r.y * raw.dpr,
+    width: r.width * raw.dpr,
+    height: r.height * raw.dpr,
+  });
+  const found = findCheckerBlobs({
+    width: raw.width,
+    height: raw.height,
+    data,
+    points: points.map((p) => ({ num: p.num, ...toDevice(p) })),
+    bar: bar ? toDevice(bar) : null,
+    tray: tray && tray.visible ? toDevice(tray) : null,
+  });
+  // The finder answers in buffer px; scale the centres and radii back to CSS px.
+  return found.map((c) => ({
+    ...c,
+    centerX: c.centerX / raw.dpr,
+    centerY: c.centerY / raw.dpr,
+    radius: c.radius / raw.dpr,
+  }));
+}
+
+/**
+ * Every checker the DOM declares, including the ones parked off the numbered
+ * points: `data-loc` may be a point number, "bar" or "off". This is the FULL
+ * declaration set — unlike `readCheckerBoxes`, which filters to numeric points
+ * only — so a declared bar checker can be told from one that was never placed.
+ * Centres are CSS px.
+ */
+export async function readCheckerDeclarations(page: Page): Promise<CheckerDeclaration[]> {
+  return page.locator('[data-testid="checker"]').evaluateAll((elements) =>
+    elements.flatMap((element) => {
+      const el = element as HTMLElement;
+      const loc = el.dataset.loc;
+      if (loc === undefined || loc === "") return [];
+      const color = el.dataset.color;
+      if (color !== "white" && color !== "black") return [];
+      const rect = element.getBoundingClientRect();
+      return [{ loc, color, centerX: rect.x + rect.width / 2, centerY: rect.y + rect.height / 2 }];
+    }),
+  );
+}
+
+/**
+ * The overflow badges a board draws on a stack of more than six pieces: each
+ * `[data-testid="checkerCount"]`'s text and the `data-loc` of the checker it
+ * sits on (the badge's parent). An unplaced badge reports a null parentLoc.
+ */
+export async function readCheckerBadges(page: Page): Promise<CheckerBadge[]> {
+  return page.locator('[data-testid="checkerCount"]').evaluateAll((elements) =>
+    elements.map((el) => ({
+      parentLoc: (el.parentElement as HTMLElement)?.dataset?.loc ?? null,
+      text: (el.textContent ?? "").trim(),
+    })),
+  );
 }
