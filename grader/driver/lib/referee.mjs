@@ -40,7 +40,8 @@ function eqDice(scope, label, actual, expected) {
 // Verify the OPENING roll took. `sent` = [playerDie, computerDie] (the queued
 // opening pair, as sent). `after` = state returned after /api/roll consumed it.
 // Mirrors task/backgammon/golden/src/server.ts actionRoll (opening branch):
-//   - lastRoll is ALWAYS { owner: "both", dice: [playerDie, computerDie] }
+//   - lastRoll, when the build serializes it, is { owner: "both", dice: [playerDie, computerDie] }
+//     (a build predating lastRoll omits it; the roll is still verified below)
 //   - tie: phase stays "openingRoll", turn "white", remainingDice [], dice = sent
 //   - white higher: turn "white", phase "move", dice and remainingDice = sent
 //     (the higher side plays BOTH numbers immediately — no separate re-roll)
@@ -50,11 +51,16 @@ export function verifyOpeningRoll(sent, after) {
   if (!Array.isArray(sent) || sent.length !== 2) {
     fail(scope, `sent must be [playerDie, computerDie], got ${JSON.stringify(sent)}`);
   }
-  if (!after || !after.lastRoll) {
-    fail(scope, "after.lastRoll is missing");
+  if (!after) {
+    fail(scope, "after state is missing");
   }
-  check(scope, "after.lastRoll.owner", after.lastRoll.owner, "both");
-  eqDice(scope, "after.lastRoll.dice", after.lastRoll.dice, sent);
+  // `lastRoll` is a contract key graded by REQ-STATE/state.lastRoll, not a
+  // precondition for playing: behave the same for a build that predates it.
+  // When present it must still agree with the roll we sent.
+  if (after.lastRoll) {
+    check(scope, "after.lastRoll.owner", after.lastRoll.owner, "both");
+    eqDice(scope, "after.lastRoll.dice", after.lastRoll.dice, sent);
+  }
 
   const [playerDie, computerDie] = sent;
   if (playerDie === computerDie) {
@@ -96,11 +102,11 @@ export function verifyNormalRoll(queued, after) {
   check(scope, "after.phase", after.phase, "move");
   eqDice(scope, "after.dice", after.dice, queued);
   eqDice(scope, "after.remainingDice", after.remainingDice, queued);
-  if (!after.lastRoll) {
-    fail(scope, "after.lastRoll is missing");
+  // `lastRoll` is optional (see verifyOpeningRoll); a present value must agree.
+  if (after.lastRoll) {
+    check(scope, "after.lastRoll.owner", after.lastRoll.owner, "white");
+    eqDice(scope, "after.lastRoll.dice", after.lastRoll.dice, queued);
   }
-  check(scope, "after.lastRoll.owner", after.lastRoll.owner, "white");
-  eqDice(scope, "after.lastRoll.dice", after.lastRoll.dice, queued);
 }
 
 // Predict the exact board result of applying a WHITE move m={from,to,die} to

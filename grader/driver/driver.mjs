@@ -3,9 +3,11 @@
 //
 //   node grader/driver/driver.mjs [--seed N] [--target DIR] [--json]
 //                                 [--workdir DIR] [--headless 0|1]
-//                                 [--max-wall-ms MS] [--log FILE]
+//                                 [--max-wall-ms MS] [--dest-cap N] [--log FILE]
 //
-// Defaults: seed = random 1..2^31, headless on, --max-wall-ms 300000.
+// Defaults: seed = random 1..2^31, headless on, --max-wall-ms 300000,
+// --dest-cap 0 (every move on the hint path; N > 0 exercises the destination
+// path for the first N moves, so both paths are covered in one run).
 // --json prints exactly one line (JSON.stringify(result)) and exits 0 on a win,
 // 1 otherwise. Without --json it prints a human summary plus every die drawn.
 // --log mirrors the human summary to FILE, truncated at start and capped at
@@ -27,6 +29,7 @@ function parseArgs(argv) {
     workdir: null,
     headless: true,
     maxWallMs: 300000,
+    destCap: 0,
     log: null,
     help: false,
   };
@@ -56,6 +59,9 @@ function parseArgs(argv) {
         break;
       case "--max-wall-ms":
         out.maxWallMs = Number(value());
+        break;
+      case "--dest-cap":
+        out.destCap = Number(value());
         break;
       case "--log":
         out.log = value();
@@ -123,7 +129,8 @@ async function main() {
   if (args.help) {
     console.log(
       "usage: node grader/driver/driver.mjs [--seed N] [--target DIR] [--json] " +
-        "[--workdir DIR] [--headless 0|1] [--max-wall-ms MS] [--log FILE]",
+        "[--workdir DIR] [--headless 0|1] [--max-wall-ms MS] [--dest-cap N] " +
+        "[--log FILE]",
     );
     return;
   }
@@ -136,6 +143,13 @@ async function main() {
   }
   if (!Number.isFinite(args.maxWallMs) || args.maxWallMs <= 0) {
     console.error(`invalid --max-wall-ms: ${args.maxWallMs}`);
+    process.exitCode = 1;
+    return;
+  }
+  if (!Number.isInteger(args.destCap) || args.destCap < 0) {
+    console.error(
+      `invalid --dest-cap: ${args.destCap} (expected an integer >= 0)`,
+    );
     process.exitCode = 1;
     return;
   }
@@ -164,6 +178,7 @@ async function main() {
     workDir,
     headless: args.headless,
     maxWallMs: args.maxWallMs,
+    destCap: args.destCap,
   });
 
   const failed = result.outcome !== "win";

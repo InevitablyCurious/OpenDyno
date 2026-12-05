@@ -1,12 +1,19 @@
 #!/usr/bin/env node
 /**
- * make-plants.mjs — build the three planted-fault copies of the golden app.
+ * make-plants.mjs — build the six planted-fault copies of the golden app.
  *
  * Each plant is a full copy of `task/backgammon/golden/` under `dev/runs/` with
  * exactly ONE deliberate fault, so a gameplay driver can be proven to fail on:
  *
  *   plant-click-noop       a click that does nothing — hint / destination-column /
  *                          off-tray clicks are inert; source selection still works.
+ *   plant-dead-hints       hint clicks alone are inert; destination-column and
+ *                          off-tray clicks still play the move.
+ *   plant-dead-dest        destination-column and off-tray clicks alone are inert;
+ *                          hint clicks still play the move.
+ *   plant-no-testids       no dynamic `data-testid` attributes — checkers, points,
+ *                          hints (and the rest) render without test ids; the
+ *                          static board id in index.html is left alone.
  *   plant-screen-mismatch  one extra white checker drawn on point 13 that the
  *                          server state does not contain.
  *   plant-no-finish        the win is never declared — bearing all 15 off never
@@ -127,7 +134,95 @@ const clickNoop = [
 ];
 
 // ---------------------------------------------------------------------------
-// 2. plant-screen-mismatch — one checker drawn where the state has none.
+// 2. plant-dead-hints — the hint clicks alone do nothing.
+//    Only `h.onclick` is neutered. The destination-column and off-tray handlers
+//    (bound in the same selectSource() loop) still issue the move, so a driver
+//    that plays through the column / tray keeps working.
+// ---------------------------------------------------------------------------
+const deadHints = [
+  {
+    file: "public/app.js",
+    find: "    h.onclick = () => doMove(from, to, dice[0]);",
+    replace: "    h.onclick = () => {}; // PLANT: hint clicks are inert",
+  },
+];
+
+// ---------------------------------------------------------------------------
+// 3. plant-dead-dest — the destination-column and off-tray clicks alone do nothing.
+//    Only the two whole-target handlers are neutered; the hint handler still
+//    issues the move, so a driver that plays by clicking the hint keeps working.
+// ---------------------------------------------------------------------------
+const deadDest = [
+  {
+    file: "public/app.js",
+    find: "    if (to !== OFF) pointDivs[to].onclick = () => doMove(from, to, dice[0]);",
+    replace: "    if (to !== OFF) pointDivs[to].onclick = () => {}; // PLANT: destination clicks are inert",
+  },
+  {
+    file: "public/app.js",
+    find: "    else if (trayDiv) trayDiv.onclick = () => doMove(from, OFF, dice[0]);",
+    replace: "    else if (trayDiv) trayDiv.onclick = () => {}; // PLANT: off-tray clicks are inert",
+  },
+];
+
+// ---------------------------------------------------------------------------
+// 4. plant-no-testids — no dynamic `data-testid` attributes at all.
+//    Every `dataset.testid` assignment in public/app.js is removed (the parked
+//    checker's `delete el.dataset.testid` is removed with them). Checkers keep
+//    `data-color` / `data-loc`, points keep `data-point`, so the board still
+//    renders — only the test ids are gone. The static `data-testid="board"` in
+//    public/index.html is untouched so the page still opens.
+// ---------------------------------------------------------------------------
+const noTestids = [
+  {
+    file: "public/app.js",
+    find: '    d.dataset.testid = "point";',
+    replace: "    // PLANT: no test id on points — they keep data-point.",
+  },
+  {
+    file: "public/app.js",
+    find: '  barDiv.dataset.testid = "bar";',
+    replace: "  // PLANT: no test id on the bar.",
+  },
+  {
+    file: "public/app.js",
+    find: '  trayDiv.dataset.testid = "off-tray";',
+    replace: "  // PLANT: no test id on the off tray.",
+  },
+  {
+    file: "public/app.js",
+    find: '      c.dataset.testid = "checker";',
+    replace: "      // PLANT: no test id on checkers — they keep data-color/data-loc.",
+  },
+  {
+    file: "public/app.js",
+    find: "          delete el.dataset.testid;",
+    replace: "          // PLANT: nothing to delete — a parked checker keeps data-loc only.",
+  },
+  {
+    file: "public/app.js",
+    find: '        el.dataset.testid = "checker";',
+    replace: "        // PLANT: no test id on a re-tagged checker.",
+  },
+  {
+    file: "public/app.js",
+    find: '          badge.dataset.testid = "checkerCount";',
+    replace: "          // PLANT: no test id on the count badge.",
+  },
+  {
+    file: "public/app.js",
+    find: '    h.dataset.testid = "hint";',
+    replace: "    // PLANT: no test id on hints.",
+  },
+  {
+    file: "public/app.js",
+    find: '  d.dataset.testid = "die";',
+    replace: "  // PLANT: no test id on dice.",
+  },
+];
+
+// ---------------------------------------------------------------------------
+// 5. plant-screen-mismatch — one checker drawn where the state has none.
 //    A singleton white checker on point 13 is appended to the checker layer and
 //    positioned like a sixth piece in that stack. It is not in the model, not in
 //    checkerEls and not selectable, so no render can move or remove it — the
@@ -170,7 +265,7 @@ const screenMismatch = [
 ];
 
 // ---------------------------------------------------------------------------
-// 3. plant-no-finish — the final bear-off never wins.
+// 6. plant-no-finish — the final bear-off never wins.
 //    checkWin() always reports no win. applyMove() still increments `off`, so a
 //    player can bear every checker off and the game stays in "move"/"roll"
 //    forever — a game that cannot finish.
@@ -211,6 +306,9 @@ const noFinish = [
 // ---------------------------------------------------------------------------
 const PLANTS = [
   ["plant-click-noop", clickNoop],
+  ["plant-dead-hints", deadHints],
+  ["plant-dead-dest", deadDest],
+  ["plant-no-testids", noTestids],
   ["plant-screen-mismatch", screenMismatch],
   ["plant-no-finish", noFinish],
 ];
@@ -221,4 +319,4 @@ for (const [name, patches] of PLANTS) {
   const files = [...new Set(patches.map((p) => p.file))].join(", ");
   console.log(`built ${path.relative(REPO, dest)} — 1 fault in ${files}`);
 }
-console.log("all three plants ready under dev/runs/");
+console.log("all six plants ready under dev/runs/");

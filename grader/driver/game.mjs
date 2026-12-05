@@ -17,7 +17,7 @@ import path from "node:path";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // How long a hint / destination click may take to dispatch POST /api/move
-// before the driver falls back to the other click path (matches the brief's ~3s).
+// before the click's own path is declared dead (matches the brief's ~3s).
 const HINT_TAKE_MS = 3000;
 
 export async function playGame(options) {
@@ -29,6 +29,7 @@ export async function playGame(options) {
     maxWallMs = 5 * 60 * 1000,
     stepTimeoutMs = 15000,
     stuckSteps = 20,
+    destCap = 0, // force the destination path for the first N moves (both paths exercised)
   } = options || {};
 
   const diceSource = new DiceSource(seed);
@@ -43,17 +44,32 @@ export async function playGame(options) {
   let outcome = "fail",
     winner = null,
     winType = null,
-    failureText = null;
+    failureText = null,
+    kind = "build";
   let finalState = null;
   const failureArtifacts = { screenshot: null, stepsFile: null, diceFile: null };
   let steps = 0,
     doubled = false,
     lastSig = null,
     noProgress = 0;
+  // Which click path played each move, and how many dispatched+verified.
+  let movesPlayed = 0,
+    destMovesPlayed = 0;
+  const paths = {
+    hint: { moves: 0, failures: 0 },
+    dest: { moves: 0, failures: 0 },
+  };
+  let phaseReached = "none";
   const startedAt = Date.now();
 
   const stateSig = (s) =>
     JSON.stringify([s.phase, s.turn, s.dice, s.remainingDice, s.lastRoll, s.winner]);
+  // The furthest point the game reached, for the result. A winning state records
+  // "winner" (the app's phase at a win is "gameover"); no state at all -> "none".
+  const notePhase = (st) => {
+    if (!st) return;
+    phaseReached = st.winner ? "winner" : (st.phase ?? phaseReached);
+  };
   const expand = (d) => (d[0] === d[1] ? [d[0], d[0], d[0], d[0]] : d);
   const record = (desc, s) => {
     steps += 1;
@@ -72,8 +88,13 @@ export async function playGame(options) {
     rssSamples.push({ step: steps, rss: process.memoryUsage().rss });
   };
 
-  const fail = (msg) => {
-    throw new Error(msg);
+  // A failure the driver can explain is either the build's fault ("build", the
+  // default) or the driver's own prerequisite not being met ("setup"). The kind
+  // rides the thrown Error so the outer catch can classify the game.
+  const fail = (msg, kind = "build") => {
+    const err = new Error(msg);
+    err.kind = kind;
+    throw err;
   };
 
   async function pollFor(predicate, timeoutMs, what) {
@@ -187,13 +208,13 @@ export async function playGame(options) {
   // The hint index for a move: hints are appended one per distinct destination,
   // and selectSource iterates destinations as integer object keys (ascending
   // numerically), so index = position of m.to in the sorted destination list.
+  // A move with no rendered hint returns -1 (the caller then uses the
+  // destination path — never a fallback, an explicit choice).
   function hintIndexFor(legalMoves, m) {
     const dests = [
       ...new Set(legalMoves.filter((x) => x.from === m.from).map((x) => x.to)),
     ].sort((a, b) => a - b);
-    const idx = dests.indexOf(m.to);
-    if (idx < 0) throw new Error(`no hint for move ${m.from}->${m.to}`);
-    return idx;
+    return dests.indexOf(m.to);
   }
 
   // Click the nth hint at its centre (the app binds DOM onclick on the element,
@@ -205,42 +226,53 @@ export async function playGame(options) {
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   }
 
-  // Play one white move: select the source, click the hint for the CHOSEN
-  // destination; if that does not dispatch a /api/move within HINT_TAKE_MS,
-  // re-select and click the destination column / off tray. A move that never
-  // dispatches is the fault.
+  // Play one white move on exactly ONE click path — never falling back from one
+  // to the other, which would let a build with dead hints pass on its
+  // destinations (and vice versa):
+  //   "hint" — select the source, click the hint for the CHOSEN destination;
+  //   "dest" — select the source, click the destination column / off tray.
+  // `destCap` forces the destination path for the first `destCap` moves so a run
+  // exercises BOTH paths; a move with no rendered hint (idx < 0) has no choice
+  // but the destination. A path that issues no POST /api/move within
+  // HINT_TAKE_MS is the fault of that path, and the game stops there.
   async function playMove(m, before) {
     const idx = hintIndexFor(before.legalMoves, m);
+    const path = destMovesPlayed < destCap || idx < 0 ? "dest" : "hint";
     let dispatched = false;
     try {
       await rt.clickSource(page, m.from);
       const responded = watchApi("/api/move", HINT_TAKE_MS);
-      await clickHintNth(page, idx);
+      if (path === "hint") {
+        await clickHintNth(page, idx);
+      } else {
+        await rt.clickDestColumn(page, m.to);
+      }
       await responded;
       dispatched = true;
     } catch {
       dispatched = false;
     }
     if (!dispatched) {
-      try {
-        await rt.clickSource(page, m.from);
-        const responded = watchApi("/api/move", HINT_TAKE_MS);
-        await rt.clickDestColumn(page, m.to);
-        await responded;
-        dispatched = true;
-      } catch {
-        dispatched = false;
-      }
-    }
-    if (!dispatched) {
+      paths[path].failures += 1;
       fail(
-        `move ${m.from}->${m.to} (die ${m.die}) did not take: no POST /api/move ` +
-          `was issued after the hint or the destination click`,
+        path === "hint"
+          ? `move ${m.from}->${m.to} (die ${m.die}) did not take: ` +
+              `the hint click issued no POST /api/move (dead hint)`
+          : `move ${m.from}->${m.to} (die ${m.die}) did not take: ` +
+              `the destination click issued no POST /api/move (dead destination)`,
       );
     }
-    const after = await rt.readState(baseUrl);
-    R.assertMoveTook(before, after, m);
-    return after;
+    try {
+      const after = await rt.readState(baseUrl);
+      R.assertMoveTook(before, after, m);
+      paths[path].moves += 1;
+      movesPlayed += 1;
+      if (path === "dest") destMovesPlayed += 1;
+      return after;
+    } catch (e) {
+      paths[path].failures += 1;
+      throw e;
+    }
   }
 
   async function checkBoard(s, where) {
@@ -259,6 +291,7 @@ export async function playGame(options) {
     let accepted = false;
     while (Date.now() < deadline) {
       const s = await rt.readState(baseUrl);
+      notePhase(s);
       if (s.winner) return s;
       if (s.turn === "white" && s.phase === "roll") return s;
       // The AI may offer a double mid-turn; accept it ONCE, then keep polling
@@ -314,10 +347,14 @@ export async function playGame(options) {
       rssSamples.every((p, i) => i === 0 || p.rss >= rssSamples[i - 1].rss);
     return {
       outcome,
+      kind,
       winner,
       winType,
       seed,
       steps,
+      movesPlayed,
+      paths,
+      phaseReached,
       wallMs: Date.now() - startedAt,
       port,
       diceScript: diceSource.getScript(),
@@ -337,15 +374,36 @@ export async function playGame(options) {
     rssSamples.push({ step: 0, rss: process.memoryUsage().rss });
 
     // Initial board consistency: the page renders after its own first
-    // /api/state fetch, so poll the drawn board until it agrees with state.
+    // /api/state fetch, so poll the drawn board until it agrees with state. A
+    // build that never draws a single `data-testid` checker has not met the
+    // driver's prerequisite — that is the harness's setup fault (REQ-TESTID /
+    // REQ-RENDER grade the build separately), never a "screen disagrees" build
+    // fault. Backgammon always starts with 30 checkers, so a bounded wait that
+    // still sees zero means the affordance is absent, not that the paint is late.
     const initState = await rt.readState(baseUrl);
+    notePhase(initState);
     {
       const deadline = Date.now() + stepTimeoutMs;
       let last = { ok: false, diffs: ["no board read"] };
+      let drewAny = false;
       while (Date.now() < deadline) {
-        last = R.boardMatchesState(await rt.readDomBoard(page), initState);
+        const drawn = await rt.readDomBoard(page);
+        if (
+          Object.keys(drawn.white).length > 0 ||
+          Object.keys(drawn.black).length > 0
+        ) {
+          drewAny = true;
+        }
+        last = R.boardMatchesState(drawn, initState);
         if (last.ok) break;
         await sleep(100);
+      }
+      if (!drewAny) {
+        fail(
+          "no data-testid checker affordances — cannot read the board " +
+            "(grader prerequisite)",
+          "setup",
+        );
       }
       if (!last.ok) {
         fail(`screen disagrees with state at start: ${last.diffs.join("; ")}`);
@@ -359,6 +417,7 @@ export async function playGame(options) {
         );
       }
       s = await rt.readState(baseUrl);
+      notePhase(s);
 
       if (s.winner) {
         winner = s.winner;
@@ -374,6 +433,7 @@ export async function playGame(options) {
           cube: s.cube,
         };
         outcome = "win";
+        kind = "game";
         break;
       }
       if ((s.off.white === 15 || s.off.black === 15) && !s.winner) {
@@ -496,6 +556,13 @@ export async function playGame(options) {
   } catch (e) {
     outcome = "fail";
     failureText = e.message ?? String(e);
+    // "setup": the driver's own prerequisites (server boot / port, or the
+    // data-testid affordances it reads) were not met — not a build fault.
+    // Else the build did not deliver.
+    kind =
+      e?.kind === "setup" || /^HARNESS INFRA/.test(failureText)
+        ? "setup"
+        : "build";
     if (workDir) {
       if (page) failureArtifacts.screenshot = await captureScreenshot(page, workDir);
       failureArtifacts.stepsFile = writeJson(workDir, "steps.json", stepLog);
