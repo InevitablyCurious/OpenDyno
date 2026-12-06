@@ -20,6 +20,62 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // before the click's own path is declared dead (matches the brief's ~3s).
 const HINT_TAKE_MS = 3000;
 
+// The three spec-legal click affordances a player can use to play a move.
+// The driver rotates through them (hint → triangle → rectangle → hint …) so a
+// full game exercises all three many times.
+const AFFORDANCES = ["hint", "triangle", "rect"];
+const AFF_NAME = { hint: "hint", triangle: "triangle", rect: "rectangle" };
+
+// Two serialized boards are the same when points, bar, off and remaining dice agree.
+// Dice are a multiset: /api/undo pushes the die back and SORTS the array, while
+// the opening roll deals [playerDie, computerDie] unsorted — so compare sorted.
+const sameBoard = (a, b) =>
+  JSON.stringify(a?.points) === JSON.stringify(b?.points) &&
+  JSON.stringify(a?.bar) === JSON.stringify(b?.bar) &&
+  JSON.stringify(a?.off) === JSON.stringify(b?.off) &&
+  JSON.stringify([...(a?.remainingDice ?? [])].sort((x, y) => x - y)) ===
+    JSON.stringify([...(b?.remainingDice ?? [])].sort((x, y) => x - y));
+
+// Human one-liner: which of the OTHER affordances worked / failed / mis-played.
+function summarizeDiagnosis(alt, exclude) {
+  const ok = [], dead = [], wrong = [];
+  for (const aff of AFFORDANCES) {
+    if (aff === exclude) continue;
+    const r = alt[aff];
+    if (r === "ok") ok.push(aff);
+    else if (r === "fail") dead.push(aff);
+    else if (r === "wrong-move") wrong.push(aff);
+  }
+  const bits = [];
+  if (ok.length) bits.push(`${ok.map((a) => `the ${AFF_NAME[a]} works`).join(", ")}`);
+  if (dead.length) bits.push(`${dead.map((a) => `the ${AFF_NAME[a]} also failed`).join(", ")}`);
+  if (wrong.length) bits.push(`${wrong.map((a) => `the ${AFF_NAME[a]} played the wrong move`).join(", ")}`);
+  return bits.length ? bits.join("; ") : "no other affordance could be tested";
+}
+
+// Name a stale move hint when one took the source click: the click point was
+// inspected before clicking, and the hint's own `data-move` is only believed
+// when the board really changed by exactly that move. Returns null otherwise —
+// never a guess.
+function describeStaleHint(before, after, inspection) {
+  if (!inspection || inspection.kind !== "hint") return null;
+  const dm = inspection.dataMove;
+  if (!dm || typeof dm !== "object") return null;
+  const { from, to, die } = dm;
+  if (typeof from !== "number" || typeof to !== "number" || typeof die !== "number") {
+    return null;
+  }
+  try {
+    R.assertMoveTook(before, after, { from, to, die });
+  } catch {
+    return null;
+  }
+  return (
+    `a hint left over from an earlier move was still sitting on point ${to} ` +
+    `and took the click — it played ${from}->${to}`
+  );
+}
+
 export async function playGame(options) {
   const {
     seed = 1,
@@ -29,7 +85,6 @@ export async function playGame(options) {
     maxWallMs = 5 * 60 * 1000,
     stepTimeoutMs = 15000,
     stuckSteps = 20,
-    destCap = 0, // force the destination path for the first N moves (both paths exercised)
   } = options || {};
 
   const diceSource = new DiceSource(seed);
@@ -47,17 +102,18 @@ export async function playGame(options) {
     failureText = null,
     kind = "build";
   let finalState = null;
+  let lastDiagnosis = null;
   const failureArtifacts = { screenshot: null, stepsFile: null, diceFile: null };
   let steps = 0,
     doubled = false,
     lastSig = null,
     noProgress = 0;
-  // Which click path played each move, and how many dispatched+verified.
-  let movesPlayed = 0,
-    destMovesPlayed = 0;
+  // Which click affordance played each move, and how many dispatched+verified.
+  let movesPlayed = 0;
   const paths = {
     hint: { moves: 0, failures: 0 },
-    dest: { moves: 0, failures: 0 },
+    triangle: { moves: 0, failures: 0 },
+    rect: { moves: 0, failures: 0 },
   };
   let phaseReached = "none";
   const startedAt = Date.now();
@@ -127,6 +183,25 @@ export async function playGame(options) {
     throw new Error(
       `page did not render the state for ${what} within ${timeoutMs}ms ` +
         `(message was ${JSON.stringify(saw)}, expected ${JSON.stringify(expected)})`,
+    );
+  }
+
+  // After an undo the page redraws the restored board in the same updateUI()
+  // that sets #message — but #message can already carry the same string, so a
+  // message match alone does not prove the restore was DRAWN. Poll the drawn
+  // board against the restored state too, before measuring the next affordance.
+  async function waitBoardMatches(s, timeoutMs, what) {
+    const deadline = Date.now() + timeoutMs;
+    let last = { ok: false, diffs: ["no board read"] };
+    while (Date.now() < deadline) {
+      const dom = await rt.readDomBoard(page);
+      last = R.boardMatchesState(dom, s);
+      if (last.ok) return;
+      await sleep(100);
+    }
+    throw new Error(
+      `page did not draw the restored board for ${what} within ${timeoutMs}ms ` +
+        `(${last.diffs.join("; ")})`,
     );
   }
 
@@ -205,72 +280,180 @@ export async function playGame(options) {
     return best;
   }
 
-  // The hint index for a move: hints are appended one per distinct destination,
-  // and selectSource iterates destinations as integer object keys (ascending
-  // numerically), so index = position of m.to in the sorted destination list.
-  // A move with no rendered hint returns -1 (the caller then uses the
-  // destination path — never a fallback, an explicit choice).
-  function hintIndexFor(legalMoves, m) {
-    const dests = [
-      ...new Set(legalMoves.filter((x) => x.from === m.from).map((x) => x.to)),
-    ].sort((a, b) => a - b);
-    return dests.indexOf(m.to);
+  // Rotation: which affordance plays this move. Advances on every white move.
+  const nextAffordance = (() => {
+    let i = 0;
+    return () => AFFORDANCES[i++ % 3];
+  })();
+
+  // Click one affordance for the chosen move. For a numbered destination the
+  // triangle/rectangle are distinct sub-regions of the point column; for a
+  // bear-off (to 25) both map to the off tray (a bare rectangle, no triangle).
+  // The hint is always the hint element for that destination.
+  async function clickAffordance(page, aff, m) {
+    if (aff === "hint") {
+      await rt.clickHintAtDestination(page, m.to);
+    } else if (m.to === 25) {
+      await rt.clickOffTray(page);
+    } else {
+      const p = await rt.findColumnClickPoint(page, m.to, aff);
+      if (!p) throw new Error(`runtime: no clear ${AFF_NAME[aff]} point for ${m.to}`);
+      await page.mouse.click(p.x, p.y);
+    }
   }
 
-  // Click the nth hint at its centre (the app binds DOM onclick on the element,
-  // so a real mouse click is what plays the move).
-  async function clickHintNth(page, idx) {
-    const hint = page.getByTestId("hint").nth(idx);
-    const box = await hint.boundingBox();
-    if (!box) throw new Error(`runtime: hint #${idx} was not measurable`);
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  }
-
-  // Play one white move on exactly ONE click path — never falling back from one
-  // to the other, which would let a build with dead hints pass on its
-  // destinations (and vice versa):
-  //   "hint" — select the source, click the hint for the CHOSEN destination;
-  //   "dest" — select the source, click the destination column / off tray.
-  // `destCap` forces the destination path for the first `destCap` moves so a run
-  // exercises BOTH paths; a move with no rendered hint (idx < 0) has no choice
-  // but the destination. A path that issues no POST /api/move within
-  // HINT_TAKE_MS is the fault of that path, and the game stops there.
-  async function playMove(m, before) {
-    const idx = hintIndexFor(before.legalMoves, m);
-    const path = destMovesPlayed < destCap || idx < 0 ? "dest" : "hint";
-    let dispatched = false;
-    try {
-      await rt.clickSource(page, m.from);
-      const responded = watchApi("/api/move", HINT_TAKE_MS);
-      if (path === "hint") {
-        await clickHintNth(page, idx);
-      } else {
-        await rt.clickDestColumn(page, m.to);
+  // On a failed move, measure every affordance against the SAME pre-move board:
+  // try each in turn (hint, triangle, rect), undo after one that took, and
+  // record which worked / failed / played the wrong move. This is the "why".
+  async function diagnoseMove(before, m, failedAff, observed) {
+    const alternatives = { hint: "not-tried", triangle: "not-tried", rect: "not-tried" };
+    const now = await rt.readState(baseUrl);
+    if (!sameBoard(now, before)) {
+      // The failed click took anyway (a wrong move). Restore the pre-move board
+      // with ONE undo so every affordance is measured against `before` — a
+      // diagnosis of "the board already changed" measures nothing.
+      try {
+        await rt.clickUndo(page);
+        const back = await pollFor(
+          (s) => sameBoard(s, before),
+          stepTimeoutMs,
+          "undo restored the board after the failed move",
+        );
+        await waitPageMessage(back, stepTimeoutMs, "the undo after the failed move");
+        await waitBoardMatches(back, stepTimeoutMs, "the undo after the failed move");
+      } catch {
+        return {
+          affordance: AFF_NAME[failedAff],
+          expected: `move ${m.from}->${m.to} via die ${m.die}`,
+          observed,
+          alternatives,
+          summary:
+            "the board already changed and could not be restored, " +
+            "so the other affordances could not be tested",
+        };
       }
+    }
+    for (const aff of AFFORDANCES) {
+      let dispatched = false;
+      let took = false;
+      try {
+        await rt.clickSource(page, m.from);
+        const responded = watchApi("/api/move", HINT_TAKE_MS);
+        await clickAffordance(page, aff, m);
+        await responded;
+        dispatched = true;
+      } catch {
+        dispatched = false;
+      }
+      if (dispatched) {
+        const after = await rt.readState(baseUrl);
+        try { R.assertMoveTook(before, after, m); took = true; } catch { took = false; }
+        alternatives[aff] = took ? "ok" : "wrong-move";
+        // A move the server rejected leaves the board unchanged; "undoing" it
+        // would revert an EARLIER move and corrupt the rest of the diagnosis.
+        if (!sameBoard(after, before)) {
+          await rt.clickUndo(page);
+          const back = await pollFor((s) => sameBoard(s, before), stepTimeoutMs, "undo restored the board");
+          await waitPageMessage(back, stepTimeoutMs, "the undo after diagnosis");
+          await waitBoardMatches(back, stepTimeoutMs, "the undo after diagnosis");
+        }
+      } else {
+        alternatives[aff] = "fail";
+      }
+    }
+    return {
+      affordance: AFF_NAME[failedAff],
+      expected: `move ${m.from}->${m.to} via die ${m.die}`,
+      observed,
+      alternatives,
+      summary: summarizeDiagnosis(alternatives, failedAff),
+    };
+  }
+
+  // Play one white move on exactly ONE affordance, chosen by the rotation —
+  // never falling back from one to another. A picked-up source must show hints
+  // (its own failure if none appear). A path that issues no POST /api/move
+  // within HINT_TAKE_MS is that path's fault, and the failure carries the
+  // per-affordance diagnosis.
+  async function playMove(m, before) {
+    const affordance = nextAffordance();
+    let hintCount = 0;
+    // What sat at the source click point BEFORE clicking: a stale hint here is
+    // the one thing that can silently replay an older move (point-click guard).
+    let sourceInspection = null;
+    let dispatched = false;
+    // The watcher starts BEFORE the source click. A stale hint covering the
+    // source point plays its own move on that click, and a watcher started
+    // after the click races the response (which often has already landed) —
+    // the same fault would then be reported two different ways run to run.
+    // Started first, the watcher catches whichever POST the move produces.
+    const responded = watchApi("/api/move", HINT_TAKE_MS);
+    try {
+      sourceInspection = await rt.clickSource(page, m.from);
+      hintCount = await page.locator('[data-testid="hint"]').count();
+    } catch {
+      paths[affordance].failures += 1;
+      fail(
+        `no hints appeared when I picked up the piece on ${m.from} ` +
+          `(move ${m.from}->${m.to}, die ${m.die})`,
+      );
+    }
+    if (hintCount === 0) {
+      paths[affordance].failures += 1;
+      fail(
+        `no hints appeared when I picked up the piece on ${m.from} ` +
+          `(move ${m.from}->${m.to}, die ${m.die})`,
+      );
+    }
+    try {
+      await clickAffordance(page, affordance, m);
       await responded;
       dispatched = true;
     } catch {
       dispatched = false;
     }
     if (!dispatched) {
-      paths[path].failures += 1;
+      paths[affordance].failures += 1;
+      // Nothing dispatched at all; name the hijack when the board proves one,
+      // never as "the click did nothing".
+      const afterFail = await rt.readState(baseUrl).catch(() => null);
+      const staleHint = describeStaleHint(before, afterFail, sourceInspection);
+      const diag = await diagnoseMove(
+        before,
+        m,
+        affordance,
+        staleHint
+          ? "a stale move hint took the source click"
+          : "no POST /api/move (state unchanged)",
+      );
+      lastDiagnosis = diag;
       fail(
-        path === "hint"
-          ? `move ${m.from}->${m.to} (die ${m.die}) did not take: ` +
-              `the hint click issued no POST /api/move (dead hint)`
-          : `move ${m.from}->${m.to} (die ${m.die}) did not take: ` +
-              `the destination click issued no POST /api/move (dead destination)`,
+        `move ${m.from}->${m.to} (die ${m.die}): ` +
+          (staleHint
+            ? `the source click was taken by a stale hint instead of picking up ${m.from}`
+            : `the ${AFF_NAME[affordance]} click did nothing (no POST /api/move, state unchanged)`) +
+          `${staleHint ? " — " + staleHint : ""} — ${diag.summary}`,
       );
     }
+    // Hoisted so the wrong-move catch can read the board the bad move left —
+    // and can read it BEFORE diagnoseMove undoes that move.
+    let after = null;
     try {
-      const after = await rt.readState(baseUrl);
+      after = await rt.readState(baseUrl);
       R.assertMoveTook(before, after, m);
-      paths[path].moves += 1;
+      paths[affordance].moves += 1;
       movesPlayed += 1;
-      if (path === "dest") destMovesPlayed += 1;
       return after;
     } catch (e) {
-      paths[path].failures += 1;
+      paths[affordance].failures += 1;
+      const afterState = after ?? (await rt.readState(baseUrl).catch(() => null));
+      const diag = await diagnoseMove(before, m, affordance, "posted /api/move but played the wrong move");
+      lastDiagnosis = diag;
+      const staleHint = describeStaleHint(before, afterState, sourceInspection);
+      e.message =
+        `${e.message} [affordance=${AFF_NAME[affordance]}]` +
+        `${staleHint ? " — " + staleHint : ""}` +
+        `${diag.summary ? "; " + diag.summary : ""}`;
       throw e;
     }
   }
@@ -354,6 +537,7 @@ export async function playGame(options) {
       steps,
       movesPlayed,
       paths,
+      diagnosis: lastDiagnosis,
       phaseReached,
       wallMs: Date.now() - startedAt,
       port,
@@ -371,6 +555,7 @@ export async function playGame(options) {
     ({ port, handle, baseUrl, harness } = await rt.startDriverServer(targetDir));
     browser = await rt.launchBrowser(headless);
     page = await rt.openPage(browser, baseUrl);
+    rt.registerCleanupHooks(browser, handle, harness);
     rssSamples.push({ step: 0, rss: process.memoryUsage().rss });
 
     // Initial board consistency: the page renders after its own first

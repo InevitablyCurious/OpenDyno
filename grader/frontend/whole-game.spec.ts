@@ -73,6 +73,7 @@ function stoppedMessage(result: DriverResult): string {
   }
 
   const differences: Array<[RegExp, string]> = [
+    [/\bno hints appeared\b/, "when I picked up a piece, the game showed me no move to make"],
     [/\bno POST \/api\/move\b/, "I clicked a piece to move it and it never moved"],
     [/\bno POST \/api\/roll\b/, "I pressed Roll and the dice never came up"],
     [/\bscreen disagrees with state\b/, "the board on screen didn't match the game"],

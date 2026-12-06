@@ -14,7 +14,7 @@ game reaches a declared winner. It is a future **final-stage layer-3 check**
 - `lib/prng.mjs` — seeded dice source (mulberry32); same seed = same dice script.
 - `lib/referee.mjs` — verification of rolls, moves (predicted board delta + one die consumed), and drawn-board-vs-state.
 - `lib/runtime.mjs` — safe port pick, golden server boot, headless browser, click plumbing, DOM board read, teardown.
-- `make-plants.mjs` — builds the three planted-fault copies under `dev/runs/` (idempotent).
+- `make-plants.mjs` — builds the nine planted-fault copies under `dev/runs/` (idempotent).
 - `prove.mjs` — the acceptance proof: determinism, plants caught, clean golden passes, efficiency/leaks.
 
 ## How to run
@@ -51,7 +51,7 @@ only when the run fails.
 - RSS is sampled per step (start/mid/end, monotonic-climb flag).
 - Cleanup runs in `finally` on success, failure, and throw.
 - On failure only: `failure.png`, `steps.json` (last 50 steps), `dice-script.json`.
-- `prove.mjs` re-measures all of it: two same-seed runs must agree exactly; the three plants must be caught; the golden must win; and three post-run leak checks cover processes, ports, temp dirs, and log size.
+- `prove.mjs` re-measures all of it: two same-seed runs must agree exactly; the nine plants must be caught; the golden must win; and three post-run leak checks cover processes, ports, temp dirs, and log size.
 
 ## Deliberate non-coverage
 

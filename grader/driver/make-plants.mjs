@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * make-plants.mjs — build the six planted-fault copies of the golden app.
+ * make-plants.mjs — build the nine planted-fault copies of the golden app.
  *
  * Each plant is a full copy of `task/backgammon/golden/` under `dev/runs/` with
  * exactly ONE deliberate fault, so a gameplay driver can be proven to fail on:
@@ -18,6 +18,15 @@
  *                          server state does not contain.
  *   plant-no-finish        the win is never declared — bearing all 15 off never
  *                          ends the game.
+ *   plant-no-hints         no hint is ever drawn on pick-up; the destination
+ *                          point column and the off tray still play the move.
+ *   plant-stale-hint       a hint left over from an earlier move stays on the
+ *                          board (hints are never cleared by doMove), sits on the
+ *                          destination column's centre and replays its old move
+ *                          when the next source click lands on it.
+ *   plant-wrong-dest       the hint plays the chosen move, but the destination
+ *                          column (triangle AND rectangle) plays a different
+ *                          legal move — hint right, triangle/rect wrong.
  *
  * Idempotent: each target directory is removed and re-copied on every run.
  * Writes only under `dev/runs/`. Zero dependencies, Node ESM.
@@ -304,6 +313,79 @@ const noFinish = [
 ];
 
 // ---------------------------------------------------------------------------
+// 7. plant-no-hints — no hint is ever drawn on pick-up.
+//    selectSource() creates each hint element but never appends it to the hint
+//    layer, so a picked-up piece shows zero hints. The destination point-column
+//    and off-tray handlers (bound in the same loop, after the append) still
+//    play the move, so the build is playable only by clicking the column/tray.
+// ---------------------------------------------------------------------------
+const noHints = [
+  {
+    file: "public/app.js",
+    find: "    hintLayer.appendChild(h);",
+    replace: "    // PLANT: no hint is ever drawn — the destination column still plays the move.",
+  },
+];
+
+// ---------------------------------------------------------------------------
+// 8. plant-stale-hint — a hint from an earlier move stays on the board and takes
+//    the next source click. Three coordinated edits, ONE fault:
+//      a. doMove no longer clears the hints it played through (they stay drawn);
+//      b. every hint is centred on its destination column (not stacked on the
+//         checkers), so a stale one covers the point the driver clicks;
+//      c. each hint carries `data-move`, so the driver can name the move it
+//         replayed instead of guessing.
+// ---------------------------------------------------------------------------
+const staleHint = [
+  {
+    file: "public/app.js",
+    find:
+      "  selected = null;\n" +
+      "  clearHints();\n" +
+      "  render();\n" +
+      '  const s = await api("/api/move", { from, to, die });',
+    replace:
+      "  selected = null;\n" +
+      "  // PLANT: the move's hints stay on the board (stale) and take the next click.\n" +
+      "  render();\n" +
+      '  const s = await api("/api/move", { from, to, die });',
+  },
+  {
+    file: "public/app.js",
+    find: '    const { x, y } = xyFor("white", loc === "off" ? "off" : to, cnt, cnt + 1);',
+    replace:
+      '    const _hxy = xyFor("white", loc === "off" ? "off" : to, cnt, cnt + 1);\n' +
+      '    const _hd = loc === "off" ? trayDiv : pointDivs[to];\n' +
+      '    const x = loc === "off" ? _hxy.x : _hd.offsetLeft + _hd.offsetWidth / 2 - csize / 2;\n' +
+      '    const y = loc === "off" ? _hxy.y : _hd.offsetTop + _hd.offsetHeight / 2 - csize / 2;',
+  },
+  {
+    file: "public/app.js",
+    find: '    h.dataset.testid = "hint";',
+    replace:
+      '    h.dataset.testid = "hint";\n' +
+      "    h.dataset.move = JSON.stringify({ from, to, die: dice[0] });",
+  },
+];
+
+// ---------------------------------------------------------------------------
+// 9. plant-wrong-dest — the hint plays the chosen move; the destination column
+//    (which both the triangle and the rectangle affordances click) plays a
+//    DIFFERENT legal move: the first legal move from another source, falling
+//    back to the first legal move. The hint handler is untouched.
+// ---------------------------------------------------------------------------
+const wrongDest = [
+  {
+    file: "public/app.js",
+    find: '    if (to !== OFF) pointDivs[to].onclick = () => doMove(from, to, dice[0]);',
+    replace:
+      "    if (to !== OFF) pointDivs[to].onclick = () => { " +
+      "const w = state.legalMoves.find((mm) => mm.from !== from) || state.legalMoves[0]; " +
+      "doMove(w ? w.from : from, w ? w.to : to, w ? w.die : dice[0]); };",
+  },
+];
+
+// ---------------------------------------------------------------------------
 const PLANTS = [
   ["plant-click-noop", clickNoop],
   ["plant-dead-hints", deadHints],
@@ -311,6 +393,9 @@ const PLANTS = [
   ["plant-no-testids", noTestids],
   ["plant-screen-mismatch", screenMismatch],
   ["plant-no-finish", noFinish],
+  ["plant-no-hints", noHints],
+  ["plant-stale-hint", staleHint],
+  ["plant-wrong-dest", wrongDest],
 ];
 
 mkdirSync(RUNS, { recursive: true });
@@ -319,4 +404,4 @@ for (const [name, patches] of PLANTS) {
   const files = [...new Set(patches.map((p) => p.file))].join(", ");
   console.log(`built ${path.relative(REPO, dest)} — 1 fault in ${files}`);
 }
-console.log("all six plants ready under dev/runs/");
+console.log("all nine plants ready under dev/runs/");

@@ -23,6 +23,10 @@ import { chromium } from "@playwright/test";
 import net from "node:net";
 import path from "node:path";
 
+// Reaper state: the server child's pid, and whether a clean stop already ran.
+let serverPid = null;
+let serverStopped = false;
+
 /** Ports a driver must never bind: the reserved service block 8700–8730 + two singletons. */
 export const RESERVED_PORTS = new Set([
   ...Array.from({ length: 31 }, (_, i) => 8700 + i),
@@ -99,6 +103,8 @@ export async function startDriverServer(targetDir) {
   await harness.freePort(port);
 
   const handle = await harness.startServer({ debug: true });
+  serverPid = handle?.proc?.pid ?? null;
+  serverStopped = false;
   return { port, handle, baseUrl: handle.baseUrl, harness };
 }
 
@@ -170,10 +176,58 @@ export async function clickRoll(page) {
 }
 
 /**
+ * What actually sits at viewport (x, y)? A move hint hijacks a click on the
+ * board: a hint left over from an earlier move sits over the point column it
+ * was drawn for, so a source click on that column replays the OLD move. The
+ * driver inspects the exact point it is about to click, BEFORE clicking, so a
+ * hijack is reported instead of silently taken.
+ *
+ * Returns one of:
+ *   { kind: "none" }                     — nothing drawn there
+ *   { kind: "hint", dataMove, text, title, center }
+ *   { kind: "checker" } | { kind: "point" }
+ *   { kind: "other", tag, cls }
+ */
+export async function inspectClickPoint(page, x, y) {
+  return page.evaluate(({ x, y }) => {
+    const el = document.elementFromPoint(x, y);
+    if (!el) return { kind: "none" };
+    const hint = el.closest('[data-testid="hint"]');
+    if (hint) {
+      const raw = hint.getAttribute("data-move");
+      let dataMove = null;
+      if (raw) {
+        try {
+          dataMove = JSON.parse(raw);
+        } catch {
+          // A data-move that does not parse is not a claim we can check.
+        }
+      }
+      const r = hint.getBoundingClientRect();
+      return {
+        kind: "hint",
+        dataMove,
+        text: (hint.textContent || "").trim(),
+        title: (hint.getAttribute("title") || "").trim(),
+        center: { x: r.x + r.width / 2, y: r.y + r.height / 2 },
+      };
+    }
+    if (el.closest('[data-testid="checker"]')) return { kind: "checker" };
+    if (el.closest('[data-testid="point"]')) return { kind: "point" };
+    return { kind: "other", tag: String(el.tagName), cls: String(el.className || "") };
+  }, { x, y });
+}
+
+/**
  * Select the source to move from: the bar's topmost white checker (`from === 0`),
  * or a point's whole column (`from` 1..24). Waits for the move hints to appear.
+ *
+ * For a column point this RETURNS what sat at the exact click point before the
+ * click — a `{ kind: "hint", … }` means a stale hint was about to take the click
+ * (see `inspectClickPoint`). The bar path returns null.
  */
 export async function clickSource(page, from) {
+  let inspection = null;
   if (from === 0) {
     // The bar's click target is the checker the page itself marked selectable:
     // `applySelectable()` gives exactly the topmost legal source checker the
@@ -190,47 +244,21 @@ export async function clickSource(page, from) {
   } else {
     const column = page.locator(`[data-testid="point"][data-point="${from}"]`);
     await column.waitFor({ state: "visible", timeout: 3000 });
+    const box = await column.boundingBox();
+    if (box) {
+      inspection = await inspectClickPoint(
+        page,
+        box.x + box.width / 2,
+        box.y + box.height / 2,
+      );
+    }
     await clickCentre(page, column);
   }
   await page
     .locator('[data-testid="hint"]')
     .first()
     .waitFor({ state: "visible", timeout: 3000 });
-}
-
-/**
- * Play the first move hint for the selected source. ONE click, nothing else:
- * the hint carries the destination, so a second click on the destination column
- * would re-fire a stale `doMove` and play a second move (a double roll, or two
- * checkers on `from`). Callers that need the destination path use
- * `clickDestColumn` explicitly — never both as one gesture.
- */
-export async function clickHintFirst(page) {
-  const hint = page.getByTestId("hint").first();
-  await hint.waitFor({ state: "visible", timeout: 3000 });
-  await clickCentre(page, hint);
-}
-
-/**
- * The destination half of a move, for the caller-driven fallback when the hint
- * path did not land: the off tray for `to === 25`, else the column's upper
- * quarter (a click on the centre can land on a checker and turn into a
- * source-select). ONE click, nothing else.
- */
-export async function clickDestColumn(page, to) {
-  if (to === 25) {
-    const tray = page.locator('[data-testid="off-tray"]');
-    await tray.waitFor({ state: "visible", timeout: 3000 });
-    await clickCentre(page, tray);
-    return;
-  }
-
-  const dest = page.locator(`[data-testid="point"][data-point="${to}"]`);
-  const box = await dest.boundingBox();
-  if (!box) {
-    throw new Error(`runtime: point column ${to} was not measurable`);
-  }
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.25);
+  return inspection;
 }
 
 /** End the turn once it is enabled. */
@@ -244,6 +272,13 @@ export async function clickEndTurn(page) {
 export async function clickDouble(page) {
   const btn = page.locator('[data-testid="doubleBtn"]');
   await waitEnabled(btn, 10000, "Double button");
+  await clickCentre(page, btn);
+}
+
+/** Undo the last move via the page's own Undo button (server + page sync in one gesture). */
+export async function clickUndo(page) {
+  const btn = page.locator('[data-testid="undoBtn"]');
+  await waitEnabled(btn, 10000, "Undo button");
   await clickCentre(page, btn);
 }
 
@@ -317,4 +352,125 @@ export async function closeAll(browser, handle, harness) {
       // Already stopped.
     }
   }
+  serverStopped = true;
+}
+
+// ── geometry + cleanup hooks ──
+
+/** The destination point's column box + orientation. isTop = wide end at the board edge (points 13..24). */
+export async function readPointBox(page, num) {
+  const box = await page.locator(`[data-testid="point"][data-point="${num}"]`).boundingBox();
+  if (!box) throw new Error(`runtime: point column ${num} was not measurable`);
+  return {
+    x: box.x, y: box.y, width: box.width, height: box.height,
+    centerX: box.x + box.width / 2, centerY: box.y + box.height / 2,
+    isTop: num >= 13,
+  };
+}
+
+/**
+ * A click point in the destination point's column that the POINT div itself
+ * receives (elementFromPoint === the point) — i.e. not covered by a hint or a
+ * selectable checker. `kind === "triangle"` → inside the triangle (the ::before
+ * clip-path); `kind === "rect"` → inside the column but OUTSIDE the triangle
+ * (the bare margin beyond the apex). Returns viewport {x,y} or null if no
+ * candidate is clear.
+ */
+export async function findColumnClickPoint(page, num, kind) {
+  return page.evaluate(({ num, kind }) => {
+    const point = document.querySelector(`[data-testid="point"][data-point="${num}"]`);
+    if (!point) return null;
+    const r = point.getBoundingClientRect();
+    const isTop = Number(num) >= 13;
+    const triLeft = r.x + 0.08 * r.width;
+    const triRight = r.x + 0.92 * r.width;
+    const triHalf = (triRight - triLeft) / 2;
+    const triCx = (triLeft + triRight) / 2;
+    const triH = 0.88 * r.height;
+    const triTop = isTop ? r.y : r.y + 0.12 * r.height;
+    const triBottom = triTop + triH;
+    const inTri = (x, y) => {
+      if (y < triTop || y > triBottom) return false;
+      const depth = (y - triTop) / triH;
+      return Math.abs(x - triCx) <= triHalf * (1 - depth);
+    };
+    const inColumn = (x, y) => x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height;
+    const hitsPoint = (x, y) => document.elementFromPoint(x, y) === point;
+    const candidates = [];
+    if (kind === "triangle") {
+      for (const f of [0.20, 0.35, 0.50, 0.65, 0.80]) candidates.push({ x: triCx, y: triTop + f * triH });
+    } else {
+      const y = isTop ? r.y + 0.94 * r.height : r.y + 0.06 * r.height;
+      for (const fx of [0.5, 0.30, 0.70, 0.20, 0.80]) candidates.push({ x: r.x + fx * r.width, y });
+    }
+    for (const c of candidates) {
+      if (!inColumn(c.x, c.y)) continue;
+      if (kind === "triangle" && !inTri(c.x, c.y)) continue;
+      if (kind === "rect" && inTri(c.x, c.y)) continue;
+      if (hitsPoint(c.x, c.y)) return { x: c.x, y: c.y };
+    }
+    return null;
+  }, { num, kind });
+}
+
+/** Click the off tray's centre (bear-off destination). */
+export async function clickOffTray(page) {
+  const tray = page.locator('[data-testid="off-tray"]');
+  await tray.waitFor({ state: "visible", timeout: 3000 });
+  await clickCentre(page, tray);
+}
+
+/**
+ * The hint whose centre lies inside the destination: the point column for
+ * to 1..24, or the off tray for to 25. Returns {x,y} or null.
+ */
+export async function findHintPoint(page, to) {
+  const box = to === 25
+    ? await page.locator('[data-testid="off-tray"]').boundingBox()
+    : await page.locator(`[data-testid="point"][data-point="${to}"]`).boundingBox();
+  if (!box) throw new Error(`runtime: destination ${to} was not measurable`);
+  const hints = await page.locator('[data-testid="hint"]').evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }),
+  );
+  return (
+    hints.find((p) => p.x >= box.x && p.x <= box.x + box.width && p.y >= box.y && p.y <= box.y + box.height) ?? null
+  );
+}
+
+/** Click the hint for destination `to`. Throws if no hint is at that destination. */
+export async function clickHintAtDestination(page, to) {
+  const p = await findHintPoint(page, to);
+  if (!p) throw new Error(`runtime: no hint at destination ${to}`);
+  await page.mouse.click(p.x, p.y);
+}
+
+/** Synchronous reaper: SIGKILL the server child if it was never cleanly stopped. */
+export function reapServerSync() {
+  if (serverPid && !serverStopped) {
+    try { process.kill(serverPid, "SIGKILL"); } catch {}
+    serverStopped = true;
+  }
+}
+
+/**
+ * Register process-level cleanup hooks. Call once per game after browser+server
+ * are up: on normal exit the reaper SIGKILLs a still-live server child; on
+ * SIGTERM/SIGINT/SIGHUP it runs closeAll (browser + server) then exits.
+ */
+export function registerCleanupHooks(browser, handle, harness) {
+  process.on("exit", () => reapServerSync());
+  let shuttingDown = false;
+  const shutdown = async (signal) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    try { await closeAll(browser, handle, harness); } catch {}
+    serverStopped = true;
+    process.exit(signal === "SIGINT" ? 130 : 143);
+  };
+  process.once("SIGTERM", () => { shutdown("SIGTERM"); });
+  process.once("SIGINT", () => { shutdown("SIGINT"); });
+  process.once("SIGHUP", () => { shutdown("SIGHUP"); });
 }

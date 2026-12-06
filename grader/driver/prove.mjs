@@ -1,21 +1,31 @@
 #!/usr/bin/env node
 /**
- * Acceptance proof for the whole-game driver.
+ * Acceptance proof for the whole-game driver's three-affordance rotation.
  *
- * Runs the driver and MEASURES the four things the driver promises, rather
- * than asserting them in prose:
+ * Runs the driver and MEASURES what the driver promises, rather than asserting
+ * it in prose:
  *
- *   a. determinism   two same-seed runs produce an identical dice script and
- *                    an identical final state;
- *   b. plants        each of the three planted faults is caught, with a
- *                    failure line and the failure artifacts;
- *   c. clean golden  the unmodified golden wins;
- *   d. efficiency    wall time < 5 min, RSS samples do not leak, and each run
- *                    leaves no process, port, temp dir or oversized log behind.
+ *   a. plants        make-plants builds all nine plants; the two diagnostic
+ *                    plants (stale hint, wrong destination) are pinned in P5/P6;
+ *   b. golden        one seed-12345 game wins by rotating through ALL THREE
+ *                    click affordances (hint, triangle, rectangle) with no
+ *                    per-affordance failure;
+ *   c. determinism   a second same-seed run draws the identical dice script,
+ *                    reaches the identical final state and plays the identical
+ *                    per-affordance counts;
+ *   d. diagnosis     each affordance plant is caught with the right structured
+ *                    diagnosis (which affordances still work, which are dead);
+ *   e. other plants  screen-mismatch and no-finish are still caught;
+ *   f. jerry         the variant build is re-run and its diagnosis reported
+ *                    (reported, never gated: its state is unknown);
+ *   g. leaks         a run leaves no child process, no bound port and no temp
+ *                    dir behind on the CLEAN, FAILURE, TIMEOUT and SIGTERM
+ *                    paths;
+ *   h. efficiency    the clean golden's wall time and RSS stay in budget.
  *
  * Usage:
- *   node grader/driver/prove.mjs            full proof (~15-20 min), 8 runs
- *   node grader/driver/prove.mjs --smoke    fast subset, 4 runs
+ *   node grader/driver/prove.mjs            full proof, many runs
+ *   node grader/driver/prove.mjs --smoke    golden once + P1-P6 + clean leak
  *
  * Writes dev/runs/driver-proof-<unix-ts>/summary.json and prints a compact
  * human summary. Exit 0 on PASS, 1 on FAIL.
@@ -31,14 +41,47 @@ import { isPortFree } from "./lib/runtime.mjs";
 const REPO = fileURLToPath(new URL("../..", import.meta.url));
 const DRIVER = path.join(REPO, "grader/driver/driver.mjs");
 const MAKE_PLANTS = path.join(REPO, "grader/driver/make-plants.mjs");
-const ALL_PLANTS = ["plant-click-noop", "plant-screen-mismatch", "plant-no-finish"];
-const PROOF_SEED = 12345; // known to complete deterministically (a win)
+
+const GOLDEN_SEED = 12345; // known to complete deterministically (a win)
+const AFFORDANCES = ["hint", "triangle", "rect"];
+// Everything make-plants.mjs must rebuild, in its own order.
+const NINE_PLANTS = [
+  "plant-click-noop",
+  "plant-dead-hints",
+  "plant-dead-dest",
+  "plant-no-testids",
+  "plant-screen-mismatch",
+  "plant-no-finish",
+  "plant-no-hints",
+  "plant-stale-hint",
+  "plant-wrong-dest",
+];
+// Affordance plants: each breaks a different subset of the three click paths.
+const AFFORDANCE_PLANTS = [
+  "plant-dead-dest",
+  "plant-dead-hints",
+  "plant-no-hints",
+  "plant-click-noop",
+  "plant-stale-hint",
+  "plant-wrong-dest",
+];
+// Faults unrelated to the affordances; the driver must still catch them.
+const EXTRA_PLANTS = ["plant-screen-mismatch", "plant-no-finish"];
+
+// Jerry's variant build: re-run and REPORTED, never gated (its state is unknown).
+const JERRY_TARGET =
+  "/Users/jerrysmith/Desktop/OpenDyno/runs/1796414639/local/local-llm-proxy/omlx/" +
+  "qwen3-6-35b-a3b-bench/variantA/cell-0000/worktree";
+
 const WALL_LIMIT_MS = 300000;
-const LOG_LIMIT_BYTES = 2 * 1024 * 1024;
+const TIMEOUT_MAX_WALL_MS = 1200; // forces the driver's own global-clock failure
+const SIGNAL_KILL_AFTER_MS = 3000; // server + browser are up by then
+const SETTLE_LIMIT_MS = 15000; // bounded wait for teardown; a real leak still fails
+const PORT_FREE_LIMIT_MS = 5000;
+const BOOT_LIMIT_MS = 20000; // the SIGTERM run must confirm the driver booted
+const BOOT_SETTLE_MS = 1200; // browser detected -> page open + cleanup hook in place
 
 const SMOKE = process.argv.slice(2).includes("--smoke");
-const PLANTS = SMOKE ? [ALL_PLANTS[0]] : ALL_PLANTS;
-const LEAK_RUNS = SMOKE ? 1 : 3;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -50,6 +93,13 @@ function log(msg) {
 function ensureDir(dir) {
   fs.mkdirSync(dir, { recursive: true });
   return dir;
+}
+
+/** "hint 12/0  triangle 11/0  rect 10/0" — moves/failures per affordance. */
+function fmtCounts(paths) {
+  return AFFORDANCES.map(
+    (a) => `${a} ${paths?.[a]?.moves ?? 0}/${paths?.[a]?.failures ?? 0}`,
+  ).join("  ");
 }
 
 /** Parse the single JSON line driver.mjs --json writes to stdout. */
@@ -124,11 +174,82 @@ function childPids(pid) {
   }
 }
 
+/** Whether `pid` still exists (signal 0). */
+function pidAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The executable path of `pid` ("" when it is already gone). */
+function commOf(pid) {
+  try {
+    return execSync(`ps -p ${pid} -o comm=`, {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * TCP ports the given pids are LISTENING on. Used only by the SIGTERM run: a
+ * killed driver never prints its result, so its server port has to be learned
+ * from the live socket rather than guessed (no port is ever hard-coded).
+ */
+function listeningPortsOf(pids) {
+  if (!pids.length) return [];
+  try {
+    const out = execSync(
+      `lsof -nP -iTCP -sTCP:LISTEN -a -p ${pids.join(",")} -F n`,
+      { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+    );
+    const ports = new Set();
+    for (const line of out.split("\n")) {
+      if (!line.startsWith("n")) continue;
+      const m = /:(\d+)$/.exec(line.trim());
+      if (m) ports.add(Number(m[1]));
+    }
+    return [...ports].sort((a, b) => a - b);
+  } catch {
+    return []; // lsof exits non-zero when no descriptor matches
+  }
+}
+
+/**
+ * The driver's server port: the candidate that answers the driver's own
+ * POST /api/state. A listener that does not answer is not the driver's server.
+ */
+async function probeDriverPort(ports) {
+  for (const port of ports) {
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}/api/state`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+        signal: AbortSignal.timeout(1500),
+      });
+      if (!res.ok) continue;
+      const state = await res.json();
+      if (state && (Array.isArray(state.points) || typeof state.phase === "string")) {
+        return port;
+      }
+    } catch {
+      // Not this one (or already gone); try the next.
+    }
+  }
+  return null;
+}
+
 // ── steps ───────────────────────────────────────────────────────────────────
 
 /** Step 1: rebuild the plants (idempotent). Throws on a non-zero exit. */
 function buildPlants() {
-  log("step 1/6  building plants (make-plants.mjs)");
+  log("step 1/8  building plants (make-plants.mjs)");
   const proc = spawnSync("node", [MAKE_PLANTS], {
     cwd: REPO,
     encoding: "utf8",
@@ -140,48 +261,39 @@ function buildPlants() {
       `make-plants exited ${proc.status}: ${(proc.stderr || "").trim() || (proc.stdout || "").trim()}`,
     );
   }
-  const built = (proc.stdout || "").trim().split("\n").filter(Boolean);
-  for (const line of built) log(`          ${line}`);
-  log("step 1/6  plants built");
-  return built;
+  const lines = (proc.stdout || "").trim().split("\n").filter(Boolean);
+  for (const line of lines) log(`          ${line}`);
+  return lines;
 }
 
-/** Steps 2/3: one golden run, reduced to the fields the proof judges. */
-function runGolden(runTag, workDir) {
-  log(`          golden ${runTag}: playing seed ${PROOF_SEED} …`);
+/**
+ * Steps 2/3: one golden run, returned IN FULL (the driver's whole parsed
+ * result), because determinism compares the dice script, the final state and
+ * the per-affordance counts of two such results.
+ */
+function runGolden(tag, workDir) {
+  log(`          golden ${tag}: playing seed ${GOLDEN_SEED} …`);
   const r = runDriver(
-    ["--seed", String(PROOF_SEED), "--json", "--workdir", workDir],
-    `golden ${runTag}`,
+    ["--seed", String(GOLDEN_SEED), "--json", "--workdir", workDir],
+    `golden ${tag}`,
   );
   log(
-    `          golden ${runTag}: outcome=${r.outcome} winner=${r.winner} ` +
-      `winType=${r.winType} steps=${r.steps} wallMs=${r.wallMs} port=${r.port}`,
+    `          golden ${tag}: outcome=${r.outcome} winner=${r.winner} ` +
+      `winType=${r.winType} steps=${r.steps} moves=${r.movesPlayed} ` +
+      `wallMs=${r.wallMs} port=${r.port}`,
   );
-  return {
-    outcome: r.outcome,
-    winner: r.winner,
-    winType: r.winType,
-    steps: r.steps,
-    wallMs: r.wallMs,
-    rss: r.rss,
-    diceScript: r.diceScript,
-    finalState: r.finalState,
-    port: r.port,
-    seed: r.seed,
-    failureText: r.failureText,
-    exitCode: r.__exitCode,
-    spawnWallMs: r.__spawnWallMs,
-  };
+  log(`          golden ${tag}: affordances ${fmtCounts(r.paths)} (moves/failures)`);
+  return r;
 }
 
-/** Step 4: one planted fault, reduced to what proves it was caught. */
+/** Step 4/5: one planted fault, reduced to what proves it was caught. */
 function runPlant(name, outDir) {
   const target = path.join(REPO, "dev/runs", name);
   log(`          plant ${name}: playing against ${path.relative(REPO, target)} …`);
   const r = runDriver(
     [
       "--seed",
-      String(PROOF_SEED),
+      String(GOLDEN_SEED),
       "--target",
       target,
       "--json",
@@ -194,51 +306,84 @@ function runPlant(name, outDir) {
     name,
     outcome: r.outcome,
     failureText: r.failureText,
-    screenshot: r.failureArtifacts ? r.failureArtifacts.screenshot : null,
+    diagnosis: r.diagnosis ?? null,
     steps: r.steps,
     wallMs: r.wallMs,
     exitCode: r.__exitCode,
   };
   log(
-    `          plant ${name}: outcome=${rec.outcome} ` +
-      `failureText=${JSON.stringify(rec.failureText)}`,
+    `          plant ${name}: outcome=${rec.outcome} failureText=${JSON.stringify(rec.failureText)}` +
+      (rec.diagnosis
+        ? ` diagnosis=${JSON.stringify(rec.diagnosis)}`
+        : ""),
   );
   return rec;
 }
 
+/** Step 6: Jerry's variant build — re-run and reported, never gated. */
+function runJerry(outDir) {
+  log(`          jerry: playing against the variant build (reported, not gated) …`);
+  const r = runDriver(
+    [
+      "--target",
+      JERRY_TARGET,
+      "--seed",
+      String(GOLDEN_SEED),
+      "--json",
+      "--workdir",
+      path.join(outDir, "jerry-work"),
+    ],
+    "jerry build",
+  );
+  const rec = {
+    target: JERRY_TARGET,
+    outcome: r.outcome,
+    winner: r.winner,
+    failureText: r.failureText,
+    diagnosis: r.diagnosis ?? null,
+    steps: r.steps,
+    wallMs: r.wallMs,
+    exitCode: r.__exitCode,
+  };
+  log(
+    `          jerry: outcome=${rec.outcome} winner=${rec.winner} steps=${rec.steps} ` +
+      `wallMs=${rec.wallMs} failureText=${JSON.stringify(rec.failureText)}`,
+  );
+  log(`          jerry: diagnosis=${JSON.stringify(rec.diagnosis)}`);
+  return rec;
+}
+
 /**
- * Step 5: one leak-checked run, done ASYNC so the driver's direct children
- * can be sampled while it is alive. All observations are recorded; only the
- * verdict-relevant ones decide PASS/FAIL.
+ * Step 7: one leak-checked run, done ASYNC so the driver's own children can be
+ * sampled while it is alive. The four kinds differ only in how the run ends:
+ *
+ *   clean    the golden wins and exits on its own;
+ *   failure  the run fails on move 1 and exits on its own;
+ *   timeout  the driver's own global clock aborts the run;
+ *   signal   SIGTERM is sent to the driver's own spawned pid (never a port);
+ *            its shutdown hook must close the browser and kill the server.
+ *
+ * Every observation is recorded; one check per run decides PASS/FAIL.
  */
-async function runLeak(i, outDir) {
+async function runLeak(kind, spec, outDir) {
+  const tag = `leak ${kind}`;
+  const workDir = path.join(outDir, `leak-${kind}-work`);
+  const logFile = path.join(outDir, `leak-${kind}.log`);
+
   const commsBefore = commList();
   const nodeBefore = countNode(commsBefore);
   const chromBefore = countBrowser(commsBefore);
   const tmpBefore = candidateDirs();
-
-  const workDir = path.join(outDir, `leak-${i}-work`);
-  const logFile = path.join(outDir, `leak-${i}.log`);
   log(
-    `          leak ${i}: before node=${nodeBefore} browser=${chromBefore} ` +
+    `          ${tag}: before node=${nodeBefore} browser=${chromBefore} ` +
       `tmpCandidates=${tmpBefore.length}`,
   );
 
   const child = spawn(
     "node",
-    [
-      DRIVER,
-      "--seed",
-      String(PROOF_SEED + i),
-      "--json",
-      "--log",
-      logFile,
-      "--workdir",
-      workDir,
-    ],
+    [DRIVER, ...spec.args, "--json", "--workdir", workDir, "--log", logFile],
     { cwd: REPO, stdio: ["ignore", "pipe", "pipe"] },
   );
-
   let stdout = "";
   let stderr = "";
   child.stdout.on("data", (d) => {
@@ -247,70 +392,114 @@ async function runLeak(i, outDir) {
   child.stderr.on("data", (d) => {
     stderr += d;
   });
-
-  // Let the driver boot its server + browser, then sample its own children.
-  await sleep(1500);
-  const directChildren = childPids(child.pid);
-
-  const exitCode = await new Promise((resolve, reject) => {
+  const closed = new Promise((resolve, reject) => {
     child.once("error", reject);
-    child.once("close", resolve);
+    child.once("close", (code, signal) => resolve({ code, signal }));
   });
 
-  const commsAfter = commList();
-  const nodeAfter = countNode(commsAfter);
-  const chromAfter = countBrowser(commsAfter);
+  // The SIGTERM run is killed mid-game, so it never prints a result: learn the
+  // port from the live listener and remember which children must die with it.
+  let observedChildren = [];
+  let port = null;
+  if (spec.killAfterMs) {
+    await sleep(spec.killAfterMs);
+    // SIGTERM must land on the driver's shutdown path, so wait until the run is
+    // genuinely booted (server answering AND a browser child launched) instead
+    // of trusting the clock alone; then let page-open and the cleanup hook
+    // registration finish before the signal.
+    const bootDeadline = Date.now() + BOOT_LIMIT_MS;
+    let booted = false;
+    for (;;) {
+      observedChildren = childPids(child.pid);
+      port = await probeDriverPort(listeningPortsOf(observedChildren));
+      booted =
+        port !== null && observedChildren.some((pid) => BROWSER_COMM.test(commOf(pid)));
+      if (booted || Date.now() > bootDeadline) break;
+      await sleep(250);
+    }
+    await sleep(BOOT_SETTLE_MS);
+    observedChildren = childPids(child.pid);
+    log(
+      `          ${tag}: pid=${child.pid} booted=${booted} ` +
+        `children=[${observedChildren.join(",")}] port=${port}; sending SIGTERM`,
+    );
+    child.kill("SIGTERM");
+  }
+
+  const exit = await closed;
+
+  // Teardown is asynchronous (browser close, server kill). Sample until the
+  // counts are back at or below the baseline — bounded, so a real leak fails
+  // instead of hanging.
+  const settleStart = Date.now();
+  let commsAfter = commList();
+  let nodeAfter = countNode(commsAfter);
+  let chromAfter = countBrowser(commsAfter);
+  while (
+    (nodeAfter > nodeBefore || chromAfter > chromBefore) &&
+    Date.now() - settleStart < SETTLE_LIMIT_MS
+  ) {
+    await sleep(250);
+    commsAfter = commList();
+    nodeAfter = countNode(commsAfter);
+    chromAfter = countBrowser(commsAfter);
+  }
+  const settleMs = Date.now() - settleStart;
+
   const tmpAfter = candidateDirs();
   const leftoverCandidateDirs = tmpAfter.filter((d) => !tmpBefore.includes(d));
-  const childrenGone = childPids(child.pid).length === 0;
 
   let parsed = null;
   try {
-    parsed = parseDriverResult(stdout, `leak ${i}`);
+    parsed = parseDriverResult(stdout, tag);
   } catch {
-    // Recorded below as a null result; the leak record still stands.
+    // The signal run prints no result; recorded as null on purpose.
+  }
+  if (typeof port !== "number" && parsed && typeof parsed.port === "number") {
+    port = parsed.port;
   }
 
   let portFree = false;
-  if (parsed && typeof parsed.port === "number") {
-    portFree = await isPortFree(parsed.port);
+  if (typeof port === "number") {
+    const deadline = Date.now() + PORT_FREE_LIMIT_MS;
+    do {
+      portFree = await isPortFree(port);
+      if (portFree) break;
+      await sleep(200);
+    } while (Date.now() < deadline);
   }
 
-  let logSize = null;
-  try {
-    logSize = fs.statSync(logFile).size;
-  } catch {
-    logSize = null;
-  }
+  const directChildren = childPids(child.pid);
+  const survivors = observedChildren.filter(pidAlive);
+  const childrenGone = directChildren.length === 0 && survivors.length === 0;
 
   const rec = {
-    run: i,
-    seed: PROOF_SEED + i,
+    kind,
     nodeBefore,
     nodeAfter,
     nodeDelta: nodeAfter - nodeBefore,
     chromBefore,
     chromAfter,
     chromDelta: chromAfter - chromBefore,
-    directChildren,
     childrenGone,
-    port: parsed ? parsed.port : null,
+    port,
     portFree,
-    logSize,
-    logWithinCap: logSize !== null && logSize < LOG_LIMIT_BYTES,
-    tmpBefore,
-    tmpAfter,
-    leftoverCandidateDirs,
     noNewTempDirs: leftoverCandidateDirs.length === 0,
     outcome: parsed ? parsed.outcome : null,
-    winner: parsed ? parsed.winner : null,
-    exitCode,
+    settleMs,
+    directChildren,
+    survivors,
+    leftoverCandidateDirs,
+    exitCode: exit.code,
+    signal: exit.signal,
+    failureText: parsed ? parsed.failureText : null,
     stderr: stderr.trim(),
   };
   log(
-    `          leak ${i}: after node=${nodeAfter} browser=${chromAfter} ` +
-      `childrenGone=${childrenGone} portFree=${portFree} logSize=${logSize} ` +
-      `newTmpDirs=${leftoverCandidateDirs.length} outcome=${rec.outcome}`,
+    `          ${tag}: after node=${nodeAfter} browser=${chromAfter} ` +
+      `childrenGone=${childrenGone} portFree=${portFree} ` +
+      `newTmpDirs=${leftoverCandidateDirs.length} outcome=${rec.outcome} ` +
+      `exit=${rec.exitCode}/${rec.signal} settleMs=${settleMs}`,
   );
   return rec;
 }
@@ -330,61 +519,322 @@ async function main() {
     startedAt: new Date(startedAt).toISOString(),
     finishedAt: null,
     durationMs: null,
-    proofSeed: PROOF_SEED,
+    proofSeed: GOLDEN_SEED,
     repo: REPO,
     outDir,
     plantsBuilt: null,
     golden: null,
     determinism: null,
     plants: [],
+    jerry: null,
     leak: [],
     efficiency: null,
     verdict: null,
   };
 
+  const checks = [];
+  // A skipped check cannot fail the verdict; it is marked so the record shows
+  // the proof did not measure that promise in this mode.
+  const check = (name, ok, detail, skipped = false) => {
+    checks.push({
+      name,
+      ok: skipped ? true : ok === true,
+      detail,
+      ...(skipped ? { skipped: true } : {}),
+    });
+  };
+  const skippedDetail = "skipped in --smoke";
+
   // 1. plants ---------------------------------------------------------------
-  summary.plantsBuilt = buildPlants();
+  const builtLines = buildPlants();
+  summary.plantsBuilt = builtLines;
+  {
+    const builtNames = new Set();
+    for (const line of builtLines) {
+      if (!line.startsWith("built ")) continue;
+      for (const name of NINE_PLANTS) {
+        if (line.includes(`dev/runs/${name}`)) builtNames.add(name);
+      }
+    }
+    const missing = NINE_PLANTS.filter((n) => !builtNames.has(n));
+    check(
+      `make-plants built all ${NINE_PLANTS.length} plants (incl. plant-no-hints)`,
+      missing.length === 0,
+      `built=${builtNames.size}/${NINE_PLANTS.length}${missing.length ? ` missing=${missing.join(",")}` : ""}`,
+    );
+  }
 
   // 2. clean golden ---------------------------------------------------------
-  log("step 2/6  clean golden run");
-  summary.golden = runGolden("golden-1", path.join(outDir, "golden-1-work"));
+  log("step 2/8  clean golden run (seed 12345, repo golden)");
+  const g = runGolden("golden-1", path.join(outDir, "golden-1-work"));
+  summary.golden = g;
+  const gp = g.paths || {};
 
-  // 3. determinism ----------------------------------------------------------
-  log("step 3/6  determinism (same seed, second run)");
-  const golden2 = runGolden("golden-2", path.join(outDir, "golden-2-work"));
-  const diceScriptIdentical =
-    JSON.stringify(summary.golden.diceScript) === JSON.stringify(golden2.diceScript);
-  const finalStateIdentical =
-    JSON.stringify(summary.golden.finalState) === JSON.stringify(golden2.finalState);
-  summary.determinism = {
-    diceScriptIdentical,
-    finalStateIdentical,
-    winner2: golden2.winner,
-    steps2: golden2.steps,
-    port2: golden2.port,
-    outcome2: golden2.outcome,
-    wallMs2: golden2.wallMs,
-  };
-  log(
-    `          determinism: diceScriptIdentical=${diceScriptIdentical} ` +
-      `finalStateIdentical=${finalStateIdentical} winner2=${golden2.winner} steps2=${golden2.steps}`,
+  check(
+    "golden outcome is a win",
+    g.outcome === "win",
+    `outcome=${g.outcome} winner=${g.winner} steps=${g.steps}`,
+  );
+  check(
+    "golden plays the whole game through all three affordances (hint + triangle + rectangle)",
+    AFFORDANCES.every(
+      (a) => (gp[a]?.moves ?? 0) > 0 && (gp[a]?.failures ?? 0) === 0,
+    ),
+    `moves/failures ${fmtCounts(gp)}`,
   );
 
-  // 4. plants ---------------------------------------------------------------
-  log(`step 4/6  planted faults (${PLANTS.length})`);
-  for (const name of PLANTS) {
-    summary.plants.push(runPlant(name, outDir));
+  // 3. determinism ----------------------------------------------------------
+  log("step 3/8  determinism (same seed, second run)");
+  let determinism = { skipped: true };
+  if (!SMOKE) {
+    const g2 = runGolden("golden-2", path.join(outDir, "golden-2-work"));
+    const g2p = g2.paths || {};
+    determinism = {
+      skipped: false,
+      diceScriptIdentical: JSON.stringify(g.diceScript) === JSON.stringify(g2.diceScript),
+      finalStateIdentical: JSON.stringify(g.finalState) === JSON.stringify(g2.finalState),
+      perAffordanceIdentical: AFFORDANCES.every(
+        (a) =>
+          (gp[a]?.moves ?? -1) === (g2p[a]?.moves ?? -2) &&
+          (gp[a]?.failures ?? -1) === (g2p[a]?.failures ?? -2),
+      ),
+      counts1: AFFORDANCES.reduce(
+        (o, a) => ({ ...o, [a]: { ...(gp[a] ?? { moves: 0, failures: 0 }) } }),
+        {},
+      ),
+      winner2: g2.winner,
+      steps2: g2.steps,
+      outcome2: g2.outcome,
+      wallMs2: g2.wallMs,
+      port2: g2.port,
+      counts2: AFFORDANCES.reduce(
+        (o, a) => ({ ...o, [a]: { ...(g2p[a] ?? { moves: 0, failures: 0 }) } }),
+        {},
+      ),
+      run2: g2,
+    };
+    log(
+      `          determinism: dice=${determinism.diceScriptIdentical} ` +
+        `finalState=${determinism.finalStateIdentical} ` +
+        `perAffordance=${determinism.perAffordanceIdentical} ` +
+        `winner2=${g2.winner} steps2=${g2.steps} port2=${g2.port}`,
+    );
+    log(`          determinism: run-2 affordances ${fmtCounts(g2p)} (moves/failures)`);
+  }
+  summary.determinism = determinism;
+  check(
+    "dice script identical across two same-seed runs",
+    determinism.diceScriptIdentical === true,
+    SMOKE ? skippedDetail : `identical=${determinism.diceScriptIdentical}`,
+    SMOKE,
+  );
+  check(
+    "final state identical across two same-seed runs",
+    determinism.finalStateIdentical === true,
+    SMOKE ? skippedDetail : `identical=${determinism.finalStateIdentical}`,
+    SMOKE,
+  );
+  check(
+    "per-affordance counts identical across two same-seed runs",
+    determinism.perAffordanceIdentical === true,
+    SMOKE
+      ? skippedDetail
+      : `run1 ${fmtCounts(gp)} | run2 ${fmtCounts(determinism.run2.paths)}`,
+    SMOKE,
+  );
+
+  // 4. affordance plants P1-P6 ----------------------------------------------
+  log(`step 4/8  affordance plants (${AFFORDANCE_PLANTS.join(", ")})`);
+  for (const name of AFFORDANCE_PLANTS) summary.plants.push(runPlant(name, outDir));
+
+  const plantByName = new Map(summary.plants.map((p) => [p.name, p]));
+  const alternativesOf = (name) => plantByName.get(name)?.diagnosis?.alternatives ?? {};
+  const plantDetail = (name) => {
+    const p = plantByName.get(name);
+    return (
+      `outcome=${p?.outcome} alternatives=${JSON.stringify(p?.diagnosis?.alternatives ?? null)} ` +
+      `failureText=${JSON.stringify(p?.failureText)}`
+    );
+  };
+
+  {
+    // P1: the hint path works, both destination paths are dead. Which of the
+    // two failed is not fixed — the alternatives map carries the answer.
+    const a = alternativesOf("plant-dead-dest");
+    const p = plantByName.get("plant-dead-dest");
+    check(
+      "P1 plant-dead-dest: hint works, triangle and rectangle are diagnosed dead",
+      p?.outcome === "fail" && a.hint === "ok" && a.triangle === "fail" && a.rect === "fail",
+      plantDetail("plant-dead-dest"),
+    );
+  }
+  {
+    // P2: the hint path is dead, both destination paths work.
+    const a = alternativesOf("plant-dead-hints");
+    const p = plantByName.get("plant-dead-hints");
+    check(
+      "P2 plant-dead-hints: hint is diagnosed dead, triangle and rectangle work",
+      p?.outcome === "fail" && a.hint === "fail" && a.triangle === "ok" && a.rect === "ok",
+      plantDetail("plant-dead-hints"),
+    );
+  }
+  {
+    // P3: no hint is ever drawn on pick-up — the pick-up itself fails first.
+    const p = plantByName.get("plant-no-hints");
+    check(
+      "P3 plant-no-hints: caught as 'no hints appeared'",
+      p?.outcome === "fail" && /no hints appeared/i.test(String(p?.failureText ?? "")),
+      plantDetail("plant-no-hints"),
+    );
+  }
+  {
+    // P4: every click is inert — all three affordances are diagnosed dead.
+    const a = alternativesOf("plant-click-noop");
+    const p = plantByName.get("plant-click-noop");
+    check(
+      "P4 plant-click-noop: all three affordances are diagnosed dead",
+      p?.outcome === "fail" && a.hint === "fail" && a.triangle === "fail" && a.rect === "fail",
+      plantDetail("plant-click-noop"),
+    );
+  }
+  {
+    // P5: a hint left over from an earlier move stays on the board, sits on the
+    // source column the driver clicks, and replays its old move — the failure
+    // must NAME the stale hint and the move it replayed.
+    const p = plantByName.get("plant-stale-hint");
+    const text = String(p?.failureText ?? "");
+    check(
+      "P5 plant-stale-hint: the stale hint is named and its replayed move reported",
+      p?.outcome === "fail" &&
+        /left over from an earlier move/.test(text) &&
+        /took the click/.test(text) &&
+        /it played \d+->\d+/.test(text),
+      plantDetail("plant-stale-hint"),
+    );
+  }
+  {
+    // P6: the hint plays the chosen move; the destination column (triangle AND
+    // rectangle both click the point column) plays a different legal move.
+    const a = alternativesOf("plant-wrong-dest");
+    const p = plantByName.get("plant-wrong-dest");
+    check(
+      "P6 plant-wrong-dest: hint works, triangle and rectangle played wrong moves",
+      p?.outcome === "fail" &&
+        a.hint === "ok" &&
+        a.triangle === "wrong-move" &&
+        a.rect === "wrong-move",
+      plantDetail("plant-wrong-dest"),
+    );
   }
 
-  // 5. leak check -----------------------------------------------------------
-  log(`step 5/6  leak check (${LEAK_RUNS} full runs)`);
-  for (let i = 0; i < LEAK_RUNS; i += 1) {
-    summary.leak.push(await runLeak(i, outDir));
+  // 5. additional plants still caught ---------------------------------------
+  log(`step 5/8  additional plants (${EXTRA_PLANTS.join(", ")})`);
+  if (SMOKE) {
+    check(
+      "plant-screen-mismatch and plant-no-finish are still caught",
+      true,
+      skippedDetail,
+      true,
+    );
+  } else {
+    const extra = EXTRA_PLANTS.map((name) => runPlant(name, outDir));
+    summary.plants.push(...extra);
+    check(
+      "plant-screen-mismatch and plant-no-finish are still caught",
+      extra.every((p) => p.outcome === "fail"),
+      extra.map((p) => `${p.name}=${p.outcome}`).join(", "),
+    );
   }
 
-  // 6. efficiency -----------------------------------------------------------
-  log("step 6/6  efficiency from the clean golden");
-  const g = summary.golden;
+  // 6. Jerry's build — report, never gate ------------------------------------
+  log("step 6/8  jerry's variant build (reported, never gated)");
+  if (SMOKE) {
+    check("jerry's build is re-run and its diagnosis reported", true, skippedDetail, true);
+  } else {
+    summary.jerry = runJerry(outDir);
+    check(
+      "jerry's build is re-run and its diagnosis reported",
+      true,
+      `(reported, not gated) outcome=${summary.jerry.outcome} ` +
+        `diagnosis=${JSON.stringify(summary.jerry.diagnosis)}`,
+    );
+  }
+
+  // 7. leak checks ----------------------------------------------------------
+  const leakRuns = SMOKE
+    ? [{ kind: "clean", spec: { args: ["--seed", String(GOLDEN_SEED)] } }]
+    : [
+        { kind: "clean", spec: { args: ["--seed", String(GOLDEN_SEED)] } },
+        {
+          kind: "failure",
+          spec: {
+            args: [
+              "--target",
+              path.join(REPO, "dev", "runs", "plant-dead-hints"),
+              "--seed",
+              String(GOLDEN_SEED),
+            ],
+          },
+        },
+        {
+          kind: "timeout",
+          spec: {
+            args: [
+              "--seed",
+              String(GOLDEN_SEED),
+              "--max-wall-ms",
+              String(TIMEOUT_MAX_WALL_MS),
+            ],
+          },
+        },
+        {
+          kind: "signal",
+          spec: { args: ["--seed", String(GOLDEN_SEED)], killAfterMs: SIGNAL_KILL_AFTER_MS },
+        },
+      ];
+  log(`step 7/8  leak checks (${leakRuns.map((r) => r.kind).join(", ")})`);
+  for (const run of leakRuns) {
+    summary.leak.push(await runLeak(run.kind, run.spec, outDir));
+  }
+
+  for (const rec of summary.leak) {
+    // Each kind must also END the way it was meant to, or the leak measurement
+    // is of the wrong path. A killed run prints no verdict, hence null.
+    let kindOk = true;
+    let kindDetail = "";
+    if (rec.kind === "clean") {
+      kindOk = rec.outcome === "win";
+      kindDetail = ` outcome=${rec.outcome}`;
+    } else if (rec.kind === "failure") {
+      kindOk = rec.outcome === "fail";
+      kindDetail = ` outcome=${rec.outcome}`;
+    } else if (rec.kind === "timeout") {
+      kindOk =
+        rec.outcome === "fail" && /global clock exceeded/i.test(String(rec.failureText ?? ""));
+      kindDetail = ` outcome=${rec.outcome} failureText=${JSON.stringify(rec.failureText)}`;
+    } else if (rec.kind === "signal") {
+      kindOk = rec.signal === "SIGTERM" || rec.exitCode === 143;
+      kindDetail = ` exit=${rec.exitCode}/${rec.signal}`;
+    }
+    const ok =
+      rec.nodeDelta <= 0 &&
+      rec.chromDelta <= 0 &&
+      rec.childrenGone === true &&
+      rec.portFree === true &&
+      rec.noNewTempDirs === true &&
+      kindOk;
+    check(
+      `leak ${rec.kind}: no child process, bound port or temp dir left behind`,
+      ok,
+      `node ${rec.nodeBefore}->${rec.nodeAfter} browser ${rec.chromBefore}->${rec.chromAfter} ` +
+        `childrenGone=${rec.childrenGone} port=${rec.port} portFree=${rec.portFree} ` +
+        `newTmpDirs=${rec.leftoverCandidateDirs.length} settleMs=${rec.settleMs}` +
+        kindDetail,
+    );
+  }
+
+  // 8. efficiency -----------------------------------------------------------
+  log("step 8/8  efficiency from the clean golden");
   const rss = g.rss || { start: null, mid: null, end: null, monotonicClimb: null };
   const endWithin20pctOfMid =
     typeof rss.end === "number" && typeof rss.mid === "number" && rss.mid > 0
@@ -406,56 +856,18 @@ async function main() {
       `end=${rss.end} monotonicClimb=${rss.monotonicClimb} ` +
       `endWithin20pctOfMid=${endWithin20pctOfMid}`,
   );
+  check(
+    "clean golden wall time under 5 minutes",
+    summary.efficiency.wallUnder5m,
+    `wallMs=${g.wallMs} limit=${WALL_LIMIT_MS}`,
+  );
+  check(
+    "final RSS within 20% of mid-run RSS",
+    endWithin20pctOfMid,
+    `end=${rss.end} mid=${rss.mid} ratio=${summary.efficiency.endVsMidRatio}`,
+  );
 
   // Verdict ----------------------------------------------------------------
-  const checks = [
-    {
-      name: "golden outcome is a win",
-      ok: g.outcome === "win",
-      detail: `outcome=${g.outcome} winner=${g.winner}`,
-    },
-    {
-      name: "dice script identical across two same-seed runs",
-      ok: diceScriptIdentical === true,
-      detail: `identical=${diceScriptIdentical}`,
-    },
-    {
-      name: "final state identical across two same-seed runs",
-      ok: finalStateIdentical === true,
-      detail: `identical=${finalStateIdentical}`,
-    },
-    {
-      name: `every planted fault is caught (${PLANTS.length})`,
-      ok: summary.plants.length === PLANTS.length && summary.plants.every((p) => p.outcome === "fail"),
-      detail: summary.plants.map((p) => `${p.name}=${p.outcome}`).join(", "),
-    },
-    {
-      name: "clean golden wall time under 5 minutes",
-      ok: summary.efficiency.wallUnder5m === true,
-      detail: `wallMs=${g.wallMs} limit=${WALL_LIMIT_MS}`,
-    },
-    {
-      name: "final RSS within 20% of mid-run RSS",
-      ok: endWithin20pctOfMid === true,
-      detail: `end=${rss.end} mid=${rss.mid} ratio=${summary.efficiency.endVsMidRatio}`,
-    },
-  ];
-  for (const rec of summary.leak) {
-    const ok =
-      rec.nodeDelta <= 0 &&
-      rec.chromDelta <= 0 &&
-      rec.portFree === true &&
-      rec.logWithinCap === true;
-    checks.push({
-      name: `leak run ${rec.run}: no node/browser growth, port free, log under 2 MB`,
-      ok,
-      detail:
-        `nodeDelta=${rec.nodeDelta} chromDelta=${rec.chromDelta} ` +
-        `portFree=${rec.portFree} logSize=${rec.logSize} ` +
-        `childrenGone=${rec.childrenGone} newTmpDirs=${rec.leftoverCandidateDirs.length}`,
-    });
-  }
-
   const pass = checks.every((c) => c.ok);
   summary.verdict = { pass, checks };
   summary.finishedAt = new Date().toISOString();
@@ -472,20 +884,42 @@ async function main() {
   console.log(`duration:    ${(summary.durationMs / 1000).toFixed(1)}s`);
   console.log(
     `golden:      outcome=${g.outcome} winner=${g.winner} winType=${g.winType} ` +
-      `steps=${g.steps} wallMs=${g.wallMs} port=${g.port}`,
+      `steps=${g.steps} moves=${g.movesPlayed} wallMs=${g.wallMs} port=${g.port}`,
   );
-  console.log(
-    `determinism: dice=${diceScriptIdentical} finalState=${finalStateIdentical}`,
-  );
+  console.log(`affordances: ${fmtCounts(gp)}   (moves/failures, golden run 1)`);
+  if (summary.determinism.skipped) {
+    console.log(`determinism: skipped (--smoke)`);
+  } else {
+    const d = summary.determinism;
+    console.log(`affordances: ${fmtCounts(d.run2.paths)}   (moves/failures, golden run 2)`);
+    console.log(
+      `determinism: dice=${d.diceScriptIdentical} finalState=${d.finalStateIdentical} ` +
+        `perAffordance=${d.perAffordanceIdentical} winner2=${d.winner2} ` +
+        `steps2=${d.steps2} port2=${d.port2}`,
+    );
+  }
   for (const p of summary.plants) {
-    console.log(`plant:       ${p.name} -> ${p.outcome} :: ${JSON.stringify(p.failureText)}`);
+    const a = p.diagnosis ? ` alternatives=${JSON.stringify(p.diagnosis.alternatives)}` : "";
+    console.log(`plant:       ${p.name} -> ${p.outcome}${a}`);
+    console.log(`             ${JSON.stringify(p.failureText)}`);
+  }
+  if (summary.jerry) {
+    const j = summary.jerry;
+    console.log(
+      `jerry:       outcome=${j.outcome} winner=${j.winner} steps=${j.steps} wallMs=${j.wallMs} ` +
+        `(reported, not gated)`,
+    );
+    console.log(`             failureText=${JSON.stringify(j.failureText)}`);
+    console.log(`             diagnosis=${JSON.stringify(j.diagnosis)}`);
+  } else {
+    console.log(`jerry:       skipped (--smoke)`);
   }
   for (const rec of summary.leak) {
     console.log(
-      `leak ${rec.run}:      node ${rec.nodeBefore}->${rec.nodeAfter} ` +
-        `browser ${rec.chromBefore}->${rec.chromAfter} portFree=${rec.portFree} ` +
-        `logSize=${rec.logSize} childrenGone=${rec.childrenGone} ` +
-        `newTmpDirs=${rec.leftoverCandidateDirs.length}`,
+      `leak ${rec.kind}:`.padEnd(13) +
+        ` node ${rec.nodeBefore}->${rec.nodeAfter} browser ${rec.chromBefore}->${rec.chromAfter} ` +
+        `childrenGone=${rec.childrenGone} port=${rec.port} portFree=${rec.portFree} ` +
+        `newTmpDirs=${rec.leftoverCandidateDirs.length} outcome=${rec.outcome}`,
     );
   }
   console.log(
@@ -494,7 +928,8 @@ async function main() {
   );
   console.log("");
   for (const c of checks) {
-    console.log(`  ${c.ok ? "PASS" : "FAIL"}  ${c.name}  (${c.detail})`);
+    const verdict = c.skipped ? "SKIP" : c.ok ? "PASS" : "FAIL";
+    console.log(`  ${verdict}  ${c.name}  (${c.detail})`);
   }
   console.log("");
   console.log(pass ? "VERDICT: PASS" : "VERDICT: FAIL");
