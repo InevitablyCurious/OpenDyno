@@ -643,13 +643,18 @@ export async function runPreGate(): Promise<PreGateResult> {
       // side and carrying the numbers rolled, never the bare dice array a build
       // sent in proof run 1796380463 (class C13) — `owner` was then undefined and
       // the page report's attribution step read nothing. Read off the answers
-      // already in hand; no second roll is made for this.
+      // already in hand; no second roll is made for this. Its dice are judged
+      // against the dice THAT ROLL returned, never the queued ones: a queue that
+      // keeps only its last roll is debug.roll's finding, and comparing to the
+      // queue told proof run 1796650919 its correct lastRoll {owner:"white",
+      // dice:[2,5]} was wrong (class C02, a borrowed yardstick).
       const lastRollFirst = (rolled as any)?.lastRoll;
       const firstRollOk =
         isRecord(lastRollFirst) &&
         !Array.isArray(lastRollFirst) &&
         lastRollFirst.owner === "white" &&
-        JSON.stringify(sortedDice(lastRollFirst.dice)) === JSON.stringify([1, 6]);
+        first !== null &&
+        JSON.stringify(sortedDice(lastRollFirst.dice)?.slice(0, 2)) === JSON.stringify(first.slice(0, 2));
       if (!firstRollOk) {
         add(
           "REQ-STATE/state.lastRoll — state carries lastRoll as null before the first roll and the last roll's owner and its dice after a roll",
@@ -662,7 +667,8 @@ export async function runPreGate(): Promise<PreGateResult> {
         isRecord(lastRollSecond) &&
         !Array.isArray(lastRollSecond) &&
         lastRollSecond.owner === "white" &&
-        JSON.stringify(sortedDice(lastRollSecond.dice)) === JSON.stringify([2, 5]);
+        second !== null &&
+        JSON.stringify(sortedDice(lastRollSecond.dice)?.slice(0, 2)) === JSON.stringify(second.slice(0, 2));
       if (!secondRollOk) {
         add(
           "REQ-STATE/state.lastRoll — state carries lastRoll as null before the first roll and the last roll's owner and its dice after a roll",
