@@ -1,1 +1,1 @@
-Your engine still offers moves onto points the other side holds with two or more checkers.
+Your engine still lets a checker land on a point the other side holds with two or more checkers — that point is blocked.

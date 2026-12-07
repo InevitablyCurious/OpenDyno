@@ -76,8 +76,8 @@
       "repeat": "They asked again how many moves a roll allows, and the number it gives back still doesn't match."
     },
     "G04": {
-      "first": "They ask your engine for moves onto a point the other side holds with two or more checkers, and it offers them — a point held by two or more is closed.",
-      "repeat": "Your engine still offers moves onto points the other side holds with two or more checkers."
+      "first": "Your engine lets a checker land on a point the other side holds with two or more checkers. That point is blocked — nothing can land there.",
+      "repeat": "Your engine still lets a checker land on a point the other side holds with two or more checkers — that point is blocked."
     },
     "G05": {
       "first": "I rolled a 4 and a 3 and could play either one, but not both — after either move the other number had nowhere to go — and the game let me play the 3. When I can only use one of my two numbers, I expect to have to play the bigger one; when I can use both, either order is fine.",
