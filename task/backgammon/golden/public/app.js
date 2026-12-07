@@ -750,11 +750,14 @@ function updateUI() {
   else if (state.winner === "black") msg.className = "bad";
 
   // dice — the opening roll's dice carry data-owner marks in EVERY opening
-  // outcome: tie (phase still "openingRoll") and player win (phase already
-  // "move", held by openingDiceActive from doRoll). Used-dimming applies only
-  // in the move phase; on a tie remainingDice is empty and must not dim.
-  if (state.turn === "white" && (openingDiceActive || state.phase === "openingRoll")) {
-    renderOpeningDice(state.dice, state.phase === "move" ? state.remainingDice : null);
+  // outcome: tie (phase still "openingRoll"), player win (phase already
+  // "move", held by openingDiceActive from doRoll), and after a reload while
+  // the opening numbers are still being played (lastRoll.owner === "both" is
+  // the server's serialized discriminator for the live opening pair). Opening
+  // dice are NEVER dimmed — remaining is always null — and only later rolls
+  // grey out as their dice are played.
+  if (state.turn === "white" && (openingDiceActive || state.phase === "openingRoll" || state.lastRoll?.owner === "both")) {
+    renderOpeningDice(state.dice, null);
   } else if (state.phase === "move" && state.turn === "white") renderDice(state.dice, state.turnOver ? [] : state.remainingDice, "you"); // a die that can't be played is dimmed
   else if (state.phase !== "move" && state.turn === "white" && (!state.dice || state.dice.length === 0)) $("dice").innerHTML = "";
 

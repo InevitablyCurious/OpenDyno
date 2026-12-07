@@ -1,6 +1,7 @@
 import { type Locator, type Page } from "@playwright/test";
 import { expect, expectPopupShown, hintPositions, pickUpAPiece, pictureChange, playerClick, playerClickUntilShown, playMoveThroughServer, PORT, press, rollAndCheck, seedRolled, settledHintPositions, setupState, test } from "./fixtures.ts";
 import { readColumnBox, readDrawnBoard, readPointBoxes, sampleBoxContrast, sampleBoxStandout, sampleBoxMedianColour, waitForBoardSettled, waitForDiceSettled, diceAppearance, diceBackdropBox, luminance, effectiveDieOpacities, recoverFill } from "./board-geometry.ts";
+import { seenMarker } from "./player-words.ts";
 
 type Player = "white" | "black";
 type Difficulty = "easy" | "medium" | "hard";
@@ -944,6 +945,37 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
     return count;
   };
 
+  // The dice a player can see: where each one is, whose it is, and how solidly
+  // it is drawn. The owner tag is the team's (F63) and only NAMES a die in
+  // words — the opening pair's colour below is read by colour, never by tag.
+  const diceOnScreen = async () =>
+    page.locator('[data-testid="die"]').evaluateAll((els) =>
+      els
+        .filter((el) => (el as HTMLElement).checkVisibility())
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          return {
+            x: r.x,
+            y: r.y,
+            width: r.width,
+            height: r.height,
+            owner: (el as HTMLElement).dataset.owner ?? "",
+            opacity: Number.parseFloat(getComputedStyle(el as HTMLElement).opacity),
+          };
+        }),
+    );
+
+  // A dimmed die in a player's words, so the line says which one went grey.
+  // The pair cannot be told apart only when neither tag says whose it is.
+  const dimmedInWords = (dice: { owner: string }[]): string => {
+    if (dice.length === 2) return "both dice";
+    if (dice.length === 1) {
+      if (dice[0].owner === "you") return "my die";
+      if (dice[0].owner === "ai") return "the computer's die";
+    }
+    return "an opening die";
+  };
+
   const openWith = async (dice: [number, number]): Promise<ApiState> => {
     await postJson<ApiState>(page, "/api/new", {});
     await postJson<ApiState>(page, "/api/debug/roll", { dice });
@@ -1012,6 +1044,14 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
     await restingDice(),
     "[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die] the tied opening roll left fewer than two dice on screen",
   ).toBeGreaterThanOrEqual(2);
+  // The opening dice are never dimmed, tied or not (the spec's dice line): a
+  // die the page draws greyed out is the build's fault, told, and the line names
+  // whose die went grey so the model can place itself against it.
+  const dimmedTie = (await diceOnScreen()).filter((die) => die.opacity < 0.9);
+  expect(
+    dimmedTie.length,
+    `[aspect: faded] [needs: REQ-RENDER/die REQ-TESTID/die] ${seenMarker(dimmedInWords(dimmedTie))} the opening dice went grey`,
+  ).toBe(0);
 
   // ── Then a fresh game, 6 against 5, for the roll the player watches. ──
   await openWith([6, 5]);
@@ -1030,14 +1070,7 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
   // outline does not. The data-owner tags are the team's (F63), so the pair is read
   // by colour, not by tag.
   await waitForBoardSettled(page).catch(() => undefined);
-  const dieBoxes = await page.locator('[data-testid="die"]').evaluateAll((els) =>
-    els
-      .filter((el) => (el as HTMLElement).checkVisibility())
-      .map((el) => {
-        const r = el.getBoundingClientRect();
-        return { x: r.x, y: r.y, width: r.width, height: r.height };
-      }),
-  );
+  const dieBoxes = await diceOnScreen();
   expect(
     dieBoxes.length,
     `[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die] the opening roll did not leave two dice on screen to read their colours: saw ${dieBoxes.length}`,
@@ -1060,61 +1093,35 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
   }
 
   // The opening pair is read FRESH — right after the throw resolves, before the
-  // player plays either die. A die the player has ALREADY played is faded
-  // (`.die.used`, opacity .32) and its colour is no longer its own, so if the
-  // dice are already played the check looked too late and must not guess — that
-  // is decided from the game's OWN state (the remaining dice are shorter than
-  // the roll, or the roll is gone (the move was made)), never from the fade alone. A build that
-  // draws its UNPLAYED dice faded is the build's fault and is told, not alarmed.
-  const playedDice = await page.locator('[data-testid="die"]').evaluateAll((els) =>
-    els
-      .filter((el) => (el as HTMLElement).checkVisibility())
-      .filter((el) => Number.parseFloat(getComputedStyle(el as HTMLElement).opacity) < 0.9).length,
-  );
-  const stateNow = await readState(page);
-  // "played" is read from the dice, never the turn: the opening hands the turn to
-  // black by right of the throw before any die is played, so `turn !== "white"`
-  // would flag an unplayed pair as already spent. A die is spent when it leaves
-  // the roll (remainingDice shorter than dice) or the roll is gone (dice cleared).
-  const alreadyPlayed = stateNow.dice.length === 0 || stateNow.remainingDice.length < stateNow.dice.length;
-  if (alreadyPlayed) {
-    expect(
-      playedDice,
-      "[setup] [needs: REQ-RENDER/die REQ-TESTID/die] the opening dice were already played (faded) when the check looked, so their colour can no longer be read — the grader looked too late",
-    ).toBe(0);
-  } else {
-    expect(
-      playedDice,
-      `[aspect: faded] [needs: REQ-RENDER/die REQ-TESTID/die] the opening dice already look greyed out as if played before either was played: ${playedDice} of the two dice read faded (opacity < 0.9) while the game's state says no die is spent`,
-    ).toBe(0);
-  }
+  // player plays either die. The opening dice are never dimmed (the spec's dice
+  // line), so a pair the page draws greyed out is the BUILD's fault and is told
+  // here, naming whose die went grey — never taken for a check that looked too
+  // late. There is no "looked too late" case left to excuse: the pair is judged
+  // as drawn.
+  const dimmed = (await diceOnScreen()).filter((die) => die.opacity < 0.9);
+  expect(
+    dimmed.length,
+    `[aspect: faded] [needs: REQ-RENDER/die REQ-TESTID/die] ${seenMarker(dimmedInWords(dimmed))} the opening dice went grey`,
+  ).toBe(0);
 
   const pieceBox = (color: "white" | "black") =>
     page.locator(`[data-testid="checker"][data-color="${color}"]`).first().boundingBox();
-  // The panel behind the dice — the backdrop a faded die composites toward.
-  const backdrop = await diceBackdropBox(page);
-  const [dieAFill, dieBFill, whitePaint, blackPaint, backdropPaint] = await sampleBoxMedianColour(page, [
+  const [dieAFill, dieBFill, whitePaint, blackPaint] = await sampleBoxMedianColour(page, [
     first,
     second,
     await pieceBox("white"),
     await pieceBox("black"),
-    backdrop,
   ]);
   expect(whitePaint !== null && blackPaint !== null, "[setup] [needs: REQ-RENDER/checker] expected a white and a black piece to read").toBe(true);
   expect(
     dieAFill !== null && dieBFill !== null && whitePaint !== null && blackPaint !== null,
     "[setup] [needs: REQ-RENDER/die REQ-RENDER/checker] a die or piece paint did not read from the picture",
   ).toBe(true);
-  // Recover each die's face through its OWN effective opacity (own × ancestors),
-  // never a fixed amount: the opening pair is owner-coloured, so a faded die is
-  // un-composited from the panel behind it and classified at full strength. At
-  // opacity 1 nothing changes, so a die faded by a filter or a colour swap is
-  // judged as drawn.
-  const [alphaA, alphaB] = await effectiveDieOpacities(page);
-  const faceA = dieAFill && backdropPaint ? recoverFill(dieAFill, backdropPaint, alphaA ?? 1) : dieAFill;
-  const faceB = dieBFill && backdropPaint ? recoverFill(dieBFill, backdropPaint, alphaB ?? 1) : dieBFill;
-  const a = luminance(faceA!);
-  const b = luminance(faceB!);
+  // Each die is judged AS DRAWN: the opening pair is never dimmed, so the fill
+  // on the picture is the fill a player sees, with nothing un-composited out of
+  // it. The pair is read once the dice have settled, before either is played.
+  const a = luminance(dieAFill!);
+  const b = luminance(dieBFill!);
   const white = luminance(whitePaint!);
   const black = luminance(blackPaint!);
   const likeBlack = (v: number) => Math.abs(v - black) < Math.abs(v - white);

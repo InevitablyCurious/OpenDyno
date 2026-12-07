@@ -1792,8 +1792,8 @@
       "repeat": "I rolled to see who goes first again, and still fewer than two dice stayed on screen."
     },
     "F61.faded": {
-      "first": "Right after the opening roll, both dice already look greyed out, as if they'd been played.",
-      "repeat": "Right after the opening roll, the dice still look greyed out, as if they'd been played."
+      "first": "On the opening roll, {seen|an opening die} went grey.",
+      "repeat": "Another new game, and on the opening roll {seen|an opening die} still went grey."
     },
     "F61.tie": {
       "first": "We threw the same number to see who goes first, and nothing on screen said \"Tie — roll again\".",
