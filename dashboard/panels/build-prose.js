@@ -20,8 +20,10 @@ const ITEM = /^\d+\)\s/;
 export function groupKind(lead) {
   const s = String(lead ?? "").toLowerCase();
   const team = /\bteam\b/.test(s);
-  if (/that fixed it/.test(s)) return "fixed";
-  if (/broken now/.test(s)) return team ? "team-regressed" : "regressed";
+  // The player's "That fixed it — …" and the team's "The team's checks pass now — …".
+  if (/that fixed it|checks pass now/.test(s)) return "fixed";
+  // "… they're broken now …" and "Hang on a minute — you broke something …".
+  if (/broken now|you broke\b/.test(s)) return team ? "team-regressed" : "regressed";
   if (team) return "team";
   if (/\bissues? that i'?ve encountered|still seeing/.test(s)) return "new";
   return "other";
@@ -31,8 +33,8 @@ export const KIND_LABEL = {
   fixed: "FIXED",
   regressed: "REGRESSED",
   new: "NEW",
-  team: "INTEGRATION",
-  "team-regressed": "INTEGRATION · REGRESSED",
+  team: "TEAM",
+  "team-regressed": "TEAM · REGRESSED",
   other: "PROBLEMS",
 };
 
@@ -79,10 +81,11 @@ function itemsOf(para) {
  *
  * @param {{attempt?:number, at?:number, text?:string}[]} msgs feedback messages
  * @param {string} tab "live" or an attempt number as a string
- * @param {{completed:number, max:number}} ctx attempts graded so far, and the cap
+ * @param {{completed:number, max:number, latest?:number, latestPassed?:boolean}} ctx attempts graded so far,
+ *   the cap, and the newest graded attempt with whether it passed
  * @returns {{text:string, meta:string} | {empty:string, meta?:string}}
  */
-export function promptForTab(msgs, tab, { completed, max }) {
+export function promptForTab(msgs, tab, { completed, max, latest = 0, latestPassed = false }) {
   const clock = (m) => (Number.isFinite(Number(m?.at)) ? ` · ${new Date(Number(m.at)).toTimeString().slice(0, 8)}` : "");
   // A message missing its attempt number takes its place in order: the first
   // is the one delivered into attempt 2.
@@ -95,6 +98,15 @@ export function promptForTab(msgs, tab, { completed, max }) {
         : "No prompt was sent — grading found nothing to report back." };
     }
     const last = list[list.length - 1];
+    // A pass after the newest problem list means none of it is still wrong: the
+    // model was moved on with a next-phase message, which is not a problem list
+    // (the operator, 2026-12-07: the panel showed fixed engine faults as "still
+    // wrong" after the engine and AI phases had passed).
+    if (latestPassed && latest >= last.a) {
+      return {
+        empty: `Nothing is wrong right now — attempt ${latest} passed. The last problems the model was told are under the attempt ${last.a - 1} tab.`,
+      };
+    }
     return { text: String(last.m.text ?? ""), meta: `newest prompt · sent into attempt ${last.a}, after grading attempt ${last.a - 1}${clock(last.m)}` };
   }
   const n = Number(tab);

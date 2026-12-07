@@ -1,7 +1,7 @@
 // The Live Build problem lists are the harness's own lines, split by shape.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseFeedback, groupKind } from "./panels/build-prose.js";
+import { parseFeedback, groupKind, KIND_LABEL } from "./panels/build-prose.js";
 
 const MSG = [
   "That fixed it — I'm not running into this any more:",
@@ -93,4 +93,30 @@ test("seven rounds are read as seven rounds — round 5 is not the last one", ()
   );
   assert.match(promptForTab(msgs, "7", { completed: 7, max: 7 }).empty, /last attempt/);
   assert.match(promptForTab(msgs, "6", { completed: 7, max: 7 }).empty, /nothing was reported/);
+});
+
+// 2026-12-07 (the operator's audit): the team's fixed lead-in read as a problem
+// ("INTEGRATION"), and fixed engine faults stayed under "what's still wrong"
+// after the engine and AI phases had passed.
+test("the team's 'checks pass now' and the player's 'that fixed it' are both FIXED", () => {
+  assert.equal(groupKind("The team's checks pass now — this doesn't happen any more:"), "fixed");
+  assert.equal(groupKind("The team's checks pass now — these don't happen any more:"), "fixed");
+  assert.equal(groupKind("That fixed it — this doesn't happen any more:"), "fixed");
+  assert.equal(groupKind("Hang on a minute — you broke something that was working before. It was right until you started the pieces:"), "regressed");
+  assert.equal(groupKind("My software team checked the engine's code and found these problems:"), "team");
+  assert.equal(KIND_LABEL.team, "TEAM");
+  assert.equal(KIND_LABEL["team-regressed"], "TEAM · REGRESSED");
+});
+
+test("after a pass, live says nothing is wrong and points at the old prompt's tab", () => {
+  const msgs = [M(3, "three"), M(5, "five")];
+  const passed = promptForTab(msgs, "live", { completed: 6, max: 6, latest: 6, latestPassed: true });
+  assert.equal(passed.text, undefined);
+  assert.match(passed.empty, /Nothing is wrong right now — attempt 6 passed/);
+  assert.match(passed.empty, /attempt 4 tab/);
+  // The old prompt is still there under its own tab.
+  assert.equal(promptForTab(msgs, "4", { completed: 6, max: 6, latest: 6, latestPassed: true }).text, "five");
+  // A failed newest round, or a prompt newer than the pass, still shows the prompt.
+  assert.equal(promptForTab(msgs, "live", { completed: 6, max: 6, latest: 6, latestPassed: false }).text, "five");
+  assert.equal(promptForTab([M(7, "seven")], "live", { completed: 6, max: 6, latest: 6, latestPassed: true }).text, "seven");
 });

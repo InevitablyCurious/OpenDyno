@@ -550,6 +550,13 @@ function lastRoundFailed(view) {
   return newest?.verdict === "FAIL";
 }
 
+/** Whether the newest graded round passed — then nothing from an earlier prompt is still wrong. */
+function lastRoundPassed(view) {
+  const rounds = Array.isArray(view?.live?.attempts) ? view.live.attempts : [];
+  const newest = rounds.reduce((top, r) => ((Number(r?.attempt) || 0) > (Number(top?.attempt) || 0) ? r : top), null);
+  return newest?.verdict === "PASS";
+}
+
 /** The round the newest prompt in hand was sent into; 0 when none. */
 function newestPromptInto() {
   if (!Array.isArray(feedbackMsgs)) return 0;
@@ -578,6 +585,8 @@ function renderWrong() {
     : promptForTab(feedbackMsgs, activeTab, {
         completed: completedAttempts(lastView),
         max: observedAttempts(lastView?.live?.attempts),
+        latest: latestAttempt(lastView),
+        latestPassed: lastRoundPassed(lastView),
       });
   const sig = JSON.stringify([activeTab, shown.empty ?? null, shown.meta ?? null, shown.text ?? null]);
   // Kept here, not on the element: the board's patch syncs a preserved
