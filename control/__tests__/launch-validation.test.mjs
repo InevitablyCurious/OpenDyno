@@ -5,7 +5,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { confirmationToken, restatement, refuse, DEFAULT_BENCH_PURPOSE } from "../contract.mjs";
-import { finishValidate } from "../lib/validate.mjs";
+import { normalizeCompact } from "../compaction.mjs";
+import { finishValidate, validateStart } from "../lib/validate.mjs";
 import { RETIRED_ALIASES, readRoster } from "../roster.mjs";
 import { COMPACT_DEFAULT_CEILING, CONTEXT_ADVISORY_FLOOR } from "../cloud.mjs";
 
@@ -137,10 +138,10 @@ test("changing ANY parameter invalidates the token", () => {
   // The substrate is in the token: a local confirmation must never start a
   // billed cloud cell.
   assert.notEqual(t, confirmationToken({ ...base, kind: "cloud" }));
-  // Compaction changes what the cell DOES — six extra model turns and a
-  // turn/token scale no uncompacted cell shares. A token minted for one must
-  // never confirm the other.
-  assert.notEqual(t, confirmationToken({ ...base, compact: true }));
+  // Compaction changes what the cell DOES — a compacted session runs on a
+  // different turn/token scale than an uncompacted one, and each mode compacts
+  // at a different point. A token minted for one must never confirm another.
+  assert.notEqual(t, confirmationToken({ ...base, compact: "after-build" }));
 });
 
 test("NO CHAIN, NO SEED: a start payload has no chain/seed concept at all", async () => {
@@ -184,16 +185,56 @@ test("NO CHAIN, NO SEED: a start payload has no chain/seed concept at all", asyn
   }
 });
 
-test("COMPACTION: the token separates on from off, and the restatement says which", () => {
+test("COMPACTION: the token separates every mode, and the restatement names it", () => {
   const base = { model: "m", variant: "a", org: null, kind: "local" };
-  assert.notEqual(
-    confirmationToken({ ...base, compact: true }),
-    confirmationToken({ ...base, compact: false }),
+  const tokens = ["off", "after-build", "every-idle"].map((m) =>
+    confirmationToken({ ...base, compact: m }),
   );
-  // STATED EITHER WAY. An operator who sees nothing cannot tell a cell that
-  // declined compaction from one that was never offered it.
-  assert.match(restatement({ ...base, compact: true }), /compaction: ON/);
-  assert.match(restatement({ ...base, compact: false }), /compaction: OFF/);
+  assert.equal(new Set(tokens).size, 3, "each mode is its own token");
+  // STATED PLAINLY. An operator who sees nothing cannot tell which compaction
+  // mode the cell will run — and a delta across two modes measures compaction.
+  assert.match(restatement({ ...base, compact: "off" }), /compaction: OFF/);
+  assert.match(restatement({ ...base, compact: "after-build" }), /compaction: AFTER-BUILD/);
+  assert.match(restatement({ ...base, compact: "every-idle" }), /compaction: EVERY-IDLE/);
+  // A refused-by-omission mode never reaches the words: the default is OFF.
+  assert.match(restatement(base), /compaction: OFF/);
+});
+
+test("COMPACTION: an unknown mode is refused BY NAME, and the legacy bools still map", async () => {
+  // The mode travels as a STRING now (off / after-build / every-idle). The one
+  // place that decides what a value means is compaction.mjs, and it refuses an
+  // unknown mode rather than coercing it to something the operator never saw.
+  const src = readFileSync(join(BENCH, "control", "lib", "validate.mjs"), "utf8");
+  assert.match(src, /refuse\("unknown_compact_mode"/);
+  const compaction = readFileSync(join(BENCH, "control", "compaction.mjs"), "utf8");
+  for (const mode of ["off", "after-build", "every-idle"]) {
+    assert.ok(compaction.includes(`"${mode}"`), `the vocabulary names "${mode}"`);
+  }
+  assert.match(compaction, /new Map\(\[\[true, "after-build"\], \[false, "off"\]\]\)/,
+    "the legacy bools map to named modes, never to a fifth value");
+
+  // And the mapping itself, executed rather than read.
+  assert.deepEqual(normalizeCompact(true), { ok: true, value: "after-build" });
+  assert.deepEqual(normalizeCompact(false), { ok: true, value: "off" });
+  assert.deepEqual(normalizeCompact(undefined), { ok: true, value: null });
+  assert.deepEqual(normalizeCompact(null), { ok: true, value: null });
+  assert.deepEqual(normalizeCompact("every-idle"), { ok: true, value: "every-idle" });
+  const bad = normalizeCompact("sometimes");
+  assert.equal(bad.ok, false);
+  assert.match(bad.reason, /"off", "after-build", or "every-idle"/, "the refusal names the vocabulary");
+
+  // The start REFUSES it too, and names the mode — the compact check runs before
+  // anything that needs a roster, so this needs none.
+  const refused = await validateStart(
+    { model: "m", variant: "a", compact: "sometimes" },
+    null,
+    null,
+    { requireConfirm: false },
+  );
+  assert.equal(refused.ok, false);
+  assert.equal(refused.code, "unknown_compact_mode");
+  assert.match(refused.reason, /unknown compaction mode "sometimes"/);
+  assert.match(refused.reason, /"off", "after-build", or "every-idle"/);
 });
 
 test("COMPACTION: the default follows the context window, on both substrates", () => {
@@ -205,8 +246,11 @@ test("COMPACTION: the default follows the context window, on both substrates", (
   assert.match(src, /function compactDefaultFor\(entry\)/);
   assert.match(src, /COMPACT_DEFAULT_CEILING/);
   // An unknown window compacts: a model nobody could size is likelier narrow
-  // than roomy, and six turns is the cheaper mistake.
-  assert.match(src, /if \(!known\.length\) return true;/);
+  // than roomy, and a compacted idle is the cheaper mistake.
+  assert.match(src, /if \(!known\.length\) return "every-idle";/);
+  // Below the ceiling the build crowds out the repair phase, so it compacts;
+  // at or above it the cell keeps its full transcript.
+  assert.match(src, /Math\.min\(\.\.\.known\) < COMPACT_DEFAULT_CEILING \? "every-idle" : "off"/);
 });
 
 test("COMPACTION: the ceiling is its own constant, not the advisory floor", () => {
@@ -224,7 +268,11 @@ test("COMPACTION: the start passes the flag EXPLICITLY, never by omission", () =
   // Both forms, always. Passing nothing when compaction is off would hand the
   // decision back to a default and the variant the operator confirmed would stop
   // being the variant guaranteed to run.
-  assert.match(src, /compact \? "--compact" : "--no-compact"/);
+  assert.match(src, /const compactFlag\s*=/);
+  assert.match(src, /compact === "every-idle" \? "--compact-every-idle"/);
+  assert.match(src, /compact === "after-build" \? "--compact"/);
+  assert.match(src, /: "--no-compact"/);
+  assert.match(src, /argv\.push\("run", "--variant", variant, compactFlag\)/);
 });
 
 test("REQUIRE TODOS: every name that reads the value is in a scope that HAS it", () => {

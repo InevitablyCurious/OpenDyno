@@ -447,7 +447,7 @@ def _one_layer_phase() -> list[Phase]:
     return _layered_phases(1)
 
 
-def _make_runner(tmp_path: Path, *, compact: bool = False) -> ChallengeRunner:
+def _make_runner(tmp_path: Path, *, compact: bool | str = False) -> ChallengeRunner:
     return ChallengeRunner(
         task_dir=TASK_DIR,
         work_root=tmp_path / "work-root",

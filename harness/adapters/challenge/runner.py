@@ -48,6 +48,7 @@ from harness.checkpoint import (
     record_checkpoint,
     seed_worktree_from_checkpoint,
 )
+from harness.compaction_mode import normalize_compaction_mode
 from harness.context_budget import CONTEXT_EXHAUSTED, model_limits
 from harness.serve_client import WORKER_DIED
 from harness.egress import egress_container_name
@@ -409,7 +410,7 @@ class ChallengeRunner(
         logger: Any = None,
         progress: Callable[[str], None] | None = None,
         gate_roster_path: Path | str | None = None,
-        compact: bool = False,
+        compact: bool | str = False,
         require_todos: bool = False,
         pause_after_grade: bool = False,
         source_commit: str | None = None,
@@ -445,7 +446,7 @@ class ChallengeRunner(
         # run. Defaults False so every existing construction site (tests, direct
         # callers) keeps today's behaviour rather than silently acquiring six
         # extra model turns.
-        self.compact = bool(compact)
+        self.compact = normalize_compaction_mode(compact)
         # Benchmark run-condition, off unless the operator asked for it.
         self.require_todos = bool(require_todos)
         # Operator pause between grades (WO-PAUSE-AFTER-GRADE). Off by default:
@@ -2591,6 +2592,26 @@ class ChallengeRunner(
                             termination_reason = "harness_error"
                             cell_terminal = True
                             break
+
+                        # ── EVERY-IDLE COMPACTION ──────────────────────────
+                        # `every-idle` compacts once per drive: after the
+                        # feedback drive returns and its terminal checks pass,
+                        # before the loop grades again, so the next round's
+                        # problems land in a compacted session. It runs BELOW
+                        # the NEXT grade's watermark (captured after this), so
+                        # it never counts toward compactions_since_grade — the
+                        # same ordering that keeps the build compaction
+                        # invisible. Any terminal `break` above already left
+                        # the body, so an abnormally-ended drive skips it.
+                        if self.compact == "every-idle":
+                            self._compact_after_drive(
+                                serve_client=self._serve_client,
+                                session_id=session_id,
+                                run_label=run_label,
+                                attempt=attempt,
+                                phase_label=phase_label(phase, "troubleshooting"),
+                                tokens_before=feedback_run.context_peak_tokens,
+                            )
 
                     if cell_terminal:
                         break

@@ -140,7 +140,7 @@ test("VERIFY: a superseded batch refuses to be a floor", async (t) => {
 });
 
 test("VERIFY: model, challenge and compaction are the batch's own identity, never compared", async () => {
-  const batch = syntheticBatch("/tmp/never-read", syntheticValues({ model: "another/model", compaction: true }));
+  const batch = syntheticBatch("/tmp/never-read", syntheticValues({ model: "another/model", compaction: "every-idle" }));
   assert.equal(await verifyAgainstCurrentCode(batch, { current: FIXTURE_CODE }), false);
   assert.equal(batch.void, false);
 });

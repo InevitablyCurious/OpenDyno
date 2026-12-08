@@ -13,6 +13,7 @@ import {
   COMPACT_DEFAULT_CEILING,
 } from "../cloud.mjs";
 import { substrateRefreshInFlight } from "../tooljobs.mjs";
+import { normalizeCompact } from "../compaction.mjs";
 // The serial gate's one source of in-flight truth: the N-slot run ledger.
 import { inFlightModels } from "../run-ledger.mjs";
 import { args, BENCH_ROOT } from "../state.mjs";
@@ -32,10 +33,12 @@ export async function validateStart(
 ) {
   const model = typeof payload?.model === "string" ? payload.model.trim() : "";
   const variant = payload?.variant === "b" || payload?.variant === "a" ? payload.variant : null;
-  // Tri-state: true/false are the operator's choice; undefined means the model's
-  // context window decides (in finishValidate). Never coerced to false.
-  const compactRequested =
-    payload?.compact === true ? true : payload?.compact === false ? false : null;
+  // Tri-state: the operator's explicit mode (off / after-build / every-idle) or
+  // a legacy bool; undefined means the model's context window decides (in
+  // finishValidate). An unknown mode is refused BY NAME, never coerced.
+  const compactNorm = normalizeCompact(payload?.compact);
+  if (!compactNorm.ok) return refuse("unknown_compact_mode", compactNorm.reason);
+  const compactRequested = compactNorm.value;
   // Plain boolean: no server default, so absent means off.
   const requireTodos = payload?.requireTodos === true;
   // Absent = the installation's default challenge. Named, it must exist and be
@@ -152,15 +155,16 @@ export async function validateStart(
 /**
  * Where compaction defaults on — the only place this rule lives. Below
  * COMPACT_DEFAULT_CEILING the build crowds out the repair phase, so it starts
- * on. Reads the smaller of the declared and runtime windows; an unknown window
- * defaults on (six turns is cheap next to running out of room).
+ * on; at or above it the cell keeps its full transcript. Reads the smaller of
+ * the declared and runtime windows; an unknown window defaults on (a compacted
+ * idle is cheap next to running out of room). Returns a MODE STRING.
  */
 export function compactDefaultFor(entry) {
   const declared = Number(entry?.declared_context);
   const max = Number(entry?.max_context);
   const known = [declared, max].filter((n) => Number.isFinite(n) && n > 0);
-  if (!known.length) return true;
-  return Math.min(...known) < COMPACT_DEFAULT_CEILING;
+  if (!known.length) return "every-idle";
+  return Math.min(...known) < COMPACT_DEFAULT_CEILING ? "every-idle" : "off";
 }
 
 /**
@@ -229,7 +233,8 @@ export async function finishValidate(
   // launch — the only gates left are capacity (the N-slot ledger) and the
   // roster's own eligibility.
 
-  // The operator's explicit choice wins; otherwise the model's window decides.
+  // The operator's explicit mode wins; otherwise the model's window decides.
+  // Either way `compact` is now a MODE STRING (off / after-build / every-idle).
   const compact = compactRequested ?? compactDefaultFor(entry);
 
   const resumed = await resolveResume(payload?.resume, { runsRoot, devPause });

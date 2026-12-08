@@ -35,7 +35,7 @@ const ui = {
   // "a" for a baseline; "b" when entered from [+ run].
   variant: "a",
   // Tri-state: null = the server's default stands (it knows the context window);
-  // true/false = the operator's override.
+  // "off" / "after-build" / "every-idle" = the operator's explicit mode.
   compact: null,
 
   // "Working" and "refused" are different facts; never shown as each other.
@@ -147,11 +147,14 @@ export function setCreateModel(id) {
 }
 
 /**
- * Flip the compaction toggle relative to what is shown, not to null, so the
- * first click always changes what the operator sees.
+ * Cycle the compaction toggle relative to what is shown, not to null, so the
+ * first click always changes what the operator sees. Three named modes, in the
+ * order off → after-build → every-idle.
  */
 export function toggleCreateCompact(shown) {
-  ui.compact = !(ui.compact ?? shown);
+  const cur = ui.compact ?? shown;
+  const idx = Math.max(0, COMPACTION_MODES.indexOf(cur));
+  ui.compact = COMPACTION_MODES[(idx + 1) % COMPACTION_MODES.length];
 }
 
 export function setCreateQuery(q) {
@@ -398,10 +401,25 @@ function keyLine(cloud) {
  */
 const COMPACT_DEFAULT_CEILING = 524288;
 
+// The mode vocabulary, mirrored from control/compaction.mjs (this module cannot
+// import from the control plane). The strings must stay identical.
+const COMPACTION_MODES = ["off", "after-build", "every-idle"];
+const COMPACTION_TEXT = {
+  off: "compaction OFF — no compaction",
+  "after-build": "compaction AFTER-BUILD — compact after each build chunk",
+  "every-idle": "compaction EVERY-IDLE — compact after each build chunk and each troubleshooting round",
+};
+
+const COMPACTION_META = {
+  off: "the build keeps its full transcript",
+  "after-build": "after each build chunk, never during troubleshooting",
+  "every-idle": "after each build chunk and each troubleshooting round",
+};
+
 function compactDefaultFor(m) {
   const ctx = Number(m?.context);
-  if (!Number.isFinite(ctx) || ctx <= 0) return true; // unknown window → compact
-  return ctx < COMPACT_DEFAULT_CEILING;
+  if (!Number.isFinite(ctx) || ctx <= 0) return "every-idle"; // unknown window → compact
+  return ctx < COMPACT_DEFAULT_CEILING ? "every-idle" : "off";
 }
 
 /**
@@ -435,7 +453,7 @@ function baselineConfirm(ledger) {
   const isCloud = ui.kind === "cloud";
   const isB = (ui.variant ?? "a") === "b";
   const compactDefault = compactDefaultFor(m);
-  const compactOn = ui.compact ?? compactDefault;
+  const compactMode = ui.compact ?? compactDefault;
   const ctx = Number(m?.context);
   const ctxWord = Number.isFinite(ctx) && ctx > 0 ? `${ctx.toLocaleString()} ctx` : "context unknown";
 
@@ -459,19 +477,17 @@ function baselineConfirm(ledger) {
         })
       : ""}
     ${line({
-      glyph: compactOn ? "✓" : "○",
-      text: compactOn ? "compaction ON — compact between build chunks" : "compaction OFF — no compaction",
-      meta: compactOn
-        ? `${ctxWord} · after each of the 5 chunks, never during troubleshooting`
-        : `${ctxWord} · the build keeps its full transcript`,
-      kind: compactOn ? "on" : "off",
+      glyph: compactMode === "off" ? "○" : "✓",
+      text: COMPACTION_TEXT[compactMode],
+      meta: `${ctxWord} · ${COMPACTION_META[compactMode]}`,
+      kind: compactMode === "off" ? "off" : "on",
     })}
-    ${compactOn === compactDefault ? "" : line({
+    ${ui.compact !== null && ui.compact !== compactDefault ? line({
       glyph: "·",
-      text: `overriding the default for this model (${compactDefault ? "on" : "off"})`,
+      text: `overriding the default for this model (${compactDefault})`,
       meta: `models under ${COMPACT_DEFAULT_CEILING.toLocaleString()} ctx compact by default`,
       kind: "ghost",
-    })}
+    }) : ""}
     ${isB
       ? line({
           glyph: "·",
@@ -480,14 +496,14 @@ function baselineConfirm(ledger) {
           kind: "ghost",
         })
       : line({ glyph: "·", text: "this cell IS the floor", meta: "an A baseline is measured against nothing — it is what everything else is subtracted from", kind: "ghost" })}
-    ${compactOn ? "" : compactOffWarning(compactDefault)}`;
+    ${compactMode === "off" ? compactOffWarning(compactDefault !== "off") : ""}`;
 
   return shell({
     step: isB ? "RUN · 1" : "BASELINE · 4",
     branch: isB ? "run against the floor" : "start new baseline",
     title: "Confirm",
     body,
-    headRight: compactControl(compactOn, compactDefault),
+    headRight: compactControl(compactMode, compactDefault),
     // No back on the B variant: it was entered from a baseline row.
     back: isB ? null : "‹ back",
     cta: "START →",
@@ -497,12 +513,12 @@ function baselineConfirm(ledger) {
   });
 }
 
-/** The compaction toggle. Red when it is off against a default-on window. */
-function compactControl(compactOn, compactDefault) {
-  const overrideOff = compactOn === false && compactDefault === true;
+/** The compaction toggle. Red when it is off against a default that compacts. */
+function compactControl(compactMode, compactDefault) {
+  const overrideOff = compactMode === "off" && compactDefault !== "off";
   return `
-    <button class="ccompact-btn${overrideOff ? " override" : ""}" data-create-compact="${compactOn ? "on" : "off"}" aria-pressed="${compactOn}">
-      COMPACT: ${compactOn ? "ON" : "OFF"}
+    <button class="ccompact-btn${overrideOff ? " override" : ""}" data-create-compact="${compactMode}" aria-pressed="${compactMode !== "off"}">
+      COMPACT: ${compactMode.toUpperCase()}
     </button>`;
 }
 
@@ -618,7 +634,7 @@ export async function launchCell({ model, kind, variant = null } = {}) {
     const pf = await runPreflight({
       model: ui.model,
       // Checked unless explicitly off: "not decided" probably compacts.
-      compact: ui.compact !== false,
+      compact: ui.compact !== "off",
     });
     ui.launch.preflight = pf.ok
       ? { state: ROW.pass, detail: `${pf.total} checks passed` }

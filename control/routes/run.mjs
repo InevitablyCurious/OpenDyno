@@ -110,9 +110,9 @@ export const routes = [
         token: confirmationToken({ model, variant, kind, compact, devPause, resume }),
         restatement: restatement({ model, variant, kind, cloud, compact, devPause, resume }),
         resume: resume ? { checkpoint: resume.rel, phase: resume.phase } : null,
-        // The resolved compaction answer, so the frame shows what the token was
+        // The resolved compaction MODE, so the frame shows what the token was
         // minted for.
-        compact: compact === true,
+        compact,
         requireTodos: requireTodos === true,
         challenge: challenge?.id ?? null,
         graderWorkerTarget: graderWorkerTarget ?? null,
@@ -210,10 +210,14 @@ export const routes = [
       if (target.manifest_arg) argv.push("--manifest", target.manifest_arg);
       // `run` accepts only --variant, --proxy-base-url, --proxy-token-file; check new
       // flags against the subparser. Compaction is always passed explicitly (the
-      // harness has no default). The harness APPENDS the cell itself, so there
-      // is no --sequence-index and no plan size on this argv: one click, one
-      // append, and the harness's own ordinal is the cell's address.
-      argv.push("run", "--variant", variant, compact ? "--compact" : "--no-compact");
+      // harness has no default) as the MODE's own flag. The harness APPENDS the cell
+      // itself, so there is no --sequence-index and no plan size on this argv: one
+      // click, one append, and the harness's own ordinal is the cell's address.
+      const compactFlag =
+        compact === "every-idle" ? "--compact-every-idle"
+        : compact === "after-build" ? "--compact"
+        : "--no-compact";
+      argv.push("run", "--variant", variant, compactFlag);
       if (requireTodos) argv.push("--require-todos");
       // Pause after each grade is the dev-mode capability (devmode.mjs): the
       // harness flag is the only pause mechanism, and the server decides it.

@@ -301,8 +301,8 @@ test("START: one request launches exactly ONE cell — no concurrency, no cursor
   assert.match(handler, /spawn\(PYTHON, argv,/, "the one spawn takes the single argv array");
   assert.match(
     handler,
-    /argv\.push\("run", "--variant", variant, compact \? "--compact" : "--no-compact"\)/,
-    "the harness is told the variant and nothing about cell position",
+    /const compactFlag\s*=[\s\S]*?compact === "every-idle" \? "--compact-every-idle"[\s\S]*?argv\.push\("run", "--variant", variant, compactFlag\)/,
+    "the harness is told the variant and its compaction MODE, and nothing about cell position",
   );
 
   // 4. One ledger slot, one durable record, keyed on this run's id.

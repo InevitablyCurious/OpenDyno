@@ -15,10 +15,11 @@ test("COMPACTION: the panel proposes, the server decides", () => {
   // actually touched it. Sending `false` for "untouched" would strip compaction
   // from every model whose window asked for it.
   assert.match(src, /if \(ui\.compact !== null\) payload\.compact = ui\.compact;/);
-  // And it renders a warning when the toggle is off — the failure it prevents
-  // is silent and only surfaces hours later.
+  // And it renders a warning when the chosen mode is off — the failure it
+  // prevents is silent and only surfaces hours later. The check is nameable: a
+  // mode of "off" against a default that compacts.
   assert.match(src, /function compactOffWarning\(/);
-  assert.match(src, /\$\{compactOn \? "" : compactOffWarning\(compactDefault\)\}/);
+  assert.match(src, /compactMode === "off" \? compactOffWarning\(compactDefault !== "off"\) : ""/);
 });
 
 test("COMPACTION: the variant B cell gets a confirmation frame too", () => {

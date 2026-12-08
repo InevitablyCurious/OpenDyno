@@ -212,33 +212,45 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     run_parser.add_argument("--proxy-token-file", default=None)
     # ── CHUNK-BOUNDARY COMPACTION ───────────────────────────────────────────
     #
-    # EXPLICIT ON BOTH SIDES, WITH NO DEFAULT HERE. The default belongs to the
-    # control plane, which knows the model's context window and states its
-    # choice in the confirmation the operator reads before START. If this flag
-    # carried a default of its own there would be two rules deciding the same
-    # thing, and the one the operator confirmed would not necessarily be the one
-    # that ran. Omitting both flags leaves compaction OFF — the pre-2026-09-02
-    # behaviour — so a hand-typed CLI invocation never acquires five extra model
-    # turns it did not ask for.
+    # THREE NAMED MODES, ONE FLAG EACH, OFF BY DEFAULT HERE. The mode is a
+    # benchmark run-condition, so it is recorded as the string it names:
+    #   "off"         — no compaction at any boundary (the default).
+    #   "after-build" — compact after each build chunk, never during repair.
+    #   "every-idle"  — the above AND at the end of every troubleshooting drive.
+    # The mutually-exclusive group makes an unknown flag or a conflicting pair
+    # an argparse error; the enum itself is re-validated at the campaign-runner
+    # boundary by normalize_compaction_mode. The default stays OFF so a
+    # hand-typed CLI invocation never acquires extra model turns it did not ask
+    # for.
     compact_group = run_parser.add_mutually_exclusive_group()
-    compact_group.add_argument(
-        "--compact",
-        dest="compact",
-        action="store_true",
-        default=False,
-        help=(
-            "Compact the session after each build chunk (never during the "
-            "repair phase), costing one model turn per chunk. Trades spent "
-            "build narration for room the troubleshooting phase needs; the "
-            "turns are metered into the cell totals and reported separately."
-        ),
-    )
     compact_group.add_argument(
         "--no-compact",
         dest="compact",
-        action="store_false",
-        help="Run the build with no compaction at any boundary.",
+        action="store_const",
+        const="off",
+        help="Run with no compaction at any boundary (the default).",
     )
+    compact_group.add_argument(
+        "--compact",
+        dest="compact",
+        action="store_const",
+        const="after-build",
+        help=(
+            "Compact the session after each build chunk (never during the "
+            "repair phase), costing one model turn per chunk."
+        ),
+    )
+    compact_group.add_argument(
+        "--compact-every-idle",
+        dest="compact",
+        action="store_const",
+        const="every-idle",
+        help=(
+            "Compact the session after each build chunk AND at the end of "
+            "every troubleshooting drive, so every message lands in fresh memory."
+        ),
+    )
+    run_parser.set_defaults(compact="off")
 
     # PLAN BEFORE WORK — a benchmark run-condition, off by default.
     #

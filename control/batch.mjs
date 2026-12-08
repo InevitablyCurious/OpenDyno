@@ -52,7 +52,7 @@ export const FINGERPRINT_INPUTS = [
   },
   { name: "model", reason: "which model was measured" },
   { name: "challenge", reason: "which task was measured" },
-  { name: "compaction", reason: "context-budget mode (compact on/off)" },
+  { name: "compaction", reason: "compaction mode (off / after-build / every-idle)" },
   { name: "scaffold_hash", reason: "the starter files" },
   { name: "golden_hash", reason: "the reference solution" },
   {

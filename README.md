@@ -68,7 +68,7 @@ The target is a general swap surface: the agent harness or runtime, AGENTS.md an
 
 The first shipped adapter is an opencode plugin. Both variants run on one worker image; the plugin is installed in that image but listed only in a variant B cell's config, and variant A never loads it. A B cell on a vanilla image refuses to start. That is the first seam, not the boundary.
 
-The model and the challenge (including its rules and spec) are baseline settings. The compaction mode is held fixed within a comparison so it cannot confound the swap; a change that targets compaction is run as its own baseline. Everything else is a candidate for the one variable.
+The model and the challenge (including its rules and spec) are baseline settings. The compaction mode — `off`, `after-build`, or `every-idle`, the last compacting at the end of every troubleshooting drive and the default for dev and board-started runs while the CLI stays `off` — is held fixed within a comparison so it cannot confound the swap; a change that targets compaction is run as its own baseline. Everything else is a candidate for the one variable.
 
 A plugin variant can bring its own server, its own settings, a ready command that waits for background work, and a cost command that reports its own model spend. [docs/variants.md](docs/variants.md) walks through a memory system as the first worked example; the roadmap widens the adapters from there.
 

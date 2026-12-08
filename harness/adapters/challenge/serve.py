@@ -702,7 +702,7 @@ class ServeMixin:
             # (``agent=build``) never matches here and reaches the nudge path
             # below unchanged.
             if (
-                self.compact
+                self.compact != "off"
                 and serve_client.guard_killed_compactions_since(
                     session_id, class_watermark
                 )
@@ -1415,7 +1415,7 @@ class ServeMixin:
             # aborted the cell when the evidence was missing. That inverted the
             # responsibility: the component that owns the boundary is the one
             # that should compact at it.
-            if self.compact:
+            if self.compact != "off":
                 self._compact_after_chunk(
                     serve_client=serve_client,
                     session_id=session_id,
@@ -1465,5 +1465,42 @@ class ServeMixin:
         )
         self._progress(
             f"PROGRESS run_label={run_label} step=self-compact chunk={chunk} "
+            f"status=compacted compactions=1"
+        )
+
+    def _compact_after_drive(
+        self,
+        *,
+        serve_client,
+        session_id,
+        run_label,
+        attempt,
+        phase_label: dict[str, Any] | None = None,
+        tokens_before: int | None = None,
+    ):
+        """Compact the session once, at the end of a troubleshooting drive.
+
+        ``every-idle`` only: the same POST /summarize (``auto=False``) as the
+        build boundary, fired after the feedback drive returns and its terminal
+        checks pass, before the loop grades again. The next round's problems
+        land in the compacted session. The live ``compaction`` event is emitted
+        BEFORE the summarize (the pre-rewrite size is otherwise unrecoverable),
+        with ``phase_label(phase, "troubleshooting")`` and the drive's context
+        peak, exactly as the build site does with ``phase_label(phase, "build")``.
+        """
+        live = getattr(self, "_live", None)
+        if live is not None:
+            live.emit(
+                "compaction",
+                cell_seq=getattr(self, "_cell_seq", None),
+                **(phase_label or {}),
+                tokens_before=tokens_before,
+            )
+        provider_id, _, model_id = self.model.partition("/")
+        serve_client.summarize(
+            session_id, provider_id=provider_id, model_id=model_id, auto=False
+        )
+        self._progress(
+            f"PROGRESS run_label={run_label} step=self-compact phase=feedback-{attempt} "
             f"status=compacted compactions=1"
         )

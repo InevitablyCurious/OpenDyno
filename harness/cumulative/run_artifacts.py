@@ -113,6 +113,8 @@ from pathlib import Path
 import tempfile
 from typing import Any, Mapping
 
+from harness.compaction_mode import normalize_compaction_mode
+
 from .convergence import build_convergence_trend
 
 _LOG = logging.getLogger(__name__)
@@ -142,10 +144,11 @@ class RunManifest:
     #: Which challenge this cell built — the example is 'backgammon'.
     challenge: str = ""
     roster_fingerprint: str | None = None
-    # Chunk-boundary compaction, as the cell actually ran it. A compacted cell
-    # and an uncompacted one sit on different turn/token scales, so a record
-    # that does not say which it was cannot be read at all.
-    compact: bool = False
+    # Chunk-boundary compaction MODE, as the cell actually ran it — one of
+    # "off" / "after-build" / "every-idle". Each mode sits on a different
+    # turn/token scale, so a record that does not say which one it ran cannot
+    # be read at all.
+    compact: str = "off"
     # PLAN BEFORE WORK, as the cell actually ran it. Recorded for the same reason
     # as `compact`: it changes what the agent does, so two runs that disagree
     # about it are not comparable, and a run that does not record the condition
@@ -181,7 +184,7 @@ class RunManifest:
             "challenge": self.challenge,
             "roster_fingerprint": self.roster_fingerprint,
             "grader_worker_target": self.grader_worker_target,
-            "compact": bool(self.compact),
+            "compact": normalize_compaction_mode(self.compact),
             "require_todos": bool(self.require_todos),
         }
 
@@ -202,7 +205,7 @@ class RunManifest:
             template_hash=d.get("template_hash"),
             challenge=str(d.get("challenge") or ""),
             roster_fingerprint=d.get("roster_fingerprint"),
-            compact=bool(d.get("compact", False)),
+            compact=normalize_compaction_mode(d.get("compact", False)),
             require_todos=bool(d.get("require_todos", False)),
             grader_worker_target=d.get("grader_worker_target", None),
         )

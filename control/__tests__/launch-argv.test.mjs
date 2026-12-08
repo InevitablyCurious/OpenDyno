@@ -26,10 +26,15 @@ test("LAUNCH: the argv builder's flags come from `check` or from server state, n
   const region = src.slice(start, start + 1200);
 
   // The subcommand statement itself: the variant, and compaction always explicit
-  // (the harness has no default).
+  // as the MODE's own flag (the harness has no default). The mapping sits just
+  // above the push, so it is pinned on the file, not on the sliced region.
+  assert.match(src, /const compactFlag\s*=/);
+  assert.match(src, /compact === "every-idle" \? "--compact-every-idle"/);
+  assert.match(src, /compact === "after-build" \? "--compact"/);
+  assert.match(src, /: "--no-compact"/);
   assert.match(
     region,
-    /argv\.push\("run", "--variant", variant, compact \? "--compact" : "--no-compact"\)/,
+    /argv\.push\("run", "--variant", variant, compactFlag\)/,
     "the builder states the variant and the compaction choice",
   );
 
@@ -111,6 +116,7 @@ test("LAUNCH: the single run's argv names no cell position, and every flag it pu
     [
       "--cloud",
       "--compact",
+      "--compact-every-idle",
       "--grader-worker-target",
       "--manifest",
       "--model",

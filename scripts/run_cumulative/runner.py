@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from harness import config
+from harness.compaction_mode import normalize_compaction_mode
 from harness.adapters.challenge import ERROR_CAP_PER_TYPE, ErrorCapExceeded
 from harness.adapters.challenge.pricing import PricingMixin
 from harness.benv import load_bench_env
@@ -380,7 +381,7 @@ class RealSessionRunner:
         run_manifest_base_path: str | None = None,
         seed: int | None = None,
         cloud_slug: str | None = None,
-        compact: bool = False,
+        compact: bool | str = False,
         require_todos: bool = False,
         pause_after_grade: bool = False,
         grader_worker_target: float | None = None,
@@ -403,7 +404,7 @@ class RealSessionRunner:
         # Chunk-boundary compaction, as declared at launch. Campaign-wide: every
         # cell in a campaign compacts or none does, because a campaign whose
         # variants disagree about this measures compaction, not the variant.
-        self._compact = bool(compact)
+        self._compact = normalize_compaction_mode(compact)
         # PLAN BEFORE WORK, declared at launch and campaign-wide for the same
         # reason as compaction: a campaign whose variants disagree about it measures
         # the planning change, not the variant.
@@ -652,7 +653,7 @@ class RealSessionRunner:
                 template_hash=self._compute_task_template_hash(),
                 challenge=default_spec().name,
                 roster_fingerprint=None,
-                compact=bool(getattr(self, "_compact", False)),
+                compact=normalize_compaction_mode(getattr(self, "_compact", False)),
                 require_todos=bool(getattr(self, "_require_todos", False)),
                 grader_worker_target=getattr(self, "_grader_worker_target", None),
             )
@@ -1251,7 +1252,7 @@ class RealSessionRunner:
             # Declared by whoever launched this campaign; the adapter never
             # re-derives it. See the flag definition for why there is exactly
             # one place this decision is made.
-            "compact": bool(getattr(self, "_compact", False)),
+            "compact": normalize_compaction_mode(getattr(self, "_compact", False)),
             "require_todos": bool(getattr(self, "_require_todos", False)),
             "pause_after_grade": bool(getattr(self, "_pause_after_grade", False)),
             "resume_checkpoint": getattr(self, "_resume_checkpoint", None),
@@ -1464,7 +1465,7 @@ def _build_real_runner(
         cloud_slug=cloud_slug,
         # Absent on any subcommand that is not `run` (only `run` declares the
         # flag), and absent means OFF — the pre-compaction behaviour.
-        compact=bool(getattr(args, "compact", False)),
+        compact=normalize_compaction_mode(getattr(args, "compact", False)),
         require_todos=bool(getattr(args, "require_todos", False)),
         pause_after_grade=bool(getattr(args, "pause_after_grade", False)),
         grader_worker_target=getattr(args, "grader_worker_target", None),

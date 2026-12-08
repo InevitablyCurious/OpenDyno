@@ -21,6 +21,9 @@ import { BENCH, FIXTURE_FP, setFixtureCode } from "./_shared.mjs";
 const FROZEN_SCAFFOLD_HASH = JSON.parse(
   await fs.readFile(path.join(BENCH, "task", "backgammon", "challenge.json"), "utf8"),
 ).scaffold_hash;
+// Re-pinned 2026-12-08: the golden changed on purpose since — later rolls in the roller's colour (c85e4c8,
+// 12-02), repeatable AI + point numbers off the points (9f914c3, 12-04), lastRoll's shape (e2eaea5), opening
+// dice never dimmed (c69be5c, 12-07). Prior f1563171… (2026-11-28).
 // Re-pinned 2026-11-28: the golden's tray halves no longer carry the off-ai / off-you tags (no check reads
 // them; the build steps no longer ask for them). Prior 9fea0212… (2026-11-25, publish hygiene: the golden's comments no longer
 // carry a personal name (they say "the operator"), so no executable byte
@@ -29,7 +32,7 @@ const FROZEN_SCAFFOLD_HASH = JSON.parse(
 // the Fast Forward button sized like the rest), before that b089311f…
 // (2026-11-04), 7508909b… (ca84fef, 2026-10-18), 942369b1…, 312720b5….
 const FROZEN_GOLDEN_HASH =
-  "f1563171587d61aa0f5952752219deedaa07dbad833889cfc998911e6e2d49a9";
+  "f973be1176eae3de1c9ef6610619e7ed72e588d68584f647be8a0c038ded9c0d";
 
 const INPUT_NAMES = FINGERPRINT_INPUTS.map((i) => i.name);
 

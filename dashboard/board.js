@@ -577,7 +577,7 @@ function onClick(e) {
   if (t.dataset.createKind) { setCreateKind(t.dataset.createKind); render(); return; }
   if (t.dataset.createModel) { setCreateModel(t.dataset.createModel); render(); return; }
   // Flip away from what is currently shown.
-  if (t.dataset.createCompact) { toggleCreateCompact(t.dataset.createCompact === "on"); render(); return; }
+  if (t.dataset.createCompact) { toggleCreateCompact(t.dataset.createCompact); render(); return; }
   if (t.hasAttribute("data-create-baseline-continue")) {
     // Runs preflight, preview and start; results land on BASELINE · 4.
     void doLaunchBaseline();

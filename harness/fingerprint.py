@@ -41,6 +41,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
+from harness.compaction_mode import normalize_compaction_mode
+
 FILENAME = "fingerprint.json"
 SCHEMA_VERSION = 1
 
@@ -107,7 +109,7 @@ def cell_fingerprint(
     grader_dir: Path,
     model: str,
     challenge: str,
-    compaction: bool,
+    compaction: bool | str,
     worker_image: Mapping[str, Any],
     harness_dir: Path | None = None,
     source_commit: str | None = None,
@@ -131,7 +133,7 @@ def cell_fingerprint(
         "grader_hash": dir_hash(Path(grader_dir), GRADER_EXCLUDED),
         "model": str(model),
         "challenge": str(challenge),
-        "compaction": bool(compaction),
+        "compaction": normalize_compaction_mode(compaction),
         "scaffold_hash": dir_hash(task_dir / "scaffold"),
         "golden_hash": dir_hash(task_dir / "golden"),
         "worker_image": {
@@ -140,7 +142,8 @@ def cell_fingerprint(
         },
     }
     # Appended in FINGERPRINT_INPUTS order: code first, then the identity that
-    # says where that code came from. str()/bool() keep the record JSON-typed.
+    # says where that code came from. str()/bool() keep the record JSON-typed;
+    # compaction is stored as its mode name, never a truthy flag.
     if harness_dir is not None:
         values["harness_hash"] = dir_hash(Path(harness_dir), PYCACHE_EXCLUDED)
     if source_commit is not None:

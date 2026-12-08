@@ -96,7 +96,7 @@ def _drive_layer_one(
     *,
     observed: list[int],
     fail_grades: int,
-    compact: bool = False,
+    compact: str = "off",
 ) -> tuple[Any, list[tuple[str, str]]]:
     """Drive the REAL plan until layer 1 goes green; return the feedback messages.
 
@@ -105,12 +105,13 @@ def _drive_layer_one(
     feedback drive, how many live compactions that round's drive reports —
     the only channel through which the model's compaction reaches the runner.
 
-    ``compact`` is the runner's build-compaction switch. True means the
-    harness's own chunked build summarized after every chunk (serve.py, ``if
-    self.compact``). A compaction no longer arms the spec re-hand, so this
-    switch now only lets a test prove the build's own summarize re-hands
-    nothing. Default False keeps every existing test's behaviour: no build
-    compaction.
+    ``compact`` is the runner's compaction MODE (``"off"`` /
+    ``"after-build"`` / ``"every-idle"``). The one a test wants here is
+    ``"after-build"``: the harness's own chunked build summarized after every
+    chunk (serve.py gates on ``self.compact != "off"``), which no drive
+    reports. A compaction no longer arms the spec re-hand, so this switch now
+    only lets a test prove the build's own summarize re-hands nothing. Default
+    ``"off"`` keeps every existing test's behaviour: no build compaction.
 
     Each returned entry is ``(phase, prompt)``: the phase label the drive was
     called with (``feedback-1``, ...) and the message the runner composed for
@@ -321,11 +322,11 @@ def test_the_builds_own_compaction_does_not_rehand_the_spec(
     """(e) The harness's OWN build compaction re-hands nothing.
 
     NOTHING HERE OBSERVES A LIVE COMPACTION: every feedback drive reports zero,
-    and ``compact=True`` makes ``serve.py`` summarize after the build chunk —
-    the one compaction no drive reports. That used to arm the first feedback
-    message with the spec. It no longer does: the first message the model reads
-    after the build is the ordinary complaint, and the second is the same
-    ordinary complaint again.
+    and ``compact="after-build"`` makes ``serve.py`` summarize after the build
+    chunk — the one compaction no drive reports. That used to arm the first
+    feedback message with the spec. It no longer does: the first message the
+    model reads after the build is the ordinary complaint, and the second is
+    the same ordinary complaint again.
     """
     pack = _pack()
     spec = pack.build_step_message(L1_PHASE)
@@ -337,7 +338,7 @@ def test_the_builds_own_compaction_does_not_rehand_the_spec(
     assert told, "the layer-1 gate resolves to a told line"
 
     result, feedback = _drive_layer_one(
-        monkeypatch, tmp_path, observed=[0, 0], fail_grades=2, compact=True
+        monkeypatch, tmp_path, observed=[0, 0], fail_grades=2, compact="after-build"
     )
 
     assert [phase for phase, _ in feedback] == _feedback_labels(2)

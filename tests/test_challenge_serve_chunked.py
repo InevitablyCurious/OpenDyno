@@ -110,7 +110,7 @@ def test_compaction_off_fires_no_compaction_at_all(tmp_path: Path) -> None:
     path has to stay exactly what it was, or every cell that declined
     compaction silently changed scale."""
     runner = _make_runner(tmp_path)
-    assert runner.compact is False, "compaction must default OFF"
+    assert runner.compact == "off", "compaction must default OFF"
     client = _FakeServeClient()
     client.metrics_script = [
         dict(_ZERO_METRICS),  # chunk-1 baseline

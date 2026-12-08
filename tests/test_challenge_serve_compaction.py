@@ -14,10 +14,11 @@ opencode auto-retries those, so one kill is a self-sustaining storm: the drive
 fails fast (``compaction_loop_killed``) instead of nudging a session that will
 only compact again.
 
-The other half of the cadence is the one worth guarding: REPAIR NEVER COMPACTS.
-The troubleshooting transcript is the model's record of what it already tried;
-the build's narration is spent context. Shared fakes:
-tests/_serve_drive_fakes.py.
+The other half of the cadence is the split worth guarding: a DRIVE never
+compacts. The build boundary is a build-driver write, and the ``every-idle``
+drive-end compaction is a LOOP-level hook that fires only after the feedback
+drive returns and its terminal checks pass — so a directly driven repair round
+summarizes nothing in any mode. Shared fakes: tests/_serve_drive_fakes.py.
 """
 
 from __future__ import annotations
@@ -90,7 +91,7 @@ def test_a_run_without_the_flag_never_summarizes(tmp_path: Path) -> None:
     """No flag, no write. The OFF path is what every cell that declined
     compaction runs, so it must stay byte-for-byte the drive it always was."""
     runner = _make_runner(tmp_path)
-    assert runner.compact is False, "compaction defaults OFF"
+    assert runner.compact == "off", "compaction defaults OFF"
     client = _FakeServeClient()
     client.metrics_script = [
         dict(_ZERO_METRICS),
@@ -148,16 +149,21 @@ def test_a_chunk_that_ran_out_of_room_is_not_compacted(tmp_path: Path) -> None:
     assert len(client.sent_prompts) == 1, "the next chunk never starts"
 
 
-def test_repair_attempts_never_compact(tmp_path: Path) -> None:
-    """THE OTHER HALF OF THE CADENCE, and the one worth guarding.
+@pytest.mark.parametrize("compact", [True, "after-build", "every-idle"])
+def test_a_repair_drive_never_compacts_whatever_the_mode(
+    tmp_path: Path, compact: bool | str
+) -> None:
+    """COMPACTION IS NOT A DRIVE'S JOB, in any mode.
 
-    Compaction lives in the chunked BUILD driver only. The repair loop drives
-    through `_run_cell_attempt`, which never summarized and never will — the
-    troubleshooting transcript is the model's record of what it has already
-    tried, and compacting it away is the failure the whole change exists to
-    prevent.
+    The two harness compaction sites are a BUILD-DRIVER boundary
+    (``_run_opencode_serve_chunked``) and a LOOP-level hook after a feedback
+    drive returns (``_run_cell_impl``, ``every-idle`` only). Neither lives
+    inside ``_run_cell_attempt``, so a repair round driven directly — which is
+    what this test does — summarizes nothing even under ``every-idle``, the one
+    mode that does compact at a drive's END. The call is pinned here so a mode
+    can never quietly move a compaction INTO the drive.
     """
-    runner = _make_runner(tmp_path, compact=True)
+    runner = _make_runner(tmp_path, compact=compact)
     client = _FakeServeClient()
     runner._serve_client = client
     runner._cell_session_id = "ses_repair"
@@ -181,11 +187,12 @@ def test_repair_attempts_never_compact(tmp_path: Path) -> None:
         )
 
     assert client.summarize_calls == [], (
-        "the flag is set, and every repair round still declined to compact"
+        f"mode {compact!r}: a drive never summarizes — the drive-end compaction "
+        "is a loop-level hook, not a drive-level one"
     )
     for _, text in client.sent_prompts:
         assert "okp_compact_session" not in text, (
-            "the repair phase must never ask for compaction, whatever the flag says"
+            "the repair phase must never ask for compaction, whatever the mode says"
         )
         assert "CHUNK FINISHED" not in text, (
             "the deleted completion marker must not reappear in any prompt"

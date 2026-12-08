@@ -4,7 +4,8 @@ Variant A is the harness as it is. Variant B is the same harness with one change
 gets in.
 
 The model, the challenge (including its rules and spec) and the compaction mode are baseline settings; a
-variant B holds them fixed.
+variant B holds them fixed. The mode is `off`, `after-build`, or `every-idle` — `every-idle` compacts at the
+end of every troubleshooting drive too, and defaults to it for dev and board-started runs, `off` at the CLI.
 
 ## Plugging a change in
 

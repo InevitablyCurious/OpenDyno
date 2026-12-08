@@ -43,7 +43,7 @@ function makeValues(overrides = {}) {
     grader_hash: "grader-1",
     model: "m-a",
     challenge: "backgammon",
-    compaction: false,
+    compaction: "off",
     scaffold_hash: "scaffold-1",
     golden_hash: "golden-1",
     worker_image: { image_id: "sha256:img-1", created: "2026-01-01T00:00:00Z" },
@@ -215,7 +215,7 @@ test("BATCH: fingerprintVerdict names the first changed input with its reason", 
 
   const compactionFlipped = fingerprintVerdict(
     fp,
-    computeFingerprint(makeValues({ compaction: true })),
+    computeFingerprint(makeValues({ compaction: "every-idle" })),
   );
   assert.equal(compactionFlipped.valid, false);
   assert.equal(compactionFlipped.changedInput, "compaction");
