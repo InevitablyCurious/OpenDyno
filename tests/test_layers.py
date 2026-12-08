@@ -47,7 +47,8 @@ def test_load_layers_reads_the_map() -> None:
     # G42 and G43 added (2026-12-04: the two determinism gates, layers.json "G42": 3, "G43": 3).
     # F98 added (whole-game driver, stage 20, layer 3).
     # F76 removed (176->175); F25 removed (175->174).
-    assert len(LAYERS.checks) == 174
+    # G44 added (the smaller-only play gate, 2026-12-07): 174->175.
+    assert len(LAYERS.checks) == 175
     assert len(LAYERS.stages) == 20
     assert LAYERS.stages[1] == 1  # first look, the board surface
     assert LAYERS.stages[6] == 1  # first look's last stage, the pieces

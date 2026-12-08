@@ -195,6 +195,12 @@
       "how": "The software team seeds the same position and dice and runs the computer's turn through POST /api/ai twice; the two answers must be identical. A difference is told with the position, the dice, the difficulty and the two different answers.",
       "looks": "code"
     },
+    "G44": {
+      "name": "The engine's whole turns use the higher die when only one number plays",
+      "what": "When either of the two numbers moves a checker but no play uses both, the engine lists only the bigger number alone as a whole turn; the smaller number alone is not a whole turn. When only the smaller number can be played, that smaller move is the whole turn.",
+      "how": "Through the engine's named functions on fixed scenes, both colours: a turn the engine reports as using one die must use the bigger of the two numbers when both are individually playable, and must use the smaller when only it is playable.",
+      "looks": "code"
+    },
     "G24": {
       "name": "Accepting the computer's double",
       "what": "Accepting the computer's double makes the cube 2 and owned by the player.",
@@ -1243,6 +1249,7 @@
         "F33",
         "F78",
         "G05",
+        "G44",
         "REQ-RENDER/die-reload",
         "F21",
         "F48",

@@ -40,7 +40,7 @@ A **cell** is one agent session building the app through every phase, graded aft
 
 The grader does not ask a model whether the build works. It boots it, plays it, and checks it: conformance checks for the names, routes and debug seam the spec fixes; backend checks in vitest against the engine and server; page checks in Playwright against the real DOM.
 
-One grade is **254 checks across 19 moments** in the bundled challenge. No model writes the verdict, and no model writes the feedback.
+One grade is **257 checks across 20 moments** in the bundled challenge. No model writes the verdict, and no model writes the feedback.
 
 ### The agent never sees the test
 
@@ -93,7 +93,7 @@ The control plane (`:8718`) is the only process that writes. The board (`:8717`)
 
 ### It is built for long work
 
-The bundled challenge builds in **7 phases**: engine, AI, server, board, pieces, gameplay, then wiring and verification. After every attempt, all 254 checks run again on a clean copy of the agent's code.
+The bundled challenge builds in **7 phases**: engine, AI, server, board, pieces, gameplay, then wiring and verification. After every attempt, all 257 checks run again on a clean copy of the agent's code.
 
 There is no fixed retry cap. A cell keeps working until it passes, runs out of context or budget, or is stopped. Context compaction is recorded when it happens. Every graded attempt leaves a **checkpoint**, so any attempt can be replayed, played on the board, or resumed.
 
@@ -149,7 +149,7 @@ The board's single-number Δ is turns against the fingerprint's baseline average
 
 ## How a run works
 
-![One cell from start to finish: isolate, build in phases, grade 254 checks, then either pass to the next phase or tell the first fault, checkpoint, and retry](docs/diagrams/run-pipeline.svg)
+![One cell from start to finish: isolate, build in phases, grade 257 checks, then either pass to the next phase or tell the first fault, checkpoint, and retry](docs/diagrams/run-pipeline.svg)
 
 1. **Isolate.** A fresh worktree from the challenge's starting files, in its own containers, on a sidecar-only network.
 2. **Build in phases.** The agent gets its slice of the spec for each phase: engine, AI, server, then the page in three layers, then wiring and verification.
@@ -231,7 +231,7 @@ Today's plugin adapter is not part of the first run: a B cell on a vanilla image
 
 Backgammon against a computer opponent: an engine, a server, a page, a doubling cube, and an AI with three difficulties.
 
-It is big enough to need real work, small enough to finish, and nobody's novel invention — so the agent is graded on building, not on guessing what we meant. A sample local cell took about 22 minutes on a 35B model, reached 85 turns, and passed all 254 checks on its second grade. Those numbers are from one early run, not a published measurement; your model, hardware and challenge will differ.
+It is big enough to need real work, small enough to finish, and nobody's novel invention — so the agent is graded on building, not on guessing what we meant. A sample local cell took about 22 minutes on a 35B model, reached 85 turns, and passed all 257 checks on its second grade. Those numbers are from one early run, not a published measurement; your model, hardware and challenge will differ.
 
 The challenge is the worked example, not the product. To write your own — spec, scaffold, reference solution and grading suite — start from [challenges/TEMPLATE](challenges/TEMPLATE/README.md). A challenge is its own git repo; [challenges/README.md](challenges/README.md) explains how it is loaded.
 

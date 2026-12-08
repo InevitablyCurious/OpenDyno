@@ -2583,6 +2583,18 @@
       "first": "They played the computer's move through your server two times on the same position and dice, and the board it left differed: {measured}.",
       "repeat": "They played the computer's move through your server again on the same position and dice, and the board it left still differed: {measured}."
     },
+    "G44": {
+      "first": "Their checks of your engine: when only one of the two numbers can be used, only the bigger one is a legal turn.",
+      "repeat": "Your engine still doesn't follow the rule for a turn where only one of the two numbers can be used."
+    },
+    "G44.bigger": {
+      "first": "Their checks of your engine: {measured} — when only one of the two numbers can be used, only the bigger one is a legal turn.",
+      "repeat": "Your engine still offers the smaller number alone: {measured}."
+    },
+    "G44.smaller": {
+      "first": "Their checks of your engine: {measured} — when only the smaller number can be used, the smaller number is played.",
+      "repeat": "Your engine still doesn't offer the smaller number when it's the only one that can be used: {measured}."
+    },
     "G41.bothdice": {
       "first": "Their checks of your server: {measured}. The rule for which numbers are played: both of them whenever they can both be played, in either order (on doubles, as many of the four as can be played). When the two can't both be played, only one is: the bigger one if it has a move, the smaller one only when the bigger one has nowhere to go. legalMoves list every move that keeps to that rule.",
       "repeat": "Their checks of your server again: {measured} — both numbers are listed whenever both can be played; only when just one can is it the bigger one alone."

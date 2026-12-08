@@ -3,6 +3,7 @@ import {
   api,
   debugRoll,
   debugSetState,
+  describePosition,
   emptyPoints,
   getState,
   loadEngine,
@@ -257,5 +258,141 @@ describe("Backgammon backend gates 01-08", () => {
     expect(norm(dieFiveMoves)).not.toContain("3-25-5");
     // The exact 5 not bearing off is the exact-die gate's finding (E03).
     expect(norm(dieFiveMoves), "[aspect: exact] [needs: E03]").toEqual(norm([{ from: 5, to: 25, die: 5 }]));
+  });
+
+  // The other half of the higher-die rule (G30 judges the computer playing it;
+  // this judges the engine's own list). When either number moves a checker but
+  // no play uses both, only the BIGGER number is a legal whole turn: proof run
+  // listed both 6 -> 8 (die 2) and 6 -> 11 (die 5) for black on 6 with a roll of
+  // 2 and 5, and the rule allows only 6 -> 11. And when only the smaller number
+  // can be played at all, that smaller move IS the whole turn and must be
+  // offered. Every word below is measured on the build's own engine.
+  it("[G44] REQ-MOVES — the higher die is the only whole turn when one number plays", () => {
+    const safe = <T,>(f: () => T, fallback: T): T => {
+      try {
+        return f();
+      } catch {
+        return fallback;
+      }
+    };
+    const where = (n: number, isFrom: boolean) =>
+      isFrom && n === 0 ? "bar" : !isFrom && (n === 25 || n === 0) ? "off" : String(n);
+    const moveText = (m: Move) => `${where(m.from, true)} to ${where(m.to, false)}`;
+    const countClause = (n: number) => `your engine says ${n} of the two numbers can be played`;
+    // Each listed turn's fragment: the die it used and the one move the engine itself returned.
+    const fragmentsOf = (turns: { moves?: Move[] }[]): string[] => {
+      const byDie = new Map<number, Move>();
+      for (const t of turns) {
+        const first = (t.moves ?? [])[0];
+        if (first && !byDie.has(first.die)) byDie.set(first.die, first);
+      }
+      return [...byDie.keys()]
+        .sort((a, b) => a - b)
+        .map((die) => `the ${die} alone (${moveText(byDie.get(die) as Move)})`);
+    };
+    const distinctDies = (t: { moves?: Move[] }) => new Set((t.moves ?? []).map((m) => m.die)).size;
+
+    // Both numbers are playable alone, so a whole turn may use only the bigger.
+    const biggerScenes = [
+      { side: "black", from: 6, at: { 6: -1, 13: 2, 8: 1 }, off: { white: 12, black: 14 }, dice: [5, 2] },
+      { side: "white", from: 19, at: { 19: 1, 12: -2, 17: -1 }, off: { white: 14, black: 12 }, dice: [5, 2] },
+      { side: "black", from: 5, at: { 5: -1, 11: 2 }, off: { white: 13, black: 14 }, dice: [2, 4] },
+      { side: "white", from: 20, at: { 20: 1, 14: -2 }, off: { white: 14, black: 13 }, dice: [2, 4] },
+    ];
+    for (const scene of biggerScenes) {
+      const pts = emptyPoints();
+      for (const [p, n] of Object.entries(scene.at)) pts[Number(p)] = n;
+      const board = bd(pts, { white: 0, black: 0 }, scene.off);
+      const smaller = Math.min(...scene.dice);
+      const higher = Math.max(...scene.dice);
+      const step = (die: number) => (scene.side === "black" ? scene.from + die : scene.from - die);
+      const smallerMove: Move = { from: scene.from, to: step(smaller), die: smaller };
+      const biggerMove: Move = { from: scene.from, to: step(higher), die: higher };
+      const position = describePosition(board).replace(/; dice left none$/, "");
+      const prefix = `with ${position}, and a ${smaller} and ${higher} to play`;
+      // All three answers are read once, safe-wrapped, before anything is judged.
+      const seqs = safe(
+        () => game.allSequences(board, scene.side, scene.dice) as { board: Board; moves: Move[] }[],
+        [] as { board: Board; moves: Move[] }[],
+      );
+      const lm = safe(() => game.legalMovesNow(board, scene.side, scene.dice) as Move[], [] as Move[]);
+      const mp = safe(() => game.maxPlies(board, scene.side, scene.dice), -1);
+
+      // 1. The whole-turn list: one move per turn, and that move is the bigger.
+      const allBiggerOnly =
+        Array.isArray(seqs) &&
+        seqs.length >= 1 &&
+        seqs.every((s) => (s.moves ?? []).length === 1) &&
+        seqs.flatMap((s) => s.moves ?? []).every((m) => m.die === higher);
+      const seqClause = (() => {
+        const list = Array.isArray(seqs) ? seqs : [];
+        if (list.length === 0) return "your engine's list of whole turns is empty";
+        const both = list.filter((t) => distinctDies(t) > 1);
+        const single = fragmentsOf(list.filter((t) => distinctDies(t) === 1));
+        if (both.length > 0) {
+          const tail = single.length > 0 ? `, as well as ${single.join(" as well as ")}` : "";
+          return `your engine's list of whole turns offers a turn that uses both the ${smaller} and the ${higher}${tail}`;
+        }
+        return `your engine's list of whole turns offers ${single.join(" as well as ")}`;
+      })();
+      expect(allBiggerOnly, `[aspect: bigger] ${prefix}, ${seqClause}`).toBe(true);
+
+      // 2. The move offered to pick right now: the bigger number's alone.
+      const listed = Array.isArray(lm) ? lm : [];
+      const offeredSmaller = listed.find((m) => m.die === smaller) ?? smallerMove;
+      const offeredBigger = listed.find((m) => m.die === higher) ?? biggerMove;
+      const lmClause = `your engine offers the ${smaller} (${moveText(offeredSmaller)}) as a move to pick right now, beside the ${higher} (${moveText(offeredBigger)})`;
+      expect(Array.isArray(lm) && lm.every((m) => m.die === higher), `[aspect: bigger] ${prefix}, ${lmClause}`).toBe(
+        true,
+      );
+
+      // 3. The playable-number count: exactly one of the two numbers can be played.
+      expect(mp, `[aspect: bigger] ${prefix}, ${countClause(mp)}`).toBe(1);
+    }
+
+    // The bigger number is blocked, so only the smaller number can be played —
+    // and that smaller move must be offered as the whole turn.
+    const smallerScenes = [
+      { side: "black", from: 5, at: { 5: -1, 10: 2, 12: 2 }, off: { white: 11, black: 14 }, dice: [2, 5] },
+      { side: "white", from: 20, at: { 20: 1, 15: -2, 13: -2 }, off: { white: 14, black: 11 }, dice: [2, 5] },
+    ];
+    for (const scene of smallerScenes) {
+      const pts = emptyPoints();
+      for (const [p, n] of Object.entries(scene.at)) pts[Number(p)] = n;
+      const board = bd(pts, { white: 0, black: 0 }, scene.off);
+      const smaller = Math.min(...scene.dice);
+      const higher = Math.max(...scene.dice);
+      const to = scene.side === "black" ? scene.from + smaller : scene.from - smaller;
+      const smallerMove: Move = { from: scene.from, to, die: smaller };
+      const position = describePosition(board).replace(/; dice left none$/, "");
+      const prefix = `with ${position}, and a ${smaller} and ${higher} to play`;
+      // All three answers are read once, safe-wrapped, before anything is judged.
+      const seqs = safe(
+        () => game.allSequences(board, scene.side, scene.dice) as { board: Board; moves: Move[] }[],
+        [] as { board: Board; moves: Move[] }[],
+      );
+      const lm = safe(() => game.legalMovesNow(board, scene.side, scene.dice) as Move[], [] as Move[]);
+      const mp = safe(() => game.maxPlies(board, scene.side, scene.dice), -1);
+
+      // 1. The whole-turn list must contain the smaller number's move alone.
+      const listsSmaller =
+        Array.isArray(seqs) &&
+        seqs.some((s) => (s.moves ?? []).length >= 1 && (s.moves ?? []).every((m) => m.die === smaller));
+      const seqClause = `your engine's list of whole turns doesn't list the ${smaller} alone (${moveText(smallerMove)})`;
+      expect(listsSmaller, `[aspect: smaller] ${prefix}, ${seqClause}`).toBe(true);
+
+      // 2. The move offered to pick right now must be the smaller number's.
+      const listed = Array.isArray(lm) ? lm : [];
+      const lmClause =
+        listed.length === 0
+          ? `your engine offers no move for the ${smaller} at all, though ${moveText(smallerMove)} is open`
+          : `your engine offers the ${listed[0].die} (${moveText(listed[0])}) instead of the ${smaller} (${moveText(smallerMove)})`;
+      expect(Array.isArray(lm) && lm.some((m) => m.die === smaller), `[aspect: smaller] ${prefix}, ${lmClause}`).toBe(
+        true,
+      );
+
+      // 3. The playable-number count: exactly one of the two numbers can be played.
+      expect(mp, `[aspect: smaller] ${prefix}, ${countClause(mp)}`).toBe(1);
+    }
   });
 });

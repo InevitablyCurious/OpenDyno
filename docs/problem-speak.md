@@ -58,6 +58,14 @@ for a reason the general line doesn't describe must carry an aspect of its own.
 line, markers removed. "hard won 3 of 25 games against easy's 20" beats "hard isn't stronger than easy". A model
 that has been compacted can't look up what "the thresholds" were; the line gives the numbers.
 
+**Name the answer that failed.** A check that judges several engine answers in one scene must build its measured clause
+from the answer that actually failed, never reuse one answer's clause for all of them — a build wrong in a different
+answer would be told something false about the answer it got right. A clause may describe only what the failing call
+returned (plus the scene the grader itself built from the position and roll), never a function that did not fail, and
+it must be true for every build that fails the check, not just the observed one. A clause must never be a double
+negative ("doesn't offer no … move at all"); when the engine offers nothing, name the move the grader computed from
+its own scene.
+
 **What I see.** A player line can say what the check saw with `{seen|…}`, filled from the assertion's `[seen: …]`
 marker in a player's words (`grader/frontend/player-words.ts`): "I find the difficulty setting and the New Game button
 somewhere else on the page", or "the ones along the top reach only about a quarter of the way down the board …". The
