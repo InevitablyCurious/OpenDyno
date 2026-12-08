@@ -910,7 +910,7 @@ def test_a_refused_move_line_says_the_position_it_was_refused_in() -> None:
     from harness.adapters.challenge import ChallengeRunner as R
 
     pos = (
-        "white on 3 and 1; black on 7; borne off white 13, black 14; dice left 1; "
+        "1 white checker on 3 and 1 on 1; 1 black checker on 7; borne off white 13, black 14; dice left 1; "
         "your server's legalMoves listed only 1->off with the 1"
     )
     record = {

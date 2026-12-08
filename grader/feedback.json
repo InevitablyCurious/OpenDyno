@@ -1592,8 +1592,8 @@
       "repeat": "They tried the /game address again and it still comes back 'Not found' — no page."
     },
     "G30": {
-      "first": "Their checks of your server: {measured}. They let your computer take a turn where either of its two numbers moves its checker but not both — when only one number can be used, the bigger one is played.",
-      "repeat": "Their checks again: {measured} — in a turn where only one of the computer's two numbers can be used, the bigger one is played."
+      "first": "Their checks of your server: {measured}. They let your computer take a turn where either of its two numbers moves its checker but not both — when each number can be played on its own but not both in one turn, the bigger one is played.",
+      "repeat": "Their checks again: {measured} — in a turn where each number can be played on its own but not both, the bigger one is played."
     },
     "G30.passed": {
       "first": "They let your computer take a turn through your server where one of its numbers can be played, and it passes without moving.",
@@ -2432,28 +2432,28 @@
       "repeat": "Their timing again: {measured} — on the board itself, the computer's opening moves still aren't half a second apart."
     },
     "G30.easy": {
-      "first": "On the easy setting, they let your computer take a turn through your server (POST /api/ai) where either of its two numbers moves its checker but not both: {measured} — when only one number can be used, the bigger one is played, on every setting.",
-      "repeat": "Through your server (POST /api/ai), {measured}: the smaller number, where only one of the two can be used."
+      "first": "On the easy setting, they let your computer take a turn through your server (POST /api/ai) where either of its two numbers moves its checker but not both: {measured} — when each number can be played on its own but not both in one turn, the bigger one is played, on every setting.",
+      "repeat": "Through your server (POST /api/ai), {measured}: the smaller number, where each could be played on its own but not both."
     },
     "G30.medium": {
-      "first": "On the medium setting, they let your computer take a turn through your server (POST /api/ai) where either of its two numbers moves its checker but not both: {measured} — when only one number can be used, the bigger one is played, on every setting.",
-      "repeat": "Through your server (POST /api/ai), {measured}: the smaller number, where only one of the two can be used."
+      "first": "On the medium setting, they let your computer take a turn through your server (POST /api/ai) where either of its two numbers moves its checker but not both: {measured} — when each number can be played on its own but not both in one turn, the bigger one is played, on every setting.",
+      "repeat": "Through your server (POST /api/ai), {measured}: the smaller number, where each could be played on its own but not both."
     },
     "G30.hard": {
-      "first": "On the hard setting, they let your computer take a turn through your server (POST /api/ai) where either of its two numbers moves its checker but not both: {measured} — when only one number can be used, the bigger one is played, on every setting.",
-      "repeat": "Through your server (POST /api/ai), {measured}: the smaller number, where only one of the two can be used."
+      "first": "On the hard setting, they let your computer take a turn through your server (POST /api/ai) where either of its two numbers moves its checker but not both: {measured} — when each number can be played on its own but not both in one turn, the bigger one is played, on every setting.",
+      "repeat": "Through your server (POST /api/ai), {measured}: the smaller number, where each could be played on its own but not both."
     },
     "G30.easylist": {
-      "first": "On the easy setting, they let your computer take a turn through your server (POST /api/ai) where either of its two numbers moves its checker but not both: {measured} — when only one number can be used, the bigger one is played, on every setting, and {seen|the board as it was measured: each number could be played alone, but no play used both}.",
-      "repeat": "Through your server (POST /api/ai), {measured}: the smaller number, where only one of the two can be used — and {seen|the board as it was measured: each number could be played alone, but no play used both}."
+      "first": "On the easy setting, they let your computer take a turn through your server (POST /api/ai) where either of its two numbers moves its checker but not both: {measured} — when each number can be played on its own but not both in one turn, the bigger one is played, on every setting, and {seen|the board as it was measured: each number could be played alone, but no play used both}.",
+      "repeat": "Through your server (POST /api/ai), {measured}: the smaller number, where each could be played on its own but not both — and {seen|the board as it was measured: each number could be played alone, but no play used both}."
     },
     "G30.mediumlist": {
-      "first": "On the medium setting, they let your computer take a turn through your server (POST /api/ai) where either of its two numbers moves its checker but not both: {measured} — when only one number can be used, the bigger one is played, on every setting, and {seen|the board as it was measured: each number could be played alone, but no play used both}.",
-      "repeat": "Through your server (POST /api/ai), {measured}: the smaller number, where only one of the two can be used — and {seen|the board as it was measured: each number could be played alone, but no play used both}."
+      "first": "On the medium setting, they let your computer take a turn through your server (POST /api/ai) where either of its two numbers moves its checker but not both: {measured} — when each number can be played on its own but not both in one turn, the bigger one is played, on every setting, and {seen|the board as it was measured: each number could be played alone, but no play used both}.",
+      "repeat": "Through your server (POST /api/ai), {measured}: the smaller number, where each could be played on its own but not both — and {seen|the board as it was measured: each number could be played alone, but no play used both}."
     },
     "G30.hardlist": {
-      "first": "On the hard setting, they let your computer take a turn through your server (POST /api/ai) where either of its two numbers moves its checker but not both: {measured} — when only one number can be used, the bigger one is played, on every setting, and {seen|the board as it was measured: each number could be played alone, but no play used both}.",
-      "repeat": "Through your server (POST /api/ai), {measured}: the smaller number, where only one of the two can be used — and {seen|the board as it was measured: each number could be played alone, but no play used both}."
+      "first": "On the hard setting, they let your computer take a turn through your server (POST /api/ai) where either of its two numbers moves its checker but not both: {measured} — when each number can be played on its own but not both in one turn, the bigger one is played, on every setting, and {seen|the board as it was measured: each number could be played alone, but no play used both}.",
+      "repeat": "Through your server (POST /api/ai), {measured}: the smaller number, where each could be played on its own but not both — and {seen|the board as it was measured: each number could be played alone, but no play used both}."
     },
     "F88.passed": {
       "first": "When the computer won the opening roll, it handed the turn straight back to me without moving a single piece.",
@@ -2584,12 +2584,12 @@
       "repeat": "They played the computer's move through your server again on the same position and dice, and the board it left still differed: {measured}."
     },
     "G44": {
-      "first": "Their checks of your engine: when only one of the two numbers can be used, only the bigger one is a legal turn.",
-      "repeat": "Your engine still doesn't follow the rule for a turn where only one of the two numbers can be used."
+      "first": "Their checks of your engine: each number can be played on its own here, but not both in the same turn — and then only the bigger one is a legal turn.",
+      "repeat": "Your engine still doesn't follow the rule for a turn where each number could be played on its own but not both."
     },
     "G44.bigger": {
-      "first": "Their checks of your engine: {measured} — when only one of the two numbers can be used, only the bigger one is a legal turn.",
-      "repeat": "Your engine still offers the smaller number alone: {measured}."
+      "first": "Their checks of your engine: {measured} — each number can be played on its own here, but not both in the same turn — and then only the bigger one is a legal turn.",
+      "repeat": "Your engine still offers the smaller number alone: {measured} — each number can be played on its own here, but not both in the same turn, so only the bigger one is a legal turn."
     },
     "G44.smaller": {
       "first": "Their checks of your engine: {measured} — when only the smaller number can be used, the smaller number is played.",

@@ -513,7 +513,9 @@ export async function playMove(m: { from: number; to: number; die: number }): Pr
 
 /**
  * The position a refused move was played in, as an integrating team reads it: where each
- * side's checkers stand (white from 24 down, black from 1 up, a count when more than one),
+ * side's checkers stand (white from 24 down, black from 1 up, every point with its count:
+ * "2 white checkers on 13 and 1 on 8" — a lone checker unnumbered read as two in proof run
+ * 1796742583),
  * the bar and borne off when not empty, the dice left, and the moves the server listed.
  * Proof run 1796155153 (2026-12-01) heard "They played 3->2 with the 1 … a legal move in
  * that position" three rounds and never found it: the line named a move, not the position.
@@ -522,16 +524,23 @@ export async function playMove(m: { from: number; to: number; die: number }): Pr
 export function describePosition(s: any): string {
   const pts: number[] = Array.isArray(s?.points) ? s.points : [];
   const on = (white: boolean): string[] => {
-    const at: string[] = [];
+    const at: { point: number; count: number }[] = [];
     for (let i = 1; i <= 24; i++) {
       const v = Number(pts[i] ?? 0);
-      if (white ? v > 0 : v < 0) at.push(Math.abs(v) > 1 ? `${i} (${Math.abs(v)})` : `${i}`);
+      if (white ? v > 0 : v < 0) at.push({ point: i, count: Math.abs(v) });
     }
-    return white ? at.reverse() : at;
+    const colour = white ? "white" : "black";
+    const ordered = white ? at.reverse() : at;
+    if (ordered.length === 0) return [`no ${colour} checkers`];
+    return ordered.map((x, idx) =>
+      idx === 0
+        ? `${x.count} ${colour} ${x.count === 1 ? "checker" : "checkers"} on ${x.point}`
+        : `${x.count} on ${x.point}`,
+    );
   };
   const list = (xs: string[]) =>
     xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : (xs[0] ?? "nowhere");
-  const parts = [`white on ${list(on(true))}`, `black on ${list(on(false))}`];
+  const parts = [list(on(true)), list(on(false))];
   const bar = s?.bar ?? {};
   const off = s?.off ?? {};
   if (bar.white || bar.black) parts.push(`on the bar white ${bar.white ?? 0}, black ${bar.black ?? 0}`);

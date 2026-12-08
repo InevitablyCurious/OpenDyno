@@ -16,7 +16,7 @@ describe("describePosition", () => {
       legalMoves: [{ from: 1, to: 25, die: 1 }],
     };
     expect(describePosition(s)).toBe(
-      "white on 3 and 1; black on 7; borne off white 13, black 14; dice left 1; your server's legalMoves listed only 1->off with the 1",
+      "1 white checker on 3 and 1 on 1; 1 black checker on 7; borne off white 13, black 14; dice left 1; your server's legalMoves listed only 1->off with the 1",
     );
   });
 
@@ -30,8 +30,8 @@ describe("describePosition", () => {
       legalMoves: [{ from: 0, to: 20, die: 5 }, ...legal],
     };
     const d = describePosition(s);
-    expect(d).toContain("white on 24 (2) and 13 (5)");
-    expect(d).toContain("black on 1 (2) and 12 (5)");
+    expect(d).toContain("2 white checkers on 24 and 5 on 13");
+    expect(d).toContain("2 black checkers on 1 and 5 on 12");
     expect(d).toContain("on the bar white 1, black 0");
     expect(d).toContain("dice left 6, 5");
     expect(d).toContain("listed 11, among them bar->20 with the 5");

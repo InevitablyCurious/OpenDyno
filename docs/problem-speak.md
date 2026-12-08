@@ -81,6 +81,20 @@ what is wrong, or the spec's own words come back with it (below), or both.
 passage for that check (`task/backgammon/prompts/respec/<gate>.md`) is handed back word for word alongside the
 line. When the agent swings between two halves of one rule, the passage carries both halves.
 
+**Every stack's count, in words.** A told line that names a board position states every stack's count in words —
+never a bare point number. `white on 13 (2) and 8` reads as two white checkers on 8, because the lone checker on
+8 carried no count and the `8` attached to the `(2)` on 13; a model built the wrong board from that line and
+concluded there was no bug. Say `2 white checkers on 13 and 1 on 8; 1 black checker on 6`. Points of one colour
+are grouped, later counts elided as `and 1 on 8`; singular and plural agree with the count; the bar and the
+borne-off counts are stated per colour; a colour with no checkers reads `no white checkers`, never a bare
+`nowhere`.
+
+**Say "each on its own, not both".** When a rule means *each number can be played on its own, but not both in the
+same turn*, say exactly that — never `when only one of the two numbers can be used`, which reads as *one of the
+numbers is blocked*. The two cases are different: the bigger number genuinely blocked means only the smaller can
+be played; either number playable on its own but not both means the bigger alone is a legal turn. A model told the
+ambiguous phrase misread it as "blocked" and rewrote the wrong half of its engine.
+
 ## Steps that wait on other checks
 
 - **`[needs: X Y]`**: this step only means something if checks X and Y pass. If either failed, this finding is

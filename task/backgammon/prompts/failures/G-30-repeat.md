@@ -1,1 +1,1 @@
-Their checks again: {measured} — in a turn where only one of the computer's two numbers can be used, the bigger one is played.
+Their checks again: {measured} — in a turn where each number can be played on its own but not both, the bigger one is played.
