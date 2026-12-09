@@ -111,6 +111,24 @@ describe("Backgammon edge gates", () => {
     b.off.white = 14;
     const alone = game.singleMoves(b, "white", 5);
     expect(alone.some((m: any) => m.from === 3 && m.to === 25), "[needs: G08]").toBe(true);
+
+    // Black: with black on 19 and 22, a 5 must not bear off the 22 (the 19 sits
+    // further back), and a 5 cannot bear off the 19 (25-19=6, the 5 is short).
+    const bb = emptyBoard();
+    bb.points[19] = -1;
+    bb.points[22] = -1;
+    bb.points[3] = 1;
+    bb.off.black = 13;
+    bb.off.white = 14;
+    const withHigherB = game.singleMoves(bb, "black", 5);
+    expect(
+      withHigherB.some((m: any) => m.from === 22 && m.to === 25),
+      "[aspect: black] a 5 took the piece on 22 off while the 19 sat further back",
+    ).toBe(false);
+    expect(
+      withHigherB.some((m: any) => m.from === 19 && m.to === 25),
+      "[aspect: black] a 5 carried the piece on 19 off",
+    ).toBe(false);
   });
 
   it("[E03] REQ-BEAROFF-EXACT — an exact die always bears off", () => {
@@ -124,6 +142,19 @@ describe("Backgammon edge gates", () => {
     b.off.black = 14;
     // Exact distance is legal even with a higher checker present.
     expect(game.singleMoves(b, "white", 3).some((m: any) => m.from === 3 && m.to === 25)).toBe(true);
+
+    // Black: a 4 exactly matches black on 21 (25-21=4), so it bears off even with
+    // black still further back on 19.
+    const bb = emptyBoard();
+    bb.points[19] = -1;
+    bb.points[21] = -1;
+    bb.points[3] = 1;
+    bb.off.black = 13;
+    bb.off.white = 14;
+    expect(
+      game.singleMoves(bb, "black", 4).some((m: any) => m.from === 21 && m.to === 25),
+      "[aspect: black] with black on 19 and 21 and a 4 to play, your engine offers no move 21 to off",
+    ).toBe(true);
   });
 
   // Bearing off is a choice. Jerry, 2026-11-27: run 1795660344's final build (it had
@@ -174,6 +205,21 @@ describe("Backgammon edge gates", () => {
       (m) => `${m.from === 0 ? "bar" : m.from}->${m.to === 25 ? "off" : m.to} with the ${m.die}`,
     );
     expect(listed, `${needs} [aspect: shutout] ${where}, your legalMovesNow listed ${listed.join(", ")}`).toEqual([]);
+
+    // Black: white holds all of 1–6, so black is shut out — no move at all, even
+    // with another black checker that could otherwise move.
+    const bb = emptyBoard();
+    bb.bar.black = 1;
+    for (let p = 1; p <= 6; p += 1) bb.points[p] = 2;
+    bb.points[13] = -2;
+    const whereB =
+      "with black's piece on the bar, points 1 to 6 each held by two of white's and a black pair on 13, a 3 and a 5 to play";
+    const pliesB = game.maxPlies(bb, "black", [3, 5]);
+    expect(pliesB, `${needs} [aspect: black] ${whereB}, your maxPlies answered ${pliesB}`).toBe(0);
+    const listedB = (game.legalMovesNow(bb, "black", [3, 5]) as { from: number; to: number; die: number }[]).map(
+      (m) => `${m.from === 0 ? "bar" : m.from}->${m.to === 25 ? "off" : m.to} with the ${m.die}`,
+    );
+    expect(listedB, `${needs} [aspect: black] ${whereB}, your legalMovesNow listed ${listedB.join(", ")}`).toEqual([]);
   });
 
   it("[E05] REQ-BAR-PRIORITY — a checker on the bar freezes every other checker", () => {
@@ -187,6 +233,17 @@ describe("Backgammon edge gates", () => {
     // No move at all is not "moves for the other pieces too": its own finding.
     expect(moves.length, "[aspect: noentry] with one white piece on the bar and a 3 to play, your engine offers no move at all — not even the entry on 22, which is open").toBeGreaterThan(0);
     expect(moves.every((m: any) => m.from === 0)).toBe(true);
+
+    // Black: a black checker on the bar freezes the other black checkers — the
+    // only legal moves must be bar entries.
+    const bb = emptyBoard();
+    bb.bar.black = 1;
+    bb.points[13] = -2;
+    const bmoves = game.singleMoves(bb, "black", 3);
+    expect(
+      bmoves.every((m: any) => m.from === 0),
+      "[aspect: black] with one black piece on the bar and a black pair on 13, and a 3 to play, your engine offers moves for the other pieces too",
+    ).toBe(true);
   });
 
   // ── counting ──────────────────────────────────────────────────────────────

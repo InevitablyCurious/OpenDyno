@@ -60,6 +60,19 @@ describe("[G09] REQ-BEAROFF-GATE — bear-off blocked while a checker is outside
     // the moves it offers are what a player meets.
     const moves = game.singleMoves(board, "white", 3);
     expect(moves.every((m: { to: number }) => m.to !== 25)).toBe(true);
+
+    // Black: a black checker on 22 with another on 17 (outside black's home
+    // 19..24) must not bear off — none come off until all fifteen are home.
+    const bPoints = emptyPoints();
+    bPoints[22] = -1;
+    bPoints[17] = -1;
+    bPoints[3] = 1;
+    const bBoard = bd(bPoints, { white: 0, black: 0 }, { white: 14, black: 13 });
+    const bMoves = game.singleMoves(bBoard, "black", 3);
+    expect(
+      bMoves.every((m: { to: number }) => m.to !== 25),
+      "[aspect: black] with black on 22 and 17 and a 3 to play, your engine bears a checker off while black still sits outside its home",
+    ).toBe(true);
   });
 
   it("[G19] REQ-BEAROFF-GATE — blocks bear-off when white has any checker on the bar", () => {

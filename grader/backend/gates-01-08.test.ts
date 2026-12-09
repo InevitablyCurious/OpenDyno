@@ -104,10 +104,30 @@ describe("Backgammon backend gates 01-08", () => {
     const pts = emptyPoints();
     pts[8] = 1;
     pts[5] = -2;
+    pts[11] = -2; // block both 8−3 and 8+3 so this check isolates "blocked" from white direction
     const board = bd(pts);
 
     const blocked = game.singleMoves(board, "white", 3) as Move[];
     expect(norm(blocked)).toEqual(norm([]));
+
+    // Black: a checker on 15 with a 3 must not land on 18 when white holds it with two.
+    const safe = <T,>(f: () => T, fallback: T): T => {
+      try {
+        return f();
+      } catch {
+        return fallback;
+      }
+    };
+    const blackPts = emptyPoints();
+    blackPts[15] = -1;
+    blackPts[18] = 2;
+    const blackBoard = bd(blackPts);
+    const blackBlocked = safe(() => game.singleMoves(blackBoard, "black", 3), []) as Move[];
+    const blackPos = describePosition(blackBoard).replace(/; dice left none$/, "");
+    expect(
+      blackBlocked.some((m) => m.from === 15 && m.to === 18),
+      `[aspect: black] with ${blackPos}, and a 3 to play, your engine offers the move 15 to 18`,
+    ).toBe(false);
   });
 
   it("[G17] REQ-MOVES — legal-move generation (hits)", () => {
@@ -118,6 +138,37 @@ describe("Backgammon backend gates 01-08", () => {
 
     const hit = game.singleMoves(board, "white", 2) as Move[];
     expect(norm(hit)).toEqual(norm([{ from: 8, to: 6, die: 2 }]));
+
+    // Black: a checker on 15 with a 3 hits a lone white on 18 — the move is offered,
+    // applyMove returns true, and the white checker ends on the bar.
+    const safe = <T,>(f: () => T, fallback: T): T => {
+      try {
+        return f();
+      } catch {
+        return fallback;
+      }
+    };
+    const blackPts = emptyPoints();
+    blackPts[15] = -1;
+    blackPts[18] = 1;
+    const blackBoard = bd(blackPts);
+    const blackHits = safe(() => game.singleMoves(blackBoard, "black", 3), []) as Move[];
+    const blackPos = describePosition(blackBoard).replace(/; dice left none$/, "");
+    expect(
+      blackHits.some((m) => m.from === 15 && m.to === 18 && m.die === 3),
+      `[aspect: black] with ${blackPos}, and a 3 to play, your engine offers no move 15 to 18`,
+    ).toBe(true);
+
+    const hitBoard = safe(() => game.cloneBoard(blackBoard), blackBoard);
+    const hitResult = safe(() => game.applyMove(hitBoard, "black", { from: 15, to: 18, die: 3 }), false);
+    expect(
+      hitResult === true,
+      `[aspect: black] with ${blackPos}, and a 3 to play, your engine plays 15 to 18 and does not hit`,
+    ).toBe(true);
+    expect(
+      hitBoard.bar.white === 1,
+      `[aspect: black] with ${blackPos}, and a 3 to play, your engine plays 15 to 18 and the white checker does not reach the bar`,
+    ).toBe(true);
   });
 
   it("[G18] REQ-MOVES — legal-move generation (die 6 from the outer points)", () => {
@@ -139,6 +190,88 @@ describe("Backgammon backend gates 01-08", () => {
     // Every 6 lands on the board — lost by accident in 62b6bbe (2026-09-24) while
     // checks.json and G18's line still promised it (2026-11-21 audit; the operator 11-23).
     expect(dieSixMoves.every((m) => m.to >= 1 && m.to <= 24)).toBe(true);
+  });
+
+  it("[G45] REQ-MOVES — each side travels its own way round", () => {
+    const safe = <T,>(f: () => T, fallback: T): T => {
+      try {
+        return f();
+      } catch {
+        return fallback;
+      }
+    };
+
+    // White: a checker on 15 with a 3 must offer 15→12 and never 15→18.
+    const whitePts = emptyPoints();
+    whitePts[15] = 1;
+    const whiteBoard = bd(whitePts);
+    const whiteMoves = safe(() => game.singleMoves(whiteBoard, "white", 3), []) as Move[];
+    const whitePos = describePosition(whiteBoard).replace(/; dice left none$/, "");
+    expect(
+      !whiteMoves.some((m) => m.from === 15 && m.to === 18),
+      `[aspect: white] with ${whitePos}, and a 3 to play, your engine offers the move 15 to 18`,
+    ).toBe(true);
+    expect(
+      whiteMoves.some((m) => m.from === 15 && m.to === 12 && m.die === 3),
+      `[aspect: white] with ${whitePos}, and a 3 to play, your engine offers no move 15 to 12`,
+    ).toBe(true);
+
+    // Black: a checker on 15 with a 3 must offer 15→18 and never 15→12.
+    const blackPts = emptyPoints();
+    blackPts[15] = -1;
+    const blackBoard = bd(blackPts);
+    const blackMoves = safe(() => game.singleMoves(blackBoard, "black", 3), []) as Move[];
+    const blackPos = describePosition(blackBoard).replace(/; dice left none$/, "");
+    expect(
+      !blackMoves.some((m) => m.from === 15 && m.to === 12),
+      `[aspect: black] with ${blackPos}, and a 3 to play, your engine offers the move 15 to 12`,
+    ).toBe(true);
+    expect(
+      blackMoves.some((m) => m.from === 15 && m.to === 18 && m.die === 3),
+      `[aspect: black] with ${blackPos}, and a 3 to play, your engine offers no move 15 to 18`,
+    ).toBe(true);
+  });
+
+  it("[G46] REQ-MOVES — landing on your own point", () => {
+    const safe = <T,>(f: () => T, fallback: T): T => {
+      try {
+        return f();
+      } catch {
+        return fallback;
+      }
+    };
+
+    // White: a checker on 15 with a 3 must land on a point white holds. 12 and 18 each
+    // hold two white checkers, so a correct engine lands on an own point in EITHER direction
+    // and only a genuine refusal to land on own checkers fails — this isolates "land on your
+    // own point" from direction and also covers landing on a point holding 2+ own checkers.
+    const whitePts = emptyPoints();
+    whitePts[15] = 1;
+    whitePts[12] = 2;
+    whitePts[18] = 2;
+    const whiteBoard = bd(whitePts);
+    const whiteMoves = safe(() => game.singleMoves(whiteBoard, "white", 3), []) as Move[];
+    const whitePos = describePosition(whiteBoard).replace(/; dice left none$/, "");
+    expect(
+      whiteMoves.some((m) => m.from === 15 && m.die === 3 && (m.to === 12 || m.to === 18)),
+      `[aspect: white] with ${whitePos}, and a 3 to play, your engine offers no move 15 to 12 or 18`,
+    ).toBe(true);
+
+    // Black: a checker on 15 with a 3 must land on a point black holds. 12 and 18 each
+    // hold two black checkers, so a correct engine lands on an own point in EITHER direction
+    // and only a genuine refusal to land on own checkers fails — this isolates "land on your
+    // own point" from direction and also covers landing on a point holding 2+ own checkers.
+    const blackPts = emptyPoints();
+    blackPts[15] = -1;
+    blackPts[12] = -2;
+    blackPts[18] = -2;
+    const blackBoard = bd(blackPts);
+    const blackMoves = safe(() => game.singleMoves(blackBoard, "black", 3), []) as Move[];
+    const blackPos = describePosition(blackBoard).replace(/; dice left none$/, "");
+    expect(
+      blackMoves.some((m) => m.from === 15 && m.die === 3 && (m.to === 12 || m.to === 18)),
+      `[aspect: black] with ${blackPos}, and a 3 to play, your engine offers no move 15 to 12 or 18`,
+    ).toBe(true);
   });
 
   it("[G06] REQ-BAR — bar re-entry + blocked pass", () => {
@@ -168,6 +301,143 @@ describe("Backgammon backend gates 01-08", () => {
     const blockedBoard = bd(blockedPts, { white: 1, black: 0 }, { white: 0, black: 0 });
 
     expect(game.legalMovesNow(blockedBoard, "white", [2, 4]), BLOCKED).toEqual([]);
+
+    // Black and white entry points: a checker on the bar comes back in on the
+    // die's own point for black (1..6), and 25 minus the die for white (19..24).
+    const safe = <T,>(f: () => T, fallback: T): T => {
+      try {
+        return f();
+      } catch {
+        return fallback;
+      }
+    };
+    for (const d of [1, 5, 6]) {
+      const bPts = emptyPoints();
+      const bBoard = bd(bPts, { white: 0, black: 1 }, { white: 0, black: 0 });
+      const bPos = describePosition(bBoard).replace(/; dice left none$/, "");
+      const bMoves = safe(
+        () => (game.singleMoves(bBoard, "black", d) as Move[]).filter((m) => m.from === 0),
+        [],
+      );
+      expect(
+        norm(bMoves),
+        `[aspect: black] with ${bPos}, and a ${d} to play, your engine brings the bar piece in on the wrong point`,
+      ).toEqual(norm([{ from: 0, to: d, die: d }]));
+    }
+    for (const d of [1, 5, 6]) {
+      const wPts = emptyPoints();
+      const wBoard = bd(wPts, { white: 1, black: 0 }, { white: 0, black: 0 });
+      const wPos = describePosition(wBoard).replace(/; dice left none$/, "");
+      const wMoves = safe(
+        () => (game.singleMoves(wBoard, "white", d) as Move[]).filter((m) => m.from === 0),
+        [],
+      );
+      expect(
+        norm(wMoves),
+        `[aspect: white] with ${wPos}, and a ${d} to play, your engine brings the bar piece in on the wrong point`,
+      ).toEqual(norm([{ from: 0, to: 25 - d, die: d }]));
+    }
+
+    // Entering onto your own point is legal, for both sides.
+    const ownW = emptyPoints();
+    ownW[23] = 1;
+    const ownWBoard = bd(ownW, { white: 1, black: 0 }, { white: 0, black: 0 });
+    const ownWPos = describePosition(ownWBoard).replace(/; dice left none$/, "");
+    const ownWMoves = safe(
+      () => (game.singleMoves(ownWBoard, "white", 2) as Move[]).filter((m) => m.from === 0),
+      [],
+    );
+    expect(
+      ownWMoves.some((m) => m.to === 23),
+      `[aspect: ownpoint] with ${ownWPos}, and a 2 to play, your engine offers no way in onto its own point 23`,
+    ).toBe(true);
+    const ownB = emptyPoints();
+    ownB[2] = -1;
+    const ownBBoard = bd(ownB, { white: 0, black: 1 }, { white: 0, black: 0 });
+    const ownBPos = describePosition(ownBBoard).replace(/; dice left none$/, "");
+    const ownBMoves = safe(
+      () => (game.singleMoves(ownBBoard, "black", 2) as Move[]).filter((m) => m.from === 0),
+      [],
+    );
+    expect(
+      ownBMoves.some((m) => m.to === 2),
+      `[aspect: ownpoint] with ${ownBPos}, and a 2 to play, your engine offers no way in onto its own point 2`,
+    ).toBe(true);
+
+    // Entering onto a lone opposing checker hits it, for both sides.
+    const hitW = emptyPoints();
+    hitW[23] = -1;
+    const hitWBoard = bd(hitW, { white: 1, black: 0 }, { white: 0, black: 0 });
+    const hitWPos = describePosition(hitWBoard).replace(/; dice left none$/, "");
+    const hitWMoves = safe(
+      () => (game.singleMoves(hitWBoard, "white", 2) as Move[]).filter((m) => m.from === 0),
+      [],
+    );
+    expect(
+      hitWMoves.some((m) => m.to === 23),
+      `[aspect: hit] with ${hitWPos}, and a 2 to play, your engine offers no way in onto the lone checker on 23`,
+    ).toBe(true);
+    const hitWClone = safe(() => game.cloneBoard(hitWBoard), hitWBoard);
+    const hitWResult = safe(() => game.applyMove(hitWClone, "white", { from: 0, to: 23, die: 2 }), false);
+    expect(
+      hitWResult === true,
+      `[aspect: hit] with ${hitWPos}, and a 2 to play, your engine enters on 23 and does not hit`,
+    ).toBe(true);
+    expect(
+      hitWClone.bar.black === 1,
+      `[aspect: hit] with ${hitWPos}, and a 2 to play, your engine enters on 23 and the black checker does not reach the bar`,
+    ).toBe(true);
+    const hitB = emptyPoints();
+    hitB[2] = 1;
+    const hitBBoard = bd(hitB, { white: 0, black: 1 }, { white: 0, black: 0 });
+    const hitBPos = describePosition(hitBBoard).replace(/; dice left none$/, "");
+    const hitBMoves = safe(
+      () => (game.singleMoves(hitBBoard, "black", 2) as Move[]).filter((m) => m.from === 0),
+      [],
+    );
+    expect(
+      hitBMoves.some((m) => m.to === 2),
+      `[aspect: hit] with ${hitBPos}, and a 2 to play, your engine offers no way in onto the lone checker on 2`,
+    ).toBe(true);
+    const hitBClone = safe(() => game.cloneBoard(hitBBoard), hitBBoard);
+    const hitBResult = safe(() => game.applyMove(hitBClone, "black", { from: 0, to: 2, die: 2 }), false);
+    expect(
+      hitBResult === true,
+      `[aspect: hit] with ${hitBPos}, and a 2 to play, your engine enters on 2 and does not hit`,
+    ).toBe(true);
+    expect(
+      hitBClone.bar.white === 1,
+      `[aspect: hit] with ${hitBPos}, and a 2 to play, your engine enters on 2 and the white checker does not reach the bar`,
+    ).toBe(true);
+
+    // Boundary: five of six entry points blocked and the sixth holding a single
+    // opponent is NOT a shut-out — the entry is still offered.
+    const edgeW = emptyPoints();
+    for (let p = 19; p <= 24; p += 1) edgeW[p] = -2;
+    edgeW[23] = -1;
+    const edgeWBoard = bd(edgeW, { white: 1, black: 0 }, { white: 0, black: 0 });
+    const edgeWPos = describePosition(edgeWBoard).replace(/; dice left none$/, "");
+    const edgeWMoves = safe(
+      () => (game.singleMoves(edgeWBoard, "white", 2) as Move[]).filter((m) => m.from === 0),
+      [],
+    );
+    expect(
+      edgeWMoves.some((m) => m.to === 23),
+      `[aspect: hit] with ${edgeWPos}, and a 2 to play, your engine offers no way in onto the lone checker on 23`,
+    ).toBe(true);
+    const edgeB = emptyPoints();
+    for (let p = 1; p <= 6; p += 1) edgeB[p] = 2;
+    edgeB[2] = 1;
+    const edgeBBoard = bd(edgeB, { white: 0, black: 1 }, { white: 0, black: 0 });
+    const edgeBPos = describePosition(edgeBBoard).replace(/; dice left none$/, "");
+    const edgeBMoves = safe(
+      () => (game.singleMoves(edgeBBoard, "black", 2) as Move[]).filter((m) => m.from === 0),
+      [],
+    );
+    expect(
+      edgeBMoves.some((m) => m.to === 2),
+      `[aspect: hit] with ${edgeBPos}, and a 2 to play, your engine offers no way in onto the lone checker on 2`,
+    ).toBe(true);
   });
 
   it("[G07] REQ-HIT — hitting → bar", () => {
@@ -258,6 +528,33 @@ describe("Backgammon backend gates 01-08", () => {
     expect(norm(dieFiveMoves)).not.toContain("3-25-5");
     // The exact 5 not bearing off is the exact-die gate's finding (E03).
     expect(norm(dieFiveMoves), "[aspect: exact] [needs: E03]").toEqual(norm([{ from: 5, to: 25, die: 5 }]));
+
+    // Black: with black on 22 only, a 5 is a legal overshoot bear-off (25-22=3,
+    // and no black checker sits further back than 22).
+    const bOvershootAllowedPts = emptyPoints();
+    bOvershootAllowedPts[22] = -2;
+    bOvershootAllowedPts[3] = 1;
+    const bOvershootAllowedBoard = bd(bOvershootAllowedPts, { white: 0, black: 0 }, { white: 14, black: 13 });
+    expect(
+      [...new Set(norm(game.singleMoves(bOvershootAllowedBoard, "black", 5) as Move[]))],
+      "[aspect: black] with black on 22 and a 5 to play, your engine offers no move 22 to off",
+    ).toEqual(norm([{ from: 22, to: 25, die: 5 }]));
+
+    // Black: with black on 20 and 22, a 5 must bear off the 20 exactly, never the 22.
+    const bOvershootRejectedPts = emptyPoints();
+    bOvershootRejectedPts[20] = -1;
+    bOvershootRejectedPts[22] = -1;
+    bOvershootRejectedPts[3] = 1;
+    const bOvershootRejectedBoard = bd(bOvershootRejectedPts, { white: 0, black: 0 }, { white: 14, black: 13 });
+    const bDieFiveMoves = game.singleMoves(bOvershootRejectedBoard, "black", 5) as Move[];
+    expect(
+      norm(bDieFiveMoves),
+      "[aspect: black] with black on 20 and 22 and a 5 to play, your engine offers the move 22 to off",
+    ).not.toContain("22-25-5");
+    expect(
+      norm(bDieFiveMoves),
+      "[aspect: black] [needs: E03] with black on 20 and 22 and a 5 to play, your engine offers no move 20 to off",
+    ).toEqual(norm([{ from: 20, to: 25, die: 5 }]));
   });
 
   // The other half of the higher-die rule (G30 judges the computer playing it;
@@ -406,6 +703,57 @@ describe("Backgammon backend gates 01-08", () => {
 
       // 3. The playable-number count: exactly one of the two numbers can be played.
       expect(mp, `[aspect: smaller] ${prefix}, ${countClause(mp)}`).toBe(1);
+    }
+  });
+
+  it("[G47] REQ-MOVES — both numbers are played when both can be played", () => {
+    const safe = <T,>(f: () => T, fallback: T): T => {
+      try {
+        return f();
+      } catch {
+        return fallback;
+      }
+    };
+
+    // Both numbers playable: the turn plays both. At the opening, a 5 and a 3
+    // each have moves, so the engine reports two playable numbers and offers a
+    // move for each — a list holding only the 5's moves at the 5-3 is wrong.
+    const start = bd([...game.startingPoints()], { white: 0, black: 0 }, { white: 0, black: 0 });
+    for (const side of ["white", "black"] as const) {
+      const mp = safe(() => game.maxPlies(start, side, [5, 3]), -1);
+      const lm = safe(() => game.legalMovesNow(start, side, [5, 3]), [] as Move[]);
+      const pos = describePosition(start).replace(/; dice left none$/, "");
+      const prefix = `with ${pos}, and a 5 and 3 to play`;
+      expect(mp, `[aspect: bothdice] ${prefix}, your engine says ${mp} of the two numbers can be played`).toBe(2);
+      expect(
+        Array.isArray(lm) && lm.some((m: Move) => m.die === 5),
+        `[aspect: bothdice] ${prefix}, your engine offers no move for the 5`,
+      ).toBe(true);
+      expect(
+        Array.isArray(lm) && lm.some((m: Move) => m.die === 3),
+        `[aspect: bothdice] ${prefix}, your engine offers no move for the 3`,
+      ).toBe(true);
+    }
+
+    // Either order: when only one ordering of the two numbers is legal, the turn
+    // still plays both — the engine must find the ordering that works.
+    const orderScenes = [
+      { at: { 6: 1, 4: -2 }, dice: [1, 2] }, // only the 1 then the 2
+      { at: { 6: 1, 5: -2 }, dice: [1, 2] }, // only the 2 then the 1
+    ];
+    for (const scene of orderScenes) {
+      const pts = emptyPoints();
+      for (const [p, n] of Object.entries(scene.at)) pts[Number(p)] = n;
+      const board = bd(pts, { white: 0, black: 0 }, { white: 14, black: 13 });
+      const pos = describePosition(board).replace(/; dice left none$/, "");
+      const prefix = `with ${pos}, and a 1 and 2 to play`;
+      const mp = safe(() => game.maxPlies(board, "white", scene.dice), -1);
+      const seqs = safe(() => game.allSequences(board, "white", scene.dice), [] as { board: any; moves: Move[] }[]);
+      expect(mp, `[aspect: order] ${prefix}, your engine says ${mp} of the two numbers can be played`).toBe(2);
+      expect(
+        Array.isArray(seqs) && seqs.some((s) => (s.moves ?? []).length === 2),
+        `[aspect: order] ${prefix}, your engine finds no way to play both numbers`,
+      ).toBe(true);
     }
   });
 });

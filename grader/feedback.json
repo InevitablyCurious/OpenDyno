@@ -63,6 +63,34 @@
     "dev/priv/dev-bench-prompts.md."
   ],
   "gates": {
+    "G09.black": {
+      "first": "Their checks of your engine: {measured} — none of black's checkers come off until all fifteen are in black's home board.",
+      "repeat": "Your engine still lets black take a checker off with one still out on the other side of the board: {measured}. None come off until all fifteen are home."
+    },
+    "E03.black": {
+      "first": "Their checks of your engine: {measured} — a number that exactly matches a checker's point always bears it off.",
+      "repeat": "Your engine still won't bear off with an exact number: {measured}."
+    },
+    "E02.black": {
+      "first": "Their checks of your engine: {measured} — a bigger number bears a checker off only from the furthest-back checker, never from one nearer the edge while another sits further back.",
+      "repeat": "Your engine still bears a nearer checker off with a bigger number while one sits further back: {measured}."
+    },
+    "G08.black": {
+      "first": "Their checks of your engine: {measured} — a bigger number bears off the furthest-back checker, and never a checker nearer the edge while another sits further back.",
+      "repeat": "Your engine still gets the bigger-number bear-off wrong: {measured}. It carries off the furthest-back checker, and never a nearer one while one sits further back."
+    },
+    "G47": {
+      "first": "Their checks of your engine: a turn plays both numbers whenever both can be played, in either order.",
+      "repeat": "Your engine still doesn't play both numbers whenever both can be played, in either order."
+    },
+    "G47.bothdice": {
+      "first": "Their checks of your engine: {measured} — a turn plays both numbers whenever both can be played.",
+      "repeat": "Your engine still doesn't play both numbers when both can be played: {measured}."
+    },
+    "G47.order": {
+      "first": "Their checks of your engine: {measured} — both numbers can be played here, but only in one order, and the turn still plays both.",
+      "repeat": "Your engine still can't play both numbers when only one order works: {measured}."
+    },
     "G01": {
       "first": "They start a new game through your engine and its starting state doesn't match a standard backgammon opening.",
       "repeat": "They started a new game through your engine again and its starting state still doesn't match a standard opening."
@@ -78,6 +106,10 @@
     "G04": {
       "first": "Your engine lets a checker land on a point the other side holds with two or more checkers. That point is blocked — nothing can land there.",
       "repeat": "Your engine still lets a checker land on a point the other side holds with two or more checkers — that point is blocked."
+    },
+    "G04.black": {
+      "first": "Their checks of your engine: {measured} — a point the other side holds with two or more checkers is blocked; nothing can land there.",
+      "repeat": "Your engine still lets a checker land on a point the other side holds with two or more checkers: {measured}. That point is blocked — nothing can land there."
     },
     "G05": {
       "first": "I rolled a 4 and a 3 and could play either one, but not both — after either move the other number had nowhere to go — and the game let me play the 3. When I can only use one of my two numbers, I expect to have to play the bigger one; when I can use both, either order is fine.",
@@ -166,6 +198,10 @@
     "G17": {
       "first": "They ask your engine for moves onto a point the other side holds with a single checker, and it doesn't offer the hit.",
       "repeat": "Your engine still won't offer a move that hits a single checker."
+    },
+    "G17.black": {
+      "first": "Their checks of your engine: {measured} — a checker that lands on a lone checker of the other side hits it, and that checker goes to the bar.",
+      "repeat": "Your engine still won't hit a lone checker of the other side: {measured}. A checker that lands on a lone checker hits it, and that checker goes to the bar."
     },
     "G18": {
       "first": "They ask your engine for the opening position's moves with a 6, and the list isn't the 6s white can play — only checkers on 24, 13 and 8 can move six, onto points on the board.",
@@ -350,6 +386,10 @@
     "E05.noentry": {
       "first": "Their checks of your engine: {measured}. The brief brings a piece on the bar back in on the open point its number reaches.",
       "repeat": "Their checks again: {measured} — the piece on the bar still has no way back in."
+    },
+    "E05.black": {
+      "first": "Their checks of your engine: {measured}. A piece on the bar has to come back in before any other piece may move.",
+      "repeat": "Their checks of your engine again: {measured} — a piece on the bar still has to come back in before any other piece may move."
     },
     "E06": {
       "first": "They ask your engine for pip counts with checkers on the bar, and the count is wrong — a checker on the bar counts 25 pips.",
@@ -1314,6 +1354,22 @@
     "G06.wrongpoint": {
       "first": "They ask your engine where white's piece on the bar comes back in, and it names the wrong point — white comes in on the point in black's home that matches the number used, so a 2 enters on 23.",
       "repeat": "Your engine still brings a piece in off the bar on the wrong point."
+    },
+    "G06.white": {
+      "first": "Their checks of your engine: {measured} — white's piece on the bar comes in on the point in black's home that matches the number used, so a 1 enters on 24 and a 6 on 19.",
+      "repeat": "Your engine still brings white's piece in off the bar on the wrong point: {measured}. White comes in on the point in black's home that matches the number used."
+    },
+    "G06.black": {
+      "first": "Their checks of your engine: {measured} — black's piece on the bar comes in on the point in white's home that matches the number used, so a 1 enters on 1 and a 6 on 6.",
+      "repeat": "Your engine still brings black's piece in off the bar on the wrong point: {measured}. Black comes in on the point in white's home that matches the number used."
+    },
+    "G06.ownpoint": {
+      "first": "Their checks of your engine: {measured} — a checker coming in from the bar may land on a point its own side already holds.",
+      "repeat": "Your engine still won't let a checker come in from the bar onto a point its own side holds: {measured}. A checker may always enter onto its own point."
+    },
+    "G06.hit": {
+      "first": "Their checks of your engine: {measured} — a checker coming in from the bar onto a lone checker of the other side hits it, and that checker goes to the bar.",
+      "repeat": "Your engine still won't let a checker come in from the bar onto a lone checker of the other side: {measured}. Entering onto a lone checker hits it and sends it to the bar."
     },
     "G10.points": {
       "first": "They finish a gammon and it's scored as one point — a gammon counts double.",
@@ -2587,6 +2643,30 @@
       "first": "Their checks of your engine: each number can be played on its own here, but not both in the same turn — and then only the bigger one is a legal turn.",
       "repeat": "Your engine still doesn't follow the rule for a turn where each number could be played on its own but not both."
     },
+    "G45": {
+      "first": "Their checks of your engine: it moves a checker the wrong way round the board. White's checkers travel anticlockwise — from our point 24 around to our point 1 — and bear off past point 1. Black's travel the opposite way round, from point 1 up to point 24, bearing off past 24.",
+      "repeat": "Your engine still moves a checker the wrong way round the board. White's checkers travel anticlockwise — from our point 24 around to our point 1 — and bear off past point 1. Black's travel the opposite way round, from point 1 up to point 24, bearing off past 24."
+    },
+    "G45.white": {
+      "first": "Their checks of your engine: {measured} — White's checkers travel anticlockwise — from our point 24 around to our point 1 — and bear off past point 1. Black's travel the opposite way round, from point 1 up to point 24, bearing off past 24.",
+      "repeat": "Your engine still moves a checker the wrong way round: {measured}. White's checkers travel anticlockwise — from our point 24 around to our point 1 — and bear off past point 1. Black's travel the opposite way round, from point 1 up to point 24, bearing off past 24."
+    },
+    "G45.black": {
+      "first": "Their checks of your engine: {measured} — White's checkers travel anticlockwise — from our point 24 around to our point 1 — and bear off past point 1. Black's travel the opposite way round, from point 1 up to point 24, bearing off past 24.",
+      "repeat": "Your engine still moves a checker the wrong way round: {measured}. White's checkers travel anticlockwise — from our point 24 around to our point 1 — and bear off past point 1. Black's travel the opposite way round, from point 1 up to point 24, bearing off past 24."
+    },
+    "G46": {
+      "first": "They ask your engine for a move onto a point its own side already holds, and it won't offer it. A checker may always land on its own point.",
+      "repeat": "Your engine still won't offer a move onto a point its own side already holds. A checker may always land on its own point."
+    },
+    "G46.white": {
+      "first": "Their checks of your engine: {measured} — a checker may always land on a point its own side already holds.",
+      "repeat": "Your engine still won't land a checker on its own point: {measured}. A checker may always land on a point its own side already holds."
+    },
+    "G46.black": {
+      "first": "Their checks of your engine: {measured} — a checker may always land on a point its own side already holds.",
+      "repeat": "Your engine still won't land a checker on its own point: {measured}. A checker may always land on a point its own side already holds."
+    },
     "G44.bigger": {
       "first": "Their checks of your engine: {measured} — each number can be played on its own here, but not both in the same turn — and then only the bigger one is a legal turn.",
       "repeat": "Your engine still gets this turn wrong: {measured}. The rule for a turn: it plays both numbers whenever both can be played; when only one of them can be — as here, where each works on its own but not both together — it plays the bigger one, and that is the only legal turn."
@@ -2618,6 +2698,10 @@
     "E04.shutout": {
       "first": "Their checks of your engine: {measured}. The piece on the bar can't come in, so no move is legal that turn and nothing else may move.",
       "repeat": "Their checks of your engine again: {measured} — with the piece on the bar shut out, nothing may move."
+    },
+    "E04.black": {
+      "first": "Their checks of your engine: {measured}. Black's piece on the bar can't come in, so no move is legal that turn and nothing else may move.",
+      "repeat": "Their checks of your engine again: {measured} — black's piece on the bar can't come in, so nothing else may move."
     },
     "G14.throws": {
       "first": "Their checks: your computer's move-chooser threw an error on a reachable position it was handed, so no move could be judged.",

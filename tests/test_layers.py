@@ -48,7 +48,9 @@ def test_load_layers_reads_the_map() -> None:
     # F98 added (whole-game driver, stage 20, layer 3).
     # F76 removed (176->175); F25 removed (175->174).
     # G44 added (the smaller-only play gate, 2026-12-07): 174->175.
-    assert len(LAYERS.checks) == 175
+    # G45, G46 and G47 added (the four basic movement rule checks plus the G47
+    # rule check, 2026-12-09): 175->178.
+    assert len(LAYERS.checks) == 178
     assert len(LAYERS.stages) == 20
     assert LAYERS.stages[1] == 1  # first look, the board surface
     assert LAYERS.stages[6] == 1  # first look's last stage, the pieces

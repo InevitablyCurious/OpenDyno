@@ -30,7 +30,7 @@
     "G04": {
       "name": "Blocked points",
       "what": "A checker can't land on a point held by two or more opposing checkers.",
-      "how": "White on 8 with black holding 5 with two checkers: a 3 must give no moves.",
+      "how": "White on 8 with black holding 5 with two checkers: a 3 must give no moves. Black on 15 with white holding 18 with two checkers: a 3 must give no moves.",
       "looks": "code"
     },
     "G05": {
@@ -42,7 +42,7 @@
     "G06": {
       "name": "Entering from the bar",
       "what": "A checker on the bar comes back in on the right point, and a player who can't enter has no move.",
-      "how": "White on the bar with a 2 must have exactly one way in off the bar, entering on 23. With black holding 23 and 21, a roll of 2 and 4 must leave no legal moves.",
+      "how": "White on the bar with a 2 must have exactly one way in off the bar, entering on 23. With black holding 23 and 21, a roll of 2 and 4 must leave no legal moves. Black on the bar with a 1, 5 or 6 enters on that same point; white with a 1, 5 or 6 enters on 25 minus the die. Entering onto the player's own point and onto a lone opposing checker (a hit) are also offered.",
       "looks": "code"
     },
     "G07": {
@@ -114,7 +114,7 @@
     "G17": {
       "name": "Landing on a single checker",
       "what": "A checker can land on a point held by a single opposing checker.",
-      "how": "White on 8 with a single black on 6: a 2 must give exactly the move 8→6.",
+      "how": "White on 8 with a single black on 6: a 2 must give exactly the move 8→6. Black on 15 with a single white on 18: a 3 must offer 15→18, hit, and put the white checker on the bar.",
       "looks": "code"
     },
     "G18": {
@@ -201,6 +201,24 @@
       "how": "Through the engine's named functions on fixed scenes, both colours: a turn the engine reports as using one die must use the bigger of the two numbers when both are individually playable, and must use the smaller when only it is playable.",
       "looks": "code"
     },
+    "G45": {
+      "name": "Each side travels its own way round",
+      "what": "White's checkers travel anticlockwise from point 24 around to point 1 and bear off past point 1; black's travel the opposite way, from point 1 up to point 24, bearing off past 24.",
+      "how": "White on 15 with a 3 offers only 15→12; black on 15 with a 3 offers only 15→18.",
+      "looks": "code"
+    },
+    "G46": {
+      "name": "Landing on your own point",
+      "what": "A checker may land on a point its own side already holds.",
+      "how": "White on 15 with its own checker on 12 offers 15→12 with a 3; black on 15 with its own checker on 18 offers 15→18.",
+      "looks": "code"
+    },
+    "G47": {
+      "name": "Both numbers when both can be played",
+      "what": "When both of the two numbers can be played, the turn plays both, in either order.",
+      "how": "At the opening, a 5 and a 3 each have moves: the engine reports two playable numbers and offers a move for each. With two ways to finish and only one ordering legal in each, the engine still finds the full two-number turn.",
+      "looks": "code"
+    },
     "G24": {
       "name": "Accepting the computer's double",
       "what": "Accepting the computer's double makes the cube 2 and owned by the player.",
@@ -270,13 +288,13 @@
     "E04": {
       "name": "Shut out on the bar",
       "what": "A player shut out on the bar has no legal move at all — not even with other checkers.",
-      "how": "White on the bar, black holding all of 19–24, and white also on 13: with a 3 and a 5, no die may be used and the list of legal moves must be empty. A wrong answer is told with the position, what maxPlies answered and the moves legalMovesNow listed ([aspect: shutout]).",
+      "how": "White on the bar, black holding all of 19–24, and white also on 13: with a 3 and a 5, no die may be used and the list of legal moves must be empty. A wrong answer is told with the position, what maxPlies answered and the moves legalMovesNow listed ([aspect: shutout]). Black on the bar with white holding 1–6 is the same shut-out.",
       "looks": "code"
     },
     "E05": {
       "name": "The bar comes first",
       "what": "While a checker is on the bar, no other checker may move.",
-      "how": "White on the bar and on 13 with a 3: there must be moves, and every one must be entering from the bar.",
+      "how": "White on the bar and on 13 with a 3: there must be moves, and every one must be entering from the bar. Black on the bar and on 13 with a 3 is the same.",
       "looks": "code"
     },
     "E06": {
@@ -1231,6 +1249,8 @@
         "F59",
         "G04",
         "G18",
+        "G45",
+        "G46",
         "F73",
         "E09",
         "REQ-RESPONSIVE/moving",
@@ -1250,6 +1270,7 @@
         "F78",
         "G05",
         "G44",
+        "G47",
         "REQ-RENDER/die-reload",
         "F21",
         "F48",
