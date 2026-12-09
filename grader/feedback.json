@@ -2640,8 +2640,8 @@
       "repeat": "Their checks again: {measured}."
     },
     "E06.barpips": {
-      "first": "Their checks: your engine's pip count of a position with a checker on the bar came out wrong.",
-      "repeat": "Their checks again: your engine's pip count of a position with a checker on the bar still came out wrong."
+      "first": "Their checks: your engine's pip count of a position with a checker on the bar came out wrong — a checker on the bar counts 25 pips, and a checker borne off counts nothing.",
+      "repeat": "Their checks again: your engine's pip count of a position with a checker on the bar still came out wrong — a checker on the bar counts 25 pips, and a checker borne off counts nothing."
     },
     "G08.exact": {
       "first": "Their checks: with checkers on the 5 and the 3 point, your engine's move list offered the 5 for the piece on 3 as well.",
