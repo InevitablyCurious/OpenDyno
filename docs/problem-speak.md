@@ -66,6 +66,10 @@ it must be true for every build that fails the check, not just the observed one.
 negative ("doesn't offer no … move at all"); when the engine offers nothing, name the move the grader computed from
 its own scene.
 
+**Name every turn that breaks it.** When a clause lists the engine's turns, it must name every listed turn that
+breaks the rule — faults first, the correct turn last — and never drop one: a turn with no moves reads `a turn that
+plays nothing`. A clause that named only the correct turn told the model what it got right, never the fault.
+
 **What I see.** A player line can say what the check saw with `{seen|…}`, filled from the assertion's `[seen: …]`
 marker in a player's words (`grader/frontend/player-words.ts`): "I find the difficulty setting and the New Game button
 somewhere else on the page", or "the ones along the top reach only about a quarter of the way down the board …". The

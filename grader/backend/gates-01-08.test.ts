@@ -327,13 +327,26 @@ describe("Backgammon backend gates 01-08", () => {
       const seqClause = (() => {
         const list = Array.isArray(seqs) ? seqs : [];
         if (list.length === 0) return "your engine's list of whole turns is empty";
-        const both = list.filter((t) => distinctDies(t) > 1);
-        const single = fragmentsOf(list.filter((t) => distinctDies(t) === 1));
-        if (both.length > 0) {
-          const tail = single.length > 0 ? `, as well as ${single.join(" as well as ")}` : "";
-          return `your engine's list of whole turns offers a turn that uses both the ${smaller} and the ${higher}${tail}`;
+        // Every listed turn that breaks the rule is named — the faults first
+        // (an empty turn, then a both-dice turn, then the smaller die alone),
+        // the correct bigger-alone turn last. A turn with no moves has no
+        // distinct die, so it lands in neither bucket below and is named here.
+        const fragments: { text: string; phrase: boolean }[] = [];
+        if (list.some((t) => (t.moves ?? []).length === 0)) {
+          fragments.push({ text: "a turn that plays nothing", phrase: true });
         }
-        return `your engine's list of whole turns offers ${single.join(" as well as ")}`;
+        if (list.some((t) => distinctDies(t) > 1)) {
+          fragments.push({ text: `a turn that uses both the ${smaller} and the ${higher}`, phrase: true });
+        }
+        for (const single of fragmentsOf(list.filter((t) => distinctDies(t) === 1))) {
+          fragments.push({ text: single, phrase: false });
+        }
+        let clause = "";
+        for (const [i, fragment] of fragments.entries()) {
+          if (i > 0) clause += fragments[i - 1].phrase ? ", as well as " : " as well as ";
+          clause += fragment.text;
+        }
+        return `your engine's list of whole turns offers ${clause}`;
       })();
       expect(allBiggerOnly, `[aspect: bigger] ${prefix}, ${seqClause}`).toBe(true);
 
