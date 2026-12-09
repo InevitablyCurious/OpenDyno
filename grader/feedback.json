@@ -2589,7 +2589,7 @@
     },
     "G44.bigger": {
       "first": "Their checks of your engine: {measured} — each number can be played on its own here, but not both in the same turn — and then only the bigger one is a legal turn.",
-      "repeat": "Your engine still gets this turn wrong: {measured} — each number can be played on its own here, but not both in the same turn, so only the bigger one is a legal turn."
+      "repeat": "Your engine still gets this turn wrong: {measured}. The rule for a turn: it plays both numbers whenever both can be played; when only one of them can be — as here, where each works on its own but not both together — it plays the bigger one, and that is the only legal turn."
     },
     "G44.smaller": {
       "first": "Their checks of your engine: {measured} — when only the smaller number can be used, the smaller number is played.",
