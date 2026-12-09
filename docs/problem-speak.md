@@ -70,6 +70,10 @@ its own scene.
 breaks the rule — faults first, the correct turn last — and never drop one: a turn with no moves reads `a turn that
 plays nothing`. A clause that named only the correct turn told the model what it got right, never the fault.
 
+**Quote the engine in its own order.** When a fragment names a turn the engine listed, quote the engine's own moves
+in the engine's own order — a both-dice turn reads `a turn that uses both the 2 and the 5 (6 to 11, then 6 to 8)`,
+with the moves generated from the engine's return, never hand-written or reordered to match a report's paraphrase.
+
 **What I see.** A player line can say what the check saw with `{seen|…}`, filled from the assertion's `[seen: …]`
 marker in a player's words (`grader/frontend/player-words.ts`): "I find the difficulty setting and the New Game button
 somewhere else on the page", or "the ones along the top reach only about a quarter of the way down the board …". The

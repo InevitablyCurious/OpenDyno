@@ -219,6 +219,12 @@
       "how": "At the opening, a 5 and a 3 each have moves: the engine reports two playable numbers and offers a move for each. With two ways to finish and only one ordering legal in each, the engine still finds the full two-number turn.",
       "looks": "code"
     },
+    "G48": {
+      "name": "applyMove keeps every checker for both sides",
+      "what": "Moving a checker takes it off the point it left and puts it on the point it lands on; a hit checker goes to the bar; and each side always keeps its 15 checkers across the board, the bar and the off tray.",
+      "how": "Apply a plain move, a hit, a bar entry and a bear-off for white and for black through applyMove and check the board afterwards: the moved checker is off its old point and on its new one (or in the off tray), a hit blot is on the bar, and each side still has 15 checkers.",
+      "looks": "code"
+    },
     "G24": {
       "name": "Accepting the computer's double",
       "what": "Accepting the computer's double makes the cube 2 and owned by the player.",
@@ -1251,6 +1257,7 @@
         "G18",
         "G45",
         "G46",
+        "G48",
         "F73",
         "E09",
         "REQ-RESPONSIVE/moving",

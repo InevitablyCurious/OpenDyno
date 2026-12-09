@@ -1,0 +1,1 @@
+Your engine still keeps the books wrong under a move. Moving a checker takes it off the point it left and puts it on the point it lands on; a hit checker goes to the bar; and each side always keeps its 15 checkers.

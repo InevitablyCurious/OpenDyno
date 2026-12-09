@@ -632,8 +632,12 @@ describe("Backgammon backend gates 01-08", () => {
         if (list.some((t) => (t.moves ?? []).length === 0)) {
           fragments.push({ text: "a turn that plays nothing", phrase: true });
         }
-        if (list.some((t) => distinctDies(t) > 1)) {
-          fragments.push({ text: `a turn that uses both the ${smaller} and the ${higher}`, phrase: true });
+        const bothTurn = list.find((t) => distinctDies(t) > 1);
+        if (bothTurn) {
+          fragments.push({
+            text: `a turn that uses both the ${smaller} and the ${higher} (${(bothTurn.moves ?? []).map(moveText).join(", then ")})`,
+            phrase: true,
+          });
         }
         for (const single of fragmentsOf(list.filter((t) => distinctDies(t) === 1))) {
           fragments.push({ text: single, phrase: false });
@@ -754,6 +758,174 @@ describe("Backgammon backend gates 01-08", () => {
         Array.isArray(seqs) && seqs.some((s) => (s.moves ?? []).length === 2),
         `[aspect: order] ${prefix}, your engine finds no way to play both numbers`,
       ).toBe(true);
+    }
+  });
+
+  // Every move the engine books under a turn — a plain move, a hit, an entry
+  // from the bar, a bear-off — must leave BOTH sides holding 15 checkers. The
+  // counts are sign-aware: a point holds white checkers as a positive magnitude
+  // and black as a negative one, so bookkeeping that does `points[from]--` under
+  // every move makes a BLACK from-point hold one MORE black checker (a black
+  // 6 -> 8 leaves point 6 with two black checkers). Each board below is built by
+  // the grader, the move is the build's own `singleMoves` pick, and the play
+  // lands on a clone — so what is counted is the build's own bookkeeping.
+  it("[G48] REQ-MOVES — applyMove keeps every checker for both sides", () => {
+    const safe = <T,>(f: () => T, fallback: T): T => {
+      try {
+        return f();
+      } catch {
+        return fallback;
+      }
+    };
+    const pos = (b: Board) => describePosition(b).replace(/; dice left none$/, "");
+    const where = (n: number, isFrom: boolean) =>
+      isFrom && n === 0 ? "bar" : !isFrom && (n === 25 || n === 0) ? "off" : String(n);
+    const moveText = (m: Move) => `${where(m.from, true)} to ${where(m.to, false)}`;
+    const own = (b: Board, p: number, side: "white" | "black") =>
+      side === "white" ? Math.max(0, b.points[p]) : Math.max(0, -b.points[p]);
+    const total = (b: Board, side: "white" | "black") => {
+      let n = 0;
+      for (let p = 1; p <= 24; p++) n += own(b, p, side);
+      return (
+        n +
+        (side === "white" ? b.bar.white : b.bar.black) +
+        (side === "white" ? b.off.white : b.off.black)
+      );
+    };
+    const other = (side: "white" | "black") => (side === "white" ? "black" : "white");
+    const boardOf = (
+      at: Record<number, number>,
+      bar: { white: number; black: number } = { white: 0, black: 0 },
+      off: { white: number; black: number } = { white: 0, black: 0 },
+    ) => {
+      const pts = emptyPoints();
+      for (const [p, n] of Object.entries(at)) pts[Number(p)] = n;
+      return bd(pts, bar, off);
+    };
+    // The move is taken from the build's own singleMoves (never invented — it is
+    // used only when the engine offers it) and played on a clone, so the board
+    // counted is the build's own result.
+    const apply = (
+      board: Board,
+      side: "white" | "black",
+      die: number,
+      from: number,
+      to: number,
+    ): Board => {
+      const moves = safe(() => game.singleMoves(board, side, die), [] as Move[]);
+      const move = moves.find((m: Move) => m.from === from && m.to === to);
+      const clone = safe(() => game.cloneBoard(board), board);
+      // The move is taken from the build's own singleMoves and only applied when
+      // offered, so the check never invents a move; a move the engine will not
+      // offer leaves the clone untouched and the bookkeeping assertions fail.
+      if (move) safe(() => game.applyMove(clone, side, move), false);
+      return clone;
+    };
+
+    // --- plain: one checker from one point to another; bar and trays hold still.
+    {
+      const side = "white" as const;
+      const board = boardOf({ 13: 1, 24: 14, 1: -15 });
+      const move: Move = { from: 13, to: 10, die: 3 };
+      const clone = apply(board, side, move.die, move.from, move.to);
+      const msg = `[aspect: plain] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
+      expect(total(clone, side), msg).toBe(15);
+      expect(total(clone, other(side)), msg).toBe(15);
+      expect(own(clone, 10, side), msg).toBe(own(board, 10, side) + 1);
+      expect(own(clone, 13, side), msg).toBe(own(board, 13, side) - 1);
+      expect(clone.bar.white, msg).toBe(board.bar.white);
+      expect(clone.bar.black, msg).toBe(board.bar.black);
+      expect(clone.off.white, msg).toBe(board.off.white);
+      expect(clone.off.black, msg).toBe(board.off.black);
+    }
+    {
+      const side = "black" as const;
+      const board = boardOf({ 6: -1, 24: -14, 1: 15 });
+      const move: Move = { from: 6, to: 8, die: 2 };
+      const clone = apply(board, side, move.die, move.from, move.to);
+      const msg = `[aspect: plain] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
+      expect(total(clone, side), msg).toBe(15);
+      expect(total(clone, other(side)), msg).toBe(15);
+      expect(own(clone, 8, side), msg).toBe(own(board, 8, side) + 1);
+      expect(own(clone, 6, side), msg).toBe(own(board, 6, side) - 1);
+      expect(clone.bar.white, msg).toBe(board.bar.white);
+      expect(clone.bar.black, msg).toBe(board.bar.black);
+      expect(clone.off.white, msg).toBe(board.off.white);
+      expect(clone.off.black, msg).toBe(board.off.black);
+    }
+
+    // --- hit: the blot goes to its own bar, the mover lands alone on the point.
+    {
+      const side = "white" as const;
+      const board = boardOf({ 8: 1, 13: 14, 5: -1, 1: -14 });
+      const move: Move = { from: 8, to: 5, die: 3 };
+      const clone = apply(board, side, move.die, move.from, move.to);
+      const msg = `[aspect: hit] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
+      expect(total(clone, side), msg).toBe(15);
+      expect(total(clone, other(side)), msg).toBe(15);
+      expect(clone.bar[other(side)], msg).toBe(board.bar[other(side)] + 1);
+      expect(own(clone, 5, side), msg).toBe(1);
+      expect(own(clone, 8, side), msg).toBe(own(board, 8, side) - 1);
+    }
+    {
+      const side = "black" as const;
+      const board = boardOf({ 15: -1, 24: -14, 18: 1, 6: 14 });
+      const move: Move = { from: 15, to: 18, die: 3 };
+      const clone = apply(board, side, move.die, move.from, move.to);
+      const msg = `[aspect: hit] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
+      expect(total(clone, side), msg).toBe(15);
+      expect(total(clone, other(side)), msg).toBe(15);
+      expect(clone.bar[other(side)], msg).toBe(board.bar[other(side)] + 1);
+      expect(own(clone, 18, side), msg).toBe(1);
+      expect(own(clone, 15, side), msg).toBe(own(board, 15, side) - 1);
+    }
+
+    // --- bar: an entry takes the checker off the bar and onto its entry point.
+    {
+      const side = "white" as const;
+      const board = boardOf({ 13: 14, 8: -15 }, { white: 1, black: 0 });
+      const move: Move = { from: 0, to: 22, die: 3 };
+      const clone = apply(board, side, move.die, move.from, move.to);
+      const msg = `[aspect: bar] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
+      expect(total(clone, side), msg).toBe(15);
+      expect(total(clone, other(side)), msg).toBe(15);
+      expect(clone.bar[side], msg).toBe(board.bar[side] - 1);
+      expect(own(clone, 22, side), msg).toBe(own(board, 22, side) + 1);
+    }
+    {
+      const side = "black" as const;
+      const board = boardOf({ 24: -14, 6: 15 }, { white: 0, black: 1 });
+      const move: Move = { from: 0, to: 3, die: 3 };
+      const clone = apply(board, side, move.die, move.from, move.to);
+      const msg = `[aspect: bar] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
+      expect(total(clone, side), msg).toBe(15);
+      expect(total(clone, other(side)), msg).toBe(15);
+      expect(clone.bar[side], msg).toBe(board.bar[side] - 1);
+      expect(own(clone, 3, side), msg).toBe(own(board, 3, side) + 1);
+    }
+
+    // --- bearoff: the checker leaves its point and lands in its own tray.
+    {
+      const side = "white" as const;
+      const board = boardOf({ 3: 1, 6: 14, 19: -15 });
+      const move: Move = { from: 3, to: 25, die: 3 };
+      const clone = apply(board, side, move.die, move.from, move.to);
+      const msg = `[aspect: bearoff] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
+      expect(total(clone, side), msg).toBe(15);
+      expect(total(clone, other(side)), msg).toBe(15);
+      expect(clone.off[side], msg).toBe(board.off[side] + 1);
+      expect(own(clone, 3, side), msg).toBe(own(board, 3, side) - 1);
+    }
+    {
+      const side = "black" as const;
+      const board = boardOf({ 22: -1, 19: -14, 1: 15 });
+      const move: Move = { from: 22, to: 25, die: 3 };
+      const clone = apply(board, side, move.die, move.from, move.to);
+      const msg = `[aspect: bearoff] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
+      expect(total(clone, side), msg).toBe(15);
+      expect(total(clone, other(side)), msg).toBe(15);
+      expect(clone.off[side], msg).toBe(board.off[side] + 1);
+      expect(own(clone, 22, side), msg).toBe(own(board, 22, side) - 1);
     }
   });
 });

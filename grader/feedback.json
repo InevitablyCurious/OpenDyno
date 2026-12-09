@@ -91,6 +91,26 @@
       "first": "Their checks of your engine: {measured} — both numbers can be played here, but only in one order, and the turn still plays both.",
       "repeat": "Your engine still can't play both numbers when only one order works: {measured}."
     },
+    "G48": {
+      "first": "Their checks of your engine: the bookkeeping under a move is wrong. Moving a checker takes it off the point it left and puts it on the point it lands on; a hit checker goes to the bar; and each side always keeps its 15 checkers.",
+      "repeat": "Your engine still keeps the books wrong under a move. Moving a checker takes it off the point it left and puts it on the point it lands on; a hit checker goes to the bar; and each side always keeps its 15 checkers."
+    },
+    "G48.plain": {
+      "first": "Their checks of your engine: {measured} — moving a checker takes it off the point it left and puts it on the point it lands on, and each side keeps its 15 checkers.",
+      "repeat": "Your engine still doesn't take a checker off the point it left and put it on the point it lands on: {measured}. Moving a checker takes it off the point it left and puts it on the point it lands on, and each side keeps its 15 checkers."
+    },
+    "G48.hit": {
+      "first": "Their checks of your engine: {measured} — a move onto a lone opposing checker puts that checker on the bar and leaves the mover on the point, and each side keeps its 15 checkers.",
+      "repeat": "Your engine still doesn't put the hit checker on the bar: {measured}. A move onto a lone opposing checker puts that checker on the bar and leaves the mover on the point, and each side keeps its 15 checkers."
+    },
+    "G48.bar": {
+      "first": "Their checks of your engine: {measured} — coming in off the bar takes a checker off the bar and puts it on the entry point, and each side keeps its 15 checkers.",
+      "repeat": "Your engine still doesn't come in off the bar right: {measured}. Coming in off the bar takes a checker off the bar and puts it on the entry point, and each side keeps its 15 checkers."
+    },
+    "G48.bearoff": {
+      "first": "Their checks of your engine: {measured} — bearing a checker off takes it off the point it left and adds it to the off tray, and each side keeps its 15 checkers.",
+      "repeat": "Your engine still doesn't add the borne-off checker to the off tray: {measured}. Bearing a checker off takes it off the point it left and adds it to the off tray, and each side keeps its 15 checkers."
+    },
     "G01": {
       "first": "They start a new game through your engine and its starting state doesn't match a standard backgammon opening.",
       "repeat": "They started a new game through your engine again and its starting state still doesn't match a standard opening."

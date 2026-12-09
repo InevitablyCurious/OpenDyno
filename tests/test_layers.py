@@ -50,7 +50,8 @@ def test_load_layers_reads_the_map() -> None:
     # G44 added (the smaller-only play gate, 2026-12-07): 174->175.
     # G45, G46 and G47 added (the four basic movement rule checks plus the G47
     # rule check, 2026-12-09): 175->178.
-    assert len(LAYERS.checks) == 178
+    # G48 added (applyMove bookkeeping for both sides, 2026-12-09): 178->179.
+    assert len(LAYERS.checks) == 179
     assert len(LAYERS.stages) == 20
     assert LAYERS.stages[1] == 1  # first look, the board surface
     assert LAYERS.stages[6] == 1  # first look's last stage, the pieces
