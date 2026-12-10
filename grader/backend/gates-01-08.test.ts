@@ -802,32 +802,36 @@ describe("Backgammon backend gates 01-08", () => {
       for (const [p, n] of Object.entries(at)) pts[Number(p)] = n;
       return bd(pts, bar, off);
     };
-    // The move is taken from the build's own singleMoves (never invented — it is
-    // used only when the engine offers it) and played on a clone, so the board
-    // counted is the build's own result.
+    // The move is taken from the build's own singleMoves (never invented) and
+    // played on a clone, so the board counted is the build's own result. A move
+    // the engine does not offer for this from-to returns null — there is then no
+    // bookkeeping to judge here, and whether it should have been offered is the
+    // owning check's finding.
     const apply = (
       board: Board,
       side: "white" | "black",
       die: number,
       from: number,
       to: number,
-    ): Board => {
+    ): Board | null => {
       const moves = safe(() => game.singleMoves(board, side, die), [] as Move[]);
       const move = moves.find((m: Move) => m.from === from && m.to === to);
+      if (!move) return null;
       const clone = safe(() => game.cloneBoard(board), board);
-      // The move is taken from the build's own singleMoves and only applied when
-      // offered, so the check never invents a move; a move the engine will not
-      // offer leaves the clone untouched and the bookkeeping assertions fail.
-      if (move) safe(() => game.applyMove(clone, side, move), false);
+      safe(() => game.applyMove(clone, side, move), false);
       return clone;
     };
 
     // --- plain: one checker from one point to another; bar and trays hold still.
-    {
+    (() => {
       const side = "white" as const;
       const board = boardOf({ 13: 1, 24: 14, 1: -15 });
       const move: Move = { from: 13, to: 10, die: 3 };
       const clone = apply(board, side, move.die, move.from, move.to);
+      // The engine never offered this 13 to 10 for white's 3 — there is no
+      // bookkeeping to judge, so this case asserts nothing. Whether it should
+      // have offered the move is another check's finding.
+      if (clone === null) return;
       const msg = `[aspect: plain] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
       expect(total(clone, side), msg).toBe(15);
       expect(total(clone, other(side)), msg).toBe(15);
@@ -837,12 +841,16 @@ describe("Backgammon backend gates 01-08", () => {
       expect(clone.bar.black, msg).toBe(board.bar.black);
       expect(clone.off.white, msg).toBe(board.off.white);
       expect(clone.off.black, msg).toBe(board.off.black);
-    }
-    {
+    })();
+    (() => {
       const side = "black" as const;
       const board = boardOf({ 6: -1, 24: -14, 1: 15 });
       const move: Move = { from: 6, to: 8, die: 2 };
       const clone = apply(board, side, move.die, move.from, move.to);
+      // The engine never offered this 6 to 8 for black's 2 — there is no
+      // bookkeeping to judge, so this case asserts nothing. Whether it should
+      // have offered the move is another check's finding.
+      if (clone === null) return;
       const msg = `[aspect: plain] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
       expect(total(clone, side), msg).toBe(15);
       expect(total(clone, other(side)), msg).toBe(15);
@@ -852,80 +860,104 @@ describe("Backgammon backend gates 01-08", () => {
       expect(clone.bar.black, msg).toBe(board.bar.black);
       expect(clone.off.white, msg).toBe(board.off.white);
       expect(clone.off.black, msg).toBe(board.off.black);
-    }
+    })();
 
     // --- hit: the blot goes to its own bar, the mover lands alone on the point.
-    {
+    (() => {
       const side = "white" as const;
       const board = boardOf({ 8: 1, 13: 14, 5: -1, 1: -14 });
       const move: Move = { from: 8, to: 5, die: 3 };
       const clone = apply(board, side, move.die, move.from, move.to);
+      // The engine never offered this 8 to 5 for white's 3 — there is no
+      // bookkeeping to judge, so this case asserts nothing. Whether it should
+      // have offered the move (the hit) is G17's and G07's finding.
+      if (clone === null) return;
       const msg = `[aspect: hit] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
       expect(total(clone, side), msg).toBe(15);
       expect(total(clone, other(side)), msg).toBe(15);
       expect(clone.bar[other(side)], msg).toBe(board.bar[other(side)] + 1);
       expect(own(clone, 5, side), msg).toBe(1);
       expect(own(clone, 8, side), msg).toBe(own(board, 8, side) - 1);
-    }
-    {
+    })();
+    (() => {
       const side = "black" as const;
       const board = boardOf({ 15: -1, 24: -14, 18: 1, 6: 14 });
       const move: Move = { from: 15, to: 18, die: 3 };
       const clone = apply(board, side, move.die, move.from, move.to);
+      // The engine never offered this 15 to 18 for black's 3 — there is no
+      // bookkeeping to judge, so this case asserts nothing. Whether it should
+      // have offered the move (the hit) is G17's and G07's finding.
+      if (clone === null) return;
       const msg = `[aspect: hit] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
       expect(total(clone, side), msg).toBe(15);
       expect(total(clone, other(side)), msg).toBe(15);
       expect(clone.bar[other(side)], msg).toBe(board.bar[other(side)] + 1);
       expect(own(clone, 18, side), msg).toBe(1);
       expect(own(clone, 15, side), msg).toBe(own(board, 15, side) - 1);
-    }
+    })();
 
     // --- bar: an entry takes the checker off the bar and onto its entry point.
-    {
+    (() => {
       const side = "white" as const;
       const board = boardOf({ 13: 14, 8: -15 }, { white: 1, black: 0 });
       const move: Move = { from: 0, to: 22, die: 3 };
       const clone = apply(board, side, move.die, move.from, move.to);
+      // The engine never offered this bar to 22 for white's 3 — there is no
+      // bookkeeping to judge, so this case asserts nothing. Whether it should
+      // have offered the move (the entry) is G06's finding.
+      if (clone === null) return;
       const msg = `[aspect: bar] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
       expect(total(clone, side), msg).toBe(15);
       expect(total(clone, other(side)), msg).toBe(15);
       expect(clone.bar[side], msg).toBe(board.bar[side] - 1);
       expect(own(clone, 22, side), msg).toBe(own(board, 22, side) + 1);
-    }
-    {
+    })();
+    (() => {
       const side = "black" as const;
       const board = boardOf({ 24: -14, 6: 15 }, { white: 0, black: 1 });
       const move: Move = { from: 0, to: 3, die: 3 };
       const clone = apply(board, side, move.die, move.from, move.to);
+      // The engine never offered this bar to 3 for black's 3 — there is no
+      // bookkeeping to judge, so this case asserts nothing. Whether it should
+      // have offered the move (the entry) is G06's finding.
+      if (clone === null) return;
       const msg = `[aspect: bar] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
       expect(total(clone, side), msg).toBe(15);
       expect(total(clone, other(side)), msg).toBe(15);
       expect(clone.bar[side], msg).toBe(board.bar[side] - 1);
       expect(own(clone, 3, side), msg).toBe(own(board, 3, side) + 1);
-    }
+    })();
 
     // --- bearoff: the checker leaves its point and lands in its own tray.
-    {
+    (() => {
       const side = "white" as const;
       const board = boardOf({ 3: 1, 6: 14, 19: -15 });
       const move: Move = { from: 3, to: 25, die: 3 };
       const clone = apply(board, side, move.die, move.from, move.to);
+      // The engine never offered this 3 off for white's 3 — there is no
+      // bookkeeping to judge, so this case asserts nothing. Whether it should
+      // have offered the move (the bear-off) is E03's finding.
+      if (clone === null) return;
       const msg = `[aspect: bearoff] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
       expect(total(clone, side), msg).toBe(15);
       expect(total(clone, other(side)), msg).toBe(15);
       expect(clone.off[side], msg).toBe(board.off[side] + 1);
       expect(own(clone, 3, side), msg).toBe(own(board, 3, side) - 1);
-    }
-    {
+    })();
+    (() => {
       const side = "black" as const;
       const board = boardOf({ 22: -1, 19: -14, 1: 15 });
       const move: Move = { from: 22, to: 25, die: 3 };
       const clone = apply(board, side, move.die, move.from, move.to);
+      // The engine never offered this 22 off for black's 3 — there is no
+      // bookkeeping to judge, so this case asserts nothing. Whether it should
+      // have offered the move (the bear-off) is E03's finding.
+      if (clone === null) return;
       const msg = `[aspect: bearoff] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
       expect(total(clone, side), msg).toBe(15);
       expect(total(clone, other(side)), msg).toBe(15);
       expect(clone.off[side], msg).toBe(board.off[side] + 1);
       expect(own(clone, 22, side), msg).toBe(own(board, 22, side) - 1);
-    }
+    })();
   });
 });

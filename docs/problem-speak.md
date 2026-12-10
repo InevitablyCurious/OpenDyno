@@ -74,6 +74,14 @@ plays nothing`. A clause that named only the correct turn told the model what it
 in the engine's own order — a both-dice turn reads `a turn that uses both the 2 and the 5 (6 to 11, then 6 to 8)`,
 with the moves generated from the engine's return, never hand-written or reordered to match a report's paraphrase.
 
+**Judge only what was offered.** A check judges only what the build actually produced. When the move or answer a
+case is built on is not offered, that case asserts nothing — it passes silently, never a fall-through into
+assertions against a board that never changed, and never a `not_run`. The line such a fall-through would tell
+describes something that never happened; and because a check that sits early is told first, that invented line
+outranks the true finding owned by the check that asks *should this move have been offered* — which tells its own
+line at its own stage. A check never fails a build for not producing something it was never asked for, and never
+asserts a fault another check owns.
+
 **What I see.** A player line can say what the check saw with `{seen|…}`, filled from the assertion's `[seen: …]`
 marker in a player's words (`grader/frontend/player-words.ts`): "I find the difficulty setting and the New Game button
 somewhere else on the page", or "the ones along the top reach only about a quarter of the way down the board …". The
