@@ -11,6 +11,7 @@ import {
   makeState,
   openingPoints,
   ordinaryTurn,
+  toPlay,
   SETUP_REFUSED,
 } from "../lib/harness.ts";
 import {
@@ -71,7 +72,7 @@ describe("[G09] REQ-BEAROFF-GATE — bear-off blocked while a checker is outside
     const bMoves = game.singleMoves(bBoard, "black", 3);
     expect(
       bMoves.every((m: { to: number }) => m.to !== 25),
-      "[aspect: black] with black on 22 and 17 and a 3 to play, your engine bears a checker off while black still sits outside its home",
+      `[aspect: black] with black on 22 and 17 and ${toPlay("black", [3])}, your engine bears a checker off while black still sits outside its home`,
     ).toBe(true);
   });
 

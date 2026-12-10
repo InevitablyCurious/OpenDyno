@@ -105,6 +105,14 @@ are grouped, later counts elided as `and 1 on 8`; singular and plural agree with
 borne-off counts are stated per colour; a colour with no checkers reads `no white checkers`, never a bare
 `nowhere`.
 
+**Name the side to play.** A line that states a board position names every stack's count per colour, but not
+whose turn it is — and a line that then says `… and a 2 and 5 to play, your engine offers the 2 (6 to 8)` does not
+say whether those are white's dice or black's. A model told that line set the position up for the wrong side and
+answered a different question. Say whose move it is, in one shared form: `… and black to play a 2 and 5, your
+engine offers …`, `… and white to play a 3, …` — one `a` before the first die, dice joined ` and `, doubles `a 4
+and 4`. The form is built by the single helper `toPlay(side, dice)` in `grader/lib/harness.ts`, so every new check
+inherits it, and `tests/test_to_play_side.py` fails if a hand-written `a N … to play` dice clause reappears.
+
 **Say "each on its own, not both".** When a rule means *each number can be played on its own, but not both in the
 same turn*, say exactly that — never `when only one of the two numbers can be used`, which reads as *one of the
 numbers is blocked*. The two cases are different: the bigger number genuinely blocked means only the smaller can

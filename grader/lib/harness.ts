@@ -560,6 +560,20 @@ export function describePosition(s: any): string {
   return parts.join("; ").replace(/[[\]]/g, "");
 }
 
+/**
+ * The side that is to play, and its dice, in one house form:
+ *
+ *   toPlay("black", [2, 5]) → "black to play a 2 and 5"
+ *   toPlay("white", [3])    → "white to play a 3"
+ *   toPlay("black", [4, 4]) → "black to play a 4 and 4"
+ *
+ * The article is "a" before the first die only (never "an", even before 8), and the dice
+ * join with " and " in the order given; doubles read "a 4 and 4" the same way.
+ */
+export function toPlay(side: "white" | "black", dice: readonly number[]): string {
+  return `${side} to play a ${dice.join(" and ")}`;
+}
+
 /** Whether a move changed the game: the board moved, or a die was spent. */
 export function moveTook(before: any, after: any): boolean {
   const left = (s: any) => (Array.isArray(s?.remainingDice) ? s.remainingDice.length : null);

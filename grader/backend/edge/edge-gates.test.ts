@@ -30,7 +30,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { beforeAll, describe, expect, it } from "vitest";
-import { loadEngine } from "../../lib/harness.ts";
+import { loadEngine, toPlay } from "../../lib/harness.ts";
 
 type Board = {
   points: number[];
@@ -153,7 +153,7 @@ describe("Backgammon edge gates", () => {
     bb.off.white = 14;
     expect(
       game.singleMoves(bb, "black", 4).some((m: any) => m.from === 21 && m.to === 25),
-      "[aspect: black] with black on 19 and 21 and a 4 to play, your engine offers no move 21 to off",
+      `[aspect: black] with black on 19 and 21 and ${toPlay("black", [4])}, your engine offers no move 21 to off`,
     ).toBe(true);
   });
 
@@ -172,7 +172,7 @@ describe("Backgammon edge gates", () => {
     expect(moves.some((m: any) => m.from === 4 && m.to === 25), "the exact bear-off from 4 was not offered").toBe(true);
     expect(
       moves.some((m: any) => m.from === 6 && m.to === 2),
-      "[aspect: optional] with white on 6 and 4 and a 4 to play, your engine offers bearing off from 4 but not 6->2",
+      `[aspect: optional] with white on 6 and 4 and ${toPlay("white", [4])}, your engine offers bearing off from 4 but not 6->2`,
     ).toBe(true);
   });
 
@@ -198,7 +198,7 @@ describe("Backgammon edge gates", () => {
     // the bare line, and its next fix broke move generation elsewhere). A throw keeps
     // the general line ("… or it fails outright").
     const where =
-      "with white's piece on the bar, points 19 to 24 each held by two of black's and a white pair on 13, a 3 and a 5 to play";
+      `with white's piece on the bar, points 19 to 24 each held by two of black's and a white pair on 13, ${toPlay("white", [3, 5])}`;
     const plies = game.maxPlies(b, "white", [3, 5]);
     expect(plies, `${needs} [aspect: shutout] ${where}, your maxPlies answered ${plies}`).toBe(0);
     const listed = (game.legalMovesNow(b, "white", [3, 5]) as { from: number; to: number; die: number }[]).map(
@@ -213,7 +213,7 @@ describe("Backgammon edge gates", () => {
     for (let p = 1; p <= 6; p += 1) bb.points[p] = 2;
     bb.points[13] = -2;
     const whereB =
-      "with black's piece on the bar, points 1 to 6 each held by two of white's and a black pair on 13, a 3 and a 5 to play";
+      `with black's piece on the bar, points 1 to 6 each held by two of white's and a black pair on 13, ${toPlay("black", [3, 5])}`;
     const pliesB = game.maxPlies(bb, "black", [3, 5]);
     expect(pliesB, `${needs} [aspect: black] ${whereB}, your maxPlies answered ${pliesB}`).toBe(0);
     const listedB = (game.legalMovesNow(bb, "black", [3, 5]) as { from: number; to: number; die: number }[]).map(
@@ -231,7 +231,7 @@ describe("Backgammon edge gates", () => {
 
     const moves = game.singleMoves(b, "white", 3);
     // No move at all is not "moves for the other pieces too": its own finding.
-    expect(moves.length, "[aspect: noentry] with one white piece on the bar and a 3 to play, your engine offers no move at all — not even the entry on 22, which is open").toBeGreaterThan(0);
+    expect(moves.length, `[aspect: noentry] with one white piece on the bar and ${toPlay("white", [3])}, your engine offers no move at all — not even the entry on 22, which is open`).toBeGreaterThan(0);
     expect(moves.every((m: any) => m.from === 0)).toBe(true);
 
     // Black: a black checker on the bar freezes the other black checkers — the
@@ -242,7 +242,7 @@ describe("Backgammon edge gates", () => {
     const bmoves = game.singleMoves(bb, "black", 3);
     expect(
       bmoves.every((m: any) => m.from === 0),
-      "[aspect: black] with one black piece on the bar and a black pair on 13, and a 3 to play, your engine offers moves for the other pieces too",
+      `[aspect: black] with one black piece on the bar and a black pair on 13, and ${toPlay("black", [3])}, your engine offers moves for the other pieces too`,
     ).toBe(true);
   });
 
@@ -296,7 +296,7 @@ describe("Backgammon edge gates", () => {
     expect(keys.size).toBe(seqs.length);
     // Four move-paths exist here; they reach exactly two distinct positions.
     // No repeats, but the wrong number of plays, is a play missing — not "the same position twice".
-    expect(seqs.length, `[aspect: missing] two white pieces on 10 with a 1-2 to play can finish two different ways (both moved, or one moved three), and your engine lists ${seqs.length}`).toBe(2);
+    expect(seqs.length, `[aspect: missing] two white pieces on 10 with ${toPlay("white", [1, 2])} can finish two different ways (both moved, or one moved three), and your engine lists ${seqs.length}`).toBe(2);
   });
 
   it("[E09] REQ-BOARD-ISOLATION — cloneBoard is a deep copy", () => {

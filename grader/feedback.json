@@ -392,8 +392,8 @@
       "repeat": "Your engine still won't bear off with an exact number."
     },
     "E03.optional": {
-      "first": "They ask your engine for the moves with white on 6 and 4 and a 4 to play, and it offers bearing off from the 4-point but not 6->2. With every piece home, bearing off is a choice: ordinary moves inside home stay legal.",
-      "repeat": "With white on 6 and 4 and a 4 to play, your engine still offers only the bear-off, not 6->2."
+      "first": "They ask your engine for the moves with white on 6 and 4 and white to play a 4, and it offers bearing off from the 4-point but not 6->2. With every piece home, bearing off is a choice: ordinary moves inside home stay legal.",
+      "repeat": "With white on 6 and 4 and white to play a 4, your engine still offers only the bear-off, not 6->2."
     },
     "E04": {
       "first": "They ask your engine for the moves with one of their pieces on the bar and every point it could come in on covered, and it doesn't come back empty — it offers moves for their other pieces, or it fails outright. A piece that can't come in off the bar means no move at all that turn.",
