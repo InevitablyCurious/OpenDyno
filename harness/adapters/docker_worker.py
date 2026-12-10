@@ -434,59 +434,8 @@ class DockerCell:
             loop_kill_marker_dir = worktree.parent / LOOP_KILL_MARKER_DIRNAME
             loop_kill_marker_dir.mkdir(parents=True, exist_ok=True)
 
-            sidecar_cmd = [
-                "docker",
-                "run",
-                "-d",
-                "--name",
-                self.config.egress_host,
-                "--network",
-                EGRESS_NETWORK,
-                "--network",
-                self.config.network,
-                "--add-host",
-                "host.docker.internal:host-gateway",
-                "--init",
-                "--cap-drop",
-                "ALL",
-                "--security-opt",
-                "no-new-privileges",
-                "--read-only",
-                "--tmpfs",
-                "/tmp:mode=1777",
-                "--restart",
-                "unless-stopped",
-                # Ingress forward (WO-25): the sidecar publishes host serve_host_port
-                # and forwards to the cell container's serve port over the shared
-                # --internal network. The cell itself publishes nothing (it is on a
-                # network with no gateway — a -p there is silently dropped); the
-                # env names/semantics are the contract in harness/egress.py.
-                "-p",
-                f"127.0.0.1:{self.config.serve_host_port}:{self.config.serve_container_port}",
-                "-e",
-                f"{EGRESS_INGRESS_CELL_HOST_ENV}={_ingress_cell_alias(self.config.container_name)}",
-                "-e",
-                f"{EGRESS_INGRESS_PORT_ENV}={self.config.serve_container_port}",
-                "-v",
-                f"{loop_kill_marker_dir}:/bench-markers",
-                "-e",
-                "BENCH_LOOP_KILL_MARKER_DIR=/bench-markers",
-            ]
-            # Variant route: opened only when the cell names a variant server,
-            # which only variant B cells do. The origin is not a secret.
-            if self.config.variant_upstream:
-                sidecar_cmd.extend(
-                    [
-                        "-e",
-                        f"{EGRESS_VARIANT_UPSTREAM_ENV}={self.config.variant_upstream}",
-                    ]
-                )
-            sidecar_cmd.extend(
-                [
-                    self.config.image,
-                    "node",
-                    "/opt/bench/egress-sidecar.js",
-                ]
+            sidecar_cmd = _build_sidecar_argv(
+                config=self.config, loop_kill_marker_dir=loop_kill_marker_dir
             )
             self._progress(
                 f"PROGRESS egress-sidecar start name={self.config.egress_host} image={self.config.image}"
@@ -1305,6 +1254,75 @@ WORKER_CONFIG_CONTAINER_FILE = f"{WORKER_CONFIG_CONTAINER_DIR}/opencode.json"
 def worker_config_host_dir(worktree: Path) -> Path:
     """Host directory holding a cell's opencode.json, beside its worktree."""
     return Path(worktree).expanduser().resolve().parent / "worker-config"
+
+
+def _build_sidecar_argv(
+    *,
+    config: DockerCellConfig,
+    loop_kill_marker_dir: Path,
+) -> list[str]:
+    """Build the egress-sidecar `docker run` argv without touching process env.
+
+    The sidecar carries NO restart policy, exactly like the cell it serves. A
+    sidecar without its cell is useless (it proxies that one cell), and Docker's
+    `unless-stopped` resurrected a lone sidecar after a host restart, holding a
+    host port for eight days with no cell behind it (register O-047). Nothing
+    restarts the sidecar mid-run: it is started once here and removed at
+    teardown, and a sidecar that dies mid-run aborts the run.
+    """
+    sidecar_cmd: list[str] = [
+        "docker",
+        "run",
+        "-d",
+        "--name",
+        config.egress_host,
+        "--network",
+        EGRESS_NETWORK,
+        "--network",
+        config.network,
+        "--add-host",
+        "host.docker.internal:host-gateway",
+        "--init",
+        "--cap-drop",
+        "ALL",
+        "--security-opt",
+        "no-new-privileges",
+        "--read-only",
+        "--tmpfs",
+        "/tmp:mode=1777",
+        # Ingress forward (WO-25): the sidecar publishes host serve_host_port
+        # and forwards to the cell container's serve port over the shared
+        # --internal network. The cell itself publishes nothing (it is on a
+        # network with no gateway — a -p there is silently dropped); the
+        # env names/semantics are the contract in harness/egress.py.
+        "-p",
+        f"127.0.0.1:{config.serve_host_port}:{config.serve_container_port}",
+        "-e",
+        f"{EGRESS_INGRESS_CELL_HOST_ENV}={_ingress_cell_alias(config.container_name)}",
+        "-e",
+        f"{EGRESS_INGRESS_PORT_ENV}={config.serve_container_port}",
+        "-v",
+        f"{loop_kill_marker_dir}:/bench-markers",
+        "-e",
+        "BENCH_LOOP_KILL_MARKER_DIR=/bench-markers",
+    ]
+    # Variant route: opened only when the cell names a variant server,
+    # which only variant B cells do. The origin is not a secret.
+    if config.variant_upstream:
+        sidecar_cmd.extend(
+            [
+                "-e",
+                f"{EGRESS_VARIANT_UPSTREAM_ENV}={config.variant_upstream}",
+            ]
+        )
+    sidecar_cmd.extend(
+        [
+            config.image,
+            "node",
+            "/opt/bench/egress-sidecar.js",
+        ]
+    )
+    return sidecar_cmd
 
 
 def _build_run_argv(

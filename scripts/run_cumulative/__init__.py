@@ -17,6 +17,7 @@ from typing import Any, Callable
 from harness import config
 from harness.cumulative.progress import progress_from_cell_result
 from harness.free_port import resolve_serve_host_port
+from harness.orphan_sweep import sweep_orphans
 from harness.process_reaper import (
     ProcessReaper,
     run_reaper_unconditional,
@@ -454,6 +455,11 @@ def main() -> int:
             bench_ports=bench_ports,
             run_identity=args.run_identity,
         )
+        # Startup orphan sweep (O-047): before this run's first container, remove
+        # dead runs' leftover bench-* containers and their session-db volumes.
+        # Decided from launch-record + harness-process evidence, never age/name.
+        # Fail-closed by construction: never raises, never touches a live run.
+        sweep_orphans(_runs_root_from_args(args), run_identity=args.run_identity)
         return handler(args)
     finally:
         _LOG.info("process_reaper: unconditional reap entering finally")
