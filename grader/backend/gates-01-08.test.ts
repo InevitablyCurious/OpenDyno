@@ -961,4 +961,72 @@ describe("Backgammon backend gates 01-08", () => {
       expect(own(clone, 22, side), msg).toBe(own(board, 22, side) - 1);
     })();
   });
+
+  it("[G49] REQ-BARENTRY — a piece on the bar: every legal way back in is offered, and coming in is counted", () => {
+    const safe = <T,>(f: () => T, fallback: T): T => {
+      try {
+        return f();
+      } catch {
+        return fallback;
+      }
+    };
+    const entryText = (ms: Move[]) => ms.map((m) => `bar to ${m.to}`).join(" and ");
+
+    // Each scene: a checker on the bar, at least one open entry, and the exact
+    // entries + whole-turn count the GOLDEN engine reports for that position.
+    // The assertion is the exact entry set of legalMovesNow (from === 0) plus
+    // the exact maxPlies — count-only / singleMoves-only / allSequences-only
+    // assertions are blind to one of the three bar-entry faults.
+    const scenes: {
+      side: "white" | "black";
+      bar: { white: number; black: number };
+      dice: number[];
+      at: Record<number, number>;
+      entries: Move[];
+      plies: number;
+    }[] = [
+      // black on the bar, 4 and 5 both open -> both entries, two plies
+      { side: "black", bar: { white: 0, black: 1 }, dice: [4, 5], at: {}, entries: [{ from: 0, to: 4, die: 4 }, { from: 0, to: 5, die: 5 }], plies: 2 },
+      // white on the bar, 2 enters the lone black on 23, 1 enters its own 24
+      { side: "white", bar: { white: 1, black: 0 }, dice: [2, 1], at: { 24: 1, 23: -1 }, entries: [{ from: 0, to: 23, die: 2 }, { from: 0, to: 24, die: 1 }], plies: 2 },
+      // black on the bar, 1 open, 6 blocked -> only bar->1, then 1->7 (two plies)
+      { side: "black", bar: { white: 0, black: 1 }, dice: [1, 6], at: { 6: 2 }, entries: [{ from: 0, to: 1, die: 1 }], plies: 2 },
+      // black on the bar, 1 open, 6 and 7 blocked -> only bar->1, one ply
+      { side: "black", bar: { white: 0, black: 1 }, dice: [1, 6], at: { 6: 2, 7: 2 }, entries: [{ from: 0, to: 1, die: 1 }], plies: 1 },
+      // doubles: two white checkers enter on 22, then 22->19 twice — four plies
+      { side: "white", bar: { white: 2, black: 0 }, dice: [3, 3, 3, 3], at: {}, entries: [{ from: 0, to: 22, die: 3 }], plies: 4 },
+      // white on the bar, 2 blocked (23 closed), 4 open -> only bar->21, two plies
+      { side: "white", bar: { white: 1, black: 0 }, dice: [2, 4], at: { 23: -2 }, entries: [{ from: 0, to: 21, die: 4 }], plies: 2 },
+      // black on the bar, both entries blocked -> no entry, no plies (accepted)
+      { side: "black", bar: { white: 0, black: 1 }, dice: [3, 5], at: { 3: 2, 5: 2 }, entries: [], plies: 0 },
+      // black on the bar with a spare checker on 6 — still only the bar entries
+      { side: "black", bar: { white: 0, black: 1 }, dice: [3, 5], at: { 6: -1 }, entries: [{ from: 0, to: 3, die: 3 }, { from: 0, to: 5, die: 5 }], plies: 2 },
+    ];
+
+    for (const scene of scenes) {
+      const pts = emptyPoints();
+      for (const [p, n] of Object.entries(scene.at)) pts[Number(p)] = n;
+      const board = bd(pts, scene.bar);
+      const pos = describePosition(board).replace(/; dice left none$/, "");
+      const prefix = `with ${pos}, and ${toPlay(scene.side, scene.dice)}`;
+
+      const lm = safe(() => game.legalMovesNow(board, scene.side, scene.dice), [] as Move[]);
+      const mp = safe(() => game.maxPlies(board, scene.side, scene.dice), -1);
+      const entries = (Array.isArray(lm) ? lm : []).filter((m) => m.from === 0);
+
+      const entryClause =
+        entries.length === 0
+          ? `your engine offers no way in off the bar at all, though ${entryText(scene.entries)} ${scene.entries.length === 1 ? "is" : "are"} open`
+          : `your engine offers ${entryText(entries)}`;
+      expect(
+        norm(entries),
+        `[aspect: entries] ${prefix}, ${entryClause}`,
+      ).toEqual(norm(scene.entries));
+
+      expect(
+        mp,
+        `[aspect: plies] ${prefix}, your engine says ${mp} of the ${scene.dice.length} numbers can be played`,
+      ).toBe(scene.plies);
+    }
+  });
 });

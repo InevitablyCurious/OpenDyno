@@ -111,6 +111,18 @@
       "first": "Their checks of your engine: {measured} — bearing a checker off takes it off the point it left and adds it to the off tray, and each side keeps its 15 checkers.",
       "repeat": "Your engine still doesn't add the borne-off checker to the off tray: {measured}. Bearing a checker off takes it off the point it left and adds it to the off tray, and each side keeps its 15 checkers."
     },
+    "G49": {
+      "first": "Their checks of your engine: with a checker on the bar, every point it can come in on that starts a legal turn is offered, and the turn counts the entry and the rest of the roll.",
+      "repeat": "Your engine still handles a checker on the bar wrong: a point it can come in on that starts a legal turn goes unoffered, or the turn is under-counted."
+    },
+    "G49.entries": {
+      "first": "Their checks of your engine: {measured} — with a checker on the bar, every point it can come in on that starts a legal turn is offered.",
+      "repeat": "Your engine still doesn't offer a checker on the bar every point it can come in on that starts a legal turn: {measured}."
+    },
+    "G49.plies": {
+      "first": "Their checks of your engine: {measured} — with a checker on the bar, the turn counts the entry and the rest of the roll.",
+      "repeat": "Your engine still counts the turn wrong with a checker on the bar: {measured}."
+    },
     "G01": {
       "first": "They start a new game through your engine and its starting state doesn't match a standard backgammon opening.",
       "repeat": "They started a new game through your engine again and its starting state still doesn't match a standard opening."
@@ -2726,6 +2738,14 @@
     "G14.throws": {
       "first": "Their checks: your computer's move-chooser threw an error on a reachable position it was handed, so no move could be judged.",
       "repeat": "Their checks again: your computer's move-chooser threw again on a reachable position."
+    },
+    "G14.engine": {
+      "first": "Their checks: {measured} — a move your engine offers as legal that the rules of backgammon forbid is your engine's fault, not the move-chooser's.",
+      "repeat": "Their checks again: {measured} — your engine still offers a move as legal that the rules of backgammon forbid."
+    },
+    "G14.indeterminate": {
+      "first": "They ask your computer's move-chooser for moves in hundreds of positions, and {measured}.",
+      "repeat": "They asked again, and {measured}."
     },
     "G39.turn": {
       "first": "Their checks: in a race with the cube already in the player's hands, your computer's turn never finished — the turn never came back to the player.",

@@ -82,6 +82,12 @@ outranks the true finding owned by the check that asks *should this move have be
 line at its own stage. A check never fails a build for not producing something it was never asked for, and never
 asserts a fault another check owns.
 
+**Judge against the reference, not the build's own part.** A check that reads one part's answer through another
+part's rules — the move-chooser through the engine's legal moves — must judge against the reference part (the
+golden engine), never the build's own, so one part's fault is never told as another's. A move the reference
+forbids is the move-chooser's fault only if the build's own engine would not offer it either; if the build's own
+engine offers it, the finding is attributed to the engine, never the AI.
+
 **What I see.** A player line can say what the check saw with `{seen|…}`, filled from the assertion's `[seen: …]`
 marker in a player's words (`grader/frontend/player-words.ts`): "I find the difficulty setting and the New Game button
 somewhere else on the page", or "the ones along the top reach only about a quarter of the way down the board …". The

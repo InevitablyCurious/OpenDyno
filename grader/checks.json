@@ -96,7 +96,7 @@
     "G14": {
       "name": "Legal computer moves, and hard beats easy",
       "what": "Every move the computer makes is legal, and hard really is stronger than easy.",
-      "how": "200 random positions and rolls at each difficulty: every chosen move is replayed through the engine and must be legal and produce the board the computer claims ([aspect: board]). Then 25 full games with fixed dice, hard as black against easy as white: at least half must finish ([aspect: unfinished], told with the counts: a strength line about the few that ended would name the wrong fault) and hard must win more ([aspect: strength]). Told by the software team: a player cannot see either.",
+      "how": "200 random positions and rolls at each difficulty: every chosen move is judged against the reference rules, not the build's own engine — it must be a legal move, and replayed on the build's engine it must produce the board the computer claims ([aspect: board]). A move the reference rules forbid but the build's own engine offered is reported as the engine's fault ([aspect: engine]); a move that cannot be read as a point-to-point move with a die is not judged, only counted ([aspect: indeterminate]). Then 25 full games with fixed dice, hard as black against easy as white: at least half must finish ([aspect: unfinished], told with the counts: a strength line about the few that ended would name the wrong fault) and hard must win more ([aspect: strength]). Told by the software team: a player cannot see either.",
       "looks": "code"
     },
     "G15": {
@@ -223,6 +223,12 @@
       "name": "applyMove keeps every checker for both sides",
       "what": "Moving a checker takes it off the point it left and puts it on the point it lands on; a hit checker goes to the bar; and each side always keeps its 15 checkers across the board, the bar and the off tray.",
       "how": "Apply a plain move, a hit, a bar entry and a bear-off for white and for black through applyMove and check the board afterwards: the moved checker is off its old point and on its new one (or in the off tray), a hit blot is on the bar, and each side still has 15 checkers.",
+      "looks": "code"
+    },
+    "G49": {
+      "name": "Every way in off the bar, and the whole turn",
+      "what": "With a checker on the bar, every point it can come in on that starts a legal turn is offered, and the turn counts the entry and the rest of the roll.",
+      "how": "On positions with a checker on the bar, the engine offers exactly the entries the rules allow and counts the whole turn, for both sides, doubles, and blocked-entry positions.",
       "looks": "code"
     },
     "G24": {
@@ -1285,7 +1291,8 @@
         "REQ-RESPONSIVE/awkwardroll",
         "F92",
         "G36",
-        "F97"
+        "F97",
+        "G49"
       ]
     },
     {

@@ -17,6 +17,7 @@ import {
   stopServer,
   ordinaryTurn,
 } from "../lib/harness.ts";
+import * as golden from "../fixtures/golden-game.ts";
 
 type Player = "white" | "black";
 type Difficulty = "easy" | "medium" | "hard";
@@ -33,6 +34,22 @@ const sortedDice = (dice: number[]) => [...dice].sort((a, b) => a - b);
 
 function sameMove(a: Move, b: Move): boolean {
   return a.from === b.from && a.to === b.to && a.die === b.die;
+}
+
+function moveText(m: Move): string {
+  const from = m.from === 0 ? "bar" : String(m.from);
+  const to = m.to === 25 ? "off" : String(m.to);
+  return `${from} to ${to}`;
+}
+
+function isMove(m: unknown): m is Move {
+  return (
+    typeof m === "object" &&
+    m !== null &&
+    Number.isFinite((m as Move).from) &&
+    Number.isFinite((m as Move).to) &&
+    Number.isFinite((m as Move).die)
+  );
 }
 
 function removeDie(remaining: number[], die: number): void {
@@ -142,20 +159,50 @@ describe("Backgammon backend gates 14-30 (the computer's engine)", () => {
       player: Player,
       dice: number[],
       moves: Move[],
-    ): Board {
-      const board = game.cloneBoard(startBoard);
-      const remaining = [...dice];
+    ): { board: Board; indeterminate: boolean } {
+      // Replay in GOLDEN state for the legality judgement, so a wrong build
+      // engine never corrupts it. The build's own engine is replayed in
+      // parallel only to decide the discrimination below (did the build's
+      // engine itself offer the move the AI picked?).
+      const goldenBoard = golden.cloneBoard(startBoard);
+      const goldenRemaining = [...dice];
+      const buildBoard = game.cloneBoard(startBoard);
+      const buildRemaining = [...dice];
 
       for (const move of moves) {
-        const legalNow = game.legalMovesNow(board, player, remaining) as Move[];
-        const legal = legalNow.some((candidate) => sameMove(candidate, move));
-        expect(legal).toBe(true);
+        if (!isMove(move)) {
+          // Cannot be mapped to a from/to/die — do not accuse, report
+          // INDETERMINATE for this game.
+          return { board: buildBoard, indeterminate: true };
+        }
 
-        game.applyMove(board, player, move);
-        removeDie(remaining, move.die);
+        const goldenLegal = golden.legalMovesNow(goldenBoard, player, goldenRemaining) as Move[];
+        const legal = goldenLegal.some((candidate) => sameMove(candidate, move));
+        if (!legal) {
+          const buildLegal = game.legalMovesNow(buildBoard, player, buildRemaining) as Move[];
+          const buildOffered = buildLegal.some((candidate) => sameMove(candidate, move));
+          if (buildOffered) {
+            // The ENGINE lied: it offered a move the rules forbid, and the
+            // chooser picked it. Never told as AI illegality.
+            expect(
+              false,
+              `[aspect: engine] your engine offered ${moveText(move)} as a legal move, and the move-chooser picked it`,
+            ).toBe(true);
+            return { board: buildBoard, indeterminate: false };
+          }
+          // Truly illegal per the golden oracle, and not offered by the build's
+          // engine either — the AI's own fault (falls to G14's general line).
+          expect(legal).toBe(true);
+          return { board: buildBoard, indeterminate: false };
+        }
+
+        golden.applyMove(goldenBoard, player, move);
+        removeDie(goldenRemaining, move.die);
+        game.applyMove(buildBoard, player, move);
+        removeDie(buildRemaining, move.die);
       }
 
-      return board;
+      return { board: buildBoard, indeterminate: false };
     }
 
     beforeAll(async () => {
@@ -209,18 +256,29 @@ describe("Backgammon backend gates 14-30 (the computer's engine)", () => {
       Math.random = mulberry32(seed);
 
       const samples = 200;
+      let indeterminate = 0;
       for (let i = 0; i < samples; i++) {
         const { board, player } = randomReachablePosition(Math.random);
         const dice = rollDice(Math.random);
 
+        let positionIndeterminate = false;
         for (const difficulty of DIFFICULTIES) {
           const start = game.cloneBoard(board);
           const result = choose(board, player, dice, difficulty);
 
           const replayed = replayAndAssertLegal(start, player, [...dice], result.moves);
-          expect(result.board, "[aspect: board]").toEqual(replayed);
+          if (replayed.indeterminate) {
+            positionIndeterminate = true;
+            break;
+          }
+          expect(result.board, "[aspect: board]").toEqual(replayed.board);
         }
+        if (positionIndeterminate) indeterminate++;
       }
+      expect(
+        indeterminate,
+        `[aspect: indeterminate] ${indeterminate} of ${samples} positions returned a move that could not be read as a from-point, a to-point and a die, so those games were not judged`,
+      ).toBe(0);
     });
 
     it("[G14] REQ-AISTRENGTH — hard(black) wins more than easy(white) in seeded self-play", () => {

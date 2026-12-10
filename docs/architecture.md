@@ -5,7 +5,7 @@
 | Part | What it does |
 |---|---|
 | `harness/` | Runs a **cell**: one agent session building the app through every phase, graded after every attempt. Isolation, fingerprints, cost, the live record, checkpoints. |
-| `grader/` | The checks: `conformance/` (the names, routes and debug route the spec fixes), `backend/` (vitest, against the engine and the server), `frontend/` (Playwright, against the page). `report.mjs` runs them and writes one report. The only part that grades against the reference build. |
+| `grader/` | The checks: `conformance/` (the names, routes and debug route the spec fixes), `backend/` (vitest, against the engine, the AI and the server), `frontend/` (Playwright, against the page), and `fixtures/golden-game.ts` (a byte-identical copy of the reference engine, baked here because the grader image's build context is `grader/` alone and cannot see `task/`). `report.mjs` runs them and writes one report. The only part that grades against the reference build. |
 | `task/` | The bundled challenge (backgammon): the starting files, the spec in chunks (`prompts/chunk-*.md`), the told lines (`prompts/failures/`), the spec passages handed back (`prompts/respec/`), and the reference build (`golden/`, never shown to the agent). |
 | `challenges/` | The template for writing your own challenge. A challenge is its own git repo; backgammon is the worked example that ships here. |
 | `control/` | The control plane (`:8718`), the only process that reads run files or changes anything: start, stop, pause, resume, reset, rebuild. |
