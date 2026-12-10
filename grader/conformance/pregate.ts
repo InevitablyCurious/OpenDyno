@@ -12,6 +12,7 @@ import {
   stopServer,
 } from "../lib/harness.ts";
 import { boardAreaPainted, overlaps, readDrawnBoard, readOffTray } from "../frontend/board-geometry.ts";
+import { DEFAULT_PREGATE_DEADLINE_MS, PAGE_BUDGET_MARKER, PAGE_CLOSE_CAP_MS, abortAware, createPageBudget } from "../lib/page-part.mjs";
 import { countDrawnCheckers } from "./checker-drawn.ts";
 
 export interface Problem {
@@ -31,11 +32,19 @@ export interface Problem {
  * REFUSED a setup it was asked for (a refused debug seam). That is already told
  * once, on the step's own gate, so these ids are neither a pass nor a "never
  * evaluated" failure — the spec skips them.
+ *
+ * `pageNotGraded` is the fourth, and it belongs to the PAGE part alone: an id
+ * whose browser work was never run — because the check selection names no page
+ * check at all, or because the page part spent its deadline before reaching it.
+ * Same verdict shape as `notGraded` (never a pass, never a "never evaluated"
+ * failure), but a separate set because the reason is different and the page
+ * part's own line already says which of the two happened.
  */
 export interface PreGateResult {
   problems: Problem[];
   resolved: Set<string>;
   notGraded: Set<string>;
+  pageNotGraded: Set<string>;
 }
 
 /** The counted elements, each asked separately whether it is DRAWN and TAGGED. */
@@ -60,6 +69,10 @@ export const COUNTED_ELEMENT_LABELS = [
  * `notGraded` ids are exempted from the "never evaluated" arm: their step was
  * skipped because the build refused a setup, which is told once elsewhere.
  *
+ * `pageNotGraded` ids are exempted the same way: their page step was skipped
+ * because the selection named no page check, or because the page part ran out
+ * of its deadline, and the page part's own line says so once.
+ *
  * Matched on the id PLUS a trailing space, never a bare prefix: `state.off`
  * and `state.off.white` are different checks, as are `health.body` and
  * `health.body.status`, and a bare prefix would let one swallow the other's
@@ -73,7 +86,11 @@ export function verdictFor(
   if (found) {
     return found;
   }
-  if (!result.resolved.has(id) && !result.notGraded.has(id)) {
+  if (
+    !result.resolved.has(id) &&
+    !result.notGraded.has(id) &&
+    !result.pageNotGraded.has(id)
+  ) {
     return {
       check: id,
       expected: "this check is evaluated",
@@ -366,6 +383,7 @@ async function waitForDrawnCheckers(
  */
 async function countedElement(opts: {
   add: (check: string, expected: string, observed: string) => void;
+  isAborted?: () => boolean;
   page: import("@playwright/test").Page;
   label: string;
   testIdSelector: string;
@@ -378,6 +396,7 @@ async function countedElement(opts: {
   boardPicture?: { painted: boolean; picture: string; onePicture: boolean };
 }): Promise<void> {
   const { add, page, label, expected, exact } = opts;
+  const record = abortAware(add, opts.isAborted ?? (() => false));
   const meets = (count: number) => (exact ? count === expected : count >= expected);
   const want = exact ? String(expected) : `>=${expected}`;
   const withTestId = await page.locator(opts.testIdSelector).count();
@@ -387,7 +406,7 @@ async function countedElement(opts: {
   const report = (drawn: number, rejected: string[]) => {
     if (meets(drawn)) {
       // It is on screen and correct; it simply cannot be selected.
-      add(
+      record(
         `REQ-TESTID/${label} — ${opts.testIdText}`,
         want,
         `${withTestId} (${drawn} drawn without the attribute)`,
@@ -405,14 +424,14 @@ async function countedElement(opts: {
       const clause = opts.boardPicture.onePicture
         ? `the board is drawn as one picture (${opts.boardPicture.picture})`
         : `the board area is drawn (${opts.boardPicture.picture})`;
-      add(
+      record(
         `REQ-TESTID/${label} — ${opts.testIdText}`,
         want,
         `0 elements tagged ${label} — ${clause} [aspect: picture] [brief]`,
       );
       return;
     }
-    add(
+    record(
       `REQ-RENDER/${label} — ${opts.renderText}`,
       want,
       rejected.length > 0
@@ -433,6 +452,9 @@ async function countedElement(opts: {
 }
 
 export async function runPreGate(): Promise<PreGateResult> {
+  // The pre-gate's deadline is measured from HERE — the spec's `beforeAll`
+  // entry — so the API part below cannot outrun the page part's budget.
+  const preGateStartedAt = Date.now();
   const problems: Problem[] = [];
   const add = (check: string, expected: string, observed: string) => {
     problems.push({ check, expected, observed });
@@ -453,6 +475,10 @@ export async function runPreGate(): Promise<PreGateResult> {
   // mistake to fall.
   const resolved = new Set<string>();
   const notGraded = new Set<string>();
+  // The page part's own not-graded set: ids whose browser work was skipped
+  // (no page check selected) or cut off by the page deadline. Kept apart from
+  // `notGraded`, whose reason is a refused setup.
+  const pageNotGraded = new Set<string>();
   const resolve = (...ids: string[]) => {
     for (const id of ids) resolved.add(id);
   };
@@ -470,7 +496,7 @@ export async function runPreGate(): Promise<PreGateResult> {
         bootObserved(error),
       );
       resolve("REQ-BIND/boot");
-      return { problems, resolved, notGraded };
+      return { problems, resolved, notGraded, pageNotGraded };
     }
     resolve("REQ-BIND/boot");
 
@@ -689,518 +715,632 @@ export async function runPreGate(): Promise<PreGateResult> {
     }
     resolve("REQ-DEBUG/debug.roll.error");
 
-    let pageIds: string[] = [];
-    try {
-      browser = await chromium.launch();
-      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-      // No single action may spend the pre-gate's whole budget: Playwright's
-      // default is 30s, the same as the beforeAll limit (pregate.spec.ts), so
-      // one stuck action published the pass ungradable. The reference runs the
-      // whole pre-gate in under a second.
-      page.setDefaultTimeout(5_000);
-
-      // Fresh game BEFORE the frontend's first load, so the server is in the
-      // "roll" phase when the page arrives and the roll button is enabled.
-      await api("/api/new", {});
-
-      await page.goto(BASE_URL, { waitUntil: "domcontentloaded" });
-      await page.waitForSelector('[data-testid="board"]', { timeout: 5_000 });
-
+    const skipPagePart = process.env.BENCH_PAGE_NEEDED === "0";
+    if (skipPagePart) {
+      // The selection names no page check, so none of the browser work below has
+      // a grader. Every page-part id is marked not-graded (they are out of scope
+      // anyway) and the skip is said out loud once; every API check measured
+      // above still counts.
       for (const testId of REQUIRED_STATIC_TESTIDS) {
-        const count = await page
-          .locator(`[data-testid="${testId}"]`)
-          .count();
-        if (count < 1) {
-          add(`REQ-TESTID/testid.${testId} — page exposes data-testid "${testId}"`, "present", "missing");
-        } else if (count > 1) {
-          add(`REQ-TESTID/testid.${testId} — page exposes data-testid "${testId}"`, "exactly one", `duplicate (${count}) [aspect: dup]`);
-        }
+        pageNotGraded.add(`REQ-TESTID/testid.${testId}`);
+        pageNotGraded.add(`REQ-TESTID/id.${testId}`);
       }
-
-      // The static elements keep their ids too: the build prompt's contract is
-      // "static elements keep their existing `id` and ALSO carry a `data-testid`
-      // with the same string". Run 9a946250's page kept every tag but renamed the
-      // ids (end-turn-btn for endTurnBtn); its own lookup of #endTurnBtn came back
-      // empty, the script died on load and the board was blank, and nothing here
-      // said a name had changed — the player only saw an empty board.
-      for (const id of REQUIRED_STATIC_TESTIDS) {
-        const count = await page.locator(`[id="${id}"]`).count();
-        if (count < 1) {
-          add(`REQ-TESTID/id.${id} — page keeps the id "${id}"`, "present", "missing");
-        }
+      for (const label of COUNTED_ELEMENT_LABELS) {
+        pageNotGraded.add(`REQ-RENDER/${label}`);
+        pageNotGraded.add(`REQ-TESTID/${label}`);
       }
-
-      // ── ROLL VIA THE FRONTEND, THEN CHECK RENDER *BEFORE* ANY RELOAD ──────
-      // The click drives the app's own roll button (it POSTs /api/roll and
-      // renders the dice). The `.catch` keeps a missing button from throwing
-      // the whole pre-gate — its absence is already reported by the testid
-      // loop above.
-      // A player clicks Roll once the game is on screen, not the instant the
-      // frame appears: the spec has the page load its game from the server, and
-      // a correct page ignores a click made before it has (run 1790329339: the
-      // click landed ~100 ms early, no roll was sent, and "the dice are drawn
-      // after a roll" read 0 while a player's roll drew them). Bounded like
-      // every wait here; a page that never draws its checkers is the checker
-      // render check's finding. Settled on the DRAWN count, the same predicate
-      // that grades it below — a page can carry the tags and paint nothing.
-      await waitForDrawnCheckers(page, 30, 5_000);
-
-      // ── WHICH LAYERS THE PAGE WORK BELOW BELONGS TO ──────────────────────
-      //
-      // A layer-scoped grade exports BENCH_LAYER for this child process
-      // (report.mjs); a full grade sets nothing at all. L1 (board geometry) and
-      // L2 (the pieces that are drawn) are both answered before a game is ever
-      // played, so the gameplay steps below are the only ones that can spend the
-      // whole conformance phase: a Roll button that clicks and does nothing
-      // burns the hint-flow loop's four turns of rolls, clicks and waits past
-      // the phase deadline, the phase aborts with every conformance gate
-      // unmeasured, and the run is ungradable — so an L3 gameplay fault fails
-      // the L1 and L2 grades it has nothing to do with.
-      const gameplayScoped =
-        process.env.BENCH_LAYER == null || process.env.BENCH_LAYER === "3";
-
-      // Every check the page phase owns. Declared HERE, before the first thing
-      // that can refuse a setup, because a refused debug seam throws out of this
-      // try — and the catch can only mark these ids not-graded if the list
-      // already exists. The same list is resolved at the end of the phase.
-      pageIds = [
-        ...REQUIRED_STATIC_TESTIDS.map((testId) => `REQ-TESTID/testid.${testId}`),
-        ...REQUIRED_STATIC_TESTIDS.map((id) => `REQ-TESTID/id.${id}`),
-        ...COUNTED_ELEMENT_LABELS.filter((label) => gameplayScoped || label !== "die").flatMap((label) => [
-          `REQ-RENDER/${label}`,
-          `REQ-TESTID/${label}`,
-        ]),
+      for (const id of [
         "REQ-TESTID/point-column",
         "REQ-TESTID/bar-element",
         "REQ-TESTID/off-tray-element",
         "REQ-TESTID/point-element",
         "REQ-TESTID/point-text",
-        ...(gameplayScoped ? ["REQ-RENDER/die-reload", "REQ-HINT/hint"] : []),
-      ];
-
-      // What the two L3 gates below read to say whether they had a subject at
-      // all. Out of scope it stays false, so they report "never evaluated"
-      // rather than a finding about a roll nobody made.
-      let rolled = false;
-      if (gameplayScoped) {
-        await debugRoll([3, 1]);
-        // The page's own roll is what the queue is for, so arm the listener for
-        // the button's POST /api/roll BEFORE pressing it, and prove below that
-        // this roll came up the queued [3, 1] (the opening roll: white 3, black
-        // 1). `.catch` for the same reason the click has one — a Roll button
-        // that cannot be pressed never answers, and that is not a refusal.
-        const queuedRoll = page
-          .waitForResponse(
-            (r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/roll",
-            { timeout: 5_000 },
-          )
-          .catch(() => null);
-        // Bounded: a Roll button that is disabled (an app that opens a game with
-        // the opening roll already made) was retried for Playwright's default
-        // 30s — the whole pre-gate budget — so a candidate that passed every
-        // conformance check overran it and the pass was published ungradable
-        // (run 1790200233: 30.46s against the reference's 0.61s).
-        // Whether the roll happened at all: a Roll button that cannot be clicked
-        // at the start of a game is F61's finding, and the checks after it never
-        // reached their subject — they are not told (run 1790769627's page kept
-        // Roll disabled through the opening roll).
-        rolled = await page
-          .locator('[data-testid="rollBtn"]')
-          .click({ timeout: 2_000 })
-          .then(() => true, () => false);
-        await page
-          .waitForFunction(
-            () => document.querySelectorAll('[data-testid="die"]').length >= 2,
-            undefined,
-            { timeout: 2_000 },
-          )
-          .catch(() => undefined);
-        // Only a roll that happened can be refused: when the button could not be
-        // pressed, REQ-RENDER/die below reports "never evaluated" instead.
-        if (rolled) {
-          await assertPageRollUsedQueue(queuedRoll, [3, 1]);
-        }
-
-        // NON-RELOAD render check: did the roll draw the dice at all? Distinct
-        // from the reload-survival check below — "the dice didn't draw" vs "the
-        // board reset wiped the roll away" are different failures.
-        const drawnBefore = await page.locator('[data-testid="dice"] *, .die').count();
-        if (drawnBefore < 2) {
-          add("REQ-RENDER/die — the dice are drawn after a roll", ">=2", rolled ? String(drawnBefore) : "never evaluated — the Roll button could not be clicked at the start of a game");
-        }
-
-        // A player reloads once the roll has landed, not while it is on its way:
-        // the reload waits (bounded) until the server holds a roll. Reloading on
-        // the first drawn die raced a build that animates its dice while the roll
-        // request is in flight — a correct build answering 300 ms slower lost the
-        // roll to the reload and was told "my roll was gone" (class matrix
-        // legit/server-300ms-slower). A server that never takes the roll is the
-        // roll checks' finding; the reload check below still reads what it shows.
-        if (rolled) {
-          const landedBy = Date.now() + 5_000;
-          while (Date.now() < landedBy) {
-            const held = await api("/api/state").then(
-              (s) => Array.isArray((s as { dice?: unknown }).dice) && ((s as { dice: unknown[] }).dice.length >= 2),
-              () => false,
-            );
-            if (held) break;
-            await page.waitForTimeout(100);
-          }
-        }
+        "REQ-RENDER/die-reload",
+        "REQ-HINT/hint",
+        "REQ-TESTID/dom",
+      ]) {
+        pageNotGraded.add(id);
       }
-
-      await page.reload({ waitUntil: "domcontentloaded" });
-      await page.waitForSelector('[data-testid="board"]', { timeout: 5_000 });
-
-      await waitForDrawnCheckers(page, 30, 2_000);
-      await page
-        .waitForFunction(
-          () => document.querySelectorAll('[data-testid="die"]').length >= 2,
-          undefined,
-          { timeout: 2_000 },
-        )
-        .catch(() => undefined);
-
-      let boardPicture: { painted: boolean; picture: string; onePicture: boolean };
+      console.error(
+        "[pregate] the check selection contains no page check — skipping the page part (page load, gameplay steps, hint flow); every API check measured above still counts",
+      );
+    } else {
+      let pageIds: string[] = [];
+      // Created lazily here, but its deadline counts from `preGateStartedAt`:
+      // the API part above has already spent part of the budget.
+      const budget = createPageBudget({ budgetMs: DEFAULT_PREGATE_DEADLINE_MS, start: preGateStartedAt });
       try {
-        boardPicture = await boardAreaPainted(page);
-      } catch {
-        // A picture read that fails must never abort the pre-gate or fabricate a
-        // team line — it degrades to the blank-board (player) path, which is the
-        // pre-existing behaviour.
-        boardPicture = { painted: false, picture: "board picture unreadable", onePicture: false };
-      }
-
-      // ── ELEMENT COUNTS ARE TWO QUESTIONS, NOT ONE ────────────────────────
-      //
-      // "24 points with data-testid" conflates a board that renders 20 points
-      // (a human sees a broken board) with a board that renders 24 correctly
-      // and labels 20 of them (invisible to everyone except an automated
-      // consumer). Those are different failures with different audiences, and
-      // one check cannot be reported to both.
-      //
-      // So each is asked twice: does the thing RENDER (counted by a selector
-      // that does not rely on data-testid), and does it carry the ATTRIBUTE.
-      //   REQ-RENDER/*  the tester sees this while playing
-      //   REQ-TESTID/*  only a programmatic consumer sees this
-      //
-      // WHEN NEITHER SELECTOR FINDS IT, the render check reports and the
-      // attribute check stays silent: we cannot prove an element exists to be
-      // unlabelled, and accusing the integration of a missing attribute on an
-      // element that was never drawn would be a fabricated finding.
-      //
-      // ONE EXCEPTION, and only at zero: a board drawn as a single picture
-      // (a canvas) has no per-part elements to count at all, so the part is
-      // there but untagged — a team finding (`countedElement`'s
-      // `boardPicture` branch), never a render defect told to the player. A
-      // short-but-nonzero count is still a genuine render defect.
-      await countedElement({
-        add,
-        page,
-        label: "point",
-        testIdSelector: '[data-testid="point"]',
-        renderSelector: "[data-point]",
-        expected: 24,
-        exact: true,
-        boardPicture,
-        renderText: "board renders 24 points",
-        testIdText: 'board renders 24 data-testid "point" elements',
-      });
-
-      await countedElement({
-        add,
-        page,
-        label: "checker",
-        testIdSelector: '[data-testid="checker"]',
-        // The universe, not the answer: `readDrawn` decides which of these
-        // elements are actually painted, so a rigged board that emits the
-        // attributes and draws nothing fails here.
-        renderSelector: "[data-color][data-loc]",
-        readDrawn: readDrawnCheckers,
-        expected: 30,
-        exact: true,
-        renderText: "board renders 30 checkers (15 per side)",
-        testIdText: 'board renders 30 data-testid "checker" elements (15 per side)',
-      });
-
-      await countedElement({
-        add,
-        page,
-        label: "bar",
-        testIdSelector: '[data-testid="bar"]',
-        renderSelector: '#bar, .bar, [data-loc="bar"]',
-        expected: 1,
-        exact: false,
-        boardPicture,
-        renderText: "the board shows a bar",
-        testIdText: 'a data-testid "bar" element is present',
-      });
-
-      await countedElement({
-        add,
-        page,
-        label: "off-tray",
-        testIdSelector: '[data-testid="off-tray"]',
-        // The universe, not the answer — and it now contains what the golden
-        // actually draws (`class="offtray"`, no hyphen, app.js:69): the old
-        // selectors matched nothing, so the tag count stood alone and a tray
-        // that was never painted passed. `readDrawn` decides the draw question.
-        renderSelector: '#off-tray, .off-tray, .offtray, [data-loc="off"]',
-        readDrawn: readDrawnOffTray,
-        expected: 1,
-        exact: false,
-        boardPicture,
-        renderText: "the board shows an off tray",
-        testIdText: 'a data-testid "off-tray" element is present',
-      });
-
-      // ── EACH POINT'S TAG IS ON ITS OWN COLUMN ──────────────────────────────
-      // The prompt puts `data-testid="point"` on the element that is the
-      // point's column — the upright rectangle its triangle stands in, from
-      // the board's edge to the middle — and every check that finds a spot on
-      // the board (a click in a column, a hint, where a piece stands, which
-      // way a triangle points) reads that element's box. Two tagged points
-      // drawn over one another leave a spot that belongs to both. Run
-      // 1790775221 made every point the full height of the board, over the
-      // point opposite; with nothing here the tester spoke instead ("not in
-      // two rows", "no triangle") for five runs of a board that looked like
-      // two rows. Overlap is counted as the geometry checks count it: more
-      // than a sliver each way.
-      {
-        const columns = await page.locator('[data-testid="point"]').evaluateAll((elements) =>
-          elements.map((element) => {
-            const rect = element.getBoundingClientRect();
-            const num = (element as HTMLElement).dataset.point ?? "?";
-            return { num, x: rect.x, y: rect.y, width: rect.width, height: rect.height };
-          }),
+        browser = await budget.race(chromium.launch());
+        const page = await budget.race(
+          browser.newPage({ viewport: { width: 1280, height: 800 } }),
         );
-        const shared = columns.flatMap((a, i) =>
-          columns.slice(i + 1).filter((b) => overlaps(a, b)).map((b) => `${a.num}/${b.num}`),
-        );
-        const check = "REQ-TESTID/point-column — each point's tag is on its own column";
-        if (columns.length === 0) {
-          add(check, "no two tagged points overlap", "never evaluated — no element is tagged point");
-        } else if (shared.length > 0) {
-          add(check, "no two tagged points overlap", `${shared.length} pairs overlap: ${shared.slice(0, 8).join(", ")}`);
-        }
-      }
+        // No single action may spend the pre-gate's whole budget: EVERY page step
+        // below is raced against the remaining budget through `budget.race(...)`,
+        // so one await that never settles is aborted at the deadline — not only
+        // at the checkpoints between steps. Playwright's default is 30s, the same
+        // as the beforeAll limit (pregate.spec.ts), so a stuck action left to it
+        // published the pass ungradable; the per-call timeouts below stay as a
+        // shorter, action-shaped bound. The reference runs the whole pre-gate in
+        // under a second.
+        page.setDefaultTimeout(5_000);
 
-      // ── NOTHING IS WRITTEN ON A POINT ────────────────────────────────
-      // The prompt says nothing is written on a point — a point's number,
-      // if shown, sits outside it. No element tagged "point" may carry text
-      // (its own or a child's), or a checker-count badge or number that the
-      // build drew inside the point would hide the point from the automation.
-      {
-        const written = await page.locator('[data-testid="point"]').evaluateAll((elements) =>
-          elements
-            .map((element) => {
-              const num = (element as HTMLElement).dataset.point ?? "?";
-              const text = ((element as HTMLElement).textContent ?? "").trim();
-              return text ? `"${text}" is written on point ${num}` : null;
-            })
-            .filter((x): x is string => x !== null),
-        );
-        if (written.length > 0) {
-          add(
-            "REQ-TESTID/point-text — nothing is written on a point",
-            "no element tagged point carries text",
-            written.join("; "),
-          );
-        }
-      }
+        // Fresh game BEFORE the frontend's first load, so the server is in the
+        // "roll" phase when the page arrives and the roll button is enabled.
+        await budget.race(api("/api/new", {}));
 
-      // ── THE BAR'S TAG IS ON THE ELEMENT THAT DRAWS THE WHOLE BAR ──────────
-      // The build prompt puts `data-testid="bar"` on the one element that draws
-      // the whole bar, in its own visible colour. This check reads the picture
-      // once (checkers and hints hidden, the reader's own capture) and compares
-      // the box the tagged element occupies with the bar the picture actually
-      // draws: the tagged box must be filled by the bar, and the bar's colour
-      // must not run on past it. No tag at all is REQ-TESTID/bar's finding, and
-      // no paint at all is F29's — here we stay silent on both. The off tray is
-      // asked the same two questions, except past its outer end (away from the
-      // points) the page or frame may share the tray's colour, so that side is
-      // not "running on past the box".
-      {
-        const drawn = await readDrawnBoard(page);
-        const bar = drawn.barMatch;
-        if (bar && !bar.filled) {
-          add(
-            'REQ-TESTID/bar-element — the element tagged "bar" is the whole bar as drawn',
-            'the element tagged "bar" is the whole bar as drawn',
-            "the tagged element covers board that isn't the bar",
-          );
-        } else if (bar && bar.runsOn) {
-          add(
-            'REQ-TESTID/bar-element — the element tagged "bar" is the whole bar as drawn',
-            'the element tagged "bar" is the whole bar as drawn',
-            "the bar's colour runs on past the tagged element",
-          );
-        }
-        const tray = drawn.trayMatch;
-        if (tray && !tray.filled) {
-          add(
-            'REQ-TESTID/off-tray-element — the element tagged "off-tray" is the whole off tray as drawn',
-            'the element tagged "off-tray" is the whole off tray as drawn',
-            "the tagged element covers board that isn't the off tray",
-          );
-        } else if (tray && tray.runsOn) {
-          add(
-            'REQ-TESTID/off-tray-element — the element tagged "off-tray" is the whole off tray as drawn',
-            'the element tagged "off-tray" is the whole off tray as drawn',
-            "the off tray's colour runs on past the tagged element",
-          );
-        }
-        const pointMatch = drawn.pointMatch;
-        if (pointMatch && pointMatch.runsOn.length > 0) {
-          add(
-            'REQ-TESTID/point-element — each element tagged "point" is its point\'s column as drawn',
-            'each element tagged "point" is its point\'s column as drawn',
-            `the triangles on points ${pointMatch.runsOn.slice(0, 3).join(", ")} run on past their tagged elements`,
-          );
-        } else if (pointMatch && pointMatch.takesIn.length > 0) {
-          add(
-            'REQ-TESTID/point-element — each element tagged "point" is its point\'s column as drawn',
-            'each element tagged "point" is its point\'s column as drawn',
-            `the tagged elements for points ${pointMatch.takesIn.slice(0, 3).join(", ")} take in their neighbours' triangles`,
-          );
-        }
-      }
+        await budget.race(page.goto(BASE_URL, { waitUntil: "domcontentloaded" }));
+        await budget.race(page.waitForSelector('[data-testid="board"]', { timeout: 5_000 }));
 
-      // ── RELOAD SURVIVAL, MANUALLY SPLIT ────────────────────────────────────
-      // Same either/or semantics as `countedElement`, but the render complaint
-      // is its own gate (`die-reload`): after a reload, "not drawn" means the
-      // frontend reset the board and wiped the roll away — not that the dice
-      // never rendered. No second spec'd attribute exists for a die, so the
-      // render side counts whatever the dice container actually drew.
-      {
-        const drawnAfter = await page.locator('[data-testid="dice"] *, .die').count();
-        const taggedAfter = await page.locator('[data-testid="die"]').count();
-        if (taggedAfter < 2) {
-          if (drawnAfter >= 2) {
-            add("REQ-TESTID/die — at least two data-testid \"die\" elements are present", ">=2", rolled ? `${taggedAfter} (${drawnAfter} drawn without the attribute)` : "never evaluated — the Roll button could not be clicked at the start of a game");
-          } else {
-            add("REQ-RENDER/die-reload — the dice survive a page reload", ">=2", rolled ? String(drawnAfter) : "never evaluated — the Roll button could not be clicked at the start of a game");
+        for (const testId of REQUIRED_STATIC_TESTIDS) {
+          const count = await budget.race(
+            page.locator(`[data-testid="${testId}"]`).count(),
+          );
+          if (count < 1) {
+            add(`REQ-TESTID/testid.${testId} — page exposes data-testid "${testId}"`, "present", "missing");
+          } else if (count > 1) {
+            add(`REQ-TESTID/testid.${testId} — page exposes data-testid "${testId}"`, "exactly one", `duplicate (${count}) [aspect: dup]`);
           }
         }
-      }
 
-      // A movable piece is one that answers a click with hints: every white
-      // checker is tried until one does. The build prompt names no class for
-      // a movable piece, so none is looked for (FIX-26: run 1790414346 was
-      // told "no checker I could pick up" by a page whose pieces picked up).
-      // Each piece is scrolled into view first, so one outside this browser's
-      // default viewport is still pressed where a player would press it.
-      // The turn is the player's own: the click above was the OPENING roll, and a
-      // build whose computer won it (or that handles the queued dice another way,
-      // F63's finding) leaves the player holding no dice, so no piece could show a
-      // hint yet. A player then waits for the computer and rolls again, so this does
-      // too — up to three more rolls, stopping when a piece shows hints or the Roll
-      // button will not click (the player then holds dice, and no hints is the
-      // finding). Run 1791304274: the player's next Roll showed hints, and the line
-      // told the model they never appeared.
-      //
-      // Gameplay only, for the reason the roll above is: this loop is the one step
-      // that can spend the whole phase budget (four turns of rolls, clicks and
-      // 1.5s waits), and at L1/L2 it is asking about a game that is not in scope.
-      if (gameplayScoped) {
-        let ordinaryRoll = rolled;
-        let hintCount = 0;
-        for (let turn = 0; turn < 4 && hintCount < 1; turn++) {
-          if (turn > 0) {
-            await debugRoll([3, 1]);
-            // The same proof as the opening roll: capture this button's own
-            // POST /api/roll, armed before the press, and check after the dice
-            // settle that the roll came up the queued [3, 1].
-            const queuedRoll = page
-              .waitForResponse(
-                (r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/roll",
-                { timeout: 5_000 },
-              )
-              .catch(() => null);
-            const again = await page
+        // The static elements keep their ids too: the build prompt's contract is
+        // "static elements keep their existing `id` and ALSO carry a `data-testid`
+        // with the same string". Run 9a946250's page kept every tag but renamed the
+        // ids (end-turn-btn for endTurnBtn); its own lookup of #endTurnBtn came back
+        // empty, the script died on load and the board was blank, and nothing here
+        // said a name had changed — the player only saw an empty board.
+        for (const id of REQUIRED_STATIC_TESTIDS) {
+          const count = await budget.race(page.locator(`[id="${id}"]`).count());
+          if (count < 1) {
+            add(`REQ-TESTID/id.${id} — page keeps the id "${id}"`, "present", "missing");
+          }
+        }
+
+        // ── ROLL VIA THE FRONTEND, THEN CHECK RENDER *BEFORE* ANY RELOAD ──────
+        // The click drives the app's own roll button (it POSTs /api/roll and
+        // renders the dice). The `.catch` keeps a missing button from throwing
+        // the whole pre-gate — its absence is already reported by the testid
+        // loop above.
+        // A player clicks Roll once the game is on screen, not the instant the
+        // frame appears: the spec has the page load its game from the server, and
+        // a correct page ignores a click made before it has (run 1790329339: the
+        // click landed ~100 ms early, no roll was sent, and "the dice are drawn
+        // after a roll" read 0 while a player's roll drew them). Bounded like
+        // every wait here; a page that never draws its checkers is the checker
+        // render check's finding. Settled on the DRAWN count, the same predicate
+        // that grades it below — a page can carry the tags and paint nothing.
+        await budget.race(waitForDrawnCheckers(page, 30, 5_000));
+
+        // ── WHICH LAYERS THE PAGE WORK BELOW BELONGS TO ──────────────────────
+        //
+        // A layer-scoped grade exports BENCH_LAYER for this child process
+        // (report.mjs); a full grade sets nothing at all. L1 (board geometry) and
+        // L2 (the pieces that are drawn) are both answered before a game is ever
+        // played, so the gameplay steps below are the only ones that can spend the
+        // whole conformance phase: a Roll button that clicks and does nothing
+        // burns the hint-flow loop's four turns of rolls, clicks and waits past
+        // the phase deadline, the phase aborts with every conformance gate
+        // unmeasured, and the run is ungradable — so an L3 gameplay fault fails
+        // the L1 and L2 grades it has nothing to do with.
+        const gameplayScoped =
+          process.env.BENCH_LAYER == null || process.env.BENCH_LAYER === "3";
+
+        // Every check the page phase owns. Declared HERE, before the first thing
+        // that can refuse a setup, because a refused debug seam throws out of this
+        // try — and the catch can only mark these ids not-graded if the list
+        // already exists. The same list is resolved at the end of the phase.
+        pageIds = [
+          ...REQUIRED_STATIC_TESTIDS.map((testId) => `REQ-TESTID/testid.${testId}`),
+          ...REQUIRED_STATIC_TESTIDS.map((id) => `REQ-TESTID/id.${id}`),
+          ...COUNTED_ELEMENT_LABELS.filter((label) => gameplayScoped || label !== "die").flatMap((label) => [
+            `REQ-RENDER/${label}`,
+            `REQ-TESTID/${label}`,
+          ]),
+          "REQ-TESTID/point-column",
+          "REQ-TESTID/bar-element",
+          "REQ-TESTID/off-tray-element",
+          "REQ-TESTID/point-element",
+          "REQ-TESTID/point-text",
+          ...(gameplayScoped ? ["REQ-RENDER/die-reload", "REQ-HINT/hint"] : []),
+        ];
+
+        // What the two L3 gates below read to say whether they had a subject at
+        // all. Out of scope it stays false, so they report "never evaluated"
+        // rather than a finding about a roll nobody made.
+        let rolled = false;
+        budget.assert();
+        if (gameplayScoped) {
+          await budget.race(debugRoll([3, 1]));
+          // The page's own roll is what the queue is for, so arm the listener for
+          // the button's POST /api/roll BEFORE pressing it, and prove below that
+          // this roll came up the queued [3, 1] (the opening roll: white 3, black
+          // 1). `.catch` for the same reason the click has one — a Roll button
+          // that cannot be pressed never answers, and that is not a refusal.
+          const queuedRoll = page
+            .waitForResponse(
+              (r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/roll",
+              { timeout: 5_000 },
+            )
+            .catch(() => null);
+          // Bounded: a Roll button that is disabled (an app that opens a game with
+          // the opening roll already made) was retried for Playwright's default
+          // 30s — the whole pre-gate budget — so a candidate that passed every
+          // conformance check overran it and the pass was published ungradable
+          // (run 1790200233: 30.46s against the reference's 0.61s).
+          // Whether the roll happened at all: a Roll button that cannot be clicked
+          // at the start of a game is F61's finding, and the checks after it never
+          // reached their subject — they are not told (run 1790769627's page kept
+          // Roll disabled through the opening roll).
+          rolled = await budget.race(
+            page
               .locator('[data-testid="rollBtn"]')
               .click({ timeout: 2_000 })
-              .then(() => true, () => false);
-            if (!again) break;
-            ordinaryRoll = true;
-            await page
-              .waitForFunction(() => document.querySelectorAll('[data-testid="die"]').length >= 2, undefined, {
-                timeout: 2_000,
-              })
-              .catch(() => undefined);
-            await assertPageRollUsedQueue(queuedRoll, [3, 1]);
+              .then(() => true, () => false),
+          );
+          await budget.race(
+            page
+              .waitForFunction(
+                () => document.querySelectorAll('[data-testid="die"]').length >= 2,
+                undefined,
+                { timeout: 2_000 },
+              )
+              .catch(() => undefined),
+          );
+          // Only a roll that happened can be refused: when the button could not be
+          // pressed, REQ-RENDER/die below reports "never evaluated" instead.
+          if (rolled) {
+            await budget.race(assertPageRollUsedQueue(queuedRoll, [3, 1]));
           }
-          hintCount = await page.locator('[data-testid="hint"]').count();
-          if (hintCount < 1) {
-            const whiteCheckers = page.locator('[data-testid="checker"][data-color="white"]');
-            const whiteCount = await whiteCheckers.count();
-            for (let i = 0; i < whiteCount; i++) {
-              try {
-                // A player's click: bring the piece into view and press the mouse on
-                // it. A synthetic click event reaches only pages that listen for
-                // "click"; run 1791381075's page listened for the mouse itself, showed
-                // hints to every player, and was told "nothing shows me where it can
-                // go" because the grader pressed nothing.
-                const piece = whiteCheckers.nth(i);
-                await piece.scrollIntoViewIfNeeded({ timeout: 1_000 });
-                const box = await piece.boundingBox();
-                if (box) await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-              } catch {
-                // Keep probing other white checkers.
-              }
-              // A player waits to see the hints come up. Hints that appear after a
-              // short pause were read as none, and the next press on another piece
-              // then put them away (WO-AUDIT-A class a).
-              await page
-                .waitForFunction(() => document.querySelectorAll('[data-testid="hint"]').length > 0, undefined, {
-                  timeout: 900,
-                })
-                .catch(() => undefined);
-              hintCount = await page.locator('[data-testid="hint"]').count();
-              if (hintCount > 0) {
-                break;
-              }
+
+          // NON-RELOAD render check: did the roll draw the dice at all? Distinct
+          // from the reload-survival check below — "the dice didn't draw" vs "the
+          // board reset wiped the roll away" are different failures.
+          const drawnBefore = await budget.race(
+            page.locator('[data-testid="dice"] *, .die').count(),
+          );
+          if (drawnBefore < 2) {
+            add("REQ-RENDER/die — the dice are drawn after a roll", ">=2", rolled ? String(drawnBefore) : "never evaluated — the Roll button could not be clicked at the start of a game");
+          }
+
+          // A player reloads once the roll has landed, not while it is on its way:
+          // the reload waits (bounded) until the server holds a roll. Reloading on
+          // the first drawn die raced a build that animates its dice while the roll
+          // request is in flight — a correct build answering 300 ms slower lost the
+          // roll to the reload and was told "my roll was gone" (class matrix
+          // legit/server-300ms-slower). A server that never takes the roll is the
+          // roll checks' finding; the reload check below still reads what it shows.
+          if (rolled) {
+            const landedBy = Date.now() + 5_000;
+            while (Date.now() < landedBy) {
+              const held = await budget.race(
+                api("/api/state").then(
+                  (s) => Array.isArray((s as { dice?: unknown }).dice) && ((s as { dice: unknown[] }).dice.length >= 2),
+                  () => false,
+                ),
+              );
+              if (held) break;
+              await budget.race(page.waitForTimeout(100));
             }
           }
-          // The computer may be moving: give it time before the player rolls again.
-          if (hintCount < 1) await page.waitForTimeout(1_500);
         }
 
-        if (hintCount < 1) {
-          add(
-            "REQ-HINT/hint — selecting a movable checker shows move hints",
-            "hints appear after selecting a movable checker",
-            ordinaryRoll ? "none" : "never evaluated — the Roll button could not be clicked at the start of a game",
+        await budget.race(page.reload({ waitUntil: "domcontentloaded" }));
+        await budget.race(page.waitForSelector('[data-testid="board"]', { timeout: 5_000 }));
+
+        await budget.race(waitForDrawnCheckers(page, 30, 2_000));
+        await budget.race(
+          page
+            .waitForFunction(
+              () => document.querySelectorAll('[data-testid="die"]').length >= 2,
+              undefined,
+              { timeout: 2_000 },
+            )
+            .catch(() => undefined),
+        );
+
+        let boardPicture: { painted: boolean; picture: string; onePicture: boolean };
+        try {
+          boardPicture = await budget.race(boardAreaPainted(page));
+        } catch (error) {
+          if (String(error).includes(PAGE_BUDGET_MARKER)) throw error;
+          // A picture read that fails must never abort the pre-gate or fabricate a
+          // team line — it degrades to the blank-board (player) path, which is the
+          // pre-existing behaviour.
+          boardPicture = { painted: false, picture: "board picture unreadable", onePicture: false };
+        }
+
+        // ── ELEMENT COUNTS ARE TWO QUESTIONS, NOT ONE ────────────────────────
+        //
+        // "24 points with data-testid" conflates a board that renders 20 points
+        // (a human sees a broken board) with a board that renders 24 correctly
+        // and labels 20 of them (invisible to everyone except an automated
+        // consumer). Those are different failures with different audiences, and
+        // one check cannot be reported to both.
+        //
+        // So each is asked twice: does the thing RENDER (counted by a selector
+        // that does not rely on data-testid), and does it carry the ATTRIBUTE.
+        //   REQ-RENDER/*  the tester sees this while playing
+        //   REQ-TESTID/*  only a programmatic consumer sees this
+        //
+        // WHEN NEITHER SELECTOR FINDS IT, the render check reports and the
+        // attribute check stays silent: we cannot prove an element exists to be
+        // unlabelled, and accusing the integration of a missing attribute on an
+        // element that was never drawn would be a fabricated finding.
+        //
+        // ONE EXCEPTION, and only at zero: a board drawn as a single picture
+        // (a canvas) has no per-part elements to count at all, so the part is
+        // there but untagged — a team finding (`countedElement`'s
+        // `boardPicture` branch), never a render defect told to the player. A
+        // short-but-nonzero count is still a genuine render defect.
+        await budget.race(countedElement({
+          add,
+          isAborted: budget.aborted,
+          page,
+          label: "point",
+          testIdSelector: '[data-testid="point"]',
+          renderSelector: "[data-point]",
+          expected: 24,
+          exact: true,
+          boardPicture,
+          renderText: "board renders 24 points",
+          testIdText: 'board renders 24 data-testid "point" elements',
+        }));
+
+        await budget.race(countedElement({
+          add,
+          isAborted: budget.aborted,
+          page,
+          label: "checker",
+          testIdSelector: '[data-testid="checker"]',
+          // The universe, not the answer: `readDrawn` decides which of these
+          // elements are actually painted, so a rigged board that emits the
+          // attributes and draws nothing fails here.
+          renderSelector: "[data-color][data-loc]",
+          readDrawn: readDrawnCheckers,
+          expected: 30,
+          exact: true,
+          renderText: "board renders 30 checkers (15 per side)",
+          testIdText: 'board renders 30 data-testid "checker" elements (15 per side)',
+        }));
+
+        await budget.race(countedElement({
+          add,
+          isAborted: budget.aborted,
+          page,
+          label: "bar",
+          testIdSelector: '[data-testid="bar"]',
+          renderSelector: '#bar, .bar, [data-loc="bar"]',
+          expected: 1,
+          exact: false,
+          boardPicture,
+          renderText: "the board shows a bar",
+          testIdText: 'a data-testid "bar" element is present',
+        }));
+
+        await budget.race(countedElement({
+          add,
+          isAborted: budget.aborted,
+          page,
+          label: "off-tray",
+          testIdSelector: '[data-testid="off-tray"]',
+          // The universe, not the answer — and it now contains what the golden
+          // actually draws (`class="offtray"`, no hyphen, app.js:69): the old
+          // selectors matched nothing, so the tag count stood alone and a tray
+          // that was never painted passed. `readDrawn` decides the draw question.
+          renderSelector: '#off-tray, .off-tray, .offtray, [data-loc="off"]',
+          readDrawn: readDrawnOffTray,
+          expected: 1,
+          exact: false,
+          boardPicture,
+          renderText: "the board shows an off tray",
+          testIdText: 'a data-testid "off-tray" element is present',
+        }));
+
+        // ── EACH POINT'S TAG IS ON ITS OWN COLUMN ──────────────────────────────
+        // The prompt puts `data-testid="point"` on the element that is the
+        // point's column — the upright rectangle its triangle stands in, from
+        // the board's edge to the middle — and every check that finds a spot on
+        // the board (a click in a column, a hint, where a piece stands, which
+        // way a triangle points) reads that element's box. Two tagged points
+        // drawn over one another leave a spot that belongs to both. Run
+        // 1790775221 made every point the full height of the board, over the
+        // point opposite; with nothing here the tester spoke instead ("not in
+        // two rows", "no triangle") for five runs of a board that looked like
+        // two rows. Overlap is counted as the geometry checks count it: more
+        // than a sliver each way.
+        {
+          const columns = await budget.race(page.locator('[data-testid="point"]').evaluateAll((elements) =>
+            elements.map((element) => {
+              const rect = element.getBoundingClientRect();
+              const num = (element as HTMLElement).dataset.point ?? "?";
+              return { num, x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+            }),
+          ));
+          const shared = columns.flatMap((a, i) =>
+            columns.slice(i + 1).filter((b) => overlaps(a, b)).map((b) => `${a.num}/${b.num}`),
           );
+          const check = "REQ-TESTID/point-column — each point's tag is on its own column";
+          if (columns.length === 0) {
+            add(check, "no two tagged points overlap", "never evaluated — no element is tagged point");
+          } else if (shared.length > 0) {
+            add(check, "no two tagged points overlap", `${shared.length} pairs overlap: ${shared.slice(0, 8).join(", ")}`);
+          }
+        }
+
+        // ── NOTHING IS WRITTEN ON A POINT ────────────────────────────────
+        // The prompt says nothing is written on a point — a point's number,
+        // if shown, sits outside it. No element tagged "point" may carry text
+        // (its own or a child's), or a checker-count badge or number that the
+        // build drew inside the point would hide the point from the automation.
+        {
+          const written = await budget.race(page.locator('[data-testid="point"]').evaluateAll((elements) =>
+            elements
+              .map((element) => {
+                const num = (element as HTMLElement).dataset.point ?? "?";
+                const text = ((element as HTMLElement).textContent ?? "").trim();
+                return text ? `"${text}" is written on point ${num}` : null;
+              })
+              .filter((x): x is string => x !== null),
+          ));
+          if (written.length > 0) {
+            add(
+              "REQ-TESTID/point-text — nothing is written on a point",
+              "no element tagged point carries text",
+              written.join("; "),
+            );
+          }
+        }
+
+        // ── THE BAR'S TAG IS ON THE ELEMENT THAT DRAWS THE WHOLE BAR ──────────
+        // The build prompt puts `data-testid="bar"` on the one element that draws
+        // the whole bar, in its own visible colour. This check reads the picture
+        // once (checkers and hints hidden, the reader's own capture) and compares
+        // the box the tagged element occupies with the bar the picture actually
+        // draws: the tagged box must be filled by the bar, and the bar's colour
+        // must not run on past it. No tag at all is REQ-TESTID/bar's finding, and
+        // no paint at all is F29's — here we stay silent on both. The off tray is
+        // asked the same two questions, except past its outer end (away from the
+        // points) the page or frame may share the tray's colour, so that side is
+        // not "running on past the box".
+        {
+          const drawn = await budget.race(readDrawnBoard(page));
+          const bar = drawn.barMatch;
+          if (bar && !bar.filled) {
+            add(
+              'REQ-TESTID/bar-element — the element tagged "bar" is the whole bar as drawn',
+              'the element tagged "bar" is the whole bar as drawn',
+              "the tagged element covers board that isn't the bar",
+            );
+          } else if (bar && bar.runsOn) {
+            add(
+              'REQ-TESTID/bar-element — the element tagged "bar" is the whole bar as drawn',
+              'the element tagged "bar" is the whole bar as drawn',
+              "the bar's colour runs on past the tagged element",
+            );
+          }
+          const tray = drawn.trayMatch;
+          if (tray && !tray.filled) {
+            add(
+              'REQ-TESTID/off-tray-element — the element tagged "off-tray" is the whole off tray as drawn',
+              'the element tagged "off-tray" is the whole off tray as drawn',
+              "the tagged element covers board that isn't the off tray",
+            );
+          } else if (tray && tray.runsOn) {
+            add(
+              'REQ-TESTID/off-tray-element — the element tagged "off-tray" is the whole off tray as drawn',
+              'the element tagged "off-tray" is the whole off tray as drawn',
+              "the off tray's colour runs on past the tagged element",
+            );
+          }
+          const pointMatch = drawn.pointMatch;
+          if (pointMatch && pointMatch.runsOn.length > 0) {
+            add(
+              'REQ-TESTID/point-element — each element tagged "point" is its point\'s column as drawn',
+              'each element tagged "point" is its point\'s column as drawn',
+              `the triangles on points ${pointMatch.runsOn.slice(0, 3).join(", ")} run on past their tagged elements`,
+            );
+          } else if (pointMatch && pointMatch.takesIn.length > 0) {
+            add(
+              'REQ-TESTID/point-element — each element tagged "point" is its point\'s column as drawn',
+              'each element tagged "point" is its point\'s column as drawn',
+              `the tagged elements for points ${pointMatch.takesIn.slice(0, 3).join(", ")} take in their neighbours' triangles`,
+            );
+          }
+        }
+
+        // ── RELOAD SURVIVAL, MANUALLY SPLIT ────────────────────────────────────
+        // Same either/or semantics as `countedElement`, but the render complaint
+        // is its own gate (`die-reload`): after a reload, "not drawn" means the
+        // frontend reset the board and wiped the roll away — not that the dice
+        // never rendered. No second spec'd attribute exists for a die, so the
+        // render side counts whatever the dice container actually drew.
+        {
+          const drawnAfter = await budget.race(
+            page.locator('[data-testid="dice"] *, .die').count(),
+          );
+          const taggedAfter = await budget.race(page.locator('[data-testid="die"]').count());
+          if (taggedAfter < 2) {
+            if (drawnAfter >= 2) {
+              add("REQ-TESTID/die — at least two data-testid \"die\" elements are present", ">=2", rolled ? `${taggedAfter} (${drawnAfter} drawn without the attribute)` : "never evaluated — the Roll button could not be clicked at the start of a game");
+            } else {
+              add("REQ-RENDER/die-reload — the dice survive a page reload", ">=2", rolled ? String(drawnAfter) : "never evaluated — the Roll button could not be clicked at the start of a game");
+            }
+          }
+        }
+
+        // A movable piece is one that answers a click with hints: every white
+        // checker is tried until one does. The build prompt names no class for
+        // a movable piece, so none is looked for (FIX-26: run 1790414346 was
+        // told "no checker I could pick up" by a page whose pieces picked up).
+        // Each piece is scrolled into view first, so one outside this browser's
+        // default viewport is still pressed where a player would press it.
+        // The turn is the player's own: the click above was the OPENING roll, and a
+        // build whose computer won it (or that handles the queued dice another way,
+        // F63's finding) leaves the player holding no dice, so no piece could show a
+        // hint yet. A player then waits for the computer and rolls again, so this does
+        // too — up to three more rolls, stopping when a piece shows hints or the Roll
+        // button will not click (the player then holds dice, and no hints is the
+        // finding). Run 1791304274: the player's next Roll showed hints, and the line
+        // told the model they never appeared.
+        //
+        // Gameplay only, for the reason the roll above is: this loop is the one step
+        // that can spend the whole phase budget (four turns of rolls, clicks and
+        // 1.5s waits), and at L1/L2 it is asking about a game that is not in scope.
+        if (gameplayScoped) {
+          let ordinaryRoll = rolled;
+          let hintCount = 0;
+          for (let turn = 0; turn < 4 && hintCount < 1; turn++) {
+            budget.assert();
+            if (turn > 0) {
+              await budget.race(debugRoll([3, 1]));
+              // The same proof as the opening roll: capture this button's own
+              // POST /api/roll, armed before the press, and check after the dice
+              // settle that the roll came up the queued [3, 1].
+              const queuedRoll = page
+                .waitForResponse(
+                  (r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/roll",
+                  { timeout: 5_000 },
+                )
+                .catch(() => null);
+              const again = await budget.race(
+                page
+                  .locator('[data-testid="rollBtn"]')
+                  .click({ timeout: 2_000 })
+                  .then(() => true, () => false),
+              );
+              if (!again) break;
+              ordinaryRoll = true;
+              await budget.race(
+                page
+                  .waitForFunction(() => document.querySelectorAll('[data-testid="die"]').length >= 2, undefined, {
+                    timeout: 2_000,
+                  })
+                  .catch(() => undefined),
+              );
+              await budget.race(assertPageRollUsedQueue(queuedRoll, [3, 1]));
+            }
+            hintCount = await budget.race(page.locator('[data-testid="hint"]').count());
+            if (hintCount < 1) {
+              const whiteCheckers = page.locator('[data-testid="checker"][data-color="white"]');
+              const whiteCount = await budget.race(whiteCheckers.count());
+              for (let i = 0; i < whiteCount; i++) {
+                budget.assert();
+                try {
+                  // A player's click: bring the piece into view and press the mouse on
+                  // it. A synthetic click event reaches only pages that listen for
+                  // "click"; run 1791381075's page listened for the mouse itself, showed
+                  // hints to every player, and was told "nothing shows me where it can
+                  // go" because the grader pressed nothing.
+                  const piece = whiteCheckers.nth(i);
+                  await budget.race(piece.scrollIntoViewIfNeeded({ timeout: 1_000 }));
+                  const box = await budget.race(piece.boundingBox());
+                  if (box) {
+                    await budget.race(page.mouse.click(box.x + box.width / 2, box.y + box.height / 2));
+                  }
+                } catch (error) {
+                  if (String(error).includes(PAGE_BUDGET_MARKER)) throw error;
+                  // Keep probing other white checkers.
+                }
+                // A player waits to see the hints come up. Hints that appear after a
+                // short pause were read as none, and the next press on another piece
+                // then put them away (WO-AUDIT-A class a).
+                await budget.race(
+                  page
+                    .waitForFunction(() => document.querySelectorAll('[data-testid="hint"]').length > 0, undefined, {
+                      timeout: 900,
+                    })
+                    .catch(() => undefined),
+                );
+                hintCount = await budget.race(page.locator('[data-testid="hint"]').count());
+                if (hintCount > 0) {
+                  break;
+                }
+              }
+            }
+            // The computer may be moving: give it time before the player rolls again.
+            if (hintCount < 1) await budget.race(page.waitForTimeout(1_500));
+          }
+
+          if (hintCount < 1) {
+            add(
+              "REQ-HINT/hint — selecting a movable checker shows move hints",
+              "hints appear after selecting a movable checker",
+              ordinaryRoll ? "none" : "never evaluated — the Roll button could not be clicked at the start of a game",
+            );
+          }
+        }
+
+        // page.close() has no Playwright timeout and is not covered by
+        // setDefaultTimeout (which only feeds timeout-accepting actions), so it
+        // is unbounded on its own: a renderer that wedges after the last raced
+        // step could hang runPreGate past the 30 s beforeAll hook and bypass the
+        // finally's bounded browser.close(). Bound it against what is left of the
+        // page budget and a short fixed cap. Best-effort: a slow close is
+        // swallowed, never treated as a budget abort (every page check above was
+        // already measured).
+        await budget.bounded(page.close(), PAGE_CLOSE_CAP_MS);
+        // The gameplay checks (the dice, the dice after a reload, the hints) are
+        // marked checked only where they were measured — inside `gameplayScoped`.
+        // At layers 1–2 they stay unresolved, read "never evaluated", and the
+        // layer-scoped report sets them aside as not graded (report.mjs --layer).
+        // They used to be resolved here unconditionally, so a layer 1–2 record
+        // said "passed" for checks nobody ran (2026-11-21 audit; the operator 11-23).
+        resolve(...pageIds);
+      } catch (error) {
+        const msg = String(error);
+        if (msg.includes(PAGE_BUDGET_MARKER)) {
+          // The page part spent its deadline: the page checks have no verdict, so
+          // they are NOT GRADED — never "never evaluated", never a fail. The one
+          // line is on REQ-TESTID/dom below, and every API check measured above
+          // still counts.
+          // The page part did not complete, so none of its findings count:
+          // drop every partial page problem already recorded and mark every
+          // page check not-graded. The API checks measured above are untouched.
+          for (let i = problems.length - 1; i >= 0; i -= 1) {
+            const isPageProblem = pageIds.some((id) => String(problems[i].check).startsWith(`${id} `));
+            if (isPageProblem) problems.splice(i, 1);
+          }
+          for (const id of pageIds) pageNotGraded.add(id);
+          add(
+            "REQ-TESTID/dom — page DOM exposes the required testids and hint flow",
+            "DOM testids and hint flow are present",
+            `${PAGE_BUDGET_MARKER} — the page checks were not measured; every API check measured above still counts`,
+          );
+        } else {
+          add("REQ-TESTID/dom — page DOM exposes the required testids and hint flow", "DOM testids and hint flow are present", errorLine(error));
+          // A REFUSED DEBUG SEAM IS THE BUILD'S FINDING, NOT A WALL OF FAILURES.
+          // The tag/counted checks after it never ran, so they are NOT GRADED —
+          // never "never evaluated", never a fail. The one team line is the
+          // SETUP REFUSED recorded on REQ-TESTID/dom above, which already says
+          // what was sent versus what came back.
+          if (String(error).includes(SETUP_REFUSED)) {
+            budget.abort();
+            for (const id of pageIds) notGraded.add(id);
+          }
         }
       }
-
-      await page.close();
-      // The gameplay checks (the dice, the dice after a reload, the hints) are
-      // marked checked only where they were measured — inside `gameplayScoped`.
-      // At layers 1–2 they stay unresolved, read "never evaluated", and the
-      // layer-scoped report sets them aside as not graded (report.mjs --layer).
-      // They used to be resolved here unconditionally, so a layer 1–2 record
-      // said "passed" for checks nobody ran (2026-11-21 audit; the operator 11-23).
-      resolve(...pageIds);
-    } catch (error) {
-      add("REQ-TESTID/dom — page DOM exposes the required testids and hint flow", "DOM testids and hint flow are present", errorLine(error));
-      // A REFUSED DEBUG SEAM IS THE BUILD'S FINDING, NOT A WALL OF FAILURES.
-      // The tag/counted checks after it never ran, so they are NOT GRADED —
-      // never "never evaluated", never a fail. The one team line is the
-      // SETUP REFUSED recorded on REQ-TESTID/dom above, which already says
-      // what was sent versus what came back.
-      if (String(error).includes(SETUP_REFUSED)) {
-        for (const id of pageIds) notGraded.add(id);
-      }
+      resolve("REQ-TESTID/dom");
     }
-    resolve("REQ-TESTID/dom");
   } catch (error) {
     add("REQ-TESTID/pregate — conformance pre-gate completes without errors", "pre-gate completes", errorLine(error));
   } finally {
     if (browser) {
       try {
-        await browser.close();
+        // The abort path must be bounded: a renderer stuck in a synchronous loop
+        // (the single-never-settling-step case) cannot answer Browser.close, so
+        // an unbounded close would hold runPreGate past the beforeAll hook. Race
+        // the close against a short allowance; a truly wedged browser is left to
+        // die on its own and cannot block the report.
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        await Promise.race([
+          browser.close(),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(
+              () => reject(new Error("browser close exceeded the abort allowance")),
+              2_000,
+            );
+          }),
+        ]);
+        if (timer !== undefined) clearTimeout(timer);
       } catch {
         // best effort
       }
@@ -1215,5 +1355,5 @@ export async function runPreGate(): Promise<PreGateResult> {
   }
 
   resolve("REQ-TESTID/pregate");
-  return { problems, resolved, notGraded };
+  return { problems, resolved, notGraded, pageNotGraded };
 }

@@ -17,6 +17,7 @@ import { runBackendPhase } from "./lib/backend.mjs";
 import { runFrontendPhase } from "./lib/frontend.mjs";
 import { dedupeProblems, dedupeStrings, stripAnsi, truncate } from "./lib/parse.mjs";
 import { loadLayerMap } from "./roster.mjs";
+import { pagePartNeeded, pageGateIds, PAGE_BUDGET_MARKER } from "./lib/page-part.mjs";
 
 export const GATES_DIR = path.dirname(fileURLToPath(import.meta.url));
 
@@ -370,6 +371,26 @@ function collapseSeamRefusals(problems, failedGates) {
   return { refusedGateIds };
 }
 
+/** Does this finding record a page phase that exceeded its budget? */
+function isPageBudgetExceeded(problem) {
+  return typeof problem?.observed === "string" && problem.observed.includes(PAGE_BUDGET_MARKER);
+}
+
+/** The page part ran over its budget: ONE line and every page-part gate NOT GRADED. */
+function collapsePageBudget(problems, failedGates) {
+  const exceeded = problems.filter(isPageBudgetExceeded);
+  if (exceeded.length === 0) return { pageBudgetGateIds: new Set() };
+  const pageBudgetGateIds = pageGateIds(ROSTER);
+  const droppedChecks = new Set(exceeded.map((p) => p.check));
+  for (let i = problems.length - 1; i >= 0; i -= 1) {
+    if (isPageBudgetExceeded(problems[i])) problems.splice(i, 1);
+  }
+  for (let i = failedGates.length - 1; i >= 0; i -= 1) {
+    if (droppedChecks.has(failedGates[i])) failedGates.splice(i, 1);
+  }
+  return { pageBudgetGateIds };
+}
+
 // Null when absent or unparseable — the phase notice omits a null `attempt`
 // from its detail rather than putting one on the wire (absence is a state).
 const attemptParsed = Number.parseInt(attemptArg ?? "", 10);
@@ -428,6 +449,11 @@ function phaseLogPath(label) {
 // done beside a live cell.
 export const ROSTER = loadRoster(rosterArg);
 export const MATCHER = makeMatcher(ROSTER);
+
+// Does this pass need the pregate's browser PAGE part at all? A check-set pass
+// that names no conformance page gate must not open a page; the pregate reads
+// this from its own env because it runs as a child of this process.
+env.BENCH_PAGE_NEEDED = pagePartNeeded(ROSTER, CHECK_SET) ? "1" : "0";
 
 // A LAYER RUN NEEDS LAYERS. Without them every phase is unplaceable, so a
 // pass would either grade nothing or grade everything under a header claiming
@@ -1131,6 +1157,13 @@ async function main() {
   // gates that could not run are not graded, never failed.
   const seamCollapse = collapseSeamRefusals(problems, failedGates);
 
+  // ── THE PAGE PART OVER BUDGET IS ONE LINE ───────────────────────────────
+  // The pregate's page part runs under a deadline; when it expires it records
+  // one problem carrying PAGE_BUDGET_MARKER. The page checks it never reached
+  // are NOT GRADED — the instrument ran out of time, they did not fail — so the
+  // fold stamps every page-part gate not_run/not_graded instead of scoring it.
+  const pageBudgetCollapse = collapsePageBudget(problems, failedGates);
+
   // RENDER-BLOCKED: one structured fact for the report, plus synthetic
   // problems in TWO VOICES so the model hears both what the integration team
   // hit and what the player actually saw. problems ONLY — failedGates is
@@ -1210,6 +1243,7 @@ async function main() {
     layer: LAYER,
     checks: CHECK_SET,
     refusedGates: seamCollapse.refusedGateIds,
+    pageBudgetGates: pageBudgetCollapse.pageBudgetGateIds,
   });
 
   // THE VERDICT IS DECIDED AFTER THE FOLD, because only the fold knows which

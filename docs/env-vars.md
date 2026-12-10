@@ -77,7 +77,7 @@ How variant B's change gets in. [variants.md](variants.md) explains each one.
 | Name | Default | What it does | Read in |
 |---|---|---|---|
 | BENCH_TARGET | task/backgammon/golden | the build being graded; the bundled reference by default | grader/report.mjs, grader/lib/harness.ts |
-| BENCH_LAYER | set per grade | the phase being graded; only that phase's checks run | grader/conformance/pregate.ts, grader/frontend/ |
+| BENCH_LAYER | set per grade | the layer being graded (1 board / 2 pieces / 3 gameplay); only that layer's checks run | grader/conformance/pregate.ts, grader/frontend/ |
 | BENCH_PORT | 8002 | the first port a graded build's server gets; each grading worker adds its number | grader/lib/harness.ts |
 | BENCH_WORKERS | from CPU and memory | how many grading workers run at once | grader/lib/workers.mjs |
 | BENCH_WORKER_TARGET | 0.7 | the share of the machine grading may use, when the count isn't forced | grader/lib/workers.mjs |

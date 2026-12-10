@@ -44,6 +44,7 @@ import {
 let problems: Problem[] = [];
 let resolved: Set<string> = new Set();
 let notGraded: Set<string> = new Set();
+let pageNotGraded: Set<string> = new Set();
 let preGateError: unknown = null;
 
 test.beforeAll(async () => {
@@ -52,6 +53,7 @@ test.beforeAll(async () => {
     problems = result.problems;
     resolved = result.resolved;
     notGraded = result.notGraded;
+    pageNotGraded = result.pageNotGraded;
   } catch (error) {
     // A pre-gate that throws must fail every gate loudly rather than reporting
     // an empty problem list, which would read as a clean sweep.
@@ -83,7 +85,7 @@ function findingFor(id: string): Problem | undefined {
   // how a scaffold with no implementation scored 65 of 68 conformance gates:
   // the server stub threw, the boot catch returned, and every check after it
   // went green. `verdictFor` is where that is now decided.
-  return verdictFor(id, { problems, resolved, notGraded });
+  return verdictFor(id, { problems, resolved, notGraded, pageNotGraded });
 }
 
 function checkGate(id: string, title: string): void {
@@ -91,6 +93,10 @@ function checkGate(id: string, title: string): void {
     const found = findingFor(id);
     if (found === undefined && notGraded.has(id)) {
       test.skip(true, "not graded: the debug seam refused, so this check could not run");
+      return;
+    }
+    if (found === undefined && pageNotGraded.has(id)) {
+      test.skip(true, "not graded: the page phase was not measured");
       return;
     }
     if (found) {

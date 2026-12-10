@@ -26,7 +26,7 @@ import {
 const result = (
   problems: PreGateResult["problems"],
   resolved: string[],
-): PreGateResult => ({ problems, resolved: new Set(resolved), notGraded: new Set() });
+): PreGateResult => ({ problems, resolved: new Set(resolved), notGraded: new Set(), pageNotGraded: new Set() });
 
 describe("a check the pre-gate never reached is not a pass", () => {
   it("reports a failure naming the reason, not silence", () => {
