@@ -1,0 +1,212 @@
+[
+  {
+    "id": "BOARD-L1-CONSOLE-ERROR",
+    "phase": "board",
+    "layer": 1,
+    "rule": "A layer-1 build must be silent in the console: the no-pieces baseline empties the drawn board so F91 (no pieces) is not the masking check, and a planted console.error is told by F27 instead.",
+    "side": "n-a",
+    "spec": "chunk-04-l1-board.md; grader/frontend/core.spec.ts F27",
+    "baseline": "no-pieces",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "async function init() {", "new": "async function init() {\n  console.error(\"boom\");" }
+      ]
+    },
+    "checks": 4,
+    "expect": { "told": { "check": "F27", "stage": 1 } }
+  },
+  {
+    "id": "BOARD-L1-CONTROL",
+    "phase": "board",
+    "layer": 1,
+    "rule": "An unplanted golden copy grades PASS at layer 1 (board and controls, no pieces) with nothing told.",
+    "side": "n-a",
+    "spec": "golden/public/app.js:2 (comment-only edit); absorbs the golden-L1 control rows from leanonmemory.py, stateempty.py and traysplit.py",
+    "baseline": "no-pieces",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "/* Backgammon client. Talks to the Node/TS backend which is authoritative for", "new": "/* Backgammon client (board-l1 control). Talks to the Node/TS backend which is authoritative for" }
+      ]
+    },
+    "checks": 4,
+    "expect": { "pass": true }
+  },
+  {
+    "id": "BOARD-L1-LAYOUT-PANEL-LEFT",
+    "phase": "board",
+    "layer": 1,
+    "rule": "The board sits on the left with every button and piece of game info on its right (F35).",
+    "side": "n-a",
+    "spec": "chunk-04-l1-board.md:11; legacy leanonmemory.py PANEL_LEFT_CSS",
+    "baseline": "no-pieces",
+    "plant": {
+      "css": "#tablewrap { flex-direction: row-reverse !important; }\n.controls { justify-content: flex-start !important; }"
+    },
+    "checks": 4,
+    "expect": {
+      "told": { "check": "F35", "stage": 2 },
+      "text": { "must": ["on the left", "on the right"] }
+    }
+  },
+  {
+    "id": "BOARD-L1-LAYOUT-TOPBAR-TWO",
+    "phase": "board",
+    "layer": 1,
+    "rule": "Difficulty and New Game sit on the right of the board, with the rest of the controls (F35.controls).",
+    "side": "n-a",
+    "spec": "chunk-04-l1-board.md:11; legacy leanonmemory.py TOPBAR_TWO_CSS",
+    "baseline": "no-pieces",
+    "plant": {
+      "css": ".controls { justify-content: flex-start !important; }"
+    },
+    "checks": 4,
+    "expect": {
+      "told": { "check": "F35", "aspect": "controls", "stage": 2 },
+      "text": { "must": ["somewhere else on the page"] }
+    }
+  },
+  {
+    "id": "BOARD-L1-LAYOUT-MESSAGE-ONE",
+    "phase": "board",
+    "layer": 1,
+    "rule": "The message line sits on the right of the board with the other game info (F35.controls).",
+    "side": "n-a",
+    "spec": "chunk-04-l1-board.md:11; legacy leanonmemory.py MESSAGE_ONE_CSS",
+    "baseline": "no-pieces",
+    "plant": {
+      "css": ".msgbox { position: fixed !important; top: 12px; left: 220px; width: 200px; }"
+    },
+    "checks": 4,
+    "expect": {
+      "told": { "check": "F35", "aspect": "controls", "stage": 2 },
+      "text": { "must": ["somewhere else on the page"] }
+    }
+  },
+  {
+    "id": "BOARD-L1-F70-GAP-WIDE",
+    "phase": "board",
+    "layer": 1,
+    "rule": "The tip of each top-half triangle and the tip straight across leave a gap of about 24% of the board's half-height (F70).",
+    "side": "n-a",
+    "spec": "chunk-04-l1-board.md:15 (gap ~24% of half the board's height); legacy o004o007.py f70-wide-all",
+    "baseline": "no-pieces",
+    "plant": {
+      "css": ".point::before { height: 80% !important; }"
+    },
+    "checks": 4,
+    "expect": {
+      "told": { "check": "F70", "aspect": "toowide", "stage": 4 },
+      "text": { "first": { "must": ["a quarter of half the board"] }, "repeat": { "must": ["facing tips still sit too far apart"] } }
+    }
+  },
+  {
+    "id": "BOARD-L1-STATE-PIP-MISSING",
+    "phase": "board",
+    "layer": 1,
+    "rule": "The serialized state carries a pip field (white and black counts); leaving it out is told by REQ-STATE/state.pip, never state-empty.",
+    "side": "n-a",
+    "spec": "chunk-04-l1-board.md:5 (render everything from the serialized state); legacy stateempty.py stateempty-no-pip",
+    "baseline": "no-pieces",
+    "plant": {
+      "replace": [
+        { "file": "src/server.ts", "old": "    pip: { white: pipCount(b, \"white\"), black: pipCount(b, \"black\") },\n    legalMoves: legal,", "new": "    legalMoves: legal," }
+      ]
+    },
+    "checks": 4,
+    "expect": {
+      "told": { "check": "REQ-STATE/state.pip", "stage": 1 },
+      "text": { "must": ["pip"] }
+    }
+  },
+  {
+    "id": "BOARD-L1-F30-SOLID-STRIPES",
+    "phase": "board",
+    "layer": 1,
+    "rule": "Each point is drawn as a triangle that narrows to a tip, never a solid stripe of colour from the edge to the middle (F30).",
+    "side": "n-a",
+    "spec": "chunk-04-l1-board.md:15 (each point a long triangle); legacy stripes.py stripes-golden-solid-L1",
+    "baseline": "no-pieces",
+    "plant": {
+      "css": ".point::before { display: none !important; } .point.a { background: #8b6914 !important; } .point.b { background: #c4a35a !important; }"
+    },
+    "checks": 4,
+    "expect": {
+      "told": { "check": "F30", "aspect": "stripe", "stage": 4 },
+      "text": { "must": ["solid stripe of colour"] }
+    }
+  },
+  {
+    "id": "BOARD-L1-F32-TRAY-SPLIT-HIDDEN",
+    "phase": "board",
+    "layer": 1,
+    "rule": "The off tray runs the full height of the board, top to bottom (F32).",
+    "side": "n-a",
+    "spec": "chunk-04-l1-board.md:17 (tray runs the full height); legacy traysplit.py split-tray-lower-hidden",
+    "baseline": "no-pieces",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "  pf.appendChild(trayDiv);", "new": "  trayDiv.style.gridRow = \"1\";\n  pf.appendChild(trayDiv);\n  const trayLow = trayDiv.cloneNode(true);\n  trayLow.style.gridRow = \"2\";\n  trayLow.style.visibility = \"hidden\";\n  pf.appendChild(trayLow);" }
+      ]
+    },
+    "checks": 4,
+    "expect": {
+      "told": { "check": "F32", "aspect": "short", "stage": 4 },
+      "text": { "must": ["full height"] }
+    }
+  },
+  {
+    "id": "BOARD-L1-F32-TRAY-SPLIT",
+    "phase": "board",
+    "layer": 1,
+    "rule": "A tray drawn as two stacked half-trays at one end is still one full-height tray to a player (correct-but-different).",
+    "side": "n-a",
+    "spec": "chunk-04-l1-board.md:17; legacy traysplit.py split-tray",
+    "baseline": "no-pieces",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "  pf.appendChild(trayDiv);", "new": "  trayDiv.style.gridRow = \"1\";\n  pf.appendChild(trayDiv);\n  const trayLow = trayDiv.cloneNode(true);\n  trayLow.style.gridRow = \"2\";\n  pf.appendChild(trayLow);" }
+      ]
+    },
+    "checks": 4,
+    "expect": { "pass": true }
+  },
+  {
+    "id": "BOARD-L1-BAR-NARROW",
+    "phase": "board",
+    "layer": 1,
+    "rule": "The bar is about as wide as a piece so a hit piece fits on it (F29 narrow).",
+    "side": "n-a",
+    "spec": "chunk-04-l1-board.md:13 (bar about as wide as a piece); brief listed this as a FINDING, but grader/frontend/board-geometry.spec.ts F29 measures the width band vs 0.8 x pointWidth at layer 1",
+    "baseline": "no-pieces",
+    "plant": {
+      "css": ".playfield { grid-template-columns: repeat(6, 1fr) 5% repeat(6, 1fr) 9% !important; }"
+    },
+    "checks": 4,
+    "expect": {
+      "told": { "check": "F29", "aspect": "narrow", "stage": 4 },
+      "text": { "first": { "must": ["about as wide as a piece"] }, "repeat": { "must": ["still narrower than a piece"] } }
+    }
+  },
+  {
+    "id": "BOARD-L1-BOARD-MULTICOLOUR",
+    "phase": "board",
+    "layer": 1,
+    "rule": "The board behind the points is one plain colour (F30 boardcolours).",
+    "side": "n-a",
+    "spec": "chunk-04-l1-board.md:15 (the board itself one plain colour); brief listed this as a FINDING, but grader/frontend/board-geometry.spec.ts F30.boardcolours measures it at layer 1",
+    "baseline": "no-pieces",
+    "plant": {
+      "css": ".playfield { background: repeating-linear-gradient(90deg, #14563a 0 32px, #3a1f5c 32px 64px) !important; }"
+    },
+    "checks": 4,
+    "expect": {
+      "told": { "check": "F30", "aspect": "boardcolours", "stage": 4 },
+      "text": { "must": ["one plain colour"] },
+      "xfail": {
+        "class": "masking",
+        "finding": "a two-colour board background is told as REQ-TESTID/point-element at stage 1; F30.boardcolours, the check that owns the rule, never speaks",
+        "note": "boxRunsOn's paint test (board-reader.ts:596-604, RUN_ON_PX=8) is colour-vs-felt, so a striped playfield reads as each point's triangle running past its tag box; the pregate's point-element is stage 1 and pre-empts stage 4. Tags/boxes are unchanged — the line is false."
+      }
+    }
+  }
+]

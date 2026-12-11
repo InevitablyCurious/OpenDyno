@@ -11,17 +11,23 @@ expectation. One command, data-driven, additive.
 python3 -m tools.faults
 ```
 
-Runs the whole catalogue across all three backend phases (engine, AI, server)
-and prints a per-row verdict plus a summary. Options:
+Runs the whole catalogue across the three backend phases (engine, AI, server)
+plus the board phase when asked for, and prints a per-row verdict plus a
+summary. Options:
 
-- `--phase {engine,ai,server,all}` — restrict to one phase (default `all`).
+- `--phase {engine,ai,server,board,all}` — restrict to one phase (default
+  `all`). `--phase all` deliberately stays engine + AI + server; the board phase
+  is OPT-IN with `--phase board` (see "Board phase (part B)").
 - `--id ROW_ID` — run a single row.
 - `--jobs N` — rows graded concurrently (default `min(4, cpu)`).
 - `--server-jobs N` — max concurrent server-phase rows (default `2`; each
   server row boots a server, runs Playwright conformance, and launches
   chromium). Never more than `--jobs`.
-- `--timeout SECONDS` — per-row wall-clock timeout in seconds (default `180`;
-  `0` disables).
+- `--board-jobs N` — max concurrent board-phase rows (default `1`; each board
+  row boots a server and renders chromium and takes minutes). Never more than
+  `--jobs`.
+- `--timeout SECONDS` — per-row wall-clock timeout in seconds (default per
+  phase: `180` for engine/AI/server, `900` for board; `0` disables).
 - `--strict` — an XPASS (a known finding that now passes) fails the exit code.
 - `--keep` — keep the planted copies under `tools/faults/.work` (gitignored).
 - `--json-out PATH` — also write a JSON list of per-row results.
@@ -31,23 +37,26 @@ The fast tier (engine + AI rows, no browser) is the pytest entry
 
 ## Concurrency model
 
-Rows are graded in TWO isolated phases, never mixed. The fast tier (engine + AI
+Rows are graded in THREE isolated tiers, never mixed. The fast tier (engine + AI
 rows, no browser) runs first on a pool of `--jobs` workers, submitted in
 catalogue order; once every fast future has been consumed and that pool has
 exited, each fast-tier grader's process group is checked once and, if it still
 holds a live member, killed by process group (and its whole tree) and logged as a
 straggler. Only then does the server tier start, in its OWN pool of
 `--server-jobs` workers (default `2`, and never above `--jobs`), submitted in
-catalogue order and reaped the same way when it drains. A server row therefore
-never shares the machine with a batch of fast-tier graders. (Phase isolation is
-hygiene, not the root-cause fix: the intermittent `SERVER-STATE-LASTROLL` stall
-survives isolation and is PORT-BOUND — see "The port-bound stall" below.)
+catalogue order and reaped the same way when it drains. Only after the server
+tier has drained does the board tier run, last, in its own pool of
+`--board-jobs` workers (default `1`, never above `--jobs`), reaped the same way.
+A server or board row therefore never shares the machine with a batch of
+fast-tier graders. (Phase isolation is hygiene, not the root-cause fix: the
+intermittent `SERVER-STATE-LASTROLL` stall survives isolation and is PORT-BOUND —
+see "The port-bound stall" below.)
 
-There is no shared semaphore any more: each phase's pool bounds its own
-concurrency, and `--server-jobs` is simply the server pool's size. Every row is
-graded exactly once, up front, and the results stay in catalogue order (result at
-position `i` is for `rows[i]`), so a row's verdict does not depend on which pass
-it lands in.
+There is no shared semaphore any more: each tier's pool bounds its own
+concurrency, and `--server-jobs` / `--board-jobs` are simply those pools' sizes.
+Every row is graded exactly once, up front, and the results stay in catalogue
+order (result at position `i` is for `rows[i]`), so a row's verdict does not
+depend on which pass it lands in.
 
 Teardown. The grader runs in its own session (`start_new_session=True`), so its
 PID is also its process-group id, and that id travels back with the row's grade.
@@ -61,6 +70,48 @@ member of the row's group, and a group with any NON-ZOMBIE member left is killed
 That zombie check is the point — a SIGKILLed child still answers
 `os.kill(pid, 0)` until its parent reaps it, so a bare `killpg(pgid, 0)` probe
 would report a lingering zombie as alive.
+
+## Board phase (part B)
+
+The board phase is the fourth phase, and it is OPT-IN.
+`python3 -m tools.faults --phase board` runs the board catalogue; `--phase all`
+does NOT include it. Part A's engine + AI + server contract (80 rows) is
+deliberately unchanged, so a default run stays exactly what it was.
+
+Board rows carry `layer` (an int `1`..`3`) and grade at the row's layer with the
+grader's `--layer N`; there is no `--checks-file` (the grader's scope is the
+layer, and a checks file beside `--layer` would subsume it). The grader grades
+layers 1..N and reports gates above `N` as `not_graded`. The four board phases
+map to a layer: phase-plan index 4 → layer 1, 5 → layer 2, 6 → layer 3, 7 →
+layer 3.
+
+Board rows run in their own slow tier, after the fast (engine/AI) and server
+tiers, on a pool capped by `--board-jobs` (default `1`, never above `--jobs`).
+They never share the machine with the fast graders and never run at `--jobs`
+concurrency — a board row runs conformance + backend + frontend in one grader
+process and takes minutes.
+
+**Deadline.** A board row's per-row timeout defaults to 900 s, not the 180 s of
+engine/AI/server rows, because that one grade runs all three parts. The number is
+not a guess: 12 of 174 healthy grades in the corpus took over 60 s (a cluster at
+~71.5 s, one 104 s, two at 376 s and 642 s), and a 60 s deadline blanked three.
+The evidence is the conformance-budget comment in `grader/report.mjs` (commit
+`a7ce409`).
+
+**Split loader.** Board rows do not live in one catalogue file. They are split
+one file per phase — `catalogue/board-l1.json`, `board-l2.json`,
+`board-l3.json`, `board-wire.json` — so four authors can write beside each other
+without touching one file. `load_all(["board"])` concatenates every
+`catalogue/board-*.json` in sorted filename order.
+
+**Layer-1 baseline.** A real layer-1 build genuinely draws no pieces, but a
+golden-derived L1 copy draws its 30 checkers, so the layer-1 F91 gate
+(`drawn === 0`) fails and masks whatever the L1 plant should be told by. A row
+may set `"baseline": "no-pieces"` (layer-1 board only): the copy is graded with
+its checker elements hidden (`display: none`), so the board draws no pieces, F91
+passes, and an L1 plant is told by its intended check instead of being masked.
+This is phase-honest — it reproduces what a layer-1 build actually does (no piece
+rendering) — it is NOT a way to weaken a check.
 
 ## The conformance trigger and the state-row wedge
 
@@ -78,8 +129,11 @@ Fixed (conformance deadline + row budget). The conformance runner was once
 unbounded: it had no `grader/golden-timings.json` entry, so its deadline was the
 900 s flat timeout and a wedged runner was never self-reaped. It now runs the
 resolved playwright binary directly (not `npx`) under an explicit deadline —
-`CONFORMANCE_STARTUP_ALLOWANCE_MS` 20 s + `CONFORMANCE_CEILING_MS` 40 s = 60 s
-(`grader/report.mjs`) — so a wedged conformance runner is reaped in ~1 min, not 15.
+`CONFORMANCE_STARTUP_ALLOWANCE_MS` 20 s + `CONFORMANCE_CEILING_MS` 880 s,
+clamped to the 900 s runner timeout (`grader/report.mjs`). The ceiling is
+generous on purpose: a healthy conformance in the corpus re-grades can be slow —
+12 of 174 healthy grades took over 60 s (a cluster at ~71.5 s, one 104 s, two at
+376 s and 642 s) — and a 60 s deadline blanked three of them.
 
 The port-bound stall (open risk). After the backend-file scoping (engine/AI rows
 stop booting servers their checks never use) and the capture skip
@@ -96,18 +150,21 @@ keep-alive (a `Connection: close` header did not clear it), not leaked processes
 not CPU/memory/fd/port exhaustion, not `npx` startup, not phase mixing. The
 suite accommodates it with the retry rather than weakening any row or check; a
 genuine hang is still reaped by the grader's own deadlines (the 6 s `/health`
-wait, the 30 s `api()` timeout, and the 60 s conformance budget).
+wait, the 30 s `api()` timeout, and the conformance budget).
 
-## Row schema (`fault-plant-row-v2.1`)
+## Row schema (`fault-plant-row-v2.2`)
 
 The catalogue is DATA in a per-phase JSON file
 `tools/faults/catalogue/<phase>.json` (never `.jsonl` — that extension is
-gitignored). Each file is a JSON array of rows. A row:
+gitignored), except `board`, which is split per layer (see "Board phase (part
+B)"). Each file is a JSON array of rows. A row:
 
 | field | required | meaning |
 |---|---|---|
 | `id` | yes | stable id, unique across the suite (e.g. `ENGINE-BAR-BLACK`); also the pytest test id |
-| `phase` | yes | `engine` \| `ai` \| `server` (later `board` \| `class`) |
+| `phase` | yes | `engine` \| `ai` \| `server` \| `board` \| `class` |
+| `layer` | board only | int `1`..`3`, required for `phase: "board"` and rejected for every other phase — the layer the row grades at |
+| `baseline` | no | optional `"no-pieces"` — the layer-1 board baseline only (see "Board phase (part B)") |
 | `rule` | yes | one sentence, in words — the rule the row proves |
 | `axis` | no | `side` \| `difficulty` \| `none` (default `side`) — which axis the row varies over |
 | `side` | axis=side | `white` \| `black` \| `both` \| `n-a` |
@@ -119,7 +176,10 @@ gitignored). Each file is a JSON array of rows. A row:
 | `flaky_signature` | no | optional flake signature for the one-retry: `"boot-health-timeout"` (opt in), `null` (never retry), or absent (auto-detect). Never affects the per-row timeout. |
 
 The bump from v2 → v2.1 is ADDITIVE: every existing v2 row remains valid (no
-field removed or changed).
+field removed or changed). The bump from v2.1 → v2.2 is ADDITIVE too: it adds
+the board `layer` field (an int `1`..`3`, required for `phase: "board"` and
+rejected for other phases) and the optional `baseline` field (`"no-pieces"`,
+layer-1 board only) — no field removed or changed.
 
 ### `axis` (v2)
 
@@ -142,6 +202,9 @@ rule, or a line-completeness finding) sets `axis: "none"` and omits both.
 - an int phase-plan index `K` → grade with the CUMULATIVE union of phases 1..K
   (phase 1 = engine, 2 = AI, 3 = server), read from
   `task/backgammon/prompts/phase-plan.json`. Same as `{"phase": K}`.
+- a board row still writes the matching phase-plan index (`4`..`7`), but its
+  grade is scoped by `--layer N` alone, never by a `--checks-file` (see "Board
+  phase (part B)").
 - a list of check ids → grade exactly those.
 
 ### `expect` — exactly one of:
@@ -193,14 +256,15 @@ repeat assertion, and vice versa.
 ## Timeout, retry, and verdicts
 
 **Per-row timeout.** Every row runs under a wall-clock budget, `--timeout
-SECONDS` (default `180`; `0` disables). When a row's grader exceeds the
+SECONDS` (default per phase — `180` for engine/AI/server rows, `900` for board
+rows; `0` disables). When a row's grader exceeds the
 budget, the runner kills the grader's WHOLE process group — the `node
 report.mjs` process and every child it spawned, including the grader's
 detached vitest/playwright workers — so no orphan survives. The row is
 reported as **`TIMEOUT`** with the elapsed seconds and the last log lines of
 its `<row>-report.json.log`. `TIMEOUT` is its own verdict, distinct from
 `FAIL`: it is never counted as a pass (a server-phase boot/port timeout is
-retried once; an engine/AI timeout is not).
+retried once; an engine/AI/board timeout is not).
 
 **One flake retry (narrow).** A row is retried AT MOST once, and only when its
 failure signature is the grader's own boot/health wait timing out — i.e. a
@@ -212,8 +276,9 @@ SERVER-phase row that exceeds its `--timeout` wall-clock budget (its grader
 hung — e.g. the playwright conformance phase under `--jobs` concurrency) is
 also retried AT MOST once, because that hang is the boot/port flake
 manifesting; the retry runs alone after the concurrent grading drains, so it
-recovers. A NON-server-phase row's `TIMEOUT` (engine/AI rows never boot a
-server) is NOT retried. The retry runs on a FRESH port block (a second
+recovers. A NON-server-phase row's `TIMEOUT` is NOT retried — only a
+server-phase row is eligible for the boot/port retry, so an engine/AI or board
+timeout stands. The retry runs on a FRESH port block (a second
 allocation the run reserves up front) and a FRESH copy of the golden (every
 `grade_row` already copies it), so a stall bound to the first attempt's port
 state — the mechanism is still unidentified — cannot follow the retry. The retry is still reported explicitly — a
@@ -231,7 +296,7 @@ but can never opt out of the TIMEOUT.
 | `FAIL` | a real mismatch: the told check/aspect/stage or a required/forbidden phrase did not hold. |
 | `FINDING` | an expected (xfail) coverage gap, reported for its stated reason; never a failure. |
 | `XPASS` | a known finding that now passes (a grader fix landed without promoting the row); fails only under `--strict`. |
-| `TIMEOUT` | the row exceeded its `--timeout` wall-clock budget and was killed (a non-pass); a server-phase boot/port hang is retried once (reported as `FLAKE-RETRY`), an engine/AI timeout is not. |
+| `TIMEOUT` | the row exceeded its `--timeout` wall-clock budget and was killed (a non-pass); a server-phase boot/port hang is retried once (reported as `FLAKE-RETRY`), an engine/AI/board timeout is not. |
 | `FLAKE-RETRY` | not a terminal verdict: a note that a boot/port flake was retried once (and the outcome is whatever the retry produced). |
 
 ## One full example row
@@ -266,7 +331,9 @@ but can never opt out of the TIMEOUT.
 1. Pick the rule, the side, and the smallest plant that breaks it (one
    exact-text replace in `src/game.ts` is the reliable form; confirm the needle
    is unique with `grep -c` first).
-2. Append a row object to `tools/faults/catalogue/<phase>.json` per the schema.
+2. Append a row object to `tools/faults/catalogue/<phase>.json` (board rows go
+   in the matching `catalogue/board-*.json` — see "Board phase (part B)") per the
+   schema.
 3. Run `python3 -m tools.faults --id <ID>` and copy the rendered told line's
    stable, slot-independent phrases into `expect.text.must` / `must_not` (never
    a dice value; the anchor must sit within the 400-char observed truncation).
@@ -277,21 +344,25 @@ but can never opt out of the TIMEOUT.
 
 ## How to add a phase (parts B and C)
 
-Parts B and C are written against the v2 row schema (see Row schema above).
+Parts B and C are written against the v2.2 row schema (see Row schema above).
 
-Parts B (four board phases, browser) and C (class rules, meta) are ROWS, not new
-engine code. They plug in at exactly two points — never the runner:
+Part B (the four board phases, browser) is IMPLEMENTED: `BoardAdapter`,
+`--phase board`, the `--board-jobs` slow tier, the 900 s board deadline, the
+`layer` and `baseline` fields, and the split `board-*.json` loader all exist —
+board rows are data (see "Board phase (part B)"). Part C (class rules, meta) is
+still a seam: `get_adapter` raises with the part that will fill it.
 
-1. A new **adapter** in `tools/faults/adapters.py`: add a class (e.g.
-   `BoardAdapter` whose `build_argv` passes `--layer N` instead of
-   `--checks-file`, or a `ClassAdapter` that runs no grader subprocess), then map
-   the phase name in `PHASE_KIND`. The `Adapter` ABC (`select_checks` /
-   `build_argv`) is the whole contract; `get_adapter` already raises a clear seam
-   error for `board`/`class`.
-2. New **rows** in `tools/faults/catalogue/board.json` / `class.json` with
-   `"phase": "board"` / `"phase": "class"`. Board rows are the SLOW tier — keep
-   them out of the pytest fast tier (under `tools/faults/`, never a `test_*.py`
-   under `tests/`).
+When the class phase lands, it is ROWS plus one adapter, never a new runner:
+
+1. A new **adapter** in `tools/faults/adapters.py` (e.g. a `ClassAdapter` that
+   runs no grader subprocess), then map the phase name in `PHASE_KIND`. The
+   `Adapter` ABC (`select_checks` / `build_argv` / `layer_for`) is the contract.
+   The live grader argv is built in `tools/faults/grade.py:run_grader`, NOT
+   `Adapter.build_argv` (which has zero callers); board's `--layer N` is wired
+   there via the adapter's `layer_for(row)`.
+2. New **rows** in `tools/faults/catalogue/class.json` with `"phase": "class"`.
+   Keep slow rows out of the pytest fast tier (under `tools/faults/`, never a
+   `test_*.py` under `tests/`).
 
 ## Ports
 
@@ -307,3 +378,5 @@ removed unless `--keep`.
 This suite plants faults and reports findings. It never edits the grader, the
 golden engine, the prompts, checks.json, or the harness — findings only, no
 fixes.
+
+> **Run one suite process at a time.** Ports are allocated inside one `python -m tools.faults` process; two started side by side can pick the same port, and a row then fails because its server never came up (12-11: a board row read "exited with code 1 … ECONNREFUSED ::1:8900" — an artefact, not a finding). Use `--jobs` / `--board-jobs` for parallelism instead.

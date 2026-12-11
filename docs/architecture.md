@@ -12,7 +12,7 @@
 | `dashboard/` | The board (`:8717`), read-only; every panel reads from the control plane. |
 | `images/` | The worker image (the agent's harness) and the grader image; the network sidecar that is a cell's only way out. |
 | `variants/` | Example kits for variant B. |
-| `tools/` | The fault-plant suite (`tools/faults/`, one command `python3 -m tools.faults`) that plants each spec fault into a copy of the golden game, grades it with the real grader under that phase's own check selection, and asserts the right check tells first — 79 data rows across the three backend phases plus a default-collected pytest fast tier — and the class-matrix tool for auditing the grader. |
+| `tools/` | The fault-plant suite (`tools/faults/`, one command `python3 -m tools.faults`) that plants each spec fault into a copy of the golden game, grades it with the real grader under that phase's own check selection, and asserts the right check tells first — 80 data rows across the three backend phases (engine/AI/server), 67 board rows across the four board phases (opt-in `--phase board`), plus a default-collected pytest fast tier (engine+AI) — and the class-matrix tool for auditing the grader. |
 
 ## A cell, start to finish
 

@@ -1,0 +1,554 @@
+[
+  {
+    "id": "BOARD-L3-CONTROL",
+    "phase": "board",
+    "layer": 3,
+    "rule": "An unplanted golden copy grades PASS at layer 3 (gameplay) with nothing told.",
+    "side": "n-a",
+    "spec": "golden/src/game.ts:1 (comment-only edit)",
+    "plant": {
+      "replace": [
+        { "file": "src/game.ts", "old": "// Backgammon core engine — pure logic, no I/O.", "new": "// Backgammon core engine — pure logic, no I/O. (board-l3 control)" }
+      ]
+    },
+    "checks": 6,
+    "expect": { "pass": true }
+  },
+  {
+    "id": "BOARD-L3-DICE-AI-555",
+    "phase": "board",
+    "layer": 3,
+    "rule": "The computer's dice drawn medium grey (#555, white pips) are a correct-but-different look, never a fault.",
+    "side": "n-a",
+    "spec": "golden/public/style.css .die[data-owner=ai]; O-020 (the golden's own computer dice are #555)",
+    "plant": { "css": ".die[data-owner=\"ai\"] { background: #555 !important; }" },
+    "checks": 6,
+    "expect": { "pass": true }
+  },
+  {
+    "id": "BOARD-L3-DICE-NODIM",
+    "phase": "board",
+    "layer": 3,
+    "rule": "When the player rolls and can't move, the dice stay up dimmed for about a second before the turn passes.",
+    "side": "white",
+    "spec": "chunk-04-l3-gameplay.md:14; grader/frontend/core.spec.ts F48.dim",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "state.turnOver ? [] : state.remainingDice", "new": "state.remainingDice" }
+      ]
+    },
+    "checks": 6,
+    "expect": { "told": { "check": "F48", "aspect": "dim", "stage": 11 }, "text": { "first": { "must": ["dims the dice"] }, "repeat": { "must": ["still aren't dimmed"] } } }
+  },
+  {
+    "id": "BOARD-L3-DICE-PAUSE",
+    "phase": "board",
+    "layer": 3,
+    "rule": "A roll with no move holds the dice up for about a second before the turn passes on its own.",
+    "side": "white",
+    "spec": "chunk-04-l3-gameplay.md:14; grader/frontend/core.spec.ts F48.pause",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "setTimeout(() => doEndTurn(), 1000)", "new": "setTimeout(() => doEndTurn(), 0)" }
+      ]
+    },
+    "checks": 6,
+    "expect": { "told": { "check": "F48", "aspect": "pause", "stage": 11 }, "text": { "must": ["passes straight away"] } }
+  },
+  {
+    "id": "BOARD-L3-DICE-UNPLAYED-FADED",
+    "phase": "board",
+    "layer": 3,
+    "rule": "Unplayed dice are drawn at full strength; only a die that has been played greys out.",
+    "side": "both",
+    "spec": "chunk-04-l3-gameplay.md:39; grader/frontend/core.spec.ts F61.faded",
+    "plant": { "css": ".die { opacity: .35 !important; }" },
+    "checks": 6,
+    "expect": { "told": { "check": "F61", "aspect": "faded", "stage": 7 }, "text": { "must": ["went grey"], "must_not": ["match"] } }
+  },
+  {
+    "id": "BOARD-L3-DICE-UNREADABLE",
+    "phase": "board",
+    "layer": 3,
+    "rule": "After a roll the dice land with numbers clear enough to read.",
+    "side": "both",
+    "spec": "chunk-04-l3-gameplay.md:17; grader/frontend/core.spec.ts F93.readable",
+    "plant": { "css": ".die:not([data-owner=\"ai\"]) .dot { background: #dcd6cc !important; }" },
+    "checks": 6,
+    "expect": { "told": { "check": "F93", "aspect": "readable", "stage": 11 }, "text": { "must": ["barely read"] } }
+  },
+  {
+    "id": "BOARD-L3-DICE-COLOUR",
+    "phase": "board",
+    "layer": 3,
+    "rule": "Every later roll shows the rolling side's own two dice in that side's piece colour.",
+    "side": "both",
+    "spec": "chunk-04-l3-gameplay.md:42; grader/frontend/core.spec.ts F97.colour",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "box.appendChild(dieEl(v, used, false, owner));", "new": "box.appendChild(dieEl(v, used, false, undefined));" }
+      ]
+    },
+    "checks": 6,
+    "expect": { "told": { "check": "F97", "aspect": "colour", "stage": 11 }, "text": { "must": ["colour of the side that rolled"] } }
+  },
+  {
+    "id": "BOARD-L3-FF-START",
+    "phase": "board",
+    "layer": 3,
+    "rule": "Fast Forward stays hidden at the start of a new game (before it is a race).",
+    "side": "white",
+    "spec": "chunk-04-l3-gameplay.md:19; grader/frontend/core.spec.ts F96.start",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "(!over && state.turn === \"white\" && state.isRace)", "new": "(!over && state.turn === \"white\")" }
+      ]
+    },
+    "checks": 6,
+    "expect": { "told": { "check": "F96", "aspect": "start", "stage": 7 }, "text": { "must": ["start of a new game"] } }
+  },
+  {
+    "id": "BOARD-L3-FF-FIRSTROLL",
+    "phase": "board",
+    "layer": 3,
+    "rule": "Fast Forward stays hidden after the player's first roll, until the game is a race.",
+    "side": "white",
+    "spec": "chunk-04-l3-gameplay.md:19; grader/frontend/core.spec.ts F96.firstroll",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "(!over && state.turn === \"white\" && state.isRace)", "new": "(!over && state.turn === \"white\" && (state.isRace || state.phase === \"move\"))" }
+      ]
+    },
+    "checks": 6,
+    "expect": { "told": { "check": "F96", "aspect": "firstroll", "stage": 7 }, "text": { "must": ["after my first roll"] } }
+  },
+  {
+    "id": "BOARD-L3-FF-GONE-ROLL",
+    "phase": "board",
+    "layer": 3,
+    "rule": "In a race, Fast Forward stays on screen after the player has rolled.",
+    "side": "white",
+    "spec": "chunk-04-l3-gameplay.md:19; grader/frontend/core.spec.ts F64.shownrolled",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "&& state.isRace)", "new": "&& state.isRace && state.phase === \"roll\")" }
+      ]
+    },
+    "checks": 6,
+    "expect": { "told": { "check": "F64", "aspect": "shownrolled", "stage": 16 }, "text": { "must": ["went away"] } }
+  },
+  {
+    "id": "BOARD-L3-FF-GONE-MOVES",
+    "phase": "board",
+    "layer": 3,
+    "rule": "In a race, Fast Forward stays on screen after the player's moves are played.",
+    "side": "white",
+    "spec": "chunk-04-l3-gameplay.md:19; grader/frontend/core.spec.ts F64.shownplayed",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "&& state.isRace)", "new": "&& state.isRace && !state.turnOver)" }
+      ]
+    },
+    "checks": 6,
+    "expect": { "told": { "check": "F64", "aspect": "shownplayed", "stage": 16 }, "text": { "must": ["went away"] } }
+  },
+  {
+    "id": "BOARD-L3-FF-NEVER",
+    "phase": "board",
+    "layer": 3,
+    "rule": "In a race, Fast Forward shows for the whole of the player's turn.",
+    "side": "white",
+    "spec": "chunk-04-l3-gameplay.md:19; grader/frontend/core.spec.ts F64.shown",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "const showFF = ffRunning || (!over && state.turn === \"white\" && state.isRace);", "new": "const showFF = ffRunning;" }
+      ]
+    },
+    "checks": 6,
+    "expect": { "told": { "check": "F64", "aspect": "shown", "stage": 16 }, "text": { "must": ["isn't working as intended"] } }
+  },
+  {
+    "id": "BOARD-L3-FF-LABEL",
+    "phase": "board",
+    "layer": 3,
+    "rule": "The race button reads \"Fast Forward\" normally (and \"Pause\" while running).",
+    "side": "white",
+    "spec": "chunk-04-l3-gameplay.md:19; grader/frontend/core.spec.ts F64.label",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "ffRunning ? \"Pause\" : \"Fast Forward\"", "new": "ffRunning ? \"Pause\" : \"Skip\"" }
+      ]
+    },
+    "checks": 6,
+    "expect": { "told": { "check": "F64", "aspect": "label", "stage": 16 }, "text": { "must": ["doesn't say Fast Forward"] } }
+  },
+  {
+    "id": "BOARD-L3-UNDO-NEVER",
+    "phase": "board",
+    "layer": 3,
+    "rule": "Undo is live while the player has played moves — it must not be greyed for the whole turn.",
+    "side": "white",
+    "spec": "chunk-04-l3-gameplay.md:18; grader/frontend/core.spec.ts F47.undonever",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "ffRunning || busy || over || !(state.turn === \"white\" && state.phase === \"move\" && hasHistory())", "new": "true" }
+      ]
+    },
+    "checks": 6,
+    "expect": { "told": { "check": "F47", "aspect": "undonever", "stage": 10 }, "text": { "must": ["greyed out"] } }
+  },
+  {
+    "id": "BOARD-L3-UNDO-GREY-PLAYED",
+    "phase": "board",
+    "layer": 3,
+    "rule": "Undo stays live once the player's moves are played and the turn waits for End Turn.",
+    "side": "white",
+    "spec": "chunk-04-l3-gameplay.md:18; grader/frontend/core.spec.ts F47.undo",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "ffRunning || busy || over || !(state.turn === \"white\" && state.phase === \"move\" && hasHistory())", "new": "ffRunning || busy || over || state.turnOver || !(state.turn === \"white\" && state.phase === \"move\" && hasHistory())" }
+      ]
+    },
+    "checks": 6,
+    "expect": { "told": { "check": "F47", "aspect": "undo", "stage": 10 }, "text": { "must": ["greys out"], "must_not": ["greyed out"] } }
+  },
+  {
+    "id": "BOARD-L3-UNDO-CLICK",
+    "phase": "board",
+    "layer": 3,
+    "rule": "Clicking Undo takes the player's last move back.",
+    "side": "white",
+    "spec": "chunk-04-l3-gameplay.md:18; grader/frontend/core.spec.ts F47.undoclick",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "$(\"undoBtn\").onclick = doUndo;", "new": "$(\"undoBtn\").onclick = () => {};" }
+      ]
+    },
+    "checks": 6,
+    "expect": { "told": { "check": "F47", "aspect": "undoclick", "stage": 10 }, "text": { "must": ["wasn't taken back"] } }
+  },
+  {
+    "id": "BOARD-L3-TURNOVER",
+    "phase": "board",
+    "layer": 3,
+    "rule": "turnOver is true once every die is used and nothing is left to play, and End Turn ends the turn only then.",
+    "side": "white",
+    "spec": "chunk-03.md turnOver; grader/frontend/core.spec.ts F47.turnover",
+    "plant": {
+      "replace": [
+        { "file": "src/server.ts", "old": "if (g.remainingDice.length === 0 || legalMovesNow(b, HUMAN, g.remainingDice).length === 0) {", "new": "if (g.remainingDice.length > 0 && legalMovesNow(b, HUMAN, g.remainingDice).length === 0) {" }
+      ]
+    },
+    "checks": 6,
+    "expect": { "told": { "check": "F47", "aspect": "turnover", "stage": 10 }, "text": { "must": ["turnOver"] } }
+  },
+  {
+    "id": "BOARD-L3-ENDTURN-OFF",
+    "phase": "board",
+    "layer": 3,
+    "rule": "Once the player's moves are played, End Turn is available to hand the turn over.",
+    "side": "white",
+    "spec": "chunk-04-l3-gameplay.md:18; grader/frontend/core.spec.ts F47.endturnoff",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "ffRunning || busy || over || !(state.turn === \"white\" && state.turnOver)", "new": "true" }
+      ]
+    },
+    "checks": 6,
+    "expect": { "told": { "check": "F47", "aspect": "endturnoff", "stage": 10 }, "text": { "must": ["couldn't press End Turn"] } }
+  },
+  {
+    "id": "BOARD-L3-DOUBLE-PASS-SILENT",
+    "phase": "board",
+    "layer": 3,
+    "rule": "When the computer passes the player's double, the screen says it passed.",
+    "side": "white",
+    "spec": "chunk-04-l3-gameplay.md:23; grader/frontend/core.spec.ts F50.passed",
+    "plant": {
+      "replace": [
+        { "file": "src/server.ts", "old": "game.message = `AI declines the double. ${game.message}`;", "new": "game.message = `Game over.`;" },
+        { "file": "src/server.ts", "old": "? \"by a declined double\"", "new": "? \"the game\"" },
+        { "file": "public/app.js", "old": "showModal(\"You Win — Double Declined\", `<p>The AI declined your double.</p><p>${escapeHtml(s.message)}</p>`, gameOverButtons());", "new": "showModal(\"You Win\", `<p>${escapeHtml(s.message)}</p>`, gameOverButtons());" }
+      ]
+    },
+    "checks": 6,
+    "expect": { "told": { "check": "F50", "aspect": "passed", "stage": 17 }, "text": { "must": ["nothing on screen said"] } }
+  },
+  {
+    "id": "BOARD-L3-DOUBLE-TAKE-SILENT",
+    "phase": "board",
+    "layer": 3,
+    "rule": "When the computer takes the player's double, the screen says it took it.",
+    "side": "white",
+    "spec": "chunk-04-l3-gameplay.md:23; grader/frontend/core.spec.ts F50.shown",
+    "plant": {
+      "replace": [
+        { "file": "src/server.ts", "old": "game.message = `AI accepts the double. Cube is now ${game.cube.value}. Roll the dice.`;", "new": "game.message = `Cube is now ${game.cube.value}. Roll the dice.`;" },
+        { "file": "public/app.js", "old": "showModal(\"Double Accepted\", `<p>The AI accepted your double. The cube is now <b>${s.cube.value}</b>.</p>`, [", "new": "showModal(\"Cube\", `<p>The cube is now <b>${s.cube.value}</b>.</p>`, [" }
+      ]
+    },
+    "checks": 6,
+    "expect": { "told": { "check": "F50", "aspect": "shown", "stage": 17 }, "text": { "must": ["whether the computer took it"] } }
+  },
+  {
+    "id": "BOARD-L3-DECLINE-NOPOPUP",
+    "phase": "board",
+    "layer": 3,
+    "rule": "When the computer declines the player's double, a pop-up comes up to say the player won.",
+    "side": "white",
+    "spec": "chunk-04-l3-gameplay.md:28; grader/frontend/core.spec.ts F46.nopopup",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "showModal(\"You Win — Double Declined\", ", "new": "$(\"modalTitle\").textContent = \"You Win — Double Declined\"; void (" }
+      ]
+    },
+    "checks": 6,
+    "expect": { "told": { "check": "F46", "aspect": "nopopup", "stage": 17 }, "text": { "must": ["no pop-up"] } }
+  },
+  {
+    "id": "BOARD-L3-DECLINE-TITLE",
+    "phase": "board",
+    "layer": 3,
+    "rule": "The decline pop-up's title contains the word \"win\".",
+    "side": "white",
+    "spec": "chunk-04-l3-gameplay.md:28; grader/frontend/core.spec.ts F46",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "\"You Win — Double Declined\"", "new": "\"Double Declined\"" }
+      ]
+    },
+    "checks": 6,
+    "expect": { "told": { "check": "F46", "stage": 17 }, "text": { "must": ["doesn't say I won"] } }
+  },
+  {
+    "id": "BOARD-L3-GAMEOVER-TITLE",
+    "phase": "board",
+    "layer": 3,
+    "rule": "The end-of-game pop-up title contains the word \"win\" when the player wins.",
+    "side": "white",
+    "spec": "chunk-04-l3-gameplay.md:28; grader/frontend/core.spec.ts F53.title",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "const title = won ? \"🎉 You Win!\" : \"AI Wins\";", "new": "const title = won ? (s.off.white === 15 ? \"Game Over\" : \"🎉 You Win!\") : \"AI Wins\";" }
+      ]
+    },
+    "checks": 6,
+    "expect": { "told": { "check": "F53", "aspect": "title", "stage": 18 }, "text": { "must": ["doesn't say I won"] } }
+  },
+  {
+    "id": "BOARD-L3-GAMEOVER-NOPOPUP",
+    "phase": "board",
+    "layer": 3,
+    "rule": "Bearing off the last piece opens the end-of-game pop-up at once.",
+    "side": "white",
+    "spec": "chunk-04-l3-gameplay.md:22; grader/frontend/core.spec.ts F53",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "showModal(title, body, gameOverButtons());", "new": "if (s.off.white === 15) { $(\"modalTitle\").textContent = title; return; }\n  showModal(title, body, gameOverButtons());" }
+      ]
+    },
+    "checks": 6,
+    "expect": { "told": { "check": "F53", "aspect": "popup", "stage": 18 }, "text": { "first": { "must": ["no end-of-game pop-up came up"] }, "repeat": { "must": ["still no end-of-game pop-up came up"] } } }
+  },
+  {
+    "id": "BOARD-L3-OPENING-QUEUE",
+    "phase": "board",
+    "layer": 3,
+    "rule": "The computer's opening turn throws no dice — it plays the opening numbers and leaves any queued roll for the next roll.",
+    "side": "both",
+    "spec": "grader/backend/server-path-integrity.test.ts G31.queue",
+    "plant": {
+      "replace": [
+        { "file": "src/server.ts", "old": "return aiPlayDice(b, game.dice.slice(), game.aiOpening);", "new": "return aiPlayDice(b, forcedDiceQueue.length > 0 ? forcedDiceQueue.shift()! : game.dice.slice(), game.aiOpening);" }
+      ]
+    },
+    "checks": 6,
+    "expect": { "told": { "check": "G31", "aspect": "queue", "stage": 7 }, "text": { "must": ["played the queued numbers"] } }
+  },
+  {
+    "id": "BOARD-L3-OPENING-NUMBERS",
+    "phase": "board",
+    "layer": 3,
+    "rule": "When the computer wins the opening throw, its first turn plays exactly those two numbers.",
+    "side": "both",
+    "spec": "grader/backend/server-path-integrity.test.ts G31.numbers",
+    "plant": {
+      "replace": [
+        { "file": "src/server.ts", "old": "game.remainingDice = [playerDie, computerDie];\n    game.history = [];", "new": "game.remainingDice = [playerDie, computerDie];\n    if (game.turn === AI) { game.dice = rollDice(); game.remainingDice = game.dice.slice(); }\n    game.history = [];" }
+      ]
+    },
+    "checks": 6,
+    "expect": { "told": { "check": "G31", "aspect": "numbers", "stage": 7 }, "text": { "first": { "must": ["exactly those two numbers"] }, "repeat": { "must": ["doesn't play exactly"] } } }
+  },
+  {
+    "id": "BOARD-L3-HIGHER-LISTED",
+    "phase": "board",
+    "layer": 3,
+    "rule": "When only one number can be played, the server's legalMoves list the bigger number, never the smaller one.",
+    "side": "both",
+    "spec": "grader/frontend/core.spec.ts G05.listed (same needle as Part A ENGINE-XFUNC-CONSISTENCY, but told by the frontend check at layer 3)",
+    "plant": {
+      "replace": [
+        { "file": "src/game.ts", "old": "if (mp === 1 && !isDouble && dice.length === 2) {", "new": "if (false && mp === 1 && !isDouble && dice.length === 2) {" }
+      ]
+    },
+    "checks": 6,
+    "expect": { "told": { "check": "G05", "stage": 11 }, "text": { "first": { "must": ["play the bigger one"] }, "repeat": { "must": ["play the smaller one"] } } }
+  },
+  {
+    "id": "BOARD-L3-G41-BOTHDICE",
+    "phase": "board",
+    "layer": 3,
+    "rule": "When the player can play both numbers, the server's legalMoves carry a move for each of them.",
+    "side": "white",
+    "spec": "grader/backend/server-path-integrity.test.ts G41.bothdice",
+    "plant": {
+      "replace": [
+        { "file": "src/server.ts", "old": "g.turn === HUMAN && g.phase === \"move\" ? legalMovesNow(b, HUMAN, g.remainingDice) : [];", "new": "g.turn === HUMAN && g.phase === \"move\" ? legalMovesNow(b, HUMAN, g.remainingDice).filter((m, _i, all) => m.die === Math.max(...all.map((x) => x.die))) : [];" }
+      ]
+    },
+    "checks": 6,
+    "expect": { "told": { "check": "F04", "aspect": "perdie", "stage": 9 }, "text": { "must": ["only one of its moves shows"] } }
+  },
+  {
+    "id": "BOARD-L3-G41-MISSING",
+    "phase": "board",
+    "layer": 3,
+    "rule": "The server's legalMoves list every move that keeps to the rule, none left out.",
+    "side": "white",
+    "spec": "grader/backend/server-path-integrity.test.ts G41.missing",
+    "plant": {
+      "replace": [
+        { "file": "src/server.ts", "old": "g.turn === HUMAN && g.phase === \"move\" ? legalMovesNow(b, HUMAN, g.remainingDice) : [];", "new": "g.turn === HUMAN && g.phase === \"move\" ? legalMovesNow(b, HUMAN, g.remainingDice).filter((m) => !(m.from === 8 && m.to === 3)) : [];" }
+      ]
+    },
+    "checks": 6,
+    "expect": { "told": { "check": "G41", "aspect": "missing", "stage": 9 }, "text": { "must": ["leave out"] } }
+  },
+  {
+    "id": "BOARD-L3-G41-EXTRA",
+    "phase": "board",
+    "layer": 3,
+    "rule": "The server's legalMoves list only moves the player can make.",
+    "side": "white",
+    "spec": "grader/backend/server-path-integrity.test.ts G41.extra",
+    "plant": {
+      "replace": [
+        { "file": "src/server.ts", "old": "g.turn === HUMAN && g.phase === \"move\" ? legalMovesNow(b, HUMAN, g.remainingDice) : [];", "new": "g.turn === HUMAN && g.phase === \"move\" ? [...legalMovesNow(b, HUMAN, g.remainingDice), ...(g.remainingDice.includes(5) && b.points[24] > 0 ? [{ from: 24, to: 19, die: 5 }] : [])] : [];" }
+      ]
+    },
+    "checks": 6,
+    "expect": { "told": { "check": "G41", "aspect": "extra", "stage": 9 }, "text": { "must": ["can't be played"] } }
+  },
+  {
+    "id": "BOARD-L3-G14-UNFINISHED",
+    "phase": "board",
+    "layer": 3,
+    "rule": "In seeded self-play, games come to an end; a build whose games never finish is told.",
+    "side": "both",
+    "spec": "grader/backend/gates-14-30.test.ts G14.unfinished",
+    "plant": {
+      "replace": [
+        { "file": "src/game.ts", "old": "if (off < 15) return { won: false, type: null };", "new": "if (off < 16) return { won: false, type: null };" }
+      ]
+    },
+    "checks": 6,
+    "expect": { "told": { "check": "G14", "aspect": "unfinished", "stage": 12 }, "text": { "must": ["came to an end", "still going"] } }
+  },
+  {
+    "id": "BOARD-L3-TRAY-END",
+    "phase": "board",
+    "layer": 3,
+    "rule": "Each side's borne-off pieces start at its own end of the off tray and stack inward.",
+    "side": "white",
+    "spec": "chunk-04-l3-gameplay.md:13; grader/frontend/edges.spec.ts F11.trayend",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "if (color === \"white\") return { x: tx, y: th - csize - 6 - index * step };\n    return { x: tx, y: 6 + index * step };", "new": "if (color === \"white\") return { x: tx, y: 6 + index * step };\n    return { x: tx, y: th - csize - 6 - index * step };" }
+      ]
+    },
+    "checks": 6,
+    "expect": { "told": { "check": "F11", "aspect": "trayend", "stage": 16 }, "text": { "must": ["computer's end of the tray"] } }
+  },
+  {
+    "id": "BOARD-L3-GAP-OPENING-DIM",
+    "phase": "board",
+    "layer": 3,
+    "rule": "The opening dice are never dimmed — not after the throw resolves while the winner plays them (the greyed look belongs to later rolls only).",
+    "side": "both",
+    "spec": "chunk-04-l3-gameplay.md:41; F61.faded samples only right after the throw, F78 covers later rolls",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "renderOpeningDice(state.dice, null);", "new": "renderOpeningDice(state.dice, state.phase === \"move\" ? state.remainingDice : null);" }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "told": null,
+      "should_own": "F61 (a new [aspect: afterresolve] step) asserts the opening dice stay undimmed after the throw resolves while the winner plays them",
+      "text": { "must": ["never dimmed"], "must_not": ["went grey"] },
+      "xfail": { "class": "coverage-gap", "finding": "opening dice are dimmed once played, after the throw resolves (spec l3:41), and no check tells it", "note": "F61.faded samples the opening pair only right after the throw (both dice unplayed); F78 greys later rolls only. Plant dims an opening die once its number is played (phase move)." }
+    }
+  },
+  {
+    "id": "BOARD-L3-GAP-UNDO-ONE-AT-A-TIME",
+    "phase": "board",
+    "layer": 3,
+    "rule": "Undo steps the player's moves back one at a time, not the whole turn at once.",
+    "side": "white",
+    "spec": "chunk-04-l3-gameplay.md:18; F47 tests a single undo, G23 tests the server's one sub-move",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "const s = await api(\"/api/undo\");", "new": "let s = await api(\"/api/undo\");\n  for (let n = 0; n < 4 && s.remainingDice.length < s.dice.length; n++) s = await api(\"/api/undo\");" }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "told": null,
+      "should_own": "F47 (a new [aspect: oneatatime]) asserts undo steps back one move at a time, not the whole turn",
+      "text": { "must": ["one at a time"], "must_not": ["whole turn"] },
+      "xfail": { "class": "coverage-gap", "finding": "a single Undo click that resets the whole turn passes F47 (single undo) and G23 (server undoes one sub-move)", "note": "Plant loops /api/undo in doUndo, bounded to 4 calls, until every die is back; /api/undo is a no-op at the history floor (if (!am) return;), so an unbounded loop would hang — the server still undoes one sub-move per call, so G23 passes and no check sees the page-side reset." }
+    }
+  },
+  {
+    "id": "BOARD-L3-GAP-CUBE-OWNER-HUMAN",
+    "phase": "board",
+    "layer": 3,
+    "rule": "The cube owner reads as the human (\"you\", \"your\" or \"white\") when the player owns the cube.",
+    "side": "white",
+    "spec": "chunk-04-l3-gameplay.md:27; F34 checks centered, F07 checks the computer's side only",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "state.cube.owner === \"white\" ? \"yours\" : \"AI\"", "new": "state.cube.owner === \"white\" ? \"theirs\" : \"AI\"" }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "told": null,
+      "should_own": "F07 (a new [aspect: humanside] step) asserts the human-owned cube reads you/your/white",
+      "text": { "must": ["yours"], "must_not": ["theirs"] },
+      "xfail": { "class": "coverage-gap", "finding": "the human-side cube owner label is never asserted (F34 = centered, F07 = the computer's side)", "note": "Plant rewords the human-owned label from \"yours\" to \"theirs\"; the element and data-testid are unchanged, so REQ-TESTID and F34/F07 all pass." }
+    }
+  },
+  {
+    "id": "BOARD-L3-GAP-DIE-NESTED",
+    "phase": "board",
+    "layer": 3,
+    "rule": "Each die is nested inside the `dice` container, not appended beside it.",
+    "side": "both",
+    "spec": "chunk-04-l3-gameplay.md:37; dice checks select [data-testid=die] globally, never by parent",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "box.innerHTML = \"\";\n  if (!dice || dice.length === 0) return;", "new": "box.innerHTML = \"\";\n  box.parentElement.querySelectorAll(\":scope > .die\").forEach((d) => d.remove());\n  if (!dice || dice.length === 0) return;" },
+        { "file": "public/app.js", "old": "box.appendChild(dieEl(v, used, false, owner));", "new": "box.parentElement.appendChild(dieEl(v, used, false, owner));" }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "told": null,
+      "should_own": "REQ-RENDER/die (or a new step) asserts each die is nested inside the [data-testid=dice] container",
+      "text": { "must": ["dice"], "must_not": ["fewer than two dice"] },
+      "xfail": { "class": "coverage-gap", "finding": "a die drawn outside the dice container is never caught — every die check selects [data-testid=die] globally", "note": "Plant appends the normal-roll die to the dice container's parent, clearing the parent's prior direct .die children first so exactly two dice stay visible (an uncleared append accumulates dice and trips F78's count); every die check selects [data-testid=die] globally, so no check asserts the nesting." }
+    }
+  }
+]

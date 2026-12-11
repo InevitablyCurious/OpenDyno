@@ -1,0 +1,98 @@
+[
+  {
+    "id": "BOARD-WIRE-CONTROL",
+    "phase": "board",
+    "layer": 3,
+    "rule": "An unplanted golden copy grades PASS at the wire-and-verify phase (scope-identical to layer 3).",
+    "side": "n-a",
+    "spec": "golden/src/game.ts:1 (comment-only edit)",
+    "plant": {
+      "replace": [
+        { "file": "src/game.ts", "old": "// Backgammon core engine — pure logic, no I/O.", "new": "// Backgammon core engine — pure logic, no I/O. (board-wire control)" }
+      ]
+    },
+    "checks": 7,
+    "expect": { "pass": true }
+  },
+  {
+    "id": "BOARD-WIRE-DEBUG-ROLL-LASTONLY",
+    "phase": "board",
+    "layer": 3,
+    "rule": "The debug roll queue must hold every queued roll, not only the last — a queue that wipes before each push breaks chunk-05's scripted-dice seam and is told by REQ-DEBUG/debug.roll (the queue line, not .error and not lastRoll).",
+    "side": "n-a",
+    "spec": "dev/claude/matrices/lastrollqueue.py lrq-golden-lastonly (the non-duplicate branch; the bare-array branch is part A's SERVER-STATE-LASTROLL); golden/src/server.ts:203,206; chunk-05.md:7",
+    "plant": {
+      "replace": [
+        { "file": "src/server.ts", "old": "    forcedDiceQueue.push(body.dice);", "new": "    forcedDiceQueue.length = 0; forcedDiceQueue.push(body.dice);" },
+        { "file": "src/server.ts", "old": "    forcedDiceQueue.push([...body.dice].sort((a, b) => a - b));", "new": "    forcedDiceQueue.length = 0; forcedDiceQueue.push([...body.dice].sort((a, b) => a - b));" }
+      ]
+    },
+    "checks": 7,
+    "expect": {
+      "told": { "check": "REQ-DEBUG/debug.roll", "stage": 1 },
+      "text": { "first": { "must": ["queue two rolls", "roll twice", "dice that come back"] }, "repeat": { "must": ["queued the two rolls again"] }, "must_not": ["lastRoll", "error"] }
+    }
+  },
+  {
+    "id": "BOARD-WIRE-CBD-ROLLED-FLAG",
+    "phase": "board",
+    "layer": 3,
+    "rule": "A server that keeps its own record that the player rolled this turn — gating moves, End Turn and the served legalMoves on it, and clearing it on a hand-set position — is a correct-but-different build that grades clean under play.",
+    "side": "n-a",
+    "spec": "dev/claude/matrices/c08played.py (class C08, verified L3 nothing-told after the play-not-load fix); golden/src/server.ts:48,196,241,255,270,308,99",
+    "plant": {
+      "replace": [
+        { "file": "src/server.ts", "old": "let game: FullState = init(\"medium\");", "new": "let game: FullState = init(\"medium\");\nlet odRolled = false; // the build's own record: the player rolled this turn" },
+        { "file": "src/server.ts", "old": "  game.aiOpening = false; // a position set by hand is never the opening's pending move", "new": "  game.aiOpening = false; // a position set by hand is never the opening's pending move\n  odRolled = false; // a position set by hand: this build rolled nothing" },
+        { "file": "src/server.ts", "old": "    game.phase = \"move\";\n    game.remainingDice = [playerDie, computerDie];", "new": "    game.phase = \"move\";\n    odRolled = true;\n    game.remainingDice = [playerDie, computerDie];" },
+        { "file": "src/server.ts", "old": "  game.phase = \"move\";\n  game.history = [];", "new": "  game.phase = \"move\";\n  odRolled = true;\n  game.history = [];" },
+        { "file": "src/server.ts", "old": "  if (game.turn !== HUMAN || game.phase !== \"move\" || game.winner) return;\n  const { from, to, die } = body || {};", "new": "  if (game.turn !== HUMAN || game.phase !== \"move\" || game.winner || !odRolled) return;\n  const { from, to, die } = body || {};" },
+        { "file": "src/server.ts", "old": "  if (game.phase !== \"move\" || !game.turnOver) return;\n  handOverToAi();", "new": "  if (game.phase !== \"move\" || !game.turnOver || !odRolled) return;\n  handOverToAi();" },
+        { "file": "src/server.ts", "old": "    legalMoves: legal,", "new": "    legalMoves: g.turn === \"white\" && g.phase === \"move\" && !odRolled ? [] : legal," }
+      ]
+    },
+    "checks": 7,
+    "expect": { "pass": true }
+  },
+  {
+    "id": "BOARD-WIRE-CBD-PALETTE",
+    "phase": "board",
+    "layer": 3,
+    "rule": "Any two point colours that alternate within a row and stand out from the felt are a valid board — a different (light/dark blue) palette grades clean.",
+    "side": "n-a",
+    "spec": "golden/public/style.css:18-19 (--tri-a/--tri-b); F42 (alternation), F83 (facing differ), F30 (triangle-vs-felt contrast)",
+    "plant": {
+      "css": ":root { --tri-a: #a8c8ec; --tri-b: #3d6ec4; }"
+    },
+    "checks": 7,
+    "expect": { "pass": true }
+  },
+  {
+    "id": "BOARD-WIRE-CBD-TRAY-WIDTH",
+    "phase": "board",
+    "layer": 3,
+    "rule": "Any off-tray width between a checker and one-and-a-half points is valid — a narrower tray inside that band (8% of the playfield) grades clean.",
+    "side": "n-a",
+    "spec": "golden/public/style.css:81 (playfield grid, tray is the trailing 9%); F32 (tray width band), F81 (adjacency)",
+    "plant": {
+      "css": ".playfield { grid-template-columns: repeat(6, 1fr) 6.5% repeat(6, 1fr) 8%; }"
+    },
+    "checks": 7,
+    "expect": { "pass": true }
+  },
+  {
+    "id": "BOARD-WIRE-CBD-POINT-ORDER",
+    "phase": "board",
+    "layer": 3,
+    "rule": "Which of the two colours leads each row is not pinned — a mirrored point colour order (a↔b) still alternates within a row and still differs across the bar, and grades clean.",
+    "side": "n-a",
+    "spec": "golden/public/app.js:41 (makePoint colorClass); F42 (alternation), F83 (facing differ)",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "const colorClass = (col % 2 === (isTop ? 0 : 1)) ? \"a\" : \"b\";", "new": "const colorClass = (col % 2 === (isTop ? 1 : 0)) ? \"a\" : \"b\";" }
+      ]
+    },
+    "checks": 7,
+    "expect": { "pass": true }
+  }
+]

@@ -21,6 +21,15 @@ GRADER = ROOT / "grader"
 
 CSS_PATH = "public/style.css"
 DEFAULT_ROW_TIMEOUT_S = 180
+# A board row grades conformance + backend + frontend in one process, so the
+# engine/AI 180 s is too small. The grader's own conformance deadline is
+# CONFORMANCE_CEILING_MS = 880 s (grader/report.mjs:706-714, commit a7ce409):
+# in the corpus re-grades (the grader's container, 16 at once) 12 of 174
+# healthy conformances took over 60 s — a cluster at ~71.5 s, one at 104 s, two
+# at 376 s and 642 s — and a 60 s deadline blanked three of them. 900 s covers
+# the slowest healthy run seen; it is not the host-sized 60 s, and not the
+# engine/AI 180 s.
+BOARD_ROW_TIMEOUT_S = 900
 
 
 class _RowTimeout(Exception):
@@ -119,6 +128,7 @@ def build_copy(row, work_root) -> Path:
         ignore=shutil.ignore_patterns("node_modules", ".git"),
         symlinks=True,
     )
+    _apply_baseline(dest, row_id, row.get("baseline"))
     plant = row.get("plant") or {}
     for edit in plant.get("replace") or []:
         _replace(dest, row_id, edit)
@@ -130,9 +140,15 @@ def build_copy(row, work_root) -> Path:
 
 
 def run_grader(
-    target, roster, checks, out, port, timeout_s=DEFAULT_ROW_TIMEOUT_S
+    target, roster, checks, out, port, timeout_s, layer=None
 ) -> tuple[dict, int]:
     """Run the real grader over `target`; return (report JSON, process-group id).
+
+    A backend phase passes `checks` and no `layer`: the grader scopes to that
+    check list. A board row passes `layer` and no `--checks-file`: the grader's
+    scope is the layer UNION whatever a checks file names, so a checks file
+    beside `--layer` would subsume the layer. The grader sets `BENCH_LAYER`
+    itself from `--layer` (grader/report.mjs:422-424).
 
     The grader is launched with `start_new_session=True`, so its PID IS its
     process-group id: the caller can name the whole group by that number and
@@ -140,25 +156,39 @@ def run_grader(
     """
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    checks_file = Path(str(out) + ".checks")
-    checks_file.write_text("\n".join(checks) + "\n", encoding="utf-8")
     log_path = Path(str(out) + ".log")
     env = dict(
         os.environ, BENCH_PORT=str(port), BENCH_WORKERS="2", BENCH_SKIP_CAPTURE="1"
     )
     env.pop("BENCH_LAYER", None)
-    argv = [
-        "node",
-        "report.mjs",
-        "--target",
-        str(target),
-        "--roster",
-        str(roster),
-        "--checks-file",
-        str(checks_file),
-        "--out",
-        str(out),
-    ]
+    if layer is None:
+        checks_file = Path(str(out) + ".checks")
+        checks_file.write_text("\n".join(checks) + "\n", encoding="utf-8")
+        argv = [
+            "node",
+            "report.mjs",
+            "--target",
+            str(target),
+            "--roster",
+            str(roster),
+            "--checks-file",
+            str(checks_file),
+            "--out",
+            str(out),
+        ]
+    else:
+        argv = [
+            "node",
+            "report.mjs",
+            "--target",
+            str(target),
+            "--roster",
+            str(roster),
+            "--layer",
+            str(layer),
+            "--out",
+            str(out),
+        ]
     started = time.monotonic()
     with log_path.open("w", encoding="utf-8") as log:
         proc = subprocess.Popen(
@@ -186,8 +216,13 @@ def run_grader(
     return json.loads(out.read_text(encoding="utf-8")), proc.pid
 
 
-def grade_row(row, work_root, roster, port, timeout_s=DEFAULT_ROW_TIMEOUT_S) -> dict:
+def grade_row(row, work_root, roster, port, timeout_s=None) -> dict:
     """Plant, grade, and time one row; return its report and wall seconds.
+
+    `timeout_s=None` resolves per phase: a board row gets `BOARD_ROW_TIMEOUT_S`
+    (conformance + backend + frontend in one process), everything else the
+    engine/AI `DEFAULT_ROW_TIMEOUT_S`; a concrete int (0 included) is used as
+    given.
 
     `pgid` is the launched grader's process-group id (None when a fake/absent
     grade provides none), so the runner can verify the group has drained.
@@ -195,10 +230,17 @@ def grade_row(row, work_root, roster, port, timeout_s=DEFAULT_ROW_TIMEOUT_S) -> 
     started = time.monotonic()
     adapter = get_adapter(row)
     checks = adapter.select_checks(row)
+    layer = adapter.layer_for(row)
+    if timeout_s is None:
+        timeout_s = (
+            BOARD_ROW_TIMEOUT_S
+            if row.get("phase") == "board"
+            else DEFAULT_ROW_TIMEOUT_S
+        )
     dest = build_copy(row, work_root)
     out = Path(work_root) / f"{row['id']}-report.json"
     try:
-        report, pgid = run_grader(dest, roster, checks, out, port, timeout_s)
+        report, pgid = run_grader(dest, roster, checks, out, port, timeout_s, layer)
     except _RowTimeout as exc:
         return {
             "id": row["id"],
@@ -240,6 +282,28 @@ def _append_css(dest: Path, row_id: str, css_text: str) -> None:
         + "\n"
     )
     path.write_text(text, encoding="utf-8")
+
+
+_BASELINE_CSS = {
+    "no-pieces": '[data-testid="checker"] { display: none !important; }',
+}
+
+
+def _apply_baseline(dest: Path, row_id: str, baseline) -> None:
+    """Apply a named baseline to the copy BEFORE the fault is planted.
+
+    `no-pieces` hides the golden's pre-created checker divs (public/app.js:87)
+    with `display: none`: they stay in the DOM, so `checkVisibility()` is false
+    and the layer-1 `drawn === 0` gate passes with no JS-logic change. A plant's
+    `old` anchor is authored against this post-baseline source, and the baseline
+    only touches `CSS_PATH`, so the two can never collide.
+    """
+    if baseline is None:
+        return
+    css_text = _BASELINE_CSS.get(baseline)
+    if css_text is None:
+        raise SystemExit(f"{row_id}: unknown baseline {baseline}")
+    _append_css(dest, row_id, css_text)
 
 
 def _copy_files(dest: Path, row_id: str, files: dict) -> None:

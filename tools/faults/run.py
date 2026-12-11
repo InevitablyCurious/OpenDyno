@@ -59,6 +59,7 @@ def main(argv=None) -> int:
             min(args.server_jobs, args.jobs),
             args.timeout,
             grade_row,
+            board_jobs=args.board_jobs,
         )
         results = []
         retry_count = 0
@@ -235,14 +236,25 @@ def _judge(row, result, *, retried=False, first_failure=None, wall=None) -> dict
     }
 
 
+def _budget_text(timeout_s) -> str:
+    """Name a row's wall-clock budget in a verdict line.
+
+    `--timeout` now defaults to None so `grade_row` can resolve it per phase
+    (900 s board, 180 s engine/ai/server); a None must not print as "Nones".
+    """
+    if timeout_s is None:
+        return "its phase's default wall-clock budget"
+    return f"{timeout_s}s wall-clock budget"
+
+
 def _timeout_record(
-    row, result, timeout_s: int, wall: float, *, retried: bool, first_failure=None
+    row, result, timeout_s, wall: float, *, retried: bool, first_failure=None
 ) -> dict:
     """The record for a row whose grader blew its wall-clock budget."""
     return {
         "id": row["id"],
         "status": "TIMEOUT",
-        "detail": f"row grader exceeded {timeout_s}s wall-clock budget",
+        "detail": f"row grader exceeded {_budget_text(timeout_s)}",
         "wall": wall,
         "stage": None,
         "rendered": {},
@@ -285,7 +297,7 @@ def _run_row_with_retry(
     )
     if result.get("timed_out"):
         if _retry_allowed(row) and _is_boot_port_timeout(row, result):
-            first_failure = f"row grader exceeded {timeout_s}s wall-clock budget"
+            first_failure = f"row grader exceeded {_budget_text(timeout_s)}"
             result2 = grade_row(row, work_root, roster, retry_port, timeout_s)
             wall = result["wall"] + result2["wall"]
             if result2.get("timed_out"):
@@ -397,7 +409,7 @@ def _phrase_in(line: str, phrase: str) -> bool:
 
 
 def _parse_args(argv) -> argparse.Namespace:
-    from tools.faults.grade import DEFAULT_ROW_TIMEOUT_S
+    from tools.faults.grade import BOARD_ROW_TIMEOUT_S, DEFAULT_ROW_TIMEOUT_S
 
     parser = argparse.ArgumentParser(
         prog="python3 -m tools.faults",
@@ -406,9 +418,10 @@ def _parse_args(argv) -> argparse.Namespace:
     )
     parser.add_argument(
         "--phase",
-        choices=["engine", "ai", "server", "all"],
+        choices=["engine", "ai", "server", "board", "all"],
         default="all",
-        help="which phase's catalogue to run (default: all)",
+        help="which phase's catalogue to run (default: all — engine, ai, server; "
+        "board is opt-in: pass --phase board)",
     )
     parser.add_argument("--id", help="run only the row whose id equals this")
     parser.add_argument(
@@ -425,10 +438,19 @@ def _parse_args(argv) -> argparse.Namespace:
         "Playwright conformance, and launches chromium capture; default 2)",
     )
     parser.add_argument(
+        "--board-jobs",
+        type=int,
+        default=1,
+        help="board rows graded concurrently (default: 1; board rows boot a "
+        "server + chromium and take minutes each)",
+    )
+    parser.add_argument(
         "--timeout",
         type=int,
-        default=DEFAULT_ROW_TIMEOUT_S,
-        help="per-row wall-clock timeout in seconds (0 disables)",
+        default=None,
+        help=f"per-row wall-clock timeout in seconds (default: "
+        f"{DEFAULT_ROW_TIMEOUT_S} for engine/ai/server, {BOARD_ROW_TIMEOUT_S} for "
+        f"board; 0 disables)",
     )
     parser.add_argument(
         "--strict",
@@ -536,45 +558,56 @@ def _reap_group_stragglers(pgids, label: str) -> int:
 
 
 def _grade_all(
-    rows, work_root, roster, ports, jobs, server_jobs, timeout_s, grade_row
+    rows,
+    work_root,
+    roster,
+    ports,
+    jobs,
+    server_jobs,
+    timeout_s,
+    grade_row,
+    *,
+    board_jobs=1,
 ) -> list[dict]:
-    """Grade rows in two isolated phases, in row order, index-aligned to `rows`.
+    """Grade rows in three isolated tiers, in row order, index-aligned to `rows`.
 
-    The fast tier (engine/AI — every phase but "server") runs first on a pool of
-    `jobs` workers. Only after that pool has FULLY drained (every future
-    consumed) is each fast-tier process group checked and, if it still holds a
-    live member, killed — so no fast-tier straggler can outlive its phase. The
-    server tier then runs on its OWN pool of `max(1, min(server_jobs, jobs))`
-    workers and reaps its own groups the same way.
+    The fast tier (engine/AI) runs first on a pool of `jobs` workers. Only after
+    that pool has FULLY drained (every future consumed) is each fast-tier process
+    group checked and, if it still holds a live member, killed — so no fast-tier
+    straggler can outlive its phase. The server tier then runs on its OWN pool of
+    `max(1, min(server_jobs, jobs))` workers, and the board tier LAST on
+    `max(1, min(board_jobs, jobs))`.
 
-    Phase isolation is the point: a server row boots a candidate server, runs
-    the Playwright conformance phase and launches chromium, and it must never
-    share the machine with a batch of fast-tier graders (that contention is what
-    stalled `SERVER-STATE-LASTROLL`). A row's verdict does not depend on which
-    pass it lands in — each row is graded exactly once, up front, by
+    Phase isolation is the point: a server row boots a candidate server, runs the
+    Playwright conformance phase and launches chromium, and it must never share
+    the machine with a batch of fast-tier graders (that contention is what
+    stalled `SERVER-STATE-LASTROLL`). A board row does the same boot plus a
+    chromium render and takes minutes, so it gets its own tier — never the fast
+    pool, never `--jobs` concurrency. A row's verdict does not depend on which
+    tier it lands in — each row is graded exactly once, up front, by
     `grade_row`, and the result keeps its position in `rows`.
     """
     results: list = [None] * len(rows)
-    fast = [index for index, row in enumerate(rows) if row.get("phase") != "server"]
+    fast = [
+        index for index, row in enumerate(rows) if row.get("phase") in ("engine", "ai")
+    ]
     server = [index for index, row in enumerate(rows) if row.get("phase") == "server"]
+    board = [index for index, row in enumerate(rows) if row.get("phase") == "board"]
 
     def _submit(index):
         return grade_row(rows[index], work_root, roster, ports[index], timeout_s)
 
-    with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
-        fast_futures = [pool.submit(_submit, index) for index in fast]
-    for index, future in zip(fast, fast_futures):
-        results[index] = future.result()
-    _reap_group_stragglers([results[index].get("pgid") for index in fast], "fast tier")
+    def _drain(indices, workers, label):
+        """Run one tier to completion, then reap its process groups."""
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = [pool.submit(_submit, index) for index in indices]
+        for index, future in zip(indices, futures):
+            results[index] = future.result()
+        _reap_group_stragglers([results[index].get("pgid") for index in indices], label)
 
-    server_workers = max(1, min(server_jobs, jobs))
-    with ThreadPoolExecutor(max_workers=server_workers) as pool:
-        server_futures = [pool.submit(_submit, index) for index in server]
-    for index, future in zip(server, server_futures):
-        results[index] = future.result()
-    _reap_group_stragglers(
-        [results[index].get("pgid") for index in server], "server tier"
-    )
+    _drain(fast, max(1, jobs), "fast tier")
+    _drain(server, max(1, min(server_jobs, jobs)), "server tier")
+    _drain(board, max(1, min(board_jobs, jobs)), "board tier")
     return results
 
 

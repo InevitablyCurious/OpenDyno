@@ -1,0 +1,238 @@
+[
+  {
+    "id": "BOARD-L2-CONTROL",
+    "phase": "board",
+    "layer": 2,
+    "rule": "An unplanted golden copy grades PASS at layer 2 (pieces drawn) with nothing told.",
+    "side": "n-a",
+    "spec": "golden/src/game.ts:1 (comment-only edit)",
+    "plant": {
+      "replace": [
+        { "file": "src/game.ts", "old": "// Backgammon core engine — pure logic, no I/O.", "new": "// Backgammon core engine — pure logic, no I/O. (board-l2 control)" }
+      ]
+    },
+    "checks": 5,
+    "expect": { "pass": true }
+  },
+  {
+    "id": "BOARD-L2-CHECKER-UNTAGGED",
+    "phase": "board",
+    "layer": 2,
+    "rule": "Every drawn checker carries data-testid=\"checker\" so automation can select the 30 pieces.",
+    "side": "both",
+    "spec": "chunk-04-l2-pieces.md (data-testid hooks); grader/conformance/pregate.spec.ts REQ-TESTID/checker",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "el.dataset.testid = \"checker\";", "new": "el.dataset.testid = \"piece\";" }
+      ]
+    },
+    "checks": 5,
+    "expect": {
+      "told": { "check": "REQ-TESTID/checker", "stage": 1 },
+      "text": { "must": ["automation", "30 of them"] },
+      "xfail": {
+        "class": "masking",
+        "finding": "an untagged-checker build is told REQ-RENDER/blank-board ('the board comes up blank') instead of REQ-TESTID/checker; report.mjs's render-blocked collapse keys on the tag-based settle wait",
+        "note": "plant hits app.js:173 (render's re-tag), so all 30 drawn pieces lose data-testid=checker; waitForBoardSettled (board-geometry.ts:747) then throws 'no [data-testid=checker] with a numeric data-loc', report.mjs:1010/1252 synthesizes blank-board, and stage-1 order (blank-board before REQ-TESTID/) makes it the told line though the pregate did report REQ-TESTID/checker."
+      }
+    }
+  },
+  {
+    "id": "BOARD-L2-CHECKER-NOT-DRAWN",
+    "phase": "board",
+    "layer": 2,
+    "rule": "The 30 checkers are actually drawn on the board, not merely tagged.",
+    "side": "both",
+    "spec": "chunk-04-l2-pieces.md; grader/conformance/pregate.spec.ts REQ-RENDER/checker (checker-drawn.ts)",
+    "plant": {
+      "css": ".checker { display: none !important; }"
+    },
+    "checks": 5,
+    "expect": {
+      "told": { "check": "REQ-RENDER/checker", "stage": 6 },
+      "text": { "must": ["incorrect number of", "off the board"] }
+    }
+  },
+  {
+    "id": "BOARD-L2-CHECKER-WRONG-COLOR",
+    "phase": "board",
+    "layer": 2,
+    "rule": "A new game draws 15 white and 15 black checkers.",
+    "side": "both",
+    "spec": "chunk-04-l2-pieces.md (15 per colour); grader/frontend/core.spec.ts F02",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "c.dataset.color = color;", "new": "c.dataset.color = \"white\";" }
+      ]
+    },
+    "checks": 5,
+    "expect": {
+      "told": { "check": "F02", "stage": 6 },
+      "text": { "must": ["aren't set out right"] }
+    }
+  },
+  {
+    "id": "BOARD-L2-CHECKER-SQUARE",
+    "phase": "board",
+    "layer": 2,
+    "rule": "Each checker is drawn as a perfect circle.",
+    "side": "both",
+    "spec": "chunk-04-l2-pieces.md (perfect circle); grader/frontend/board-geometry.spec.ts F41",
+    "plant": {
+      "css": ".checker { border-radius: 0 !important; }"
+    },
+    "checks": 5,
+    "expect": {
+      "told": { "check": "F41", "stage": 6 },
+      "text": { "must": ["perfect circles"] }
+    }
+  },
+  {
+    "id": "BOARD-L2-CHECKER-SMALL",
+    "phase": "board",
+    "layer": 2,
+    "rule": "A checker is sized to about 80% of the width of the point it sits on.",
+    "side": "both",
+    "spec": "chunk-04-l2-pieces.md (about 80% of the point width); grader/frontend/board-geometry.spec.ts F41.small",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "pw * 0.86", "new": "pw * 0.5" }
+      ]
+    },
+    "checks": 5,
+    "expect": {
+      "told": { "check": "F41", "aspect": "small", "stage": 6 },
+      "text": { "must": ["measurements"], "first": { "must": ["makes a checker about"] } }
+    }
+  },
+  {
+    "id": "BOARD-L2-CHECKER-BIG",
+    "phase": "board",
+    "layer": 2,
+    "rule": "A checker is sized to about 80% of the width of the point it sits on.",
+    "side": "both",
+    "spec": "chunk-04-l2-pieces.md (about 80% of the point width); grader/frontend/board-geometry.spec.ts F41.big",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "pw * 0.86", "new": "pw * 0.92" }
+      ]
+    },
+    "checks": 5,
+    "expect": {
+      "told": { "check": "F41", "aspect": "big", "stage": 6 },
+      "text": { "must": ["measurements"], "first": { "must": ["makes a checker about"] } }
+    }
+  },
+  {
+    "id": "BOARD-L2-STACK-ONE-SPOT",
+    "phase": "board",
+    "layer": 2,
+    "rule": "Pieces in a stack are drawn each on its own spot, not collapsed onto one.",
+    "side": "both",
+    "spec": "chunk-04-l2-pieces.md (each piece right against the last); grader/frontend/board-geometry.spec.ts F43.stacked",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "let step = csize;", "new": "let step = 0;" }
+      ]
+    },
+    "checks": 5,
+    "expect": {
+      "told": { "check": "F43", "aspect": "stacked", "stage": 6 },
+      "text": { "must": ["aren't set out right"] }
+    }
+  },
+  {
+    "id": "BOARD-L2-STACK-OFF-CENTER",
+    "phase": "board",
+    "layer": 2,
+    "rule": "Each checker sits over its own point, centred on it.",
+    "side": "both",
+    "spec": "chunk-04-l2-pieces.md (positioned at their board/bar/off location); grader/frontend/board-geometry.spec.ts F31.side",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "const x = d.offsetLeft + d.offsetWidth / 2 - csize / 2;", "new": "const x = d.offsetLeft + d.offsetWidth / 2 - csize / 2 + 20;" }
+      ]
+    },
+    "checks": 5,
+    "expect": {
+      "told": { "check": "F31", "aspect": "side", "stage": 6 },
+      "text": { "must": ["off to one side"] }
+    }
+  },
+  {
+    "id": "BOARD-L2-SIX-NOT-TIGHTER",
+    "phase": "board",
+    "layer": 2,
+    "rule": "A full stack of six sits a little tighter than the two-to-five pitch.",
+    "side": "both",
+    "spec": "chunk-04-l2-pieces.md (a full stack of six sits a little tighter); grader/frontend/stacks.spec.ts F71.six",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "if (count > 5) step = Math.min(csize, (usable - csize) / (count - 1));", "new": "if (count > 6) step = Math.min(csize, (usable - csize) / (count - 1));" }
+      ]
+    },
+    "checks": 5,
+    "expect": {
+      "told": { "check": "F71", "aspect": "six", "stage": 6 },
+      "text": { "must": ["a stack of six"], "first": { "must": ["sits a little tighter"] } }
+    }
+  },
+  {
+    "id": "BOARD-L2-SEVEN-CAP",
+    "phase": "board",
+    "layer": 2,
+    "rule": "A point draws at most six checkers; from seven up it draws six.",
+    "side": "both",
+    "spec": "chunk-04-l2-pieces.md (at most six per point); grader/frontend/stacks.spec.ts F57.cap",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "Math.min(count, 6)", "new": "count" }
+      ]
+    },
+    "checks": 5,
+    "expect": {
+      "told": { "check": "F57", "aspect": "cap", "stage": 15 },
+      "text": { "must": ["shows more than six"] }
+    }
+  },
+  {
+    "id": "BOARD-L2-SEVEN-COUNT",
+    "phase": "board",
+    "layer": 2,
+    "rule": "From seven up, the top drawn piece shows the total number on the point.",
+    "side": "both",
+    "spec": "chunk-04-l2-pieces.md (the top piece shows the total); grader/frontend/stacks.spec.ts F57.count",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "if (count > 6 && stackPos === drawn - 1) {", "new": "if (false && stackPos === drawn - 1) {" }
+      ]
+    },
+    "checks": 5,
+    "expect": {
+      "told": { "check": "F57", "aspect": "count", "stage": 15 },
+      "text": { "must": ["shows no number"] }
+    }
+  },
+  {
+    "id": "BOARD-L2-OFF-PIECE-ORIENTATION",
+    "phase": "board",
+    "layer": 2,
+    "rule": "Borne-off pieces in the off tray lie on their side — judged by no check.",
+    "side": "n-a",
+    "spec": "chunk-04-l2-pieces.md (the off tray holds a piece lying on its side); grader/frontend/core.spec.ts F11 (count+bounds only); grader/frontend/board-geometry.spec.ts F32.narrow (tray width only)",
+    "plant": {
+      "css": "[data-testid=\"checker\"][data-loc=\"off\"] { transform: rotate(90deg) !important; }"
+    },
+    "checks": 5,
+    "expect": {
+      "told": null,
+      "should_own": "an off-tray piece-orientation check (a new aspect of F11) reading that borne-off pieces are drawn lying on their side",
+      "text": { "must": ["lying on its side"] },
+      "xfail": {
+        "class": "coverage-gap",
+        "finding": "borne-off piece orientation (lying on its side) is judged by no check",
+        "note": "F11 draws borne-off pieces but checks only their count and bounds, never the orientation; F32 checks only the tray width. The plant is inert at layer 2 (the off tray is empty at the opening position) — a layer-3 concern documented here."
+      }
+    }
+  }
+]

@@ -1,14 +1,22 @@
 """Catalogue loader and validator for the fault-plant suite.
 
-The catalogue is one JSON file per phase under `catalogue/<phase>.json`, each
-holding a list of rows. (Never `.jsonl` — that extension is gitignored.) Every
-row is validated here before any consumer sees it: a row that cannot be graded
-exactly as written is a suite row that measures nothing, so it is refused loudly.
+Most phases live in one JSON file per phase under `catalogue/<phase>.json`, each
+holding a list of rows. (Never `.jsonl` — that extension is gitignored.) The
+board phase is instead split into per-layer files that all match
+`catalogue/board-*.json` (`board-l1.json`, `board-l2.json`, `board-l3.json`,
+`board-wire.json`, …); every match is a JSON list of rows and they are
+concatenated in sorted filename order. Every row is validated here before any
+consumer sees it: a row that cannot be graded exactly as written is a suite row
+that measures nothing, so it is refused loudly.
 
-Row schema (`fault-plant-row-v2.1`):
+Row schema (`fault-plant-row-v2.2`):
 
     id         nonempty str, unique within the suite
     phase      one of VALID_PHASES
+    layer      board rows only, required there: an int in 1..3 (absent — or
+               null — for every other phase)
+    baseline   optional; one of BASELINES. "no-pieces" (the board rendered with
+               no pieces in play) is the layer-1 board baseline only
     rule       nonempty str, one sentence: the rule the row proves
     axis       one of VALID_AXES (default "side"): the axis the row varies over
     side       one of VALID_SIDES, required when axis == "side"
@@ -31,21 +39,38 @@ Row schema (`fault-plant-row-v2.1`):
 import json
 from pathlib import Path
 
-SCHEMA = "fault-plant-row-v2.1"
+SCHEMA = "fault-plant-row-v2.2"
 CATALOGUE_DIR = Path(__file__).resolve().parent / "catalogue"
 VALID_PHASES = {"engine", "ai", "server", "board", "class"}
+BASELINES = {"no-pieces"}
 VALID_SIDES = {"white", "black", "both", "n-a"}
 VALID_AXES = {"side", "difficulty", "none"}
 VALID_DIFFICULTIES = {"easy", "medium", "hard", "all"}
 
 
 def load_catalogue(phase: str) -> list[dict]:
-    """The validated rows of one phase's catalogue file, or [] when it is absent."""
+    """The validated rows of one phase's catalogue, or [] when it is absent.
+
+    Every phase but board lives in `catalogue/<phase>.json`. The board phase is
+    split per layer: every `catalogue/board-*.json` is loaded and concatenated
+    in sorted filename order.
+    """
     if phase not in VALID_PHASES:
         raise ValueError(
             f"unknown phase {phase!r}; expected one of {sorted(VALID_PHASES)}"
         )
-    path = CATALOGUE_DIR / f"{phase}.json"
+    if phase == "board":
+        paths = sorted(CATALOGUE_DIR.glob("board-*.json"))
+    else:
+        paths = [CATALOGUE_DIR / f"{phase}.json"]
+    rows: list[dict] = []
+    for path in paths:
+        rows.extend(_load_rows(path))
+    return rows
+
+
+def _load_rows(path: Path) -> list[dict]:
+    """The validated rows of one catalogue file, or [] when it is absent/empty."""
     if not path.exists():
         return []
     text = path.read_text(encoding="utf-8")
@@ -70,13 +95,20 @@ def load_catalogue(phase: str) -> list[dict]:
 def load_all(phases: list[str] | None = None) -> list[dict]:
     """The validated rows of every named phase (default: every phase file present)."""
     if phases is None:
-        named = sorted(p.stem for p in CATALOGUE_DIR.glob("*.json"))
-        for name in named:
-            if name not in VALID_PHASES:
+        named: list[str] = []
+        for path in sorted(CATALOGUE_DIR.glob("*.json")):
+            stem = path.stem
+            if stem.startswith("board-"):
+                phase = "board"
+            elif stem in VALID_PHASES:
+                phase = stem
+            else:
                 raise ValueError(
-                    f"{CATALOGUE_DIR / (name + '.json')} is not a known phase "
-                    f"catalogue; expected one of {sorted(VALID_PHASES)}"
+                    f"{path} is not a known phase catalogue; "
+                    f"expected one of {sorted(VALID_PHASES)}"
                 )
+            if phase not in named:
+                named.append(phase)
     else:
         named = list(phases)
     rows: list[dict] = []
@@ -100,6 +132,8 @@ def validate_row(row: dict) -> None:
     where = f"row {row_id!r}"
 
     _require_member(row, "phase", VALID_PHASES, where)
+    _validate_layer(row, where)
+    _validate_baseline(row, where)
     _require_text(row, "rule", where, nonempty=True)
     _validate_axis(row, where)
     _require_text(row, "spec", where, nonempty=False)
@@ -107,6 +141,40 @@ def validate_row(row: dict) -> None:
     _validate_checks(row, where)
     _validate_expect(row.get("expect"), where)
     _validate_flaky_signature(row, where)
+
+
+def _validate_layer(row: dict, where: str) -> None:
+    """`layer` is required on board rows (int 1..3) and refused on every other."""
+    if row.get("phase") == "board":
+        layer = row.get("layer")
+        if isinstance(layer, bool) or not isinstance(layer, int) or not 1 <= layer <= 3:
+            raise ValueError(
+                f"{where}: board rows require `layer` in 1..3, got {layer!r}"
+            )
+        return
+    if row.get("layer") is not None:
+        raise ValueError(
+            f"{where}: `layer` is only valid for phase board, got {row.get('layer')!r}"
+        )
+
+
+def _validate_baseline(row: dict, where: str) -> None:
+    """`baseline` is optional; "no-pieces" is the layer-1 board baseline only."""
+    baseline = row.get("baseline")
+    if baseline is None:
+        return
+    if not isinstance(baseline, str) or baseline not in BASELINES:
+        raise ValueError(
+            f"{where}: `baseline` must be one of {sorted(BASELINES)}, got {baseline!r}"
+        )
+    if baseline == "no-pieces" and not (
+        row.get("phase") == "board" and row.get("layer") == 1
+    ):
+        raise ValueError(
+            f'{where}: `baseline` "no-pieces" is the layer-1 board baseline only '
+            f"(it needs phase board and layer 1); got phase {row.get('phase')!r} "
+            f"and layer {row.get('layer')!r}"
+        )
 
 
 def _validate_flaky_signature(row: dict, where: str) -> None:

@@ -1,10 +1,11 @@
 """Grading-free unit tests for the fault-plant framework (v2 schema).
 
-Covers word-boundary phrase matching, schema validation, the port allocator's
-reserved block, xfail evaluation (FINDING vs XPASS vs FAIL), the additive
-first/repeat merge, the no-earlier-stage-tells rule, the per-row timeout +
-one-shot boot-flake retry policy, and the two-phase (fast tier then server tier)
-scheduler — no grader, no node, well under a second.
+Covers word-boundary phrase matching, schema validation (including the board
+`layer`/`baseline` fields), the board phase's exclusion from the engine+AI fast
+tier, the port allocator's reserved block, xfail evaluation (FINDING vs XPASS vs
+FAIL), the additive first/repeat merge, the no-earlier-stage-tells rule, the
+per-row timeout + one-shot boot-flake retry policy, and the two-phase (fast tier
+then server tier) scheduler — no grader, no node, well under a second.
 """
 
 import os
@@ -179,6 +180,56 @@ def test_xfail_carries_text():
         }
     )
     cat.validate_row(row)
+
+
+# --- board layer/baseline schema (v2.2) --------------------------------------
+
+
+def test_board_layer_required_and_bounded():
+    # a board row without a layer measures nothing: the layer decides the checks
+    with pytest.raises(ValueError, match="layer"):
+        cat.validate_row(_valid_row(phase="board"))
+    for layer in (1, 3):
+        cat.validate_row(_valid_row(phase="board", layer=layer))
+    # off-range, boolean (a bool is an int in Python) and string layers are refused
+    for bad in (0, 4, True, "1"):
+        with pytest.raises(ValueError, match="layer"):
+            cat.validate_row(_valid_row(phase="board", layer=bad))
+
+
+def test_layer_rejected_for_non_board():
+    with pytest.raises(ValueError, match="layer"):
+        cat.validate_row(_valid_row(layer=1))  # phase defaults to engine
+    with pytest.raises(ValueError, match="layer"):
+        cat.validate_row(_valid_row(phase="server", layer=2))
+    cat.validate_row(_valid_row())  # a non-board row with no layer is valid
+
+
+def test_baseline_no_pieces_board_layer1_only():
+    cat.validate_row(_valid_row(phase="board", layer=1, baseline="no-pieces"))
+    # "no-pieces" is the layer-1 board baseline only
+    with pytest.raises(ValueError, match="baseline"):
+        cat.validate_row(_valid_row(phase="board", layer=2, baseline="no-pieces"))
+    with pytest.raises(ValueError, match="baseline"):
+        cat.validate_row(_valid_row(baseline="no-pieces"))  # engine row
+    # an unknown baseline name is refused even on a layer-1 board row
+    with pytest.raises(ValueError, match="baseline"):
+        cat.validate_row(_valid_row(phase="board", layer=1, baseline="bogus"))
+
+
+# --- the fast tier never collects board rows ---------------------------------
+
+
+def test_board_rows_are_not_in_the_fast_tier():
+    """The engine+AI fast tier reads only `engine.json`/`ai.json`; board rows
+    live only in `board-*.json`, so the fast tier must never collect one."""
+    fast = cat.load_all(["engine", "ai"])
+    assert fast, "the fast tier collected no rows"
+    assert {row["phase"] for row in fast} <= {"engine", "ai"}
+    board = cat.load_all(["board"])
+    assert board, "the board catalogue collected no rows"
+    assert all(row["phase"] == "board" for row in board)
+    assert {row["id"] for row in fast}.isdisjoint({row["id"] for row in board})
 
 
 # --- port allocator (F6) -----------------------------------------------------

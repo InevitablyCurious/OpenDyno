@@ -1,10 +1,11 @@
 """Per-phase adapter registry: turn a catalogue row into a real grader command.
 
-One concrete adapter exists (backend, covering the engine/ai/server phases). The
-board and class phases are explicit seams: `get_adapter` raises with the part
-that will fill them, so a row for an unwritten phase fails loudly instead of
-being graded by the wrong command. Nothing here imports the harness or node —
-this module only composes argv.
+Two concrete adapters exist: backend (engine/ai/server) and board, which grades
+the same cumulative scope at the row's declared layer. The class phase is an
+explicit seam: `get_adapter` raises with the part that will fill it, so a row
+for an unwritten phase fails loudly instead of being graded by the wrong
+command. Nothing here imports the harness or node — this module only composes
+argv.
 """
 
 import json
@@ -30,6 +31,10 @@ class Adapter(ABC):
     @abstractmethod
     def build_argv(self, row, *, target, roster, checks_file, out, port) -> list[str]:
         """The argv that grades `target` for this row into `out`."""
+
+    def layer_for(self, row: dict) -> int | None:
+        """The grader `--layer N` this row grades at, or None (no declared layer)."""
+        return None
 
 
 class BackendAdapter(Adapter):
@@ -90,26 +95,32 @@ class BackendAdapter(Adapter):
         return phases
 
 
-ADAPTERS = {"backend": BackendAdapter}
+class BoardAdapter(BackendAdapter):
+    """The board phase: the same cumulative scope, graded at the row's layer."""
+
+    kind = "board"
+
+    def layer_for(self, row: dict) -> int | None:
+        """Board rows declare the layer they grade at, so the grader gets `--layer N`."""
+        return row["layer"]
+
+
+ADAPTERS = {"backend": BackendAdapter, "board": BoardAdapter}
 
 PHASE_KIND = {
     "engine": "backend",
     "ai": "backend",
     "server": "backend",
+    "board": "board",
 }
 
 
 def get_adapter(row: dict) -> Adapter:
-    """The adapter for this row's phase; the board/class seams raise by design."""
+    """The adapter for this row's phase; the class seam raises by design."""
     phase = row.get("phase")
     kind = PHASE_KIND.get(phase)
     if kind is not None:
         return ADAPTERS[kind]()
-    if phase == "board":
-        raise NotImplementedError(
-            "the board phase adapter is part B of the fault-plant build and is "
-            'not written yet; add BoardAdapter and map "board" to it here'
-        )
     if phase == "class":
         raise NotImplementedError(
             "the class phase adapter is part C of the fault-plant build and is "
@@ -117,5 +128,5 @@ def get_adapter(row: dict) -> Adapter:
         )
     raise ValueError(
         f"row {row.get('id')!r}: no adapter for phase {phase!r}; "
-        f"expected one of {sorted(PHASE_KIND) + ['board', 'class']}"
+        f"expected one of {sorted(PHASE_KIND) + ['class']}"
     )

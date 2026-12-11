@@ -46,7 +46,8 @@ attempt that would have been told the wrong line. The agent never hears it.
 
 The grader is also tested without a model run by the fault-plant suite (`python3 -m tools.faults`): it plants each
 spec fault into a copy of the golden game, grades the copy with the real grader, and asserts the right check tells
-first. Its engine+AI rows run as a fast tier in the default pytest command.
+first. Its engine+AI rows run as a fast tier in the default pytest command. The board phase (`--phase board`) is
+opt-in and runs in its own slow tier, not in pytest.
 
 ## Resuming
 
