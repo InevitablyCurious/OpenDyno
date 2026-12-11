@@ -327,6 +327,8 @@ export async function startServer(opts?: {
 
     try {
       const res = await fetch(`${BASE_URL}/health`, {
+        // Never reuse a pooled connection between boots (see `api()`).
+        headers: { "Connection": "close" },
         signal: AbortSignal.timeout(500),
       });
       if (res.status === 200) {
@@ -391,6 +393,13 @@ export async function api(pathname: string, body?: any): Promise<any> {
       method: "POST",
       headers: {
         "content-type": "application/json",
+        // A FRESH CONNECTION PER REQUEST. Node's `fetch` (undici) pools
+        // keep-alive connections, so a request issued right after a server was
+        // SIGTERM/SIGKILLed could be written into a pooled half-open socket and
+        // hang until the 30s abort fired — a stall on a server that answers
+        // /health. `Connection: close` asks for a new connection each time; the
+        // candidate's `http` server honours it, and responses are unchanged.
+        "Connection": "close",
       },
       body: JSON.stringify(body ?? {}),
       signal: AbortSignal.timeout(30_000),
@@ -768,7 +777,11 @@ export async function debugRollVerified(dice: number[]): Promise<any> {
 }
 
 export async function health(): Promise<Response> {
-  return fetch(`${BASE_URL}/health`, { signal: AbortSignal.timeout(30_000) });
+  return fetch(`${BASE_URL}/health`, {
+    // Never reuse a pooled connection between boots (see `api()`).
+    headers: { "Connection": "close" },
+    signal: AbortSignal.timeout(30_000),
+  });
 }
 
 export function emptyPoints(): number[] {

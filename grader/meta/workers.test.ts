@@ -8,7 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_TARGET, resolveWorkers, describeWorkers } from "../lib/workers.mjs";
+import { DEFAULT_TARGET, resolveWorkers, describeWorkers, parseVmStatAvailable } from "../lib/workers.mjs";
 
 const GiB = 1024 ** 3;
 
@@ -85,5 +85,31 @@ describe("workers scale with the machine, not with a number someone wrote down",
     expect(line).toMatch(/cpus=/);
     expect(line).toMatch(/memory=/);
     expect(line).toMatch(/footprint=/);
+  });
+});
+
+describe("the macOS available-memory reading counts reclaimable pages", () => {
+  it("sums free + inactive + speculative pages from a vm_stat dump", () => {
+    const sample = [
+      "Mach Virtual Memory Statistics: (page size of 16384 bytes)",
+      "Pages free: 10276.",
+      "Pages active: 580795.",
+      "Pages inactive: 629877.",
+      "Pages speculative: 4610.",
+    ].join("\n");
+    expect(parseVmStatAvailable(sample, 0)).toBe((10276 + 629877 + 4610) * 16384);
+  });
+
+  it("falls back when the page size is absent", () => {
+    expect(parseVmStatAvailable("no page size here", 42)).toBe(42);
+  });
+
+  it("treats a missing speculative count as zero", () => {
+    const sample = [
+      "Mach Virtual Memory Statistics: (page size of 16384 bytes)",
+      "Pages free: 10.",
+      "Pages inactive: 20.",
+    ].join("\n");
+    expect(parseVmStatAvailable(sample, 0)).toBe(30 * 16384);
   });
 });

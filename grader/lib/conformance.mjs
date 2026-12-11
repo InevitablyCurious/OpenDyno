@@ -5,7 +5,8 @@
 // reference to those bindings below is inside the function body (never at
 // top-level eval), and report.mjs defines all of its exports before main()
 // runs. Do not "fix" the cycle by duplicating helpers — that would fork state.
-import { MATCHER, announceGateSet, spawnPhase } from "../report.mjs";
+import path from "node:path";
+import { MATCHER, announceGateSet, spawnPhase, GATES_DIR } from "../report.mjs";
 import { playwrightGateResults } from "../gate-results.mjs";
 import { stallCheckFor, stallObserved } from "./stall.mjs";
 import {
@@ -24,8 +25,8 @@ import {
 
 export async function runConformancePhase() {
   announceGateSet("conformance");
-  const run = await spawnPhase("conformance", "npx", [
-    "playwright",
+  const run = await spawnPhase("conformance", process.execPath, [
+    path.join(GATES_DIR, "node_modules", "@playwright", "test", "cli.js"),
     "test",
     "--config",
     "playwright.conformance.config.ts",
@@ -114,7 +115,6 @@ export async function runConformancePhase() {
     );
   }
 
-  const uniqueFailedGates = dedupeStrings(failedGates);
   process.stderr.write(
     `[report] phase=conformance status=${run.ok ? "pass" : "fail"} problems=${prefixed.length}\n`,
   );
@@ -139,9 +139,11 @@ export async function runConformancePhase() {
   // model.
   if (run.timedOut) {
     const stall = stallCheckFor("conformance");
-    problems.push(safeProblem(stall, "the game keeps responding", stallObserved(run.elapsedMs)));
+    prefixed.push(safeProblem(stall, "the game keeps responding", stallObserved(run.elapsedMs)));
     failedGates.push(stall);
   }
+
+  const uniqueFailedGates = dedupeStrings(failedGates);
 
   return {
     passed: run.ok,

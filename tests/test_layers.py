@@ -52,7 +52,8 @@ def test_load_layers_reads_the_map() -> None:
     # rule check, 2026-12-09): 175->178.
     # G48 added (applyMove bookkeeping for both sides, 2026-12-09): 178->179.
     # G49 added (bar entry: every way in + whole turn, 2026-12-10): 179->180.
-    assert len(LAYERS.checks) == 180
+    # G50 and E10 added (2026-12-10): 180->182.
+    assert len(LAYERS.checks) == 182
     assert len(LAYERS.stages) == 20
     assert LAYERS.stages[1] == 1  # first look, the board surface
     assert LAYERS.stages[6] == 1  # first look's last stage, the pieces

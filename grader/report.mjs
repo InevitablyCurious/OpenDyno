@@ -174,6 +174,23 @@ if (checksFilePresent) {
 // disagree about which gates were asked for.
 const SCOPE = LAYER != null || CHECK_SET != null ? { layer: LAYER, checks: CHECK_SET } : null;
 
+/**
+ * Does this backend file hold at least one gate the pass is grading?
+ *
+ * A scoped run (the fault suite always scopes) must not boot the candidate
+ * server for a file whose every gate is out of scope. Engine/AI rows grade
+ * phases 1/2 — pure engine/AI gates — but the backend runner otherwise runs
+ * every file in `backendTestFiles()`, so an engine row would boot servers in
+ * gates-09-12 (cube state), gates-13-16 and server-path-integrity for no
+ * reason. A full grade (SCOPE == null) still runs every file, exactly as before.
+ */
+export function backendFileSelected(file) {
+  if (SCOPE == null) return true;
+  return ROSTER.gates.some(
+    (g) => g.phase === "backend" && g.file === file && gateInScope(g, SCOPE),
+  );
+}
+
 // The layer a told problem belongs to, as layers.json places it: the check's own
 // entry (a number or {layer}) — `[F03] …` → F03, `conformance:REQ-RENDER/x — …`
 // → that requirement, a key ending in "/" covering its family — else the layer of
@@ -676,9 +693,36 @@ function testCountOf(file) {
   }
 }
 
+// ── THE ONE RUNNER THAT ISN'T A GOLDEN FILE ─────────────────────────────────
+//
+// Conformance is a single monolithic playwright run (workers:1), not a set of
+// file-scoped vitest files, so golden-timings.json (backend/**/*.test.ts only)
+// has no entry for it and `testCountOf("conformance")` would read a directory.
+// Give it an explicit budget instead: a startup allowance for the spawn and the
+// target boot (startServer waits ≤6 s for /health), plus a ceiling for the
+// pregate work (the browser page part is itself deadlined at 26 s inside
+// pregate.ts), still clamped to the flat timeout.
+//
+// Measured on the host: ~1 s API-only, ~2 s with the page part. But in the corpus
+// re-grades (the grader's container, 16 grades at once) a healthy conformance runs
+// much longer: since the pregate's own page deadline (947a897), 12 of 174 grades took
+// over 60 s — a cluster at ~71.5 s, one at 104 s, two at 376 s and 642 s — and every
+// one of them finished and graded. A 60 s deadline (12-11) blanked three of them
+// (sweep-20261211-r37: KILLED ON A DEADLINE at 60 s). A blanked grade twice ends a
+// run; a slow one only costs time. So the allowance covers the slowest healthy run
+// seen with room to spare; the pregate's 26 s page deadline is what stops a page
+// from eating the budget.
+const CONFORMANCE_STARTUP_ALLOWANCE_MS = 20_000;
+const CONFORMANCE_CEILING_MS = 880_000;
+const CONFORMANCE_BUDGET_MS = Math.min(
+  RUNNER_TIMEOUT_MS,
+  CONFORMANCE_STARTUP_ALLOWANCE_MS + CONFORMANCE_CEILING_MS,
+);
+
 /** The deadline for one runner, from the reference time of the file it runs. */
 export function runnerBudgetMs(label) {
   const s = String(label ?? "");
+  if (s === "conformance") return CONFORMANCE_BUDGET_MS;
   for (const [file, goldenMs] of Object.entries(GOLDEN_TIMINGS)) {
     if (!s.includes(file)) continue;
     const scaled = RUNNER_STARTUP_ALLOWANCE_MS + Number(goldenMs) * RUNNER_GOLDEN_MULTIPLIER;
@@ -1300,7 +1344,13 @@ async function main() {
 
   // The report is on disk and the verdict is decided; the capture below is a
   // side effect that can neither change them nor throw (see captureBoard).
-  await captureBoard();
+  // The board capture is a best-effort artifact, never a gate. The fault suite
+  // sets BENCH_SKIP_CAPTURE=1: it grades the told line, not the screenshot, and
+  // the per-row chromium + server launch accumulates under a full run to stall
+  // the conformance phase. A plain grader run still captures, exactly as before.
+  if (process.env.BENCH_SKIP_CAPTURE !== "1") {
+    await captureBoard();
+  }
 
   process.exit(verdict === "PASS" ? 0 : 1);
 }

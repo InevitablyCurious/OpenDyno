@@ -6,6 +6,7 @@ import {
   api,
   debugRollVerified,
   debugSetState,
+  describePosition,
   emptyPoints,
   freePort,
   freshCheckout,
@@ -16,6 +17,7 @@ import {
   startServer,
   stopServer,
   ordinaryTurn,
+  toPlay,
 } from "../lib/harness.ts";
 import * as golden from "../fixtures/golden-game.ts";
 
@@ -186,7 +188,7 @@ describe("Backgammon backend gates 14-30 (the computer's engine)", () => {
             // chooser picked it. Never told as AI illegality.
             expect(
               false,
-              `[aspect: engine] your engine offered ${moveText(move)} as a legal move, and the move-chooser picked it`,
+              `[aspect: engine] with ${describePosition(startBoard).replace(/; dice left none$/, "")}, and ${toPlay(player, dice)}, your engine offered ${moveText(move)} as a legal move, and the move-chooser picked it`,
             ).toBe(true);
             return { board: buildBoard, indeterminate: false };
           }

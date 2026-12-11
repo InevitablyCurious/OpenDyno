@@ -962,6 +962,53 @@ describe("Backgammon backend gates 01-08", () => {
     })();
   });
 
+  it("[G50] REQ-NOFREEZE — a side whose opponent has a checker on the bar still gets its turn", () => {
+    const safe = <T,>(f: () => T, fallback: T): T => {
+      try {
+        return f();
+      } catch {
+        return fallback;
+      }
+    };
+
+    // The mover is off the bar while its opponent has a checker on the bar. The
+    // mover must still generate a move and count its turn — an opponent checker
+    // on the bar must not freeze it. 15 checkers a side (board + bar + off). Each
+    // half is told by its own line (12-11 review: one line said "offers no move at
+    // all" even when only the count was wrong).
+    const scenes: {
+      side: "white" | "black";
+      bar: { white: number; black: number };
+      off: { white: number; black: number };
+      dice: number[];
+      at: Record<number, number>;
+    }[] = [
+      { side: "white", bar: { white: 0, black: 1 }, off: { white: 14, black: 14 }, dice: [6], at: { 13: 1 } },
+      { side: "black", bar: { white: 1, black: 0 }, off: { white: 14, black: 14 }, dice: [3], at: { 12: -1 } },
+    ];
+    const where = (p: number) => (p === 0 ? "the bar" : p === 25 ? "off" : String(p));
+
+    for (const scene of scenes) {
+      const pts = emptyPoints();
+      for (const [p, n] of Object.entries(scene.at)) pts[Number(p)] = n;
+      const board = bd(pts, scene.bar, scene.off);
+      const pos = describePosition(board).replace(/; dice left none$/, "");
+      const prefix = `with ${pos}, and ${toPlay(scene.side, scene.dice)}`;
+
+      const lm = safe(() => game.legalMovesNow(board, scene.side, scene.dice), [] as Move[]);
+      const mp = safe(() => game.maxPlies(board, scene.side, scene.dice), -1);
+      expect(
+        Array.isArray(lm) && lm.length > 0,
+        `[aspect: frozen] ${prefix}, your engine leaves the turn frozen and offers no move at all`,
+      ).toBe(true);
+      const offered = (lm as Move[]).map((m) => `${where(m.from)} to ${where(m.to)}`).join(" and ");
+      expect(
+        mp > 0,
+        `[aspect: frozen] ${prefix}, your engine offers ${offered} to pick right now but says ${mp} of the numbers can be played`,
+      ).toBe(true);
+    }
+  });
+
   it("[G49] REQ-BARENTRY — a piece on the bar: every legal way back in is offered, and coming in is counted", () => {
     const safe = <T,>(f: () => T, fallback: T): T => {
       try {
@@ -977,36 +1024,39 @@ describe("Backgammon backend gates 01-08", () => {
     // The assertion is the exact entry set of legalMovesNow (from === 0) plus
     // the exact maxPlies — count-only / singleMoves-only / allSequences-only
     // assertions are blind to one of the three bar-entry faults.
+    // Each scene's filler keeps 15 checkers a side (board + bar + off) and sits
+    // clear of the bar entries, so it is inert to what this check judges.
     const scenes: {
       side: "white" | "black";
       bar: { white: number; black: number };
       dice: number[];
       at: Record<number, number>;
+      off: { white: number; black: number };
       entries: Move[];
       plies: number;
     }[] = [
       // black on the bar, 4 and 5 both open -> both entries, two plies
-      { side: "black", bar: { white: 0, black: 1 }, dice: [4, 5], at: {}, entries: [{ from: 0, to: 4, die: 4 }, { from: 0, to: 5, die: 5 }], plies: 2 },
+      { side: "black", bar: { white: 0, black: 1 }, dice: [4, 5], at: {}, off: { white: 15, black: 14 }, entries: [{ from: 0, to: 4, die: 4 }, { from: 0, to: 5, die: 5 }], plies: 2 },
       // white on the bar, 2 enters the lone black on 23, 1 enters its own 24
-      { side: "white", bar: { white: 1, black: 0 }, dice: [2, 1], at: { 24: 1, 23: -1 }, entries: [{ from: 0, to: 23, die: 2 }, { from: 0, to: 24, die: 1 }], plies: 2 },
+      { side: "white", bar: { white: 1, black: 0 }, dice: [2, 1], at: { 24: 1, 23: -1 }, off: { white: 13, black: 14 }, entries: [{ from: 0, to: 23, die: 2 }, { from: 0, to: 24, die: 1 }], plies: 2 },
       // black on the bar, 1 open, 6 blocked -> only bar->1, then 1->7 (two plies)
-      { side: "black", bar: { white: 0, black: 1 }, dice: [1, 6], at: { 6: 2 }, entries: [{ from: 0, to: 1, die: 1 }], plies: 2 },
+      { side: "black", bar: { white: 0, black: 1 }, dice: [1, 6], at: { 6: 2 }, off: { white: 13, black: 14 }, entries: [{ from: 0, to: 1, die: 1 }], plies: 2 },
       // black on the bar, 1 open, 6 and 7 blocked -> only bar->1, one ply
-      { side: "black", bar: { white: 0, black: 1 }, dice: [1, 6], at: { 6: 2, 7: 2 }, entries: [{ from: 0, to: 1, die: 1 }], plies: 1 },
+      { side: "black", bar: { white: 0, black: 1 }, dice: [1, 6], at: { 6: 2, 7: 2 }, off: { white: 11, black: 14 }, entries: [{ from: 0, to: 1, die: 1 }], plies: 1 },
       // doubles: two white checkers enter on 22, then 22->19 twice — four plies
-      { side: "white", bar: { white: 2, black: 0 }, dice: [3, 3, 3, 3], at: {}, entries: [{ from: 0, to: 22, die: 3 }], plies: 4 },
+      { side: "white", bar: { white: 2, black: 0 }, dice: [3, 3, 3, 3], at: {}, off: { white: 13, black: 15 }, entries: [{ from: 0, to: 22, die: 3 }], plies: 4 },
       // white on the bar, 2 blocked (23 closed), 4 open -> only bar->21, two plies
-      { side: "white", bar: { white: 1, black: 0 }, dice: [2, 4], at: { 23: -2 }, entries: [{ from: 0, to: 21, die: 4 }], plies: 2 },
+      { side: "white", bar: { white: 1, black: 0 }, dice: [2, 4], at: { 23: -2 }, off: { white: 14, black: 13 }, entries: [{ from: 0, to: 21, die: 4 }], plies: 2 },
       // black on the bar, both entries blocked -> no entry, no plies (accepted)
-      { side: "black", bar: { white: 0, black: 1 }, dice: [3, 5], at: { 3: 2, 5: 2 }, entries: [], plies: 0 },
+      { side: "black", bar: { white: 0, black: 1 }, dice: [3, 5], at: { 3: 2, 5: 2 }, off: { white: 11, black: 14 }, entries: [], plies: 0 },
       // black on the bar with a spare checker on 6 — still only the bar entries
-      { side: "black", bar: { white: 0, black: 1 }, dice: [3, 5], at: { 6: -1 }, entries: [{ from: 0, to: 3, die: 3 }, { from: 0, to: 5, die: 5 }], plies: 2 },
+      { side: "black", bar: { white: 0, black: 1 }, dice: [3, 5], at: { 6: -1 }, off: { white: 15, black: 13 }, entries: [{ from: 0, to: 3, die: 3 }, { from: 0, to: 5, die: 5 }], plies: 2 },
     ];
 
     for (const scene of scenes) {
       const pts = emptyPoints();
       for (const [p, n] of Object.entries(scene.at)) pts[Number(p)] = n;
-      const board = bd(pts, scene.bar);
+      const board = bd(pts, scene.bar, scene.off);
       const pos = describePosition(board).replace(/; dice left none$/, "");
       const prefix = `with ${pos}, and ${toPlay(scene.side, scene.dice)}`;
 

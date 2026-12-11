@@ -77,6 +77,39 @@ describe("the per-file budget is scaled to the reference time", () => {
   });
 });
 
+describe("conformance gets its own allowance, sized to the slowest healthy run", () => {
+  // Mirrors report.mjs. Importing report.mjs executes main() and grades the
+  // golden, so these are duplicated here — but the test also reads report.mjs's
+  // ACTUAL constants so a drift between the two fails the test rather than the
+  // mirror alone.
+  const CONFORMANCE_STARTUP_MS = 20_000;
+  const CONFORMANCE_CEILING_MS = 880_000;
+
+  const readConst = (src: string, name: string): number => {
+    const m = new RegExp(`const ${name}\\s*=\\s*(\\d[\\d_]*)\\s*;`).exec(src);
+    if (!m) throw new Error(`${name} not found in report.mjs`);
+    return Number(m[1].replace(/_/g, ""));
+  };
+
+  it("is a fixed allowance matched by label, sized to cover the slowest healthy conformance", () => {
+    const src = fs.readFileSync(path.join(GRADER, "report.mjs"), "utf8");
+    // The branch keys on the conformance label, not a golden-timings lookup.
+    expect(src).toMatch(/s === "conformance"/);
+    // The budget is the startup allowance plus the ceiling.
+    expect(src).toMatch(/CONFORMANCE_STARTUP_ALLOWANCE_MS\s*\+\s*CONFORMANCE_CEILING_MS/);
+    const startup = readConst(src, "CONFORMANCE_STARTUP_ALLOWANCE_MS");
+    const ceiling = readConst(src, "CONFORMANCE_CEILING_MS");
+    expect(startup).toBe(CONFORMANCE_STARTUP_MS);
+    expect(ceiling).toBe(CONFORMANCE_CEILING_MS);
+    const budget = Math.min(FLAT_MS, startup + ceiling);
+    // Never kills a healthy run: the slowest healthy conformance measured in the
+    // corpus re-grades finished at 642 s (sweep-20261210-r35, sel-51d0631a6bdb1c52);
+    // 60 s blanked three healthy grades (sweep-20261211-r37).
+    expect(budget).toBeGreaterThan(700_000);
+    expect(budget).toBeLessThanOrEqual(FLAT_MS);
+  });
+});
+
 describe("the stall finding names the wait", () => {
   it("writes the seconds in the shape the harness reads back", () => {
     // The harness substitutes this number into the `{seconds}` placeholder in

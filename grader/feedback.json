@@ -123,6 +123,14 @@
       "first": "Their checks of your engine: {measured} — with a checker on the bar, the turn counts the entry and the rest of the roll.",
       "repeat": "Your engine still counts the turn wrong with a checker on the bar: {measured}."
     },
+    "G50": {
+      "first": "Their checks of your engine: the turn froze even though the other colour's piece was only on the bar.",
+      "repeat": "Your engine still freezes the turn while the other colour's piece is on the bar."
+    },
+    "G50.frozen": {
+      "first": "Their checks of your engine: {measured} — a side whose opponent has a checker on the bar still gets its ordinary moves and turns; the turn is only frozen when the side's own checker is on the bar.",
+      "repeat": "Your engine still leaves the turn frozen when only the opponent has a checker on the bar: {measured}."
+    },
     "G01": {
       "first": "They start a new game through your engine and its starting state doesn't match a standard backgammon opening.",
       "repeat": "They started a new game through your engine again and its starting state still doesn't match a standard opening."
@@ -195,6 +203,14 @@
       "first": "Their checks of your engine: {measured}. The brief counts a side's pips as the distance all its checkers still have to travel to bear off.",
       "repeat": "Their checks again: {measured} — your engine still counts this position's pips wrong."
     },
+    "G12.mediumoffer": {
+      "first": "Their checks of your computer's cube decisions: {measured}. On medium, your computer offers a double only when its win chance is between 0.72 and 0.90, and holds above 0.90.",
+      "repeat": "Their checks again: {measured}. Your computer still offers a double on medium outside 0.72 to 0.90."
+    },
+    "G12.takepoint": {
+      "first": "Their checks of your computer's cube decisions: {measured}. The take point — the win chance at or above which your computer accepts the player's double — is 0.32 on easy, 0.27 on medium and 0.24 on hard.",
+      "repeat": "Their checks again: {measured}. Your computer still takes the player's double at the wrong take point — 0.32 on easy, 0.27 on medium and 0.24 on hard."
+    },
     "G13": {
       "first": "They play turns through your server — spending the dice, handing the turn over, a turn shut out on the bar — and the turn flow doesn't follow the brief.",
       "repeat": "They played turns through your server again and the turn flow still doesn't follow the brief."
@@ -258,6 +274,10 @@
     "G22": {
       "first": "Their tools read your computer's win-chance estimate, and it doesn't go up as the computer gets further ahead.",
       "repeat": "They checked more positions, and the computer's win-chance estimate still doesn't rise as it pulls ahead."
+    },
+    "G22.bounds": {
+      "first": "Their checks of your computer's win-chance estimate: {measured}. A chance of winning is between 0 and 1.",
+      "repeat": "Their checks again: {measured}. Your computer's win-chance estimate still isn't between 0 and 1."
     },
     "G35": {
       "first": "They set up a turn through your app's debug setup — the player's turn, before the roll, the cube in the middle — and it won't let them double, though the same turn in a real game can. Whether the opening move has happened is already in the game's fields: the only turn before it is the opening roll (phase `openingRoll`), and every turn in phase `roll` comes after it — nothing kept outside them is needed to tell.",
@@ -438,6 +458,14 @@
     "E09": {
       "first": "They copy a board with your engine and change the copy, and the original changes too — a copy has to stand apart from the board it came from.",
       "repeat": "Changing a copy of a board through your engine still changes the original."
+    },
+    "E10": {
+      "first": "Their checks of your engine: the moves it offers to pick right now aren't the ones that start a turn playing as many of the numbers as can be played.",
+      "repeat": "Your engine still offers moves to pick right now that don't start a full turn."
+    },
+    "E10.disagree": {
+      "first": "Their checks of your engine: {measured} — every move offered to pick right now must start a turn that plays as many of the numbers as can be played, and every such move is offered.",
+      "repeat": "Your engine still offers moves to pick right now that don't start a full turn, or leaves out ones that do: {measured}. Every move offered to pick right now must start a turn that plays as many of the numbers as can be played."
     },
     "F01": {
       "first": "When I open the game, the board doesn't show up — I expect to see the board with the pieces set out, ready to play.",

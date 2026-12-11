@@ -15,6 +15,7 @@ import {
   ROSTER,
   TARGET,
   announceGateSet,
+  backendFileSelected,
   notice,
   spawnRunner,
 } from "../report.mjs";
@@ -156,6 +157,15 @@ export async function runBackendPhase() {
     : null;
 
   for (const file of backendTestFiles()) {
+    // A scoped run skips files whose every gate is out of scope: engine/AI rows
+    // must not boot the candidate server for the server-phase files. Their gates
+    // are out of scope anyway (the fold reports them not_graded), so skipping the
+    // run changes no verdict and no told line — it only removes wasted server
+    // boots and the phase-mixing load that stalled the suite.
+    if (!backendFileSelected(file)) {
+      process.stderr.write(`[report] backend skip file=${file} reason=no in-scope gate\n`);
+      continue;
+    }
     const tmpOutput = path.join(
       os.tmpdir(),
       `bg-vitest-${Date.now()}-${Math.random().toString(16).slice(2)}.json`,

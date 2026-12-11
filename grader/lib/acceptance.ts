@@ -36,6 +36,20 @@ export function expectedOfferAction(
   return "no-double";
 }
 
+/**
+ * The published REQ-CUBE-AI TAKE policy as a pure function of the candidate's OWN
+ * win-probability estimate `wp`, mirroring expectedOfferAction. Formula-agnostic:
+ * accept the player's double ("double") when wp >= TAKE_POINT[difficulty], decline
+ * ("no-double") below. A conforming AI's shouldAiAccept(...).action MUST equal
+ * expectedTakeAction(itsOwnWp, difficulty).
+ */
+export function expectedTakeAction(
+  wp: number,
+  difficulty: Difficulty,
+): "double" | "no-double" {
+  return wp >= TAKE_POINT[difficulty] ? "double" : "no-double";
+}
+
 /** REQ-WINPROB: true iff `values` (win-probabilities ordered by INCREASING pip lead) are
  *  monotonically non-decreasing (each >= the previous within a tiny float tolerance). */
 export function isNonDecreasing(values: readonly number[]): boolean {

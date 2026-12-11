@@ -5,6 +5,7 @@ import {
   stopServer,
   debugSetState,
   debugRollVerified,
+  describePosition,
   getState,
   api,
   emptyPoints,
@@ -18,6 +19,7 @@ import {
   DOUBLE_WINDOW,
   TAKE_POINT,
   expectedOfferAction,
+  expectedTakeAction,
   isNonDecreasing,
   withinParityBand,
 } from "../lib/acceptance.ts";
@@ -359,6 +361,34 @@ describe("[G12] REQ-CUBE-AI — cube AI accept/decline and offer window threshol
     expect(lostWp, `[brief] [needs: G22] at 350 pips against 2, your computer's win chance comes out ${chance(lostWp)}, not under 0.24`).toBeLessThan(TAKE_POINT.hard);
     expect(wp, "[brief]").toBeLessThan(TAKE_POINT.hard);
     expect(takeAnswer(board, "hard"), "[brief] at 350 pips against 2 (win chance under 0.24), your computer takes the player's double on hard").toBe("no-double");
+
+    // Straddle each take point (easy 0.32 / medium 0.27 / hard 0.24): a board just
+    // above (takes) and just below (turns down). The hard plant moves 0.24 -> 0.10,
+    // so the hard board at ~0.206 must sit strictly inside (0.10, 0.24) to catch it.
+    const takeEdge = (b19: number, w6: number, w1 = 0) => {
+      const p = emptyPoints();
+      p[19] = b19;
+      p[6] = w6;
+      if (w1) p[1] = w1;
+      return bd(p);
+    };
+    const takeStraddles: Array<{ difficulty: "easy" | "medium" | "hard"; board: Board }> = [
+      { difficulty: "easy", board: takeEdge(-4, 1, 2) },   // wp ~0.327 > 0.32 (takes)
+      { difficulty: "easy", board: takeEdge(-4, 1, 1) },   // wp ~0.318 < 0.32 (turns down)
+      { difficulty: "medium", board: takeEdge(-5, 1, 2) }, // wp ~0.271 > 0.27 (takes)
+      { difficulty: "medium", board: takeEdge(-5, 1, 1) }, // wp ~0.262 < 0.27 (turns down)
+      { difficulty: "hard", board: takeEdge(-6, 1, 5) },   // wp ~0.245 > 0.24 (takes)
+      { difficulty: "hard", board: takeEdge(-6, 1, 4) },   // wp ~0.237 < 0.24 (turns down)
+      { difficulty: "hard", board: takeEdge(-6, 1) },      // wp ~0.206, inside (0.10, 0.24)
+    ];
+    for (const { difficulty, board } of takeStraddles) {
+      const wp = ai.winProbability(board, "black");
+      const got = takeAnswer(board, difficulty);
+      expect(
+        got,
+        `[aspect: takepoint] black ${game.pipCount(board, "black")} pips against white ${game.pipCount(board, "white")} (win chance ${chance(wp)}): your computer ${got === "double" ? "takes" : "turns down"} the player's double on ${difficulty}`,
+      ).toBe(expectedTakeAction(wp, difficulty));
+    }
   });
 
   it("[G12] REQ-CUBE-AI — offers only inside hard window, never when blocked/easy/too-good", () => {
@@ -444,6 +474,35 @@ describe("[G12] REQ-CUBE-AI — cube AI accept/decline and offer window threshol
       ai.shouldAiDouble(tooGoodBoard, "black", { value: 1, owner: null }, "hard").action,
       "[brief] at 1 pip against 350 (win chance over 0.90), your computer offers on hard",
     ).toBe("no-double");
+
+    // medium offers only inside its own window (0.72 to 0.90): holds below 0.72,
+    // offers inside, holds above 0.90 as too good.
+    const windowMedium = ai.shouldAiDouble(windowBoard, "black", { value: 1, owner: null }, "medium").action;
+    expect(
+      windowMedium,
+      `[aspect: mediumoffer] black 30 pips, white 61 with 4 off: at its own win chance of ${chance(windowWpCand)}, your computer ${windowMedium === "double" ? "offers" : "holds"} on medium`,
+    ).toBe(expectedOfferAction(windowWpCand, "medium", true));
+    const mediumEdge = (b19: number, w6: number, w1 = 0) => {
+      const p = emptyPoints();
+      p[19] = b19;
+      p[6] = w6;
+      if (w1) p[1] = w1;
+      return bd(p);
+    };
+    const mediumBoards = [
+      mediumEdge(-2, 5, 2), // wp ~0.711, just below 0.72 -> hold
+      mediumEdge(-2, 5, 3), // wp ~0.720, just above 0.72 -> offer
+      mediumEdge(-1, 9),    // wp ~0.897, just below 0.90 -> offer
+      mediumEdge(-1, 9, 1), // wp ~0.901, just above 0.90 -> too-good hold
+    ];
+    for (const b of mediumBoards) {
+      const wp = ai.winProbability(b, "black");
+      const got = ai.shouldAiDouble(b, "black", { value: 1, owner: null }, "medium").action;
+      expect(
+        got,
+        `[aspect: mediumoffer] black ${game.pipCount(b, "black")} pips, white ${game.pipCount(b, "white")}: at its own win chance of ${chance(wp)}, your computer ${got === "double" ? "offers" : "holds"} on medium`,
+      ).toBe(expectedOfferAction(wp, "medium", true));
+    }
   });
 
   // The cube functions' shape and words are the contract's (G40, stage 1, told by
@@ -471,5 +530,11 @@ describe("[G12] REQ-CUBE-AI — cube AI accept/decline and offer window threshol
       ai.winProbability(b, "black"),
     );
     expect(isNonDecreasing(wps)).toBe(true);
+    for (const b of [farBehind, nearEven, windowB, farAhead]) {
+      const wp = ai.winProbability(b, "black");
+      const pos = describePosition(b).replace(/; dice left none$/, "");
+      expect(wp, `[aspect: bounds] with ${pos}, your computer's win chance for black came out ${chance(wp)}, outside 0 and 1`).toBeGreaterThanOrEqual(0);
+      expect(wp, `[aspect: bounds] with ${pos}, your computer's win chance for black came out ${chance(wp)}, outside 0 and 1`).toBeLessThanOrEqual(1);
+    }
   });
 });

@@ -231,6 +231,18 @@
       "how": "On positions with a checker on the bar, the engine offers exactly the entries the rules allow and counts the whole turn, for both sides, doubles, and blocked-entry positions.",
       "looks": "code"
     },
+    "G50": {
+      "name": "An opponent checker on the bar does not freeze the mover",
+      "what": "A side whose opponent has a checker on the bar still gets its ordinary moves and whole turn; only a side whose own checker is on the bar is held to entering.",
+      "how": "For both colours, a mover off the bar with an opponent checker on the bar still generates its ordinary moves and counts its turn.",
+      "looks": "code"
+    },
+    "E10": {
+      "name": "The moves offered to pick right now start a full turn",
+      "what": "In positions where both numbers can be played but not in every order, the engine offers to pick right now exactly the moves that start a turn playing both, and no dead-end move.",
+      "how": "White on 9 and 10 with black holding 6 and 7 (and its mirror for black), a 1 and 2 to play: legalMovesNow is compared with the reference engine's; an extra move (a dead end) or a missing one is named.",
+      "looks": "code"
+    },
     "G24": {
       "name": "Accepting the computer's double",
       "what": "Accepting the computer's double makes the cube 2 and owned by the player.",
@@ -1282,6 +1294,7 @@
         "F33",
         "F78",
         "G05",
+        "E10",
         "G44",
         "G47",
         "REQ-RENDER/die-reload",
@@ -1292,6 +1305,7 @@
         "F92",
         "G36",
         "F97",
+        "G50",
         "G49"
       ]
     },

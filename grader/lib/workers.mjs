@@ -33,6 +33,8 @@
 // one worker and at the maximum.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { execFileSync } from "node:child_process";
+
 import fs from "node:fs";
 import os from "node:os";
 
@@ -98,12 +100,14 @@ export function availableCpus() {
  * browsers into memory that is already spoken for, and the OOM killer decides
  * which gate fails. That failure would look exactly like a candidate defect.
  *
- * Three sources, most specific first:
+ * Four sources, most specific first:
  *   1. This container's own cgroup: `memory.max - memory.current`.
  *   2. `/proc/meminfo` MemAvailable — the kernel's own estimate of what can be
  *      handed out without swapping, and it already accounts for every other
  *      container on the same host.
- *   3. `os.freemem()`.
+ *   3. macOS: `vm_stat` free + inactive + speculative pages — free pages alone
+ *      read near-zero while a large file-backed model sits in the inactive list.
+ *   4. `os.freemem()`.
  */
 export function availableMemoryBytes() {
   const limit = readFirstNumber([
@@ -126,7 +130,32 @@ export function availableMemoryBytes() {
   } catch {
     // Not Linux, or unreadable.
   }
+
+  // macOS: free + inactive + speculative pages. os.freemem() reports only the
+  // free page count, which reads near-zero when a large file-backed model sits
+  // in the inactive list, so the grader would falsely refuse to grade despite
+  // plenty of reclaimable memory. vm_stat's page size + counts give the true
+  // available memory; a missing speculative count is 0.
+  try {
+    const out = execFileSync("vm_stat", [], { encoding: "utf8" });
+    const available = parseVmStatAvailable(out, null);
+    if (available != null) return available;
+  } catch {
+    // vm_stat unavailable: fall through to the free-page estimate.
+  }
   return os.freemem();
+}
+
+/** Sum of free + inactive + speculative pages in a `vm_stat` dump, or `fallback`. */
+export function parseVmStatAvailable(output, fallback = 0) {
+  const pageSize = Number(/page size of (\d+)/.exec(output)?.[1]);
+  if (!pageSize) return fallback;
+  const count = (re) => Number(re.exec(output)?.[1] ?? 0);
+  return (
+    count(/Pages free:\s+(\d+)\./) +
+    count(/Pages inactive:\s+(\d+)\./) +
+    count(/Pages speculative:\s+(\d+)\./)
+  ) * pageSize;
 }
 
 /**

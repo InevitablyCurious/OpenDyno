@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // EDGE GATES — admitted to the scored suite 2026-08-13 (WO-GATE-ROSTER).
 //
-// Nine boundary/degenerate-input gates that the original 62 did not pin. The
+// Ten boundary/degenerate-input gates that the original 62 did not pin. The
 // suite total went 62 → 71; `tiers.json` classifies everything under a path
 // segment named `edge` as `tier: "edge"`, so the board can render these
 // distinctly and a scorecard can quote a core-only bar WITHOUT any gate
@@ -26,11 +26,12 @@
 //
 // PURE ENGINE ONLY. These import `game.ts` directly through `loadEngine()` and
 // bind no port, so they add no :8002 contention to the backend phase and cost
-// milliseconds (measured: 9 tests in 14ms).
+// milliseconds (measured: 10 tests in 14ms).
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { beforeAll, describe, expect, it } from "vitest";
-import { loadEngine, toPlay } from "../../lib/harness.ts";
+import * as golden from "../../fixtures/golden-game.ts";
+import { describePosition, loadEngine, toPlay } from "../../lib/harness.ts";
 
 type Board = {
   points: number[];
@@ -316,5 +317,54 @@ describe("Backgammon edge gates", () => {
     expect(b.points[10]).toBe(2);
     expect(b.bar.white).toBe(1);
     expect(b.off.black).toBe(2);
+  });
+
+  // E10 owns the moves offered to pick right now in ORDINARY positions, where no rule
+  // check looks: both numbers can be played, but not in every order, so a first move
+  // can be a dead end (after it the other number has nowhere to go). Its positions are
+  // its own on purpose. On G44's positions (only one number plays) the owner is G44,
+  // whose line names the move and the whole rule; an E10 that replayed them told a
+  // second, vaguer line beside it (12-11 review, run 1796863109's cp-02). Judged
+  // against the reference engine, never the build's own parts (register O-048).
+  it("[E10] REQ-XFUNC — legalMovesNow agrees with the reference on dead-end openers", () => {
+    type Mv = { from: number; to: number; die: number };
+    const safe = <T,>(f: () => T, fallback: T): T => {
+      try {
+        return f();
+      } catch {
+        return fallback;
+      }
+    };
+    const key = (m: Mv) => `${m.from}-${m.to}-${m.die}`;
+    const where = (p: number) => (p === 0 ? "the bar" : p === 25 ? "off" : String(p));
+    const moveText = (m: Mv) => `${where(m.from)} to ${where(m.to)} (the ${m.die})`;
+    const list = (ms: Mv[]) => ms.map(moveText).join(" and ");
+    // Two checkers, the other side holding two points: with a 1 and 2, one first move
+    // (white 10 to 9 / black 15 to 16) leaves the other number blocked, while the
+    // other orders play both. 15 checkers a side (board + off).
+    const scenes: { side: "white" | "black"; at: Record<number, number>; off: { white: number; black: number }; dice: number[] }[] = [
+      { side: "white", at: { 9: 1, 10: 1, 6: -2, 7: -2 }, off: { white: 13, black: 11 }, dice: [1, 2] },
+      { side: "black", at: { 16: -1, 15: -1, 19: 2, 18: 2 }, off: { white: 11, black: 13 }, dice: [1, 2] },
+    ];
+    for (const scene of scenes) {
+      const board = emptyBoard();
+      for (const [p, n] of Object.entries(scene.at)) board.points[Number(p)] = n;
+      board.off = { ...scene.off };
+      const pos = describePosition(board).replace(/; dice left none$/, "");
+      const prefix = `with ${pos}, and ${toPlay(scene.side, scene.dice)}`;
+
+      const want = golden.legalMovesNow(golden.cloneBoard(board), scene.side, scene.dice) as Mv[];
+      const got = safe(() => game.legalMovesNow(board, scene.side, scene.dice) as Mv[], [] as Mv[]);
+      const extra = got.filter((m) => !want.some((w) => key(w) === key(m)));
+      const missing = want.filter((w) => !got.some((m) => key(m) === key(w)));
+      expect(
+        extra.length,
+        `[aspect: disagree] ${prefix}, your engine offers ${list(extra)} to pick right now, but after it the other number can't be played, though the whole turn can play both`,
+      ).toBe(0);
+      expect(
+        missing.length,
+        `[aspect: disagree] ${prefix}, your engine doesn't offer ${list(missing)} to pick right now, though it starts a turn that plays both numbers`,
+      ).toBe(0);
+    }
   });
 });
