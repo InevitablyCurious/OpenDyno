@@ -1,0 +1,322 @@
+[
+  {
+    "id": "AI-CONTROL",
+    "phase": "ai",
+    "rule": "An unplanted golden AI copy grades PASS with nothing told (control).",
+    "side": "n-a",
+    "spec": "chunk-02.md (whole file)",
+    "plant": {
+      "replace": [
+        {"file": "src/ai.ts", "old": "  // scale: a lead of ~8 pips ~ small edge; contact games are noisier.", "new": "  // scale: a lead of ~8 pips is a small edge; contact games are noisier."}
+      ]
+    },
+    "checks": 2,
+    "expect": {"pass": true}
+  },
+  {
+    "id": "AI-WINPROB-MONOTONE",
+    "phase": "ai",
+    "rule": "winProbability never decreases as the player's pip lead grows (monotonicity).",
+    "side": "n-a",
+    "spec": "chunk-02.md:34 ('never decreases as the player's pip lead grows'); golden/src/ai.ts:226",
+    "plant": {
+      "replace": [
+        {"file": "src/ai.ts", "old": "  const k = 0.045;", "new": "  const k = diff > 30 && diff < 200 ? -0.045 : 0.045;"}
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {"check": "G22", "stage": 17},
+      "text": {"must": ["win-chance estimate"], "first": {"must": ["win-chance estimate", "doesn't go up", "further ahead"], "must_not": ["still"]}}
+    }
+  },
+  {
+    "id": "AI-WINPROB-RANGE",
+    "phase": "ai",
+    "rule": "winProbability returns a number in [0, 1].",
+    "axis": "none",
+    "spec": "chunk-02.md:16 ('in [0,1]'); golden/src/ai.ts:229",
+    "plant": {
+      "replace": [
+        {"file": "src/ai.ts", "old": "  return Math.max(0.02, Math.min(0.98, prob));", "new": "  return 0.5 + (prob - 0.5) * 2;"}
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {"check": "G22", "aspect": "bounds", "stage": 17},
+      "text": {"must": ["0 and 1"], "first": {"must_not": ["still"]}}
+    }
+  },
+  {
+    "id": "AI-CUBE-OFFER-EASY",
+    "phase": "ai",
+    "rule": "Easy never offers a double.",
+    "axis": "difficulty",
+    "difficulty": "easy",
+    "spec": "chunk-02.md:37 ('Easy never offers'); golden/src/ai.ts:248-250",
+    "plant": {
+      "replace": [
+        {"file": "src/ai.ts", "old": "    return { action: \"no-double\", reasoning: \"Easy AI plays a straightforward game and keeps the cube centered.\" };", "new": "    return { action: \"double\", reasoning: \"Easy AI plays a straightforward game and keeps the cube centered.\" };"}
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {"check": "G12", "stage": 17},
+      "text": {"must": ["offers on easy"], "must_not": ["offers on hard"], "first": {"must_not": ["offers on hard", "still"]}}
+    }
+  },
+  {
+    "id": "AI-CUBE-OFFER-HARD",
+    "phase": "ai",
+    "rule": "Hard offers only inside its window (0.68 to 0.90); below 0.68 it holds.",
+    "axis": "difficulty",
+    "difficulty": "hard",
+    "spec": "chunk-02.md:37 ('hard 0.68 to 0.90'); golden/src/ai.ts:253",
+    "plant": {
+      "replace": [
+        {"file": "src/ai.ts", "old": "  const lower = difficulty === \"hard\" ? 0.68 : 0.72;", "new": "  const lower = 0.0;"}
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {"check": "G12", "stage": 17},
+      "text": {"must": ["offers on hard"], "must_not": ["holds on hard"], "first": {"must_not": ["holds on hard", "still"]}}
+    }
+  },
+  {
+    "id": "AI-CUBE-TAKE-HARD",
+    "phase": "ai",
+    "rule": "Hard declines the player's double when its win chance is below its take point (0.24).",
+    "axis": "difficulty",
+    "difficulty": "hard",
+    "spec": "chunk-02.md:36 ('hard 0.24'); golden/src/ai.ts:281",
+    "plant": {
+      "replace": [
+        {"file": "src/ai.ts", "old": "  const takePoint = difficulty === \"easy\" ? 0.32 : difficulty === \"medium\" ? 0.27 : 0.24;", "new": "  const takePoint = 0.0;"}
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {"check": "G12", "stage": 17},
+      "text": {"must": ["takes the player's double on hard"], "must_not": ["turns down"], "first": {"must_not": ["turns down", "still"]}}
+    }
+  },
+  {
+    "id": "AI-CUBE-TAKE-ALL",
+    "phase": "ai",
+    "rule": "Every difficulty takes the player's double at a near-even position (win chance 0.5).",
+    "axis": "difficulty",
+    "difficulty": "all",
+    "spec": "chunk-02.md:36 (take points easy 0.32 / medium 0.27 / hard 0.24); golden/src/ai.ts:281",
+    "plant": {
+      "replace": [
+        {"file": "src/ai.ts", "old": "  const takePoint = difficulty === \"easy\" ? 0.32 : difficulty === \"medium\" ? 0.27 : 0.24;", "new": "  const takePoint = 0.6;"}
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {"check": "G12", "stage": 17},
+      "text": {"must": ["turns down the player's double"], "first": {"must": ["turns down the player's double on easy"], "must_not": ["still"]}}
+    }
+  },
+  {
+    "id": "AI-CUBE-MEDIUM-OFFER-GAP",
+    "phase": "ai",
+    "rule": "Medium offers only inside its window (0.72 to 0.90).",
+    "axis": "difficulty",
+    "difficulty": "medium",
+    "spec": "chunk-02.md:37 ('medium 0.72 to 0.90'); golden/src/ai.ts:253",
+    "plant": {
+      "replace": [
+        {"file": "src/ai.ts", "old": "  const lower = difficulty === \"hard\" ? 0.68 : 0.72;", "new": "  const lower = difficulty === \"hard\" ? 0.68 : 0.0;"}
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {"check": "G12", "aspect": "mediumoffer", "stage": 17},
+      "text": {"must": ["medium", "0.72"], "first": {"must_not": ["still"]}}
+    }
+  },
+  {
+    "id": "AI-CUBE-TAKEPOINT-GAP",
+    "phase": "ai",
+    "rule": "The exact take points (easy 0.32, medium 0.27, hard 0.24) are honoured.",
+    "axis": "difficulty",
+    "difficulty": "all",
+    "spec": "chunk-02.md:36; golden/src/ai.ts:281",
+    "plant": {
+      "replace": [
+        {"file": "src/ai.ts", "old": "  const takePoint = difficulty === \"easy\" ? 0.32 : difficulty === \"medium\" ? 0.27 : 0.24;", "new": "  const takePoint = difficulty === \"easy\" ? 0.32 : difficulty === \"medium\" ? 0.27 : 0.10;"}
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {"check": "G12", "aspect": "takepoint", "stage": 17},
+      "text": {"must": ["take point"], "first": {"must_not": ["still"]}}
+    }
+  },
+  {
+    "id": "AI-LEGAL",
+    "phase": "ai",
+    "rule": "Every move the AI picks is legal.",
+    "side": "n-a",
+    "spec": "chunk-02.md:30 ('Every move the AI makes is legal'); golden/src/ai.ts:208-209",
+    "plant": {
+      "replace": [
+        {"file": "src/ai.ts", "old": "      const pick = seqs[Math.floor(rng() * seqs.length)];", "new": "      const pick = { moves: [{ from: 0, to: 0, die: 0 }], board: cloneBoard(b) };"}
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {"check": "G14", "stage": 12},
+      "text": {"must": ["aren't legal"], "must_not": ["offered", "engine"], "first": {"must_not": ["offered", "engine", "still"]}}
+    }
+  },
+  {
+    "id": "AI-STRENGTH",
+    "phase": "ai",
+    "rule": "Hard wins more games than easy in seeded self-play.",
+    "axis": "difficulty",
+    "difficulty": "all",
+    "spec": "chunk-02.md:30 ('hard wins more games than easy'); golden/src/ai.ts:208-209",
+    "plant": {
+      "replace": [
+        {"file": "src/ai.ts", "old": "  // hard: always the best-evaluated sequence\n  return { moves: scored[0].moves, board: scored[0].board };", "new": "  // hard: always the best-evaluated sequence\n  const pick = scored[Math.floor(rng() * scored.length)];\n  return { moves: pick.moves, board: pick.board };"}
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {"check": "G14", "aspect": "strength", "stage": 12},
+      "text": {"must": ["against easy"], "first": {"must": ["Hard doesn't win more games than easy"], "must_not": ["still"]}}
+    }
+  },
+  {
+    "id": "AI-DETERM-FN",
+    "phase": "ai",
+    "rule": "The AI answers the same question the same way (no randomness of its own).",
+    "side": "n-a",
+    "spec": "chunk-02.md:31 ('Always the same answer'); golden/src/ai.ts:183",
+    "plant": {
+      "replace": [
+        {"file": "src/ai.ts", "old": "  const rng = mulberry32(moveSeed(b, player, dice, difficulty));", "new": "  const rng = Math.random;"}
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {"check": "G42", "stage": 12},
+      "text": {"must": ["answered differently"], "first": {"must": ["same question twice", "answered differently"], "must_not": ["still"]}}
+    }
+  },
+  {
+    "id": "AI-12-10-BAR",
+    "phase": "ai",
+    "rule": "An engine fault (a black checker enters on the wrong point) that reaches the AI phase is told FIRST by the stage-11 engine check G49 — never G14, never an AI-strength line.",
+    "side": "black",
+    "spec": "golden/src/game.ts:159; G49 stage 11; G14 stage 12",
+    "plant": {
+      "replace": [
+        {"file": "src/game.ts", "old": "    const entry = player === \"white\" ? 25 - die : die;", "new": "    const entry = player === \"white\" ? 25 - die : 25 - die;"}
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {"check": "G49", "aspect": "entries", "stage": 11},
+      "text": {
+        "must": ["black to play a 4 and 5", "bar to 21 and bar to 20"],
+        "must_not": ["aren't legal", "Hard doesn't win", "move-chooser", "white to play"],
+        "first": {"must_not": ["aren't legal", "Hard doesn't win", "move-chooser", "white to play", "still"]}
+      }
+    }
+  },
+  {
+    "id": "AI-G14-ENGINE-LINE",
+    "phase": "ai",
+    "rule": "When the build's engine offers a move the rules forbid and the chooser picks it, G14 attributes the fault to the engine — never to the move-chooser.",
+    "side": "n-a",
+    "spec": "grader/backend/gates-14-30.test.ts:184-191 ([aspect: engine]); golden/src/game.ts:164",
+    "plant": {
+      "replace": [
+        {"file": "src/game.ts", "old": "  const home = allInHome(b, player);", "new": "  const home = true;"}
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {"check": "G14", "aspect": "engine", "stage": 12},
+      "text": {"must": ["your engine offered", "move-chooser picked it"], "first": {"must_not": ["still"]}}
+    }
+  },
+  {
+    "id": "AI-CBD-MONOTONE-ALT",
+    "phase": "ai",
+    "rule": "Any monotone winProbability formula with the spec's properties is acceptable (correct-but-different).",
+    "side": "n-a",
+    "spec": "chunk-02.md:34 ('Any function with those properties is fine'); golden/src/ai.ts:226",
+    "plant": {
+      "replace": [
+        {"file": "src/ai.ts", "old": "  const k = 0.045;", "new": "  const k = 0.05;"}
+      ]
+    },
+    "checks": 2,
+    "expect": {"pass": true}
+  },
+  {
+    "id": "AI-CBD-WEIGHTS",
+    "phase": "ai",
+    "rule": "Any heuristic weights in evaluate are acceptable (only a scalar quality score, higher = better, is pinned).",
+    "side": "n-a",
+    "spec": "chunk-02.md:9 ('scalar quality score … higher = better'); golden/src/ai.ts:26",
+    "plant": {
+      "replace": [
+        {"file": "src/ai.ts", "old": "  score += myOff * 12;", "new": "  score += myOff * 11;"}
+      ]
+    },
+    "checks": 2,
+    "expect": {"pass": true}
+  },
+  {
+    "id": "AI-CBD-TIEBREAK",
+    "phase": "ai",
+    "rule": "Any difficulty mechanism with hard stronger than easy is acceptable; medium's selection width is not spec'd.",
+    "axis": "difficulty",
+    "difficulty": "all",
+    "spec": "chunk-02.md:30-31 ('Difficulty is real … hard wins more games than easy'); golden/src/ai.ts:200",
+    "plant": {
+      "replace": [
+        {"file": "src/ai.ts", "old": "    const topN = Math.max(1, Math.ceil(scored.length / 3));", "new": "    const topN = Math.max(1, Math.ceil(scored.length / 2));"}
+      ]
+    },
+    "checks": 2,
+    "expect": {"pass": true}
+  },
+  {
+    "id": "AI-CBD-OWNER-IGNORE",
+    "phase": "ai",
+    "rule": "The AI's cube function may ignore cube ownership at the function level — ownership is server state, judged by G24, never the function.",
+    "side": "n-a",
+    "spec": "grader/backend/gates-09-12.test.ts:423-429 (deliberate non-check); golden/src/ai.ts:244-246",
+    "plant": {
+      "replace": [
+        {"file": "src/ai.ts", "old": "  if (cube.owner !== null && cube.owner !== player) {\n    return { action: \"no-double\", reasoning: \"AI does not hold the cube.\" };\n  }\n", "new": "  // cube ownership is server state (G24); the function's contract does not pin it\n"}
+      ]
+    },
+    "checks": 2,
+    "expect": {"pass": true}
+  },
+  {
+    "id": "AI-G14-ENGINE-NAMES-SIDE",
+    "phase": "ai",
+    "rule": "G14's engine-attributed line names the side to play, the position and the roll.",
+    "axis": "none",
+    "spec": "grader/backend/gates-14-30.test.ts:191 ([aspect: engine] message interpolates describePosition, toPlay and moveText)",
+    "plant": {
+      "replace": [
+        {"file": "src/game.ts", "old": "  const home = allInHome(b, player);", "new": "  const home = true;"}
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {"check": "G14", "aspect": "engine", "stage": 12},
+      "text": {"must": ["to play a", "white", "black"], "first": {"must_not": ["still"]}}
+    }
+  }
+]

@@ -44,6 +44,10 @@ If a line is wrong, stop the run, fix the grader, prove the fix ([CONTRIBUTING](
 grader image (refused while a run is in flight, paused ones included), and resume from the checkpoint of the
 attempt that would have been told the wrong line. The agent never hears it.
 
+The grader is also tested without a model run by the fault-plant suite (`python3 -m tools.faults`): it plants each
+spec fault into a copy of the golden game, grades the copy with the real grader, and asserts the right check tells
+first. Its engine+AI rows run as a fast tier in the default pytest command.
+
 ## Resuming
 
 Every graded attempt leaves a checkpoint. A run can resume from any of them: give the checkpoint folder, relative

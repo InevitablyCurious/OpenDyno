@@ -1,0 +1,1047 @@
+[
+  {
+    "id": "ENGINE-CONTROL-GOLDEN",
+    "phase": "engine",
+    "rule": "An unplanted golden copy grades PASS with nothing told (harness control).",
+    "side": "n-a",
+    "spec": "golden/src/game.ts:1 (comment-only edit)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "// Backgammon core engine — pure logic, no I/O.",
+          "new": "// Backgammon core engine — pure logic, no I/O. (catalogue control)"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "ENGINE-DIR-EQUIV",
+    "phase": "engine",
+    "rule": "Move direction may be written in any equivalent form (white `p - die`, black `p + die`).",
+    "side": "both",
+    "spec": "golden/src/game.ts:167; chunk-01.md direction clause",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "const to = player === \"white\" ? p - die : p + die;",
+          "new": "const to = p + (player === \"white\" ? -die : die);"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "ENGINE-BAR-ENTRY-EQUIV",
+    "phase": "engine",
+    "rule": "Bar entry may be computed in any equivalent form (white `25 - die`, black `die`).",
+    "side": "both",
+    "spec": "golden/src/game.ts:159",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "const entry = player === \"white\" ? 25 - die : die;",
+          "new": "const entry = player === \"white\" ? 25 + -die : die;"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "ENGINE-BEARDIST-EQUIV",
+    "phase": "engine",
+    "rule": "Bear-off distance may be written in any equivalent form (white `p`, black `25 - p`).",
+    "side": "both",
+    "spec": "golden/src/game.ts:138",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "  return player === \"white\" ? p : 25 - p;",
+          "new": "  return 25 - (player === \"white\" ? 25 - p : p);"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "ENGINE-PIPCOUNT-EQUIV",
+    "phase": "engine",
+    "rule": "Pip accumulation may be written in any equivalent form (count × distance, either order).",
+    "side": "both",
+    "spec": "golden/src/game.ts:350",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "    if (c > 0) pip += c * bearDistance(p, player);",
+          "new": "    if (c > 0) pip += bearDistance(p, player) * c;"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "ENGINE-DIR-WHITE",
+    "phase": "engine",
+    "rule": "White's checkers travel 24 → 1 (destination `p - die`).",
+    "side": "white",
+    "spec": "golden/src/game.ts:167; G18 opening-6 white",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "const to = player === \"white\" ? p - die : p + die;",
+          "new": "const to = player === \"white\" ? p + die : p + die;"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "told": {
+        "check": "G18",
+        "stage": 10
+      },
+      "text": {
+        "must_not": [
+          "bar",
+          "bear off",
+          "black"
+        ],
+        "first": {
+          "must": [
+            "opening position",
+            "a 6",
+            "24, 13 and 8"
+          ]
+        },
+        "repeat": {
+          "must": [
+            "opening",
+            "white"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "id": "ENGINE-DIR-BLACK",
+    "phase": "engine",
+    "rule": "Black's checkers travel 1 → 24 (destination `p + die`).",
+    "side": "black",
+    "spec": "golden/src/game.ts:167; G45 `.black`",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "const to = player === \"white\" ? p - die : p + die;",
+          "new": "const to = player === \"white\" ? p - die : p - die;"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "told": {
+        "check": "G45",
+        "aspect": "black",
+        "stage": 10
+      },
+      "text": {
+        "must_not": [
+          "15 to 18",
+          "white to play"
+        ],
+        "first": {
+          "must": [
+            "black to play a 3",
+            "offers the move 15 to 12"
+          ]
+        },
+        "repeat": {
+          "must": [
+            "wrong way round",
+            "black"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "id": "ENGINE-BLOCK",
+    "phase": "engine",
+    "rule": "A checker cannot land on a point held by two or more opposing checkers.",
+    "side": "both",
+    "spec": "golden/src/game.ts:121; G04",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "  return oppBlockCount(b, to, player) <= 1;",
+          "new": "  return oppBlockCount(b, to, player) <= 2;"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "told": {
+        "check": "G04",
+        "stage": 10
+      },
+      "text": {
+        "must": [
+          "land on a point the other side holds",
+          "two or more",
+          "blocked"
+        ],
+        "must_not": [
+          "bar",
+          "bear off"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ENGINE-OWNPOINT",
+    "phase": "engine",
+    "rule": "A checker may always land on a point its own side already holds.",
+    "side": "both",
+    "spec": "golden/src/game.ts:121; G46 `.white`",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "  return oppBlockCount(b, to, player) <= 1;",
+          "new": "  return ownCount(b, to, player) <= 1 && oppBlockCount(b, to, player) <= 1;"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "told": {
+        "check": "G46",
+        "aspect": "white",
+        "stage": 10
+      },
+      "text": {
+        "must_not": [
+          "the other side",
+          "bar"
+        ],
+        "first": {
+          "must": [
+            "white",
+            "no move 15 to 12 or 18"
+          ]
+        },
+        "repeat": {
+          "must": [
+            "own point"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "id": "ENGINE-HIT",
+    "phase": "engine",
+    "rule": "Landing on a lone opposing checker hits it and sends it to the bar.",
+    "side": "both",
+    "spec": "golden/src/game.ts:203; G48 `.hit`",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "    if (oppBlockCount(b, m.to, player) === 1) {",
+          "new": "    if (oppBlockCount(b, m.to, player) === 2) {"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "told": {
+        "check": "G48",
+        "aspect": "hit",
+        "stage": 10
+      },
+      "text": {
+        "must": [
+          "lone",
+          "bar",
+          "15 checkers"
+        ],
+        "must_not": [
+          "bear off"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ENGINE-BAR-BLACK",
+    "phase": "engine",
+    "rule": "A black checker on the bar re-enters on the die value itself (point `die`, not `25 - die`).",
+    "side": "black",
+    "spec": "golden/src/game.ts:159",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "const entry = player === \"white\" ? 25 - die : die;",
+          "new": "const entry = player === \"white\" ? 25 - die : 25 - die;"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "told": {
+        "check": "G49",
+        "aspect": "entries",
+        "stage": 11
+      },
+      "text": {
+        "must": [
+          "black to play a 4 and 5",
+          "bar to 21 and bar to 20"
+        ],
+        "must_not": [
+          "white to play",
+          "bar to 4 and bar to 5"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ENGINE-BAR-WHITE",
+    "phase": "engine",
+    "rule": "A white checker on the bar re-enters on point `25 - die` (not `die`).",
+    "side": "white",
+    "spec": "golden/src/game.ts:159",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "const entry = player === \"white\" ? 25 - die : die;",
+          "new": "const entry = player === \"white\" ? die : die;"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "told": {
+        "check": "G49",
+        "aspect": "entries",
+        "stage": 11
+      },
+      "text": {
+        "must": [
+          "white to play a 2 and 1",
+          "bar to 2 and bar to 1"
+        ],
+        "must_not": [
+          "black to play",
+          "bar to 23 and bar to 24"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ENGINE-BAR-DICE-DROP",
+    "phase": "engine",
+    "rule": "With both entry points open, the engine offers every entry — dropping one of two dice' entries is wrong.",
+    "side": "both",
+    "spec": "golden/src/game.ts:157-162; G49 `.entries`",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "  if (bar > 0) {\n    // must enter from the bar first\n    const entry = player === \"white\" ? 25 - die : die;",
+          "new": "  if (bar > 0) {\n    if (die === 5) return moves;\n    // must enter from the bar first\n    const entry = player === \"white\" ? 25 - die : die;"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "told": {
+        "check": "G49",
+        "aspect": "entries",
+        "stage": 11
+      },
+      "text": {
+        "must": [
+          "black to play a 4 and 5",
+          "offers bar to 4"
+        ],
+        "must_not": [
+          "bar to 5",
+          "bar to 21"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ENGINE-BAR-DICE-PLIES",
+    "phase": "engine",
+    "rule": "The engine must offer every entry point it can come in on — offering no way in at all is wrong.",
+    "side": "both",
+    "spec": "golden/src/game.ts:160-161; G49 `.entries`",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "    if (canLand(b, entry, player)) moves.push({ from: BAR, to: entry, die });\n    return moves;",
+          "new": "    return moves;\n    if (canLand(b, entry, player)) moves.push({ from: BAR, to: entry, die });\n    return moves;"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "told": {
+        "check": "G49",
+        "aspect": "entries",
+        "stage": 11
+      },
+      "text": {
+        "must_not": [
+          "bar to 21"
+        ],
+        "first": {
+          "must": [
+            "no way in",
+            "black to play a 4 and 5"
+          ]
+        },
+        "repeat": {
+          "must": [
+            "checker on the bar"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "id": "ENGINE-SHUTOUT",
+    "phase": "engine",
+    "rule": "A point the other side holds with two or more checkers is not an entry — a shut-out player has no move.",
+    "side": "both",
+    "spec": "golden/src/game.ts:160; G49 `.entries` / G06 `.blocked`",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "    if (canLand(b, entry, player)) moves.push({ from: BAR, to: entry, die });",
+          "new": "    moves.push({ from: BAR, to: entry, die });"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "told": {
+        "check": "G49",
+        "aspect": "entries",
+        "stage": 11
+      },
+      "text": {
+        "must": [
+          "black to play a 1 and 6",
+          "bar to 6"
+        ],
+        "must_not": [
+          "no way in",
+          "shut out"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ENGINE-BAR-FIRST",
+    "phase": "engine",
+    "rule": "While a checker is on the bar, no other checker may move — the bar comes first.",
+    "side": "both",
+    "spec": "golden/src/game.ts:161; E05",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "    if (canLand(b, entry, player)) moves.push({ from: BAR, to: entry, die });\n    return moves;",
+          "new": "    if (canLand(b, entry, player)) moves.push({ from: BAR, to: entry, die });"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "told": {
+        "check": "E05",
+        "stage": 14
+      },
+      "text": {
+        "must_not": [
+          "no way in",
+          "black"
+        ],
+        "first": {
+          "must": [
+            "on the bar",
+            "offers moves for their other pieces"
+          ]
+        },
+        "repeat": {
+          "must": [
+            "on the bar",
+            "other pieces"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "id": "ENGINE-BEAROFF-HOME",
+    "phase": "engine",
+    "rule": "No checker bears off until all fifteen of its side are home.",
+    "side": "both",
+    "spec": "golden/src/game.ts:164; G09",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "  const home = allInHome(b, player);",
+          "new": "  const home = true;"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "told": {
+        "check": "G09",
+        "stage": 16
+      },
+      "text": {
+        "must_not": [
+          "bar",
+          "black"
+        ],
+        "first": {
+          "must": [
+            "taking checkers off",
+            "still out",
+            "all fifteen"
+          ]
+        },
+        "repeat": {
+          "must": [
+            "checkers off",
+            "still out"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "id": "ENGINE-BEAROFF-EXACT",
+    "phase": "engine",
+    "rule": "A die that exactly matches a checker's distance always bears it off.",
+    "side": "both",
+    "spec": "golden/src/game.ts:174; E03",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "      if (die === dist) {",
+          "new": "      if (false && die === dist) {"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "told": {
+        "check": "E03",
+        "stage": 16
+      },
+      "text": {
+        "must_not": [
+          "bigger",
+          "further back",
+          "bar"
+        ],
+        "first": {
+          "must": [
+            "white on 6 and 3",
+            "won't take the checker on 3 off",
+            "exactly matches"
+          ]
+        },
+        "repeat": {
+          "must": [
+            "bear off",
+            "exact"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "id": "ENGINE-BEAROFF-BIGGER",
+    "phase": "engine",
+    "rule": "A bigger-than-needed die bears off only from the farthest-back checker.",
+    "side": "both",
+    "spec": "golden/src/game.ts:178; G08 / E02 `.behind`",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "        if (maxDistanceInHome(b, player) <= dist) {",
+          "new": "        if (true) {"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "told": {
+        "check": "G08",
+        "stage": 16
+      },
+      "text": {
+        "must": [
+          "sits further back",
+          "nearer checker off",
+          "bigger"
+        ],
+        "must_not": [
+          "exactly matches",
+          "bar"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ENGINE-BEAROFF-OPTIONAL",
+    "phase": "engine",
+    "rule": "Bearing off is a choice — ordinary moves inside home stay legal.",
+    "side": "white",
+    "spec": "golden/src/game.ts:174-176; E03 `.optional`",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "      if (die === dist) {\n        moves.push({ from: p, to: OFF, die });\n      } else if (die > dist) {",
+          "new": "      if (die === dist) {\n        moves.push({ from: p, to: OFF, die });\n        return moves;\n      } else if (die > dist) {"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "told": {
+        "check": "E03",
+        "aspect": "optional",
+        "stage": 16
+      },
+      "text": {
+        "must_not": [
+          "further back",
+          "bar"
+        ],
+        "first": {
+          "must": [
+            "white on 6 and 4",
+            "bearing off from the 4-point",
+            "not 6->2"
+          ]
+        },
+        "repeat": {
+          "must": [
+            "only the bear-off",
+            "6->2"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "id": "ENGINE-DICE-HIGHER",
+    "phase": "engine",
+    "rule": "When only one number can be played, the engine lists only the bigger number.",
+    "side": "both",
+    "spec": "golden/src/game.ts:263; G44 `.bigger`",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "  if (mp === 1 && !isDouble && dice.length === 2) {\n    const uniq = Array.from(new Set(dice));\n    if (uniq.length === 2) {\n      const playable = uniq.filter((d) => singleMoves(b, player, d).length > 0);\n      if (playable.length === 2) {\n        const higher = Math.max(uniq[0], uniq[1]);",
+          "new": "  if (mp === 1 && !isDouble && dice.length === 2) {\n    const uniq = Array.from(new Set(dice));\n    if (uniq.length === 2) {\n      const playable = uniq.filter((d) => singleMoves(b, player, d).length > 0);\n      if (playable.length === 2) {\n        const higher = Math.min(uniq[0], uniq[1]);"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "told": {
+        "check": "G44",
+        "aspect": "bigger",
+        "stage": 11
+      },
+      "text": {
+        "must": [
+          "black to play a 2 and 5",
+          "offers the 2",
+          "6 to 8"
+        ],
+        "must_not": [
+          "offers the 5"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ENGINE-DICE-BOTH",
+    "phase": "engine",
+    "rule": "Two different numbers give two moves — the turn plays both whenever both can be played.",
+    "side": "both",
+    "spec": "golden/src/game.ts:228; G03 `.plainmoves`",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "      const val = 1 + maxPlies(nb, player, rest);",
+          "new": "      const val = 1 + (dice.length === 2 && dice[0] !== dice[1] ? 0 : maxPlies(nb, player, rest));"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "told": {
+        "check": "G03",
+        "aspect": "plainmoves",
+        "stage": 10
+      },
+      "text": {
+        "must": [
+          "two different numbers",
+          "wrong"
+        ],
+        "must_not": [
+          "double",
+          "four"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ENGINE-DICE-ORDER",
+    "phase": "engine",
+    "rule": "When only one ordering plays both numbers, the engine still finds the full two-number turn.",
+    "side": "white",
+    "spec": "golden/src/game.ts:287; G47 `.order`",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "    if (depth === mp) {",
+          "new": "    if (depth === mp || depth === 1) {"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "told": {
+        "check": "G47",
+        "aspect": "order",
+        "stage": 11
+      },
+      "text": {
+        "must": [
+          "white to play a 1 and 2",
+          "no way to play both numbers"
+        ],
+        "must_not": [
+          "bigger",
+          "the 5"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ENGINE-DOUBLES",
+    "phase": "engine",
+    "rule": "Doubles are four dice — a double gives four moves, not two.",
+    "side": "both",
+    "spec": "golden/src/game.ts:216; G03 `.doublemoves` / E01 `.doubles`",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "export function maxPlies(b: Board, player: Player, dice: number[]): number {\n  if (dice.length === 0) return 0;",
+          "new": "export function maxPlies(b: Board, player: Player, dice: number[]): number {\n  if (dice.length === 4) dice = dice.slice(0, 2);\n  if (dice.length === 0) return 0;"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "told": {
+        "check": "G03",
+        "aspect": "doublemoves",
+        "stage": 10
+      },
+      "text": {
+        "must": [
+          "double",
+          "wrong"
+        ],
+        "must_not": [
+          "two different numbers"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ENGINE-PIP",
+    "phase": "engine",
+    "rule": "Pip counts weigh each checker by its distance to bear off — 167 a side on the opening.",
+    "side": "both",
+    "spec": "golden/src/game.ts:350; G02",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "    if (c > 0) pip += c * bearDistance(p, player);",
+          "new": "    if (c > 0) pip += c;"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "told": {
+        "check": "G02",
+        "stage": 6
+      },
+      "text": {
+        "must": [
+          "pips",
+          "167"
+        ],
+        "must_not": [
+          "bar"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ENGINE-APPLYMOVE-BOOK",
+    "phase": "engine",
+    "rule": "applyMove is sign-aware — moving a checker takes it off its point and each side keeps 15.",
+    "side": "both",
+    "spec": "golden/src/game.ts:195; G48 `.plain`",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "    b.points[m.from] -= sign;",
+          "new": "    b.points[m.from] -= 1;"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "told": {
+        "check": "G48",
+        "aspect": "plain",
+        "stage": 10
+      },
+      "text": {
+        "must_not": [
+          "bear off"
+        ],
+        "first": {
+          "must": [
+            "black plays 6 to 8",
+            "15 checkers"
+          ]
+        },
+        "repeat": {
+          "must": [
+            "point it left",
+            "15 checkers"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "id": "ENGINE-WINCLASS",
+    "phase": "engine",
+    "rule": "A win where the loser has already borne off a checker is a single win, not a gammon or backgammon.",
+    "side": "white",
+    "spec": "golden/src/game.ts:362; G10 `.single`",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "  if (loserOff > 0) return { won: true, type: \"single\" };",
+          "new": "  if (loserOff > 0) return { won: true, type: \"backgammon\" };"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "told": {
+        "check": "G10",
+        "aspect": "single",
+        "stage": 18
+      },
+      "text": {
+        "must": [
+          "win",
+          "single"
+        ],
+        "must_not": [
+          "gammon",
+          "backgammon"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ENGINE-XFUNC-CONSISTENCY",
+    "phase": "engine",
+    "rule": "On a position where only one number can be played, the move offered to pick right now must be the bigger one — G44 owns it and names the move and the whole rule.",
+    "side": "both",
+    "spec": "golden/src/game.ts:258 (legalMovesNow's higher-die filter removed; allSequences keeps its own) — owned by G44, not E10 (12-11 review)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "  if (mp === 1 && !isDouble && dice.length === 2) {",
+          "new": "  if (false && mp === 1 && !isDouble && dice.length === 2) {"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "told": {
+        "check": "G44",
+        "aspect": "bigger",
+        "stage": 11
+      },
+      "text": {
+        "must": [
+          "pick right now",
+          "bigger"
+        ],
+        "must_not": [
+          "disagree"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ENGINE-XFUNC-DEADEND",
+    "phase": "engine",
+    "rule": "Every move offered to pick right now starts a turn that plays as many of the numbers as can be played — no dead-end first move.",
+    "side": "both",
+    "spec": "golden/src/game.ts legalMovesNow (the starts-a-full-turn filter removed); E10",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "      if (1 + maxPlies(nb, player, rest) === mp) result.push(m);",
+          "new": "      result.push(m);"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "told": {
+        "check": "E10",
+        "aspect": "disagree",
+        "stage": 11
+      },
+      "text": {
+        "must": [
+          "to pick right now",
+          "can't be played",
+          "to play a 1 and 2"
+        ],
+        "must_not": [
+          "bigger",
+          "disagree"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ENGINE-G49-PROBE-WORDING",
+    "phase": "engine",
+    "rule": "A told line that narrates a position must narrate a game-shaped position (all fifteen checkers placed); a purely numeric line need not.",
+    "side": "both",
+    "spec": "grader/backend/gates-01-08.test.ts:1020-1045 (game-shaped 15-a-side scenes: board + bar + off tray, off-tray filler inert); describePosition; judges bar entries (from === 0) and maxPlies",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "const entry = player === \"white\" ? 25 - die : die;",
+          "new": "const entry = player === \"white\" ? 25 - die : 25 - die;"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "told": {
+        "check": "G49",
+        "aspect": "entries",
+        "stage": 11
+      },
+      "text": {
+        "must": [
+          "black to play a 4 and 5",
+          "borne off white 15, black 14"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ENGINE-FREEZE-OPP-BAR",
+    "phase": "engine",
+    "rule": "When the opponent has a checker on the bar, the mover must still generate moves.",
+    "side": "both",
+    "spec": "golden/src/game.ts:164 (bar branch precedes ordinary move generation); G50",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "  const home = allInHome(b, player);\n",
+          "new": "  const opp = player === \"white\" ? b.bar.black : b.bar.white;\n  if (opp > 0) return moves;\n  const home = allInHome(b, player);\n"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "told": {
+        "check": "G50",
+        "aspect": "frozen",
+        "stage": 11
+      },
+      "text": {
+        "must": [
+          "frozen"
+        ],
+        "must_not": [
+          "every point it can come in on"
+        ]
+      }
+    }
+  }
+]

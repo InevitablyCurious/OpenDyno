@@ -1,0 +1,302 @@
+[
+  {
+    "id": "SERVER-CONTROL",
+    "phase": "server",
+    "rule": "An unplanted golden copy grades clean — no fault told anywhere.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts (whole file, unmodified)",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "const PORT = Number(process.env.PORT ?? 8002);", "new": "const PORT = Number(process.env.PORT ?? 8002); // fault-plant control (no-op)"}]},
+    "checks": 3,
+    "expect": {"pass": true}
+  },
+  {
+    "id": "SERVER-ROUTE-STATE",
+    "phase": "server",
+    "rule": "POST /api/state returns the serialized game state.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:507; chunk-03.md (route table)",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "case \"/api/state\":", "new": "case \"/api/stateX\":"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G16", "stage": 1}, "text": {"must": ["/api/state", "404"], "must_not": ["/api/roll", "/api/move"]}}
+  },
+  {
+    "id": "SERVER-ROUTE-ROLL",
+    "phase": "server",
+    "rule": "POST /api/roll rolls the dice (opening one-per-side, or a normal turn).",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:512; chunk-03.md (route table)",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "case \"/api/roll\":", "new": "case \"/api/rollX\":"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "REQ-DEBUG/debug.roll.error", "stage": 1}, "text": {"must": ["/api/roll", "404"], "must_not": ["/api/state"]}}
+  },
+  {
+    "id": "SERVER-ROUTE-UNDO",
+    "phase": "server",
+    "rule": "POST /api/undo undoes the last sub-move of the turn.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:518; chunk-03.md (route table)",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "case \"/api/undo\":", "new": "case \"/api/undoX\":"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G23", "stage": 10}, "text": {"must": ["/api/undo", "404"], "must_not": ["/api/endturn"]}}
+  },
+  {
+    "id": "SERVER-ROUTE-ENDTURN",
+    "phase": "server",
+    "rule": "POST /api/endturn hands the turn to the computer once the turn is over.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:521; chunk-03.md (route table)",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "case \"/api/endturn\":", "new": "case \"/api/endturnX\":"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G25", "stage": 12}, "text": {"must": ["/api/endturn", "404"], "must_not": ["/api/ai"]}}
+  },
+  {
+    "id": "SERVER-ROUTE-AI",
+    "phase": "server",
+    "rule": "POST /api/ai advances one computer step so the computer takes its turn.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:530; chunk-03.md (route table)",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "case \"/api/ai\":", "new": "case \"/api/aiX\":"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G31", "stage": 7}, "text": {"must": ["/api/ai", "404"], "must_not": ["/api/endturn"]}}
+  },
+  {
+    "id": "SERVER-ROUTE-HEALTH",
+    "phase": "server",
+    "rule": "GET /health answers 200 with {\"status\":\"ok\",...}.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:542-545; chunk-03.md (route table)",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "JSON.stringify({ status: \"ok\", port: PORT })", "new": "JSON.stringify({ status: \"down\", port: PORT })"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "REQ-API/health.body.status", "stage": 1}, "text": {"must": ["status", "ok"]}}
+  },
+  {
+    "id": "SERVER-ROUTE-SPA",
+    "phase": "server",
+    "rule": "Every non-/api path serves the game page (SPA fallback), never a 404.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:474-479; chunk-03.md:5",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "res.writeHead(200, { \"Content-Type\": MIME[\".html\"] });", "new": "res.writeHead(404, { \"Content-Type\": \"text/plain\" });"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G29", "stage": 1}, "text": {"must": ["page", "/game"], "must_not": ["text/html"]}}
+  },
+  {
+    "id": "SERVER-STATE-KEY-ABSENT",
+    "phase": "server",
+    "rule": "The serialized state carries the required `turnOver` field.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:96; chunk-03.md (serialized state)",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "    message: g.message,\n    turnOver: g.turnOver,\n    gamesPlayed: g.gamesPlayed,", "new": "    message: g.message,\n    gamesPlayed: g.gamesPlayed,"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "REQ-STATE/state.turnOver", "stage": 1}, "text": {"must": ["turnOver"], "must_not": ["lastRoll"]}}
+  },
+  {
+    "id": "SERVER-STATE-LASTROLL",
+    "phase": "server",
+    "rule": "`lastRoll` is `{owner, dice}` or `null`, never a bare dice array.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:87; chunk-03.md:33",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "lastRoll: g.lastRoll,", "new": "lastRoll: g.lastRoll ? g.lastRoll.dice : null,"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "REQ-STATE/state.lastRoll", "stage": 1}, "text": {"must": ["lastRoll"], "must_not": ["turnOver"]}}
+  },
+  {
+    "id": "SERVER-DEBUG-STATE",
+    "phase": "server",
+    "rule": "POST /api/debug/state seeds a position that reads back unchanged.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:491; chunk-03.md (debug seam). NOTE: a broken /api/debug/state is told FIRST as the render-blocked 'server-not-answering' synthesis, not the specific REQ-DEBUG/debug.setState (which is present but told later).",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "case \"/api/debug/state\":", "new": "case \"/api/debug/stateX\":"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "REQ-STATE/server-not-answering", "stage": 1}, "text": {"must": ["state", "answers"]}}
+  },
+  {
+    "id": "SERVER-DEBUG-ROLL",
+    "phase": "server",
+    "rule": "POST /api/debug/roll queues dice that the next roll consumes.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:494; chunk-03.md (debug seam)",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "case \"/api/debug/roll\":", "new": "case \"/api/debug/rollX\":"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "REQ-DEBUG/debug.roll.error", "stage": 1}, "text": {"must": ["/api/debug/roll", "404"]}}
+  },
+  {
+    "id": "SERVER-TURN-ROLLONCE",
+    "phase": "server",
+    "rule": "Once the dice are down, a second /api/roll changes nothing.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:251; chunk-03.md (turn flow)",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "if (game.phase !== \"roll\") return;", "new": "if (false) return;"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G36", "stage": 11}, "text": {"must": ["roll", "new roll"]}}
+  },
+  {
+    "id": "SERVER-TURN-STUCK-HUMAN",
+    "phase": "server",
+    "rule": "A human with no move passes with the message \"No moves available\".",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:263; chunk-03.md:38",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "game.message = \"No moves available\";", "new": "game.message = \"Nothing to do.\";"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G13", "aspect": "message", "stage": 14}, "text": {"must": ["stuck on the bar"], "must_not": ["No moves available"]}}
+  },
+  {
+    "id": "SERVER-TURN-STUCK-AI",
+    "phase": "server",
+    "rule": "A stuck computer passes and its message says \"No moves available\".",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:419; chunk-03.md:38",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "No moves available.`;", "new": "nothing to do.`;"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G32", "aspect": "wording", "stage": 14}, "text": {"must": ["No moves available"]}}
+  },
+  {
+    "id": "SERVER-DOUBLE-NOOPEN",
+    "phase": "server",
+    "rule": "Nobody may double before the opening move is played (canDouble false at the opening).",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:65-72; chunk-03.md:32",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "g.phase === \"roll\" &&", "new": "(g.phase === \"roll\" || g.phase === \"openingRoll\") &&"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G31", "aspect": "cube", "stage": 7}, "text": {"must": ["double", "first move"]}}
+  },
+  {
+    "id": "SERVER-DOUBLE-CANDOUBLE",
+    "phase": "server",
+    "rule": "canDouble reports the player may offer a double on their own centered turn.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:65-72; chunk-03.md:32",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "g.phase === \"roll\" &&", "new": "g.phase === \"move\" &&"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G11", "stage": 17}, "text": {"must": ["double", "cube"]}}
+  },
+  {
+    "id": "SERVER-DOUBLE-NOROLL",
+    "phase": "server",
+    "rule": "No double may be offered after the dice are rolled.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:65-72; chunk-03.md:32",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "g.phase === \"roll\" &&", "new": "(g.phase === \"roll\" || g.phase === \"move\") &&"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G21", "aspect": "offered", "stage": 17}, "text": {"must": ["canDouble", "double"]}}
+  },
+  {
+    "id": "SERVER-DOUBLE-TAKE",
+    "phase": "server",
+    "rule": "An accepted player double transfers the cube to the taker (black), value 2.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:330-336; chunk-03.md (doubling)",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "game.cube.owner = AI;", "new": "game.cube.owner = HUMAN;"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G20", "aspect": "owner", "stage": 17}, "text": {"must": ["cube", "owner", "black"]}}
+  },
+  {
+    "id": "SERVER-DOUBLE-DROP",
+    "phase": "server",
+    "rule": "The computer must accept an even double, not drop it.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:330-341; chunk-03.md (doubling)",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "if (decision.action === \"double\") {", "new": "if (false && decision.action === \"double\") {"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G20", "aspect": "passed", "stage": 17}, "text": {"must": ["double", "take"]}}
+  },
+  {
+    "id": "SERVER-DOUBLE-RESPOND",
+    "phase": "server",
+    "rule": "Accepting the computer's double makes the cube 2 owned by the player.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:346-356; chunk-03.md (doubling)",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "game.cube.owner = HUMAN;", "new": "game.cube.owner = AI;"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G24", "aspect": "owner", "stage": 17}, "text": {"must": ["double", "cube", "owner"]}}
+  },
+  {
+    "id": "SERVER-UNDO-HIT",
+    "phase": "server",
+    "rule": "Undoing a move that hit restores the hit checker to its point.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:140-141; chunk-03.md (undo)",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "b.points[am.to] = -sign; // restore the single opponent checker we had hit", "new": "b.points[am.to] = 0; // restore the single opponent checker we had hit"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G37", "aspect": "hitback", "stage": 13}, "text": {"must": ["hit", "back"]}}
+  },
+  {
+    "id": "SERVER-OPENING",
+    "phase": "server",
+    "rule": "Equal opening dice tie: the game stays in the opening roll.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:233; chunk-03.md:13",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "if (playerDie === computerDie) {", "new": "if (false && playerDie === computerDie) {"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G31", "aspect": "tie", "stage": 7}, "text": {"must": ["opening roll"]}}
+  },
+  {
+    "id": "SERVER-GAMEOVER",
+    "phase": "server",
+    "rule": "Bearing off the last checker sets the winner through the server.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:281-285; chunk-03.md:38",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "const win = checkWin(b, HUMAN);\n  if (win.won) {", "new": "const win = checkWin(b, HUMAN);\n  if (false && win.won) {"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G10", "aspect": "winner", "stage": 18}, "text": {"must": ["white", "won"]}}
+  },
+  {
+    "id": "SERVER-GAMEOVER-SCORE",
+    "phase": "server",
+    "rule": "A gammon win scores double points (pointsWon === 2).",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:61-63; chunk-03.md:38",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "return type === \"backgammon\" ? 3 : type === \"gammon\" ? 2 : 1;", "new": "return 1;"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G10", "aspect": "points", "stage": 18}, "text": {"must": ["gammon", "point"]}}
+  },
+  {
+    "id": "SERVER-NEWGAME-KEEPSCORE",
+    "phase": "server",
+    "rule": "/api/new carries gamesPlayed forward across games.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:214-218; chunk-03.md:34",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "  game.score = score;\n  game.gamesPlayed = gamesPlayed;", "new": "  game.score = { white: 0, black: 0 };\n  game.gamesPlayed = 0;"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G27", "aspect": "carried", "stage": 19}, "text": {"must": ["gamesPlayed"]}}
+  },
+  {
+    "id": "SERVER-EQUIV-ROUTE",
+    "phase": "server",
+    "rule": "The computer's turn may run whole inside /api/endturn, not step by step.",
+    "side": "n-a",
+    "spec": "gates-13-16.test.ts:190-192 (\"step by step through /api/ai, or whole inside /api/endturn\")",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "  handOverToAi();\n}", "new": "  handOverToAi();\n  while (game.turn === AI && !game.winner && game.phase !== \"doubleOffered\") actionAi();\n}"}]},
+    "checks": 3,
+    "expect": {"pass": true}
+  },
+  {
+    "id": "SERVER-EQUIV-KEY-ORDER",
+    "phase": "server",
+    "rule": "The serialized state's JSON key order is not part of the contract.",
+    "side": "n-a",
+    "spec": "pregate.ts:550-551 (presence-by-property, not order)",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "    turn: g.turn,\n    phase: g.phase,", "new": "    phase: g.phase,\n    turn: g.turn,"}]},
+    "checks": 3,
+    "expect": {"pass": true}
+  },
+  {
+    "id": "SERVER-EQUIV-EXTRA-KEY",
+    "phase": "server",
+    "rule": "Extra-but-harmless top-level state keys are permitted.",
+    "side": "n-a",
+    "spec": "chunk-03.md:22 (\"plus any route-specific extra fields\"); golden isRace is the live example",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "    isRace: isRace(b),", "new": "    isRace: isRace(b),\n    appBuild: 1,"}]},
+    "checks": 3,
+    "expect": {"pass": true}
+  },
+  {
+    "id": "SERVER-EQUIV-STATUS-TEXT",
+    "phase": "server",
+    "rule": "The new-game message is free wording, as long as it is clear.",
+    "side": "n-a",
+    "spec": "chunk-03.md (no fixed new-game message text)",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "game.message = \"New game. Roll to see who goes first.\";", "new": "game.message = \"Fresh game. Roll for the opening.\";"}]},
+    "checks": 3,
+    "expect": {"pass": true}
+  }
+]

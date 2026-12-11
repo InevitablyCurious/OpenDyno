@@ -91,3 +91,6 @@ challenges/*
 
 # opencode's working notes (its "hard-won knowledge" files): private, never published (Jerry, 2026-12-02).
 INFO.md
+
+# Fault-plant suite scratch (planted copies + cached roster) — never committed.
+tools/faults/.work/

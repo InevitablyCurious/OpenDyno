@@ -25,5 +25,11 @@ jobs:
       # Installs exactly what uv.lock pins, hashes checked; a newly published
       # release (a backdoored one included) cannot reach CI until the lock moves.
       - run: uv sync --locked --extra test --python 3.12
+      # Node 22 + the grader's pinned deps, so the fast fault-plant tier can
+      # grade engine/AI copies with the real grader (tests/test_fault_plants_fast.py).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --prefix grader
       - run: .venv/bin/ruff format --check .
       - run: PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -m "not slow" -p no:cacheprovider --tb=short -q
