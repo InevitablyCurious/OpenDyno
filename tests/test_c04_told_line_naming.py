@@ -304,7 +304,7 @@ def _mirror_items():
 # ── tests ────────────────────────────────────────────────────────────────────
 
 
-def test_phase12_token_set_is_the_expected_29() -> None:
+def test_phase12_token_set_is_the_expected_34() -> None:
     assert _phase12_tokens() == EXPECTED_TOKENS
     assert len(EXPECTED_TOKENS) == 34
 
@@ -384,8 +384,10 @@ def test_shared_guard_flags_planted_part_words() -> None:
             (
                 "G03",
                 "first",
-                "They ask your engine how many moves a roll allows, and the "
-                "number it gives back doesn't match.",
+                (
+                    "They ask your engine how many moves a roll allows, and the "
+                    "number it gives back doesn't match."
+                ),
             )
         ]
     ) == [("G03", "first")]

@@ -31,5 +31,17 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --prefix grader
+      # C22 ("the grader acts on the host outside its sandbox") is guarded ONLY by
+      # grader/meta/free-port.test.ts — a vitest test the pytest step never runs,
+      # so a host-side port kill would be caught nowhere. This runs the grader's
+      # own meta suite (its predicates, board reader, negative controls, freePort)
+      # as its own step. No Docker, no browser, no fixed port (free-port binds an
+      # ephemeral loopback port) and it finished in ~4 s locally. Its one OS
+      # dependency is `lsof` (freePort probes the port with it), which
+      # ubuntu-latest does not preinstall, so install it if absent.
+      - name: grader meta suite (guards the grader's own predicates, incl. C22)
+        run: |
+          command -v lsof >/dev/null || sudo apt-get install -y lsof
+          npm --prefix grader run test:meta
       - run: .venv/bin/ruff format --check .
       - run: PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m pytest -m "not slow" -p no:cacheprovider --tb=short -q

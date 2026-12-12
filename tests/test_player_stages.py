@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 
 import pytest
 
@@ -546,17 +547,24 @@ def _call_end(code: str, open_paren: int) -> int:
     raise AssertionError(f"unbalanced test call at offset {open_paren}")
 
 
-def _suite_markers() -> list[tuple[str, str, str, str]]:
-    """(file, owning gate token, marker kind, marker value) across the graded suite."""
+def _suite_markers(
+    grader_dir: Path | str | None = None,
+) -> list[tuple[str, str, str, str]]:
+    """(file, owning gate token, marker kind, marker value) across the graded suite.
+
+    `grader_dir` overrides the graded tree, so the guard can be exercised on a
+    scratch copy (the bite proof) without touching the real suite.
+    """
+    root = Path(grader_dir) if grader_dir is not None else _GRADER_DIR
     found = []
     for directory in ("backend", "frontend", "conformance"):
-        for path in sorted((_GRADER_DIR / directory).rglob("*.ts")):
+        for path in sorted((root / directory).rglob("*.ts")):
             code = _blank_comments(path.read_text(encoding="utf-8"))
             spans = [
                 (m.group(1), m.start(), _call_end(code, code.index("(", m.start())))
                 for m in _TITLE.finditer(code)
             ]
-            rel = path.relative_to(_GRADER_DIR).as_posix()
+            rel = path.relative_to(root).as_posix()
             for mark in _MARKER.finditer(code):
                 owners = [
                     token for token, start, end in spans if start <= mark.start() < end
@@ -627,17 +635,24 @@ def _message_after(code: str, at: int) -> str:
     return re.sub(r"\s+", " ", words).strip(" :,.")
 
 
-def _branch_messages() -> dict[str, set[str]]:
-    """gate.aspect → the distinct failure messages its asserts carry."""
+def _branch_messages(
+    grader_dir: Path | str | None = None,
+) -> dict[str, set[str]]:
+    """gate.aspect → the distinct failure messages its asserts carry.
+
+    `grader_dir` overrides the graded tree, so the guard can be exercised on a
+    scratch copy (the bite proof) without touching the real suite.
+    """
+    root = Path(grader_dir) if grader_dir is not None else _GRADER_DIR
     found: dict[str, set[str]] = {}
     for directory in ("backend", "frontend", "conformance"):
-        for path in sorted((_GRADER_DIR / directory).rglob("*.ts")):
+        for path in sorted((root / directory).rglob("*.ts")):
             code = _blank_comments(path.read_text(encoding="utf-8"))
             spans = [
                 (m.group(1), m.start(), _call_end(code, code.index("(", m.start())))
                 for m in _TITLE.finditer(code)
             ]
-            rel = path.relative_to(_GRADER_DIR).as_posix()
+            rel = path.relative_to(root).as_posix()
             for mark in _MARKER.finditer(code):
                 if mark.group(1) != "aspect":
                     continue
@@ -686,6 +701,30 @@ def test_a_key_shared_by_different_failures_has_a_line_true_for_each() -> None:
     assert shared == {}, "\n".join(
         f"{key}: {sorted(msgs)}" for key, msgs in sorted(shared.items())
     )
+
+
+def test_the_shared_key_guard_flags_a_planted_two_message_aspect(tmp_path) -> None:
+    # The bite proof: one aspect ("shared") carries two different failure
+    # messages on a check with no line at all, so the guard's own filter must
+    # name F99.shared. F99 is synthetic: no line, no one-line-fits exemption.
+    (tmp_path / "frontend").mkdir(parents=True)
+    (tmp_path / "frontend" / "planted.spec.ts").write_text(
+        'test("[F99] REQ-X — a planted check", () => {\n'
+        '  expect(a, "[aspect: shared] the piece moved").toBe(b);\n'
+        '  expect(c, "[aspect: shared] the dice changed").toBe(d);\n'
+        "});\n"
+    )
+    lines = load_feedback_overrides_from_failures(_PACK.dir)
+    messages = _branch_messages(tmp_path)
+    assert messages["F99.shared"] == {"the piece moved", "the dice changed"}
+    shared = {
+        key: msgs
+        for key, msgs in messages.items()
+        if len(msgs) > 1
+        and "{measured}" not in (lines.get(key) or {}).get("first", "")
+        and key not in _ONE_LINE_FITS_EVERY_BRANCH
+    }
+    assert list(shared) == ["F99.shared"]
 
 
 # ── C21: every told failure point must carry its own claim ───────────────────
@@ -1105,12 +1144,19 @@ def _conformance_compliant(args: str) -> bool:
     )  # HTTP-form / NO ANSWER interceptor
 
 
-def _unmarked_failure_points() -> list[tuple[str, str]]:
-    """(check, "rel:line") for every unmarked failure point across the graded suite."""
+def _unmarked_failure_points(
+    grader_dir: Path | str | None = None,
+) -> list[tuple[str, str]]:
+    """(check, "rel:line") for every unmarked failure point across the graded suite.
+
+    `grader_dir` overrides the graded tree, so the guard can be exercised on a
+    scratch copy (the bite proof) without touching the real suite.
+    """
+    root = Path(grader_dir) if grader_dir is not None else _GRADER_DIR
     unmarked: list[tuple[str, str]] = []
     for directory in ("backend", "frontend"):
-        for path in sorted((_GRADER_DIR / directory).rglob("*.ts")):
-            rel = path.relative_to(_GRADER_DIR).as_posix()
+        for path in sorted((root / directory).rglob("*.ts")):
+            rel = path.relative_to(root).as_posix()
             code = _strip_comments(path.read_text(encoding="utf-8"))
             direct, callsites, closure = _scan_ts(code, rel)
             for tok, line, args in direct:
@@ -1121,7 +1167,7 @@ def _unmarked_failure_points() -> list[tuple[str, str]]:
                 if (not _compliant(callargs)) and not any(_compliant(m) for m in msgs):
                     unmarked.append((tok, f"{rel}:{line}"))
     pregate = _strip_comments(
-        (_GRADER_DIR / "conformance" / "pregate.ts").read_text(encoding="utf-8")
+        (root / "conformance" / "pregate.ts").read_text(encoding="utf-8")
     )
     for check, line, args in _scan_conformance(pregate):
         if not _conformance_compliant(args):
@@ -1148,11 +1194,86 @@ def test_every_told_failure_point_says_what_failed() -> None:
     )
 
 
+def test_the_failure_point_guard_flags_a_planted_unmarked_point(tmp_path) -> None:
+    # The bite proof: a guard nobody has watched fail is not a guard (C15). The
+    # planted check is F99 — synthetic, so no allowlist row can excuse it — and
+    # its expect carries no marker at all, so the scan must name it.
+    (tmp_path / "frontend").mkdir(parents=True)
+    (tmp_path / "backend").mkdir(parents=True)
+    (tmp_path / "conformance").mkdir(parents=True)
+    (tmp_path / "conformance" / "pregate.ts").write_text("")
+    (tmp_path / "frontend" / "planted.spec.ts").write_text(
+        'test("[F99] REQ-X — a planted check", () => {\n  expect(a).toBe(b);\n});\n'
+    )
+    unmarked = _unmarked_failure_points(tmp_path)
+    missing = sorted(
+        f"{check} {loc}" for check, loc in unmarked if check not in _ALLOWLIST
+    )
+    assert missing == ["F99 frontend/planted.spec.ts:2"]
+
+
 # Needs edges that can never apply together with the reverse edge, so they form no
 # real cycle. F30's boardcolours waits on F29 only when the bar is drawn over a
 # point box; F29 fails its overlap aspect in exactly that case, before it reaches
 # its blend aspect, the only place it waits on F30 (run 1793876536 cell 1).
 _EXCLUSIVE_NEEDS: frozenset[tuple[str, str]] = frozenset({("F30", "F29")})
+
+
+def _needs_violations(
+    markers: list[tuple[str, str, str, str]], known: set[str], stages: list
+) -> list[str]:
+    """The needs-marker violations the C16 guard refuses (empty = clean).
+
+    A needed check must be one the player can hear: withholding a stuck check is
+    only honest when the check it names has a complaint line of its own, is no
+    later than its owner's stage (a setup step excepted), is not the owner
+    itself, and closes no needs cycle. `markers` is `_suite_markers()` (a scratch
+    tree's, for the bite proof), `known` the loaded complaint keys, `stages` the
+    loaded STAGES.
+    """
+    violations: list[str] = []
+    graph: dict[str, set[str]] = {}
+    for rel, owner, kind, value in markers:
+        if kind not in ("needs", "setupneeds"):
+            continue
+        own_stage = stage_of(f"[{owner}] x", stages).number
+        for ident in value.split():
+            if ident == owner:
+                violations.append(f"{rel}: {owner} needs itself")
+                continue
+            if ident not in known:
+                violations.append(
+                    f"{rel}: {owner} needs {ident}, which has no complaint line"
+                )
+                continue
+            needed = stage_of(
+                ident if ident.startswith("REQ-") else f"[{ident}] x", stages
+            ).number
+            # A setup step is never told: when its owner fails, the owner is told
+            # at its own moment, so a conformance check at the first moment may
+            # wait on a gameplay check (G35's played turn waits on G11).
+            if kind != "setupneeds" and needed > own_stage:
+                violations.append(
+                    f"{rel}: {owner} (stage {own_stage}) needs {ident} (stage {needed})"
+                )
+                continue
+            if (owner, ident) in _EXCLUSIVE_NEEDS:
+                continue
+            graph.setdefault(owner, set()).add(ident)
+    if not graph:
+        violations.append("no needs markers found — the scan is not reading the suite")
+        return violations
+
+    def visit(node: str, path: tuple[str, ...]) -> None:
+        if node in path:
+            violations.append(f"needs cycle: {' -> '.join(path + (node,))}")
+            return
+        for nxt in graph.get(node, ()):
+            visit(nxt, path + (node,))
+
+    for start in graph:
+        visit(start, ())
+    return violations
 
 
 def test_a_needed_check_exists_in_the_same_or_an_earlier_stage_and_never_in_a_cycle() -> (
@@ -1161,37 +1282,23 @@ def test_a_needed_check_exists_in_the_same_or_an_earlier_stage_and_never_in_a_cy
     # A needed check must be one the player can hear: withholding a stuck check
     # is only honest when the check it names has a complaint line of its own.
     known = set(load_feedback_overrides_from_failures(_PACK.dir))
-    graph: dict[str, set[str]] = {}
-    for rel, owner, kind, value in _suite_markers():
-        if kind not in ("needs", "setupneeds"):
-            continue
-        own_stage = stage_of(f"[{owner}] x", STAGES).number
-        for ident in value.split():
-            assert ident != owner, f"{rel}: {owner} needs itself"
-            assert ident in known, (
-                f"{rel}: {owner} needs {ident}, which has no complaint line"
-            )
-            needed = stage_of(
-                ident if ident.startswith("REQ-") else f"[{ident}] x", STAGES
-            ).number
-            # A setup step is never told: when its owner fails, the owner is told
-            # at its own moment, so a conformance check at the first moment may
-            # wait on a gameplay check (G35's played turn waits on G11).
-            assert kind == "setupneeds" or needed <= own_stage, (
-                f"{rel}: {owner} (stage {own_stage}) needs {ident} (stage {needed})"
-            )
-            if (owner, ident) in _EXCLUSIVE_NEEDS:
-                continue
-            graph.setdefault(owner, set()).add(ident)
-    assert graph, "no needs markers found — the scan is not reading the suite"
+    violations = _needs_violations(_suite_markers(), known, STAGES)
+    assert violations == [], "\n".join(violations)
 
-    def visit(node: str, path: tuple[str, ...]) -> None:
-        assert node not in path, f"needs cycle: {' -> '.join(path + (node,))}"
-        for nxt in graph.get(node, ()):
-            visit(nxt, path + (node,))
 
-    for start in graph:
-        visit(start, ())
+def test_the_needs_guard_flags_a_planted_self_need(tmp_path) -> None:
+    # The bite proof: F33 needs itself, so withholding it would hide a fault the
+    # player met behind a check that can never be clean. The real suite has no
+    # self-need; this scratch tree does.
+    (tmp_path / "frontend").mkdir(parents=True)
+    (tmp_path / "frontend" / "planted.spec.ts").write_text(
+        'test("[F33] REQ-DOUBLES — a double", () => {\n'
+        '  expect(a, "[needs: F33] its own gate").toBe(b);\n'
+        "});\n"
+    )
+    known = set(load_feedback_overrides_from_failures(_PACK.dir))
+    violations = _needs_violations(_suite_markers(tmp_path), known, STAGES)
+    assert any("F33 needs itself" in v for v in violations), violations
 
 
 def test_a_new_complaint_from_a_check_already_told_is_a_first_sighting() -> None:
