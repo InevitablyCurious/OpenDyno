@@ -1,1 +1,1 @@
-Your engine still doesn't follow the rule for a turn where each number could be played on its own but not both.
+Your engine still doesn't follow the rule for a turn: it plays both numbers whenever both can be played; when each could be played on its own but not both, it plays the bigger one, and that is the only legal turn.

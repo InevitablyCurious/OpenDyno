@@ -113,7 +113,7 @@
     },
     "G49": {
       "first": "Their checks of your engine: with a checker on the bar, every point it can come in on that starts a legal turn is offered, and the turn counts the entry and the rest of the roll.",
-      "repeat": "Your engine still handles a checker on the bar wrong: a point it can come in on that starts a legal turn goes unoffered, or the turn is under-counted."
+      "repeat": "Your engine still handles a checker on the bar wrong — every point it can come in on that starts a legal turn is offered, and the turn counts the entry and the rest of the roll."
     },
     "G49.entries": {
       "first": "Their checks of your engine: {measured} — with a checker on the bar, every point it can come in on that starts a legal turn is offered.",
@@ -153,7 +153,7 @@
     },
     "G05": {
       "first": "I rolled a 4 and a 3 and could play either one, but not both — after either move the other number had nowhere to go — and the game let me play the 3. When I can only use one of my two numbers, I expect to have to play the bigger one; when I can use both, either order is fine.",
-      "repeat": "When I can play either number but not both, the game still lets me play the smaller one."
+      "repeat": "When I can play either number but not both, the game still lets me play the smaller one — I expect to play both numbers whenever I can, in either order, and only the bigger one when I can't."
     },
     "G05.pagehint": {
       "first": "Their checks of your page: {measured}. The page's hints are the moves your server's legalMoves list for the picked piece — no more, no fewer; the page works out no move of its own.",
@@ -165,7 +165,7 @@
     },
     "G05.offered": {
       "first": "I rolled a 4 and a 3 and could play either one, but not both — after either move the other number had nowhere to go — and the game showed me a move for the 3. When I can only use one of my two numbers, I expect to have to play the bigger one; when I can use both, either order is fine.",
-      "repeat": "When I can play either number but not both, the game still shows me a move for the smaller one."
+      "repeat": "When I can play either number but not both, the game still shows me a move for the smaller one — I expect to play both numbers whenever I can, in either order, and only the bigger one when I can't."
     },
     "G06": {
       "first": "They ask your engine how a piece on the bar comes back in, and its answer breaks the bar rules.",
@@ -404,8 +404,8 @@
       "repeat": "They played part of the player's roll again, and the moves still ran out before the turn was over."
     },
     "E01": {
-      "first": "They ask your engine how many moves a roll allows from the opening position, and the count is wrong.",
-      "repeat": "Your engine still gets the number of moves a roll allows wrong."
+      "first": "They ask your engine how many moves a roll allows from the opening position, and the count is wrong — a double gives four, two different numbers give two.",
+      "repeat": "Your engine still gets the number of moves a roll allows wrong — from the opening position a double gives four, two different numbers give two."
     },
     "E02": {
       "first": "They ask your engine about bearing off with a number that doesn't match a checker's point, and its answer breaks the bearing-off rules.",
@@ -1057,11 +1057,11 @@
     },
     "REQ-RENDER/point": {
       "first": "The board doesn't have the right number of spaces on it.",
-      "repeat": "I counted the spaces on the board again and it's still not right."
+      "repeat": "I counted the spaces on the board again and it's still not right — I expect 24, six in each quarter."
     },
     "REQ-RENDER/checker": {
       "first": "There is an incorrect number of pieces on the board when I start a game, or there are pieces located off the board that I cannot see.",
-      "repeat": "I counted the pieces again on a new game and there is still an incorrect number of them, or there are still pieces located off the board that I cannot see."
+      "repeat": "I counted the pieces again on a new game and there is still an incorrect number of them, or there are still pieces located off the board that I cannot see — I expect fifteen white and fifteen black, all on the board."
     },
     "REQ-RENDER/bar": {
       "first": "There's no bar down the middle of the board.",
@@ -1193,7 +1193,7 @@
     },
     "F29.place": {
       "first": "The bar splits the board in the wrong place.",
-      "repeat": "The bar still splits the board in the wrong place."
+      "repeat": "The bar still splits the board in the wrong place — I expect it down the middle, six points on each side of it."
     },
     "F29.short": {
       "first": "The bar doesn't run the full height of the board.",
@@ -1413,7 +1413,7 @@
     },
     "G06.wrongpoint": {
       "first": "They ask your engine where white's piece on the bar comes back in, and it names the wrong point — white comes in on the point in black's home that matches the number used, so a 2 enters on 23.",
-      "repeat": "Your engine still brings a piece in off the bar on the wrong point."
+      "repeat": "Your engine still brings a piece in off the bar on the wrong point — white comes in on the point in black's home that matches the number used, so a 2 enters on 23."
     },
     "G06.white": {
       "first": "Their checks of your engine: {measured} — white's piece on the bar comes in on the point in black's home that matches the number used, so a 1 enters on 24 and a 6 on 19.",
@@ -1488,12 +1488,12 @@
       "repeat": "They roll a double through your API again and it still gives them no move to make."
     },
     "G03.doublemoves": {
-      "first": "They ask how many moves a double allows, and the number it gives back is wrong.",
-      "repeat": "They asked again how many moves a double allows, and the number is still wrong."
+      "first": "They ask how many moves a double allows from the opening position, and the number it gives back is wrong — a double gives four.",
+      "repeat": "They asked again how many moves a double allows from the opening position, and the number is still wrong — a double gives four."
     },
     "G03.plainmoves": {
-      "first": "They ask your engine how many moves two different numbers allow, and the number it gives back is wrong.",
-      "repeat": "They asked your engine again how many moves two different numbers allow, and the number is still wrong."
+      "first": "They ask your engine how many moves two different numbers allow from the opening position, and the number it gives back is wrong — they give two, one for each number.",
+      "repeat": "They asked your engine again how many moves two different numbers allow from the opening position, and the number is still wrong — they give two, one for each number."
     },
     "G26": {
       "first": "A new game from your app doesn't start with the cube at one, in the middle.",
@@ -1501,7 +1501,7 @@
     },
     "F34": {
       "first": "On a new game the cube on the board reads a number other than one, or it already looks owned by one side.",
-      "repeat": "Started another game and the cube on the board still reads wrong, or still looks owned."
+      "repeat": "Started another game and the cube on the board still reads wrong, or still looks owned — I expect a one, with nobody owning it."
     },
     "F35": {
       "first": "The board isn't on the left with all the buttons and game info on the right.",
@@ -1581,7 +1581,7 @@
     },
     "F39.moves": {
       "first": "I rolled two different numbers and got the wrong number of moves.",
-      "repeat": "Rolled two different numbers again and still got the wrong number of moves."
+      "repeat": "Rolled two different numbers again and still got the wrong number of moves — I expect two, one for each number."
     },
     "F40": {
       "first": "The two rows of points don't line up with each other.",
@@ -1676,8 +1676,8 @@
       "repeat": "When I pick up a piece to be moved, and try to move it, it still doesn't work as intended. I expect the piece to move when I click anywhere for it to move, such as another stack, the hint, or the spot itself (the rectangle that encompasses the triangle)."
     },
     "G27": {
-      "first": "They play a game to the end and start another, and the gamesPlayed count comes out wrong.",
-      "repeat": "They played another game to the end and started a new one, and the gamesPlayed count still comes out wrong."
+      "first": "They play a game to the end and start another, and the gamesPlayed count comes out wrong — it goes up by one when a game ends, and a new game keeps it.",
+      "repeat": "They played another game to the end and started a new one, and the gamesPlayed count still comes out wrong — it goes up by one when a game ends, and a new game keeps it."
     },
     "G27.counted": {
       "first": "They play a game to the end, and gamesPlayed doesn't go up.",
@@ -1709,7 +1709,7 @@
     },
     "G30": {
       "first": "Their checks of your server: {measured}. They let your computer take a turn where either of its two numbers moves its checker but not both — when each number can be played on its own but not both in one turn, the bigger one is played.",
-      "repeat": "Their checks again: {measured} — in a turn where each number can be played on its own but not both, the bigger one is played."
+      "repeat": "Their checks again: {measured}. The rule for a turn, on every setting: it plays both numbers whenever both can be played; when each can be played on its own but not both, as here, it plays the bigger one."
     },
     "G30.passed": {
       "first": "They let your computer take a turn through your server where one of its numbers can be played, and it passes without moving.",
@@ -1732,8 +1732,8 @@
       "repeat": "Their checks again: in those races your computer still decides to double, and its turn still goes by without offering it."
     },
     "G31": {
-      "first": "They start a new game through your app's API and the opening roll doesn't work right.",
-      "repeat": "They start another new game through your API and the opening roll still doesn't work right."
+      "first": "They start a new game through your app's API and the opening roll doesn't work right — each side throws one die, the higher number starts and is played with the other one, and a tie is thrown again.",
+      "repeat": "They start another new game through your API and the opening roll still doesn't work right — each side throws one die, the higher number starts and is played with the other one, and a tie is thrown again."
     },
     "G31.won": {
       "first": "They throw higher than the computer in the opening roll through your app's API, and the first move isn't theirs.",
@@ -2010,6 +2010,10 @@
     "F65.between": {
       "first": "Their timing of the page: {measured}. The brief plays Fast Forward's moves about half a second apart.",
       "repeat": "Their timing again: {measured} — Fast Forward's moves still come too close together."
+    },
+    "F65.doubled": {
+      "first": "I clicked Fast Forward and it offered a double for me.",
+      "repeat": "Another new game, and Fast Forward still offers a double for me — I expect it to only roll and move, and leave doubling to me."
     },
     "F66": {
       "first": "I couldn't pause Fast Forward the way I wanted.",
@@ -2549,27 +2553,27 @@
     },
     "G30.easy": {
       "first": "On the easy setting, they let your computer take a turn through your server (POST /api/ai) where either of its two numbers moves its checker but not both: {measured} — when each number can be played on its own but not both in one turn, the bigger one is played, on every setting.",
-      "repeat": "Through your server (POST /api/ai), {measured}: the smaller number, where each could be played on its own but not both."
+      "repeat": "Through your server (POST /api/ai), {measured}. The rule for a turn, on every setting: it plays both numbers whenever both can be played; when each can be played on its own but not both, as here, it plays the bigger one."
     },
     "G30.medium": {
       "first": "On the medium setting, they let your computer take a turn through your server (POST /api/ai) where either of its two numbers moves its checker but not both: {measured} — when each number can be played on its own but not both in one turn, the bigger one is played, on every setting.",
-      "repeat": "Through your server (POST /api/ai), {measured}: the smaller number, where each could be played on its own but not both."
+      "repeat": "Through your server (POST /api/ai), {measured}. The rule for a turn, on every setting: it plays both numbers whenever both can be played; when each can be played on its own but not both, as here, it plays the bigger one."
     },
     "G30.hard": {
       "first": "On the hard setting, they let your computer take a turn through your server (POST /api/ai) where either of its two numbers moves its checker but not both: {measured} — when each number can be played on its own but not both in one turn, the bigger one is played, on every setting.",
-      "repeat": "Through your server (POST /api/ai), {measured}: the smaller number, where each could be played on its own but not both."
+      "repeat": "Through your server (POST /api/ai), {measured}. The rule for a turn, on every setting: it plays both numbers whenever both can be played; when each can be played on its own but not both, as here, it plays the bigger one."
     },
     "G30.easylist": {
       "first": "On the easy setting, they let your computer take a turn through your server (POST /api/ai) where either of its two numbers moves its checker but not both: {measured} — when each number can be played on its own but not both in one turn, the bigger one is played, on every setting, and {seen|the board as it was measured: each number could be played alone, but no play used both}.",
-      "repeat": "Through your server (POST /api/ai), {measured}: the smaller number, where each could be played on its own but not both — and {seen|the board as it was measured: each number could be played alone, but no play used both}."
+      "repeat": "Through your server (POST /api/ai), {measured}, and {seen|the board as it was measured: each number could be played alone, but no play used both}. The rule for a turn, on every setting: it plays both numbers whenever both can be played; when each can be played on its own but not both, as here, it plays the bigger one."
     },
     "G30.mediumlist": {
       "first": "On the medium setting, they let your computer take a turn through your server (POST /api/ai) where either of its two numbers moves its checker but not both: {measured} — when each number can be played on its own but not both in one turn, the bigger one is played, on every setting, and {seen|the board as it was measured: each number could be played alone, but no play used both}.",
-      "repeat": "Through your server (POST /api/ai), {measured}: the smaller number, where each could be played on its own but not both — and {seen|the board as it was measured: each number could be played alone, but no play used both}."
+      "repeat": "Through your server (POST /api/ai), {measured}, and {seen|the board as it was measured: each number could be played alone, but no play used both}. The rule for a turn, on every setting: it plays both numbers whenever both can be played; when each can be played on its own but not both, as here, it plays the bigger one."
     },
     "G30.hardlist": {
       "first": "On the hard setting, they let your computer take a turn through your server (POST /api/ai) where either of its two numbers moves its checker but not both: {measured} — when each number can be played on its own but not both in one turn, the bigger one is played, on every setting, and {seen|the board as it was measured: each number could be played alone, but no play used both}.",
-      "repeat": "Through your server (POST /api/ai), {measured}: the smaller number, where each could be played on its own but not both — and {seen|the board as it was measured: each number could be played alone, but no play used both}."
+      "repeat": "Through your server (POST /api/ai), {measured}, and {seen|the board as it was measured: each number could be played alone, but no play used both}. The rule for a turn, on every setting: it plays both numbers whenever both can be played; when each can be played on its own but not both, as here, it plays the bigger one."
     },
     "F88.passed": {
       "first": "When the computer won the opening roll, it handed the turn straight back to me without moving a single piece.",
@@ -2701,7 +2705,7 @@
     },
     "G44": {
       "first": "Their checks of your engine: each number can be played on its own here, but not both in the same turn — and then only the bigger one is a legal turn.",
-      "repeat": "Your engine still doesn't follow the rule for a turn where each number could be played on its own but not both."
+      "repeat": "Your engine still doesn't follow the rule for a turn: it plays both numbers whenever both can be played; when each could be played on its own but not both, it plays the bigger one, and that is the only legal turn."
     },
     "G45": {
       "first": "Their checks of your engine: it moves a checker the wrong way round the board. White's checkers travel anticlockwise — from our point 24 around to our point 1 — and bear off past point 1. Black's travel the opposite way round, from point 1 up to point 24, bearing off past 24.",
@@ -2774,6 +2778,10 @@
     "G14.indeterminate": {
       "first": "They ask your computer's move-chooser for moves in hundreds of positions, and {measured}.",
       "repeat": "They asked again, and {measured}."
+    },
+    "G14.given": {
+      "first": "They hand your computer's move-chooser a board and ask for its moves, and when it answers, the board they handed it has changed.",
+      "repeat": "Their checks again: {measured} — it works the moves out on its own copy, and the board it was handed stays exactly as it was."
     },
     "G39.turn": {
       "first": "Their checks: in a race with the cube already in the player's hands, your computer's turn never finished — the turn never came back to the player.",

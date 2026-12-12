@@ -183,6 +183,40 @@
     "expect": { "told": { "check": "F64", "aspect": "label", "stage": 16 }, "text": { "must": ["doesn't say Fast Forward"] } }
   },
   {
+    "id": "BOARD-L3-FF-DOUBLES",
+    "phase": "board",
+    "layer": 3,
+    "rule": "Fast Forward never offers a double of the player's own.",
+    "side": "white",
+    "spec": "chunk-04-l3-gameplay.md ('It never offers a double of your own.')",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "async function ffRoll() {\n",
+          "new": "async function ffRoll() {\n  if (state.canDouble) {\n    const d = await api(\"/api/double\");\n    state = d; reconcile(d); render(); updateUI();\n    if (d.winner) { showGameOver(d); return; }\n  }\n"
+        }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "told": {
+        "check": "F65",
+        "aspect": "doubled",
+        "stage": 18
+      },
+      "text": {
+        "must": [
+          "Fast Forward",
+          "a double for me"
+        ],
+        "must_not": [
+          "wasn't over"
+        ]
+      }
+    }
+  },
+  {
     "id": "BOARD-L3-UNDO-NEVER",
     "phase": "board",
     "layer": 3,

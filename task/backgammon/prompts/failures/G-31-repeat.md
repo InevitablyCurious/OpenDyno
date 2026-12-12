@@ -1,1 +1,1 @@
-They start another new game through your API and the opening roll still doesn't work right.
+They start another new game through your API and the opening roll still doesn't work right — each side throws one die, the higher number starts and is played with the other one, and a tie is thrown again.

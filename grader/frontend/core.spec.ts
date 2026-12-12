@@ -3694,15 +3694,26 @@ test("[F65] REQ-FASTFORWARD-PLAYOUT — Fast Forward plays the race out to a win
   await recordFrames(page, "white");
   await page.waitForTimeout(200);
   const { at: clickAt, dice: atClick } = await diceNow(page);
+  // Fast Forward never offers a double of the player's own (chunk-04-l3): the
+  // page asks for one only through POST /api/double. Counted from the click, and
+  // judged before the play-out is: a double the computer passes ends the game at
+  // once, and one left waiting stops it, and neither is the play-out's fault.
+  let doubles = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && new URL(request.url()).pathname === "/api/double") doubles += 1;
+  });
   await button.click();
   await pageKeepsAnswering(page, "[needs: F66] the page stopped answering after Fast Forward was clicked");
 
-  await expect
+  const unfinished = await expect
     .poll(async () => (await readState(page)).phase, {
       message: "[aspect: played] [needs: F64] a minute after one click the race had not finished",
       timeout: 60_000,
     })
-    .toBe("gameover");
+    .toBe("gameover")
+    .then(() => null, (error: Error) => error);
+  expect(doubles, `[aspect: doubled] [needs: F64] Fast Forward asked for a double of the player's own ${doubles} time(s)`).toBe(0);
+  if (unfinished) throw unfinished;
   await expect(
     page.getByTestId("modalOverlay"),
     "[aspect: popup] [needs: F51 F53] the race played out and no end-of-game pop-up showed",

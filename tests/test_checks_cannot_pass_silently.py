@@ -124,21 +124,48 @@ _DEADLINE_LOOP = (
     re.compile(r"for\s*\([^)]*Date\.now\(\)\s*\+[^)]*;\s*[^)]*Date\.now\(\)\s*<"),
 )
 
+# The check or named function a line sits in: the last one opened above it.
+_OWNER = re.compile(
+    r"^\s*(?:it|test)\w*\(\s*[\"'`]\[?([\w/.-]+)"
+    r"|^\s*(?:export )?(?:async )?function (\w+)"
+    r"|^\s*(?:export )?const (\w+) = (?:async )?(?:<[^>]*>\s*)?\(",
+)
+
 # (key, rel path, 1-based line, snippet)
 Offender = tuple[str, str, int, str]
+
+
+def _keyed(code: str, rel: str, hits: list[tuple[int, str]]) -> list[Offender]:
+    """The hits as offenders, each keyed by WHERE IT LIVES -- its file, the check
+    or function around it and its own code -- never by its line number: an edit
+    higher up the file moves every line and none of the sites."""
+    owners = []
+    owner = "top"
+    for line in code.splitlines():
+        if match := _OWNER.match(line):
+            owner = next(group for group in match.groups() if group)
+        owners.append(owner)
+    seen: dict[str, int] = {}
+    offenders: list[Offender] = []
+    for lineno, snippet in sorted(hits):
+        base = f"{rel} {owners[lineno - 1]}: {snippet[:70]}"
+        seen[base] = seen.get(base, 0) + 1
+        key = base if seen[base] == 1 else f"{base} #{seen[base]}"
+        offenders.append((key, rel, lineno, snippet))
+    return offenders
 
 
 def _line_hits(
     text: str, patterns: tuple[re.Pattern[str], ...], *, rel: str
 ) -> list[Offender]:
     """Every line matching one of `patterns`, one offender per line."""
-    offenders: list[Offender] = []
-    for lineno, line in enumerate(_strip_comments(text).splitlines(), 1):
-        if any(pattern.search(line) for pattern in patterns):
-            offenders.append(
-                (f"{rel}:{lineno}", rel, lineno, " ".join(line.split())[:200])
-            )
-    return offenders
+    code = _strip_comments(text)
+    hits = [
+        (lineno, " ".join(line.split())[:200])
+        for lineno, line in enumerate(code.splitlines(), 1)
+        if any(pattern.search(line) for pattern in patterns)
+    ]
+    return _keyed(code, rel, hits)
 
 
 def _block_hits(
@@ -146,19 +173,12 @@ def _block_hits(
 ) -> list[Offender]:
     """Every block matching one of `patterns`, one offender per match."""
     code = _strip_comments(text)
-    offenders: list[Offender] = []
-    for pattern in patterns:
-        for match in pattern.finditer(code):
-            lineno = code.count("\n", 0, match.start()) + 1
-            offenders.append(
-                (
-                    f"{rel}:{lineno}",
-                    rel,
-                    lineno,
-                    " ".join(match.group().split())[:200],
-                )
-            )
-    return offenders
+    hits = [
+        (code.count("\n", 0, match.start()) + 1, " ".join(match.group().split())[:200])
+        for pattern in patterns
+        for match in pattern.finditer(code)
+    ]
+    return _keyed(code, rel, hits)
 
 
 def detect_1_early_return(text: str, *, rel: str = "<text>") -> list[Offender]:
@@ -192,93 +212,93 @@ EXCEPTIONS_1 = ExceptionList(
     "checks that abandon an assertion behind an `if`",
     [
         entry(
-            "grader/backend/gates-01-08.test.ts:835",
+            "grader/backend/gates-01-08.test.ts apply: if (clone === null) return;",
             "G48: an unoffered move asserts nothing for that case -- a pass, never "
             "a fail (documented deliberate, grader/INFO.md HW-precondition-if-guard)",
         ),
         entry(
-            "grader/backend/gates-01-08.test.ts:854",
+            "grader/backend/gates-01-08.test.ts apply: if (clone === null) return; #2",
             "G48 (hit): an unoffered move asserts nothing for that case -- a pass, "
             "never a fail (documented deliberate, HW-precondition-if-guard)",
         ),
         entry(
-            "grader/backend/gates-01-08.test.ts:875",
+            "grader/backend/gates-01-08.test.ts apply: if (clone === null) return; #3",
             "G48 (hit, black): an unoffered move asserts nothing for that case -- a "
             "pass, never a fail (documented deliberate, HW-precondition-if-guard)",
         ),
         entry(
-            "grader/backend/gates-01-08.test.ts:891",
+            "grader/backend/gates-01-08.test.ts apply: if (clone === null) return; #4",
             "G48 (bar): an unoffered move asserts nothing for that case -- a pass, "
             "never a fail (documented deliberate, HW-precondition-if-guard)",
         ),
         entry(
-            "grader/backend/gates-01-08.test.ts:909",
+            "grader/backend/gates-01-08.test.ts apply: if (clone === null) return; #5",
             "G48 (bar, black): an unoffered move asserts nothing for that case -- a "
             "pass, never a fail (documented deliberate, HW-precondition-if-guard)",
         ),
         entry(
-            "grader/backend/gates-01-08.test.ts:924",
+            "grader/backend/gates-01-08.test.ts apply: if (clone === null) return; #6",
             "G48 (bearoff): an unoffered move asserts nothing for that case -- a "
             "pass, never a fail (documented deliberate, HW-precondition-if-guard)",
         ),
         entry(
-            "grader/backend/gates-01-08.test.ts:941",
+            "grader/backend/gates-01-08.test.ts apply: if (clone === null) return; #7",
             "G48 (bearoff, black): an unoffered move asserts nothing for that case "
             "-- a pass, never a fail (documented deliberate)",
         ),
         entry(
-            "grader/backend/gates-01-08.test.ts:956",
+            "grader/backend/gates-01-08.test.ts apply: if (clone === null) return; #8",
             "G48 (bearoff, black): an unoffered move asserts nothing for that case "
             "-- a pass, never a fail (documented deliberate)",
         ),
         entry(
-            "grader/backend/gates-13-16.test.ts:125",
+            "grader/backend/gates-13-16.test.ts moveUsingThree: if (!moveUsingThree) return;",
             "G13: the assertion directly above already failed, so the early return "
             "is only the type narrowing -- no assertion is abandoned",
         ),
         entry(
-            "grader/frontend/core.spec.ts:101",
+            "grader/frontend/core.spec.ts revealHints: if (shown) return;",
             "revealHints: the helper's own loop exit once hints showed; the throw "
             "after the loop is the failure, so nothing is abandoned",
         ),
         entry(
-            "grader/frontend/core.spec.ts:779",
+            "grader/frontend/core.spec.ts pastBy: if (await pastBy(4_000)) return;",
             "the page had already rolled past the tie by itself: a success "
             "short-circuit, and the press-and-assert pair below runs otherwise",
         ),
         entry(
-            "grader/frontend/core.spec.ts:1245",
+            "grader/frontend/core.spec.ts tick: if (!w.__pace.on) return;",
             "recordFrames' tick: the page cleared `__pace.on`, so the recorder "
             "stops -- a loop exit, not an abandoned assertion",
         ),
         entry(
-            "grader/frontend/core.spec.ts:1888",
+            "grader/frontend/core.spec.ts playUntilTurnOver: if (playedOut(s)) return;",
             "playUntilTurnOver: the turn is already over, so there is nothing left "
             "to click -- a helper loop exit",
         ),
         entry(
-            "grader/frontend/core.spec.ts:2104",
+            "grader/frontend/core.spec.ts tick: if (busy || stopped) return;",
             "the F48 turn watch's re-entry guard: a tick landing while the last "
             "request is in flight is skipped; the 50 ms interval still runs",
         ),
         entry(
-            "grader/frontend/core.spec.ts:3233",
+            "grader/frontend/core.spec.ts clickable: if (usableIds.length === 0) return;",
             "F52: nothing usable to compare, so the whole check passes with no "
             "assertion -- the comment defers to F61 but nothing records a "
             "non-verdict (OFFENDER: a pass with nothing measured)",
         ),
         entry(
-            "grader/frontend/core.spec.ts:3250",
+            'grader/frontend/core.spec.ts label: if (still.phase !== "openingRoll" || (still.dice ?? []).length > 0) re',
             "F52: a page that auto-rolled the opening (F61's fault) returns here "
             "before any assertion, so F52 passes silently (OFFENDER)",
         ),
         entry(
-            "grader/frontend/core.spec.ts:3797",
+            "grader/frontend/core.spec.ts playersOf: if (carried) return;",
             "the poll already saw the pieces move after Pause: a success "
             "short-circuit before the 'stopped at the turn end' assertion",
         ),
         entry(
-            "grader/meta/checker-finder.test.ts:77",
+            "grader/meta/checker-finder.test.ts putPixel: if (x < 0 || y < 0 || x >= width || y >= height) return;",
             "paintPixel clips a pixel outside the buffer; the rectangle helper's "
             "loops stay in bounds, so the clipping return abandons nothing",
         ),
@@ -289,54 +309,54 @@ EXCEPTIONS_2 = ExceptionList(
     "checks with a catch that swallows the failure",
     [
         entry(
-            "grader/backend/gates-13-16.test.ts:80",
+            "grader/backend/gates-13-16.test.ts waitForExitWithTimeout: catch { }",
             "best-effort SIGKILL of the timed-out child; the resolved `timedOut` "
             "result is what the gate reads, and the catch cannot hide it",
         ),
         entry(
-            "grader/backend/gates-13-16.test.ts:454",
+            "grader/backend/gates-13-16.test.ts G16: catch { }",
             "best-effort SIGKILL of the second server in a `finally`; the "
             "assertions above already ran",
         ),
         entry(
-            "grader/backend/gates-14-30.test.ts:97",
+            "grader/backend/gates-14-30.test.ts waitForExitWithTimeout: catch { }",
             "best-effort SIGKILL of the timed-out child; the resolved `timedOut` "
             "result is what the gate reads",
         ),
         entry(
-            "grader/backend/server-path-integrity.test.ts:465",
+            "grader/backend/server-path-integrity.test.ts G24: catch {}",
             "G24: a throw drops the race from `wouldDouble` and the check ends on "
             "`expect(wouldDouble).toEqual([])` -- a negative assertion that an "
             "empty list passes (OFFENDER: the offer is judged never lost)",
         ),
         entry(
-            "grader/frontend/core.spec.ts:449",
+            "grader/frontend/core.spec.ts on13: catch { }",
             "the helper's throw is swallowed on purpose so the marked "
             "`[needs: REQ-HINT/hint]` poll below is the assertion that fails",
         ),
         entry(
-            "grader/frontend/core.spec.ts:657",
+            "grader/frontend/core.spec.ts F60: catch { }",
             "a click that raised is retried (a player would click again); the "
             "poll after the loop is the assertion",
         ),
         entry(
-            "grader/frontend/core.spec.ts:2114",
+            "grader/frontend/core.spec.ts state: catch { }",
             "a poll that missed is not the turn passing: `changed` stays null and "
             "the assertion deliberately allows null (`=== null ||`), because the "
             "watch cannot say the turn passed early",
         ),
         entry(
-            "grader/frontend/whole-game.spec.ts:43",
+            "grader/frontend/whole-game.spec.ts parseDriverJson: catch { }",
             "a stdout line that is not JSON is skipped while scanning backwards; a "
             "null result fails the driver assertion later",
         ),
         entry(
-            "grader/meta/free-port.test.ts:83",
+            "grader/meta/free-port.test.ts startDummy: catch { }",
             "the dummy listener is already gone, so there is nothing to stop; the "
             "throw below reports the real failure",
         ),
         entry(
-            "grader/meta/free-port.test.ts:94",
+            "grader/meta/free-port.test.ts stopDummy: catch { return; }",
             "stopDummy returns when the pid is already gone; there is nothing to "
             "wait for and no verdict to read",
         ),
@@ -352,80 +372,80 @@ EXCEPTIONS_4 = ExceptionList(
     "probes that return a default value on failure",
     [
         entry(
-            "grader/backend/edge/edge-gates.test.ts:334",
+            "grader/backend/edge/edge-gates.test.ts safe: catch { return fallback;",
             "E10: a throw yields [] and `extra` is `.toBe(0)` on it, a vacuous "
             "line; the sibling `missing` line then names every reference move and "
             "fails the check",
         ),
         entry(
-            "grader/backend/gates-01-08.test.ts:118",
+            "grader/backend/gates-01-08.test.ts safe: catch { return fallback;",
             "G17 blocked: a throw yields [] and "
             "`blackBlocked.some(...).toBe(false)` passes on it (OFFENDER: the "
             "negative assertion still passes on a probe that never answered)",
         ),
         entry(
-            "grader/backend/gates-01-08.test.ts:148",
+            "grader/backend/gates-01-08.test.ts safe: catch { return fallback; #2",
             "G17 hit: the fallback feeds `.some(...).toBe(true)` and the "
             "cloneBoard / applyMove positives, so a throw fails them",
         ),
         entry(
-            "grader/backend/gates-01-08.test.ts:200",
+            "grader/backend/gates-01-08.test.ts safe: catch { return fallback; #3",
             "G45: the same block's `.some(...).toBe(true)` fails on a throw, though "
             "the 'offers no move 15 to 18' line above it passes vacuously",
         ),
         entry(
-            "grader/backend/gates-01-08.test.ts:240",
+            "grader/backend/gates-01-08.test.ts safe: catch { return fallback; #4",
             "G46: both consumers are `.some(...).toBe(true)`, so a throw fails them",
         ),
         entry(
-            "grader/backend/gates-01-08.test.ts:311",
+            "grader/backend/gates-01-08.test.ts safe: catch { return fallback; #5",
             "G06: the entry lists are compared with `toEqual`, so a throw's [] "
             "fails the comparison",
         ),
         entry(
-            "grader/backend/gates-01-08.test.ts:572",
+            "grader/backend/gates-01-08.test.ts safe: catch { return fallback; #6",
             "G44 bigger: a throw yields [] and `[].every(...)` is vacuously true, "
             "so the 'only the bigger is offered' line cannot fail on a list never "
             "read (the sibling length / count lines do fail)",
         ),
         entry(
-            "grader/backend/gates-01-08.test.ts:718",
+            "grader/backend/gates-01-08.test.ts safe: catch { return fallback; #7",
             "G47: `mp` is asserted `toBe(2)` and `lm` / `seqs` via "
             "`.some(...).toBe(true)`, so a throw fails them",
         ),
         entry(
-            "grader/backend/gates-01-08.test.ts:777",
+            "grader/backend/gates-01-08.test.ts safe: catch { return fallback; #8",
             "G48 apply: an `applyMove` throw is swallowed and the clone stays "
             "unplayed, so the +1 / -1 bookkeeping counts fail on it",
         ),
         entry(
-            "grader/backend/gates-01-08.test.ts:969",
+            "grader/backend/gates-01-08.test.ts safe: catch { return fallback; #9",
             "G50: `lm.length > 0` and `mp > 0` are both positive, so a throw fails "
             "them",
         ),
         entry(
-            "grader/backend/gates-01-08.test.ts:1016",
+            "grader/backend/gates-01-08.test.ts safe: catch { return fallback; #10",
             "G49: the exact entry set and the ply count are compared, so a throw's "
             "[] and -1 fail both",
         ),
         entry(
-            "grader/backend/server-path-integrity.test.ts:302",
+            "grader/backend/server-path-integrity.test.ts engineDoubles: catch { return false;",
             "G35: a throw only narrows the candidate ladder and selects the 'never "
             'offered\' wording; the same `.toBe("doubleOffered")` still fails',
         ),
         entry(
-            "grader/backend/server-path-integrity.test.ts:340",
+            "grader/backend/server-path-integrity.test.ts endTurnToOffer: catch { return null;",
             "G35: a throw yields null, that race is skipped, and a run in which "
             "every race threw reaches the end of the test with nothing asserted "
             "(OFFENDER: a pass with nothing measured)",
         ),
         entry(
-            "grader/frontend/core.spec.ts:83",
+            "grader/frontend/core.spec.ts waitForHints: catch { return false;",
             "waitForHints: a probe that raised is read as 'no hints'; the helper "
             "then tries the next from-point and throws if none showed",
         ),
         entry(
-            "grader/meta/free-port.test.ts:53",
+            "grader/meta/free-port.test.ts alive: catch { return false;",
             "alive(): a failed signal-0 probe is read as gone; for this test's own "
             "child that is ESRCH, and the caller asserts the boolean it gets",
         ),
@@ -436,75 +456,75 @@ EXCEPTIONS_5 = ExceptionList(
     "deadline settle loops where expiry reads as success",
     [
         entry(
-            "grader/frontend/core.spec.ts:129",
+            "grader/frontend/core.spec.ts waitForEarlyHintsStable: while (Date.now() < deadline) {",
             "waitForEarlyHintsStable returns `last` when the deadline expires, so a "
             "count that never held still is reported as the stable count "
             "(OFFENDER: a timeout is indistinguishable from a settled read)",
         ),
         entry(
-            "grader/frontend/core.spec.ts:356",
+            "grader/frontend/core.spec.ts changedWithin: for (const end = Date.now() + ms; Date.now() < end; ) {",
             "changedWithin returns false on expiry, a distinct verdict the caller "
             "names",
         ),
         entry(
-            "grader/frontend/core.spec.ts:773",
+            "grader/frontend/core.spec.ts pastBy: for (const end = Date.now() + ms; Date.now() < end; ) {",
             'pastBy: a timeout returns false, and the `not.toBe("still")` '
             "assertion after it fails on that",
         ),
         entry(
-            "grader/frontend/core.spec.ts:898",
+            'grader/frontend/core.spec.ts F88: for (const deadline = Date.now() + 15_000; seen !== "settled" && Date.',
             "the piecesSettled wait leaves `seen` at its last read, and the "
             '`not.toBe("still")` assertion fails on it',
         ),
         entry(
-            "grader/frontend/core.spec.ts:931",
+            "grader/frontend/core.spec.ts restingDice: while (Date.now() < deadline) {",
             "restingDice returns the last count when the deadline expires, so a "
             "pair never seen to rest is counted as the resting pair (OFFENDER)",
         ),
         entry(
-            "grader/frontend/core.spec.ts:1149",
+            "grader/frontend/core.spec.ts likeBlack: for (const end = Date.now() + 3_000; Date.now() < end; ) {",
             "the played-die wait leaves `playedADie` false on expiry, and the step "
             "then defers to F03 / F45 rather than judging the dice",
         ),
         entry(
-            "grader/frontend/core.spec.ts:1169",
+            "grader/frontend/core.spec.ts likeBlack: while (Date.now() < deadline) {",
             "the stability window's expiry is dropped: the assertion re-reads the "
             "dice either way, so a mid-fade read cannot be told from a settled one "
             "(OFFENDER)",
         ),
         entry(
-            "grader/frontend/core.spec.ts:1490",
+            'grader/frontend/core.spec.ts watchComputerTurn: for (const deadline = Date.now() + 15_000; seen !== "settled" && Date.',
             "the same piecesSettled wait; `seen` is returned and the caller names "
             "it in its own assertion",
         ),
         entry(
-            "grader/frontend/core.spec.ts:3932",
+            "grader/frontend/core.spec.ts F72: while (Date.now() < deadline && !sawBlack) {",
             "F72: an expired deadline leaves `sawBlack` false, which is this "
             "check's PASS verdict, so a page that never answered passes "
             "(OFFENDER)",
         ),
         entry(
-            "grader/frontend/doubles.spec.ts:170",
+            "grader/frontend/doubles.spec.ts landedDice: while (Date.now() < deadline) {",
             "landedDice counts the dice after the deadline, so a tumble still "
             "animating is counted as the landed pair (OFFENDER)",
         ),
         entry(
-            "grader/meta/free-port.test.ts:75",
+            "grader/meta/free-port.test.ts startDummy: while (Date.now() < deadline) {",
             "startDummy throws when the deadline expires, so a dummy that never "
             "came up cannot read as success",
         ),
         entry(
-            "grader/meta/free-port.test.ts:98",
+            "grader/meta/free-port.test.ts stopDummy: while (Date.now() < deadline && alive(pid)) await sleep(25);",
             "stopDummy's wait is cleanup: an expired deadline leaves a lingering "
             "pid for the `finally`, and no verdict is read from it",
         ),
         entry(
-            "grader/meta/free-port.test.ts:104",
+            "grader/meta/free-port.test.ts waitGone: while (Date.now() < deadline) {",
             "waitGone returns the final liveness as a boolean, a distinct verdict "
             "its caller asserts",
         ),
         entry(
-            "grader/meta/runner-kill.test.ts:72",
+            "grader/meta/runner-kill.test.ts a: while (Date.now() < grace) {",
             "an expired deadline leaves `alive` true, and the "
             "`expect(alive).toBe(false)` fails on it",
         ),

@@ -27,8 +27,8 @@ negation, or "each number it can use" / "for each number" / "either order".
 Negated "both" ("not both", "can't both be played") is the bigger half's own
 trigger, not the both half.
 
-The exception list holds today's repeats that state one half or none; an entry
-goes STALE (failing here) the moment its line is reworded. G44.smaller ("when only
+The exception list is empty: the ten repeats it opened with were reworded on
+2026-12-12. G44.smaller ("when only
 the smaller number can be used") and G47 (the both half, its own check) describe a
 different turn and are pinned as NOT in the population.
 
@@ -41,7 +41,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from tests.guard_registry import ExceptionList, GuardError, assert_bites, entry
+from tests.guard_registry import ExceptionList, GuardError, assert_bites
 
 REPO = Path(__file__).resolve().parents[1]
 PROMPTS = REPO / "task/backgammon/prompts"
@@ -62,43 +62,8 @@ _NOT_BOTH = re.compile(r"\bnot\s+both\b", re.IGNORECASE)
 #: How far before "both" a negation still makes it the bigger half's trigger.
 _NEGATION_WINDOW = 20
 
-#: Today's repeats that leave a half of the rule out, each open until reworded.
-EXCEPTIONS = ExceptionList(
-    "C07 two-halves rules state both halves",
-    [
-        entry("G05", "its first line states both halves, its repeat the bigger only"),
-        entry(
-            "G05.offered",
-            "its first line states both halves, its repeat the bigger only",
-        ),
-        entry("G30", "its repeat states the bigger half only"),
-        entry(
-            "G30.easy",
-            "its repeat names the smaller number played and never states the rule",
-        ),
-        entry(
-            "G30.easylist",
-            "its repeat names the smaller number played and never states the rule",
-        ),
-        entry(
-            "G30.hard",
-            "its repeat names the smaller number played and never states the rule",
-        ),
-        entry(
-            "G30.hardlist",
-            "its repeat names the smaller number played and never states the rule",
-        ),
-        entry(
-            "G30.medium",
-            "its repeat names the smaller number played and never states the rule",
-        ),
-        entry(
-            "G30.mediumlist",
-            "its repeat names the smaller number played and never states the rule",
-        ),
-        entry("G44", "its repeat points at the rule and never states it"),
-    ],
-)
+#: Repeats that leave a half of the rule out. None today.
+EXCEPTIONS = ExceptionList("C07 two-halves rules state both halves", [])
 
 
 def _positive_both(text: str) -> bool:

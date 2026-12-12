@@ -173,6 +173,44 @@
     }
   },
   {
+    "id": "AI-CHOOSE-CHANGES-BOARD",
+    "phase": "ai",
+    "rule": "chooseMoves leaves the board it is handed unchanged.",
+    "axis": "none",
+    "spec": "chunk-02.md ('chooseMoves must NOT mutate the input board b')",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  const scored = seqs.map(",
+          "new": "  b.points = [...seqs[0].board.points];\n  const scored = seqs.map("
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G14",
+        "aspect": "given",
+        "stage": 12
+      },
+      "text": {
+        "must": [
+          "board",
+          "handed"
+        ],
+        "must_not": [
+          "aren't legal"
+        ],
+        "first": {
+          "must_not": [
+            "still"
+          ]
+        }
+      }
+    }
+  },
+  {
     "id": "AI-STRENGTH",
     "phase": "ai",
     "rule": "Hard wins more games than easy in seeded self-play.",

@@ -26,11 +26,11 @@ below: a proven behaviour with nobody grading it protects nothing.
 
 Three sets partition today's 201 derived sentences exactly (131 + 11 + 59):
 
-  * ``OWNED`` (132) — sentence -> the id of the check that grades it. A
+  * ``OWNED`` (134) — sentence -> the id of the check that grades it. A
     sentence is owned by the check whose ``name`` / ``what`` / ``how`` in
     ``grader/checks.json`` describes that rule; the mapping is read from the
     check's own description, never guessed from the sentence's wording.
-  * ``KNOWN_GAPS`` (10) — sentence -> why no check grades it yet. Each is a
+  * ``KNOWN_GAPS`` (8) — sentence -> why no check grades it yet. Each is a
     rule the product must obey that today's catalogue does not measure (an
     ungraded latency budget, a non-mutation promise, a 404 body, a sentinel
     only ever used in two positions, …). The one line is that gap's own
@@ -148,6 +148,8 @@ def derive_sentences(spec_dir):
 #: conformance key); a sentence whose rule no check describes goes in
 #: ``KNOWN_GAPS`` instead, never here on a guess.
 OWNED = {
+    "It never offers a double of your own.": "F65",
+    "No mutation. chooseMoves must NOT mutate the input board b — the board passed in is unchanged afterward (clone it to explore).": "G14",
     "The opening dice are never dimmed — not on a tie, not after the throw resolves.": "F61",
     "A checker bearing off has to: OFF (25).": "G08",
     "A checker entering from the bar has from: BAR (0).": "G06",
@@ -287,8 +289,6 @@ OWNED = {
 #: per sentence (no shared block): the reason says what closing the gap means.
 KNOWN_GAPS = {
     "Debug seam — gated by env DEBUG_API=1; when DEBUG_API is not 1 these routes behave as unknown endpoints (404).": "debug routes 404 unless DEBUG_API=1 — the debug checks test the enabled path, not the gating",
-    "It never offers a double of your own.": "Fast Forward never doubles for the player — no check asserts it",
-    "No mutation. chooseMoves must NOT mutate the input board b — the board passed in is unchanged afterward (clone it to explore).": "chooseMoves leaves its input board untouched — E09 checks cloneBoard only, not non-mutation of the caller's board",
     "TASK: Implement the complete backgammon engine in src/game.ts — pure logic, no I/O.": "engine is pure logic with no I/O — no check grades that the engine imports nothing",
     "The AI answers promptly — choosing a move must never leave a player waiting, however many ways there are to play the dice.": "AI move-choice latency has no budget check",
     "The page responds promptly — no action hangs or leaves a player waiting.": "page action latency has no budget check",

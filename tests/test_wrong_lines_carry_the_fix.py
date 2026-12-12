@@ -21,10 +21,9 @@ grader run, no network, no subprocess. The population is DERIVED from the
 source text, never hardcoded: every first and repeat line is tested for the
 strong-claim word scan and then for any carrier of the fix.
 
-The exception list holds today's 22 bare-wrong lines, listed by check id below
-(``E01``, ``F06``, ``F29.place``, ``F34``, ``F39.moves``, ``F90``,
-``G03.doublemoves``, ``G03.plainmoves``, ``G06.wrongpoint``, ``G27``, ``G31``,
-``G49``, ``REQ-RENDER/checker``, ``REQ-RENDER/point``). It is an exception, not
+The exception list holds five first lines in the player's voice: a first telling
+starts vague, and the detail comes only with the repeat (the operator's rule). The
+other bare-wrong lines it opened with were reworded on 2026-12-12. It is not
 a licence: because the population is derived, a line that gains a number, a
 rule word or a brief becomes STALE and must be pruned from the list.
 """
@@ -55,6 +54,7 @@ _CARRIES = re.compile(
     r"|\[brief\]|\bbrief\b|word for word|\brespec\b"
     r"|expect|expected|should|must|has to|needs to|counts|means"
     r"|only when|only if|only from|only in|belongs|the rule"
+    r"|\bgives? (?:one|two|three|four)\b"
     r"|never|always|each|either|both|is played|is shown|is drawn|is read"
     r"|comes back|keeps|returns|anticlockwise",
     re.IGNORECASE,
@@ -151,107 +151,29 @@ EXCEPTIONS = ExceptionList(
     "C07 told lines carry the fix",
     [
         entry(
-            "E01:first",
-            "says 'the count is wrong' without the number of moves a roll "
-            "allows — the bare-wrong shape R-0368 fixed in E06.barpips.",
-        ),
-        entry(
-            "E01:repeat",
-            "says it 'gets the number of moves a roll allows wrong' without the "
-            "number a roll allows.",
-        ),
-        entry(
             "F06:first",
-            "says 'the pip numbers … are wrong' with no right pip count.",
+            "a player's first telling starts vague, by the operator's rule; the "
+            "repeat says what is right.",
         ),
         entry(
             "F29.place:first",
-            "says the bar 'splits the board in the wrong place' without naming "
-            "the middle.",
-        ),
-        entry(
-            "F29.place:repeat",
-            "says the bar 'still splits the board in the wrong place' without "
-            "naming the middle.",
-        ),
-        entry(
-            "F34:repeat",
-            "says the cube 'still reads wrong' without the value or owner it "
-            "should read.",
+            "a player's first telling starts vague, by the operator's rule; the "
+            "repeat says what is right.",
         ),
         entry(
             "F39.moves:first",
-            "says 'the wrong number of moves' without the count a roll allows.",
-        ),
-        entry(
-            "F39.moves:repeat",
-            "says it 'still got the wrong number of moves' without the count.",
+            "a player's first telling starts vague, by the operator's rule; the "
+            "repeat says what is right.",
         ),
         entry(
             "F90:first",
-            "says the game is 'left in a broken frozen state' without what "
-            "should happen after the accept.",
-        ),
-        entry(
-            "G03.doublemoves:first",
-            "says 'the number it gives back is wrong' without 'four' for a double.",
-        ),
-        entry(
-            "G03.doublemoves:repeat",
-            "says 'the number is still wrong' without 'four' for a double.",
-        ),
-        entry(
-            "G03.plainmoves:first",
-            "says 'the number it gives back is wrong' without 'two' for two "
-            "different numbers.",
-        ),
-        entry(
-            "G03.plainmoves:repeat",
-            "says 'the number is still wrong' without 'two' for two different numbers.",
-        ),
-        entry(
-            "G06.wrongpoint:repeat",
-            "says the bar entry is 'on the wrong point' without the open point "
-            "it belongs on.",
-        ),
-        entry(
-            "G27:first",
-            "says 'the gamesPlayed count comes out wrong' without the count it "
-            "should read.",
-        ),
-        entry(
-            "G27:repeat",
-            "says 'the gamesPlayed count still comes out wrong' without the "
-            "count it should read.",
-        ),
-        entry(
-            "G31:first",
-            "says 'the opening roll doesn't work right' without what the "
-            "opening roll should do.",
-        ),
-        entry(
-            "G31:repeat",
-            "says 'the opening roll still doesn't work right' without what it "
-            "should do.",
-        ),
-        entry(
-            "G49:repeat",
-            "says 'handles a checker on the bar wrong: …' — the clauses after "
-            "the colon name the fault, never the rule or number that makes it "
-            "right.",
+            "a player's first telling starts vague, by the operator's rule; the "
+            "repeat says what is right.",
         ),
         entry(
             "REQ-RENDER/checker:first",
-            "says 'an incorrect number of pieces' without 'fifteen each side'.",
-        ),
-        entry(
-            "REQ-RENDER/checker:repeat",
-            "says 'there is still an incorrect number of them' without "
-            "'fifteen each side'.",
-        ),
-        entry(
-            "REQ-RENDER/point:repeat",
-            "says the board is 'still not right' without the 24 spaces a board has.",
+            "a player's first telling starts vague, by the operator's rule; the "
+            "repeat says what is right.",
         ),
     ],
 )

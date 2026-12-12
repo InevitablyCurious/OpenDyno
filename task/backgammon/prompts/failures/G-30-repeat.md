@@ -1,1 +1,1 @@
-Their checks again: {measured} — in a turn where each number can be played on its own but not both, the bigger one is played.
+Their checks again: {measured}. The rule for a turn, on every setting: it plays both numbers whenever both can be played; when each can be played on its own but not both, as here, it plays the bigger one.

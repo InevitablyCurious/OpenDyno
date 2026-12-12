@@ -9,6 +9,7 @@ import {
   openingPoints,
   startServer,
   stopServer,
+  toPlay,
 } from "../lib/harness.ts";
 
 type Board = {
@@ -240,7 +241,7 @@ describe("computer determinism", () => {
           );
           expect(
             secondMoves.moves,
-            `on ${positionText(board)}, with ${dice.join("-")} to play at ${difficulty}, it chose ${movesText(
+            `on ${positionText(board)}, with ${toPlay("black", dice)} at ${difficulty}, it chose ${movesText(
               firstMoves.moves,
             )} the first time and ${movesText(secondMoves.moves)} the second time`,
           ).toEqual(firstMoves.moves);
@@ -253,7 +254,7 @@ describe("computer determinism", () => {
           );
           expect(
             secondDouble,
-            `on ${positionText(board)}, with ${dice.join("-")} to play at ${difficulty}, it answered ${
+            `on ${positionText(board)}, with ${toPlay("black", dice)} at ${difficulty}, it answered ${
               firstDouble.action
             } to a double the first time and ${secondDouble.action} the second time`,
           ).toEqual(firstDouble);
@@ -266,7 +267,7 @@ describe("computer determinism", () => {
           );
           expect(
             secondAccept,
-            `on ${positionText(board)}, with ${dice.join("-")} to play at ${difficulty}, it answered ${
+            `on ${positionText(board)}, with ${toPlay("black", dice)} at ${difficulty}, it answered ${
               firstAccept.action
             } to a double offered to it the first time and ${secondAccept.action} the second time`,
           ).toEqual(firstAccept);
@@ -304,7 +305,7 @@ describe("computer determinism", () => {
 
       const first = readState(firstAnswer);
       const second = readState(secondAnswer);
-      const where = `on ${positionText(board)}, with ${dice.join("-")} to play at ${difficulty}`;
+      const where = `on ${positionText(board)}, with ${toPlay("black", dice)} at ${difficulty}`;
 
       // A setup guard, never a determinism claim: an answer this check cannot
       // read is the grader looking at the wrong thing, and G16 is what promises

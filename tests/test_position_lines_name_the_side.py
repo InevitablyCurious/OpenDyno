@@ -55,15 +55,9 @@ nothing starts a server, nothing is imported from the grader.
     today, so enforcing it would fail the tree for a word the model is not
     promised; a cube clause is a separate decision, not a regression to catch.
 
-Exception list (the 4 side-unnamed clauses that still exist, each excused by
-its own one line reason, in `EXCEPTIONS` below):
+Exception list (G42, G43 and G30 named no side until 2026-12-12; one clause is
+left, excused by its own reason in `EXCEPTIONS` below):
 
-  G42    the determinism frame `with ${dice.join('-')} to play` names the side
-         only as "your computer" in G-42.md, never in the clause
-  G43    the same determinism frame; the side is named only in G-43.md ("the
-         computer's"), never in the clause
-  G30    `a roll of X and Y` names the side only in G-30.*.md as "your
-         computer", never in the clause
   MOVE_REFUSED  the `[position: …]` setup marker renders a full position with no
          side; a harness setup refusal, not a turn the model must reason about
 
@@ -121,21 +115,6 @@ Offender = tuple[str, str, int, str]
 EXCEPTIONS = ExceptionList(
     "position lines that name no side",
     [
-        entry(
-            "G42",
-            "the determinism frame `with ${dice.join('-')} to play` names the "
-            "side only as 'your computer' in G-42.md, never in the clause",
-        ),
-        entry(
-            "G43",
-            "the same determinism frame; the side is named only in G-43.md "
-            "('the computer's'), never in the clause",
-        ),
-        entry(
-            "G30",
-            "`a roll of X and Y` names the side only in G-30.*.md as 'your "
-            "computer', never in the clause",
-        ),
         entry(
             "MOVE_REFUSED",
             "the `[position: …]` setup marker renders a full position with no "

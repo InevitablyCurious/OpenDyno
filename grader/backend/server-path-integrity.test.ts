@@ -16,6 +16,7 @@ import {
   seedRolled,
   SETUP_REFUSED,
   playMove,
+  toPlay,
 } from "../lib/harness.ts";
 
 type Move = { from: number; to: number; die: number };
@@ -951,8 +952,8 @@ describe("Backgammon backend server-path integrity", () => {
             const b = `${where(bMove.from, true)} to ${where(bMove.to, false)}`;
             const singles = `the ${smaller} alone (${a}) or the ${higher} alone (${b}) could be played`;
             seenClause = hasBoth
-              ? `the board was ${position}, a roll of ${smaller} and ${higher}: ${singles}, and a play using both numbers was offered as well`
-              : `the board was ${position}, a roll of ${smaller} and ${higher}: ${singles}, but no play used both`;
+              ? `the board was ${position}, with ${toPlay("black", [smaller, higher])}: ${singles}, and a play using both numbers was offered as well`
+              : `the board was ${position}, with ${toPlay("black", [smaller, higher])}: ${singles}, but no play used both`;
           } else {
             // One of the numbers offered no single move to name: no clause.
             engineOffersSmaller = false;

@@ -274,6 +274,16 @@ describe("Backgammon backend gates 14-30 (the computer's engine)", () => {
             break;
           }
           expect(result.board, "[aspect: board]").toEqual(replayed.board);
+
+          // The brief: the board handed in is unchanged afterward. Asked on a copy
+          // of its own, so a chooser that writes on it spoils no other judgement.
+          const given = game.cloneBoard(board);
+          const before = JSON.stringify(given);
+          ai.chooseMoves(given, player, [...dice], difficulty);
+          expect(
+            JSON.stringify(given) === before,
+            `[aspect: given] with ${describePosition(start).replace(/; dice left none$/, "")}, and ${toPlay(player, dice)} at ${difficulty}, the board handed to the move-chooser was changed by it`,
+          ).toBe(true);
         }
         if (positionIndeterminate) indeterminate++;
       }

@@ -1,1 +1,1 @@
-Your engine still handles a checker on the bar wrong: a point it can come in on that starts a legal turn goes unoffered, or the turn is under-counted.
+Your engine still handles a checker on the bar wrong — every point it can come in on that starts a legal turn is offered, and the turn counts the entry and the rest of the roll.
