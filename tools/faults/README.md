@@ -18,12 +18,13 @@ summary. Options:
 - `--phase {engine,ai,server,board,all}` — restrict to one phase (default
   `all`). `--phase all` deliberately stays engine + AI + server; the board phase
   is OPT-IN with `--phase board` (see "Board phase (part B)").
-- `--id ROW_ID` — run a single row.
+- `--id ROW_ID` — run a single row (a board row needs `--phase board --id <ID>`
+  too — `--id` alone does not load the board catalogue).
 - `--jobs N` — rows graded concurrently (default `min(4, cpu)`).
 - `--server-jobs N` — max concurrent server-phase rows (default `2`; each
   server row boots a server, runs Playwright conformance, and launches
   chromium). Never more than `--jobs`.
-- `--board-jobs N` — max concurrent board-phase rows (default `1`; each board
+- `--board-jobs N` — max concurrent board-phase rows (default `3`, ~2 h for the full phase; each board
   row boots a server and renders chromium and takes minutes). Never more than
   `--jobs`.
 - `--timeout SECONDS` — per-row wall-clock timeout in seconds (default per
@@ -46,7 +47,7 @@ straggler. Only then does the server tier start, in its OWN pool of
 `--server-jobs` workers (default `2`, and never above `--jobs`), submitted in
 catalogue order and reaped the same way when it drains. Only after the server
 tier has drained does the board tier run, last, in its own pool of
-`--board-jobs` workers (default `1`, never above `--jobs`), reaped the same way.
+`--board-jobs` workers (default `3`, never above `--jobs`), reaped the same way.
 A server or board row therefore never shares the machine with a batch of
 fast-tier graders. (Phase isolation is hygiene, not the root-cause fix: the
 intermittent `SERVER-STATE-LASTROLL` stall survives isolation and is PORT-BOUND —
@@ -86,7 +87,7 @@ map to a layer: phase-plan index 4 → layer 1, 5 → layer 2, 6 → layer 3, 7 
 layer 3.
 
 Board rows run in their own slow tier, after the fast (engine/AI) and server
-tiers, on a pool capped by `--board-jobs` (default `1`, never above `--jobs`).
+tiers, on a pool capped by `--board-jobs` (default `3`, never above `--jobs`).
 They never share the machine with the fast graders and never run at `--jobs`
 concurrency — a board row runs conformance + backend + frontend in one grader
 process and takes minutes.
@@ -148,7 +149,11 @@ runs are `79 PASS` with one `FLAKE-RETRY` each. The stall's exact mechanism is
 UNIDENTIFIED — not the candidate server (a one-line `lastRoll` plant), not
 keep-alive (a `Connection: close` header did not clear it), not leaked processes,
 not CPU/memory/fd/port exhaustion, not `npx` startup, not phase mixing. The
-suite accommodates it with the retry rather than weakening any row or check; a
+same family now also hits BOARD rows (two flaked in the 67-row run, one more in
+the seven-fix verification) — board rows are NOT auto-retried, so a board
+TIMEOUT is a manual fresh-port `--phase board --id <ID>` re-run, never a raised
+budget. The suite accommodates it with the retry rather than weakening any row
+or check; a
 genuine hang is still reaped by the grader's own deadlines (the 6 s `/health`
 wait, the 30 s `api()` timeout, and the conformance budget).
 
@@ -334,7 +339,7 @@ but can never opt out of the TIMEOUT.
 2. Append a row object to `tools/faults/catalogue/<phase>.json` (board rows go
    in the matching `catalogue/board-*.json` — see "Board phase (part B)") per the
    schema.
-3. Run `python3 -m tools.faults --id <ID>` and copy the rendered told line's
+3. Run `python3 -m tools.faults --id <ID>` (add `--phase board` for a board row) and copy the rendered told line's
    stable, slot-independent phrases into `expect.text.must` / `must_not` (never
    a dice value; the anchor must sit within the 400-char observed truncation).
    First-only phrases go under `text.first`, repeat-only under `text.repeat` —

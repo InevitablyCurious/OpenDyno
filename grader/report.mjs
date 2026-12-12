@@ -941,6 +941,11 @@ function gradability({ backend, frontend, conformance, folded }) {
  * A fourth cause sits PAST the resolution point: the checkers placed, but no
  * point ever rendered a visible triangle (geometry-not-drawn).
  *
+ * ONE CAUSE IS THE TOLD LINE ITSELF: when the board DREW every checker but
+ * none carries `data-testid="checker"`, the pregate's finding is
+ * REQ-TESTID/checker and there is nothing truer to add — checker-untagged
+ * therefore synthesizes no blank-board line (see deriveRenderBlocked).
+ *
  * The model-facing line is then spoken in TWO VOICES (see main()):
  *   - TEAM voice (REQ-STATE/*) names the technical CAUSE the integration team
  *     hit — server-not-answering / state-empty.
@@ -962,7 +967,9 @@ function gradability({ backend, frontend, conformance, folded }) {
  *
  * PRIORITY IS LOAD-BEARING: the frontend "numeric data-loc" throw fires in ALL
  * render-blocked cases, so it can only be attributed to no-positions once
- * server-not-answering and state-empty are ruled out. geometry-not-drawn
+ * server-not-answering, state-empty AND checker-untagged are ruled out — the
+ * last from REQ-TESTID/checker's own drawn count, never from the throw.
+ * geometry-not-drawn
  * closes the ladder on its own distinct signal — gameReady's "board geometry
  * never drew" throw — which by definition only fires once a checker DID reach
  * a numeric data-loc.
@@ -1007,7 +1014,36 @@ function deriveRenderBlocked(problems) {
     };
   }
 
+  // A BOARD THAT DREW BUT CANNOT BE SELECTED. `countedElement` counts the
+  // checkers it can SEE and the ones carrying the attribute separately, and
+  // when every checker is drawn but none is tagged its one finding is
+  // REQ-TESTID/checker with `"<tagged> (<drawn> drawn without the attribute)"`.
+  // The board is on screen, so the frontend's settle wait still throws
+  // "numeric data-loc" (nothing can select a checker) and the ladder below
+  // would call this a blank board — which is false, the player sees 30 pieces.
+  // The DRAWN count is the number IN PARENTHESES; the leading one is the
+  // tagged count and is 0 here. A genuinely blank board reports
+  // REQ-RENDER/checker (drawn count 0, no such phrase) and stays on the
+  // no-positions path. Only a board the settle wait gave up on is blocked: one
+  // piece short of its tag still settles, and its other findings stand.
   const noPositions = problems.filter((p) => p.observed.includes("numeric data-loc"));
+  const untaggedChecker = problems.find((p) => {
+    if (!p.check.includes("REQ-TESTID/checker")) return false;
+    const drawn = Number(/\((\d+) drawn without the attribute\)/.exec(p.observed)?.[1] ?? 0);
+    return drawn > 0;
+  });
+  if (untaggedChecker && noPositions.length > 0) {
+    // This reason does NOT synthesize a line of its own: REQ-TESTID/checker is
+    // already in problems and is the true told line. `gates` still names the
+    // settle-wait problems so the caller's splice drops them.
+    return {
+      reason: "checker-untagged",
+      evidence:
+        "the board drew its checkers but none carries data-testid=\"checker\" — nothing can select them",
+      gates: noPositions.map((p) => p.check),
+    };
+  }
+
   if (noPositions.length > 0) {
     return {
       reason: "no-positions",
@@ -1249,12 +1285,19 @@ async function main() {
     // PLAYER voice — the visible symptom (geometry-not-drawn for the
     // API-is-fine-and-checkers-placed cause; blank-board for the rest).
     const piecesShown = reason === "geometry-not-drawn" && renderBlocked.piecesShowing > 0;
-    const symptom = piecesShown ? reason : "blank-board";
-    problems.push({
-      check: `conformance:REQ-RENDER/${symptom} — the board cannot be rendered`,
-      expected: "the board renders a placed checker",
-      observed: reason,
-    });
+    // checker-untagged is the ONE blocked cause whose player line is already
+    // in problems: the board drew every checker and the pregate's one finding
+    // is REQ-TESTID/checker ("30 drawn without the attribute"). Pushing
+    // "the board comes up blank" over it would replace a true line with a
+    // false one, so nothing is synthesized here.
+    if (reason !== "checker-untagged") {
+      const symptom = piecesShown ? reason : "blank-board";
+      problems.push({
+        check: `conformance:REQ-RENDER/${symptom} — the board cannot be rendered`,
+        expected: "the board renders a placed checker",
+        observed: reason,
+      });
+    }
     // geometry-not-drawn means pieces WERE placed (that is how it is told
     // apart). On a layer-1 pass, pieces are themselves a finding — the board
     // and buttons come first — and F91, which says so, died on the same

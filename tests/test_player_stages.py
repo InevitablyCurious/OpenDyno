@@ -495,6 +495,10 @@ _HELPER_MARKERS = {
         "REQ-TESTID/bar",
         "REQ-TESTID/off-tray",
     ),
+    # A die appended beside the dice container is caught on REQ-TESTID/die: the
+    # nesting marker sits in that gate's own add() emit (pregate.ts, after the
+    # reload-survival block).
+    ("conformance/pregate.ts", "[aspect: nested]"): ("REQ-TESTID/die",),
 }
 
 

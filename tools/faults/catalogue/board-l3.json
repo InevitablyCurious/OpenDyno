@@ -484,10 +484,8 @@
     },
     "checks": 6,
     "expect": {
-      "told": null,
-      "should_own": "F61 (a new [aspect: afterresolve] step) asserts the opening dice stay undimmed after the throw resolves while the winner plays them",
-      "text": { "must": ["never dimmed"], "must_not": ["went grey"] },
-      "xfail": { "class": "coverage-gap", "finding": "opening dice are dimmed once played, after the throw resolves (spec l3:41), and no check tells it", "note": "F61.faded samples the opening pair only right after the throw (both dice unplayed); F78 greys later rolls only. Plant dims an opening die once its number is played (phase move)." }
+      "told": { "check": "F61", "aspect": "neverdimmed", "stage": 7 },
+      "text": { "must": ["never dimmed"], "must_not": ["went grey"] }
     }
   },
   {
@@ -504,10 +502,8 @@
     },
     "checks": 6,
     "expect": {
-      "told": null,
-      "should_own": "F47 (a new [aspect: oneatatime]) asserts undo steps back one move at a time, not the whole turn",
-      "text": { "must": ["one at a time"], "must_not": ["whole turn"] },
-      "xfail": { "class": "coverage-gap", "finding": "a single Undo click that resets the whole turn passes F47 (single undo) and G23 (server undoes one sub-move)", "note": "Plant loops /api/undo in doUndo, bounded to 4 calls, until every die is back; /api/undo is a no-op at the history floor (if (!am) return;), so an unbounded loop would hang — the server still undoes one sub-move per call, so G23 passes and no check sees the page-side reset." }
+      "told": { "check": "F47", "aspect": "oneatatime", "stage": 10 },
+      "text": { "must": ["one at a time"], "must_not": ["whole turn"] }
     }
   },
   {
@@ -524,10 +520,8 @@
     },
     "checks": 6,
     "expect": {
-      "told": null,
-      "should_own": "F07 (a new [aspect: humanside] step) asserts the human-owned cube reads you/your/white",
-      "text": { "must": ["yours"], "must_not": ["theirs"] },
-      "xfail": { "class": "coverage-gap", "finding": "the human-side cube owner label is never asserted (F34 = centered, F07 = the computer's side)", "note": "Plant rewords the human-owned label from \"yours\" to \"theirs\"; the element and data-testid are unchanged, so REQ-TESTID and F34/F07 all pass." }
+      "told": { "check": "F07", "aspect": "humanside", "stage": 17 },
+      "text": { "must": ["yours"], "must_not": ["theirs"] }
     }
   },
   {
@@ -539,16 +533,29 @@
     "spec": "chunk-04-l3-gameplay.md:37; dice checks select [data-testid=die] globally, never by parent",
     "plant": {
       "replace": [
-        { "file": "public/app.js", "old": "box.innerHTML = \"\";\n  if (!dice || dice.length === 0) return;", "new": "box.innerHTML = \"\";\n  box.parentElement.querySelectorAll(\":scope > .die\").forEach((d) => d.remove());\n  if (!dice || dice.length === 0) return;" },
-        { "file": "public/app.js", "old": "box.appendChild(dieEl(v, used, false, owner));", "new": "box.parentElement.appendChild(dieEl(v, used, false, owner));" }
+        { "file": "public/app.js", "old": "  box.appendChild(you);", "new": "  box.parentElement.appendChild(you);" }
       ]
     },
     "checks": 6,
     "expect": {
-      "told": null,
-      "should_own": "REQ-RENDER/die (or a new step) asserts each die is nested inside the [data-testid=dice] container",
-      "text": { "must": ["dice"], "must_not": ["fewer than two dice"] },
-      "xfail": { "class": "coverage-gap", "finding": "a die drawn outside the dice container is never caught — every die check selects [data-testid=die] globally", "note": "Plant appends the normal-roll die to the dice container's parent, clearing the parent's prior direct .die children first so exactly two dice stay visible (an uncleared append accumulates dice and trips F78's count); every die check selects [data-testid=die] globally, so no check asserts the nesting." }
+      "told": { "check": "REQ-TESTID/die", "aspect": "nested", "stage": 7 },
+      "text": { "must": ["dice"], "must_not": ["fewer than two dice"] }
+    }
+  },
+  {
+    "id": "BOARD-L3-OFF-PIECE-ORIENTATION",
+    "phase": "board",
+    "layer": 3,
+    "rule": "Borne-off pieces in the off tray lie on their side, never standing on their narrow edge.",
+    "side": "n-a",
+    "spec": "chunk-04-l2-pieces.md (the off tray holds a piece lying on its side); grader/frontend/edges.spec.ts F11.lying",
+    "plant": {
+      "css": "[data-testid=\"checker\"][data-loc=\"off\"] { width: 0.45em !important; height: 1.4em !important; }"
+    },
+    "checks": 6,
+    "expect": {
+      "told": { "check": "F11", "aspect": "lying", "stage": 16 },
+      "text": { "must": ["on their side"] }
     }
   }
 ]

@@ -45,7 +45,7 @@ and from the roster, so `report.mjs` never sees them.
 ## The gate census — never counted from `checks.json`
 
 The graded-check denominator is whatever `grader/roster.mjs` `enumerateGates()`
-returns: **262 gates** on 2026-12-10 — conformance **98** · backend **69** ·
+returns: **264 gates** on 2026-12-12 — conformance **98** · backend **71** ·
 frontend **95** (it was 211 on 2026-09-30). Read the number from a fresh roster,
 never from this line.
 

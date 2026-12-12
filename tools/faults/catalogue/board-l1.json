@@ -201,12 +201,7 @@
     "checks": 4,
     "expect": {
       "told": { "check": "F30", "aspect": "boardcolours", "stage": 4 },
-      "text": { "must": ["one plain colour"] },
-      "xfail": {
-        "class": "masking",
-        "finding": "a two-colour board background is told as REQ-TESTID/point-element at stage 1; F30.boardcolours, the check that owns the rule, never speaks",
-        "note": "boxRunsOn's paint test (board-reader.ts:596-604, RUN_ON_PX=8) is colour-vs-felt, so a striped playfield reads as each point's triangle running past its tag box; the pregate's point-element is stage 1 and pre-empts stage 4. Tags/boxes are unchanged — the line is false."
-      }
+      "text": { "must": ["one plain colour"], "must_not": ["triangles aren't drawn right"] }
     }
   }
 ]

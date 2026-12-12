@@ -72,6 +72,11 @@ ALLOWLIST = {
         "doubled position) so the computer cannot double during the judged turn; "
         "the write seeds no dice, remainingDice or turnOver"
     ),
+    ("frontend/core.spec.ts", "F07"): (
+        "parked cube: the cube sits at 2 in the player's hands (a reachable "
+        "doubled position) so the computer cannot double during the judged turn; "
+        "the write seeds no dice, remainingDice or turnOver"
+    ),
     ("frontend/edges.spec.ts", "F12"): (
         "terminal announcement write (phase gameover + winner); judged only as "
         "the win message, not as a played position"
@@ -818,6 +823,7 @@ _EXPECTED_EMPTY_SITES = frozenset(
         ("backend/server-path-integrity.test.ts", "G30"),
         ("frontend/core.spec.ts", "F17"),
         ("frontend/core.spec.ts", "F97"),
+        ("frontend/core.spec.ts", "F07"),
         ("frontend/edges.spec.ts", "F12"),
         ("frontend/edges.spec.ts", "F22"),
         ("frontend/edges.spec.ts", "F23"),

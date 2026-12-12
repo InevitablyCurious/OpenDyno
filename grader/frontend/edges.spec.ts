@@ -274,11 +274,18 @@ test("[F11] REQ-BEAROFF — bear-off visual", async ({ page }) => {
     // playing run 1795660344's final build). The player's end is the half of the tray on
     // the side of their home points (1-6), read from where those are drawn.
     const tagged = await page.evaluate((tray) => {
-      const drawn = [
-        ...document.querySelectorAll<HTMLElement>('[data-testid="checker"][data-color="white"][data-loc="off"]'),
-      ]
-        .map((el) => el.getBoundingClientRect())
-        .filter((r) => r.width > 0 && r.height > 0);
+      // Pieces off on the page, per colour: the player's are judged for where they
+      // sit (inside/farEnd below); both colours' are judged for how they lie.
+      const offRects = (color: "white" | "black") =>
+        [
+          ...document.querySelectorAll<HTMLElement>(
+            `[data-testid="checker"][data-color="${color}"][data-loc="off"]`,
+          ),
+        ]
+          .map((el) => el.getBoundingClientRect())
+          .filter((r) => r.width > 0 && r.height > 0);
+      const drawn = offRects("white");
+      const off = [...drawn, ...offRects("black")].map((r) => ({ width: r.width, height: r.height }));
       const inside = drawn.filter((r) => {
         const slack = r.width / 6;
         const y = r.top + r.height / 2;
@@ -292,11 +299,11 @@ test("[F11] REQ-BEAROFF — bear-off visual", async ({ page }) => {
       const home = [1, 2, 3, 4, 5, 6]
         .map((n) => document.querySelector(`[data-testid="point"][data-point="${n}"]`)?.getBoundingClientRect())
         .filter((r): r is DOMRect => !!r && r.height > 0);
-      if (home.length === 0) return { drawn: drawn.length, inside, farEnd: 0, judged: false };
+      if (home.length === 0) return { drawn: drawn.length, inside, farEnd: 0, judged: false, off };
       const mid = tray.top + (tray.bottom - tray.top) / 2;
       const homeLow = home.reduce((sum, r) => sum + r.top + r.height / 2, 0) / home.length > mid;
       const farEnd = drawn.filter((r) => r.top + r.height / 2 > mid !== homeLow).length;
-      return { drawn: drawn.length, inside, farEnd, judged: drawn.length > 0 };
+      return { drawn: drawn.length, inside, farEnd, judged: drawn.length > 0, off };
     }, trayFrame);
     if (tagged.inside >= 3 || tagged.drawn >= 3) return tagged;
     const untagged = await page.evaluate((tray) => {
@@ -309,13 +316,29 @@ test("[F11] REQ-BEAROFF — bear-off visual", async ({ page }) => {
         return x >= tray.left && x <= tray.right && y >= tray.top && y <= tray.bottom;
       }).length;
     }, trayFrame);
-    return { drawn: Math.max(tagged.drawn, untagged), inside: untagged, farEnd: 0, judged: false };
+    // The untagged count is leaves drawn in the tray, not pieces: it has no shape
+    // to judge, so its list is empty and `judged` stays false.
+    return { drawn: Math.max(tagged.drawn, untagged), inside: untagged, farEnd: 0, judged: false, off: [] };
   };
   await expect.poll(async () => (await offPieces()).drawn, { timeout: 5_000 }).toBeGreaterThanOrEqual(3);
   expect((await offPieces()).inside, "[aspect: outside] pieces taken off are drawn past the edges of the off tray").toBeGreaterThanOrEqual(3);
   const placed = await offPieces();
   if (placed.judged) {
     expect(placed.farEnd, "[aspect: trayend] the pieces taken off are drawn in the computer's end of the tray, away from the player's home").toBe(0);
+    // A piece taken off lies on its side, its long edge parallel to the tray's top
+    // and bottom, so it is no taller than it is wide (chunk-04-l1-board.md:17). Judged
+    // as a shape, not a size: a circle — the golden draws every checker at
+    // width == height — passes, while a piece drawn standing on its narrow edge
+    // (width far below height) fails. The 2px / tenth-of-a-height slack keeps
+    // rounding from failing a piece that lies. Both colours' pieces are judged, the
+    // player's and the computer's, wherever they are drawn off.
+    const standing = placed.off.filter(
+      (r) => r.width < r.height - Math.max(2, 0.1 * r.height),
+    ).length;
+    expect(
+      standing,
+      "[aspect: lying] the pieces taken off are standing on their narrow edge instead of lying flat in the tray",
+    ).toBe(0);
   }
 });
 

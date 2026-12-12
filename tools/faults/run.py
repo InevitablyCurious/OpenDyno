@@ -440,9 +440,9 @@ def _parse_args(argv) -> argparse.Namespace:
     parser.add_argument(
         "--board-jobs",
         type=int,
-        default=1,
-        help="board rows graded concurrently (default: 1; board rows boot a "
-        "server + chromium and take minutes each)",
+        default=3,
+        help="board rows graded concurrently (default: 3; each boots a server + "
+        "chromium and takes ~5.5 min, so the 67 rows take ~2 h at 3 and ~6 h at 1)",
     )
     parser.add_argument(
         "--timeout",

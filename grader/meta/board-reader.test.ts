@@ -814,4 +814,50 @@ describe("measureDrawnBoard — a point's tag box matches its column", () => {
     expect(drawn.pointMatch!.runsOn).toHaveLength(0);
     expect(drawn.pointMatch!.takesIn).toHaveLength(0);
   });
+
+  /**
+   * The same tags over a board striped from rim to rim, the triangles narrowing to
+   * a tip as a real board's do: the stripes then show beside each triangle, inside
+   * its column and past it, which a column of solid paint would hide.
+   */
+  function stripedPointBoard(): SyntheticBoard {
+    const board = makePointBoard();
+    for (let x = 0; x < WIDTH; x++) {
+      fillRect(board, x, 0, 1, HEIGHT, Math.floor(x / 32) % 2 === 0 ? [20, 86, 58] : [58, 31, 92]);
+    }
+    const depth = 0.9 * (MIDDLE_LINE - TOP_RIM);
+    for (let d = 0; d < depth; d++) {
+      const half = (POINT_PITCH / 2 - TRI_INSET) * (1 - d / depth);
+      POINT_CENTRES.forEach((centre, index) => {
+        const x = Math.round(centre - half);
+        const width = Math.max(1, Math.round(2 * half));
+        fillRect(board, x, TOP_RIM + d, width, 1, index % 2 === 0 ? COLOUR_A : COLOUR_B);
+        fillRect(board, x, BOTTOM_RIM - 1 - d, width, 1, index % 2 === 0 ? COLOUR_B : COLOUR_A);
+      });
+    }
+    return board;
+  }
+
+  it("does not take a striped board's stripes for its triangles", () => {
+    // Every tag is the whole column; only the board behind is striped. The stripes
+    // stand apart from the felt as paint does, and points were told their triangles
+    // run on past tags that were right. F30.boardcolours tells the stripes.
+    const drawn = read(stripedPointBoard());
+
+    expect(drawn.pointMatch).toEqual({ runsOn: [], takesIn: [] });
+  });
+
+  it.each([-12, -10, -8, 8, 10, 12])("names a point whose tag is moved %i px onto its neighbour on a plain board", (dx) => {
+    // A fix for the striped board once read the box's own edges as the board's
+    // background: a moved tag holds its neighbour's triangle there, so the fault
+    // excused itself and nothing was told.
+    const board = retag15(makePointBoard(), {
+      x: 160 - POINT_PITCH / 2 + dx,
+      y: TOP_RIM,
+      width: POINT_PITCH,
+      height: MIDDLE_LINE - TOP_RIM,
+    });
+
+    expect(read(board).pointMatch!.runsOn).toContain(15);
+  });
 });

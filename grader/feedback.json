@@ -2922,6 +2922,26 @@
     "F95.played": {
       "first": "I clicked to bear my piece off, and the move didn't play — the die was still there to use.",
       "repeat": "I clicked to bear my piece off, and the move still didn't play — the die was still there to use."
+    },
+    "F11.lying": {
+      "first": "The pieces I take off don't lie on their side in the off tray — I expect each piece I take off to be lying on its side in the tray.",
+      "repeat": "Another new game, and the pieces I take off are still not lying on their side in the off tray."
+    },
+    "F61.neverdimmed": {
+      "first": "After the throw to see who goes first is over and I'm playing the dice it gave me, one of them is dimmed — the opening dice are never dimmed.",
+      "repeat": "Another new game, and after the throw to go first, one of the dice I'm playing is still dimmed — the opening dice are never dimmed."
+    },
+    "F47.oneatatime": {
+      "first": "I clicked Undo once, and every move I'd played came back at once — Undo takes them back one at a time.",
+      "repeat": "Another new game, and one click of Undo still brings back all my moves together, not one at a time."
+    },
+    "F07.humanside": {
+      "first": "The cube belongs to me, but the label beside it doesn't read yours.",
+      "repeat": "Another new game, and the cube is still mine, but the label beside it still doesn't read yours."
+    },
+    "REQ-TESTID/die.nested": {
+      "first": "Their measurements: {measured}. They find the dice through the container they are drawn in, and a die sitting outside that container is one their automation can't match to the roll.",
+      "repeat": "Their measurements: {measured}. The dice are still not all inside the container they're drawn in, so their automation still can't match a die to the roll."
     }
   }
 }

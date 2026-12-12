@@ -29,12 +29,7 @@
     "checks": 5,
     "expect": {
       "told": { "check": "REQ-TESTID/checker", "stage": 1 },
-      "text": { "must": ["automation", "30 of them"] },
-      "xfail": {
-        "class": "masking",
-        "finding": "an untagged-checker build is told REQ-RENDER/blank-board ('the board comes up blank') instead of REQ-TESTID/checker; report.mjs's render-blocked collapse keys on the tag-based settle wait",
-        "note": "plant hits app.js:173 (render's re-tag), so all 30 drawn pieces lose data-testid=checker; waitForBoardSettled (board-geometry.ts:747) then throws 'no [data-testid=checker] with a numeric data-loc', report.mjs:1010/1252 synthesizes blank-board, and stage-1 order (blank-board before REQ-TESTID/) makes it the told line though the pregate did report REQ-TESTID/checker."
-      }
+      "text": { "must": ["automation", "30 of them"] }
     }
   },
   {
@@ -211,28 +206,6 @@
     "expect": {
       "told": { "check": "F57", "aspect": "count", "stage": 15 },
       "text": { "must": ["shows no number"] }
-    }
-  },
-  {
-    "id": "BOARD-L2-OFF-PIECE-ORIENTATION",
-    "phase": "board",
-    "layer": 2,
-    "rule": "Borne-off pieces in the off tray lie on their side — judged by no check.",
-    "side": "n-a",
-    "spec": "chunk-04-l2-pieces.md (the off tray holds a piece lying on its side); grader/frontend/core.spec.ts F11 (count+bounds only); grader/frontend/board-geometry.spec.ts F32.narrow (tray width only)",
-    "plant": {
-      "css": "[data-testid=\"checker\"][data-loc=\"off\"] { transform: rotate(90deg) !important; }"
-    },
-    "checks": 5,
-    "expect": {
-      "told": null,
-      "should_own": "an off-tray piece-orientation check (a new aspect of F11) reading that borne-off pieces are drawn lying on their side",
-      "text": { "must": ["lying on its side"] },
-      "xfail": {
-        "class": "coverage-gap",
-        "finding": "borne-off piece orientation (lying on its side) is judged by no check",
-        "note": "F11 draws borne-off pieces but checks only their count and bounds, never the orientation; F32 checks only the tray width. The plant is inert at layer 2 (the off tray is empty at the opening position) — a layer-3 concern documented here."
-      }
     }
   }
 ]

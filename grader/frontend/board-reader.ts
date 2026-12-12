@@ -175,6 +175,21 @@ function rgbDist(a: number[], b: number[]): number {
   return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 }
 
+/**
+ * Whether the board behind the points is one plain colour: nine in ten of the
+ * samples read as one colour, the share F30.boardcolours asks for. The samples
+ * are the column edges on the middle band, where no triangle reaches.
+ */
+function isOnePlainColour(samples: number[][]): boolean {
+  const groups: { colour: number[]; count: number }[] = [];
+  for (const sample of samples) {
+    const group = groups.find((g) => colourDeltaE(g.colour, sample) < STANDS_OUT_FROM);
+    if (group) group.count += 1;
+    else groups.push({ colour: sample, count: 1 });
+  }
+  return Math.max(0, ...groups.map((g) => g.count)) >= 0.9 * samples.length;
+}
+
 /** A part with nothing painted where its tag says it should be. */
 function undrawnPart(): DrawnPart {
   return {
@@ -709,8 +724,10 @@ function measurePointMatch(args: {
   boardWidth: number;
   /** The bar's and the off tray's merged tag boxes (null when untagged). */
   partBoxes: (ReaderRect | null)[];
+  /** Whether the board behind the points is one plain colour (isOnePlainColour). */
+  plainBoard: boolean;
 }): { runsOn: number[]; takesIn: number[] } {
-  const { points, drawnPoints, pitch, feltAt, topRim, bottomRim, at, outerLeft, outerRight, boardWidth, partBoxes } = args;
+  const { points, drawnPoints, pitch, feltAt, topRim, bottomRim, at, outerLeft, outerRight, boardWidth, partBoxes, plainBoard } = args;
   const runsOn: number[] = [];
   const takesIn: number[] = [];
   // A point is judged only where its own triangle is what the box holds.
@@ -727,6 +744,13 @@ function measurePointMatch(args: {
   //     Double/Undo/End Turn buttons over points 12/11/10 were told "the triangles
   //     … run on past their tagged elements"). A covered point is the click
   //     checks' to tell.
+  // (4) Not on a board painted in more than one colour: paint is told from the
+  //     board by standing apart from the felt, and a pattern stands apart from it
+  //     too, so a striped board's stripes were read as its triangles and every
+  //     point was told "a triangle … runs on past its tagged element" though no
+  //     tag was wrong (planted-fault suite, BOARD-L1-BOARD-MULTICOLOUR). The
+  //     board's colour is F30.boardcolours' to tell; the tags are judged again
+  //     once it is plain.
   const overlapsPart = (box: ReaderRect): boolean =>
     partBoxes.some((part) => {
       if (!part) return false;
@@ -793,7 +817,7 @@ function measurePointMatch(args: {
       // A too-wide box is a takes-in fault; the run-on walk would read the
       // neighbour's paint as the point's own and lie.
       takesIn.push(point.num);
-    } else {
+    } else if (plainBoard) {
       const { region } = drawnPoints[i];
       if (
         boxRunsOn({
@@ -995,7 +1019,13 @@ export function measureDrawnBoard(input: BoardReaderInput): DrawnBoard {
     boardWidth: width,
   });
 
-  const pointMatch = measurePointMatch({ points, drawnPoints, pitch, feltAt, topRim, bottomRim, at, outerLeft, outerRight, boardWidth: width, partBoxes: [barBox, trayBox] });
+  const plainBoard = isOnePlainColour(
+    points.flatMap((point) => {
+      const [x0, x1] = columnOf(point);
+      return bandRows.flatMap((y) => [at(x0 + 2, y), at(x1 - 3, y)]);
+    }),
+  );
+  const pointMatch = measurePointMatch({ points, drawnPoints, pitch, feltAt, topRim, bottomRim, at, outerLeft, outerRight, boardWidth: width, partBoxes: [barBox, trayBox], plainBoard });
 
   return {
     boardArea,

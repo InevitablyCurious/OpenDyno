@@ -1165,6 +1165,26 @@ export async function runPreGate(): Promise<PreGateResult> {
               add("REQ-RENDER/die-reload — the dice survive a page reload", ">=2", rolled ? String(drawnAfter) : "never evaluated — the Roll button could not be clicked at the start of a game");
             }
           }
+          // A die sits INSIDE the dice container (chunk-04-l3-gameplay.md:37),
+          // and every check above counts `[data-testid="die"]` wherever it sits —
+          // so a die the page appends beside the container is tagged and drawn
+          // and passes them all, while a programmatic consumer reading the
+          // container finds nothing. Silent when no die is on screen: whether
+          // any die was drawn at all is REQ-RENDER/die's finding, never this one.
+          if (taggedAfter > 0) {
+            const orphans = await budget.race(
+              page.locator('[data-testid="die"]').evaluateAll((elements) =>
+                elements.filter((element) => !element.closest('[data-testid="dice"]')).length,
+              ),
+            );
+            if (orphans > 0) {
+              add(
+                "REQ-TESTID/die — at least two data-testid \"die\" elements are present",
+                "every data-testid \"die\" element sits inside the data-testid \"dice\" container",
+                `${orphans} die(s) outside the dice container [aspect: nested]`,
+              );
+            }
+          }
         }
 
         // A movable piece is one that answers a click with hints: every white

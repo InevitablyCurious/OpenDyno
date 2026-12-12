@@ -1130,6 +1130,59 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
     `[aspect: match] [needs: REQ-RENDER/die REQ-TESTID/die] the opening dice do not match the pieces: die brightness ${a.toFixed(2)} and ${b.toFixed(2)} against white pieces ${white.toFixed(2)} and black pieces ${black.toFixed(2)}`,
   ).toBe(true);
 
+  // ── The opening pair stays undimmed while the winner plays it: the greyed-out
+  // look that marks a die as played belongs to later rolls only (chunk-04),
+  // never the opening pair. The player won this 6-5 opening, so both numbers
+  // are now his to play; playing ONE die moves the game into "move" with that
+  // die gone from remainingDice — the state in which a page that reuses the
+  // later-roll "played die" look greys it. The faded steps above judge the
+  // untouched pair (tied, and fresh after the throw); this one judges the pair
+  // mid-play. ──
+  const openingHints = page.getByTestId("hint");
+  const beforeFirstDie = await readState(page);
+  let playedADie = false;
+  if (beforeFirstDie.turn === "white" && beforeFirstDie.phase === "move" && beforeFirstDie.remainingDice.length > 0) {
+    if (await pickUpAPiece(page, openingHints)) {
+      const hintShown = await openingHints.first().isVisible().catch(() => false);
+      if (hintShown) {
+        await playerClick(openingHints.first());
+        for (const end = Date.now() + 3_000; Date.now() < end; ) {
+          if ((await readState(page)).remainingDice.length < beforeFirstDie.remainingDice.length) {
+            playedADie = true;
+            break;
+          }
+          await page.waitForTimeout(100);
+        }
+      }
+    }
+  }
+  // Only a state in which the winner has actually played a die can judge the
+  // pair: a build whose pick-up or play never happens is F03's and F45's
+  // finding, so this step stays silent there rather than blaming the dice.
+  const afterFirstDie = await readState(page);
+  if (playedADie && afterFirstDie.turn === "white" && afterFirstDie.phase === "move") {
+    // Judge once the computed opacities have been unchanged for a window: a
+    // build that animates the played look would otherwise be caught mid-fade.
+    let last = "";
+    let stableSince = Date.now();
+    const deadline = Date.now() + 3_000;
+    while (Date.now() < deadline) {
+      const now = (await diceOnScreen()).map((die) => die.opacity).join(",");
+      if (now !== last) {
+        last = now;
+        stableSince = Date.now();
+      } else if (Date.now() - stableSince >= 500) {
+        break;
+      }
+      await page.waitForTimeout(100);
+    }
+    const dimmedWhilePlaying = (await diceOnScreen()).filter((die) => die.opacity < 0.9);
+    expect(
+      dimmedWhilePlaying.length,
+      `[aspect: neverdimmed] [needs: REQ-RENDER/die REQ-TESTID/die] ${dimmedInWords(dimmedWhilePlaying)} went grey while the winner played the opening dice`,
+    ).toBe(0);
+  }
+
   // The computer winning the opening is F88's: a game that freezes there blocks
   // everything after it, so it is its own stage-1 gate.
 });
@@ -1908,6 +1961,32 @@ test("[F47] REQ-TURN — the turn waits for End Turn", async ({ page }) => {
     .poll(async () => (await readState(page)).remainingDice.length, "[aspect: undoclick] [needs: G23 F45] Undo did not give a die back")
     .toBeGreaterThan(beforeUndo);
 
+  // Undo steps the moves back ONE at a time (chunk-04:18). The dice the undo
+  // returns are read only once they hold still: a build whose single press of
+  // Undo takes the turn's dice back in one go never rests at the first count it
+  // shows, so a count that is still moving is not the count a player ends with.
+  // Only a turn that really held a second move can be judged — a play-out that
+  // stopped after a single ply leaves nothing to step back through, so this
+  // step is silent there (a pass) rather than blaming the build for the setup.
+  if (undoAfterMove.length >= 2) {
+    const settledRemainingDice = async (): Promise<number> => {
+      let previous = -1;
+      for (let i = 0; i < 40; i++) {
+        const now = (await readState(page)).remainingDice.length;
+        if (now === previous) return now;
+        previous = now;
+        await page.waitForTimeout(300);
+      }
+      return previous;
+    };
+    await waitForBoardSettled(page).catch(() => undefined);
+    const afterUndo = await settledRemainingDice();
+    expect(
+      afterUndo,
+      `[aspect: oneatatime] [needs: G23 F45] after I played ${undoAfterMove.length} moves, one press of Undo gave back ${afterUndo} dice — it should take them back one at a time`,
+    ).toBe(beforeUndo + 1);
+  }
+
   // Undo cleared turnOver, so play the die back to finish the turn again — then
   // End Turn, and only End Turn, hands over to the computer.
   await playUntilTurnOver("after Undo");
@@ -2630,6 +2709,36 @@ test("[F07] REQ-CUBEUI — cube UI", async ({ page }) => {
   expect(ownerLabel, `[aspect: owner] after a taken double the cube shows its owner as "${ownerLabel}", not the computer`).toMatch(
     /ai|black|opponent|computer/,
   );
+
+  // The same cube, now in the player's hands: when the player owns it, its
+  // owner must read as the player — you/your/white — never as the computer.
+  // Seeded rather than reached by a double, because the cube passes to the
+  // taker; a 2-cube owned by the player is a reachable doubled position (the
+  // computer cannot double during the judged turn), and the write seeds no
+  // dice, remainingDice or turnOver.
+  await setupState(page, {
+    points,
+    bar: { white: 0, black: 0 },
+    off: { white: 0, black: 0 },
+    turn: "white",
+    phase: "roll",
+    cube: { value: 2, owner: "white" },
+    difficulty: "medium",
+    winner: null,
+    message: "",
+  });
+  await page.reload();
+  await expect(page.getByTestId("board"), "[needs: F01]").toBeVisible();
+  // Read once the owner has had the moment the value had to settle, as above.
+  let playerLabel = await owner();
+  for (let i = 0; i < 15 && playerLabel === ""; i++) {
+    await page.waitForTimeout(200);
+    playerLabel = await owner();
+  }
+  expect(
+    playerLabel,
+    `[aspect: humanside] the cube belongs to me, but its owner reads as "${playerLabel}", not as the player`,
+  ).toMatch(/you|your|white/);
 });
 
 test("[F46] REQ-DOUBLE-DECLINE — the decline pop-up says you won", async ({ page }) => {
