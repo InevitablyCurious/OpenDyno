@@ -45,7 +45,7 @@
     "checks": 5,
     "expect": {
       "told": { "check": "REQ-RENDER/checker", "stage": 6 },
-      "text": { "must": ["incorrect number of", "off the board"] }
+      "text": { "must": ["pieces", "number", "wrong"] }
     }
   },
   {
@@ -187,7 +187,7 @@
     "checks": 5,
     "expect": {
       "told": { "check": "F57", "aspect": "cap", "stage": 15 },
-      "text": { "must": ["shows more than six"] }
+      "text": { "must": ["too many of them"] }
     }
   },
   {
@@ -205,7 +205,7 @@
     "checks": 5,
     "expect": {
       "told": { "check": "F57", "aspect": "count", "stage": 15 },
-      "text": { "must": ["shows no number"] }
+      "text": { "must": ["show me how many are there"] }
     }
   }
 ]

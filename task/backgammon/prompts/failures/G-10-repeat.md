@@ -1,1 +1,1 @@
-The classification of finished games still doesn't follow the brief's rules.
+They asked again how a finished game was won, and the answer is still wrong. The rule: if the side that lost has borne off a checker it's a single win, if none it's a gammon, and if none with one still on the bar or in the other side's home it's a backgammon.

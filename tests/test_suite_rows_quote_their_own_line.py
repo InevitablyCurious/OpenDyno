@@ -31,7 +31,7 @@ never hardcoded. Base ``must`` phrases apply to BOTH the first and the repeat
 line; ``text.first.must`` / ``text.repeat.must`` only to their own pass, exactly
 as ``tools/faults/run.py::_text_ok`` does.
 
-The exception list holds today's 36 mismatches. None is a true defect — each is
+The exception list holds the mismatches. None is a true defect — each is
 a structural seam where the must words legitimately travel by another route:
 
   * http-error infra template (6 rows). The row plants a route/path change, so
@@ -43,7 +43,7 @@ a structural seam where the must words legitimately travel by another route:
     the told line is ``task/backgammon/prompts/general/<part>.md``
     (``pieces.md`` for F02/F43, ``fastforward.md`` for F64), not the check's own
     failures line.
-  * ``{measured}`` runtime slot (27 rows). The must words are the plant's own
+  * ``{measured}`` runtime slot (the rest). The must words are the plant's own
     values carried through the check's ``{measured}`` slot (the grader's
     observed finding), never literal text in the authored line.
 
@@ -351,6 +351,16 @@ EXCEPTIONS = ExceptionList(
             "ENGINE-DICE-HIGHER",
             "{measured} slot: the side, roll and the offered move ride G44's "
             "finding, not the G-44.bigger.md template.",
+        ),
+        entry(
+            "ENGINE-BEAROFF-EXACT",
+            "{measured} slot: the refused bear-off and its position ride the "
+            "finding, not the E-03.md template.",
+        ),
+        entry(
+            "ENGINE-BEAROFF-OPTIONAL",
+            "{measured} slot: the offered and the missing move ride the "
+            "finding, not the E-03.optional.md template.",
         ),
         entry(
             "ENGINE-DICE-ORDER",

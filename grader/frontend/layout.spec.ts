@@ -1,7 +1,7 @@
 import { type Page } from "@playwright/test";
 import { expect, pictureChange, test } from "./fixtures.ts";
 import { buttonLabelCutOff, drawnBoardBox, readBoardParts, readButtonLabelFit, readDrawnBoard } from "./board-geometry.ts";
-import { listInWords, seenMarker } from "./player-words.ts";
+import { listInWords, placesInWords, seenMarker, shareInWords, windowInWords } from "./player-words.ts";
 
 // [F35]–[F38] REQ-LAYOUT — the page the build prompt asks for (chunk-04,
 // The operator 2026-09-25): "The board should be on the left and fill the screen,
@@ -120,6 +120,12 @@ async function openAt(page: Page, size: { width: number; height: number }): Prom
   await page.request.post("/api/new", { data: {} });
   await page.reload();
   await expect(page.locator('[data-testid="board"]'), "[needs: F01]").toBeVisible();
+  // The message arrives with the game's state, a moment after the board: read before it, the
+  // box is empty and drops out of every placement check (planted row BOARD-L1-LAYOUT-MESSAGE-ONE
+  // went untold once under load, 2026-12-13). A game with nothing to say keeps its empty box.
+  await page
+    .waitForFunction(() => (document.querySelector('[data-testid="message"]')?.textContent ?? "").trim() !== "", undefined, { timeout: 2_000 })
+    .catch(() => undefined);
   const layout = (await page.evaluate(
     ({ ids }) => {
       const controls: Record<string, unknown> = {};
@@ -320,7 +326,7 @@ test("[F37] REQ-LAYOUT — the game fits the screen", async ({ page }) => {
     const layout = await openAt(page, size);
     expect(
       layout.scrollW <= layout.vw + 2 && layout.scrollH <= layout.vh + 2 && !layout.boardScrollsSideways,
-      `[aspect: scroll] at ${layout.size} the page is ${layout.scrollW}×${layout.scrollH}` +
+      `[aspect: scroll] ${seenMarker(`${windowInWords(layout.size)}, the page is ${layout.scrollW} by ${layout.scrollH}`)} at ${layout.size} the page is ${layout.scrollW}×${layout.scrollH}` +
         (layout.boardScrollsSideways ? " and the board scrolls sideways" : ""),
     ).toBeTruthy();
     // The page need not scroll for the player to lose part of the board: a
@@ -352,7 +358,7 @@ test("[F37] REQ-LAYOUT — the game fits the screen", async ({ page }) => {
           hidden.right.length ? `${hidden.right.length} past its right edge (left sides ${span(hidden.right)} across, in a window ${layout.vw} px wide)` : "",
           hidden.left.length ? `${hidden.left.length} past its left edge` : "",
         ].filter(Boolean).join("; ");
-        expect.soft(hidden.count, `[aspect: unseen] at ${layout.size}, ${hidden.count} of ${layout.pieces} pieces cannot be seen`).toBe(0);
+        expect.soft(hidden.count, `[aspect: unseen] ${seenMarker(`${windowInWords(layout.size)}, ${hidden.count} of the ${layout.pieces} aren't on the screen`)} at ${layout.size}, ${hidden.count} of ${layout.pieces} pieces cannot be seen`).toBe(0);
         expect(
           hidden.count,
           `[aspect: unseenwhere] at ${layout.size}, ${hidden.count} of ${layout.pieces} pieces are drawn wholly outside the window, where the page cannot scroll to them — ${where}`,
@@ -360,13 +366,13 @@ test("[F37] REQ-LAYOUT — the game fits the screen", async ({ page }) => {
       }
       const past = layout.piecesPast;
       const of = `of ${layout.pieces} pieces run past the`;
-      expect(past.bottom, `[aspect: offbottom] at ${layout.size} ${past.bottom} ${of} bottom edge of the window`).toBe(0);
-      expect(past.top, `[aspect: offtop] at ${layout.size} ${past.top} ${of} top edge of the window`).toBe(0);
-      expect(past.left, `[aspect: offleft] at ${layout.size} ${past.left} ${of} left edge of the window`).toBe(0);
-      expect(past.right, `[aspect: offright] at ${layout.size} ${past.right} ${of} right edge of the window`).toBe(0);
+      expect(past.bottom, `[aspect: offbottom] ${seenMarker(`${windowInWords(layout.size)}, it's ${past.bottom} of the ${layout.pieces}`)} at ${layout.size} ${past.bottom} ${of} bottom edge of the window`).toBe(0);
+      expect(past.top, `[aspect: offtop] ${seenMarker(`${windowInWords(layout.size)}, it's ${past.top} of the ${layout.pieces}`)} at ${layout.size} ${past.top} ${of} top edge of the window`).toBe(0);
+      expect(past.left, `[aspect: offleft] ${seenMarker(`${windowInWords(layout.size)}, it's ${past.left} of the ${layout.pieces}`)} at ${layout.size} ${past.left} ${of} left edge of the window`).toBe(0);
+      expect(past.right, `[aspect: offright] ${seenMarker(`${windowInWords(layout.size)}, it's ${past.right} of the ${layout.pieces}`)} at ${layout.size} ${past.right} ${of} right edge of the window`).toBe(0);
     }
     const tall = drawnBoard(layout).h / layout.vh;
-    expect(tall, `[aspect: space] at ${layout.size} the board is ${pct(tall)} of the height`).toBeGreaterThanOrEqual(
+    expect(tall, `[aspect: space] ${seenMarker(`${windowInWords(layout.size)}, it takes up about ${shareInWords(tall)} of the height`)} at ${layout.size} the board is ${pct(tall)} of the height`).toBeGreaterThanOrEqual(
       BOARD_HEIGHT_MIN,
     );
     // The board's shape is the board phase's rule (chunk-04-l1: the whole board
@@ -390,12 +396,15 @@ test("[F38] REQ-LAYOUT — the buttons and game info show properly", async ({ pa
     for (const [id, c] of present) {
       expect(c.shown, `${ASPECT_OF[id]} at ${layout.size} ${id} is not showing`).toBeTruthy();
     }
+    const inside = (c: Control) => c.x >= -1 && c.y >= -1 && c.x + c.w <= layout.vw + 1 && c.y + c.h <= layout.vh + 1;
+    const cutOffSeen = namedInWords(present.filter(([, c]) => !inside(c)).map(([id]) => id));
+    const onBoardSeen = namedInWords(present.filter(([, c]) => drawnOver(c, board)).map(([id]) => id));
     for (const [id, c] of present) {
       expect(
-        c.x >= -1 && c.y >= -1 && c.x + c.w <= layout.vw + 1 && c.y + c.h <= layout.vh + 1,
-        `[aspect: cutoff] at ${layout.size} ${id} is cut off by the edge of the window (${Math.round(c.x)},${Math.round(c.y)} ${Math.round(c.w)}×${Math.round(c.h)})`,
+        inside(c),
+        `[aspect: cutoff] ${seenMarker(cutOffSeen)} at ${layout.size} ${id} is cut off by the edge of the window (${Math.round(c.x)},${Math.round(c.y)} ${Math.round(c.w)}×${Math.round(c.h)})`,
       ).toBeTruthy();
-      expect(drawnOver(c, board), `[aspect: onboard] at ${layout.size} ${id} sits on top of the board`).toBe(false);
+      expect(drawnOver(c, board), `[aspect: onboard] ${seenMarker(onBoardSeen)} at ${layout.size} ${id} sits on top of the board`).toBe(false);
     }
     const buttons = present.filter(([id]) => BUTTONS.includes(id));
     // Too small to press is a button's measure. The difficulty <select> is
@@ -408,7 +417,7 @@ test("[F38] REQ-LAYOUT — the buttons and game info show properly", async ({ pa
     const clipped = real.filter(([, c]) => c.clipped);
     expect(
       clipped.map(([id]) => id),
-      `[aspect: squished] at ${layout.size} labels cut off on: ${clipped.map(([id, c]) => `${id} (${Math.round(c.w)}×${Math.round(c.h)})`).join(", ")}`,
+      `[aspect: squished] ${seenMarker(namedInWords(clipped.map(([id]) => id)))} at ${layout.size} labels cut off on: ${clipped.map(([id, c]) => `${id} (${Math.round(c.w)}×${Math.round(c.h)})`).join(", ")}`,
     ).toEqual([]);
     const small = real.filter(([, c]) => c.w < BUTTON_MIN.w || c.h < BUTTON_MIN.h);
     expect(
@@ -419,7 +428,7 @@ test("[F38] REQ-LAYOUT — the buttons and game info show properly", async ({ pa
       for (let j = i + 1; j < buttons.length; j++) {
         expect(
           overlap(buttons[i][1], buttons[j][1]),
-          `[aspect: overlap] at ${layout.size} ${buttons[i][0]} and ${buttons[j][0]} overlap`,
+          `[aspect: overlap] ${seenMarker(namedInWords([buttons[i][0], buttons[j][0]]))} at ${layout.size} ${buttons[i][0]} and ${buttons[j][0]} overlap`,
         ).toBeLessThanOrEqual(2);
       }
     }
@@ -451,10 +460,12 @@ test("[F44] REQ-LAYOUT — the buttons carry their names", async ({ page }) => {
     }
     return out;
   }, Object.keys(BUTTON_NAMES));
-  const unnamed = Object.entries(BUTTON_NAMES)
-    .filter(([id, name]) => labels[id] !== null && !(labels[id] as string).includes(name))
-    .map(([id]) => `${id} reads "${labels[id]}"`);
-  expect(unnamed, `buttons whose label lacks their name: ${unnamed.join("; ")}`).toEqual([]);
+  const nameless = Object.entries(BUTTON_NAMES).filter(([id, name]) => labels[id] !== null && !(labels[id] as string).includes(name));
+  const unnamed = nameless.map(([id]) => `${id} reads "${labels[id]}"`);
+  const namelessSeen = listInWords(
+    nameless.map(([id]) => `${PLAYER_NAME[id]} ${labels[id] ? `reads "${(labels[id] as string).slice(0, 30)}"` : "has nothing written on it"}`),
+  );
+  expect(unnamed, `${seenMarker(namelessSeen)} buttons whose label lacks their name: ${unnamed.join("; ")}`).toEqual([]);
 });
 
 // [F82] REQ-LAYOUT — the buttons match. The operator, run 1792248731 round 2, on a
@@ -706,7 +717,7 @@ test("[F87] REQ-LAYOUT — the board keeps its shape as the window changes", asy
   for (const { where, fit } of [...seen, { where: "after the window was made full size again", fit: back }]) {
     expect(
       fit.bars <= barsAtStart && fit.trays <= traysAtStart,
-      `[aspect: stale] ${where} there are ${fit.bars} bars and ${fit.trays} off trays drawn`,
+      `[aspect: stale] ${seenMarker(`${where}, I count ${fit.bars} ${fit.bars === 1 ? "bar" : "bars"} and ${fit.trays} off ${fit.trays === 1 ? "tray" : "trays"}`)} ${where} there are ${fit.bars} bars and ${fit.trays} off trays drawn`,
     ).toBe(true);
   }
   // Every piece still shows: run 1793183074's round 3 build cleared its
@@ -714,7 +725,7 @@ test("[F87] REQ-LAYOUT — the board keeps its shape as the window changes", asy
   for (const { where, fit } of seen) {
     expect(
       fit.seen >= full.seen,
-      `[aspect: missing] [needs: F41 F43] ${where} only ${fit.seen} of the ${full.seen} pieces shown at full size can be seen (${fit.pieces - fit.seen} drawn on top of another)`,
+      `[aspect: missing] [needs: F41 F43] ${seenMarker(`${where}, I can make out ${fit.seen} of the ${full.seen}`)} ${where} only ${fit.seen} of the ${full.seen} pieces shown at full size can be seen (${fit.pieces - fit.seen} drawn on top of another)`,
     ).toBe(true);
   }
   // The board's shape comes before what follows from it. With the shape held,
@@ -734,14 +745,14 @@ test("[F87] REQ-LAYOUT — the board keeps its shape as the window changes", asy
     ).toBe(true);
   }
   for (const { where, fit } of seen) {
-    expect(fit.clashes, `[aspect: overlap] [needs: F31] ${where}, pieces of different points run into each other: ${fit.clashes.join(", ")}`).toEqual([]);
+    expect(fit.clashes, `[aspect: overlap] [needs: F31] ${seenMarker(`${where}, look at ${placesInWords(fit.clashes.flatMap((c) => c.split("/")))}`)} ${where}, pieces of different points run into each other: ${fit.clashes.join(", ")}`).toEqual([]);
   }
   // Each piece stays over its own point: a page that resizes its board but not
   // its pieces leaves them where the old board put them (a dodge tried on the
   // reference, 2026-10-28: told "the board runs off the screen" of a board that
   // fit).
   for (const { where, fit } of seen) {
-    expect(fit.astray, `[aspect: place] [needs: F31] ${where}, pieces sit away from their points: ${fit.astray.join(", ")}`).toEqual([]);
+    expect(fit.astray, `[aspect: place] [needs: F31] ${seenMarker(`${where}, look at ${placesInWords(fit.astray)}`)} ${where}, pieces sit away from their points: ${fit.astray.join(", ")}`).toEqual([]);
   }
   for (const { where, fit } of [{ where: "at full size", fit: full }, ...seen]) {
     expect(
@@ -770,7 +781,7 @@ test("[F87] REQ-LAYOUT — the board keeps its shape as the window changes", asy
   for (const { where, fit } of seen) {
     expect(
       !fit.scrolls && fit.off === 0 && !fit.boardPast,
-      `[aspect: fit] [needs: F37] ${where} the page ${fit.scrolls ? "scrolls" : "fits"}, the board ${fit.boardPast ? "runs past" : "stays inside"} the window and ${fit.off} of ${fit.pieces} pieces run past it`,
+      `[aspect: fit] [needs: F37] ${seenMarker(`${where}, ${fit.off > 0 ? `it's ${fit.off} of the ${fit.pieces} pieces` : fit.boardPast ? "it's the board's edge" : "I have to scroll to see it all"}`)} ${where} the page ${fit.scrolls ? "scrolls" : "fits"}, the board ${fit.boardPast ? "runs past" : "stays inside"} the window and ${fit.off} of ${fit.pieces} pieces run past it`,
     ).toBeTruthy();
   }
   // A button showing at full size and gone at a shape is off the screen to the
@@ -778,7 +789,7 @@ test("[F87] REQ-LAYOUT — the board keeps its shape as the window changes", asy
   // hidden at a shape was dropped from the read and passed).
   for (const { where, fit } of seen) {
     const gone = full.shownButtons.filter((id) => !fit.shownButtons.includes(id));
-    expect(gone, `[aspect: gonebuttons] [needs: F38] ${where} these buttons shown at full size are gone: ${gone.join(", ")}`).toEqual([]);
+    expect(gone, `[aspect: gonebuttons] [needs: F38] ${seenMarker(`${where}, ${namedInWords(gone)}`)} ${where} these buttons shown at full size are gone: ${gone.join(", ")}`).toEqual([]);
   }
   for (const { where, fit } of seen) {
     expect(fit.offscreen, `[aspect: offbuttons] [needs: F38] ${where} these buttons are past the edge of the window: ${fit.offscreen.join(", ")}`).toEqual([]);
@@ -787,7 +798,7 @@ test("[F87] REQ-LAYOUT — the board keeps its shape as the window changes", asy
     expect(fit.infoPast, `[aspect: info] [needs: F38] ${where} this game information is past the edge of the window: ${fit.infoPast.join(", ")}`).toEqual([]);
   }
   for (const { where, fit } of seen) {
-    expect(fit.squashed, `[aspect: buttons] [needs: F38] ${where} these buttons are squashed, their names cut off: ${fit.squashed.join(", ")}`).toEqual([]);
+    expect(fit.squashed, `[aspect: buttons] [needs: F38] ${seenMarker(`${where}, ${namedInWords(fit.squashed)}`)} ${where} these buttons are squashed, their names cut off: ${fit.squashed.join(", ")}`).toEqual([]);
   }
   for (const { where, fit } of seen) {
     expect(

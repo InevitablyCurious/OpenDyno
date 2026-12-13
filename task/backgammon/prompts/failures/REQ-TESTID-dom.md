@@ -1,1 +1,1 @@
-Their automation fell over while reading your page.
+Their software opened your page and couldn't get through it: {measured}.

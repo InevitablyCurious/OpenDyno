@@ -1,1 +1,1 @@
-They asked your engine again with a piece shut out on the bar, and it still offers moves for their other pieces, or fails outright.
+Your engine still fails when they ask for the moves of a side shut out on the bar. With no way in, the answer is an empty list.

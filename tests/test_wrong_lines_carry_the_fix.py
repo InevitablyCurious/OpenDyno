@@ -144,17 +144,12 @@ def _lines_on_disk() -> dict[str, dict[str, str]]:
     return _failure_lines(FAILURES)
 
 
-#: Today's 22 bare-wrong lines. Each one declares a fault in the strong-claim
+#: The bare-wrong lines. Each one declares a fault in the strong-claim
 #: scan and carries none of the fix's forms. The list only shrinks: a line that
 #: gains a number, a rule word or a brief becomes STALE and must be pruned.
 EXCEPTIONS = ExceptionList(
     "C07 told lines carry the fix",
     [
-        entry(
-            "F06:first",
-            "a player's first telling starts vague, by the operator's rule; the "
-            "repeat says what is right.",
-        ),
         entry(
             "F29.place:first",
             "a player's first telling starts vague, by the operator's rule; the "

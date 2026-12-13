@@ -32,7 +32,7 @@ import {
   coveredPoints,
   trayOnBoard,
 } from "./board-geometry.ts";
-import { reachInBoardWords, seenMarker } from "./player-words.ts";
+import { listInWords, placesInWords, pointsInWords, reachInBoardWords, seenMarker, shareInWords } from "./player-words.ts";
 
 // The shared opening: load the app, start a fresh game through the API, reload
 // so the board renders from that state.
@@ -73,11 +73,11 @@ test("[F28] REQ-GEOMETRY — points in board order", async ({ page }) => {
 
   expect(
     topRow,
-    `expected top-row point numbers left-to-right 13,14,15,16,17,18,19,20,21,22,23,24, found ${topRow.join(",")}`,
+    `${seenMarker(`along the top they run ${topRow.join(", ")}`)} expected top-row point numbers left-to-right 13,14,15,16,17,18,19,20,21,22,23,24, found ${topRow.join(",")}`,
   ).toEqual([13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]);
   expect(
     bottomRow,
-    `expected bottom-row point numbers left-to-right 12,11,10,9,8,7,6,5,4,3,2,1, found ${bottomRow.join(",")}`,
+    `${seenMarker(`along the bottom they run ${bottomRow.join(", ")}`)} expected bottom-row point numbers left-to-right 12,11,10,9,8,7,6,5,4,3,2,1, found ${bottomRow.join(",")}`,
   ).toEqual([12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
 });
 
@@ -130,7 +130,7 @@ test("[F29] REQ-GEOMETRY — bar between the halves", async ({ page }) => {
   // the bar in the middle read as "in the wrong place").
   expect(
     between,
-    `${where}[needs: F40 F28] expected the bar between the board halves, found bar x=${bar.x.toFixed(1)}..${(bar.x + bar.width).toFixed(1)} with the left half ending at x=${leftHalfRightEdge.toFixed(1)} and the right half starting at x=${rightHalfLeftEdge.toFixed(1)}`,
+    `${where}[needs: F40 F28] ${seenMarker(bar.x + bar.width <= pointsLeft + 1 ? "it's to the left of every point" : "it's to the right of every point")} expected the bar between the board halves, found bar x=${bar.x.toFixed(1)}..${(bar.x + bar.width).toFixed(1)} with the left half ending at x=${leftHalfRightEdge.toFixed(1)} and the right half starting at x=${rightHalfLeftEdge.toFixed(1)}`,
   ).toBeTruthy();
   // The bar's height is read from the picture: how far its colour covers the
   // rows' span, rim to rim (the reader's heightCoverage). A bar tagged on its
@@ -142,7 +142,7 @@ test("[F29] REQ-GEOMETRY — bar between the halves", async ({ page }) => {
   const barHeight = bar.heightCoverage * (rowsBottom - rowsTop);
   expect(
     barHeight >= 1.8 * avgPointHeight,
-    `[aspect: short] [needs: REQ-TESTID/point-column] expected the bar to span both board rows, found bar height=${barHeight.toFixed(1)} vs average point height=${avgPointHeight.toFixed(1)}`,
+    `[aspect: short] [needs: REQ-TESTID/point-column] ${seenMarker(`it covers about ${shareInWords(bar.heightCoverage)} of the height`)} expected the bar to span both board rows, found bar height=${barHeight.toFixed(1)} vs average point height=${avgPointHeight.toFixed(1)}`,
   ).toBeTruthy();
   // And wide enough to hold a piece that has been hit (the build prompt): a
   // hairline down the middle passed the position and the height above (run
@@ -235,7 +235,7 @@ test("[F31] REQ-GEOMETRY — checkers over their own points", async ({ page }) =
   );
   expect(
     offboard.map((c) => c.loc),
-    `[aspect: offboard] [needs: REQ-RENDER/checker F37] checkers drawn off the board: loc ${offboard.map((c) => c.loc).join(", ")} (centre outside the visible board, clipped to the viewport)`,
+    `[aspect: offboard] [needs: REQ-RENDER/checker F37] ${seenMarker(`look at ${placesInWords(offboard.map((c) => c.loc))}`)} checkers drawn off the board: loc ${offboard.map((c) => c.loc).join(", ")} (centre outside the visible board, clipped to the viewport)`,
   ).toEqual([]);
 
   // Each checker is found by its point's NUMBER, so this waits on the order
@@ -271,8 +271,8 @@ test("[F31] REQ-GEOMETRY — checkers over their own points", async ({ page }) =
 
     const dx = Math.abs(checker.centerX - point.centerX);
     const found = `checker centerX=${checker.centerX.toFixed(1)} vs point ${point.num} centerX=${point.centerX.toFixed(1)} (off by ${dx.toFixed(1)})`;
-    expect(dx < wrongPoint, `[needs: F28 F43] checker loc=${checker.loc} drawn on another point: ${found}`).toBeTruthy();
-    expect(dx < offCentre, `[aspect: side] [needs: F28 F43] checker loc=${checker.loc} off the centre of its point: ${found}`).toBeTruthy();
+    expect(dx < wrongPoint, `[needs: F28 F43] ${seenMarker(`look at point ${point.num}`)} checker loc=${checker.loc} drawn on another point: ${found}`).toBeTruthy();
+    expect(dx < offCentre, `[aspect: side] [needs: F28 F43] ${seenMarker(`on point ${point.num} they sit too far to the ${checker.centerX < point.centerX ? "left" : "right"}`)} checker loc=${checker.loc} off the centre of its point: ${found}`).toBeTruthy();
 
     // Outside its point's vertical band, a piece is on one side of it, read from
     // where it sits — "up or down" was a guess the operator rejected (run 1792089895,
@@ -290,15 +290,15 @@ test("[F31] REQ-GEOMETRY — checkers over their own points", async ({ page }) =
     const band = `centerY=${checker.centerY.toFixed(1)} vs band ${point.y.toFixed(1)}..${(point.y + point.height).toFixed(1)}`;
     expect(
       !(bottomPoint && above),
-      `[aspect: up] [needs: F28] checker loc=${checker.loc} of bottom point ${point.num} drawn above its point: ${band}`,
+      `[aspect: up] [needs: F28] ${seenMarker(`look at point ${point.num}`)} checker loc=${checker.loc} of bottom point ${point.num} drawn above its point: ${band}`,
     ).toBeTruthy();
     expect(
       !(!bottomPoint && below),
-      `[aspect: down] [needs: F28] checker loc=${checker.loc} of top point ${point.num} drawn below its point: ${band}`,
+      `[aspect: down] [needs: F28] ${seenMarker(`look at point ${point.num}`)} checker loc=${checker.loc} of top point ${point.num} drawn below its point: ${band}`,
     ).toBeTruthy();
     expect(
       !((bottomPoint && below) || (!bottomPoint && above)),
-      `[aspect: past] [needs: F28 F37] checker loc=${checker.loc} of point ${point.num} hangs past the board end of its point: ${band}`,
+      `[aspect: past] [needs: F28 F37] ${seenMarker(`look at point ${point.num}`)} checker loc=${checker.loc} of point ${point.num} hangs past the board end of its point: ${band}`,
     ).toBeTruthy();
   }
 
@@ -327,7 +327,7 @@ test("[F31] REQ-GEOMETRY — checkers over their own points", async ({ page }) =
   });
   expect(
     offRim,
-    `[aspect: rim] [needs: F28] stacks that do not start at the edge of the board on points: ${offRim.join(", ")}`,
+    `[aspect: rim] [needs: F28] ${seenMarker(`look at ${pointsInWords(offRim)}`)} stacks that do not start at the edge of the board on points: ${offRim.join(", ")}`,
   ).toEqual([]);
 });
 
@@ -390,9 +390,16 @@ test("[F32] REQ-GEOMETRY — off tray is visible", async ({ page }) => {
   // One rule for whether the tray is on the board (board-geometry.ts trayOnBoard): the shape checks
   // measure the board with the same one.
   const onBoard = trayOnBoard(trayRect, board, points);
+  // Which side of the board it is on, when it is clear of it altogether.
+  const trayAt =
+    trayRect.x >= board!.x + board!.width ? "it's off to the right of the board"
+    : trayRect.x + trayRect.width <= board!.x ? "it's off to the left of the board"
+    : trayRect.y >= board!.y + board!.height ? "it's below the board"
+    : trayRect.y + trayRect.height <= board!.y ? "it's above the board"
+    : "it isn't lined up with the board's end";
   expect(
     onBoard,
-    `[aspect: offboard] the off tray (x ${trayRect.x.toFixed(0)}..${(trayRect.x + trayRect.width).toFixed(0)}, y ${trayRect.y.toFixed(0)}..${(trayRect.y + trayRect.height).toFixed(0)}) lies outside the board (x ${board!.x.toFixed(0)}..${(board!.x + board!.width).toFixed(0)})`,
+    `[aspect: offboard] ${seenMarker(trayAt)} the off tray (x ${trayRect.x.toFixed(0)}..${(trayRect.x + trayRect.width).toFixed(0)}, y ${trayRect.y.toFixed(0)}..${(trayRect.y + trayRect.height).toFixed(0)}) lies outside the board (x ${board!.x.toFixed(0)}..${(board!.x + board!.width).toFixed(0)})`,
   ).toBeTruthy();
   // White bears off past point 1 and black past point 24 (the direction of
   // travel the build prompt gives), so the tray lies beyond the end of the
@@ -426,9 +433,10 @@ test("[F32] REQ-GEOMETRY — off tray is visible", async ({ page }) => {
       }),
     { right: rowsRight, left: rowsLeft, onRight: homeOnRight },
   );
+  const atFarEnd = homeOnRight ? tray.x + tray.width <= rowsLeft + 3 : tray.x >= rowsRight - 3;
   expect(
     pastPointOne || otherTrayPastPointOne,
-    `[aspect: side] [needs: F28] the off tray (x ${tray.x.toFixed(0)}..${(tray.x + tray.width).toFixed(0)}) is not past points 1 and 24`,
+    `[aspect: side] [needs: F28] ${seenMarker(atFarEnd ? "it's at the other end, past points 12 and 13" : "it's drawn over the points")} the off tray (x ${tray.x.toFixed(0)}..${(tray.x + tray.width).toFixed(0)}) is not past points 1 and 24`,
   ).toBeTruthy();
   // It runs the full height of the board and holds a piece lying on its side
   // (the build prompt, chunk-04; the operator 2026-09-25). Run 1790365975's tray was a
@@ -438,7 +446,7 @@ test("[F32] REQ-GEOMETRY — off tray is visible", async ({ page }) => {
   const trayHeight = tray.heightCoverage * rowsSpan;
   expect(
     trayHeight,
-    `[aspect: short] the off tray is ${trayHeight.toFixed(0)} px tall; the rows of points span ${rowsSpan.toFixed(0)} px`,
+    `[aspect: short] ${seenMarker(`it covers about ${shareInWords(tray.heightCoverage)} of the height`)} the off tray is ${trayHeight.toFixed(0)} px tall; the rows of points span ${rowsSpan.toFixed(0)} px`,
   ).toBeGreaterThanOrEqual(0.9 * rowsSpan);
   // The piece it must hold is the build prompt's piece, about 80% of a point's
   // width (as the bar's band above; checkers drawn too big are the size check's
@@ -495,7 +503,7 @@ test("[F41] REQ-GEOMETRY — checkers drawn as circles sized to their points", a
   const notCircles = shapes.filter((s) => !s.round || Math.abs(s.width - s.height) > Math.max(2, 0.04 * s.width));
   expect(
     notCircles.map((s) => `${s.loc}:${s.width.toFixed(0)}x${s.height.toFixed(0)}${s.round ? "" : " square-cornered"}`),
-    `expected every checker drawn as a circle, found ${notCircles.length} of ${shapes.length} that are not`,
+    `${seenMarker(notCircles.length === shapes.length ? "none of them are" : `${notCircles.length} of the ${shapes.length} on the points aren't`)} expected every checker drawn as a circle, found ${notCircles.length} of ${shapes.length} that are not`,
   ).toEqual([]);
   const pw = pointWidth(points);
   expect(pw, "[needs: F30] no point is drawn with any width").toBeGreaterThan(0);
@@ -532,12 +540,12 @@ test("[F43] REQ-GEOMETRY — every piece shows", async ({ page }) => {
         .map((c) => c.loc),
     ),
   ];
-  expect(onOneSpot, `[aspect: stacked] pieces drawn on one spot on points: ${onOneSpot.join(", ")}`).toEqual([]);
+  expect(onOneSpot, `[aspect: stacked] ${seenMarker(`look at ${placesInWords(onOneSpot)}`)} pieces drawn on one spot on points: ${onOneSpot.join(", ")}`).toEqual([]);
   // Cut off: less than three quarters of a piece's on-screen circle shows in
   // the picture (another piece drawn over it still shows, so a stack drawn
   // overlapping shows every piece). The reference shows every piece whole.
   const cut = [...new Set(shown.filter((c) => c.seen < 0.75 * c.onScreen).map((c) => c.loc))];
-  expect(cut, `[aspect: clipped] pieces cut off on points: ${cut.join(", ")}`).toEqual([]);
+  expect(cut, `[aspect: clipped] ${seenMarker(`look at ${placesInWords(cut)}`)} pieces cut off on points: ${cut.join(", ")}`).toEqual([]);
 });
 
 test("[F30] REQ-GEOMETRY — triangles point inward", async ({ page }) => {
@@ -584,7 +592,7 @@ test("[F30] REQ-GEOMETRY — triangles point inward", async ({ page }) => {
   );
   expect(
     offscreen.map((p) => p.num),
-    `[aspect: offscreen] [needs: F37] points past the edge of the window: ${offscreen.map((p) => p.num).join(", ")}`,
+    `[aspect: offscreen] [needs: F37] ${seenMarker(`I can't see all of ${pointsInWords(offscreen.map((p) => p.num))}`)} points past the edge of the window: ${offscreen.map((p) => p.num).join(", ")}`,
   ).toEqual([]);
   // A point the bar is drawn over shows the bar, not its triangle, so it is
   // not read here — the bar check tells that (FIX-3 M46: a bar over points 16
@@ -654,7 +662,7 @@ test("[F30] REQ-GEOMETRY — triangles point inward", async ({ page }) => {
         : "";
   expect(
     outward,
-    `${outwardRow}${needsRows}expected every point's triangle to point inward (wider at the rim than further in), found outward-pointing point numbers: ${outward.join(", ")}`,
+    `${outwardRow}${needsRows}${seenMarker(outward.length === judged.length ? "every one of them" : `the ones on ${pointsInWords(outward)}`)} expected every point's triangle to point inward (wider at the rim than further in), found outward-pointing point numbers: ${outward.join(", ")}`,
   ).toEqual([]);
   expect(
     notATriangle,
@@ -702,7 +710,7 @@ test("[F30] REQ-GEOMETRY — triangles point inward", async ({ page }) => {
     const boardColour = await sampleBoardColour(page, colourPoints, points);
     expect(
       boardColour.share >= 0.9,
-      `${needsRows}${needsBar}[aspect: boardcolours] the colours beside the points are not one board colour (the commonest is ${Math.round(boardColour.share * 100)}% of them)`,
+      `${needsRows}${needsBar}[aspect: boardcolours] ${seenMarker(`only about ${shareInWords(boardColour.share)} of it is one colour`)} the colours beside the points are not one board colour (the commonest is ${Math.round(boardColour.share * 100)}% of them)`,
     ).toBe(true);
   }
 
@@ -731,7 +739,7 @@ test("[F30] REQ-GEOMETRY — triangles point inward", async ({ page }) => {
   const allShort = `[aspect: short] [brief] ${reachSeen ? seenMarker(reachSeen) + " " : ""}`;
   expect(
     short,
-    `${needsRows}${short.length === judged.length ? allShort : "[aspect: someshort] "}triangles standing out less than half way in from the rim on points: ${short.join(", ")}`,
+    `${needsRows}${short.length === judged.length ? allShort : `[aspect: someshort] ${seenMarker(`the ones on ${pointsInWords(short)}`)} `}triangles standing out less than half way in from the rim on points: ${short.join(", ")}`,
   ).toEqual([]);
 
   // And its wide (rim-side) end sits at the edge of the board: `first` is
@@ -755,7 +763,7 @@ test("[F30] REQ-GEOMETRY — triangles point inward", async ({ page }) => {
   const floating = [...new Set([...floatingPaint, ...floatingBase])].sort((a, b) => a - b);
   expect(
     floating,
-    `${needsRows}[aspect: float] triangles whose wide end doesn't sit at the edge of the board on points: ${floating.join(", ")}`,
+    `${needsRows}[aspect: float] ${seenMarker(floating.length === points.length ? "every one of them" : `the ones on ${pointsInWords(floating)}`)} triangles whose wide end doesn't sit at the edge of the board on points: ${floating.join(", ")}`,
   ).toEqual([]);
 });
 
@@ -777,9 +785,15 @@ test("[F40] REQ-GEOMETRY — the two rows line up", async ({ page }) => {
   const apart = top.flatMap((p, i) =>
     bottom[i] && Math.abs(p.centerX - bottom[i].centerX) <= 0.5 * pw ? [] : [`${i + 1}`],
   );
+  const rowsSeen =
+    top.length !== bottom.length
+      ? `there are ${top.length} along the top and ${bottom.length} along the bottom`
+      : apart.length === top.length
+        ? "none of the top ones sit straight across from a bottom one"
+        : `counting columns from the left, ${listInWords(apart)} ${apart.length === 1 ? "doesn't" : "don't"} line up`;
   expect(
     top.length === bottom.length && apart.length === 0,
-    `${needsRows}expected ${top.length} top points each straight across from a bottom point, found ${bottom.length} below and columns apart: ${apart.join(", ")}`,
+    `${needsRows}${seenMarker(rowsSeen)} expected ${top.length} top points each straight across from a bottom point, found ${bottom.length} below and columns apart: ${apart.join(", ")}`,
   ).toBeTruthy();
 });
 
@@ -838,7 +852,7 @@ test("[F42] REQ-GEOMETRY — the points alternate in colour", async ({ page }) =
     if (covered.has(s.num) || !s.colour) continue;
     if (!groups.some((g) => Math.hypot(g[0] - s.colour![0], g[1] - s.colour![1], g[2] - s.colour![2]) < 40)) groups.push(s.colour);
   }
-  expect(groups.length, `[aspect: morecolours] [needs: F28 F30] the points are drawn in ${groups.length} different colours`).toBeLessThanOrEqual(2);
+  expect(groups.length, `[aspect: morecolours] [needs: F28 F30] ${seenMarker(`I count ${groups.length}`)} the points are drawn in ${groups.length} different colours`).toBeLessThanOrEqual(2);
   const matching = judgedPairs.filter(([a, b]) => same(a, b));
   // The quarters are found by number, and the colours are read off the
   // triangles: an out-of-order board is F28's complaint, a missing or
@@ -846,7 +860,7 @@ test("[F42] REQ-GEOMETRY — the points alternate in colour", async ({ page }) =
   const oneColour = judgedPairs.length > 0 && matching.length === judgedPairs.length;
   expect(
     matching.map(([a, b]) => `${a}/${b}`),
-    `${oneColour ? "[aspect: onecolour] " : ""}[needs: F28 F30] points that should differ in colour and match: ${matching.map(([a, b]) => `${a}/${b}`).join(", ")}`,
+    `${oneColour ? "[aspect: onecolour] " : ""}[needs: F28 F30] ${seenMarker(`look at ${listInWords(matching.slice(0, 3).map(([a, b]) => `points ${a} and ${b}`))}`)} points that should differ in colour and match: ${matching.map(([a, b]) => `${a}/${b}`).join(", ")}`,
   ).toEqual([]);
 });
 
@@ -938,17 +952,17 @@ test("[F70] REQ-GEOMETRY — the points' tips stand clear of the middle", async 
   const touching = gaps.filter((g) => g.fraction <= 0);
   expect(
     touching.length === 0,
-    `[needs: F30] [aspect: touching] expected the triangles' tips to stand clear of the middle, found tips meeting or crossing it ${gapWords(touching, false)}`,
+    `[needs: F30] [aspect: touching] ${seenMarker(touching.length === gaps.length ? "every pair of them does" : `${touching.length} of the ${gaps.length} pairs do`)} expected the triangles' tips to stand clear of the middle, found tips meeting or crossing it ${gapWords(touching, false)}`,
   ).toBe(true);
   const tooclose = gaps.filter((g) => g.fraction < 0.19);
   expect(
     tooclose.length === 0,
-    `[needs: F30] [aspect: tooclose] expected a clear gap between the tips across the middle, found them too close ${gapWords(tooclose, true)}`,
+    `[needs: F30] [aspect: tooclose] the tips facing each other across the middle sit too close ${gapWords(tooclose, true)}`,
   ).toBe(true);
   const toowide = gaps.filter((g) => g.fraction > 0.29);
   expect(
     toowide.length === 0,
-    `[needs: F30] [aspect: toowide] expected the tips to stand off the middle by a readable gap, found the gap too wide ${gapWords(toowide, true)}`,
+    `[needs: F30] [aspect: toowide] the tips facing each other across the middle sit too far apart ${gapWords(toowide, true)}`,
   ).toBe(true);
 });
 

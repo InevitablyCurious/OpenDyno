@@ -2,7 +2,7 @@ import { type Locator, type Page } from "@playwright/test";
 import { expect, pickUpAPiece, playerClick, playerClickUntilShown, rollAndCheck, settledHintPositions, setupState, test } from "./fixtures.ts";
 import { BASE_URL, SETUP_REFUSED } from "../lib/harness.ts";
 import { isPainted, readDrawnBoard, readPointBoxes } from "./board-geometry.ts";
-import { seenMarker } from "./player-words.ts";
+import { pointsInWords, seenMarker, timesInWords } from "./player-words.ts";
 
 function emptyPts() {
   return new Array(26).fill(0);
@@ -197,13 +197,14 @@ test("[F10] REQ-BAR — bar re-entry visual", async ({ page }) => {
         return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
       }),
   );
-  const astray = centres
+  const wrongSpots = centres
     .map((h) => boxes.find((pt) => h.x >= pt.x && h.x <= pt.x + pt.width && h.y >= pt.y && h.y <= pt.y + pt.height)?.num ?? null)
-    .filter((at) => at === null || !entries.has(at))
-    .map((at) => (at === null ? "no point" : `point ${at}`));
+    .filter((at) => at === null || !entries.has(at));
+  const wrongPoints = wrongSpots.filter((at): at is number => at !== null);
+  const astray = wrongSpots.map((at) => (at === null ? "no point" : `point ${at}`));
   expect(
     astray,
-    `[aspect: entryhint] [needs: F03] the bar piece's hints sit on ${astray.join(", ")}, not on the points it can come in on (${[...entries].join(", ")})`,
+    `[aspect: entryhint] [needs: F03] ${seenMarker(wrongPoints.length ? `I saw one on ${pointsInWords(wrongPoints)}` : "one wasn't on any point")} the bar piece's hints sit on ${astray.join(", ")}, not on the points it can come in on (${[...entries].join(", ")})`,
   ).toEqual([]);
   await playerClick(hints.first());
 
@@ -553,7 +554,7 @@ test("[F86] REQ-HINT — a move hint looks like a faint green piece", async ({ p
     .evaluate((el) => el.getBoundingClientRect().width);
   expect(
     look.size >= 0.7 * piece && look.size <= 1.3 * piece,
-    `[aspect: size] [needs: F41 F03] a hint is ${Math.round(look.size)} px across and a piece ${Math.round(piece)} px`,
+    `[aspect: size] [needs: F41 F03] ${seenMarker(`one is ${timesInWords(look.size / Math.max(1, piece), "wide as a piece")}`)} a hint is ${Math.round(look.size)} px across and a piece ${Math.round(piece)} px`,
   ).toBe(true);
   expect(look.green, "[aspect: green] [needs: F03] the hint is not light green").toBe(true);
   expect(look.dim, "[aspect: dim] [needs: F03] the hint is drawn solid, not dimmed").toBe(true);

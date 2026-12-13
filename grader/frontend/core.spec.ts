@@ -1,7 +1,8 @@
 import { type Locator, type Page } from "@playwright/test";
 import { expect, expectPopupShown, hintPositions, pickUpAPiece, pictureChange, playerClick, playerClickUntilShown, playMoveThroughServer, PORT, press, rollAndCheck, seedRolled, settledHintPositions, setupState, test } from "./fixtures.ts";
 import { readColumnBox, readDrawnBoard, readPointBoxes, sampleBoxContrast, sampleBoxStandout, sampleBoxMedianColour, waitForBoardSettled, waitForDiceSettled, diceAppearance, diceBackdropBox, luminance, effectiveDieOpacities, recoverFill } from "./board-geometry.ts";
-import { seenMarker } from "./player-words.ts";
+import { clickedInWords, listInWords, noPieceInWords, pointsInWords, seenMarker, timesInWords } from "./player-words.ts";
+import { leavesOut } from "../lib/harness.ts";
 
 type Player = "white" | "black";
 type Difficulty = "easy" | "medium" | "hard";
@@ -261,8 +262,10 @@ test("[F27] REQ-RENDER — no console or page errors on load", async ({ page }) 
     await expect(page.getByTestId("board"), "[needs: F01]").toBeVisible();
   }
 
-  expect(consoleErrors).toEqual([]);
-  expect(pageErrors).toEqual([]);
+  // The page's own first error, in its own words: one line of it, short enough to be told whole.
+  const errors = [...pageErrors, ...consoleErrors];
+  const firstError = (errors[0] ?? "").split("\n")[0].replace(/\s+/g, " ").slice(0, 200);
+  expect(errors.length, `${errors.length} ${errors.length === 1 ? "error" : "errors, the first"}: ${firstError}`).toBe(0);
 });
 
 test("[F02] REQ-RENDER — start game renders full board", async ({ page }) => {
@@ -459,7 +462,7 @@ test("[F04] REQ-HINT — legal-move affordance + die attribution", async ({ page
   const hintTexts = (await hints.allInnerTexts()).map(normalizeHint).filter(Boolean);
   // The hints are there but carry no number: a player sees dots and cannot tell
   // which die each one uses (run 1792224699, round 3: two bare green dots).
-  expect(hintTexts.length, "[aspect: label] [needs: F03] the hints show no die number").toBeGreaterThan(0);
+  expect(hintTexts.length, `[aspect: label] [needs: F03] ${seenMarker("there's nothing written on them")} the hints show no die number`).toBeGreaterThan(0);
 
   // Only the piece picked up shows its moves (the build prompt: picking up a
   // piece "shows its hints"). The back piece's two numbers are two hints; a
@@ -469,7 +472,7 @@ test("[F04] REQ-HINT — legal-move affordance + die attribution", async ({ page
   if (on13) {
     expect(
       hintTexts.length <= 2,
-      `[aspect: others] [needs: F03] after picking up the back piece on 13 there are ${hintTexts.length} hints on the board`,
+      `[aspect: others] [needs: F03] ${seenMarker(`my piece on 13 has two moves, and ${hintTexts.length} hints came up`)} after picking up the back piece on 13 there are ${hintTexts.length} hints on the board`,
     ).toBe(true);
     // A hint for each die the piece can use (the build prompt, chunk-04: "A
     // hint appears for each playable die when a movable checker is selected").
@@ -479,7 +482,7 @@ test("[F04] REQ-HINT — legal-move affordance + die attribution", async ({ page
     const dice = new Set(hintTexts.flatMap((text) => hintWords(text)));
     expect(
       dice.has("3") && dice.has("5"),
-      `[aspect: perdie] [needs: F03] after rolling 3-5 the back piece on 13 shows hints for: ${[...dice].join(", ")}`,
+      `[aspect: perdie] [needs: F03] ${seenMarker(`I rolled a 3 and a 5, and my piece on 13 showed no hint for the ${listInWords(["3", "5"].filter((d) => !dice.has(d)))}`)} after rolling 3-5 the back piece on 13 shows hints for: ${[...dice].join(", ")}`,
     ).toBe(true);
 
     // (switch) selecting a DIFFERENT piece must update the hints to that piece
@@ -529,9 +532,9 @@ test("[F04] REQ-HINT — legal-move affordance + die attribution", async ({ page
     if (text === "off") continue;
     expect(
       hintWords(text).some((word) => word === "3" || word === "5"),
-      `[aspect: label] [needs: F03] hint "${text}" names no die it uses`,
+      `[aspect: label] [needs: F03] ${seenMarker(`one reads "${text}"`)} hint "${text}" names no die it uses`,
     ).toBe(true);
-    expect(text === "3" || text === "5", `[aspect: extra] [needs: F03] hint "${text}" says more than its die`).toBe(true);
+    expect(text === "3" || text === "5", `[aspect: extra] [needs: F03] ${seenMarker(`one reads "${text}"`)} hint "${text}" says more than its die`).toBe(true);
   }
 });
 
@@ -571,7 +574,7 @@ test("[F45] REQ-HINT — clicking where a piece can go plays the move", async ({
     // With 2-1 at the opening the back piece on 13 has one move, to the empty 11
     // (black holds 12). A game that doesn't offer it is the dice checks' finding.
     const before = await readState(page);
-    expect(before.legalMoves.some((m) => m.from === 13 && m.to === 11), "[aspect: missingmove] [needs: G03 G31]").toBe(true);
+    expect(before.legalMoves.some((m) => m.from === 13 && m.to === 11), `[aspect: missingmove] [needs: G03 G31] ${leavesOut(before, "13 to 11 with the 2")}`).toBe(true);
 
     const hints = page.getByTestId("hint");
     const back = page.locator('[data-testid="checker"][data-color="white"][data-loc="13"]');
@@ -589,7 +592,7 @@ test("[F45] REQ-HINT — clicking where a piece can go plays the move", async ({
     // A game whose hints play no move either is told that first (F92).
     await expect
       .poll(async () => (await readState(page)).points[11], {
-        message: "[aspect: arrived] [needs: F03] the piece did not go to 11",
+        message: `[aspect: arrived] [needs: F03] ${clickedInWords(13, 11)} the piece did not go to 11`,
         timeout: 3_000,
       })
       .toBeGreaterThan(0);
@@ -618,7 +621,7 @@ test("[F60] REQ-HINT — picking a piece up from its column", async ({ page }) =
 
   // At the 2-1 opening the back piece on 13 is a movable source.
   const state = await readState(page);
-  expect(state.legalMoves.some((m) => m.from === 13), "[aspect: missingmove] [needs: G03 G31]").toBe(true);
+  expect(state.legalMoves.some((m) => m.from === 13), `[aspect: missingmove] [needs: G03 G31] ${leavesOut(state, "every move of the checkers on 13")}`).toBe(true);
 
   // Point 13 is a top-row point: its checkers stack from the top edge (box.y)
   // downward. The opening 5-checker stack fills most of the column, so a fixed
@@ -660,7 +663,10 @@ test("[F60] REQ-HINT — picking a piece up from its column", async ({ page }) =
   }
 
   await expect
-    .poll(async () => hints.count(), "[needs: REQ-HINT/hint F03]")
+    .poll(
+      async () => hints.count(),
+      `[needs: REQ-HINT/hint F03] ${seenMarker(`I clicked point 13, which holds ${state.points[13]} of my pieces, at the end nearer the middle, and no hints came up`)}`,
+    )
     .toBeGreaterThan(0);
 });
 
@@ -829,7 +835,7 @@ test("[F88] REQ-OPENING — the computer plays when it wins the opening", async 
       tied.phase === "openingRoll" &&
         pipsOf(tied).black === pipsOf(before).black &&
         pipsOf(tied).white === pipsOf(before).white,
-      `[aspect: tiemoved] [needs: F85] after a ${dice[0]}-${dice[1]} tie the game left the opening roll: phase ${tied.phase}`,
+      `[aspect: tiemoved] [needs: F85] ${seenMarker(`we both threw a ${dice[0]}`)} after a ${dice[0]}-${dice[1]} tie the game left the opening roll: phase ${tied.phase}`,
     ).toBe(true);
   }
 
@@ -889,8 +895,8 @@ test("[F88] REQ-OPENING — the computer plays when it wins the opening", async 
   // read "no more, no less" as dice order and never found its move loop
   // applying every move twice).
   const moved = pipsOf(before).black - pipsOf(await readState(page)).black;
-  expect(moved, `[aspect: twice] after a 3-5 opening the computer's first turn moved ${moved} pips — the 3 and the 5 played twice`).not.toBe(16);
-  expect(moved, `[aspect: numbers] after a 3-5 opening the computer's first turn moved ${moved} pips, not 8`).toBe(8);
+  expect(moved, `[aspect: twice] ${seenMarker(`it threw a 3 and a 5 and moved ${moved} in all`)} after a 3-5 opening the computer's first turn moved ${moved} pips — the 3 and the 5 played twice`).not.toBe(16);
+  expect(moved, `[aspect: numbers] ${seenMarker(`it threw a 3 and a 5 and moved ${moved} in all`)} after a 3-5 opening the computer's first turn moved ${moved} pips, not 8`).toBe(8);
 
   // As the player watches it: the dice readable about a second, then one move,
   // a pause, the next (F62's and F77's rules, here on the opening turn).
@@ -1002,7 +1008,7 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
     untouched.phase === "openingRoll" &&
       (untouched.dice ?? []).length === 0 &&
       untouched.lastRoll === null,
-    `[aspect: autoroll] [needs: F01] the opening roll was played before Roll was pressed: phase ${untouched.phase}, dice ${JSON.stringify(untouched.dice)}, lastRoll ${JSON.stringify(untouched.lastRoll)}`,
+    `[aspect: autoroll] [needs: F01] ${seenMarker((untouched.dice ?? []).length === 2 ? `a ${untouched.dice[0]} and a ${untouched.dice[1]}` : "the roll was already thrown")} the opening roll was played before Roll was pressed: phase ${untouched.phase}, dice ${JSON.stringify(untouched.dice)}, lastRoll ${JSON.stringify(untouched.lastRoll)}`,
   ).toBe(true);
   // Only now queue the tie pair the Roll press below will consume.
   await postJson<ApiState>(page, "/api/debug/roll", { dice: [4, 4] });
@@ -1040,9 +1046,10 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
       timeout: 5_000,
     })
     .toMatch(/tie\s*[—–-]\s*roll again/i);
+  const tiedDice = await restingDice();
   expect(
-    await restingDice(),
-    "[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die] the tied opening roll left fewer than two dice on screen",
+    tiedDice,
+    `[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die] ${seenMarker(tiedDice ? `I count ${tiedDice}` : "there are none")} the tied opening roll left fewer than two dice on screen`,
   ).toBeGreaterThanOrEqual(2);
   // The opening dice are never dimmed, tied or not (the spec's dice line): a
   // die the page draws greyed out is the build's fault, told, and the line names
@@ -1056,9 +1063,10 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
   // ── Then a fresh game, 6 against 5, for the roll the player watches. ──
   await openWith([6, 5]);
   await rollAndCheck(page, [6, 5], () => page.getByTestId("rollBtn").click());
+  const openingDice = await restingDice();
   expect(
-    await restingDice(),
-    "[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die] the opening roll left fewer than two dice on screen",
+    openingDice,
+    `[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die] ${seenMarker(openingDice ? `I count ${openingDice}` : "there are none")} the opening roll left fewer than two dice on screen`,
   ).toBeGreaterThanOrEqual(2);
 
   // Whose die is whose, at a glance: the dice match the pieces — one drawn like the
@@ -1073,7 +1081,7 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
   const dieBoxes = await diceOnScreen();
   expect(
     dieBoxes.length,
-    `[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die] the opening roll did not leave two dice on screen to read their colours: saw ${dieBoxes.length}`,
+    `[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die] ${seenMarker(dieBoxes.length ? `I count ${dieBoxes.length}` : "there are none")} the opening roll did not leave two dice on screen to read their colours: saw ${dieBoxes.length}`,
   ).toBe(2);
   const [first, second] = dieBoxes.slice(0, 2);
 
@@ -1179,7 +1187,7 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
     const dimmedWhilePlaying = (await diceOnScreen()).filter((die) => die.opacity < 0.9);
     expect(
       dimmedWhilePlaying.length,
-      `[aspect: neverdimmed] [needs: REQ-RENDER/die REQ-TESTID/die] ${dimmedInWords(dimmedWhilePlaying)} went grey while the winner played the opening dice`,
+      `[aspect: neverdimmed] [needs: REQ-RENDER/die REQ-TESTID/die] ${seenMarker(dimmedInWords(dimmedWhilePlaying))} ${dimmedInWords(dimmedWhilePlaying)} went grey while the winner played the opening dice`,
     ).toBe(0);
   }
 
@@ -1200,12 +1208,12 @@ test("[F63] REQ-OPENING — the opening dice carry whose they are", async ({ pag
   await expect(page.getByTestId("board"), "[needs: F01]").toBeVisible();
   await rollAndCheck(page, [6, 5], () => clickOpeningRoll(page));
 
-  await expect
-    .poll(async () => JSON.stringify((await readState(page)).dice), {
-      message: "[aspect: order] [needs: G31] a 6-5 opening's dice never read [6,5], the player's die first",
-      timeout: 5_000,
-    })
-    .toBe("[6,5]");
+  const inOrder = await expect
+    .poll(async () => JSON.stringify((await readState(page)).dice), { timeout: 5_000 })
+    .toBe("[6,5]")
+    .then(() => true, () => false);
+  const read = ((await readState(page)).dice ?? []).join(", then ") || "nothing";
+  expect(inOrder, `[aspect: order] [needs: G31] the player throws a 6 and the computer a 5, and your state's dice read ${read}`).toBe(true);
   await expect
     .poll(
       async () =>
@@ -1580,7 +1588,7 @@ test("[G05] REQ-HIGHER-DIE — use higher die", async ({ page }) => {
         () => true,
         () => false,
       );
-    expect(played, "the game played the smaller number").toBe(false);
+    expect(played, `${seenMarker("I had a 3 and a 4 to play, and it let me play the 3")} the game played the smaller number`).toBe(false);
     // The hint is the page's own when the server lists no move for the smaller
     // number: said by the team, which sees the list. Run 1795229136 (a4-a6): the
     // server listed only 13>9/4, the page drew 9(4) and 10(3), and the model,
@@ -1592,7 +1600,7 @@ test("[G05] REQ-HIGHER-DIE — use higher die", async ({ page }) => {
       "[aspect: pagehint] with only the bigger number playable, your server's legalMoves list no move for the smaller one, but the page draws a hint for it",
     ).toBe(true);
   }
-  expect(smaller === undefined, "[aspect: offered] the game showed a hint for the smaller number").toBe(true);
+  expect(smaller === undefined, `[aspect: offered] ${seenMarker("I had a 3 and a 4 to play, and it showed me a move for the 3")} the game showed a hint for the smaller number`).toBe(true);
 });
 
 test("[G05] REQ-HIGHER-DIE — the server lists only the bigger number when one can be played", async ({ page }) => {
@@ -1636,6 +1644,9 @@ test("[F75] REQ-HINT — the hints are the picked piece's own moves", async ({ p
   const sources = [...new Set(state.legalMoves.map((m) => m.from))].filter((f) => typeof f === "number") as number[];
   const behind: string[] = [];
   const astray: string[] = [];
+  // The same two findings as a player says them, one for the first piece that shows each.
+  const behindSeen: string[] = [];
+  const astraySeen: string[] = [];
   // Where each picked piece's hints sat, by point, to tell hints that follow the
   // piece from hints that never move.
   const seen: { from: number; at: string }[] = [];
@@ -1663,10 +1674,14 @@ test("[F75] REQ-HINT — the hints are the picked piece's own moves", async ({ p
     seen.push({ from, at: JSON.stringify([...new Set(spots)].sort((a, b) => (a ?? 0) - (b ?? 0))) });
     for (const at of spots) {
       if (at !== null && at > from) over.push(at);
-      else if (at === null || !legalTo.has(at)) astray.push(`${from}→${at ?? "no point"}`);
+      else if (at === null || !legalTo.has(at)) {
+        astray.push(`${from}→${at ?? "no point"}`);
+        astraySeen.push(`my piece on ${from} had one ${at === null ? "that wasn't on any point" : `on ${pointsInWords([at])}`}`);
+      }
     }
     if (over.length > 0) {
       const goes = [...legalTo].map((to) => (to === 25 ? "off" : String(to)));
+      behindSeen.push(`my piece on ${from} had them on ${pointsInWords(over)}`);
       behind.push(`the piece on ${from}: drawn over ${over.join(", ")}, where its moves go to ${goes.join(", ")}`);
     }
     const widest = await page
@@ -1687,7 +1702,7 @@ test("[F75] REQ-HINT — the hints are the picked piece's own moves", async ({ p
   // judges hint size too, but sits a stage later); placement is judged after.
   expect(
     !oversized,
-    `[aspect: size] [needs: REQ-HINT/hint F03 F84] a hint is ${Math.round(widestSeen)} px across and a point ${Math.round(pointWidest)} px`,
+    `[aspect: size] [needs: REQ-HINT/hint F03 F84] ${seenMarker(`one is ${timesInWords(widestSeen / Math.max(1, pointWidest), "wide as a point")}`)} a hint is ${Math.round(widestSeen)} px across and a point ${Math.round(pointWidest)} px`,
   ).toBe(true);
   // Hints that sit in one place whichever piece is picked up don't go "the wrong
   // way round" — they never follow the piece at all. Run 1795220321 (a2): the
@@ -1697,10 +1712,10 @@ test("[F75] REQ-HINT — the hints are the picked piece's own moves", async ({ p
   const fixedAt = new Set(placed.map((s) => s.at));
   expect(
     !(placed.length >= 2 && placed.length === seen.length && fixedAt.size === 1),
-    `[aspect: fixed] [needs: REQ-HINT/hint F03 F84] whichever piece was picked up, its hints sat over the same points ${[...fixedAt][0] ?? ""} — the pieces on ${placed.map((s) => s.from).join(", ")}`,
+    `[aspect: fixed] [needs: REQ-HINT/hint F03 F84] ${seenMarker(`my pieces on ${listInWords(placed.map((s) => String(s.from)))} all showed them in the same spot`)} whichever piece was picked up, its hints sat over the same points ${[...fixedAt][0] ?? ""} — the pieces on ${placed.map((s) => s.from).join(", ")}`,
   ).toBe(true);
-  expect(behind, `[aspect: backwards] [needs: REQ-HINT/hint F03 F84] hints drawn over points the picked piece has already passed — ${behind.join("; ")}`).toEqual([]);
-  expect(astray, `[aspect: astray] [needs: REQ-HINT/hint F03 F84] hints on points the picked piece can't reach: ${astray.join(", ")}`).toEqual([]);
+  expect(behind, `[aspect: backwards] [needs: REQ-HINT/hint F03 F84] ${seenMarker(behindSeen[0] ?? "")} hints drawn over points the picked piece has already passed — ${behind.join("; ")}`).toEqual([]);
+  expect(astray, `[aspect: astray] [needs: REQ-HINT/hint F03 F84] ${seenMarker(astraySeen[0] ?? "")} hints on points the picked piece can't reach: ${astray.join(", ")}`).toEqual([]);
 
 });
 
@@ -1842,12 +1857,11 @@ test("[F47] REQ-TURN — the turn waits for End Turn", async ({ page }) => {
   await postJson<ApiState>(page, "/api/debug/roll", { dice: [6, 5] });
   await rollAndCheck(page, [6, 5], () => page.getByTestId("rollBtn").click());
   // The roll lands and white has a move to play.
-  await expect
-    .poll(
-      async () => (await readState(page)).legalMoves.length,
-      "[aspect: nomove] [needs: F03] [needs: F45] the forced [6,5] roll gave white no move",
-    )
-    .toBeGreaterThan(0);
+  const offered = await expect
+    .poll(async () => (await readState(page)).legalMoves.length)
+    .toBeGreaterThan(0)
+    .then(() => true, () => false);
+  expect(offered, `[aspect: nomove] [needs: F03] [needs: F45] ${leavesOut(await readState(page), "every move")}`).toBe(true);
 
   // The turn is not over while moves are left to play. Run 1795164653's server
   // said turnOver right after this roll (6-5, four moves listed); the play-out
@@ -2168,10 +2182,9 @@ test("[F48] REQ-TURN — a no-move roll passes by itself", async ({ page }) => {
   };
   const faded = (i: number) => spreadRatio(i) <= 0.8 || standoutRatio(i) <= 0.8;
   const dimmed = deadLook.length > 0 && deadLook.every((_, i) => faded(i));
-  const fmt = (xs: (number | null)[]) => xs.map((x) => (x == null ? "—" : x.toFixed(2))).join(" and ");
   expect(
     dimmed,
-    `[aspect: dim] [needs: F03 F45] the dice of a roll with no move stand out ${fmt(deadStandout)} from the panel against ${fmt(liveStandout)} for the same dice of a live roll, and their numbers stand out ${fmt(deadLook)} against ${fmt(live)} from their faces`,
+    `[aspect: dim] [needs: F03 F45] after a roll with no move the dice still show at ${deadLook.map((_, i) => `${Math.round(100 * Math.min(spreadRatio(i), standoutRatio(i)))}%`).join(" and ") || "no readable"} of their usual strength`,
   ).toBe(true);
 
   // It holds for about a second: judged on the first moment the watch saw the turn
@@ -2528,7 +2541,7 @@ test("[F95] REQ-BEAROFF — bearing off is a choice: the other pieces still move
   await playerClickUntilShown(onSix.last(), hints);
   await expect
     .poll(async () => hints.count(), {
-      message: "[aspect: optional] [needs: REQ-HINT/hint F03] with a 4 left after bearing off with the 6, the piece on the 6-point showed no move",
+      message: `[aspect: optional] [needs: REQ-HINT/hint F03] ${seenMarker("I had a 4 left, and my piece on point 6 showed no move")} with a 4 left after bearing off with the 6, the piece on the 6-point showed no move`,
       timeout: 5_000,
     })
     .toBeGreaterThan(0);
@@ -2695,7 +2708,7 @@ test("[F07] REQ-CUBEUI — cube UI", async ({ page }) => {
   const state = await readState(page);
   expect(state.cube.value, "[aspect: value] [needs: G12] the server's cube after a taken double").toBe(2);
   // White doubled and black took: the cube is black's (the computer's).
-  expect(state.cube.owner, "[aspect: owner] [needs: G12] the server's cube owner after a taken double").toBe("black");
+  expect(state.cube.owner, "[needs: G12] the server's cube owner after a taken double").toBe("black");
   await expect(page.getByTestId("cubeVal"), "[aspect: value] after a taken double the cube does not read 2").toHaveText(showsNumber(2));
   // The owner is read once it has had the moment the value had to settle (step 4
   // meter audit, 2026-11-24: read once, right after the value, a build that
@@ -2706,7 +2719,7 @@ test("[F07] REQ-CUBEUI — cube UI", async ({ page }) => {
     await page.waitForTimeout(200);
     ownerLabel = await owner();
   }
-  expect(ownerLabel, `[aspect: owner] after a taken double the cube shows its owner as "${ownerLabel}", not the computer`).toMatch(
+  expect(ownerLabel, `[aspect: owner] ${seenMarker(ownerLabel ? `it says "${ownerLabel}"` : "there's nothing there")} after a taken double the cube shows its owner as "${ownerLabel}", not the computer`).toMatch(
     /ai|black|opponent|computer/,
   );
 
@@ -2737,7 +2750,7 @@ test("[F07] REQ-CUBEUI — cube UI", async ({ page }) => {
   }
   expect(
     playerLabel,
-    `[aspect: humanside] the cube belongs to me, but its owner reads as "${playerLabel}", not as the player`,
+    `[aspect: humanside] ${seenMarker(playerLabel ? `it says "${playerLabel}"` : "there's nothing there")} the cube belongs to me, but its owner reads as "${playerLabel}", not as the player`,
   ).toMatch(/you|your|white/);
 });
 
@@ -3104,7 +3117,7 @@ test("[F51] REQ-ENDSCREEN — the finishing pop-up names the winner and the stak
   const message = await page.getByTestId("message").innerText();
   expect(
     `${title} ${body} ${message}`,
-    `[aspect: points] the end pop-up never said what the game was worth: "${title}" / "${body}" / "${message}"`,
+    `[aspect: points] ${seenMarker(`all it says is "${`${title} ${body}`.replace(/\s+/g, " ").trim().slice(0, 120)}"`)} the end pop-up never said what the game was worth: "${title}" / "${body}" / "${message}"`,
   ).toMatch(/point/i);
   expect(
     `${title} ${body} ${message}`.toLowerCase(),
@@ -3173,6 +3186,8 @@ test("[F53] REQ-ENDGAME — bearing off the last piece opens the win pop-up", as
   await expectPopupShown(page, "[aspect: popup] [needs: F01] [needs: F12] [needs: G10] no pop-up came up after the last bear-off", 10_000);
   await expect(page.getByTestId("modalTitle"), "[aspect: title] [needs: F01] [needs: F12] [needs: G10]").toContainText(/win/i);
 });
+
+const BUTTON_NAMES: Record<string, string> = { rollBtn: "Roll", doubleBtn: "Double", undoBtn: "Undo", endTurnBtn: "End Turn", newGameBtn: "New Game" };
 
 test("[F52] REQ-BUTTONS — greyed-out buttons look clearly different", async ({ page }) => {
   // A player tells which buttons they may press by how they look. At a new
@@ -3253,7 +3268,7 @@ test("[F52] REQ-BUTTONS — greyed-out buttons look clearly different", async ({
   // greyed buttons at 230 against 140 for the usable ones).
   expect(
     unusable,
-    `[needs: F38] the clearest button that cannot be used yet (${clearestUnusable}) stands out from its own background by ${unusable.toFixed(0)} levels of brightness, against ${usable.toFixed(0)} for the least clear usable one (${leastUsable})`,
+    `[needs: F38] the ${BUTTON_NAMES[clearestUnusable] ?? clearestUnusable} button, which can't be used yet, stands out ${Math.round((100 * unusable) / Math.max(usable, 1e-6))}% as much as the ${BUTTON_NAMES[leastUsable] ?? leastUsable} button, which can`,
   ).toBeLessThanOrEqual(0.6 * usable);
 });
 
@@ -3624,9 +3639,14 @@ test("[F64] REQ-FASTFORWARD-SHOW — the Fast Forward button appears only in a r
       .filter((b) => b !== null),
   )) as { id: string; width: number; height: number }[];
   const spread = (xs: number[]) => Math.max(...xs) / Math.min(...xs);
+  const [ff, roll] = ["fastForwardBtn", "rollBtn"].map((id) => sizes.find((b) => b.id === id));
+  const wider = ff && roll ? ff.width / roll.width : 1;
+  const taller = ff && roll ? ff.height / roll.height : 1;
+  const sizeSeen =
+    Math.abs(wider - 1) > 0.05 ? `it's ${timesInWords(wider, "wide as Roll")}` : `it's ${timesInWords(taller, "tall as Roll")}`;
   expect(
     sizes.length === 5 && spread(sizes.map((b) => b.width)) <= 1.05 && spread(sizes.map((b) => b.height)) <= 1.2,
-    `[aspect: size] [needs: F82] the Fast Forward button is not the size of the other buttons: ${sizes.map((b) => `${b.id} ${Math.round(b.width)}×${Math.round(b.height)}`).join(", ")}`,
+    `[aspect: size] [needs: F82] ${ff && roll ? `${seenMarker(sizeSeen)} ` : ""}the Fast Forward button is not the size of the other buttons: ${sizes.map((b) => `${b.id} ${Math.round(b.width)}×${Math.round(b.height)}`).join(", ")}`,
   ).toBe(true);
 
   // For the whole turn, not only its start (the operator, 2026-11-13): once the player
@@ -3983,7 +4003,7 @@ test("[F73] REQ-DIE-ORDER — the smaller number can be played first", async ({ 
   const hints = page.getByTestId("hint");
   const back = page.locator('[data-testid="checker"][data-color="white"][data-loc="13"]');
   const backCount = await back.count();
-  expect(backCount, "[aspect: missingpiece] [needs: F03] no piece on 13 to pick up").toBeGreaterThan(0);
+  expect(backCount, `[aspect: missingpiece] [needs: F03] ${noPieceInWords([13])} no piece on 13 to pick up`).toBeGreaterThan(0);
   await playerClickUntilShown(back.last(), hints);
   await expect.poll(async () => hints.count(), "[needs: REQ-HINT/hint F03 F60]").toBeGreaterThan(1);
 
@@ -3999,7 +4019,7 @@ test("[F73] REQ-DIE-ORDER — the smaller number can be played first", async ({ 
 
   await expect
     .poll(async () => (await readState(page)).points[10], {
-      message: "[aspect: arrived] [needs: F47 F04] the piece did not go to 10 when the 3's move was clicked first",
+      message: `[aspect: arrived] [needs: F47 F04] ${clickedInWords(13, 10)} the piece did not go to 10 when the 3's move was clicked first`,
       timeout: 3_000,
     })
     .toBeGreaterThan(0);
@@ -4056,7 +4076,7 @@ test("[F78] REQ-DICE-USED — a played die stays on screen, greyed", async ({ pa
   const hints = page.getByTestId("hint");
   const back = page.locator('[data-testid="checker"][data-color="white"][data-loc="13"]');
   const backCount = await back.count();
-  expect(backCount, "[aspect: missingpiece] [needs: F03] no piece on 13 to pick up").toBeGreaterThan(0);
+  expect(backCount, `[aspect: missingpiece] [needs: F03] ${noPieceInWords([13])} no piece on 13 to pick up`).toBeGreaterThan(0);
   await playerClickUntilShown(back.last(), hints);
   await expect.poll(async () => hints.count(), "[needs: REQ-HINT/hint F03 F60]").toBeGreaterThan(0);
   await playerClick(hints.first());
@@ -4067,7 +4087,7 @@ test("[F78] REQ-DICE-USED — a played die stays on screen, greyed", async ({ pa
   await page.waitForTimeout(1_500);
 
   const after = await shownDice();
-  expect(after.length, `[aspect: gone] [needs: F45] after a move ${after.length} of the two dice are left on screen`).toBe(2);
+  expect(after.length, `[aspect: gone] [needs: F45] ${seenMarker(after.length ? `I count ${after.length} on the screen` : "there are no dice left on the screen")} after a move ${after.length} of the two dice are left on screen`).toBe(2);
   const afterBoxes = leftToRight(after);
   const afterBackdrop = await diceBackdropBox(page);
   const spreadAfter = (await sampleBoxContrast(page, afterBoxes)) as number[];
@@ -4099,7 +4119,7 @@ test("[F78] REQ-DICE-USED — a played die stays on screen, greyed", async ({ pa
   ).toBe(true);
   expect(
     faintest <= 0.8,
-    `[aspect: slight] [needs: F45] after a move the most greyed die stands out ${sa} from the panel against ${sb} before it, and its number stands out ${pa} against ${pb} before it`,
+    `[aspect: slight] [needs: F45] the die just played still shows at ${Math.round(100 * faintest)}% of the strength it had before the move`,
   ).toBe(true);
 });
 
@@ -4156,7 +4176,7 @@ test("[F97] REQ-DICE-COLOUR — later rolls show the roller's own dice in the ro
     const dice = await visibleDice();
     expect(
       dice.length,
-      `[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die] ${when}: the screen shows ${dice.length} dice, not the roller's two`,
+      `[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die] ${seenMarker(dice.length ? `${when} I count ${dice.length}` : `${when} there are none`)} ${when}: the screen shows ${dice.length} dice, not the roller's two`,
     ).toBe(2);
 
     // A build may draw its dice with a fading roll animation (a `die rolling`
@@ -4195,7 +4215,7 @@ test("[F97] REQ-DICE-COLOUR — later rolls show the roller's own dice in the ro
       } else {
         expect(
           played,
-          `[aspect: faded] [needs: REQ-RENDER/die REQ-TESTID/die] ${when}: the dice already look greyed out as if played before any was played: ${played} of the two dice read faded (opacity < 0.9) while the game's state says no die is spent`,
+          `[aspect: faded] [needs: REQ-RENDER/die REQ-TESTID/die] ${seenMarker(played === 1 ? "one of the two" : "both of them")} ${when}: the dice already look greyed out as if played before any was played: ${played} of the two dice read faded (opacity < 0.9) while the game's state says no die is spent`,
         ).toBe(0);
       }
     }
@@ -4233,7 +4253,7 @@ test("[F97] REQ-DICE-COLOUR — later rolls show the roller's own dice in the ro
       fill === null ? "unread" : `rgb(${fill.join(",")}) reads ${likeBlack(fill) ? "dark" : "pale"}`;
     expect(
       wrong.length,
-      `[brief] a roll after the opening did not show both dice in the rolling side's colour — [aspect: colour] [needs: REQ-RENDER/die REQ-TESTID/die] ${when}: ${roller} rolled; the two dice's faces are ${read(fills[0])} and ${read(fills[1])}, against white pieces rgb(${whitePaint!.join(",")}) and black pieces rgb(${blackPaint!.join(",")})`,
+      `[brief] a roll after the opening did not show both dice in the rolling side's colour — [aspect: colour] [needs: REQ-RENDER/die REQ-TESTID/die] ${seenMarker(`${roller === "white" ? "I" : "the computer"} rolled, and ${wrong.length === 1 ? "one of them isn't" : "neither of them is"}`)} ${when}: ${roller} rolled; the two dice's faces are ${read(fills[0])} and ${read(fills[1])}, against white pieces rgb(${whitePaint!.join(",")}) and black pieces rgb(${blackPaint!.join(",")})`,
     ).toBe(0);
   };
 
@@ -4285,7 +4305,7 @@ test("[F97] REQ-DICE-COLOUR — later rolls show the roller's own dice in the ro
   await page.waitForTimeout(700);
   await expect
     .poll(async () => (await visibleDice()).length, {
-      message: "[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die] the computer's roll left fewer than two dice on screen",
+      message: "[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die] [seen: the computer rolled and two dice never came up] the computer's roll left fewer than two dice on screen",
       timeout: 5_000,
     })
     .toBe(2);

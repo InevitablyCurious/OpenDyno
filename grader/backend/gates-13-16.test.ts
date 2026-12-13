@@ -19,6 +19,7 @@ import {
   stopServer,
   toPlay,
   ordinaryTurn,
+  leavesOut,
 } from "../lib/harness.ts";
 
 type Player = "white" | "black";
@@ -122,7 +123,7 @@ describe("Backgammon backend gates 13-16", () => {
       expect(sortedDice(state.remainingDice)).toEqual([1, 3]);
 
       const moveUsingThree = (state.legalMoves as Move[]).find((m) => m.die === 3);
-      expect(moveUsingThree, "[aspect: missingmove] the move list includes no move that plays the 3").toBeTruthy();
+      expect(moveUsingThree, `[aspect: missingmove] ${leavesOut(state, "every move for the 3")}`).toBeTruthy();
       if (!moveUsingThree) return;
 
       state = await api("/api/move", {
@@ -130,14 +131,40 @@ describe("Backgammon backend gates 13-16", () => {
         to: moveUsingThree.to,
         die: 3,
       });
-      expect(sortedDice(state.remainingDice)).toEqual([1]);
+      expect(sortedDice(state.remainingDice), `the 3 of a 3 and a 1 is played, and the numbers left read ${state.remainingDice}`).toEqual([1]);
 
       const secondAttempt = await api("/api/move", {
         from: moveUsingThree.from,
         to: moveUsingThree.to,
         die: 3,
       });
-      expect(sortedDice(secondAttempt.remainingDice)).toEqual([1]);
+      expect(
+        sortedDice(secondAttempt.remainingDice),
+        `the 3 is sent again after it has been played, and the numbers left read ${secondAttempt.remainingDice}`,
+      ).toEqual([1]);
+    });
+
+    it("[G13] REQ-TURN — End Turn accepted early", async () => {
+      // End Turn works only when the turn is over (chunk-03). A refusal may be an
+      // error status or the state unchanged: both are right.
+      const board = (s: any): string => JSON.stringify([s.points, s.bar, s.off]);
+      const same = (a: any, b: any): boolean =>
+        a.turn === b.turn && a.phase === b.phase && board(a) === board(b) && JSON.stringify(sortedDice(a.remainingDice ?? [])) === JSON.stringify(sortedDice(b.remainingDice ?? []));
+      const early = async (when: string): Promise<void> => {
+        const before = await getState();
+        await api("/api/endturn", {}).catch(() => undefined);
+        const after = await getState();
+        const moved = board(after) !== board(before) ? ", with checkers moved" : "";
+        expect(
+          same(before, after),
+          `[aspect: endturn] End Turn ${when} takes your state from turn ${before.turn}, phase ${before.phase} to turn ${after.turn}, phase ${after.phase}${moved}`,
+        ).toBe(true);
+      };
+      await ordinaryTurn({ difficulty: "easy" });
+      const rolled = await debugRollVerified([3, 1]);
+      await early(`with ${(rolled.legalMoves as Move[]).length} moves still to choose from`);
+      await ordinaryTurn({ difficulty: "easy" });
+      await early("before the player has rolled");
     });
 
     it("[G25] REQ-TURN — the computer takes its turn", async () => {

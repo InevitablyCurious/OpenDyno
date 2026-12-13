@@ -1323,7 +1323,7 @@ export async function runPreGate(): Promise<PreGateResult> {
           add(
             "REQ-TESTID/dom — page DOM exposes the required testids and hint flow",
             "DOM testids and hint flow are present",
-            `${PAGE_BUDGET_MARKER} — the page checks were not measured; every API check measured above still counts`,
+            PAGE_BUDGET_MARKER,
           );
         } else {
           add("REQ-TESTID/dom — page DOM exposes the required testids and hint flow", "DOM testids and hint flow are present", errorLine(error));
@@ -1341,7 +1341,9 @@ export async function runPreGate(): Promise<PreGateResult> {
       resolve("REQ-TESTID/dom");
     }
   } catch (error) {
-    add("REQ-TESTID/pregate — conformance pre-gate completes without errors", "pre-gate completes", errorLine(error));
+    // The browser or the run itself would not start: the grader's fault, so an alarm to
+    // the operator and never a line to the model.
+    add("REQ-TESTID/pregate — conformance pre-gate completes without errors", "pre-gate completes", `[setup] ${errorLine(error)}`);
   } finally {
     if (browser) {
       try {

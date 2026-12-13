@@ -63,9 +63,11 @@ export function pageGateIds(roster) {
   );
 }
 
-// The marker the deadline throws. Loud and greppable: the report turns an
-// exceeded page budget into a problem of its own, never a silent extra runner.
-export const PAGE_BUDGET_MARKER = "PAGE PHASE EXCEEDED ITS BUDGET";
+// The marker the deadline throws. The report finds it by these exact words and
+// turns an exceeded page budget into a problem of its own, never a silent extra
+// runner. The words reach the model through REQ-TESTID/dom's line, so they say
+// what happened, not what the grader calls it.
+export const PAGE_BUDGET_MARKER = "it was still waiting on your page when its time ran out";
 
 // The pregate deadline, measured from beforeAll entry. Sized by two measurements:
 // `deadline + abort_path < 30_000` (the Playwright beforeAll hook — abort path

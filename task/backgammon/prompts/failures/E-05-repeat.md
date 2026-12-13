@@ -1,1 +1,1 @@
-They asked your engine again with a piece on the bar, and it still offers moves for their other pieces.
+Your engine still offers moves for other pieces while one waits on the bar: {measured}. The piece on the bar has to come back in first.

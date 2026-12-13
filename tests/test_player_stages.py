@@ -829,14 +829,14 @@ _ALLOWLIST: dict[str, str] = {
     "REQ-STATE/state.pip": "fires only when pip is present but malformed, which the general line covers",
     "REQ-STATE/state.points.length": "the wrong-length or wrong-shape fault is named by the general line directly",
     "REQ-TESTID/${label}": "the drawn-but-untagged fault is the general line exactly",
-    "REQ-TESTID/dom": "fires only on a Playwright or DOM error, exactly 'automation fell over'",
+    "REQ-TESTID/dom": "fires only on a Playwright or DOM error, which {measured} carries",
     "REQ-TESTID/id.${id}": "each of the id templates is true for the missing-id fault",
     "REQ-TESTID/point-column": "the overlap fault is named by the general line exactly",
     "REQ-TESTID/bar-element": "the mismatch fault is named by the general line exactly (runs on past, or covers board that isn't the bar)",
     "REQ-TESTID/off-tray-element": "the mismatch fault is named by the general line exactly (runs on past, or covers board that isn't the off tray)",
     "REQ-TESTID/point-element": "the mismatch fault is named by the general line exactly (runs on past its tagged element, or takes in board that belongs to another point)",
     "REQ-TESTID/point-text": "text written on a point is the general line's own wording, filled by {measured}",
-    "REQ-TESTID/pregate": "fires only on an outer browser-launch error, exactly 'the whole run fell over'",
+    "REQ-TESTID/pregate": "fires only on an outer browser-launch error: a [setup] alarm to the operator, never told",
     "REQ-TESTID/testid.${testId}": "each of the tag templates is true for the missing-tag fault",
 }
 

@@ -492,19 +492,18 @@
       },
       "text": {
         "must_not": [
-          "no way in",
-          "black"
+          "no way in"
         ],
         "first": {
           "must": [
             "on the bar",
-            "offers moves for their other pieces"
+            "before any other piece may move"
           ]
         },
         "repeat": {
           "must": [
             "on the bar",
-            "other pieces"
+            "moves for other pieces"
           ]
         }
       }
@@ -577,19 +576,20 @@
         "must_not": [
           "bigger",
           "further back",
-          "bar"
+          "on the bar"
+        ],
+        "must": [
+          "won't take 3 to off with the 3",
+          "1 white checker on 6 and 1 on 3"
         ],
         "first": {
           "must": [
-            "white on 6 and 3",
-            "won't take the checker on 3 off",
-            "exactly matches"
+            "exactly matches a checker's point"
           ]
         },
         "repeat": {
           "must": [
-            "bear off",
-            "exact"
+            "with an exact number"
           ]
         }
       }
@@ -654,19 +654,19 @@
       "text": {
         "must_not": [
           "further back",
-          "bar"
+          "on the bar"
+        ],
+        "must": [
+          "offers 4 to off with the 4 and leaves out 6 to 2 with the 4"
         ],
         "first": {
           "must": [
-            "white on 6 and 4",
-            "bearing off from the 4-point",
-            "not 6->2"
+            "bearing off is a choice"
           ]
         },
         "repeat": {
           "must": [
-            "only the bear-off",
-            "6->2"
+            "both stay legal"
           ]
         }
       }

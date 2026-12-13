@@ -10,6 +10,8 @@ import {
   makeState,
   startServer,
   stopServer,
+  movesInWords,
+  sceneInWords,
   toPlay,
 } from "../lib/harness.ts";
 
@@ -35,6 +37,20 @@ const bd = (
 
 // Imported by directive for parity with future gates that exercise debug HTTP routes.
 void { startServer, stopServer, debugSetState, debugRoll, getState, api, makeState };
+
+/**
+ * A board a game can reach around the checkers a check is about: the rest of each
+ * side borne off, and a side with nothing on the board keeps one checker on its
+ * midpoint (white 13, black 12), so a told position reads like a game.
+ */
+function wholeGame(points: number[], bar: { white: number; black: number }): Board {
+  const at = [...points];
+  const count = (white: boolean): number =>
+    at.reduce((n, v) => n + (white ? Math.max(v, 0) : Math.max(-v, 0)), 0) + (white ? bar.white : bar.black);
+  if (at.every((v) => v <= 0) && at[13] === 0) at[13] = 1;
+  if (at.every((v) => v >= 0) && at[12] === 0) at[12] = -1;
+  return { points: at, bar: { ...bar }, off: { white: 15 - count(true), black: 15 - count(false) } };
+}
 
 describe("Backgammon backend gates 01-08", () => {
   let game: any;
@@ -276,11 +292,10 @@ describe("Backgammon backend gates 01-08", () => {
   });
 
   it("[G06] REQ-BAR — bar re-entry + blocked pass", () => {
-    const BLOCKED = "[aspect: blocked]";
     const entryPts = emptyPoints();
     entryPts[10] = -1;
     entryPts[8] = 1;
-    const entryBoard = bd(entryPts, { white: 1, black: 0 }, { white: 0, black: 0 });
+    const entryBoard = wholeGame(entryPts, { white: 1, black: 0 });
 
     // Which fault, told as the player meets it: no way back in at all, or a way
     // back in on the wrong point. Only the bar piece's own moves are judged
@@ -291,17 +306,19 @@ describe("Backgammon backend gates 01-08", () => {
     // and the "other pieces" line, asserted first here, hid the wrong point a
     // player could see.
     const barMoves = (game.singleMoves(entryBoard, "white", 2) as Move[]).filter((m) => m.from === 0);
-    expect(barMoves.length, "[aspect: noentry] no way in off the bar onto an open point").toBeGreaterThan(0);
-    expect(norm(barMoves), "[aspect: wrongpoint] the bar piece is offered the wrong point").toEqual(
+    expect(barMoves.length, `[aspect: noentry] your engine offers no way in off the bar — ${sceneInWords(entryBoard, "white", [2])}`).toBeGreaterThan(0);
+    expect(norm(barMoves), `[aspect: white] your engine offers ${movesInWords(barMoves)} — ${sceneInWords(entryBoard, "white", [2])}`).toEqual(
       norm([{ from: 0, to: 23, die: 2 }]),
     );
 
     const blockedPts = emptyPoints();
     blockedPts[23] = -2;
     blockedPts[21] = -2;
-    const blockedBoard = bd(blockedPts, { white: 1, black: 0 }, { white: 0, black: 0 });
+    const blockedBoard = wholeGame(blockedPts, { white: 1, black: 0 });
 
-    expect(game.legalMovesNow(blockedBoard, "white", [2, 4]), BLOCKED).toEqual([]);
+    // The bar piece's own moves only, as above: other pieces moving is E05's.
+    const barredIn = (game.legalMovesNow(blockedBoard, "white", [2, 4]) as Move[]).filter((m) => m.from === 0);
+    expect(barredIn, `[aspect: blocked] your engine offers ${movesInWords(barredIn)} — ${sceneInWords(blockedBoard, "white", [2, 4])}`).toEqual([]);
 
     // Black and white entry points: a checker on the bar comes back in on the
     // die's own point for black (1..6), and 25 minus the die for white (19..24).
@@ -314,7 +331,7 @@ describe("Backgammon backend gates 01-08", () => {
     };
     for (const d of [1, 5, 6]) {
       const bPts = emptyPoints();
-      const bBoard = bd(bPts, { white: 0, black: 1 }, { white: 0, black: 0 });
+      const bBoard = wholeGame(bPts, { white: 0, black: 1 });
       const bPos = describePosition(bBoard).replace(/; dice left none$/, "");
       const bMoves = safe(
         () => (game.singleMoves(bBoard, "black", d) as Move[]).filter((m) => m.from === 0),
@@ -322,12 +339,12 @@ describe("Backgammon backend gates 01-08", () => {
       );
       expect(
         norm(bMoves),
-        `[aspect: black] with ${bPos}, and ${toPlay("black", [d])}, your engine brings the bar piece in on the wrong point`,
+        `[aspect: black] your engine offers ${movesInWords(bMoves)} — with ${bPos}, and ${toPlay("black", [d])}`,
       ).toEqual(norm([{ from: 0, to: d, die: d }]));
     }
     for (const d of [1, 5, 6]) {
       const wPts = emptyPoints();
-      const wBoard = bd(wPts, { white: 1, black: 0 }, { white: 0, black: 0 });
+      const wBoard = wholeGame(wPts, { white: 1, black: 0 });
       const wPos = describePosition(wBoard).replace(/; dice left none$/, "");
       const wMoves = safe(
         () => (game.singleMoves(wBoard, "white", d) as Move[]).filter((m) => m.from === 0),
@@ -335,14 +352,14 @@ describe("Backgammon backend gates 01-08", () => {
       );
       expect(
         norm(wMoves),
-        `[aspect: white] with ${wPos}, and ${toPlay("white", [d])}, your engine brings the bar piece in on the wrong point`,
+        `[aspect: white] your engine offers ${movesInWords(wMoves)} — with ${wPos}, and ${toPlay("white", [d])}`,
       ).toEqual(norm([{ from: 0, to: 25 - d, die: d }]));
     }
 
     // Entering onto your own point is legal, for both sides.
     const ownW = emptyPoints();
     ownW[23] = 1;
-    const ownWBoard = bd(ownW, { white: 1, black: 0 }, { white: 0, black: 0 });
+    const ownWBoard = wholeGame(ownW, { white: 1, black: 0 });
     const ownWPos = describePosition(ownWBoard).replace(/; dice left none$/, "");
     const ownWMoves = safe(
       () => (game.singleMoves(ownWBoard, "white", 2) as Move[]).filter((m) => m.from === 0),
@@ -354,7 +371,7 @@ describe("Backgammon backend gates 01-08", () => {
     ).toBe(true);
     const ownB = emptyPoints();
     ownB[2] = -1;
-    const ownBBoard = bd(ownB, { white: 0, black: 1 }, { white: 0, black: 0 });
+    const ownBBoard = wholeGame(ownB, { white: 0, black: 1 });
     const ownBPos = describePosition(ownBBoard).replace(/; dice left none$/, "");
     const ownBMoves = safe(
       () => (game.singleMoves(ownBBoard, "black", 2) as Move[]).filter((m) => m.from === 0),
@@ -368,7 +385,7 @@ describe("Backgammon backend gates 01-08", () => {
     // Entering onto a lone opposing checker hits it, for both sides.
     const hitW = emptyPoints();
     hitW[23] = -1;
-    const hitWBoard = bd(hitW, { white: 1, black: 0 }, { white: 0, black: 0 });
+    const hitWBoard = wholeGame(hitW, { white: 1, black: 0 });
     const hitWPos = describePosition(hitWBoard).replace(/; dice left none$/, "");
     const hitWMoves = safe(
       () => (game.singleMoves(hitWBoard, "white", 2) as Move[]).filter((m) => m.from === 0),
@@ -390,7 +407,7 @@ describe("Backgammon backend gates 01-08", () => {
     ).toBe(true);
     const hitB = emptyPoints();
     hitB[2] = 1;
-    const hitBBoard = bd(hitB, { white: 0, black: 1 }, { white: 0, black: 0 });
+    const hitBBoard = wholeGame(hitB, { white: 0, black: 1 });
     const hitBPos = describePosition(hitBBoard).replace(/; dice left none$/, "");
     const hitBMoves = safe(
       () => (game.singleMoves(hitBBoard, "black", 2) as Move[]).filter((m) => m.from === 0),
@@ -416,7 +433,7 @@ describe("Backgammon backend gates 01-08", () => {
     const edgeW = emptyPoints();
     for (let p = 19; p <= 24; p += 1) edgeW[p] = -2;
     edgeW[23] = -1;
-    const edgeWBoard = bd(edgeW, { white: 1, black: 0 }, { white: 0, black: 0 });
+    const edgeWBoard = wholeGame(edgeW, { white: 1, black: 0 });
     const edgeWPos = describePosition(edgeWBoard).replace(/; dice left none$/, "");
     const edgeWMoves = safe(
       () => (game.singleMoves(edgeWBoard, "white", 2) as Move[]).filter((m) => m.from === 0),
@@ -429,7 +446,7 @@ describe("Backgammon backend gates 01-08", () => {
     const edgeB = emptyPoints();
     for (let p = 1; p <= 6; p += 1) edgeB[p] = 2;
     edgeB[2] = 1;
-    const edgeBBoard = bd(edgeB, { white: 0, black: 1 }, { white: 0, black: 0 });
+    const edgeBBoard = wholeGame(edgeB, { white: 0, black: 1 });
     const edgeBPos = describePosition(edgeBBoard).replace(/; dice left none$/, "");
     const edgeBMoves = safe(
       () => (game.singleMoves(edgeBBoard, "black", 2) as Move[]).filter((m) => m.from === 0),
@@ -528,7 +545,7 @@ describe("Backgammon backend gates 01-08", () => {
     const dieFiveMoves = game.singleMoves(overshootRejectedBoard, "white", 5) as Move[];
     expect(norm(dieFiveMoves)).not.toContain("3-25-5");
     // The exact 5 not bearing off is the exact-die gate's finding (E03).
-    expect(norm(dieFiveMoves), "[aspect: exact] [needs: E03]").toEqual(norm([{ from: 5, to: 25, die: 5 }]));
+    expect(norm(dieFiveMoves), `[aspect: exact] [needs: E03] your engine offers ${movesInWords(dieFiveMoves)} — ${sceneInWords(overshootRejectedBoard, "white", [5])}`).toEqual(norm([{ from: 5, to: 25, die: 5 }]));
 
     // Black: with black on 22 only, a 5 is a legal overshoot bear-off (25-22=3,
     // and no black checker sits further back than 22).

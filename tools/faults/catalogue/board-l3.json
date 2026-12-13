@@ -555,7 +555,7 @@
     "checks": 6,
     "expect": {
       "told": { "check": "F07", "aspect": "humanside", "stage": 17 },
-      "text": { "must": ["yours"], "must_not": ["theirs"] }
+      "text": { "must": ["yours"], "first": {"must_not": ["theirs"]} }
     }
   },
   {

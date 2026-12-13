@@ -160,7 +160,7 @@ describe("[G11] REQ-CUBE-STATE — doubling-cube STATE machine (via server)", ()
     for (let guard = 0; guard < 12 && played.turn === "black"; guard++) {
       played = await api("/api/ai", {});
     }
-    expect(played.turn, "[needs: G31 F88] the computer's opening turn never came back").toBe("white");
+    expect(played.turn, "[needs: G31] the computer's opening turn never came back").toBe("white");
     expect(played.canDouble, "[brief] on the player's first turn after the computer's opening, no double").toBe(true);
   });
 
@@ -208,7 +208,7 @@ describe("[G11] REQ-CUBE-STATE — doubling-cube STATE machine (via server)", ()
     }
     expect(
       played?.turn === "white" && played?.canDouble === true,
-      "[setup] [needs: G11 G25 G31 F88] the same turn reached by play (G11's) never came back to the player or could not double",
+      "[setup] [needs: G11 G25 G31] the same turn reached by play (G11's) never came back to the player or could not double",
     ).toBe(true);
     expect(seeded, "[brief] the turn set up through the debug route could not double").toBe(true);
   });
@@ -271,12 +271,60 @@ describe("[G11] REQ-CUBE-STATE — doubling-cube STATE machine (via server)", ()
     // An unanswered double is no take: run 1793709280's server left the
     // player's double waiting for a reply that never came, and the player was
     // told the taker wasn't shown as the owner.
-    expect(res.phase, "[needs: F50] the computer never answered the double").not.toBe("doubleOffered");
+    const owns = (o: unknown) => (o === "black" ? "the computer" : o === "white" ? "the player" : "nobody");
+    const taken = res.cube.value !== before.cube.value || res.cube.owner !== before.cube.owner;
+    const answer = taken ? "the cube is worth " + res.cube.value + " and " + owns(res.cube.owner) + " owns it" : "no answer comes back";
+    expect(
+      res.phase,
+      `[aspect: waiting] the player doubles, ${answer}, and your state stays in phase "doubleOffered"`,
+    ).not.toBe("doubleOffered");
 
     expect(res.cube.value, VALUE).toBe(2);
     expect(res.cube.owner, `${OWNER} after the player doubled and the computer took it, your server says the cube's owner is ${JSON.stringify(res.cube.owner)}`).toBe("black");
     expect(state.cube.value, VALUE).toBe(2);
     expect(state.cube.owner, `${OWNER} after the player doubled and the computer took it, your server says the cube's owner is ${JSON.stringify(state.cube.owner)}`).toBe("black");
+  });
+
+  it("[G20] REQ-CUBE-STATE — redoubling when the cube is already yours", async () => {
+    // The cube already the player's: a redouble is legal (canDouble true while the
+    // cube is in the middle or theirs). The even opening board is a take the build's
+    // own AI always makes (win prob 0.5 >= every take point), so the race is chosen
+    // by the build's OWN answer — G20's selector, never a fixed win-chance formula.
+    await api("/api/new", {});
+    await debugSetState(
+      makeState({
+        turn: "white",
+        phase: "roll",
+        cube: { value: 2, owner: "white" },
+        winner: null,
+        points: game.startingPoints(),
+      }),
+    );
+    const before = await getState();
+    expect(before.canDouble, "[needs: G11]").toBe(true);
+    const board = bd(before.points, before.bar, before.off);
+    const difficulty = before.difficulty ?? "medium";
+    let aiTake: string | null = null;
+    try {
+      aiTake = takeAnswer(board, difficulty);
+    } catch {
+      aiTake = null;
+    }
+    expect(
+      aiTake === "double",
+      "[setup] [needs: G12] on the even board the build's own AI take decision is not to take it",
+    ).toBe(true);
+
+    await api("/api/double");
+    const state = await getState();
+    // A taken redouble makes the cube 4 and the computer's: judged once, saying what
+    // it became (refused, left at 2, left the player's, or the game ended).
+    const owns = state.cube.owner === "black" ? "the computer" : state.cube.owner === "white" ? "the player" : "nobody";
+    const came = state.winner ? "your server ends the game" : `the cube is worth ${state.cube.value} and ${owns} owns it`;
+    expect(
+      !state.winner && state.cube.owner === "black" && state.cube.value === 4,
+      `[aspect: redouble] the player doubles with the cube at 2 and already theirs, your computer's own decision is to take it, and afterwards ${came}`,
+    ).toBe(true);
   });
 
   it("[G21] REQ-CUBE-STATE — illegal double in move phase must not mutate cube", async () => {

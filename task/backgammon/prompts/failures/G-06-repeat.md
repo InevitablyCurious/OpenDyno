@@ -1,1 +1,1 @@
-Your engine still breaks the bar rules when they ask how a piece on the bar comes back in.
+Your engine still gets a piece on the bar wrong when it comes back in. White comes in on 24 for a 1 down to 19 for a 6, and black on 1 for a 1 up to 6 for a 6. An open point, its own point or a lone checker lets it in; two or more of the other side's checkers keep it out.

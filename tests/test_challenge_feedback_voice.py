@@ -270,7 +270,7 @@ def test_first_failure_is_the_players_first_report() -> None:
         "I've encountered while playing the game:" in text
     )
     assert (
-        "after either move the other number had nowhere to go — and the game let me play the 3"
+        "I could play either of my two numbers but not both, and the game let me play the smaller one"
         in text
     )
     assert "it isn't the top piece that slides away" in text
@@ -363,7 +363,7 @@ def test_repeat_matching_is_keyed_on_the_raw_gate_id() -> None:
     )
     # A repeat that failed to match leaves every gate on its FIRST line.
     assert (
-        "after either move the other number had nowhere to go — and the game let me play the 3"
+        "I could play either of my two numbers but not both, and the game let me play the smaller one"
         in text
     )
     assert (
@@ -384,10 +384,7 @@ def test_legacy_checks_kwarg_still_works() -> None:
     text = ChallengeRunner._build_feedback_prompt(
         checks=["[F34] REQ-CUBEUI — a new game shows the cube at one"]
     )
-    assert (
-        "1) On a new game the cube on the board reads a number other than one, or it already looks owned by one side."
-        in text
-    )
+    assert "1) On a new game the cube on the board isn't at one, in the middle." in text
 
 
 # ── harness-infra check names are not gates ──────────────────────────────────

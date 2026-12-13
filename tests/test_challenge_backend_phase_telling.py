@@ -67,10 +67,7 @@ PIP_PROBLEM = {"check": PIP, "expected": "present", "observed": "missing"}
 BOOT_PROBLEM = {"check": BOOT, "expected": "listening", "observed": "threw"}
 
 # The F06 first sighting as delivered (task/backgammon/prompts/failures/F-06.md).
-F06_TOLD_FIRST = (
-    "The pip numbers on screen don't match the game — they're wrong at the start "
-    "or drift after a change."
-)
+F06_TOLD_FIRST = "The pip numbers on screen don't match the game."
 
 
 @pytest.mark.parametrize(

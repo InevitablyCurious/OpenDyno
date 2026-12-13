@@ -749,7 +749,7 @@ def test_f06_aspects_resolve_to_three_distinct_complaints() -> None:
     assert len({value, sync, fmt}) == 3
 
     plain = R._humanize_check(check, observed="Error: x")
-    assert "drift after a change" in plain  # the gate-level fallback
+    assert "don't match the game" in plain  # the gate-level fallback
     assert plain not in (value, sync, fmt)
 
 

@@ -60,6 +60,15 @@ ALLOWLIST = {
         "so the computer cannot double during the judged turn; the write seeds no "
         "dice/remainingDice/turnOver"
     ),
+    ("backend/gates-09-12.test.ts", "G20"): (
+        "parked cube: the cube sits at 2 in the player's hands (a reachable "
+        "doubled position) so the redouble is legal; the write seeds no "
+        "dice/remainingDice/turnOver"
+    ),
+    ("backend/server-path-integrity.test.ts", "G10"): (
+        "the cube sits at 2 (a reachable doubled value) to judge the cube's "
+        "multiplier on the points; the write seeds no dice/remainingDice/turnOver"
+    ),
     ("backend/server-path-integrity.test.ts", "G28"): (
         "route-acceptance echo of turnOver/gamesPlayed; the check verifies the "
         "route honours them and judges no position"
@@ -821,6 +830,8 @@ _EXPECTED_EMPTY_SITES = frozenset(
         ("backend/server-path-integrity.test.ts", "G28"),
         ("backend/server-path-integrity.test.ts", "G39"),
         ("backend/server-path-integrity.test.ts", "G30"),
+        ("backend/gates-09-12.test.ts", "G20"),
+        ("backend/server-path-integrity.test.ts", "G10"),
         ("frontend/core.spec.ts", "F17"),
         ("frontend/core.spec.ts", "F97"),
         ("frontend/core.spec.ts", "F07"),

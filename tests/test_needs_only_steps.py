@@ -189,9 +189,9 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
     frozenset({"F02"}): (
         "rowAspect (:473/:477) and point 13's top/bottom choice (:504) pick the aspect inside `${}`, so only the needs part is static; every branch carries its aspect",
         (
-            "point ( row) holds checkers, drawn at steps of checker-widths — spread apart along the point, where a player needs each piece one checker-width against the last",
-            "point ( row) holds checkers, drawn at steps of checker-widths — squeezed together at the edge, where a player needs each piece one checker-width against the last",
-            "point 13 ( row) holds six checkers, drawn at steps of checker-widths — spread apart along the point",
+            "point ( row) holds checkers, drawn times a checker's width apart, with gaps between them — touching pieces are one width apart",
+            "point ( row) holds checkers, drawn times a checker's width apart, squeezed together — touching pieces are one width apart",
+            "point 13 ( row) holds six checkers, drawn times a checker's width apart, with gaps between them",
         ),
     ),
     frozenset({"F03"}): (
@@ -235,13 +235,9 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
         (
             "",
             "the button is not on screen",
-            "the clearest button that cannot be used yet () stands out from its own background by levels of brightness, against for the least clear usable one ()",
+            "the button, which can't be used yet, stands out % as much as the button, which can",
             "the difficulty control or New Game is covered or off screen",
         ),
-    ),
-    frozenset({"F50"}): (
-        "the computer never answering the player's double is F50's own subject",
-        ("the computer never answered the double",),
     ),
     frozenset({"F53"}): (
         "the win pop-up opening after the last bear-off is F53's own subject",
@@ -281,7 +277,7 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
     ),
     frozenset({"G08"}): (
         "the lone bear-off move for a 5 is G08's own exact-distance subject",
-        ("", "your server lists no way off the board —"),
+        ("your engine won't take —", "your server lists no way off the board —"),
     ),
     frozenset({"G10"}): (
         "a finished game's winner being white is G10's own win-class measurement",
@@ -291,9 +287,17 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
         "canDouble on the player's seeded turn is G11's own subject",
         ("",),
     ),
+    frozenset({"G12"}): (
+        "who the server says owns a taken cube is G12's own subject; F07 reads what the page shows",
+        ("the server's cube owner after a taken double",),
+    ),
     frozenset({"G13"}): (
         "the phase after a die is spent is G13's own turn-flow subject",
         ("",),
+    ),
+    frozenset({"G20"}): (
+        "the computer's answer to a double is G20's own subject; G10 only reads what the passed game was worth",
+        ("the computer's own decision is to pass the double, and the game goes on",),
     ),
     frozenset({"G22"}): (
         "the win chance at 350 against 2 pips is G22's own rising-chance measurement",
@@ -310,8 +314,11 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
         ),
     ),
     frozenset({"G31"}): (
-        "the player winning the opening 5-3 is G31's own opening-roll subject",
-        ("the player did not win the opening 5-3",),
+        "who wins the opening, and the computer's opening turn coming back, are G31's own opening-roll subjects",
+        (
+            "the player did not win the opening 5-3",
+            "the computer's opening turn never came back",
+        ),
     ),
     frozenset({"G39"}): (
         "the difficulty aspect is chosen inside `${}` (`level`), so only needs is static; every branch carries its aspect",
@@ -429,10 +436,6 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
             "fewer than two dice after rolling a double",
             "no dice showed after the roll",
         ),
-    ),
-    frozenset({"F88", "G31"}): (
-        "the computer's opening move coming back is what F88 and G31 measure",
-        ("the computer's opening turn never came back",),
     ),
     frozenset({"G11", "G35"}): (
         "canDouble on a seeded turn is what G11 and G35 both ask the server",

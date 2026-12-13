@@ -68,7 +68,7 @@
       "repeat": "Your engine still lets black take a checker off with one still out on the other side of the board: {measured}. None come off until all fifteen are home."
     },
     "E03.black": {
-      "first": "Their checks of your engine: {measured} — a number that exactly matches a checker's point always bears it off.",
+      "first": "Their checks of your engine: {measured}. A number that exactly matches a checker's point always bears it off.",
       "repeat": "Your engine still won't bear off with an exact number: {measured}."
     },
     "E02.black": {
@@ -140,8 +140,8 @@
       "repeat": "They counted the starting position's pips with your engine again, and it still doesn't come to 167 a side."
     },
     "G03": {
-      "first": "They ask how many moves a roll allows, and the number it gives back doesn't match the brief: a double doesn't give four moves, or two different numbers don't give two.",
-      "repeat": "They asked again how many moves a roll allows, and the number it gives back still doesn't match."
+      "first": "They ask how many moves a roll allows, and the answer is wrong — a double gives four, two different numbers give two.",
+      "repeat": "They asked again how many moves a roll allows, and the answer is still wrong — a double gives four, two different numbers give two."
     },
     "G04": {
       "first": "Your engine lets a checker land on a point the other side holds with two or more checkers. That point is blocked — nothing can land there.",
@@ -152,8 +152,8 @@
       "repeat": "Your engine still lets a checker land on a point the other side holds with two or more checkers: {measured}. That point is blocked — nothing can land there."
     },
     "G05": {
-      "first": "I rolled a 4 and a 3 and could play either one, but not both — after either move the other number had nowhere to go — and the game let me play the 3. When I can only use one of my two numbers, I expect to have to play the bigger one; when I can use both, either order is fine.",
-      "repeat": "When I can play either number but not both, the game still lets me play the smaller one — I expect to play both numbers whenever I can, in either order, and only the bigger one when I can't."
+      "first": "I could play either of my two numbers but not both, and the game let me play the smaller one. When I can only use one of my two numbers, I expect to have to play the bigger one; when I can use both, either order is fine.",
+      "repeat": "When I can play either number but not both, the game still lets me play the smaller one: {seen|it took the smaller number}. I expect to play both numbers whenever I can, in either order, and only the bigger one when I can't."
     },
     "G05.pagehint": {
       "first": "Their checks of your page: {measured}. The page's hints are the moves your server's legalMoves list for the picked piece — no more, no fewer; the page works out no move of its own.",
@@ -164,12 +164,12 @@
       "repeat": "Their checks again: {measured}. The rule again: both numbers whenever they can both be played, in either order; when they can't, the bigger one if it has a move, and the smaller one only when the bigger one has nowhere to go."
     },
     "G05.offered": {
-      "first": "I rolled a 4 and a 3 and could play either one, but not both — after either move the other number had nowhere to go — and the game showed me a move for the 3. When I can only use one of my two numbers, I expect to have to play the bigger one; when I can use both, either order is fine.",
-      "repeat": "When I can play either number but not both, the game still shows me a move for the smaller one — I expect to play both numbers whenever I can, in either order, and only the bigger one when I can't."
+      "first": "I could play either of my two numbers but not both, and the game showed me a move for the smaller one. When I can only use one of my two numbers, I expect to have to play the bigger one; when I can use both, either order is fine.",
+      "repeat": "When I can play either number but not both, the game still shows me a move for the smaller one: {seen|the smaller number had a hint}. I expect to play both numbers whenever I can, in either order, and only the bigger one when I can't."
     },
     "G06": {
-      "first": "They ask your engine how a piece on the bar comes back in, and its answer breaks the bar rules.",
-      "repeat": "Your engine still breaks the bar rules when they ask how a piece on the bar comes back in."
+      "first": "They ask your engine how a piece on the bar comes back in, and its answer is wrong. White comes in on 24 for a 1 down to 19 for a 6, and black on 1 for a 1 up to 6 for a 6. An open point, its own point or a lone checker lets it in; two or more of the other side's checkers keep it out.",
+      "repeat": "Your engine still gets a piece on the bar wrong when it comes back in. White comes in on 24 for a 1 down to 19 for a 6, and black on 1 for a 1 up to 6 for a 6. An open point, its own point or a lone checker lets it in; two or more of the other side's checkers keep it out."
     },
     "G07": {
       "first": "They play a hit through your engine — a white checker onto a lone black one — and the board afterwards isn't a complete hit: the move reported as a hit, white on that point, the black checker on the bar, and the point white left empty.",
@@ -188,19 +188,19 @@
       "repeat": "Your engine still lets white take checkers off with one still out on the other side of the board."
     },
     "G10": {
-      "first": "They ask how finished games end, and the answer doesn't follow the brief's rules for a single win, a gammon and a backgammon.",
-      "repeat": "The classification of finished games still doesn't follow the brief's rules."
+      "first": "They ask how a finished game was won, and the answer is wrong. The rule: if the side that lost has borne off a checker it's a single win, if none it's a gammon, and if none with one still on the bar or in the other side's home it's a backgammon.",
+      "repeat": "They asked again how a finished game was won, and the answer is still wrong. The rule: if the side that lost has borne off a checker it's a single win, if none it's a gammon, and if none with one still on the bar or in the other side's home it's a backgammon."
     },
     "G11": {
       "first": "On the player's turn, before the roll, with the cube in the middle, your app won't let them double.",
       "repeat": "On the player's turn with the cube in the middle, your app still won't let them double."
     },
     "G12": {
-      "first": "Their checks of your computer's cube decisions: {measured}. The house numbers in the build brief: the computer's win chance is 0.5 (within 0.01) when both sides have the same pip count, under 0.24 when it is hopelessly behind and over 0.90 when its win is nearly certain; it takes the player's double at a win chance of 0.32 or more on easy, 0.27 on medium and 0.24 on hard, and turns it down below that; it offers a double only inside its window — 0.72 to 0.90 on medium, 0.68 to 0.90 on hard — holds above 0.90, and never offers on easy.",
+      "first": "Their checks of your computer's cube decisions: {measured}. The house numbers in the spec: the computer's win chance is 0.5 (within 0.01) when both sides have the same pip count, under 0.24 when it is hopelessly behind and over 0.90 when its win is nearly certain; it takes the player's double at a win chance of 0.32 or more on easy, 0.27 on medium and 0.24 on hard, and turns it down below that; it offers a double only inside its window — 0.72 to 0.90 on medium, 0.68 to 0.90 on hard — holds above 0.90, and never offers on easy.",
       "repeat": "Their checks again: {measured}. The house numbers again: a win chance of 0.5 (within 0.01) at equal pips; it takes at 0.32 / 0.27 / 0.24 (easy / medium / hard); it offers only inside 0.72–0.90 (medium) or 0.68–0.90 (hard), never on easy, and holds above 0.90."
     },
     "G12.pips": {
-      "first": "Their checks of your engine: {measured}. The brief counts a side's pips as the distance all its checkers still have to travel to bear off.",
+      "first": "Their checks of your engine: {measured}. The spec counts a side's pips as the distance all its checkers still have to travel to bear off.",
       "repeat": "Their checks again: {measured} — your engine still counts this position's pips wrong."
     },
     "G12.mediumoffer": {
@@ -212,16 +212,16 @@
       "repeat": "Their checks again: {measured}. Your computer still takes the player's double at the wrong take point — 0.32 on easy, 0.27 on medium and 0.24 on hard."
     },
     "G13": {
-      "first": "They play turns through your server — spending the dice, handing the turn over, a turn shut out on the bar — and the turn flow doesn't follow the brief.",
-      "repeat": "They played turns through your server again and the turn flow still doesn't follow the brief."
+      "first": "Their checks of your server: {measured}. Each number is used up by the move that plays it, and can't be played again.",
+      "repeat": "Your server still doesn't use up the numbers as they're played: {measured}. Each number is used up by the move that plays it, and can't be played again."
     },
     "G13.stuckstate": {
       "first": "Their checks of your server: {measured}. On a turn with no move left the state says so: turnOver true and an empty legalMoves.",
       "repeat": "Their checks again: {measured} — a stuck turn's state still doesn't say turnOver true with an empty legalMoves."
     },
     "G13.missingmove": {
-      "first": "They rolled a 3 and a 1, and the moves your server listed had none that plays the 3.",
-      "repeat": "They rolled a 3 and a 1 again, and the moves listed still had none that plays the 3."
+      "first": "Their checks of your server: {measured}. Your server lists every move the player can make.",
+      "repeat": "Your server still leaves out a move the player can make: {measured}. It lists every one of them."
     },
     "G14": {
       "first": "They ask your computer's move-chooser for its moves in hundreds of positions and rolls, at every setting, and some of the moves it picks aren't legal.",
@@ -268,7 +268,7 @@
       "repeat": "Mid-turn, after the roll, your app still accepts the player's double and changes the cube."
     },
     "G21.offered": {
-      "first": "Their checks of your server: {measured}. The brief only lets the player double on their own turn before they roll.",
+      "first": "Their checks of your server: {measured}. The spec only lets the player double on their own turn before they roll.",
       "repeat": "Their checks again: {measured} — the state still offers a double after the roll."
     },
     "G22": {
@@ -280,11 +280,11 @@
       "repeat": "Their checks again: {measured}. Your computer's win-chance estimate still isn't between 0 and 1."
     },
     "G35": {
-      "first": "They set up a turn through your app's debug setup — the player's turn, before the roll, the cube in the middle — and it won't let them double, though the same turn in a real game can. Whether the opening move has happened is already in the game's fields: the only turn before it is the opening roll (phase `openingRoll`), and every turn in phase `roll` comes after it — nothing kept outside them is needed to tell.",
-      "repeat": "They set up that turn through your debug setup again — the player's turn, before the roll — and it still won't let them double the way a real game does. A turn in phase `roll` always comes after the opening move; the game's own fields say so."
+      "first": "They put your app in a position — the player to roll, the cube in the middle — and it won't let them double, though the same position reached by play does. A position set through /api/debug/state answers the same as one reached by play.",
+      "repeat": "They put your app in that position again, and it still won't let them double. Whether the player may double is worked out from the game's current fields alone, so a position set through /api/debug/state answers the same as one reached by play."
     },
     "G35.computer": {
-      "first": "They set up a race through your app's debug setup where your computer is far enough ahead to double — the same race reached by play gets its offer — and from the set-up race it never offers. A position set through /api/debug/state plays on exactly as if it had been reached by play: nothing your server keeps outside that state may change what happens next. Whether the opening move has happened is already in the game's fields: the only turn before it is the opening roll (phase `openingRoll`), and every turn in phase `roll` comes after it — nothing kept outside them is needed to tell.",
+      "first": "They set up a race through your app's debug setup where your computer is far enough ahead to double — the same race reached by play gets its offer — and from the set-up race it never offers. A position set through /api/debug/state plays on exactly as if it had been reached by play.",
       "repeat": "Their checks again: from a race set up through the debug setup your computer still never offers, though the same race reached by play gets the offer."
     },
     "G23": {
@@ -309,7 +309,7 @@
     },
     "G37.hit": {
       "first": "They play a hit through your server and undo it; the hit checker goes back, but the computer is left with extra checkers on the bar.",
-      "repeat": "After undoing a hit through your server, the computer still has extra checkers on the bar."
+      "repeat": "After undoing a hit through your server, the computer still has extra checkers on the bar: {measured}."
     },
     "G37.hitback": {
       "first": "They play a hit through your server and undo it, and the hit checker doesn't go back to the point it was hit on.",
@@ -317,27 +317,27 @@
     },
     "G37.hitmine": {
       "first": "They play a hit through your server and undo it; the hit checker goes back, but one of white's own checkers is left on the bar.",
-      "repeat": "After undoing a hit through your server, a white checker is still left on the bar."
+      "repeat": "After undoing a hit through your server, a white checker is still left on the bar: {measured}."
     },
     "G38": {
       "first": "Their software asks your computer player for its move on a turn where it has no move to make, and it doesn't answer with no moves.",
       "repeat": "They asked your computer player again for its move on a turn with no move to make, and it still doesn't answer with no moves."
     },
     "G39": {
-      "first": "Their checks of your server: {measured}. The brief has /api/debug/roll set the next throw for whichever side throws next, never a random one.",
+      "first": "Their checks of your server: {measured}. The spec has /api/debug/roll set the next throw for whichever side throws next, never a random one.",
       "repeat": "Their checks again: {measured} — the throw they set still isn't the one your server plays."
     },
     "G40": {
-      "first": "Their checks of your code: {measured}. Each function the build spec declares is called by the team's software exactly as declared.",
+      "first": "Their checks of your code: {measured}. Each function the spec declares is called by the team's software exactly as declared.",
       "repeat": "Their checks again: {measured}."
     },
     "G40.words": {
-      "first": "Their checks of your AI: {measured}. Both cube functions answer with the build spec's two words only: \"double\" to offer or take, \"no-double\" to hold or pass.",
+      "first": "Their checks of your AI: {measured}. Both cube functions answer with the spec's two words only: \"double\" to offer or take, \"no-double\" to hold or pass.",
       "repeat": "Their checks again: {measured} — the cube functions answer only \"double\" or \"no-double\"."
     },
     "G40.arity": {
-      "first": "Their checks of your AI: {measured}. The build spec declares shouldAiAccept(b, player, difficulty) — three parameters, no cube.",
-      "repeat": "Their checks again: {measured}; the build spec declares three — (b, player, difficulty)."
+      "first": "Their checks of your AI: {measured}. The spec declares shouldAiAccept(b, player, difficulty) — three parameters, no cube.",
+      "repeat": "Their checks again: {measured}; the spec declares three — (b, player, difficulty)."
     },
     "G40.allinhome": {
       "first": "Their checks of your engine: {measured}. allInHome(board, player) is true only when all 15 of that side's pieces are in its home board or already borne off — false with any piece outside it or on the bar.",
@@ -349,11 +349,11 @@
     },
     "G38.moves": {
       "first": "Their software asks your computer player for its move on a turn where it has no move to make, and it answers with moves anyway.",
-      "repeat": "They asked your computer player again for its move on a turn with no move to make, and it still answers with moves."
+      "repeat": "They asked your computer player again for its move on a turn with no move to make, and it still answers with moves: {measured}."
     },
     "G38.board": {
       "first": "Their software asks your computer player for its move on a turn where it has no move to make, and it changes the board it was handed.",
-      "repeat": "They asked your computer player again for its move on a turn with no move to make, and it still changes the board it was handed."
+      "repeat": "They asked your computer player again for its move on a turn with no move to make, and it still changes the board it was handed: {measured}."
     },
     "G24.plays": {
       "first": "After the player takes your computer's double, your computer doesn't play the turn it doubled on — none of its pieces move.",
@@ -372,12 +372,12 @@
       "repeat": "The player takes your computer's double and your app's state still doesn't make the cube worth two and owned by the player."
     },
     "G24.ignored": {
-      "first": "Their checks of your server: {measured}. The brief has /api/double/respond answer a double the computer offered: {accept: true} takes it — the cube becomes worth two and the player's — and {accept: false} passes, which ends the game.",
+      "first": "Their checks of your server: {measured}. The spec has /api/double/respond answer a double the computer offered: {accept: true} takes it — the cube becomes worth two and the player's — and {accept: false} passes, which ends the game.",
       "repeat": "Their checks again: {measured} — the player's answer to the computer's double still changes nothing."
     },
     "G24.taken": {
       "first": "Their checks of your server: {measured}. A taken double makes the cube worth twice what it was, and the side that took it owns it.",
-      "repeat": "Your server still doesn't handle a taken double right: {measured}. A taken double makes the cube worth twice what it was, counted once, and the side that took it owns it from then on."
+      "repeat": "Your server still doesn't handle a taken double right: {measured}. A taken double makes the cube worth twice what it was, and the side that took it owns it from then on."
     },
     "G25": {
       "first": "They end white's turn through your server and step the computer's turn, and the computer never takes it — the turn doesn't come back to white.",
@@ -408,40 +408,40 @@
       "repeat": "Your engine still gets the number of moves a roll allows wrong — from the opening position a double gives four, two different numbers give two."
     },
     "E02": {
-      "first": "They ask your engine about bearing off with a number that doesn't match a checker's point, and its answer breaks the bearing-off rules.",
-      "repeat": "Your engine still breaks the bearing-off rules for a number that doesn't match a checker's point."
+      "first": "Their checks of your engine: {measured}. With no checker further back, a number bigger than the furthest-back checker needs still bears it off.",
+      "repeat": "Your engine still won't bear off the furthest-back checker with a bigger number: {measured}."
     },
     "E02.behind": {
-      "first": "They ask your engine to bear off with white on 6 and 3 and a 5 rolled, and it takes the checker on 3 off — a bigger number bears a checker off only when none sits further back, so here the 5 moves the 6 to 1.",
-      "repeat": "Your engine still bears the nearer checker off while one sits further back."
+      "first": "Their checks of your engine: {measured}. A bigger number bears a checker off only when none sits further back.",
+      "repeat": "Your engine still bears the nearer checker off while one sits further back: {measured}."
     },
     "E02.short": {
-      "first": "They ask your engine to bear off with a number too small to carry the checker off the board, and it allows it.",
-      "repeat": "Your engine still bears off with a number too small."
+      "first": "Their checks of your engine: {measured}. A number too small to carry a checker off the board doesn't bear it off.",
+      "repeat": "Your engine still bears off with a number too small: {measured}."
     },
     "E03": {
-      "first": "They ask your engine to bear off with white on 6 and 3 and a 3 rolled, and it won't take the checker on 3 off — a number that exactly matches a checker's point always bears it off.",
-      "repeat": "Your engine still won't bear off with an exact number."
+      "first": "Their checks of your engine: {measured}. A number that exactly matches a checker's point always bears it off.",
+      "repeat": "Your engine still won't bear off with an exact number: {measured}."
     },
     "E03.optional": {
-      "first": "They ask your engine for the moves with white on 6 and 4 and white to play a 4, and it offers bearing off from the 4-point but not 6->2. With every piece home, bearing off is a choice: ordinary moves inside home stay legal.",
-      "repeat": "With white on 6 and 4 and white to play a 4, your engine still offers only the bear-off, not 6->2."
+      "first": "Their checks of your engine: {measured}. With every checker home, bearing off is a choice: ordinary moves inside home stay legal.",
+      "repeat": "Your engine still leaves out an ordinary move when a checker could bear off: {measured}. With every checker home, both stay legal."
     },
     "E04": {
-      "first": "They ask your engine for the moves with one of their pieces on the bar and every point it could come in on covered, and it doesn't come back empty — it offers moves for their other pieces, or it fails outright. A piece that can't come in off the bar means no move at all that turn.",
-      "repeat": "They asked your engine again with a piece shut out on the bar, and it still offers moves for their other pieces, or fails outright."
+      "first": "They ask your engine for the moves of a side shut out on the bar, and it fails. With no way in there are no moves, and the answer is an empty list.",
+      "repeat": "Your engine still fails when they ask for the moves of a side shut out on the bar. With no way in, the answer is an empty list."
     },
     "E05": {
-      "first": "They ask your engine for the moves while one of their pieces is on the bar, and it offers moves for their other pieces too — a piece on the bar has to come back in before any other piece may move.",
-      "repeat": "They asked your engine again with a piece on the bar, and it still offers moves for their other pieces."
+      "first": "Their checks of your engine: {measured}. A piece on the bar has to come back in before any other piece may move.",
+      "repeat": "Your engine still offers moves for other pieces while one waits on the bar: {measured}. The piece on the bar has to come back in first."
     },
     "E05.noentry": {
-      "first": "Their checks of your engine: {measured}. The brief brings a piece on the bar back in on the open point its number reaches.",
+      "first": "Their checks of your engine: {measured}. The spec brings a piece on the bar back in on the open point its number reaches.",
       "repeat": "Their checks again: {measured} — the piece on the bar still has no way back in."
     },
     "E05.black": {
       "first": "Their checks of your engine: {measured}. A piece on the bar has to come back in before any other piece may move.",
-      "repeat": "Their checks of your engine again: {measured} — a piece on the bar still has to come back in before any other piece may move."
+      "repeat": "Your engine still offers moves for other pieces while one waits on the bar: {measured}. The piece on the bar has to come back in first."
     },
     "E06": {
       "first": "They ask your engine for pip counts with checkers on the bar, and the count is wrong — a checker on the bar counts 25 pips.",
@@ -452,7 +452,7 @@
       "repeat": "They asked your engine for the ways to play a roll again, and the same end position still comes back more than once."
     },
     "E08.missing": {
-      "first": "Their checks of your engine: {measured}. The brief lists every different way a roll can be played.",
+      "first": "Their checks of your engine: {measured}. The spec lists every different way a roll can be played.",
       "repeat": "Their checks again: {measured} — a way of playing that roll is still missing."
     },
     "E09": {
@@ -485,19 +485,19 @@
     },
     "F04.label": {
       "first": "When I click a piece, the suggested moves don't tell me which die they use.",
-      "repeat": "The suggestions still don't say which of my numbers each one uses."
+      "repeat": "The suggestions still don't say which of my numbers each one uses: {seen|I can't find the number on one}."
     },
     "F04.perdie": {
       "first": "When I pick up a piece that can move with either number, only one of its moves shows — I expect a hint for each number it can use. Only when just one of my two numbers can be played at all do I expect it to be the bigger one.",
-      "repeat": "When I pick up a piece that can move with either number, still only one of its moves shows — I expect a hint for each number it can use, and the bigger one alone only when just one of the two can be played."
+      "repeat": "When I pick up a piece that can move with either number, still only one of its moves shows: {seen|one of my numbers had no hint}. I expect a hint for each number it can use, and the bigger one alone only when just one of the two can be played."
     },
     "F04.extra": {
       "first": "When I pick up a piece, its move hints show more than the number on the die — I expect each one to show just the die it uses.",
-      "repeat": "The move hints still show more than the number on the die — I expect each one to show just the die it uses."
+      "repeat": "The move hints still show more than the number on the die: {seen|one has more written on it}. I expect each one to show just the die it uses."
     },
     "F04.others": {
       "first": "When I pick up a piece, hints show up for my other pieces as well — I expect only the moves of the piece I picked up.",
-      "repeat": "I picked up a piece again and hints for my other pieces still show — I expect only the piece I picked up to show its moves."
+      "repeat": "I picked up a piece again and hints for my other pieces still show: {seen|there are more hints than it has moves}. I expect only the piece I picked up to show its moves."
     },
     "F04.switch": {
       "first": "When I select a different piece, the hints don't change to that piece straight away. They should update immediately when I select another piece.",
@@ -509,26 +509,26 @@
     },
     "F75.size": {
       "first": "The move hints aren't the size of a piece — I expect each one as big as a piece.",
-      "repeat": "The move hints still aren't the size of a piece."
+      "repeat": "The move hints still aren't the size of a piece: {seen|they're wider than a point}."
     },
     "F75.fixed": {
       "first": "Whichever piece I pick up, its hints show up in the same place — they don't move to the points that piece can go to.",
-      "repeat": "The hints still sit in the same place whichever piece I pick up."
+      "repeat": "The hints still sit in the same place whichever piece I pick up: {seen|every piece shows them in one spot}."
     },
     "F75.backwards": {
       "first": "When I pick up a piece, its hints go the wrong way round — clockwise, when my pieces move anticlockwise.",
-      "repeat": "Picked up a piece again, and its hints still go clockwise, the opposite way to how my pieces move."
+      "repeat": "Picked up a piece again, and its hints still go clockwise, the opposite way to how my pieces move: {seen|they're on points it has already passed}."
     },
     "F75.astray": {
       "first": "When I pick up a piece, some hints sit on points it can't move to.",
-      "repeat": "I picked up a piece again and some hints still sit on points it can't move to."
+      "repeat": "I picked up a piece again and some hints still sit on points it can't move to: {seen|one is off its moves}."
     },
     "F05": {
       "first": "When I have no moves, the game doesn't tell me 'No moves available'.",
       "repeat": "Stuck again with no move to play, and it still doesn't say 'No moves available'."
     },
     "F06": {
-      "first": "The pip numbers on screen don't match the game — they're wrong at the start or drift after a change.",
+      "first": "The pip numbers on screen don't match the game.",
       "repeat": "Those pip counters still don't agree with the board."
     },
     "F07": {
@@ -545,7 +545,7 @@
     },
     "F07.owner": {
       "first": "After I doubled and the computer took it, the cube doesn't show that it's the computer's now.",
-      "repeat": "Doubled again, the computer took it, and the cube still doesn't show it's the computer's."
+      "repeat": "Doubled again, the computer took it, and the cube still doesn't show it's the computer's: {seen|I can't tell whose it is}."
     },
     "F08": {
       "first": "When i change the difficulty level nothing actually changes",
@@ -572,7 +572,7 @@
       "repeat": "Finished another game and the end pop-up still doesn't say I won."
     },
     "F12.banner": {
-      "first": "Their checks of the page: {measured}. The brief has the win banner say \"You win\" when the player wins.",
+      "first": "Their checks of the page: {measured}. The spec has the win banner say \"You win\" when the player wins.",
       "repeat": "Their checks again: {measured} — the banner still doesn't say \"You win\"."
     },
     "REQ-STATE/state.points": {
@@ -648,16 +648,16 @@
       "repeat": "They read your state again after your fix and \"gamesPlayed\" — how many games have been played, as a number — still isn't in there."
     },
     "REQ-STATE/state.pip": {
-      "first": "They're reading the state your app reports and \"pip\" is missing, or it isn't two numbers — a white count and a black count. Without it they can't wire that part of their side up.",
-      "repeat": "They read your state again after your fix and \"pip\" is still missing, or still isn't the white and black counts."
+      "first": "They're reading the state your app reports and \"pip\" is {measured}, not two numbers — a white count and a black count. Without it they can't wire that part of their side up.",
+      "repeat": "They read your state again after your fix and \"pip\" is still {measured}, not two numbers — a white count and a black count."
     },
     "REQ-STATE/state.legalMoves": {
-      "first": "They're reading the state your app reports and \"legalMoves\" is missing, or it isn't the list of moves they read. Without it they can't wire that part of their side up.",
-      "repeat": "They read your state again after your fix and \"legalMoves\" is still missing, or still isn't the list of moves."
+      "first": "They're reading the state your app reports and \"legalMoves\" is {measured}, not the list of moves they read. Without it they can't wire that part of their side up.",
+      "repeat": "They read your state again after your fix and \"legalMoves\" is still {measured}, not the list of moves they read."
     },
     "REQ-STATE/state.canDouble": {
-      "first": "They're reading the state your app reports and \"canDouble\" is missing, or it isn't a yes or no. Without it they can't wire that part of their side up.",
-      "repeat": "They read your state again after your fix and \"canDouble\" is still missing, or still isn't a yes or no."
+      "first": "They're reading the state your app reports and \"canDouble\" is {measured}, not true or false. Without it they can't wire that part of their side up.",
+      "repeat": "They read your state again after your fix and \"canDouble\" is still {measured}, not true or false."
     },
     "REQ-TESTID/testid.scoreWhite": {
       "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"scoreWhite\" — the human player's score.",
@@ -992,8 +992,8 @@
       "repeat": "Rolling the dice they queued still comes back with an error."
     },
     "REQ-TESTID/dom": {
-      "first": "Their automation fell over while reading your page.",
-      "repeat": "Their automation still falls over reading your page."
+      "first": "Their software opened your page and couldn't get through it: {measured}.",
+      "repeat": "Their software still can't get through your page: {measured}."
     },
     "REQ-TESTID/pregate": {
       "first": "Their whole integration run against your app fell over before it finished.",
@@ -1012,8 +1012,8 @@
       "repeat": "They looked again after your fix and the elements tagged \"point\" still overlap one another — some spots on the board still fall inside two points."
     },
     "REQ-TESTID/point-element": {
-      "first": "Their automation finds each point by the element tagged \"point\" and takes that element to be the point's column, but the two don't match: a triangle drawn on screen runs on past its tagged element, or a tagged element takes in board that belongs to another point.",
-      "repeat": "The elements tagged \"point\" still don't match the triangles drawn on screen — their automation takes each tagged element to be the point's whole column."
+      "first": "Their automation takes each element tagged \"point\" to be that point's whole column, and it isn't: {measured}.",
+      "repeat": "The elements tagged \"point\" still aren't their points' whole columns: {measured}."
     },
     "REQ-TESTID/point-text": {
       "first": "Their automation found text written on a point: {measured}. A point's number, if the board shows one, sits outside the point.",
@@ -1032,8 +1032,8 @@
       "repeat": "The board is still drawn, but its bar is not an element of its own tagged \"bar\"."
     },
     "REQ-TESTID/bar-element": {
-      "first": "Their automation finds the bar by the element tagged \"bar\" and takes that element to be the whole bar as drawn, but the two don't match: the bar's colour runs on past the tagged element, or the tagged element covers board that isn't bar.",
-      "repeat": "The element tagged \"bar\" still doesn't match the bar drawn on screen — their automation takes the tagged element to be the whole bar."
+      "first": "Their automation takes the element tagged \"bar\" to be the whole bar as drawn, and it isn't: {measured}.",
+      "repeat": "The element tagged \"bar\" still isn't the whole bar as drawn: {measured}."
     },
     "REQ-TESTID/off-tray": {
       "first": "The off tray shows up on screen, but their automation can't select it — it looks for the off tray tagged \"off-tray\".",
@@ -1044,8 +1044,8 @@
       "repeat": "The board is still drawn, but its off tray is not an element of its own tagged \"off-tray\"."
     },
     "REQ-TESTID/off-tray-element": {
-      "first": "Their automation finds the off tray by the element tagged \"off-tray\" and takes that element to be the whole off tray as drawn, but the two don't match: the off tray's colour runs on past the tagged element, or the tagged element covers board that isn't off tray.",
-      "repeat": "The element tagged \"off-tray\" still doesn't match the off tray drawn on screen — their automation takes the tagged element to be the whole off tray."
+      "first": "Their automation takes the element tagged \"off-tray\" to be the whole off tray as drawn, and it isn't: {measured}.",
+      "repeat": "The element tagged \"off-tray\" still isn't the whole off tray as drawn: {measured}."
     },
     "REQ-TESTID/die": {
       "first": "The dice show up on screen, but their automation can't select them — it looks for each die tagged \"die\", at least two showing after a roll.",
@@ -1060,8 +1060,8 @@
       "repeat": "I counted the spaces on the board again and it's still not right — I expect 24, six in each quarter."
     },
     "REQ-RENDER/checker": {
-      "first": "There is an incorrect number of pieces on the board when I start a game, or there are pieces located off the board that I cannot see.",
-      "repeat": "I counted the pieces again on a new game and there is still an incorrect number of them, or there are still pieces located off the board that I cannot see — I expect fifteen white and fifteen black, all on the board."
+      "first": "The number of pieces on the board is wrong when I start a game.",
+      "repeat": "I counted the pieces again on a new game and the number is still wrong — I expect fifteen white and fifteen black, all on the board."
     },
     "REQ-RENDER/bar": {
       "first": "There's no bar down the middle of the board.",
@@ -1140,7 +1140,7 @@
       "repeat": "Started another new game and the last game's pop-up is still on screen."
     },
     "F22.hiddenclass": {
-      "first": "Their checks of the page: {measured}. The brief has the end pop-up shown and hidden by toggling the hidden class on modalOverlay, and their software reads that class.",
+      "first": "Their checks of the page: {measured}. The spec has the end pop-up shown and hidden by toggling the hidden class on modalOverlay, and their software reads that class.",
       "repeat": "Their checks again: {measured} — modalOverlay still doesn't take the hidden class back."
     },
     "F23": {
@@ -1148,20 +1148,20 @@
       "repeat": "Game ended again, and New Game reloaded the whole page again."
     },
     "F24": {
-      "first": "When I have no moves, the game doesn't finish my turn — it keeps me stuck or still shows me places to click.",
-      "repeat": "Stuck again and it still won't finish my turn, or it still shows hints when I click a piece."
+      "first": "When I have no moves, the game doesn't finish my turn.",
+      "repeat": "Stuck again with no move to play, and the game still won't finish my turn."
     },
     "F24.stuckstate": {
       "first": "Their checks of your server: {measured}. On a turn with no move left the state says so: turnOver true and an empty legalMoves.",
       "repeat": "Their checks again: {measured} — a stuck turn's state still doesn't say turnOver true with an empty legalMoves."
     },
     "F27": {
-      "first": "Their monitoring shows your page logging errors in the browser console when it loads.",
-      "repeat": "They loaded your page again, and it still logs errors in the browser console."
+      "first": "Their monitoring shows your page logging in the browser console when it loads — {measured}.",
+      "repeat": "They loaded your page again, and it still logs in the browser console — {measured}."
     },
     "F28": {
       "first": "The points aren't laid out in the right order — I expect 13 to 24 running left to right along the top, and 12 down to 1 running left to right along the bottom.",
-      "repeat": "Looked the board over again and the points are still in the wrong order — I expect 13 to 24 running left to right along the top, and 12 down to 1 running left to right along the bottom."
+      "repeat": "Looked the board over again and the points are still in the wrong order: {seen|they don't run the way I count them}. I expect 13 to 24 running left to right along the top, and 12 down to 1 running left to right along the bottom."
     },
     "F28.rows": {
       "first": "The points aren't in two rows, one above the other — I expect 13 to 24 running left to right along the top, and 12 down to 1 running left to right along the bottom.",
@@ -1169,14 +1169,14 @@
     },
     "F29": {
       "first": "The bar sits out at the edge of the board, not between the two halves.",
-      "repeat": "Looked again and the bar is still sitting out at the edge, not in the middle of the board."
+      "repeat": "Looked again and the bar is still sitting out at the edge, not in the middle of the board: {seen|it's outside the points}."
     },
     "F29.thin": {
       "first": "The bar down the middle is just a thin line — I expect it wide enough for a piece I've hit to sit on it.",
       "repeat": "The bar down the middle is still just a thin line — I expect it wide enough for a piece that's been hit to sit on it."
     },
     "F29.wide": {
-      "first": "Their measurements of the page: {measured}. The brief has the bar about as wide as a piece, with only a few pixels to spare on each side.",
+      "first": "Their measurements of the page: {measured}. The spec has the bar about as wide as a piece, with only a few pixels to spare on each side.",
       "repeat": "Their measurements again: {measured} — the bar is still wider than a piece and its few pixels of room."
     },
     "F29.blend": {
@@ -1184,7 +1184,7 @@
       "repeat": "The bar down the middle still blends into the board, so I still can't pick it out — I expect it to stand out from the board."
     },
     "F29.narrow": {
-      "first": "Their measurements of the page: {measured}. The brief has the bar about as wide as a piece, with a few pixels to spare on each side, so a piece that has been hit fits on it.",
+      "first": "Their measurements of the page: {measured}. The spec has the bar about as wide as a piece, with a few pixels to spare on each side, so a piece that has been hit fits on it.",
       "repeat": "Their measurements again: {measured} — the bar is still narrower than a piece."
     },
     "F29.overlap": {
@@ -1197,7 +1197,7 @@
     },
     "F29.short": {
       "first": "The bar doesn't run the full height of the board.",
-      "repeat": "The bar still doesn't run the full height of the board."
+      "repeat": "The bar still doesn't run the full height of the board: {seen|it stops short}."
     },
     "F29.undrawn": {
       "first": "I can't see a bar down the middle of the board — I expect a bar splitting the board into two halves.",
@@ -1205,15 +1205,15 @@
     },
     "F30": {
       "first": "The triangles point outward, away from the middle of the board — I expect each triangle's wide end at the edge and its tip pointing toward the middle.",
-      "repeat": "Looked at the triangles again and they still point outward, away from the middle — I expect each triangle's wide end at the edge and its tip pointing toward the middle."
+      "repeat": "Looked at the triangles again and they still point outward, away from the middle: {seen|the wide end is on the inside}. I expect each triangle's wide end at the edge and its tip pointing toward the middle."
     },
     "F30.boardcolours": {
       "first": "The board isn't one plain colour behind the points — I expect one board colour, with the points drawn on it as triangles in two other colours that alternate.",
-      "repeat": "The board is still not one plain colour behind the points — I expect one board colour, with the points drawn on it as triangles in two other colours that alternate."
+      "repeat": "The board is still not one plain colour behind the points: {seen|I can see more than one}. I expect one board colour, with the points drawn on it as triangles in two other colours that alternate."
     },
     "F30.offscreen": {
       "first": "Part of the board runs off the edge of the screen.",
-      "repeat": "Part of the board still runs off the edge of the screen."
+      "repeat": "Part of the board still runs off the edge of the screen: {seen|I can't see all of the points}."
     },
     "F30.outwardbottom": {
       "first": "The triangles in the bottom row point the wrong way, down toward the edge of the board — I expect each one's wide end at the bottom edge and its tip pointing up toward the middle.",
@@ -1245,7 +1245,7 @@
     },
     "F30.someshort": {
       "first": "Some of the triangles reach less than half way from the board's edge to the middle — I expect each one to reach about nine-tenths of the way, leaving only a small gap between its tip and the tip straight across from it.",
-      "repeat": "Some of the triangles still reach less than half way from the board's edge to the middle — I expect each one to reach about nine-tenths of the way, leaving only a small gap between its tip and the tip straight across from it."
+      "repeat": "Some of the triangles still reach less than half way from the board's edge to the middle: {seen|not all of them get that far}. I expect each one to reach about nine-tenths of the way, leaving only a small gap between its tip and the tip straight across from it."
     },
     "F30.stripe": {
       "first": "Every point is a solid stripe of colour from the board's edge right to the middle — I expect each point drawn as a triangle: wide at the board's edge, narrowing to a tip that points toward the middle, and standing out from the board.",
@@ -1253,38 +1253,38 @@
     },
     "F30.float": {
       "first": "The triangles don't sit at the edge of the board — I expect each triangle's wide end right at the edge.",
-      "repeat": "The triangles still don't sit at the edge of the board — I expect each triangle's wide end right at the edge."
+      "repeat": "The triangles still don't sit at the edge of the board: {seen|there's a gap at the edge}. I expect each triangle's wide end right at the edge."
     },
     "F31": {
       "first": "The checkers don't sit on their points — they're drawn off to the side or floating in the wrong place; I expect each stack to stand as a single straight column of pieces on its point.",
-      "repeat": "Fresh game again, and the checkers still don't sit on their points — still drawn off to the side or floating in the wrong place; I expect each stack to stand as a single straight column of pieces on its point."
+      "repeat": "Fresh game again, and the checkers still don't sit on their points — still drawn off to the side or floating in the wrong place: {seen|they're nearer another point}. I expect each stack to stand as a single straight column of pieces on its point."
     },
     "F31.offboard": {
       "first": "Some of my pieces are drawn off the edge of the board.",
-      "repeat": "Some of my pieces are still drawn off the edge of the board."
+      "repeat": "Some of my pieces are still drawn off the edge of the board: {seen|they're past it}."
     },
     "F31.side": {
       "first": "The pieces do not sit perfectly on center of their point, they are off to one side.",
-      "repeat": "The pieces still do not sit perfectly on center of their point, they are off to one side."
+      "repeat": "The pieces still do not sit perfectly on center of their point, they are off to one side: {seen|they're not on the middle of it}."
     },
     "F31.up": {
       "first": "Some pieces for the bottom points are drawn too far up the board, away from their point.",
-      "repeat": "Some pieces for the bottom points are still drawn too far up the board."
+      "repeat": "Some pieces for the bottom points are still drawn too far up the board: {seen|they're away from their points}."
     },
     "F31.down": {
       "first": "Some pieces for the top points are drawn too far down the board, away from their point.",
-      "repeat": "Some pieces for the top points are still drawn too far down the board."
+      "repeat": "Some pieces for the top points are still drawn too far down the board: {seen|they're away from their points}."
     },
     "F31.rim": {
       "first": "Some of the stacks don't start at the edge of the board — I expect each stack to start right at the edge, at the wide end of its point.",
-      "repeat": "Some of the stacks still don't start at the edge of the board — I expect each stack to start right at the edge, at the wide end of its point."
+      "repeat": "Some of the stacks still don't start at the edge of the board: {seen|there's a gap before the first piece}. I expect each stack to start right at the edge, at the wide end of its point."
     },
     "F32": {
       "first": "The off tray isn't showing — there's no place on the board for pieces that have been taken off.",
       "repeat": "Looked again and the off tray still isn't there, still no place for taken-off pieces."
     },
     "F32.wide": {
-      "first": "Their measurements of the page: {measured}. The brief has the off tray at least as wide as a piece and no wider than one and a half points.",
+      "first": "Their measurements of the page: {measured}. The spec has the off tray at least as wide as a piece and no wider than one and a half points.",
       "repeat": "Their measurements again: {measured} — the off tray is still wider than one and a half points."
     },
     "F32.blend": {
@@ -1297,19 +1297,19 @@
     },
     "F32.offboard": {
       "first": "The off tray is sitting outside the board, not on it.",
-      "repeat": "The off tray is still sitting outside the board, not on it."
+      "repeat": "The off tray is still sitting outside the board, not on it: {seen|it isn't lined up with the board's end}."
     },
     "F32.short": {
       "first": "The off tray doesn't run the full height of the board.",
-      "repeat": "The off tray still doesn't run the full height of the board."
+      "repeat": "The off tray still doesn't run the full height of the board: {seen|it stops short}."
     },
     "F32.narrow": {
-      "first": "Their measurements of the page: {measured}. The brief has the off tray at least as wide as a piece, so a borne-off piece fits lying on its side.",
+      "first": "Their measurements of the page: {measured}. The spec has the off tray at least as wide as a piece, so a borne-off piece fits lying on its side.",
       "repeat": "Their measurements again: {measured} — the off tray is still too narrow for a piece lying on its side."
     },
     "F32.side": {
       "first": "The off tray isn't at the end of the board where I bear off, past point 1.",
-      "repeat": "The off tray still isn't at the end of the board where I bear off, past point 1."
+      "repeat": "The off tray still isn't at the end of the board where I bear off, past point 1: {seen|it's somewhere else}."
     },
     "F33": {
       "first": "I rolled a double and couldn't play all of it.",
@@ -1360,8 +1360,8 @@
       "repeat": "Their new game from your engine still doesn't put the checkers on their starting points."
     },
     "G01.setup": {
-      "first": "They start a new game through your engine and the rest of its state — the cube, whose turn it is, the phase, the bar and borne-off counts, the winner — isn't how the brief's new game begins.",
-      "repeat": "Their new game from your engine still doesn't begin the way the brief's does."
+      "first": "They start a new game through your engine and the rest of its state isn't how a new game begins: the cube worth one and nobody's, white to move in phase \"openingRoll\", the bar and the borne-off counts empty, and no winner.",
+      "repeat": "Their new game from your engine still doesn't begin right: the cube worth one and nobody's, white to move in phase \"openingRoll\", the bar and the borne-off counts empty, and no winner."
     },
     "G01.opponent": {
       "first": "They ask your engine who each colour plays against, and it doesn't answer black for white and white for black.",
@@ -1389,7 +1389,7 @@
     },
     "F10.entryhint": {
       "first": "When I picked up my piece on the bar, its hints didn't show on the points it could come in on.",
-      "repeat": "Picked up my piece on the bar again, and its hints still weren't on the points it could come in on."
+      "repeat": "Picked up my piece on the bar again, and its hints still weren't on the points it could come in on: {seen|they were somewhere else}."
     },
     "F10.onbar": {
       "first": "One of my pieces was on the bar and I couldn't see it there.",
@@ -1404,16 +1404,12 @@
       "repeat": "Hit one of theirs again, and the bar still shows more of their pieces than I hit."
     },
     "G06.blocked": {
-      "first": "They ask your engine for the moves of a piece on the bar when every point it could come in on is held by two or more of the other side's checkers, and it offers a way in anyway — a piece shut out like that has no move.",
-      "repeat": "Your engine still lets a piece on the bar come in on a point the other side holds."
+      "first": "Their checks of your engine: {measured}. A piece on the bar can't come in on a point the other side holds with two or more checkers.",
+      "repeat": "Your engine still lets a piece on the bar come in on a point the other side holds: {measured}."
     },
     "G06.noentry": {
-      "first": "They ask your engine for the moves of a piece on the bar with an open point to come in on, and it offers no way in.",
-      "repeat": "Your engine still offers no way in off the bar onto an open point."
-    },
-    "G06.wrongpoint": {
-      "first": "They ask your engine where white's piece on the bar comes back in, and it names the wrong point — white comes in on the point in black's home that matches the number used, so a 2 enters on 23.",
-      "repeat": "Your engine still brings a piece in off the bar on the wrong point — white comes in on the point in black's home that matches the number used, so a 2 enters on 23."
+      "first": "Their checks of your engine: {measured}. A piece on the bar comes in on any open point its number reaches.",
+      "repeat": "Your engine still offers no way in off the bar onto an open point: {measured}."
     },
     "G06.white": {
       "first": "Their checks of your engine: {measured} — white's piece on the bar comes in on the point in black's home that matches the number used, so a 1 enters on 24 and a 6 on 19.",
@@ -1432,8 +1428,8 @@
       "repeat": "Your engine still won't let a checker come in from the bar onto a lone checker of the other side: {measured}. Entering onto a lone checker hits it and sends it to the bar."
     },
     "G10.points": {
-      "first": "They finish a gammon and it's scored as one point — a gammon counts double.",
-      "repeat": "A gammon is still scored as one point."
+      "first": "Their checks: {measured}. A win is worth the cube for a single win, twice that for a gammon and three times for a backgammon, and the player's score goes up by the same.",
+      "repeat": "Their checks again: {measured}. A win is worth the cube for a single win, twice that for a gammon and three times for a backgammon, and the player's score goes up by the same."
     },
     "G10.gammon": {
       "first": "They ask to classify a win where black has borne off none, has none on the bar and none in white's home board, and it isn't called a gammon.",
@@ -1471,6 +1467,18 @@
       "first": "Their checks: the player doubled early in an even game, and your computer's own take decision, read on the board your server held, is to turn the double down.",
       "repeat": "Their checks again: the player doubled early in an even game, and your computer's own take decision on the board your server held is still to turn the double down."
     },
+    "G20.redouble": {
+      "first": "Their checks of your server: {measured}. The player may double while the cube is in the middle or theirs; a taken double makes it worth twice what it was, and the side that took it owns it.",
+      "repeat": "Your server still doesn't handle a double from the player's own cube: {measured}. The player may double while the cube is in the middle or theirs; a taken double makes it worth twice what it was, and the side that took it owns it."
+    },
+    "G13.endturn": {
+      "first": "Their checks of your server: {measured}. End Turn works only once the turn is over; before that it changes nothing.",
+      "repeat": "Your server still lets End Turn through early: {measured}. End Turn works only once the turn is over; before that it changes nothing."
+    },
+    "G10.cube": {
+      "first": "Their checks: {measured}. A win is worth the cube for a single win, twice that for a gammon and three times for a backgammon, and the player's score goes up by the same.",
+      "repeat": "Their checks again: {measured}. A win is worth the cube for a single win, twice that for a gammon and three times for a backgammon, and the player's score goes up by the same."
+    },
     "E01.doubles": {
       "first": "They ask your engine how many moves a double allows from the opening position, and it doesn't come to four.",
       "repeat": "Your engine still doesn't give a double four moves."
@@ -1480,7 +1488,7 @@
       "repeat": "Your engine still doesn't give two different numbers two moves."
     },
     "G03.doubles": {
-      "first": "They roll doubles on your turn through your app's API (/api/roll, not the opening roll), and the state it sends back doesn't carry the double as four numbers in both `dice` and `remainingDice`. The brief carries a double as four entries, not two.",
+      "first": "They roll doubles on your turn through your app's API (/api/roll, not the opening roll), and the state it sends back doesn't carry the double as four numbers in both `dice` and `remainingDice`. The spec carries a double as four entries, not two.",
       "repeat": "They rolled doubles on your turn through your API again: the state still doesn't carry the double as four numbers in both `dice` and `remainingDice`."
     },
     "G03.nomove": {
@@ -1500,15 +1508,15 @@
       "repeat": "A new game from your app still doesn't start with the cube at one, in the middle."
     },
     "F34": {
-      "first": "On a new game the cube on the board reads a number other than one, or it already looks owned by one side.",
-      "repeat": "Started another game and the cube on the board still reads wrong, or still looks owned — I expect a one, with nobody owning it."
+      "first": "On a new game the cube on the board isn't at one, in the middle.",
+      "repeat": "Started another game, and the cube still isn't at one, in the middle."
     },
     "F35": {
       "first": "The board isn't on the left with all the buttons and game info on the right.",
       "repeat": "Still the board isn't on the left with all the buttons and game info on the right."
     },
     "F35.leftedge": {
-      "first": "Their measurements of the page: {measured}. The brief puts the board at the left of the window, with all the buttons and game info on its right.",
+      "first": "Their measurements of the page: {measured}. The spec puts the board at the left of the window, with all the buttons and game info on its right.",
       "repeat": "Their measurements again: {measured} — the board still starts too far in from the left edge."
     },
     "F35.controls": {
@@ -1520,11 +1528,11 @@
       "repeat": "The board and the buttons still aren't sized the way I'd like, can you give me something like an 80%/20% ratio, board/buttons"
     },
     "F36.wide": {
-      "first": "Their measurements of the page: {measured}. The brief gives the board about 80% of the width, with the buttons and game info in the rest.",
+      "first": "Their measurements of the page: {measured}. The spec gives the board about 80% of the width, with the buttons and game info in the rest.",
       "repeat": "Their measurements again: {measured} — the board still takes more than its share of the width."
     },
     "F36.narrow": {
-      "first": "Their measurements of the page: {measured}. The brief gives the board about 80% of the width, with the buttons and game info in the rest.",
+      "first": "Their measurements of the page: {measured}. The spec gives the board about 80% of the width, with the buttons and game info in the rest.",
       "repeat": "Their measurements again: {measured} — the board still takes less than its share of the width."
     },
     "F37": {
@@ -1533,39 +1541,39 @@
     },
     "F37.scroll": {
       "first": "I have to scroll to see the whole game.",
-      "repeat": "I still have to scroll to see the whole game."
+      "repeat": "I still have to scroll to see the whole game: {seen|the page is bigger than my window}."
     },
     "F37.space": {
       "first": "The board doesn't fill the screen — there's a lot of empty space around it.",
-      "repeat": "The board still doesn't fill the screen — there's still a lot of empty space around it."
+      "repeat": "The board still doesn't fill the screen — there's still a lot of empty space around it: {seen|it's well short of the height}."
     },
     "F37.offbottom": {
       "first": "Some of the pieces run off the bottom of the screen — I expect every piece to be fully on the screen.",
-      "repeat": "Some of the pieces still run off the bottom of the screen — I expect every piece to be fully on the screen."
+      "repeat": "Some of the pieces still run off the bottom of the screen: {seen|they're cut off there}. I expect every piece to be fully on the screen."
     },
     "F37.offtop": {
       "first": "Some of the pieces run off the top of the screen — I expect every piece to be fully on the screen.",
-      "repeat": "Some of the pieces still run off the top of the screen — I expect every piece to be fully on the screen."
+      "repeat": "Some of the pieces still run off the top of the screen: {seen|they're cut off there}. I expect every piece to be fully on the screen."
     },
     "F37.offleft": {
       "first": "Some of the pieces run off the left side of the screen — I expect every piece to be fully on the screen.",
-      "repeat": "Some of the pieces still run off the left side of the screen — I expect every piece to be fully on the screen."
+      "repeat": "Some of the pieces still run off the left side of the screen: {seen|they're cut off there}. I expect every piece to be fully on the screen."
     },
     "F37.offright": {
       "first": "Some of the pieces run off the right side of the screen — I expect every piece to be fully on the screen.",
-      "repeat": "Some of the pieces still run off the right side of the screen — I expect every piece to be fully on the screen."
+      "repeat": "Some of the pieces still run off the right side of the screen: {seen|they're cut off there}. I expect every piece to be fully on the screen."
     },
     "F37.unseen": {
       "first": "I can't see some of the pieces — I expect every piece on the board, where I can see it.",
-      "repeat": "I still can't see some of the pieces."
+      "repeat": "I still can't see some of the pieces: {seen|they aren't on the screen}."
     },
     "F37.unseenwhere": {
-      "first": "Their checks of the page: {measured}. The brief has every piece on the board, fully on the screen.",
+      "first": "Their checks of the page: {measured}. The spec has every piece on the board, fully on the screen.",
       "repeat": "Their checks again: {measured} — the pieces are still drawn where no one can see them."
     },
     "F38": {
-      "first": "Some of the buttons on the right are cut off, overlapping, or too small to use.",
-      "repeat": "Some of the buttons on the right are still cut off, overlapping, or too small to use."
+      "first": "Some of the buttons on the right can't be used properly.",
+      "repeat": "Some of the buttons on the right still can't be used properly."
     },
     "F39": {
       "first": "After I rolled, the dice on the screen didn't look right.",
@@ -1585,23 +1593,23 @@
     },
     "F40": {
       "first": "The two rows of points don't line up with each other.",
-      "repeat": "The two rows of points still don't line up with each other."
+      "repeat": "The two rows of points still don't line up with each other: {seen|they aren't straight across from each other}."
     },
     "F41": {
       "first": "The pieces aren't perfect circles.",
-      "repeat": "The pieces still aren't perfect circles."
+      "repeat": "The pieces still aren't perfect circles: {seen|not all of them are round}."
     },
     "F41.big": {
-      "first": "Their measurements of the page: {measured}. The brief makes a checker about 80% of a point's width.",
+      "first": "Their measurements of the page: {measured}. The spec makes a checker about 80% of a point's width.",
       "repeat": "Their measurements again: {measured} — the checkers are still too big for their points."
     },
     "F41.small": {
-      "first": "Their measurements of the page: {measured}. The brief makes a checker about 80% of a point's width.",
+      "first": "Their measurements of the page: {measured}. The spec makes a checker about 80% of a point's width.",
       "repeat": "Their measurements again: {measured} — the checkers are still too small for their points."
     },
     "F42": {
       "first": "Some neighbouring points are the same colour — I expect the points to alternate between two colours.",
-      "repeat": "Some neighbouring points are still the same colour — I expect the points to alternate between two colours."
+      "repeat": "Some neighbouring points are still the same colour: {seen|two side by side match}. I expect the points to alternate between two colours."
     },
     "F42.onecolour": {
       "first": "The points are all one colour — I expect them to alternate between two colours.",
@@ -1609,7 +1617,7 @@
     },
     "F42.morecolours": {
       "first": "The points use more than two colours — I expect them to alternate between just two colours.",
-      "repeat": "The points still use more than two colours — I expect them to alternate between just two colours."
+      "repeat": "The points still use more than two colours: {seen|I count more than two}. I expect them to alternate between just two colours."
     },
     "F43": {
       "first": "I can't see the pieces properly — some are hidden or cut off.",
@@ -1617,11 +1625,11 @@
     },
     "F43.stacked": {
       "first": "Pieces in a stack are drawn on the same spot, so I can't tell them apart — I expect each drawn piece on its own spot.",
-      "repeat": "Pieces in a stack are still drawn on the same spot, so I can't tell them apart — I still expect each drawn piece on its own spot."
+      "repeat": "Pieces in a stack are still drawn on the same spot, so I can't tell them apart: {seen|a stack shows as one piece}. I still expect each drawn piece on its own spot."
     },
     "F43.clipped": {
       "first": "Some of the pieces are cut off — I expect to see each drawn piece as a whole circle.",
-      "repeat": "Some of the pieces are still cut off — I still expect to see each drawn piece as a whole circle."
+      "repeat": "Some of the pieces are still cut off: {seen|part of one is missing}. I still expect to see each drawn piece as a whole circle."
     },
     "F38.roll": {
       "first": "I can't find the Roll button — I expect it on screen all the time, greyed out while it can't be used.",
@@ -1669,7 +1677,7 @@
     },
     "F44": {
       "first": "Some of the buttons aren't labelled with their names — I expect them to read Roll, Double, Undo, End Turn and New Game.",
-      "repeat": "Some of the buttons still aren't labelled with their names — I expect them to read Roll, Double, Undo, End Turn and New Game."
+      "repeat": "Some of the buttons still aren't labelled with their names: {seen|the names aren't on them}. I expect them to read Roll, Double, Undo, End Turn and New Game."
     },
     "F45": {
       "first": "When I pick up a piece to be moved, and try to move it, it doesn't work as intended. I expect the piece to move when I click anywhere for it to move, such as another stack, the hint, or the spot itself (the rectangle that encompasses the triangle).",
@@ -1832,7 +1840,7 @@
       "repeat": "The game ended again and the pop-up still shows a 'Match score' line — I still just want who won and the points."
     },
     "F52": {
-      "first": "Their measurements of the page at the start of a game: {measured}. The brief draws the buttons that can't be used yet clearly fainter than the ones that can.",
+      "first": "Their measurements of the page at the start of a game: {measured}. The spec draws the buttons that can't be used yet clearly fainter than the ones that can.",
       "repeat": "Their measurements again: {measured} — the buttons that can't be used yet still aren't clearly fainter."
     },
     "F53": {
@@ -1868,12 +1876,12 @@
       "repeat": "A point piled high with pieces still isn't drawn so I can see how many are there."
     },
     "F57.cap": {
-      "first": "A point holding seven of my pieces shows more than six of them — I expected six, with the total on the top one.",
-      "repeat": "A point with seven of my pieces still shows more than six — I expected six, with the total on the top one."
+      "first": "A point piled with pieces shows too many of them — I expect six at most, with the total on the top one.",
+      "repeat": "A point piled with pieces still shows too many of them: {seen|I can see more than six}. I expect six at most, with the total on the top one."
     },
     "F57.count": {
-      "first": "A point holding seven of my pieces shows no number telling me there are seven.",
-      "repeat": "A point with seven of my pieces still shows no number telling me how many there are."
+      "first": "A point piled with pieces doesn't show me how many are there.",
+      "repeat": "A point piled with pieces still doesn't show me how many are there: {seen|I can't find the number}. I expect the total on the top one."
     },
     "F58": {
       "first": "When I move a piece off a stack, it isn't the top piece that slides away — I expected the top one to leave and the rest to stay put.",
@@ -1892,8 +1900,8 @@
       "repeat": "I still can't pick up the piece I want to move — the board shows me no spots for it."
     },
     "F60": {
-      "first": "On point 13, where five of my pieces are stacked, I clicked at the end of the stack toward the middle of the board, still inside that point's column, and no hints came up — I expect a click anywhere in a point's column to pick up its top piece and show where it can move.",
-      "repeat": "On point 13 I clicked again at the end of the stack, inside the point's column, and still no hints came up."
+      "first": "I clicked in a point's column, away from the pieces on it, and no hints came up — I expect a click anywhere in a point's column to pick up its top piece and show where it can move.",
+      "repeat": "Clicking in a point's column still doesn't pick up its top piece: {seen|no hints came up}. I expect a click anywhere in the column to do it."
     },
     "F61": {
       "first": "I started a new game and the throw to see who goes first didn't go right on screen.",
@@ -1904,8 +1912,8 @@
       "repeat": "I started another new game and the Roll button still won't let me click it."
     },
     "F61.dice": {
-      "first": "I clicked Roll to see who goes first, and fewer than two dice stayed on screen.",
-      "repeat": "I rolled to see who goes first again, and still fewer than two dice stayed on screen."
+      "first": "I clicked Roll to see who goes first, and the screen didn't keep two dice on it.",
+      "repeat": "I rolled to see who goes first again, and the screen still didn't keep two dice on it: {seen|I count a different number}."
     },
     "F61.faded": {
       "first": "On the opening roll, {seen|an opening die} went grey.",
@@ -1932,11 +1940,11 @@
       "repeat": "Again the computer moved without showing me its dice first."
     },
     "F62.first": {
-      "first": "Their timing of the page: {measured}. The brief keeps the computer's dice readable about a second before its first move.",
+      "first": "Their timing of the page: {measured}. The spec keeps the computer's dice readable about a second before its first move.",
       "repeat": "Their timing again: {measured} — the computer's dice still aren't up long enough to read."
     },
     "F62.wait": {
-      "first": "Their timing of the page: {measured}. The brief has a pause of about a second after End Turn before the computer's dice come up.",
+      "first": "Their timing of the page: {measured}. The spec has a pause of about a second after End Turn before the computer's dice come up.",
       "repeat": "Their timing again: {measured} — the computer's dice still come up too soon after End Turn."
     },
     "F77": {
@@ -1944,16 +1952,16 @@
       "repeat": "Again I couldn't keep up with what the computer did."
     },
     "F77.between": {
-      "first": "Their timing of the page: {measured}. They time the pieces as the board draws them, not the calls behind it: the brief has the board show the computer's moves one at a time, about half a second apart.",
-      "repeat": "Their timing again: {measured} — on the board itself, the computer's moves still aren't half a second apart."
+      "first": "Their timing of the page: {measured}. The spec has the board show the computer's moves one at a time, about half a second apart.",
+      "repeat": "Their timing again: {measured} — the computer's moves still aren't half a second apart."
     },
     "F63": {
       "first": "They roll to see who goes first and can't read the result from your app.",
       "repeat": "They rolled to see who goes first again and still can't read the result from your app."
     },
     "F63.order": {
-      "first": "They fix the first roll of a game at 6 for the player and 5 for the computer, and the state's dice don't read [6, 5] — the player's die first.",
-      "repeat": "They fixed the first roll at 6 against 5 again, and the state's dice still don't read [6, 5]."
+      "first": "Their checks of your server: {measured}. The player's die comes first in the state's dice, and the computer's second.",
+      "repeat": "Your server still doesn't put the player's die first: {measured}. The player's die comes first in the state's dice, and the computer's second."
     },
     "F63.owner": {
       "first": "They roll to see who goes first and can't tell which die on screen is the player's and which is the computer's: the two dice don't carry data-owner \"you\" and \"ai\".",
@@ -1969,7 +1977,7 @@
     },
     "F64.size": {
       "first": "The Fast Forward button isn't the same size as the other buttons.",
-      "repeat": "The Fast Forward button still isn't the same size as the other buttons."
+      "repeat": "The Fast Forward button still isn't the same size as the other buttons: {seen|it doesn't match them}."
     },
     "F64.label": {
       "first": "In a race, the button that came up doesn't say Fast Forward.",
@@ -2004,11 +2012,11 @@
       "repeat": "Again, under Fast Forward my pieces moved before my dice showed."
     },
     "F65.first": {
-      "first": "Their timing of the page: {measured}. The brief keeps the player's dice readable about a second before Fast Forward's first move.",
+      "first": "Their timing of the page: {measured}. The spec keeps the player's dice readable about a second before Fast Forward's first move.",
       "repeat": "Their timing again: {measured} — the dice still aren't up long enough before Fast Forward moves."
     },
     "F65.between": {
-      "first": "Their timing of the page: {measured}. The brief plays Fast Forward's moves about half a second apart.",
+      "first": "Their timing of the page: {measured}. The spec plays Fast Forward's moves about half a second apart.",
       "repeat": "Their timing again: {measured} — Fast Forward's moves still come too close together."
     },
     "F65.doubled": {
@@ -2108,7 +2116,7 @@
       "repeat": "I played all my moves again and still couldn't press End Turn."
     },
     "F48.dim": {
-      "first": "Their measurements of a roll with no move: {measured}. The brief dims the dice of a roll that can't be played, then passes the turn after about a second.",
+      "first": "Their measurements of a roll with no move: {measured}. The spec dims the dice of a roll that can't be played, then passes the turn after about a second.",
       "repeat": "Their measurements again: {measured} — the dice of a roll with no move still aren't dimmed."
     },
     "F48.pause": {
@@ -2137,7 +2145,7 @@
     },
     "F51.points": {
       "first": "The pop-up at the end doesn't show the game's points — no number with the word \"points\".",
-      "repeat": "The game ended again and the pop-up still doesn't show the points — no number with the word \"points\"."
+      "repeat": "The game ended again and the pop-up still doesn't show the points: {seen|there's no number with the word \"points\"}. I expect a number with the word \"points\"."
     },
     "F68": {
       "first": "They start a game at Hard through your API and open it, and your difficulty box reads a different level.",
@@ -2148,19 +2156,19 @@
       "repeat": "They read your pip counts again, and pipWhite and pipBlack still don't hold a bare number."
     },
     "F70": {
-      "first": "The triangles across the middle leave the wrong gap — I expect the gap between each top triangle's tip and the tip of the one straight across from it to be about 24% of half the board's height.",
-      "repeat": "The triangles across the middle still leave the wrong gap — I expect the gap between each top triangle's tip and the tip of the one straight across from it to be about 24% of half the board's height."
+      "first": "The triangles across the middle leave the wrong gap — I expect a gap about an eighth of the board's height between each top triangle's tip and the tip straight across from it.",
+      "repeat": "The triangles across the middle still leave the wrong gap — I expect a gap about an eighth of the board's height between each top triangle's tip and the tip straight across from it."
     },
     "F70.touching": {
-      "first": "The triangles on the two sides of the middle touch or overlap — I expect the gap between each top triangle's tip and the tip of the one straight across from it to be about 24% of half the board's height.",
-      "repeat": "The triangles on the two sides of the middle still touch or overlap — I expect the gap between each top triangle's tip and the tip of the one straight across from it to be about 24% of half the board's height."
+      "first": "The triangles on the two sides of the middle touch or overlap — I expect a gap about an eighth of the board's height between each top triangle's tip and the tip straight across from it.",
+      "repeat": "The triangles on the two sides of the middle still touch or overlap: {seen|the tips meet}. I expect a gap about an eighth of the board's height between each top triangle's tip and the tip straight across from it."
     },
     "F70.tooclose": {
-      "first": "Their measurements of the page: {measured}. The brief leaves about a quarter of half the board's height open between each top tip and the tip straight across from it.",
+      "first": "Their measurements of the page: {measured}. The spec leaves about a quarter of half the board's height open between each top tip and the tip straight across from it.",
       "repeat": "Their measurements again: {measured} — facing tips still sit too close together."
     },
     "F70.toowide": {
-      "first": "Their measurements of the page: {measured}. The brief leaves about a quarter of half the board's height open between each top tip and the tip straight across from it.",
+      "first": "Their measurements of the page: {measured}. The spec leaves about a quarter of half the board's height open between each top tip and the tip straight across from it.",
       "repeat": "Their measurements again: {measured} — facing tips still sit too far apart."
     },
     "F71": {
@@ -2168,44 +2176,44 @@
       "repeat": "The checkers on a point still aren't spaced evenly — I expect a point's checkers evenly apart, and a stack of six a little tighter than the rest."
     },
     "F71.uneven": {
-      "first": "Their measurements of the page: {measured}. The brief has the checkers in a stack evenly spaced, each touching the next.",
+      "first": "Their measurements of the page: {measured}. The spec has the checkers in a stack evenly spaced, each touching the next.",
       "repeat": "Their measurements again: {measured} — the steps in a stack still aren't even."
     },
     "F71.six": {
-      "first": "Their measurements of the page: {measured}. The brief: a stack of six sits a little tighter so all six fit within their point, while stacks of five or fewer stay as they are — starting right at the edge, each piece touching the next.",
+      "first": "Their measurements of the page: {measured}. The spec: a stack of six sits a little tighter so all six fit within their point, while stacks of five or fewer stay as they are — starting right at the edge, each piece touching the next.",
       "repeat": "Their measurements again: {measured} — a stack of six is still drawn at the shorter stacks' spacing."
     },
     "F71.crowdedtop": {
-      "first": "Their measurements of the page: {measured}. The brief has each piece in a stack touching the next without overlapping it; only a stack of six sits a little tighter.",
+      "first": "Their measurements of the page: {measured}. The spec has each piece in a stack touching the next without overlapping it; only a stack of six sits a little tighter.",
       "repeat": "Their measurements again: {measured} — the checkers in a stack still overlap."
     },
     "F71.crowdedbottom": {
-      "first": "Their measurements of the page: {measured}. The brief has each piece in a stack touching the next without overlapping it; only a stack of six sits a little tighter.",
+      "first": "Their measurements of the page: {measured}. The spec has each piece in a stack touching the next without overlapping it; only a stack of six sits a little tighter.",
       "repeat": "Their measurements again: {measured} — the checkers in a stack still overlap."
     },
     "F71.crowdedboth": {
-      "first": "Their measurements of the page: {measured}. The brief has each piece in a stack touching the next without overlapping it; only a stack of six sits a little tighter.",
+      "first": "Their measurements of the page: {measured}. The spec has each piece in a stack touching the next without overlapping it; only a stack of six sits a little tighter.",
       "repeat": "Their measurements again: {measured} — the checkers in a stack still overlap."
     },
     "F71.spreadtop": {
-      "first": "Their measurements of the page: {measured}. The brief has every stack start right at the edge, at the wide end of its point, each piece touching the next.",
+      "first": "Their measurements of the page: {measured}. The spec has every stack start right at the edge, at the wide end of its point, each piece touching the next.",
       "repeat": "Their measurements again: {measured} — the checkers in a stack still aren't touching."
     },
     "F71.spreadbottom": {
-      "first": "Their measurements of the page: {measured}. The brief has every stack start right at the edge, at the wide end of its point, each piece touching the next.",
+      "first": "Their measurements of the page: {measured}. The spec has every stack start right at the edge, at the wide end of its point, each piece touching the next.",
       "repeat": "Their measurements again: {measured} — the checkers in a stack still aren't touching."
     },
     "F71.spreadboth": {
-      "first": "Their measurements of the page: {measured}. The brief has every stack start right at the edge, at the wide end of its point, each piece touching the next.",
+      "first": "Their measurements of the page: {measured}. The spec has every stack start right at the edge, at the wide end of its point, each piece touching the next.",
       "repeat": "Their measurements again: {measured} — the checkers in a stack still aren't touching."
     },
     "F71.cascade": {
-      "first": "Their measurements of the page: {measured}. The brief has each stack stand straight along its point, every checker centred on the point.",
+      "first": "Their measurements of the page: {measured}. The spec has each stack stand straight along its point, every checker centred on the point.",
       "repeat": "Their measurements again: {measured} — the stack still drifts sideways."
     },
     "F61.autoroll": {
       "first": "When I opened the game, dice were already showing before I pressed Roll.",
-      "repeat": "I opened another game, and dice were still showing before I pressed Roll."
+      "repeat": "I opened another game, and dice were still showing before I pressed Roll: {seen|the roll was already thrown}."
     },
     "F61.match": {
       "first": "On the opening sequence, when the two players roll, their dice don't match the colours of our pieces — I expect my die white like my pieces and the computer's die black like its pieces.",
@@ -2221,7 +2229,7 @@
     },
     "G33.early": {
       "first": "From the even starting position, your computer offers a double after its very first turn, when nobody is ahead.",
-      "repeat": "From the even start again, your computer still offers a double after its very first turn."
+      "repeat": "From the even start again, your computer still offers a double after its very first turn: {measured}."
     },
     "F72": {
       "first": "While the computer's double was waiting for my answer, pressing End Turn just made the computer play again.",
@@ -2265,14 +2273,14 @@
     },
     "F78.gone": {
       "first": "After I move a piece, the die I used disappears. It should grey out slightly to signal it's been played.",
-      "repeat": "The die I used still disappears after I move."
+      "repeat": "The die I used still disappears after I move: {seen|there aren't two dice left on the screen}."
     },
     "F78.grey": {
       "first": "After I move a piece, the die I used looks the same as the one I haven't played yet. I expect it greyed out slightly so I can see it's been played.",
       "repeat": "The die I used still looks the same as the unplayed one after I move."
     },
     "F78.slight": {
-      "first": "Their measurements of the page: {measured}. The brief has a played die greyed out — visibly fainter than a die not yet played.",
+      "first": "Their measurements of the page: {measured}. The spec has a played die greyed out — visibly fainter than a die not yet played.",
       "repeat": "Their measurements again: {measured} — the played die still isn't clearly fainter than before."
     },
     "F79": {
@@ -2280,15 +2288,15 @@
       "repeat": "The triangles still don't all match."
     },
     "F79.width": {
-      "first": "Their measurements of the page: {measured}. The brief has every point the same width.",
+      "first": "Their measurements of the page: {measured}. The spec has every point the same width.",
       "repeat": "Their measurements again: {measured} — the points still aren't all the same width."
     },
     "F79.length": {
-      "first": "Their measurements of the page: {measured}. The brief has every point the same length.",
+      "first": "Their measurements of the page: {measured}. The spec has every point the same length.",
       "repeat": "Their measurements again: {measured} — the points still aren't all the same length."
     },
     "F80": {
-      "first": "Their measurements of the page: {measured}. The brief has the bar run down the middle of the board, so the two halves are the same width.",
+      "first": "Their measurements of the page: {measured}. The spec has the bar run down the middle of the board, so the two halves are the same width.",
       "repeat": "Their measurements again: {measured} — the two halves still aren't the same width."
     },
     "F80.bargap": {
@@ -2300,7 +2308,7 @@
       "repeat": "There's still an empty gap before the bear-off area."
     },
     "F82": {
-      "first": "Their measurements of the page: {measured}. The brief has all five buttons the same size as each other.",
+      "first": "Their measurements of the page: {measured}. The spec has all five buttons the same size as each other.",
       "repeat": "Their measurements again: {measured} — the buttons still aren't the same size."
     },
     "F83": {
@@ -2321,7 +2329,7 @@
     },
     "F86.size": {
       "first": "The move hints aren't the size of a piece — I expect each one as big as a piece.",
-      "repeat": "The move hints still aren't the size of a piece."
+      "repeat": "The move hints still aren't the size of a piece: {seen|they don't match one}."
     },
     "F86.green": {
       "first": "The move hints aren't light green — I expect a light-green marker.",
@@ -2333,7 +2341,7 @@
     },
     "F31.past": {
       "first": "Some of my pieces hang over the edge of the board, past the end of their point.",
-      "repeat": "Some of my pieces still hang over the edge of the board."
+      "repeat": "Some of my pieces still hang over the edge of the board: {seen|they're past the end of their point}."
     },
     "F87": {
       "first": "When I change the size or shape of my browser window, the game doesn't keep up.",
@@ -2341,63 +2349,63 @@
     },
     "F87.fit": {
       "first": "When I change the shape of my browser window — shorter, narrower or bigger — part of the game runs off the screen.",
-      "repeat": "Changed my window's shape again and part of the game still runs off the screen."
+      "repeat": "Changed my window's shape again and part of the game still runs off the screen: {seen|I can't see all of it}."
     },
     "F87.gonebuttons": {
       "first": "When I change the shape of my browser window, some of the buttons disappear.",
-      "repeat": "Changed my window's shape again and some buttons still disappear."
+      "repeat": "Changed my window's shape again and some buttons still disappear: {seen|one I had before is gone}."
     },
     "F87.offbuttons": {
-      "first": "Their measurements of the page: {measured}. The brief lays the board, the buttons and the game-info panels out to fit the window, whatever its shape.",
+      "first": "Their measurements of the page: {measured}. The spec lays the board, the buttons and the game-info panels out to fit the window, whatever its shape.",
       "repeat": "Their measurements again: {measured} — the buttons still don't all fit in the window."
     },
     "F87.info": {
-      "first": "Their measurements of the page: {measured}. The brief lays the board, the buttons and the game-info panels out to fit the window, whatever its shape.",
+      "first": "Their measurements of the page: {measured}. The spec lays the board, the buttons and the game-info panels out to fit the window, whatever its shape.",
       "repeat": "Their measurements again: {measured} — the game information still doesn't all fit in the window."
     },
     "F87.buttons": {
       "first": "When I change the shape of my browser window, the buttons get squashed and their names are cut off.",
-      "repeat": "Changed my window's shape again and the buttons are still squashed, their names cut off."
+      "repeat": "Changed my window's shape again and the buttons are still squashed, their names cut off: {seen|the words don't fit}."
     },
     "F87.missing": {
       "first": "When I change the shape of my browser window, some of my pieces disappear from the board.",
-      "repeat": "Changed my window's shape again and pieces still disappear from the board."
+      "repeat": "Changed my window's shape again and pieces still disappear from the board: {seen|I count fewer than before}."
     },
     "F87.place": {
       "first": "When I change the shape of my browser window, the pieces don't move with the board — they end up away from their points.",
-      "repeat": "Changed my window's shape again and the pieces still end up away from their points."
+      "repeat": "Changed my window's shape again and the pieces still end up away from their points: {seen|they're not over them}."
     },
     "F87.uneven": {
-      "first": "Their measurements of the page: {measured}. The brief has the pieces stay the same share of a point's width at any window size.",
+      "first": "Their measurements of the page: {measured}. The spec has the pieces stay the same share of a point's width at any window size.",
       "repeat": "Their measurements again: {measured} — the pieces still aren't one size after the window changes shape."
     },
     "F87.small": {
-      "first": "Their measurements of the page: {measured}. The brief sizes the board in proportion to the window, so it fills the room the window gives it.",
+      "first": "Their measurements of the page: {measured}. The spec sizes the board in proportion to the window, so it fills the room the window gives it.",
       "repeat": "Their measurements again: {measured} — the board still shrinks well below the room the window gives it."
     },
     "F87.overlap": {
       "first": "When I change the shape of my browser window — shorter, narrower or bigger — pieces from different points run into each other.",
-      "repeat": "Changed my window's shape again, and pieces from different points still run into each other."
+      "repeat": "Changed my window's shape again, and pieces from different points still run into each other: {seen|they touch}."
     },
     "F87.ratio": {
-      "first": "Their measurements of the page: {measured}. The brief keeps the whole board — its points, the bar and the off tray — 1.4 times as wide as it is tall, sized to the window.",
+      "first": "Their measurements of the page: {measured}. The spec keeps the whole board — its points, the bar and the off tray — 1.4 times as wide as it is tall, sized to the window.",
       "repeat": "Their measurements again: {measured} — the board still isn't 1.4 times as wide as it is tall."
     },
     "F87.shape": {
-      "first": "Their measurements as the window changes size: {measured}. The brief keeps the board 1.4 times as wide as it is tall at any window size.",
+      "first": "Their measurements as the window changes size: {measured}. The spec keeps the board 1.4 times as wide as it is tall at any window size.",
       "repeat": "Their measurements as the window changes size again: {measured} — the board still loses its shape."
     },
     "F87.size": {
-      "first": "Their measurements as the window changes size: {measured}. The brief keeps each checker the same share of a point's width at any window size.",
+      "first": "Their measurements as the window changes size: {measured}. The spec keeps each checker the same share of a point's width at any window size.",
       "repeat": "Their measurements as the window changes size again: {measured} — the checkers still change their share of the point."
     },
     "F87.changed": {
-      "first": "Their measurements of the page: {measured}. The brief sizes everything in proportion to the window, so back at full size the game should look as it did.",
+      "first": "Their measurements of the page: {measured}. The spec sizes everything in proportion to the window, so back at full size the game should look as it did.",
       "repeat": "Their measurements again: {measured} — back at full size, the game still doesn't look as it did."
     },
     "F87.stale": {
       "first": "When I change the size of my browser window, the board is left a mess — old copies of parts of the board stay drawn over the game.",
-      "repeat": "Resized my window again, and old copies of the board are still left drawn over the game."
+      "repeat": "Resized my window again, and old copies of the board are still left drawn over the game: {seen|I count more bars or off trays than before}."
     },
     "F03.stale": {
       "first": "When I click one of my pieces it lights up, but the hints stay where they were — they don't move to show where that piece can go.",
@@ -2428,7 +2436,7 @@
       "repeat": "I pressed Roll again and still nothing happened."
     },
     "F89.seeded": {
-      "first": "Their checks of the page: {measured}. In the brief, phase \"roll\" is the player's turn before the roll, and a position set through /api/debug/state plays on exactly as if it had been reached by play.",
+      "first": "Their checks of the page: {measured}. In the spec, phase \"roll\" is the player's turn before the roll, and a position set through /api/debug/state plays on exactly as if it had been reached by play.",
       "repeat": "Their checks again: {measured} — a game set to phase \"roll\" still can't be rolled from the page."
     },
     "F39.frozen": {
@@ -2444,7 +2452,7 @@
       "repeat": "We tied on the opening roll again and the game froze again; pressing Roll still did nothing."
     },
     "F88.pace": {
-      "first": "Their timing of the page: {measured}. The brief keeps the computer's dice readable about a second before its first move.",
+      "first": "Their timing of the page: {measured}. The spec keeps the computer's dice readable about a second before its first move.",
       "repeat": "Their timing again: {measured} — the computer's opening dice still aren't up long enough to read."
     },
     "F88.drawn": {
@@ -2453,7 +2461,7 @@
     },
     "F88.numbers": {
       "first": "When the computer won the opening roll, its first turn didn't move by exactly the two numbers thrown — no more, no less.",
-      "repeat": "When the computer won the opening roll, its first turn still didn't move by exactly the two numbers thrown — no more, no less."
+      "repeat": "When the computer won the opening roll, its first turn still didn't move by exactly the two numbers thrown — no more, no less: {seen|it moved a different number}."
     },
     "F92": {
       "first": "After I played my roll, the Roll button was still there and let me roll and play again before the computer had its turn — I expect one roll per turn, then End Turn.",
@@ -2468,7 +2476,7 @@
       "repeat": "Rolled again, and my pieces still moved by themselves before I'd touched them."
     },
     "F93.still": {
-      "first": "Their timing of the page: {measured}. The brief has the dice land after a roll and stay still so they can be read.",
+      "first": "Their timing of the page: {measured}. The spec has the dice land after a roll and stay still so they can be read.",
       "repeat": "Their timing again: {measured} — the dice still don't hold still after they land."
     },
     "F93.readable": {
@@ -2488,12 +2496,12 @@
       "repeat": "Clicking the off tray still doesn't bear my piece off — only its hint does."
     },
     "F95.optional": {
-      "first": "I bore a piece off with my 6 and had a 4 left, and the game would only let me bear off from the 4-point — clicking my pieces on the 6-point showed no move at all.",
-      "repeat": "With a 4 left after bearing off, I still couldn't move my pieces on the 6-point — the game only let me bear off."
+      "first": "I bore a piece off and had a number left, and the game would only let me use it to bear off — I expect to be able to move another piece with it instead.",
+      "repeat": "With a number left after I bear a piece off, the game still only lets me bear off: {seen|my other pieces showed no move}. I expect to be able to move another piece instead."
     },
     "G36": {
       "first": "They roll again through your app's API after the dice are already rolled, and it gives them a new roll instead of ignoring it.",
-      "repeat": "They roll again through your app's API after the dice are already rolled, and it still gives them a new roll instead of ignoring it."
+      "repeat": "They roll again through your app's API after the dice are already rolled, and it still gives them a new roll instead of ignoring it: {measured}."
     },
     "G36.won": {
       "first": "They throw higher than the computer in the opening roll through your app's API, and the first move isn't theirs.",
@@ -2504,8 +2512,8 @@
       "repeat": "They play their roll through your app's API again and are still left holding dice they can't play."
     },
     "F88.twice": {
-      "first": "When the computer won the opening roll, it moved its checkers twice as far as the dice allow — it played the 3 and the 5, then played them again.",
-      "repeat": "When the computer won the opening roll, it still moved its checkers twice as far as the dice allow — it played the 3 and the 5, then played them again."
+      "first": "When the computer won the opening roll, it moved its checkers twice as far as the dice allow.",
+      "repeat": "When the computer wins the opening roll, it still moves twice as far as the dice allow: {seen|it played both its numbers twice}. I expect it to play each number once."
     },
     "F66.turnend": {
       "first": "Fast Forward played my roll and then just stopped — my dice were used up, but the turn never went over to the computer.",
@@ -2524,7 +2532,7 @@
       "repeat": "Rolled a double again and one click still played two of its moves at once."
     },
     "F33.twicewhere": {
-      "first": "Their checks of the page: {measured}. The brief has a click on a hint execute that one move, consuming that hint's die.",
+      "first": "Their checks of the page: {measured}. The spec has a click on a hint execute that one move, consuming that hint's die.",
       "repeat": "Their checks again: {measured} — one click still sends the move more than once."
     },
     "G24.again": {
@@ -2536,20 +2544,20 @@
       "repeat": "Far behind in a race again, and the computer still never offered to double."
     },
     "F29.faint": {
-      "first": "Their measurements of the page: {measured}. The brief has the bar stand out clearly from the board — a fill of its own or a clear edge.",
+      "first": "Their measurements of the page: {measured}. The spec has the bar stand out clearly from the board — a fill of its own or a clear edge.",
       "repeat": "Their measurements again: {measured} — the bar still barely stands apart from the board."
     },
     "F32.faint": {
-      "first": "Their measurements of the page: {measured}. The brief has the off tray stand out clearly from the board — a fill of its own or a clear edge down the side facing the points.",
+      "first": "Their measurements of the page: {measured}. The spec has the off tray stand out clearly from the board — a fill of its own or a clear edge down the side facing the points.",
       "repeat": "Their measurements again: {measured} — the off tray still barely stands apart from the board."
     },
     "F30.faint": {
-      "first": "Their measurements of the page: {measured}. The brief has each point drawn as a triangle that stands out from the board.",
+      "first": "Their measurements of the page: {measured}. The spec has each point drawn as a triangle that stands out from the board.",
       "repeat": "Their measurements again: {measured} — the triangles still barely stand apart from the board."
     },
     "F88.between": {
-      "first": "Their timing of the page: {measured}. They time the pieces as the board draws them, not the calls behind it: the brief has the board show the computer's moves one at a time, about half a second apart.",
-      "repeat": "Their timing again: {measured} — on the board itself, the computer's opening moves still aren't half a second apart."
+      "first": "Their timing of the page: {measured}. The spec has the board show the computer's moves one at a time, about half a second apart.",
+      "repeat": "Their timing again: {measured} — the computer's opening moves still aren't half a second apart."
     },
     "G30.easy": {
       "first": "On the easy setting, they let your computer take a turn through your server (POST /api/ai) where either of its two numbers moves its checker but not both: {measured} — when each number can be played on its own but not both in one turn, the bigger one is played, on every setting.",
@@ -2581,7 +2589,7 @@
     },
     "F88.tiemoved": {
       "first": "When we tied on the opening roll, the game went straight on as if someone had won the roll.",
-      "repeat": "We tied on the opening roll again and the game still went straight on as if someone had won it."
+      "repeat": "We tied on the opening roll again and the game still went straight on as if someone had won it: {seen|we both threw the same number}."
     },
     "G14.strength": {
       "first": "They play your computer against itself — hard against easy, with the same seeded dice — and {measured}. Hard doesn't win more games than easy.",
@@ -2597,23 +2605,23 @@
     },
     "F38.cutoff": {
       "first": "Some of the buttons or game info on the right are cut off by the edge of the window.",
-      "repeat": "Some of the buttons or game info are still cut off by the edge of the window."
+      "repeat": "Some of the buttons or game info are still cut off by the edge of the window: {seen|part of one is past it}."
     },
     "F38.onboard": {
       "first": "Some of the buttons or game info sit on top of the board.",
-      "repeat": "Some of the buttons or game info still sit on top of the board."
+      "repeat": "Some of the buttons or game info still sit on top of the board: {seen|one covers part of it}."
     },
     "F38.squished": {
       "first": "Some of the buttons' labels are cut off — the words don't fit on the button.",
-      "repeat": "Some of the buttons' labels are still cut off."
+      "repeat": "Some of the buttons' labels are still cut off: {seen|the words don't fit}."
     },
     "F38.small": {
-      "first": "Their measurements of the page: {measured}. The brief has every button at least 60 px wide and 24 px tall.",
-      "repeat": "Their measurements again: {measured} — still under the brief's 60 by 24 px."
+      "first": "Their measurements of the page: {measured}. The spec has every button at least 60 px wide and 24 px tall.",
+      "repeat": "Their measurements again: {measured} — still under the spec's 60 by 24 px."
     },
     "F38.overlap": {
       "first": "Some of the buttons overlap each other.",
-      "repeat": "Some of the buttons still overlap each other."
+      "repeat": "Some of the buttons still overlap each other: {seen|one is drawn over another}."
     },
     "F34.value": {
       "first": "On a new game the cube on the board doesn't read one.",
@@ -2648,7 +2656,7 @@
       "repeat": "Refreshed again and still not all the pieces came back on the board."
     },
     "F37.shape": {
-      "first": "Their measurements of the page: {measured}. The brief keeps the whole board — its points, the bar and the off tray — 1.4 times as wide as it is tall, sized to the window.",
+      "first": "Their measurements of the page: {measured}. The spec keeps the whole board — its points, the bar and the off tray — 1.4 times as wide as it is tall, sized to the window.",
       "repeat": "Their measurements again: {measured} — the board still isn't 1.4 times as wide as it is tall."
     },
     "F96": {
@@ -2681,15 +2689,15 @@
     },
     "F97.colour": {
       "first": "After the opening roll, the two dice that come up aren't both in the colour of the side that rolled — I expect my two dice white like my pieces and the computer's two dice black like its pieces.",
-      "repeat": "After the opening roll, the two dice that come up still aren't both in the colour of the side that rolled."
+      "repeat": "After the opening roll, the two dice that come up still aren't both in the colour of the side that rolled: {seen|one of them isn't}."
     },
     "F97.dice": {
       "first": "After the opening roll, the screen doesn't show the two dice of the side that rolled — I see a different number of dice.",
-      "repeat": "After the opening roll, the screen still doesn't show the two dice of the side that rolled."
+      "repeat": "After the opening roll, the screen still doesn't show the two dice of the side that rolled: {seen|I count a different number}."
     },
     "F97.faded": {
-      "first": "After my roll, both dice already look greyed out, as if they'd been played.",
-      "repeat": "After my roll, the dice still look greyed out, as if they'd been played."
+      "first": "After my roll, I haven't played anything yet and my dice already look greyed out, as if they'd been played.",
+      "repeat": "After my roll, my dice still look greyed out before I've played anything: {seen|at least one of them}."
     },
     "G41": {
       "first": "Their checks of your server: your legalMoves leave out a number the player can play.",
@@ -2768,8 +2776,8 @@
       "repeat": "Their checks of your engine again: {measured} — black's piece on the bar can't come in, so nothing else may move."
     },
     "G14.throws": {
-      "first": "Their checks: your computer's move-chooser threw an error on a reachable position it was handed, so no move could be judged.",
-      "repeat": "Their checks again: your computer's move-chooser threw again on a reachable position."
+      "first": "Their checks: they handed your computer's move-chooser a position from an ordinary game, and it threw an error.",
+      "repeat": "Their checks again: your computer's move-chooser still throws an error on a position from an ordinary game."
     },
     "G14.engine": {
       "first": "Their checks: {measured} — a move your engine offers as legal that the rules of backgammon forbid is your engine's fault, not the move-chooser's.",
@@ -2792,8 +2800,8 @@
       "repeat": "Their checks again: your computer's turn still never finished in that race."
     },
     "G37.missinghit": {
-      "first": "Their checks: the player's piece could hit the lone computer piece on 10 from 13, but your server's move list didn't offer that hit.",
-      "repeat": "Their checks again: your server's move list still didn't offer the hit from 13 to 10."
+      "first": "Their checks of your server: {measured}. Your server lists every move the player can make.",
+      "repeat": "Your server still leaves out a move the player can make: {measured}. It lists every one of them."
     },
     "G13.message": {
       "first": "Their checks: {measured}.",
@@ -2804,16 +2812,16 @@
       "repeat": "Their checks again: your engine's pip count of a position with a checker on the bar still came out wrong — a checker on the bar counts 25 pips, and a checker borne off counts nothing."
     },
     "G08.exact": {
-      "first": "Their checks: with checkers on the 5 and the 3 point, your engine's move list offered the 5 for the piece on 3 as well.",
-      "repeat": "Their checks again: with checkers on the 5 and the 3 point, your engine's move list still offered the 5 for the piece on 3."
+      "first": "Their checks of your engine: {measured}. A number bears off the checker it exactly matches, and none nearer the edge while that one is there.",
+      "repeat": "Your engine still gets a bear-off wrong with an exact number: {measured}. The number bears off the checker it exactly matches, and none nearer the edge while that one is there."
     },
     "G10.nomove": {
-      "first": "Their checks: after the roll, your server's legal-move list offered nothing that bears the white checker off.",
-      "repeat": "Their checks again: after the roll, your server's legal-move list still offered nothing that bears the white checker off."
+      "first": "Their checks of your server: {measured}. Your server lists every move the player can make.",
+      "repeat": "Your server still leaves out a move the player can make: {measured}. It lists every one of them."
     },
     "G27.nomove": {
-      "first": "Their checks: after the roll, your server's legal-move list offered nothing that bears the white checker off.",
-      "repeat": "Their checks again: after the roll, your server's legal-move list still offered nothing that bears the white checker off."
+      "first": "Their checks of your server: {measured}. Your server lists every move the player can make.",
+      "repeat": "Your server still leaves out a move the player can make: {measured}. It lists every one of them."
     },
     "F89.rollbutton": {
       "first": "At the start of the game the Roll button wouldn't press.",
@@ -2832,60 +2840,60 @@
       "repeat": "After the roll, the hints were still there before I picked a piece up."
     },
     "F45.missingmove": {
-      "first": "Their checks: after the 2-1 roll, your server's move list didn't offer the move from 13 to 11.",
-      "repeat": "Their checks again: your server's move list still didn't offer the move from 13 to 11."
+      "first": "Their checks of your server: {measured}. Your server lists every move the player can make.",
+      "repeat": "Your server still leaves out a move the player can make: {measured}. It lists every one of them."
     },
     "F60.missingmove": {
-      "first": "Their checks: the piece on 13 had no move on offer in your server's move list.",
-      "repeat": "Their checks again: the piece on 13 still had no move on offer in your server's move list."
+      "first": "Their checks of your server: {measured}. Your server lists every move the player can make.",
+      "repeat": "Your server still leaves out a move the player can make: {measured}. It lists every one of them."
     },
     "F58.missingmove": {
-      "first": "Their checks: with the 2 left, your server's move list didn't offer the move from 13 to 11.",
-      "repeat": "Their checks again: your server's move list still didn't offer the move from 13 to 11."
+      "first": "Their checks of your server: {measured}. Your server lists every move the player can make.",
+      "repeat": "Your server still leaves out a move the player can make: {measured}. It lists every one of them."
     },
     "F59.missingmove": {
-      "first": "Their checks: for the piece landing at the far end, your server's move list didn't offer the move from 13 to 11.",
-      "repeat": "Their checks again: your server's move list still didn't offer the move from 13 to 11."
+      "first": "Their checks of your server: {measured}. Your server lists every move the player can make.",
+      "repeat": "Your server still leaves out a move the player can make: {measured}. It lists every one of them."
     },
     "F45.arrived": {
-      "first": "The piece I moved never arrived on point 11.",
-      "repeat": "The piece I moved still never arrived on point 11."
+      "first": "I picked up a piece and clicked where it could go, and it didn't move there.",
+      "repeat": "My piece still doesn't move where I click: {seen|it stayed where it was}."
     },
     "F58.arrived": {
-      "first": "Point 11 never gained a white piece.",
-      "repeat": "Point 11 still never gained a white piece."
+      "first": "I picked up a piece and clicked where it could go, and it didn't move there.",
+      "repeat": "My piece still doesn't move where I click: {seen|it stayed where it was}."
     },
     "F59.arrived": {
-      "first": "The clicked piece never arrived on point 11.",
-      "repeat": "The clicked piece still never arrived on point 11."
+      "first": "I picked up a piece and clicked where it could go, and it didn't move there.",
+      "repeat": "My piece still doesn't move where I click: {seen|it stayed where it was}."
     },
     "F73.arrived": {
-      "first": "The piece never arrived on point 10.",
-      "repeat": "The piece still never arrived on point 10."
+      "first": "I picked up a piece and clicked the spot for the smaller of my two numbers, and it didn't move there.",
+      "repeat": "My piece still doesn't move when I click the spot for the smaller number: {seen|it stayed where it was}."
     },
     "F58.missingpiece": {
-      "first": "The opening board doesn't show a white piece on point 13.",
-      "repeat": "The opening board still doesn't show a white piece on point 13."
+      "first": "One of my pieces isn't on its point.",
+      "repeat": "One of my pieces still isn't on its point: {seen|the point is empty}."
     },
     "F59.missingpiece": {
-      "first": "The board doesn't show the pieces on points 13 and 11.",
-      "repeat": "The board still doesn't show the pieces on points 13 and 11."
+      "first": "One of my pieces isn't on its point.",
+      "repeat": "One of my pieces still isn't on its point: {seen|the point is empty}."
     },
     "F73.missingpiece": {
-      "first": "There's no white piece on point 13 to pick up.",
-      "repeat": "There's still no white piece on point 13 to pick up."
+      "first": "One of my pieces isn't on its point.",
+      "repeat": "One of my pieces still isn't on its point: {seen|the point is empty}."
     },
     "F78.missingpiece": {
-      "first": "There's no white piece on point 13 to pick up.",
-      "repeat": "There's still no white piece on point 13 to pick up."
+      "first": "One of my pieces isn't on its point.",
+      "repeat": "One of my pieces still isn't on its point: {seen|the point is empty}."
     },
     "F47.nomove": {
-      "first": "Their checks: the board was set and a 6-5 rolled, and your server's legal moves came back empty.",
-      "repeat": "Their checks again: the board was set and a 6-5 rolled, and your server's legal moves still came back empty."
+      "first": "Their checks of your server: {measured}. Your server lists every move the player can make.",
+      "repeat": "Your server still leaves out a move the player can make: {measured}. It lists every one of them."
     },
     "F47.endsitself": {
       "first": "My turn ended by itself before I clicked End Turn.",
-      "repeat": "My turn left the move phase by itself."
+      "repeat": "My turn still ended by itself, before I clicked End Turn."
     },
     "F48.nopass": {
       "first": "After my roll left me no move, the turn never passed to the computer by itself.",
@@ -2937,7 +2945,7 @@
     },
     "F61.neverdimmed": {
       "first": "After the throw to see who goes first is over and I'm playing the dice it gave me, one of them is dimmed — the opening dice are never dimmed.",
-      "repeat": "Another new game, and after the throw to go first, one of the dice I'm playing is still dimmed — the opening dice are never dimmed."
+      "repeat": "Another new game, and after the throw to go first, I'm playing the dice it gave me and {seen|an opening die} still goes grey — the opening dice are never dimmed."
     },
     "F47.oneatatime": {
       "first": "I clicked Undo once, and every move I'd played came back at once — Undo takes them back one at a time.",
@@ -2945,7 +2953,7 @@
     },
     "F07.humanside": {
       "first": "The cube belongs to me, but the label beside it doesn't read yours.",
-      "repeat": "Another new game, and the cube is still mine, but the label beside it still doesn't read yours."
+      "repeat": "Another new game, and the cube is still mine, but the label beside it still doesn't read yours: {seen|I can't tell whose it is}."
     },
     "REQ-TESTID/die.nested": {
       "first": "Their measurements: {measured}. They find the dice through the container they are drawn in, and a die sitting outside that container is one their automation can't match to the roll.",
@@ -2953,11 +2961,11 @@
     },
     "G51": {
       "first": "Their checks of your server: {measured}. Your server lists the way in for a checker on the bar, plays it when it's sent, and uses up its number.",
-      "repeat": "Your server still doesn't bring a checker in off the bar: {measured}. It lists the way in, plays it when it's sent, and uses up its number — a checker on the bar moves from 0, and that's a move like any other."
+      "repeat": "Your server still doesn't bring a checker in off the bar: {measured}. It lists the way in, plays it when it's sent, and uses up its number."
     },
     "G52": {
       "first": "Their checks of your server: {measured}. Once every checker is home, your server lists the ways off the board, plays the one it's sent, and uses up its number.",
-      "repeat": "Your server still doesn't take a checker off the board: {measured}. Once every checker is home it lists the ways off, plays the one it's sent, and uses up its number — a checker coming off moves to 25, and that's a move like any other."
+      "repeat": "Your server still doesn't take a checker off the board: {measured}. Once every checker is home it lists the ways off, plays the one it's sent, and uses up its number."
     },
     "G51.undo": {
       "first": "Their checks of your server: {measured}. Undo puts the board back exactly as it was before the move.",
@@ -2966,6 +2974,14 @@
     "G52.undo": {
       "first": "Their checks of your server: {measured}. Undo puts the board back exactly as it was before the move.",
       "repeat": "Undo through your server still doesn't bring a borne-off checker back the way it was: {measured}. Undo puts the board back exactly as it was before the move."
+    },
+    "G10.dropped": {
+      "first": "Their checks: {measured}. A double the computer turns down wins the game for the player, worth the cube as it stood before the double.",
+      "repeat": "Their checks again: {measured}. A turned-down double is worth the cube as it stood before the double."
+    },
+    "G20.waiting": {
+      "first": "Their checks of your server: {measured}. The computer answers the player's double straight away, and the game goes on from there.",
+      "repeat": "Your server still leaves the game waiting on the player's double: {measured}. The computer answers straight away, and the game goes on from there."
     }
   }
 }

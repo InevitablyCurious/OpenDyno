@@ -128,6 +128,12 @@ def test_a_seen_marker_on_a_later_line_is_not_read() -> None:
 _TITLE = re.compile(r"""\b(?:test|it)\(\s*["'`]\[([A-Z]+[0-9]*)\]""")
 
 
+#: The ways a check's own source line says what it saw: the marker by hand, the
+#: helper that writes it, and the helpers that write a whole marked phrase
+#: (grader/frontend/player-words.ts).
+_SAYS_SEEN = re.compile(r"\[seen:|\b(?:seenMarker|clickedInWords|noPieceInWords)\(")
+
+
 def _assertions_with(gate: str, aspect: str) -> list[str]:
     """The source lines of `gate`'s test that carry `[aspect: <aspect>]`."""
     found: list[str] = []
@@ -136,7 +142,26 @@ def _assertions_with(gate: str, aspect: str) -> list[str]:
         for line in path.read_text(encoding="utf-8").splitlines():
             if m := _TITLE.search(line):
                 owner = m.group(1)
+            if line.lstrip().startswith("//"):
+                continue
             if owner == gate and f"[aspect: {aspect}]" in line:
+                found.append(line)
+    return found
+
+
+def _assertions_without(gate: str) -> list[str]:
+    """The source lines of `gate`'s tests that carry no `[aspect:`."""
+    found: list[str] = []
+    for path in [*GRADER.glob("frontend/*.spec.ts"), *GRADER.glob("backend/*.test.ts")]:
+        owner = None
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if m := _TITLE.search(line):
+                owner = m.group(1)
+            if line.lstrip().startswith("//"):
+                continue
+            # An aspect chosen by a ternary is not always there: the gate's own line is spoken too.
+            always = re.sub(r'\$\{[^}]*\[aspect: [a-z]+\] " : ""\}', "", line)
+            if owner == gate and "[aspect:" not in always:
                 found.append(line)
     return found
 
@@ -151,11 +176,16 @@ def test_every_seen_line_has_a_check_that_says_what_it_saw() -> None:
     assert keys, "no line says {seen|…} — the scan is broken"
     for key in keys:
         gate, _, aspect = key.partition(".")
-        assert aspect, f"{key}: a {{seen|…}} line belongs to one aspect"
+        if not aspect:
+            # The gate's own line: spoken by its assertions that name no aspect.
+            assert any(_SAYS_SEEN.search(src) for src in _assertions_without(gate)), (
+                f"{key}: no aspect-less assertion of {gate} says what it saw"
+            )
+            continue
         sources = _assertions_with(gate, aspect)
         assert sources, f"{key}: no assertion carries [aspect: {aspect}]"
         for src in sources:
-            assert "seenMarker(" in src or "[seen:" in src, (
+            assert _SAYS_SEEN.search(src), (
                 f"{key}: its assertion says nothing it saw, and the line would say its fallback: {src.strip()}"
             )
 

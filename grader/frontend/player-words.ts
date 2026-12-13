@@ -9,12 +9,52 @@
 
 /** The `[seen: …]` marker for an assertion message. A `]` would end it early. */
 export function seenMarker(words: string): string {
-  return `[seen: ${words.replace(/\]/g, ")")}]`;
+  // One line: a label read off the page can hold a line break, and a marker is read from one line.
+  return `[seen: ${words.replace(/\s+/g, " ").trim().replace(/\]/g, ")")}]`;
+}
+
+/** A click that should have moved a piece and didn't, from the check's own two points. */
+export function clickedInWords(from: number, to: number): string {
+  return seenMarker(`I picked up my piece on point ${from} and clicked point ${to}, and it never got there`);
+}
+
+/** Points that should show a piece of the player's and don't. */
+export function noPieceInWords(points: number[]): string {
+  return seenMarker(`there's none of mine on point ${listInWords(points.map(String))}`);
 }
 
 /** "A", "A and B", "A, B and C". */
 export function listInWords(items: string[]): string {
   return items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}` : items.join("");
+}
+
+/** "point 4", "points 4, 6 and 8", "points 1, 2, 3, 4 and 9 more"; every one of the 24 is "every point". */
+export function pointsInWords(nums: number[]): string {
+  const all = [...new Set(nums)].sort((a, b) => a - b);
+  if (all.length === 24) return "every point";
+  if (all.length === 1) return `point ${all[0]}`;
+  if (all.length <= 6) return `points ${listInWords(all.map(String))}`;
+  return `points ${all.slice(0, 4).join(", ")} and ${all.length - 4} more`;
+}
+
+/** Where pieces sit, from their data-loc values: the points, then the bar and the off tray. */
+export function placesInWords(locs: string[]): string {
+  const nums = locs.filter((l) => /^\d+$/.test(l)).map(Number);
+  const points = nums.filter((n) => n >= 1 && n <= 24);
+  const out = points.length ? [pointsInWords(points)] : [];
+  if (locs.some((l) => /bar/i.test(l))) out.push("the bar");
+  if (locs.some((l) => /off/i.test(l))) out.push("the off tray");
+  return out.length ? listInWords(out) : "the board";
+}
+
+/** "with my window 1280 by 800", from a check's own "1280×800". */
+export function windowInWords(size: string): string {
+  return `with my window ${size.replace("×", " by ")}`;
+}
+
+/** How big one thing is against another: "half as wide", "1.6 times as wide". */
+export function timesInWords(ratio: number, asWhat: string): string {
+  return ratio < 0.95 ? `about ${shareInWords(ratio)} as ${asWhat}` : `about ${ratio.toFixed(1)} times as ${asWhat}`;
 }
 
 const SHARES: [number, string][] = [

@@ -17,6 +17,7 @@ import {
   SETUP_REFUSED,
   playMove,
   toPlay,
+  leavesOut,
 } from "../lib/harness.ts";
 
 type Move = { from: number; to: number; die: number };
@@ -161,14 +162,86 @@ describe("Backgammon backend server-path integrity", () => {
     );
     const rolled = await debugRollVerified([1, 2]);
     const winMove = (rolled.legalMoves as Move[]).find((m) => m.from === 1 && m.to === 25);
-    expect(winMove, "[aspect: nomove] [needs: G08]").toBeTruthy();
+    expect(winMove, `[aspect: nomove] [needs: G08] ${leavesOut(rolled, "taking the last checker off")}`).toBeTruthy();
     await api("/api/move", { from: winMove!.from, to: winMove!.to, die: winMove!.die });
     const state = await getState();
     expect(state.winner, "[aspect: winner]").toBe("white");
     // A gammon named as something else is the classification's finding (G10's
     // own line); only a gammon that scores wrong is told as the points.
     expect(state.winType, "[aspect: gammon]").toBe("gammon");
-    expect(state.pointsWon, "[aspect: points]").toBe(2);
+    expect(state.pointsWon, `[aspect: points] a gammon with the cube at 1 is scored as ${state.pointsWon}`).toBe(2);
+  });
+
+  // M21b: the cube is part of a win's points, and a backgammon is triple.
+  it("[G10] REQ-WINCLASS — a win is worth the cube", async () => {
+    const settle = async (
+      points: number[],
+      off: { white: number; black: number },
+      cube: { value: number; owner: "white" | "black" | null },
+    ) => {
+      await api("/api/new", {});
+      await debugSetState(
+        makeState({
+          points,
+          bar: { white: 0, black: 0 },
+          off,
+          turn: "white",
+          phase: "roll",
+          dice: [],
+          remainingDice: [],
+          cube,
+          winner: null,
+          winType: null,
+          pointsWon: 0,
+          message: "",
+        }),
+      );
+      const rolled = await debugRollVerified([1, 2]);
+      const winMove = (rolled.legalMoves as Move[]).find((m) => m.from === 1 && m.to === 25);
+      expect(winMove, `[aspect: nomove] [needs: G08] ${leavesOut(rolled, "taking the last checker off")}`).toBeTruthy();
+      await api("/api/move", { from: winMove!.from, to: winMove!.to, die: winMove!.die });
+      return await getState();
+    };
+
+    const worth = (state: any, win: string, cube: number, points: number): void => {
+      expect(state.winner, "[aspect: winner]").toBe("white");
+      expect(
+        state.pointsWon === points && state.score?.white === points,
+        `[aspect: cube] a ${win} with the cube at ${cube} is scored as ${state.pointsWon}, and the player's score goes from 0 to ${state.score?.white}`,
+      ).toBe(true);
+    };
+    const last = (black: Record<number, number>): number[] => {
+      const points = emptyPoints();
+      points[1] = 1;
+      for (const [at, n] of Object.entries(black)) points[Number(at)] = -n;
+      return points;
+    };
+    const MIDDLE = { value: 1, owner: null } as const;
+    const OWN_TWO = { value: 2, owner: "white" } as const;
+    worth(await settle(last({ 24: 6, 23: 5, 13: 3 }), { white: 14, black: 1 }, OWN_TWO), "single win", 2, 2);
+    worth(await settle(last({ 24: 6, 23: 5, 13: 4 }), { white: 14, black: 0 }, OWN_TWO), "gammon", 2, 4);
+    worth(await settle(last({ 24: 6, 23: 5, 13: 3, 3: 1 }), { white: 14, black: 0 }, MIDDLE), "backgammon", 1, 3);
+
+    // A double the computer passes is worth the cube as it stood before the double.
+    // White 2 pips from home against black's 354: the win chance the spec itself puts
+    // under every take point (chunk-02), so the computer passes by its own decision.
+    const points = emptyPoints();
+    points[2] = 1;
+    for (const [at, n] of Object.entries({ 1: 9, 2: 6 })) points[Number(at)] = -n;
+    const race = { points, bar: { white: 0, black: 0 }, off: { white: 14, black: 0 } };
+    let passes = false;
+    try {
+      passes = ["no-double", "decline", "pass", "drop"].includes(String(ai.shouldAiAccept(race, "black", "hard")?.action));
+    } catch {
+      passes = false;
+    }
+    expect(passes, "[setup] [needs: G12] the computer's own decision on a race it is 354 pips to 2 behind in is not to pass").toBe(true);
+    await api("/api/new", {});
+    await debugSetState(makeState({ ...race, turn: "white", phase: "roll", dice: [], remainingDice: [], cube: { value: 2, owner: "white" }, difficulty: "hard", winner: null, winType: null, pointsWon: 0, message: "" }));
+    await api("/api/double");
+    const dropped = await getState();
+    expect(dropped.winner, "[needs: G20] the computer's own decision is to pass the double, and the game goes on").toBe("white");
+    expect(dropped.pointsWon, `[aspect: dropped] the computer passes a double with the cube at 2, and the win is scored as ${dropped.pointsWon}`).toBe(2);
   });
 
   // M25: undo restores the board exactly — no checker lost.
@@ -243,7 +316,7 @@ describe("Backgammon backend server-path integrity", () => {
     await seedRolled(makeState({ points, bar: { white: 0, black: 0 }, off: { white: 0, black: 0 } }), [3, 1]);
     const hitBefore = await getState();
     const hitMove = (hitBefore.legalMoves as Move[]).find((m) => m.from === 13 && m.to === 10);
-    expect(hitMove, "[aspect: missinghit] [needs: G04 G17 G07] the hit from 13 to 10 was not offered").toBeTruthy();
+    expect(hitMove, `[aspect: missinghit] [needs: G04 G17 G07] ${leavesOut(hitBefore, "the hit 13 to 10 with the 3")}`).toBeTruthy();
     await api("/api/move", { from: 13, to: 10, die: 3 });
     const hitUndone = await api("/api/undo", {});
     // Told as what a player sees, in the order they would see it (2026-11-16:
@@ -257,14 +330,14 @@ describe("Backgammon backend server-path integrity", () => {
     ).toBe(hitBefore.points[10]);
     expect(
       hitUndone.bar.black,
-      `[aspect: hit] after a hit was taken back the computer's pieces on the bar went from ${hitBefore.bar.black} to ${hitUndone.bar.black}`,
+      `[aspect: hit] the computer had ${hitBefore.bar.black} on the bar before the hit and has ${hitUndone.bar.black} after the undo`,
     ).toBe(hitBefore.bar.black);
     // Whose piece is left on the bar is named (the operator, 2026-11-12): run
     // 1794493441's build put the computer's piece back and left one of the
     // player's own on the bar, and "extra pieces of the computer's" was false.
     expect(
       hitUndone.bar.white,
-      `[aspect: hitmine] after a hit was taken back the player's pieces on the bar went from ${hitBefore.bar.white} to ${hitUndone.bar.white}`,
+      `[aspect: hitmine] white had ${hitBefore.bar.white} on the bar before the hit and has ${hitUndone.bar.white} after the undo`,
     ).toBe(hitBefore.bar.white);
     // Anything else not as it was: the general line.
     expect(hitUndone.points, "after a hit was taken back the board was not as it was").toEqual(hitBefore.points);
@@ -472,7 +545,9 @@ describe("Backgammon backend server-path integrity", () => {
     // and the computer never played).
     const blackOf = (st: any) =>
       JSON.stringify([(st.points as number[]).map((v) => (v < 0 ? v : 0)), st.bar.black, st.off.black]);
-    const before = blackOf(state);
+    // From the board the player answered on: a server may play the computer's turn
+    // inside its answer (run 1797136252), as it may inside End Turn (G25).
+    const before = blackOf(prior);
     let after = state;
     for (let guard = 0; guard < 12 && after.turn === "black" && after.phase !== "doubleOffered"; guard++) {
       after = await api("/api/ai", {});
@@ -549,7 +624,7 @@ describe("Backgammon backend server-path integrity", () => {
     const rolled = await debugRollVerified([1, 2]);
     // Finishing the game is the bear-off and win checks' ground (a needs marker).
     const winMove = (rolled.legalMoves as Move[]).find((m) => m.from === 1 && m.to === 25);
-    expect(winMove, "[aspect: nomove] [needs: G08]").toBeTruthy();
+    expect(winMove, `[aspect: nomove] [needs: G08] ${leavesOut(rolled, "taking the last checker off")}`).toBeTruthy();
     await api("/api/move", { from: winMove!.from, to: winMove!.to, die: winMove!.die });
     const finished = await getState();
     expect(finished.winner, "[needs: G10]").toBe("white");
@@ -693,7 +768,7 @@ describe("Backgammon backend server-path integrity", () => {
     after = after ?? (await getState());
     expect(
       after.turn === "white" && after.remainingDice.length === 0 && JSON.stringify(after.dice) === dice,
-      `a second /api/roll rolled again: dice ${JSON.stringify(after.dice)}, ${after.remainingDice.length} to play`,
+      `the roll was ${(JSON.parse(dice) as number[]).join("-")} and played out, and after POST /api/roll it's ${(after.dice ?? []).join("-") || "gone"}, with ${after.remainingDice.length} numbers to play and ${after.turn === "white" ? "white" : "black"} on turn`,
     ).toBe(true);
   });
 
@@ -810,7 +885,7 @@ describe("Backgammon backend server-path integrity", () => {
       }
       expect(
         state.phase === "doubleOffered" || Boolean(state.doubleOfferedBy),
-        `[aspect: early] the computer offered a double after its first turn on ${difficulty}`,
+        `[aspect: early] on the ${difficulty} setting`,
       ).toBe(false);
 
       // And through a real opening the computer wins (3 against 5), which is how a

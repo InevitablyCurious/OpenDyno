@@ -256,7 +256,9 @@ def test_tester_silent_plus_team_regression() -> None:
     # ordinary list appears.
     assert _TEAM_HEADER_ALONE not in msg
     assert _TEAM_REGRESSION_HEADER in msg
-    assert f"1) {R._humanize_check(DOM)}" in msg, "the team regression line is present"
+    assert f"1) {R._humanize_check(DOM, observed='missing')}" in msg, (
+        "the team regression line is present"
+    )
 
 
 def test_keep_list_still_last() -> None:

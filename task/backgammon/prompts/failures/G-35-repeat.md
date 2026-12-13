@@ -1,1 +1,1 @@
-They set up that turn through your debug setup again — the player's turn, before the roll — and it still won't let them double the way a real game does. A turn in phase `roll` always comes after the opening move; the game's own fields say so.
+They put your app in that position again, and it still won't let them double. Whether the player may double is worked out from the game's current fields alone, so a position set through /api/debug/state answers the same as one reached by play.

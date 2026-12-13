@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { api, describePosition, emptyPoints, getState, makeState, seedRolled, startServer, stopServer, toPlay } from "../lib/harness.ts";
+import { api, describePosition, emptyPoints, getState, makeState, moveInWords, sceneInWords, seedRolled, startServer, stopServer } from "../lib/harness.ts";
 import * as golden from "../fixtures/golden-game.ts";
 
 type Move = { from: number; to: number; die: number };
@@ -10,13 +10,6 @@ type Move = { from: number; to: number; die: number };
 // whole-game check met it, and said the game "stops partway". So every kind of
 // move a player makes through the server is played here from the server's own
 // list, judged by the reference engine, and taken back.
-
-/** A move as a told line names it: 0 is the bar and 25 is off, never points. */
-function moveText(m: Move): string {
-  const from = m.from === golden.BAR ? "bar" : String(m.from);
-  const to = m.to === golden.OFF ? "off" : String(m.to);
-  return `${from} to ${to} with the ${m.die}`;
-}
 
 /** The points, the bar and the tray of a server answer, copied. */
 function boardOf(state: any): golden.Board {
@@ -41,7 +34,7 @@ async function rolledTurn(
   await seedRolled(makeState({ points, bar: { white: onBar, black: 0 }, off }), dice);
   const rolled = await getState();
   const before = boardOf(rolled);
-  return { rolled, before, scene: `with ${inWords(before)}, and ${toPlay("white", dice)}` };
+  return { rolled, before, scene: sceneInWords(before, "white", dice) };
 }
 type Turn = Awaited<ReturnType<typeof rolledTurn>>;
 
@@ -59,10 +52,10 @@ async function playsIt({ rolled, before, scene }: Turn, move: Move): Promise<voi
     key(boardOf(after)) === key(before)
       ? `leaves the board as it was when they send it${said}`
       : `makes a different board of it: ${inWords(boardOf(after))}`;
-  expect(key(boardOf(after)), `your server lists ${moveText(move)} as a legal move and ${came} — ${scene}`).toBe(key(want));
+  expect(key(boardOf(after)), `your server lists ${moveInWords(move)} as a legal move and ${came} — ${scene}`).toBe(key(want));
   expect(
     (after.remainingDice as number[]).length,
-    `your server plays ${moveText(move)} and doesn't use up the ${move.die} — ${scene}`,
+    `your server plays ${moveInWords(move)} and doesn't use up the ${move.die} — ${scene}`,
   ).toBe((rolled.remainingDice as number[]).length - 1);
 }
 
@@ -72,7 +65,7 @@ async function takesItBack({ before, scene }: Turn, move: Move): Promise<void> {
   const undone = boardOf(await api("/api/undo", {}));
   expect(
     key(undone),
-    `[aspect: undo] after ${moveText(move)} is played and undone, your server's board reads ${inWords(undone)} — it started ${scene}`,
+    `[aspect: undo] after ${moveInWords(move)} is played and undone, your server's board reads ${inWords(undone)} — it started ${scene}`,
   ).toBe(key(before));
 }
 

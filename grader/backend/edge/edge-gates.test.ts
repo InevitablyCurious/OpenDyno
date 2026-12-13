@@ -31,7 +31,7 @@
 
 import { beforeAll, describe, expect, it } from "vitest";
 import * as golden from "../../fixtures/golden-game.ts";
-import { describePosition, loadEngine, toPlay } from "../../lib/harness.ts";
+import { describePosition, loadEngine, moveInWords, movesInWords, sceneInWords, toPlay } from "../../lib/harness.ts";
 
 type Board = {
   points: number[];
@@ -99,11 +99,11 @@ describe("Backgammon edge gates", () => {
     // lines said where the pieces were and what the number does.
     expect(
       withHigher.some((m: any) => m.from === 3 && m.to === 25),
-      "[aspect: behind] a 5 took the piece on 3 off while the 6 sat further back",
+      `[aspect: behind] your engine takes ${moveInWords({ from: 3, to: 25, die: 5 })} — ${sceneInWords(b, "white", [5])}`,
     ).toBe(false);
     expect(
       withHigher.some((m: any) => m.from === 6 && m.to === 25),
-      "[aspect: short] a 5 carried the piece on 6 off",
+      `[aspect: short] your engine takes ${moveInWords({ from: 6, to: 25, die: 5 })} — ${sceneInWords(b, "white", [5])}`,
     ).toBe(false);
 
     // Remove the higher checker and the SAME die now legitimately bears off —
@@ -111,7 +111,7 @@ describe("Backgammon edge gates", () => {
     b.points[6] = 0;
     b.off.white = 14;
     const alone = game.singleMoves(b, "white", 5);
-    expect(alone.some((m: any) => m.from === 3 && m.to === 25), "[needs: G08]").toBe(true);
+    expect(alone.some((m: any) => m.from === 3 && m.to === 25), `[needs: G08] your engine won't take ${moveInWords({ from: 3, to: 25, die: 5 })} — ${sceneInWords(b, "white", [5])}`).toBe(true);
 
     // Black: with black on 19 and 22, a 5 must not bear off the 22 (the 19 sits
     // further back), and a 5 cannot bear off the 19 (25-19=6, the 5 is short).
@@ -124,11 +124,11 @@ describe("Backgammon edge gates", () => {
     const withHigherB = game.singleMoves(bb, "black", 5);
     expect(
       withHigherB.some((m: any) => m.from === 22 && m.to === 25),
-      "[aspect: black] a 5 took the piece on 22 off while the 19 sat further back",
+      `[aspect: black] your engine takes ${moveInWords({ from: 22, to: 25, die: 5 })} — ${sceneInWords(bb, "black", [5])}`,
     ).toBe(false);
     expect(
       withHigherB.some((m: any) => m.from === 19 && m.to === 25),
-      "[aspect: black] a 5 carried the piece on 19 off",
+      `[aspect: short] your engine takes ${moveInWords({ from: 19, to: 25, die: 5 })} — ${sceneInWords(bb, "black", [5])}`,
     ).toBe(false);
   });
 
@@ -142,7 +142,10 @@ describe("Backgammon edge gates", () => {
     b.off.white = 13;
     b.off.black = 14;
     // Exact distance is legal even with a higher checker present.
-    expect(game.singleMoves(b, "white", 3).some((m: any) => m.from === 3 && m.to === 25)).toBe(true);
+    expect(
+      game.singleMoves(b, "white", 3).some((m: any) => m.from === 3 && m.to === 25),
+      `your engine won't take ${moveInWords({ from: 3, to: 25, die: 3 })} — ${sceneInWords(b, "white", [3])}`,
+    ).toBe(true);
 
     // Black: a 4 exactly matches black on 21 (25-21=4), so it bears off even with
     // black still further back on 19.
@@ -154,7 +157,7 @@ describe("Backgammon edge gates", () => {
     bb.off.white = 14;
     expect(
       game.singleMoves(bb, "black", 4).some((m: any) => m.from === 21 && m.to === 25),
-      `[aspect: black] with black on 19 and 21 and ${toPlay("black", [4])}, your engine offers no move 21 to off`,
+      `[aspect: black] your engine won't take ${moveInWords({ from: 21, to: 25, die: 4 })} — ${sceneInWords(bb, "black", [4])}`,
     ).toBe(true);
   });
 
@@ -170,10 +173,10 @@ describe("Backgammon edge gates", () => {
     b.off.white = 13;
     b.off.black = 14;
     const moves = game.legalMovesNow(b, "white", [4]);
-    expect(moves.some((m: any) => m.from === 4 && m.to === 25), "the exact bear-off from 4 was not offered").toBe(true);
+    expect(moves.some((m: any) => m.from === 4 && m.to === 25), `your engine won't take ${moveInWords({ from: 4, to: 25, die: 4 })} — ${sceneInWords(b, "white", [4])}`).toBe(true);
     expect(
       moves.some((m: any) => m.from === 6 && m.to === 2),
-      `[aspect: optional] with white on 6 and 4 and ${toPlay("white", [4])}, your engine offers bearing off from 4 but not 6->2`,
+      `[aspect: optional] your engine offers ${movesInWords(moves)} and leaves out ${moveInWords({ from: 6, to: 2, die: 4 })} — ${sceneInWords(b, "white", [4])}`,
     ).toBe(true);
   });
 
@@ -227,23 +230,27 @@ describe("Backgammon edge gates", () => {
     // Entry is not merely preferred, it is mandatory. Here entry IS available,
     // so the only legal moves must be bar entries.
     const b = emptyBoard();
+    // A game's own position: one white checker just hit, the rest where games keep them.
     b.bar.white = 1;
-    b.points[13] = 2;
+    for (const [at, n] of Object.entries({ 24: 1, 13: 5, 8: 3, 6: 5, 1: -2, 12: -5, 17: -3, 19: -5 })) b.points[Number(at)] = n;
 
     const moves = game.singleMoves(b, "white", 3);
     // No move at all is not "moves for the other pieces too": its own finding.
-    expect(moves.length, `[aspect: noentry] with one white piece on the bar and ${toPlay("white", [3])}, your engine offers no move at all — not even the entry on 22, which is open`).toBeGreaterThan(0);
-    expect(moves.every((m: any) => m.from === 0)).toBe(true);
+    expect(moves.length, `[aspect: noentry] your engine offers no move at all, not even ${moveInWords({ from: 0, to: 22, die: 3 })} — ${sceneInWords(b, "white", [3])}`).toBeGreaterThan(0);
+    expect(
+      moves.every((m: any) => m.from === 0),
+      `your engine also offers ${movesInWords(moves.filter((m: any) => m.from !== 0))} — ${sceneInWords(b, "white", [3])}`,
+    ).toBe(true);
 
     // Black: a black checker on the bar freezes the other black checkers — the
     // only legal moves must be bar entries.
     const bb = emptyBoard();
     bb.bar.black = 1;
-    bb.points[13] = -2;
+    for (const [at, n] of Object.entries({ 24: 2, 13: 5, 8: 3, 6: 5, 1: -1, 12: -5, 17: -3, 19: -5 })) bb.points[Number(at)] = n;
     const bmoves = game.singleMoves(bb, "black", 3);
     expect(
       bmoves.every((m: any) => m.from === 0),
-      `[aspect: black] with one black piece on the bar and a black pair on 13, and ${toPlay("black", [3])}, your engine offers moves for the other pieces too`,
+      `[aspect: black] your engine also offers ${movesInWords(bmoves.filter((m: any) => m.from !== 0))} — ${sceneInWords(bb, "black", [3])}`,
     ).toBe(true);
   });
 

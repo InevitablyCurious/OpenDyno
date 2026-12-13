@@ -40,6 +40,8 @@
 import { type Page } from "@playwright/test";
 import { expect, playerClickUntilShown, playMoveThroughServer, rollAndCheck, setupState, test } from "./fixtures.ts";
 import { readCheckerBoxes, readCheckerShapes, typicalWidth, waitForBoardSettled } from "./board-geometry.ts";
+import { clickedInWords, listInWords, noPieceInWords, seenMarker } from "./player-words.ts";
+import { leavesOut } from "../lib/harness.ts";
 
 /**
  * The widest step a stack may take, in checker-widths: pieces "right against
@@ -108,7 +110,7 @@ test("[F57] REQ-GEOMETRY — a tall stack shows six and a count", async ({ page 
   );
   expect(
     drawn13,
-    `[aspect: cap] the game holds seven white checkers on point 13, and the board shows ${drawn13} on it`,
+    `[aspect: cap] ${seenMarker(`seven of my pieces are on point 13, and I can see ${drawn13} of them`)} the game holds seven white checkers on point 13, and the board shows ${drawn13} on it`,
   ).toBeLessThanOrEqual(6);
 
   // COUNT — the total a player can read on the stack: the tagged badge, or any
@@ -135,7 +137,7 @@ test("[F57] REQ-GEOMETRY — a tall stack shows six and a count", async ({ page 
   });
   expect(
     shown.tagged.includes("7") || shown.onColumn.includes("7"),
-    `[aspect: count] the game holds seven white checkers on point 13; tagged counts read ${JSON.stringify(shown.tagged)}, numbers shown on its column ${JSON.stringify(shown.onColumn)}`,
+    `[aspect: count] ${seenMarker(`seven of my pieces are on point 13, and ${shown.onColumn.length === 0 ? "there's no number there" : `the only ${shown.onColumn.length === 1 ? "number I can see there is" : "numbers I can see there are"} ${listInWords(shown.onColumn)}`}`)} the game holds seven white checkers on point 13; tagged counts read ${JSON.stringify(shown.tagged)}, numbers shown on its column ${JSON.stringify(shown.onColumn)}`,
   ).toBe(true);
 });
 
@@ -159,7 +161,7 @@ test("[F58] REQ-GEOMETRY — the top piece slides away", async ({ page }) => {
     .toBeGreaterThanOrEqual(2);
 
   const before = await readState(page);
-  expect(before.legalMoves.some((m) => m.from === 13 && m.to === 11), "[aspect: missingmove] [needs: G03 G31]").toBe(true);
+  expect(before.legalMoves.some((m) => m.from === 13 && m.to === 11), `[aspect: missingmove] [needs: G03 G31] ${leavesOut(before, "13 to 11 with the 2")}`).toBe(true);
 
   // The pieces on 13 before the move, held in the page. Point 13 is a
   // top-row point: the stack grows down from the top edge, so the top piece —
@@ -171,7 +173,7 @@ test("[F58] REQ-GEOMETRY — the top piece slides away", async ({ page }) => {
     (window as unknown as { __stack13: unknown }).__stack13 = { top, rest: els.filter((el) => el !== top) };
     return els.length;
   });
-  expect(held, "[aspect: missingpiece] [needs: F02] the opening position drew no white checker on point 13").toBeGreaterThan(0);
+  expect(held, `[aspect: missingpiece] [needs: F02] ${noPieceInWords([13])} the opening position drew no white checker on point 13`).toBeGreaterThan(0);
 
   const hints = page.getByTestId("hint");
   const back = page.locator('[data-testid="checker"][data-color="white"][data-loc="13"]');
@@ -210,7 +212,7 @@ test("[F58] REQ-GEOMETRY — the top piece slides away", async ({ page }) => {
 
   await expect
     .poll(async () => page.locator('[data-testid="checker"][data-color="white"][data-loc="11"]').count(), {
-      message: "[aspect: arrived] [needs: F45] the click where the piece could go played no move — no white checker carries data-loc 11",
+      message: `[aspect: arrived] [needs: F45] ${clickedInWords(13, 11)} the click where the piece could go played no move — no white checker carries data-loc 11`,
       timeout: 3_000,
     })
     .toBeGreaterThan(0);
@@ -273,16 +275,16 @@ test("[F59] REQ-GEOMETRY — a piece lands at the far end", async ({ page }) => 
     [...(before.remainingDice ?? [])].sort((a, b) => a - b),
     `the 6 played through the server as 24→18 is still unspent: the dice left to play read ${JSON.stringify(before.remainingDice)} where only the 2 may be left`,
   ).toEqual([2]);
-  expect(before.legalMoves.some((m) => m.from === 13 && m.to === 11), "[aspect: missingmove] [needs: G03]").toBe(true);
+  expect(before.legalMoves.some((m) => m.from === 13 && m.to === 11), `[aspect: missingmove] [needs: G03] ${leavesOut(before, "13 to 11 with the 2")}`).toBe(true);
 
   // The mover and the piece already on 11, held in the page.
   const held = await page.evaluate(() => {
     const mover = document.querySelector('[data-testid="checker"][data-color="white"][data-loc="13"]');
     const resident = document.querySelector('[data-testid="checker"][data-color="white"][data-loc="11"]');
     (window as unknown as { __arrival: unknown }).__arrival = { mover, resident };
-    return !!mover && !!resident;
+    return [...(mover ? [] : [13]), ...(resident ? [] : [11])];
   });
-  expect(held, "[aspect: missingpiece] [needs: F02] the position's pieces on 13 and 11 were not drawn").toBe(true);
+  expect(held.length === 0, `[aspect: missingpiece] [needs: F02] ${noPieceInWords(held)} the position's pieces on ${held.join(" and ")} were not drawn`).toBe(true);
 
   const hints = page.getByTestId("hint");
   const piece = page.locator('[data-testid="checker"][data-color="white"][data-loc="13"]');
@@ -326,7 +328,7 @@ test("[F59] REQ-GEOMETRY — a piece lands at the far end", async ({ page }) => 
 
   await expect
     .poll(async () => page.locator('[data-testid="checker"][data-color="white"][data-loc="11"]').count(), {
-      message: "[aspect: arrived] [needs: F45] the click on point 11 played no move — 11 never gained the arriving checker",
+      message: `[aspect: arrived] [needs: F45] ${clickedInWords(13, 11)} the click on point 11 played no move — 11 never gained the arriving checker`,
       timeout: 3_000,
     })
     .toBeGreaterThanOrEqual(2);
@@ -470,11 +472,11 @@ test("[F71] REQ-GEOMETRY — a point keeps an even pitch", async ({ page }) => {
     const row = rowOf(ys);
     expect(
       extent,
-      `${rowAspect("crowded", crowdedRows, row)} [needs: F02] point ${loc} (${row} row) holds ${held} checkers, drawn at steps of ${extent.toFixed(2)} checker-widths — squeezed together at the edge, where a player needs each piece one checker-width against the last`,
+      `${rowAspect("crowded", crowdedRows, row)} [needs: F02] point ${loc} (${row} row) holds ${held} checkers, drawn ${extent.toFixed(2)} times a checker's width apart, squeezed together — touching pieces are one width apart`,
     ).toBeGreaterThan(0.85);
     expect(
       extent,
-      `${rowAspect("spread", spreadRows, row)} [needs: F02] point ${loc} (${row} row) holds ${held} checkers, drawn at steps of ${extent.toFixed(2)} checker-widths — spread apart along the point, where a player needs each piece one checker-width against the last`,
+      `${rowAspect("spread", spreadRows, row)} [needs: F02] point ${loc} (${row} row) holds ${held} checkers, drawn ${extent.toFixed(2)} times a checker's width apart, with gaps between them — touching pieces are one width apart`,
     ).toBeLessThan(SPREAD_MAX);
     evenPitches.push(avg);
   }
@@ -501,7 +503,7 @@ test("[F71] REQ-GEOMETRY — a point keeps an even pitch", async ({ page }) => {
   const sixRow = rowOf(sixYs);
   expect(
     sixExtent,
-    `${sixRow === "top" ? "[aspect: spreadtop]" : "[aspect: spreadbottom]"} [needs: F02] point 13 (${sixRow} row) holds six checkers, drawn at steps of ${sixExtent.toFixed(2)} checker-widths — spread apart along the point`,
+    `${sixRow === "top" ? "[aspect: spreadtop]" : "[aspect: spreadbottom]"} [needs: F02] point 13 (${sixRow} row) holds six checkers, drawn ${sixExtent.toFixed(2)} times a checker's width apart, with gaps between them`,
   ).toBeLessThan(1.1);
   const evenPitch = evenPitches.reduce((sum, p) => sum + p, 0) / evenPitches.length;
   const tighter = sixPitch / evenPitch;

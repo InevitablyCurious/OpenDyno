@@ -1,1 +1,1 @@
-Some of the buttons on the right are still cut off, overlapping, or too small to use.
+Some of the buttons on the right still can't be used properly.

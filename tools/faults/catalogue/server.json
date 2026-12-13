@@ -287,7 +287,7 @@
     "spec": "golden/src/server.ts:61-63; chunk-03.md:38",
     "plant": {"replace": [{"file": "src/server.ts", "old": "return type === \"backgammon\" ? 3 : type === \"gammon\" ? 2 : 1;", "new": "return 1;"}]},
     "checks": 3,
-    "expect": {"told": {"check": "G10", "aspect": "points", "stage": 18}, "text": {"must": ["gammon", "point"]}}
+    "expect": {"told": {"check": "G10", "aspect": "points", "stage": 18}, "text": {"must": ["twice that for a gammon"]}}
   },
   {
     "id": "SERVER-NEWGAME-KEEPSCORE",
@@ -347,7 +347,7 @@
     "spec": "golden/src/server.ts actionMove: from === BAR reads as missing",
     "plant": {"replace": [{"file": "src/server.ts", "old": "  const { from, to, die } = body || {};\n  const b = boardView(game);", "new": "  const { from, to, die } = body || {};\n  if (!from || !to || !die) {\n    game.message = \"Missing from/to/die.\";\n    return;\n  }\n  const b = boardView(game);"}]},
     "checks": 3,
-    "expect": {"told": {"check": "G51", "stage": 14}, "text": {"must": ["checker on the bar", "uses up its number"], "must_not": ["comes in on the point"]}}
+    "expect": {"told": {"check": "G51", "stage": 14}, "text": {"must": ["lists the way in", "uses up its number"], "must_not": ["comes in on the point"]}}
   },
   {
     "id": "SERVER-BEAROFF-REFUSED",
@@ -398,5 +398,68 @@
     "plant": {"replace": [{"file": "src/server.ts", "old": "  if (g.remainingDice.length === 0 || legalMovesNow(b, HUMAN, g.remainingDice).length === 0) {", "new": "  if (g.remainingDice.length === 0 || (b.bar.white > 0 && legalMovesNow(b, HUMAN, g.remainingDice).length === 0)) {"}]},
     "checks": 3,
     "expect": {"told": {"check": "G15", "stage": 18}, "text": {"must": ["whole game through your server", "stops partway"]}}
-  }
+  },
+  {
+    "id": "SERVER-REDOUBLE-REFUSED",
+    "phase": "server",
+    "rule": "A double with the cube already the player's is taken (the cube doubles to 4), never refused.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:325-343 (actionDouble); chunk-03.md canDouble 'in the middle or theirs'",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "function actionDouble() {\n  if (!humanCanDouble(game)) return;", "new": "function actionDouble() {\n  if (game.cube.owner === HUMAN) { game.message = \"Cube already owned.\"; return; }\n  if (!humanCanDouble(game)) return;"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G20", "aspect": "redouble", "stage": 17}, "text": {"must": ["in the middle or theirs"]}}
+  },
+  {
+    "id": "SERVER-REDOUBLE-VALUE",
+    "phase": "server",
+    "rule": "A taken redouble doubles the cube to 4; the value is not left at 2.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:330-334 (actionDouble accept); chunk-03.md doubling",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "    game.cube.value *= 2;\n    game.cube.owner = AI;", "new": "    if (game.cube.owner === null) game.cube.value *= 2;\n    game.cube.owner = AI;"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G20", "aspect": "redouble", "stage": 17}, "text": {"must": ["worth twice what it was"]}}
+  },
+  {
+    "id": "SERVER-ENDTURN-EARLY",
+    "phase": "server",
+    "rule": "End Turn is refused (or changes nothing) until the turn is over.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:306-310 (actionEndTurn); chunk-03.md 'End human turn (only when turnOver)'",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "  if (game.phase !== \"move\" || !game.turnOver) return;", "new": "  if (game.phase !== \"move\") return;"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G13", "aspect": "endturn", "stage": 14}, "text": {"must": ["End Turn", "only once the turn is over"]}}
+  },
+  {
+    "id": "SERVER-WIN-IGNORES-CUBE",
+    "phase": "server",
+    "rule": "A win's points include the cube value (a single at cube 2 is 2, a gammon at cube 2 is 4).",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:106-107 (finishGame); chunk-03.md pointsWon",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "  const pts = declined ? g.cube.value : g.cube.value * multiplier(type);", "new": "  const pts = declined ? 1 : multiplier(type);"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G10", "aspect": "cube", "stage": 18}, "text": {"must": ["worth the cube", "three times for a backgammon"]}}
+  },
+  {
+    "id": "SERVER-BACKGAMMON-AS-GAMMON",
+    "phase": "server",
+    "rule": "A backgammon scores triple (3), never a gammon's 2.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:61-63 (multiplier); chunk-03.md pointsWon",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "  return type === \"backgammon\" ? 3 : type === \"gammon\" ? 2 : 1;", "new": "  return type === \"backgammon\" ? 2 : type === \"gammon\" ? 2 : 1;"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G10", "aspect": "cube", "stage": 18}, "text": {"must": ["three times for a backgammon"]}}
+  },
+  {
+    "id": "SERVER-ENDTURN-400-PASS",
+    "phase": "server",
+    "rule": "A server that answers an early End Turn with a 400 is correct (a refusal).",
+    "side": "n-a",
+    "spec": "chunk-03.md 'End human turn (only when turnOver)'; a refusal may be an error status or the state unchanged",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "        case \"/api/endturn\":\n          actionEndTurn();\n          break;", "new": "        case \"/api/endturn\":\n          if (game.phase !== \"move\" || !game.turnOver) {\n            res.writeHead(400, { \"Content-Type\": \"application/json\" });\n            res.end(JSON.stringify({ error: \"turn not over\" }));\n            return;\n          }\n          actionEndTurn();\n          break;"}]},
+    "checks": 3,
+    "expect": {"pass": true}
+  },
+  {"id": "SERVER-DOUBLE-STAYS-OFFERED", "phase": "server", "rule": "Once the computer has answered the player's double the game leaves phase doubleOffered.", "side": "n-a", "spec": "chunk-03.md '/api/double: Human offers a double; AI responds'; golden actionDouble", "plant": {"replace": [{"file": "src/server.ts", "old": "    game.cube.owner = AI;\n    game.phase = \"roll\";", "new": "    game.cube.owner = AI;\n    game.phase = \"doubleOffered\";"}]}, "checks": 3, "expect": {"told": {"check": "G20", "aspect": "waiting", "stage": 17}, "text": {"must": ["straight away"], "must_not": ["owned by the computer"]}}},
+  {"id": "SERVER-EQUIV-TAKE-PLAYS-ON", "phase": "server", "rule": "The computer's turn may run whole inside the player's answer to its double.", "side": "n-a", "spec": "chunk-03.md turn flow; G25's End Turn variation (run 1790608868), run 1797136252", "plant": {"replace": [{"file": "src/server.ts", "old": "    game.message = `You accepted the double. Cube is now ${game.cube.value}. AI rolls…`;", "new": "    game.message = `You accepted the double. Cube is now ${game.cube.value}. AI rolls…`;\n    while (game.turn === AI && !game.winner && game.phase !== \"doubleOffered\") actionAi();"}]}, "checks": 3, "expect": {"pass": true}},
+  {"id": "SERVER-DROP-SCORES-DOUBLED", "phase": "server", "rule": "A turned-down double is worth the cube as it stood before the double.", "side": "n-a", "spec": "golden finishGame(declined); chunk-03.md pointsWon", "plant": {"replace": [{"file": "src/server.ts", "old": "  const pts = declined ? g.cube.value : g.cube.value * multiplier(type);", "new": "  const pts = declined ? g.cube.value * 2 : g.cube.value * multiplier(type);"}]}, "checks": 3, "expect": {"told": {"check": "G10", "aspect": "dropped", "stage": 18}, "text": {"must": ["as it stood before the double"]}}}
 ]

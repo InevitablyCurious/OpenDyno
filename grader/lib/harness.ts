@@ -583,6 +583,31 @@ export function toPlay(side: "white" | "black", dice: readonly number[]): string
   return `${side} to play a ${dice.join(" and ")}`;
 }
 
+type ListedMove = { from: number; to: number; die: number };
+
+/** A move as a told line names it: "13 to 11 with the 2"; 0 is the bar and 25 is off, never points. */
+export function moveInWords(m: ListedMove): string {
+  return `${m.from === 0 ? "bar" : m.from} to ${m.to === 25 ? "off" : m.to} with the ${m.die}`;
+}
+
+/** Moves in words, each once, or "no move at all". */
+export function movesInWords(moves: readonly ListedMove[]): string {
+  const words = [...new Set(moves.map(moveInWords))];
+  return words.length === 0 ? "no move at all" : words.length === 1 ? words[0] : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
+}
+
+/** A position as a told line gives it: where the checkers stand, then whose turn and the roll. */
+export function sceneInWords(s: { points: number[]; bar?: any; off?: any }, side: "white" | "black", dice: readonly number[]): string {
+  return `with ${describePosition({ points: s.points, bar: s.bar, off: s.off }).replace(/; dice left none$/, "")}, and ${toPlay(side, dice)}`;
+}
+
+/** A move the server's own list leaves out: what is missing, how many it does list, the position. */
+export function leavesOut(state: any, missing: string): string {
+  const n = Array.isArray(state?.legalMoves) ? state.legalMoves.length : 0;
+  const has = n === 0 ? "your server lists no move at all" : `your server lists ${n} ${n === 1 ? "move" : "moves"} and leaves out ${missing}`;
+  return `${has} — ${sceneInWords(state, "white", state?.remainingDice ?? [])}`;
+}
+
 /** Whether a move changed the game: the board moved, or a die was spent. */
 export function moveTook(before: any, after: any): boolean {
   const left = (s: any) => (Array.isArray(s?.remainingDice) ? s.remainingDice.length : null);

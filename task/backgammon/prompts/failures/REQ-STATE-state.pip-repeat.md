@@ -1,1 +1,1 @@
-They read your state again after your fix and "pip" is still missing, or still isn't the white and black counts.
+They read your state again after your fix and "pip" is still {measured}, not two numbers — a white count and a black count.
