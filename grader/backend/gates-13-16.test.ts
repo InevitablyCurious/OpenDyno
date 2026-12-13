@@ -4,9 +4,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import {
   PORT,
   api,
-  debugRoll,
   debugRollVerified,
   debugSetState,
+  describePosition,
   emptyPoints,
   freePort,
   freshCheckout,
@@ -17,6 +17,7 @@ import {
   resolveBootCommand,
   startServer,
   stopServer,
+  toPlay,
   ordinaryTurn,
 } from "../lib/harness.ts";
 
@@ -305,71 +306,128 @@ describe("Backgammon backend gates 13-16", () => {
       //    ceiling, is what fails a stuck engine immediately.
       const MAX_ITERATIONS = 8000;
 
-      let state = await api("/api/new", { difficulty: "medium" });
+      // ── WHAT IS SAID WHEN THE GAME STOPS ───────────────────────────────────
+      // Every stop is its own failure point, and each one says WHERE the game
+      // stopped: the last request made of the server and what it answered, the
+      // position, and the side to play. Nothing is
+      // collected into one `thrown` and asserted once — that collapse put every
+      // stall on one line that named nothing.
+      //
+      // `state` is declared FIRST and unassigned so `where()` can close over it
+      // before /api/new has answered: there it is undefined (the position is
+      // left out), never a temporal-dead-zone crash.
+      let state: any;
+      let lastRequest = "nothing";
+      let lastAnswer = "has not been asked yet";
+      let lastMove: Move | null = null;
+
+      // The side to play, or the bare side when no dice are known — never a
+      // broken "to play a " with nothing after it.
+      const playClause = (side: "white" | "black", dice: unknown): string => {
+        const known = Array.isArray(dice) ? dice.filter((d) => typeof d === "number") : [];
+        return known.length > 0 ? toPlay(side, known) : side;
+      };
+
+      // Where the game stopped, in the order a reader needs it: what was sent
+      // last, what came back, then the position and whose turn — the position
+      // last, because a long message is cut at its end.
+      const where = (play?: string): string => {
+        const side = state?.turn === "white" || state?.turn === "black" ? playClause(state.turn, state.remainingDice) : "no side named to play";
+        const board = state ? `with ${describePosition({ points: state.points, bar: state.bar, off: state.off }).replace(/; dice left none$/, "")}, and ` : "";
+        return `the last thing they send is ${lastRequest}, and your server ${lastAnswer} — ${board}${play ?? side}`;
+      };
+
+      // The conditional [needs:] a refused move carries: a refused bar entry
+      // (from === BAR/0) is G51's own finding and a refused bear-off
+      // (to === OFF/25) is G52's — G15 waits on that check so the one cause is
+      // told once at its own stage. Any other move is G15's own to tell.
+      const needsFor = (move: Move | null): string =>
+        move?.from === 0 ? "[needs: G51] " : move?.to === 25 ? "[needs: G52] " : "";
+
+      // Every request goes through here: it records what was asked and what
+      // answered, and rethrows a failed call with that context attached — it
+      // never swallows the failure and never substitutes a value.
+      const ask = async (route: string, body: any, play?: string): Promise<any> => {
+        lastRequest = `POST ${route} ${JSON.stringify(body ?? {})}`;
+        lastAnswer = "has not answered";
+        // Track the last attempted move so the non-throwing refusal paths (the
+        // 200-with-a-message shape) can read the same conditional [needs:].
+        const move = route === "/api/move" ? (body as Move) : null;
+        if (move) lastMove = move;
+        const needs = needsFor(move);
+        try {
+          const answer = await api(route, body);
+          lastAnswer = answer?.message ? `answers "${answer.message}"` : "answers with no message";
+          return answer;
+        } catch (err) {
+          lastAnswer = `fails (${String((err as Error)?.message ?? err).split("\n")[0]})`;
+          throw new Error(`${needs}a request fails — ${where(play)}`);
+        }
+      };
+
+      state = await ask("/api/new", { difficulty: "medium" });
       let iterations = 0;
-      let thrown: unknown = null;
 
-      try {
-        // Opening roll: force a non-tie, then roll. White wins and plays first.
-        await debugRoll(OPENING_ROLL);
-        state = await api("/api/roll", {});
+      // Opening roll: force a non-tie, then roll. White wins and plays first.
+      await ask("/api/debug/roll", { dice: OPENING_ROLL }, playClause("white", OPENING_ROLL));
+      state = await ask("/api/roll", {}, playClause("white", OPENING_ROLL));
 
-        while (!state.winner && iterations < MAX_ITERATIONS) {
-          iterations++;
-          const before = JSON.stringify(state);
+      while (!state.winner && iterations < MAX_ITERATIONS) {
+        iterations++;
+        const before = JSON.stringify(state);
 
-          if (state.phase === "doubleOffered") {
-            // The computer's offer, taken. Whose turn the state names while an
-            // offer waits is the build's choice — the prompt fixes none: run
-            // 1794876616's offer stood on white's turn, the golden's on black's,
-            // and this driver, answering only on black's, told a game that never
-            // crashed that it "can crash partway through".
-            state = await api("/api/double/respond", { accept: true });
-          } else if (state.turn === "white") {
-            if (state.phase === "roll") {
-              await debugRoll(nextRoll());
-              state = await api("/api/roll", {});
-            } else if (state.phase === "move") {
-              const legalMoves = (state.legalMoves ?? []) as Move[];
-              if (legalMoves.length > 0) {
-                const m = legalMoves[0];
-                state = await api("/api/move", { from: m.from, to: m.to, die: m.die });
-              } else if (state.turnOver) {
-                state = await api("/api/endturn", {});
-              } else {
-                throw new Error(`white in move phase: no legal moves and no turnOver (remainingDice=${JSON.stringify(state.remainingDice)})`);
-              }
+        if (state.phase === "doubleOffered") {
+          // The computer's offer, taken. Whose turn the state names while an
+          // offer waits is the build's choice — the prompt fixes none: run
+          // 1794876616's offer stood on white's turn, the golden's on black's,
+          // and this driver, answering only on black's, told a game that never
+          // crashed that it "can crash partway through".
+          state = await ask("/api/double/respond", { accept: true });
+        } else if (state.turn === "white") {
+          if (state.phase === "roll") {
+            const dice = nextRoll();
+            await ask("/api/debug/roll", { dice }, playClause("white", dice));
+            state = await ask("/api/roll", {}, playClause("white", dice));
+          } else if (state.phase === "move") {
+            const legalMoves = (state.legalMoves ?? []) as Move[];
+            if (legalMoves.length > 0) {
+              const m = legalMoves[0];
+              state = await ask("/api/move", { from: m.from, to: m.to, die: m.die }, playClause("white", [m.die]));
+            } else if (state.turnOver) {
+              state = await ask("/api/endturn", {});
             } else {
-              throw new Error(`white: unexpected phase ${state.phase}`);
-            }
-          } else if (state.turn === "black") {
-            if (state.phase === "move") {
-              // The computer won the opening roll (not reachable here — the
-              // opening is forced non-tie in white's favour) and must play the
-              // dice already on the table; /api/ai does so without rolling.
-              state = await api("/api/ai", {});
-            } else if (state.phase === "roll") {
-              await debugRoll(nextRoll());
-              state = await api("/api/ai", {});
-            } else {
-              throw new Error(`black: unexpected phase ${state.phase}`);
+              throw new Error(
+                `${needsFor(lastMove)}white has no move listed and the turn isn't over — ${where(playClause("white", state.remainingDice))}`,
+              );
             }
           } else {
-            throw new Error(`no turn: turn=${state.turn}`);
+            throw new Error(`${needsFor(lastMove)}white is to play in a phase with nothing to play (${String(state.phase)}) — ${where()}`);
           }
-
-          if (!state.winner && JSON.stringify(state) === before) {
-            throw new Error(`no progress after iteration ${iterations}: turn=${state.turn} phase=${state.phase}`);
+        } else if (state.turn === "black") {
+          if (state.phase === "move") {
+            // The computer won the opening roll (not reachable here — the
+            // opening is forced non-tie in white's favour) and must play the
+            // dice already on the table; /api/ai does so without rolling.
+            state = await ask("/api/ai", {});
+          } else if (state.phase === "roll") {
+            const dice = nextRoll();
+            await ask("/api/debug/roll", { dice }, playClause("black", dice));
+            state = await ask("/api/ai", {}, playClause("black", dice));
+          } else {
+            throw new Error(`${needsFor(lastMove)}black is to play in a phase with nothing to play (${String(state.phase)}) — ${where()}`);
           }
+        } else {
+          throw new Error(`${needsFor(lastMove)}the state names no side to move for — ${where()}`);
         }
-      } catch (err) {
-        thrown = err;
+
+        if (!state.winner && JSON.stringify(state) === before) {
+          throw new Error(`${needsFor(lastMove)}nothing in the state changes any more — ${where()}`);
+        }
       }
 
-      expect(thrown).toBeNull();
       expect(
         state.winner,
-        `Expected a winner within ${MAX_ITERATIONS} iterations, but the loop stopped at ${iterations} without one.`,
+        `nobody has won after ${iterations} steps — ${where()}`,
       ).toBeTruthy();
       expect(["single", "gammon", "backgammon"], "[aspect: wintype] the game reached a winner but reported a win type that is none of single/gammon/backgammon").toContain(state.winType);
     });

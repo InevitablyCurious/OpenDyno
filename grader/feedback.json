@@ -228,8 +228,8 @@
       "repeat": "They asked your computer's move-chooser again, and some of the moves it picks still aren't legal."
     },
     "G15": {
-      "first": "They play a whole game through your server with fixed dice, taking the computer's doubles, and it stops partway — stuck, or failing — before anyone wins.",
-      "repeat": "Their scripted game through your server still stops before anyone wins."
+      "first": "They play a whole game through your server, making only the moves it lists, and it stops partway: {measured}.",
+      "repeat": "Their whole game through your server still stops partway: {measured}. Every step they take is one your server offered, so the game has to go on until somebody wins."
     },
     "G15.wintype": {
       "first": "The game reached a winner, and the win your server reported was none of single, gammon, or backgammon.",
@@ -298,6 +298,10 @@
     "G23.nomove": {
       "first": "They roll through your server and it offers white no move to play.",
       "repeat": "They rolled through your server again and it still offers white no move."
+    },
+    "G23.lastnumber": {
+      "first": "Their checks of your server: {measured}. Until End Turn, Undo keeps taking the turn's moves back one at a time.",
+      "repeat": "Your server still doesn't take back the turn's last move: {measured}. Until End Turn, Undo keeps taking the turn's moves back one at a time."
     },
     "G37": {
       "first": "They play a hit through your server and undo it, and the board doesn't come back exactly as it was before the hit.",
@@ -2950,6 +2954,22 @@
     "REQ-TESTID/die.nested": {
       "first": "Their measurements: {measured}. They find the dice through the container they are drawn in, and a die sitting outside that container is one their automation can't match to the roll.",
       "repeat": "Their measurements: {measured}. The dice are still not all inside the container they're drawn in, so their automation still can't match a die to the roll."
+    },
+    "G51": {
+      "first": "Their checks of your server: {measured}. Your server lists the way in for a checker on the bar, plays it when it's sent, and uses up its number.",
+      "repeat": "Your server still doesn't bring a checker in off the bar: {measured}. It lists the way in, plays it when it's sent, and uses up its number — a checker on the bar moves from 0, and that's a move like any other."
+    },
+    "G52": {
+      "first": "Their checks of your server: {measured}. Once every checker is home, your server lists the ways off the board, plays the one it's sent, and uses up its number.",
+      "repeat": "Your server still doesn't take a checker off the board: {measured}. Once every checker is home it lists the ways off, plays the one it's sent, and uses up its number — a checker coming off moves to 25, and that's a move like any other."
+    },
+    "G51.undo": {
+      "first": "Their checks of your server: {measured}. Undo puts the board back exactly as it was before the move.",
+      "repeat": "Undo through your server still doesn't put a checker back on the bar the way it was: {measured}. Undo puts the board back exactly as it was before the move."
+    },
+    "G52.undo": {
+      "first": "Their checks of your server: {measured}. Undo puts the board back exactly as it was before the move.",
+      "repeat": "Undo through your server still doesn't bring a borne-off checker back the way it was: {measured}. Undo puts the board back exactly as it was before the move."
     }
   }
 }

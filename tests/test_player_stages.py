@@ -500,6 +500,11 @@ _HELPER_MARKERS = {
     # nesting marker sits in that gate's own add() emit (pregate.ts, after the
     # reload-survival block).
     ("conformance/pregate.ts", "[aspect: nested]"): ("REQ-TESTID/die",),
+    # takesItBack: a listed move played through the server and undone.
+    ("backend/server-move-kinds.test.ts", "[aspect: undo]"): ("G51", "G52"),
+    # entryOf / bearOffOf: the move they look for has to be on the engine's list.
+    ("backend/server-move-kinds.test.ts", "[needs: G06]"): ("G51",),
+    ("backend/server-move-kinds.test.ts", "[needs: G08]"): ("G52",),
 }
 
 
@@ -807,6 +812,8 @@ _ALLOWLIST: dict[str, str] = {
     "G39": "the {measured} pip slot is filled from this very message, so the team hears its own measurement",
     "G42": "every failure point is a same-question-twice divergence the general line states exactly",
     "G43": "every failure point is a server-turn divergence the general line states exactly",
+    "G51": "no way in listed, the entry refused or played wrong, or its number not used: the general line states all of it",
+    "G52": "no way off listed, a bear-off refused or played wrong, or its number not used: the general line states all of it",
     "REQ-API/health.body": "fires only on a JSON parse throw, which the general line names exactly",
     "REQ-API/health.body.status": "fires only when the body status is not 'ok', which the general line names",
     "REQ-API/health.status": "fires only when a response was obtained but status is not 200, which the general line names",

@@ -205,6 +205,27 @@ describe("Backgammon backend server-path integrity", () => {
     expect(afterUndo.points).toEqual(beforeBoard.points);
     expect(afterUndo.bar).toEqual(beforeBoard.bar);
     expect(afterUndo.off).toEqual(beforeBoard.off);
+
+    // The turn's last number, while the turn still waits for End Turn: a build
+    // that refuses Undo once the dice are spent is caught here, not four phases
+    // later by the page (run 1797111700: "Nothing to undo." once turnOver).
+    await ordinaryTurn();
+    let turn = await debugRollVerified([3, 1]);
+    let last: { move: Move; before: { points: number[]; bar: any; off: any } } | null = null;
+    for (let i = 0; i < 4 && (turn.remainingDice as number[]).length > 0 && (turn.legalMoves ?? []).length > 0; i++) {
+      const m = (turn.legalMoves as Move[])[0];
+      last = { move: m, before: { points: [...turn.points], bar: { ...turn.bar }, off: { ...turn.off } } };
+      turn = await api("/api/move", { from: m.from, to: m.to, die: m.die });
+    }
+    expect((turn.remainingDice as number[]).length, noMove).toBe(0);
+    const played = JSON.stringify([turn.points, turn.bar, turn.off]);
+    const undone = await api("/api/undo", {});
+    const now = JSON.stringify([undone.points, undone.bar, undone.off]);
+    const came = now !== played ? "the board comes back different from how it was before that move" : undone.message ? `nothing comes back, and your server answers "${undone.message}"` : "nothing comes back";
+    expect(
+      now,
+      `[aspect: lastnumber] they play a turn's last number, ${last!.move.from} to ${last!.move.to} with the ${last!.move.die}, and undo it before End Turn: ${came} — with ${describePosition(last!.before).replace(/; dice left none$/, "")}, and ${toPlay("white", [last!.move.die])}`,
+    ).toBe(JSON.stringify([last!.before.points, last!.before.bar, last!.before.off]));
   });
 
   // A hit taken back: the computer's piece returns to its point and leaves the

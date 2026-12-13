@@ -237,6 +237,18 @@
       "how": "For both colours, a mover off the bar with an opponent checker on the bar still generates its ordinary moves and counts its turn.",
       "looks": "code"
     },
+    "G51": {
+      "name": "Entering from the bar through the server",
+      "what": "The server lists the way in for a checker on the bar, plays it when it is sent, uses up its number, and takes it back on Undo.",
+      "how": "Through the server on a position with a checker on the bar and the dice queued: the server lists the bar entry in legalMoves, plays it when asked and lands the checker on the entry point; undoing it restores the bar and the points ([aspect: undo]).",
+      "looks": "code"
+    },
+    "G52": {
+      "name": "Bearing off through the server",
+      "what": "A checker bears off through the server on the exact number, and on a bigger number when no checker sits further back.",
+      "how": "Through the server on positions where an exact number and a bigger number bear off: the server lists each bear-off, plays it and moves the checker to the off tray; undoing it restores the off tray and the points ([aspect: undo]).",
+      "looks": "code"
+    },
     "E10": {
       "name": "The moves offered to pick right now start a full turn",
       "what": "In positions where both numbers can be played but not in every order, the engine offers to pick right now exactly the moves that start a turn playing both, and no dead-end move.",
@@ -1351,7 +1363,8 @@
         "E05",
         "E06",
         "E04",
-        "F94"
+        "F94",
+        "G51"
       ]
     },
     {
@@ -1374,7 +1387,8 @@
         "REQ-RESPONSIVE/bearingoff",
         "F64",
         "F66",
-        "F95"
+        "F95",
+        "G52"
       ]
     },
     {

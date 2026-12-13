@@ -26,10 +26,10 @@ a win …"*. ``F98`` is a told check (the keys ``F98``, ``F98.stopped`` and
 game driver exists, but the fault it catches was never planted, so nobody has
 watched F98 speak.
 
-The pinned set below holds **today's 611 told keys with no planted row** — the
+The pinned set below holds **today's 610 told keys with no planted row** — the
 whole unproven remainder, under one shared reason ("older than the suite"). It is
 a LITERAL, not a computed set: a computed set would follow the data and forgive
-every new key. Of 720 told keys, row plants speak 109 today; the other 611 do
+every new key. Of 727 told keys, row plants speak 117 today; the other 610 do
 not.
 
 Derivation is runtime and read-only. The population is ``feedback.json``'s
@@ -107,7 +107,7 @@ def currently_missing() -> set[str]:
 
 
 #: The pinned gap is the generated literal, so it stays verbatim: the formatter
-#: must not reflow it (611 keys are copied straight out of the gap census).
+#: must not reflow it (610 keys are copied straight out of the gap census).
 # fmt: off
 PINNED_GAPS = frozenset({
     "E01",
@@ -506,7 +506,6 @@ PINNED_GAPS = frozenset({
     "G14.board",
     "G14.indeterminate",
     "G14.throws",
-    "G15",
     "G15.wintype",
     "G16.port",
     "G17",
@@ -757,7 +756,7 @@ def verify(missing: set[str]) -> None:
 
 
 def test_every_told_key_has_a_planted_row() -> None:
-    """The told keys with no row must be exactly the pinned 611, and nothing new."""
+    """The told keys with no row must be exactly the pinned 610, and nothing new."""
     verify(currently_missing())
 
 

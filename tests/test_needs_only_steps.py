@@ -277,11 +277,11 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
     ),
     frozenset({"G06"}): (
         "a `needs` variable (:165) is interpolated beside [aspect: shutout]; the fragment alone is pinned",
-        ("",),
+        ("", "your server lists no way in for the checker on the bar —"),
     ),
     frozenset({"G08"}): (
         "the lone bear-off move for a 5 is G08's own exact-distance subject",
-        ("",),
+        ("", "your server lists no way off the board —"),
     ),
     frozenset({"G10"}): (
         "a finished game's winner being white is G10's own win-class measurement",
@@ -316,6 +316,14 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
     frozenset({"G39"}): (
         "the difficulty aspect is chosen inside `${}` (`level`), so only needs is static; every branch carries its aspect",
         ("the computer played the when only the could be used, on",),
+    ),
+    frozenset({"G51"}): (
+        "G15's ask helper prepends this only on a refused bar entry (from === 0), the exact move G51 judges; the stop line it rides carries no aspect, so the marker stands alone",
+        ("",),
+    ),
+    frozenset({"G52"}): (
+        "G15's ask helper prepends this only on a refused bear-off (to === 25), the exact move G52 judges; the stop line it rides carries no aspect, so the marker stands alone",
+        ("",),
     ),
     frozenset({"REQ-HINT/hint"}): (
         "legal moves existing is the hint state the conformance hint check measures",

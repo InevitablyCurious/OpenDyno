@@ -298,5 +298,65 @@
     "plant": {"replace": [{"file": "src/server.ts", "old": "game.message = \"New game. Roll to see who goes first.\";", "new": "game.message = \"Fresh game. Roll for the opening.\";"}]},
     "checks": 3,
     "expect": {"pass": true}
+  },
+  {
+    "id": "SERVER-BAR-ENTRY-REFUSED",
+    "phase": "server",
+    "rule": "A checker on the bar enters on the point of the number rolled, and the server lists and plays that entry.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts actionMove: from === BAR reads as missing",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "  const { from, to, die } = body || {};\n  const b = boardView(game);", "new": "  const { from, to, die } = body || {};\n  if (!from || !to || !die) {\n    game.message = \"Missing from/to/die.\";\n    return;\n  }\n  const b = boardView(game);"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G51", "stage": 14}, "text": {"must": ["checker on the bar", "uses up its number"], "must_not": ["comes in on the point"]}}
+  },
+  {
+    "id": "SERVER-BEAROFF-REFUSED",
+    "phase": "server",
+    "rule": "A checker bears off through the server on the exact number, and on a bigger number when no checker sits further back.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts actionMove legal.find: to === OFF refused",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "  const m = legal.find((x) => x.from === from && x.to === to && x.die === die);", "new": "  const m = to === OFF ? undefined : legal.find((x) => x.from === from && x.to === to && x.die === die);"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G52", "stage": 16}, "text": {"must": ["once every checker is home", "uses up its number"]}}
+  },
+  {
+    "id": "SERVER-UNDO-AFTER-LAST-NUMBER",
+    "phase": "server",
+    "rule": "Until End Turn, undo keeps stepping the turn's moves back, even after the last number was used.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts actionUndo head: turnOver refusal",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "function actionUndo() {\n  if (game.turn !== HUMAN || game.phase !== \"move\" || game.winner) return;\n  const am = game.history.pop();", "new": "function actionUndo() {\n  if (game.turn !== HUMAN || game.phase !== \"move\" || game.winner) return;\n  if (game.turnOver) {\n    game.message = \"Nothing to undo.\";\n    return;\n  }\n  const am = game.history.pop();"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G23", "aspect": "lastnumber", "stage": 10}, "text": {"must": ["taking the turn's moves back one at a time"]}}
+  },
+  {
+    "id": "SERVER-UNDO-BAR-ENTRY-COUNTS",
+    "phase": "server",
+    "rule": "Undoing a bar entry puts the board back exactly — the bar and the points as they were.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts reverseMove: from === BAR branch",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "  if (am.from === BAR) {", "new": "  if (false) {"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G51", "aspect": "undo", "stage": 14}, "text": {"must": ["Undo puts the board back exactly as it was"]}}
+  },
+  {
+    "id": "SERVER-UNDO-BEAROFF-COUNTS",
+    "phase": "server",
+    "rule": "Undoing a bear-off puts the board back exactly — the off tray and the points as they were.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts reverseMove: to === OFF branch",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "  if (am.to === OFF) {", "new": "  if (false) {"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G52", "aspect": "undo", "stage": 16}, "text": {"must": ["Undo puts the board back exactly as it was"]}}
+  },
+  {
+    "id": "SERVER-WHOLE-GAME-STOPS",
+    "phase": "server",
+    "rule": "A whole game driven through the API keeps going until one side wins; it stops only then.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts refreshHumanTurn condition",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "  if (g.remainingDice.length === 0 || legalMovesNow(b, HUMAN, g.remainingDice).length === 0) {", "new": "  if (g.remainingDice.length === 0 || (b.bar.white > 0 && legalMovesNow(b, HUMAN, g.remainingDice).length === 0)) {"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G15", "stage": 18}, "text": {"must": ["whole game through your server", "stops partway"]}}
   }
 ]

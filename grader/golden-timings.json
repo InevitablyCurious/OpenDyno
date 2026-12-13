@@ -1,13 +1,14 @@
 {
   "_comment": "Test-execution milliseconds for each gate file against the golden. report.mjs budgets a runner at STARTUP_ALLOWANCE + this * MULTIPLIER. Regenerate with `node measure-golden-timings.mjs`; a missing file falls back to the flat runner timeout.",
-  "measured_at": "2026-12-04T12:53:11.310Z",
+  "measured_at": "2026-12-13T00:22:22.118Z",
   "files": {
-    "backend/determinism.test.ts": 170.85,
-    "backend/edge/edge-gates.test.ts": 2.27,
-    "backend/gates-01-08.test.ts": 3.14,
-    "backend/gates-09-12.test.ts": 623.07,
-    "backend/gates-13-16.test.ts": 1030.49,
-    "backend/gates-14-30.test.ts": 235.82,
-    "backend/server-path-integrity.test.ts": 2493.04
+    "backend/determinism.test.ts": 174.76,
+    "backend/edge/edge-gates.test.ts": 2.61,
+    "backend/gates-01-08.test.ts": 6.6,
+    "backend/gates-09-12.test.ts": 634.69,
+    "backend/gates-13-16.test.ts": 1160.8,
+    "backend/gates-14-30.test.ts": 290.85,
+    "backend/server-move-kinds.test.ts": 520.11,
+    "backend/server-path-integrity.test.ts": 2809.38
   }
 }

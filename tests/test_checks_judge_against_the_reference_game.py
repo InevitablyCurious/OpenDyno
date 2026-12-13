@@ -370,6 +370,16 @@ REFERENCE = ExceptionList(
             "the AI's chosen moves are replayed in golden state by "
             "replayAndAssertLegal, which is what decides legality.",
         ),
+        entry(
+            "G51",
+            "the server's bar entry is compared to golden.applyMove of the same move "
+            "(playsIt).",
+        ),
+        entry(
+            "G52",
+            "the server's exact and bigger bear-offs are each compared to "
+            "golden.applyMove of the same move (playsIt).",
+        ),
     ],
 )
 
