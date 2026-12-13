@@ -576,7 +576,6 @@ PINNED_GAPS = frozenset({
     "G40.words",
     "G41",
     "G41.bothdice",
-    "G43",
     "G44",
     "G44.smaller",
     "G45",

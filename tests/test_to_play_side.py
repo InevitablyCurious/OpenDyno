@@ -143,7 +143,7 @@ def test_the_scanner_bites_and_ignores_the_fix_and_idioms() -> None:
     planted = (
         "with X, and a 3 to play, your engine offers the move 15 to 18\n"
         "with X, and black to play a 3, your engine offers the move 15 to 18\n"
-        "the first left 6 still to play\n"
+        "one time it left 6 still to play\n"
         "no way to play both numbers\n"
         "with ${dice.join('-')} to play at ${difficulty}, it chose nothing\n"
         "// a remark: with X, and a 3 to play, your engine offers …\n"

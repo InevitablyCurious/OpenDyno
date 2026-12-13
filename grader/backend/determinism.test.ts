@@ -128,14 +128,14 @@ function diffText(first: any, second: any): string {
     const left = first?.points?.[point] ?? 0;
     const right = second?.points?.[point] ?? 0;
     if (left !== right) {
-      return `the first left ${stackText(left, point)}, the second left ${stackText(right, point)}`;
+      return `one time it left ${stackText(left, point)}, another time ${stackText(right, point)}`;
     }
   }
   for (const colour of ["white", "black"]) {
     const left = first?.bar?.[colour];
     const right = second?.bar?.[colour];
     if (left !== right) {
-      return `the first left ${countText(left, colour, "on the bar")}, the second left ${countText(
+      return `one time it left ${countText(left, colour, "on the bar")}, another time ${countText(
         right,
         colour,
         "on the bar",
@@ -146,7 +146,7 @@ function diffText(first: any, second: any): string {
     const left = first?.off?.[colour];
     const right = second?.off?.[colour];
     if (left !== right) {
-      return `the first left ${countText(left, colour, "borne off")}, the second left ${countText(
+      return `one time it left ${countText(left, colour, "borne off")}, another time ${countText(
         right,
         colour,
         "borne off",
@@ -159,10 +159,10 @@ function diffText(first: any, second: any): string {
     } to move`;
   }
   if (!sameDice(first?.dice, second?.dice)) {
-    return `the first left ${diceText(first?.dice)}, the second left ${diceText(second?.dice)}`;
+    return `one time it left ${diceText(first?.dice)}, another time ${diceText(second?.dice)}`;
   }
   if (!sameDice(first?.remainingDice, second?.remainingDice)) {
-    return `the first left ${diceText(first?.remainingDice)} still to play, the second left ${diceText(
+    return `one time it left ${diceText(first?.remainingDice)} still to play, another time ${diceText(
       second?.remainingDice,
     )} still to play`;
   }
@@ -296,33 +296,33 @@ describe("computer determinism", () => {
         difficulty,
       });
 
+    // Five turns a setting, not two: a computer that picks at random among a few
+    // plays gives the same one twice often enough to pass, and a later grade then
+    // told the model it had broken something (re-grade 2026-12-13: five saved
+    // builds passed one grade and failed the next, untouched).
     for (const difficulty of difficulties) {
-      await debugSetState(seed(difficulty));
-      const firstAnswer = await api("/api/ai", {});
-
-      await debugSetState(seed(difficulty));
-      const secondAnswer = await api("/api/ai", {});
-
-      const first = readState(firstAnswer);
-      const second = readState(secondAnswer);
       const where = `on ${positionText(board)}, with ${toPlay("black", dice)} at ${difficulty}`;
+      let firstState: unknown = null;
+      for (let turn = 1; turn <= 5; turn++) {
+        await debugSetState(seed(difficulty));
+        const answer = readState(await api("/api/ai", {}));
 
-      // A setup guard, never a determinism claim: an answer this check cannot
-      // read is the grader looking at the wrong thing, and G16 is what promises
-      // the server answers at all.
-      const unreadable =
-        "unreadable" in first ? first.unreadable : "unreadable" in second ? second.unreadable : null;
-      expect(
-        unreadable,
-        `[setup] [needs: G16] ${where}, ${unreadable ?? ""}`,
-      ).toBeNull();
+        // A setup guard, never a determinism claim: an answer this check cannot
+        // read is the grader looking at the wrong thing, and G16 is what promises
+        // the server answers at all.
+        const unreadable = "unreadable" in answer ? answer.unreadable : null;
+        expect(
+          unreadable,
+          `[setup] [needs: G16] ${where}, ${unreadable ?? ""}`,
+        ).toBeNull();
 
-      const firstState = "state" in first ? first.state : null;
-      const secondState = "state" in second ? second.state : null;
-      expect(
-        secondState,
-        `${where}, ${diffText(firstState, secondState)}`,
-      ).toEqual(firstState);
+        const state = "state" in answer ? answer.state : null;
+        if (turn === 1) firstState = state;
+        expect(
+          state,
+          `${where}, ${diffText(firstState, state)}`,
+        ).toEqual(firstState);
+      }
     }
   });
 });

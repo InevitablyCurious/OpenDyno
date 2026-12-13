@@ -192,7 +192,7 @@
     "G43": {
       "name": "The computer's turn through the server answers the same way twice",
       "what": "Run twice on the same state and dice, the computer's turn through POST /api/ai makes the same moves both times.",
-      "how": "The software team seeds the same position and dice and runs the computer's turn through POST /api/ai twice; the two answers must be identical. A difference is told with the position, the dice, the difficulty and the two different answers.",
+      "how": "The software team seeds the same position and dice and runs the computer's turn through POST /api/ai five times at each difficulty; every answer must be identical. A difference is told with the position, the dice, the difficulty and the two different answers.",
       "looks": "code"
     },
     "G44": {
