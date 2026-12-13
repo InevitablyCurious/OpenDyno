@@ -207,7 +207,47 @@
     "spec": "golden/src/server.ts:346-356; chunk-03.md (doubling)",
     "plant": {"replace": [{"file": "src/server.ts", "old": "game.cube.owner = HUMAN;", "new": "game.cube.owner = AI;"}]},
     "checks": 3,
-    "expect": {"told": {"check": "G24", "aspect": "owner", "stage": 17}, "text": {"must": ["double", "cube", "owner"]}}
+    "expect": {"told": {"check": "G24", "aspect": "taken", "stage": 17}, "text": {"must": ["taken double"], "must_not": ["changed nothing"]}}
+  },
+  {
+    "id": "SERVER-DOUBLE-IGNORED",
+    "phase": "server",
+    "rule": "An answer to the computer's waiting double changes nothing — the answer is ignored.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts actionRespondDouble accept branch",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "function actionRespondDouble(body: any) {\n  if (game.phase !== \"doubleOffered\" || game.doubleOfferedBy !== AI || game.winner) return;", "new": "function actionRespondDouble(body: any) {\n  return;\n  if (game.phase !== \"doubleOffered\" || game.doubleOfferedBy !== AI || game.winner) return;"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G24", "aspect": "ignored", "stage": 17}, "text": {"must": ["changed nothing"]}}
+  },
+  {
+    "id": "SERVER-DOUBLE-TWICE",
+    "phase": "server",
+    "rule": "The cube doubles once at the take, not once at the offer and again at the take.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts actionAi offer branch (cube value untouched until the take)",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "    if (dec.action === \"double\") {\n      game.phase = \"doubleOffered\";", "new": "    if (dec.action === \"double\") {\n      game.cube.value *= 2;\n      game.phase = \"doubleOffered\";"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G24", "aspect": "taken", "stage": 17}, "text": {"must": ["taken double"], "must_not": ["changed nothing"]}}
+  },
+  {
+    "id": "SERVER-DOUBLE-TWICE-WRONG-SIDE",
+    "phase": "server",
+    "rule": "The taken cube is worth two and the taker's — not doubled twice and handed to the computer.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts actionAi offer + actionRespondDouble accept",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "    if (dec.action === \"double\") {\n      game.phase = \"doubleOffered\";", "new": "    if (dec.action === \"double\") {\n      game.cube.value *= 2;\n      game.phase = \"doubleOffered\";"}, {"file": "src/server.ts", "old": "game.cube.owner = HUMAN;", "new": "game.cube.owner = AI;"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G24", "aspect": "taken", "stage": 17}, "text": {"must": ["taken double"], "must_not": ["changed nothing"]}}
+  },
+  {
+    "id": "SERVER-DOUBLE-LEFTOVER-PASS",
+    "phase": "server",
+    "rule": "A leftover doubleOfferedBy after an otherwise-correct take is not a fault.",
+    "side": "n-a",
+    "spec": "chunk-03.md names doubleOfferedBy; it never requires emptying it on an answer",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "    game.doubleOfferedBy = null;\n    game.aiCubeDone = true;", "new": "    game.aiCubeDone = true;"}]},
+    "checks": 3,
+    "expect": {"pass": true}
   },
   {
     "id": "SERVER-UNDO-HIT",

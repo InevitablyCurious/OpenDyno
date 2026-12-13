@@ -436,22 +436,36 @@ describe("Backgammon backend server-path integrity", () => {
         ? "[aspect: lost] [needs: G12 G35] the computer's own cube function said double, and its turn never offered it"
         : "[aspect: never] [needs: G12 G35] the computer never offered a double";
     expect(play.phase, noOffer).toBe("doubleOffered");
+    // A leftover doubleOfferedBy is not a fault — the spec never says the field
+    // is emptied on an answer — so "ignored" means NOTHING moved. Read the state
+    // before the answer and compare after: phase, the cube's value and owner,
+    // whose turn, and the board.
+    const prior = await getState();
     const res = await api("/api/double/respond", { accept: true });
-    // Measured (run 1795616677 L3, 2026-11-25): told three rounds "the state
-    // doesn't make the cube worth two", the model never learnt its server had
-    // ignored the answer — still in doubleOffered, the cube untouched — because
-    // the handler took answers only on the player's own turn.
-    const answered = res.phase !== "doubleOffered" && res.doubleOfferedBy == null;
-    expect(
-      answered || res.cube.value === 2,
-      `[aspect: ignored] the player answered the computer's double through /api/double/respond with {accept: true}, and your server changed nothing: still phase "${res.phase}" with the offer from "${res.doubleOfferedBy}", the cube at ${res.cube.value}, turn "${res.turn}"`,
-    ).toBe(true);
-    expect(res.cube.value, `[aspect: value] after the player took the computer's double, your server's cube is worth ${res.cube.value}`).toBe(2);
-    const OWNER = "[aspect: owner] the taken cube was not the player's";
-    expect(res.cube.owner, OWNER).toBe("white");
     const state = await getState();
-    expect(state.cube.value, `[aspect: value] after the player took the computer's double, your server's cube reads back as worth ${state.cube.value}`).toBe(2);
-    expect(state.cube.owner, OWNER).toBe("white");
+    const boardShape = (s: any) => JSON.stringify([s.points, s.bar.white, s.bar.black, s.off.white, s.off.black]);
+    const moved =
+      res.phase !== prior.phase ||
+      res.cube.value !== prior.cube.value ||
+      res.cube.owner !== prior.cube.owner ||
+      res.turn !== prior.turn ||
+      boardShape(res) !== boardShape(prior);
+    expect(
+      moved,
+      `[aspect: ignored] the player answered the computer's double through /api/double/respond with {accept: true}, and your server changed nothing: still phase "${prior.phase}", the cube at ${prior.cube.value} and owned by ${prior.cube.owner ?? "nobody"}, turn "${prior.turn}"`,
+    ).toBe(true);
+
+    // The answer moved something, so it was handled. Judged once, everything
+    // measured wrong together — the value when it is not 2, the owner when it
+    // is not the player's — then the rule (a taken double is worth two and
+    // belongs to the side that took it).
+    const wrong: string[] = [];
+    if (state.cube.value !== 2) wrong.push(`the cube is worth ${state.cube.value}`);
+    if (state.cube.owner !== "white") wrong.push(`${state.cube.owner === "black" ? "the computer" : "nobody"} owns ${wrong.length ? "it" : "the cube"}`);
+    expect(
+      wrong.length === 0,
+      `[aspect: taken] after the player takes the computer's double, ${wrong.join(" and ")}`,
+    ).toBe(true);
 
     // The doubler still plays the turn it doubled on: the computer moves before
     // the player rolls (run 1793642496's build handed the turn straight back,

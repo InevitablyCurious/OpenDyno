@@ -392,6 +392,11 @@ EXCEPTIONS = ExceptionList(
             "{measured} slot: the cube owner's field name rides the finding, "
             "not the G-20.owner.md template.",
         ),
+        entry(
+            "SERVER-DOUBLE-IGNORED",
+            "{measured} slot: 'changed nothing' rides the finding, not the "
+            "G-24.ignored.md text.",
+        ),
     ],
 )
 

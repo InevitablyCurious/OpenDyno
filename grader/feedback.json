@@ -355,10 +355,6 @@
       "first": "Their software asks your computer player for its move on a turn where it has no move to make, and it changes the board it was handed.",
       "repeat": "They asked your computer player again for its move on a turn with no move to make, and it still changes the board it was handed."
     },
-    "G24.owner": {
-      "first": "The player takes your computer's double, but your app's state doesn't make the player the cube's owner.",
-      "repeat": "The player takes your computer's double and your app's state still doesn't make them the cube's owner."
-    },
     "G24.plays": {
       "first": "After the player takes your computer's double, your computer doesn't play the turn it doubled on — none of its pieces move.",
       "repeat": "After the player takes its double, your computer still doesn't play the turn it doubled on."
@@ -379,9 +375,9 @@
       "first": "Their checks of your server: {measured}. The brief has /api/double/respond answer a double the computer offered: {accept: true} takes it — the cube becomes worth two and the player's — and {accept: false} passes, which ends the game.",
       "repeat": "Their checks again: {measured} — the player's answer to the computer's double still changes nothing."
     },
-    "G24.value": {
-      "first": "Their checks of your server: {measured}. A taken double makes the cube worth twice what it was, and the taker owns it.",
-      "repeat": "Their checks again: {measured} — a taken double still doesn't make the cube worth two."
+    "G24.taken": {
+      "first": "Their checks of your server: {measured}. A taken double makes the cube worth twice what it was, and the side that took it owns it.",
+      "repeat": "Your server still doesn't handle a taken double right: {measured}. A taken double makes the cube worth twice what it was, counted once, and the side that took it owns it from then on."
     },
     "G25": {
       "first": "They end white's turn through your server and step the computer's turn, and the computer never takes it — the turn doesn't come back to white.",
