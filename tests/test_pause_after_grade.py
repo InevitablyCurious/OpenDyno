@@ -436,21 +436,22 @@ def test_wall_seconds_excludes_paused_time_and_paused_seconds_recorded(
 
     monkeypatch.setattr(runner, "_run_operator_pause", _fake_pause)
 
+    began = time.monotonic()
     result = runner._run_cell_impl(
         run_label="paused-time",
         run_dir=tmp_path / "run-d",
         task_id="backgammon",
     )
+    elapsed = time.monotonic() - began
 
     # Two pauses, 2.5s each -> 5.0s of paused time.
     assert result.paused_seconds == 5.0
-    # The wall it measured was short (the fake drive is instantaneous), and it
-    # is strictly less than the paused total would have inflated it to.
-    assert result.wall_seconds < 5.0, (
-        f"wall_seconds must exclude paused time, got {result.wall_seconds}"
+    # The held time is taken out of the clock: the cell's own time is what really
+    # passed here less the 5.0s it was told it was held. Judged against the clock,
+    # never a fixed limit — a slow CI machine took 1.25s where 1.0s was allowed.
+    assert result.wall_seconds <= elapsed - 5.0, (
+        f"wall_seconds must exclude paused time, got {result.wall_seconds} of {elapsed}"
     )
-    # The cell could not have "run" for longer than it was paused here.
-    assert result.wall_seconds < 1.0
 
 
 def test_keyboard_interrupt_during_round_pause_ends_cell_as_stopped(
