@@ -829,10 +829,10 @@ export async function runPreGate(): Promise<PreGateResult> {
 
     const skipPagePart = process.env.BENCH_PAGE_NEEDED === "0";
     if (skipPagePart) {
-      // The selection names no page check, so none of the browser work below has
-      // a grader. Every page-part id is marked not-graded (they are out of scope
-      // anyway) and the skip is said out loud once; every API check measured
-      // above still counts.
+      // The pass's scope names no page check, so none of the browser work below
+      // has a grader. Every page-part id is marked not-graded (they are out of
+      // scope anyway) and the skip is said out loud once; every API check
+      // measured above still counts.
       for (const testId of REQUIRED_STATIC_TESTIDS) {
         pageNotGraded.add(`REQ-TESTID/testid.${testId}`);
         pageNotGraded.add(`REQ-TESTID/id.${testId}`);

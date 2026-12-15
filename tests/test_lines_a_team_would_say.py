@@ -551,6 +551,24 @@ def test_no_measurement_speaks_the_graders_own_words() -> None:
     assert not found, "\n".join(found)
 
 
+def test_respec_headers_do_not_speak_the_graders_own_words() -> None:
+    respec = (
+        Path(__file__).resolve().parents[1]
+        / "task"
+        / "backgammon"
+        / "prompts"
+        / "respec"
+    )
+    paths = sorted(respec.rglob("*.md"))
+    assert len(paths) == 18
+    found = []
+    for p in paths:
+        lines = p.read_text(encoding="utf-8").splitlines()
+        if lines and _OUR_TALK.search(lines[0]):
+            found.append(f"{p.name}: {lines[0]}")
+    assert not found, "\n".join(found)
+
+
 # ── A step waits only on a check its own phase grades ────────────────────────
 
 

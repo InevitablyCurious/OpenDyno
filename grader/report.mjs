@@ -467,10 +467,12 @@ function phaseLogPath(label) {
 export const ROSTER = loadRoster(rosterArg);
 export const MATCHER = makeMatcher(ROSTER);
 
-// Does this pass need the pregate's browser PAGE part at all? A check-set pass
-// that names no conformance page gate must not open a page; the pregate reads
-// this from its own env because it runs as a child of this process.
-env.BENCH_PAGE_NEEDED = pagePartNeeded(ROSTER, CHECK_SET) ? "1" : "0";
+// Does this pass need the pregate's browser PAGE part at all? It runs when the
+// pass's SCOPE (layer ∪ checks — the same `gateInScope` membership rule the
+// verdict uses) puts any conformance page-part gate in scope; a pass whose scope
+// names no page check must not open a page. The pregate reads this from its own
+// env because it runs as a child of this process.
+env.BENCH_PAGE_NEEDED = pagePartNeeded(ROSTER, SCOPE) ? "1" : "0";
 
 // A LAYER RUN NEEDS LAYERS. Without them every phase is unplaceable, so a
 // pass would either grade nothing or grade everything under a header claiming

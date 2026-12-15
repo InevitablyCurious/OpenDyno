@@ -4,8 +4,10 @@ Covers word-boundary phrase matching, schema validation (including the board
 `layer`/`baseline` fields), the board phase's exclusion from the engine+AI fast
 tier, the port allocator's reserved block, xfail evaluation (FINDING vs XPASS vs
 FAIL), the additive first/repeat merge, the no-earlier-stage-tells rule, the
-per-row timeout + one-shot boot-flake retry policy, and the two-phase (fast tier
-then server tier) scheduler — no grader, no node, well under a second.
+per-row timeout + one-shot boot-flake retry policy, the two-phase (fast tier
+then server tier) scheduler, and the scope-equivalence pin that
+`BackendAdapter.select_checks` is `PromptPack.cumulative_checks` for every
+phase — no grader, no node, well under a second.
 """
 
 import os
@@ -20,7 +22,10 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from harness.prompt_pack import PromptPack
+from tools.faults import adapters
 from tools.faults import catalogue as cat
+from tools.faults.adapters import BackendAdapter
 from tools.faults.grade import _descendants, _kill_process_group_and_tree
 from tools.faults.ports import RESERVED, free_blocks
 from tools.faults.run import (
@@ -230,6 +235,25 @@ def test_board_rows_are_not_in_the_fast_tier():
     assert board, "the board catalogue collected no rows"
     assert all(row["phase"] == "board" for row in board)
     assert {row["id"] for row in fast}.isdisjoint({row["id"] for row in board})
+
+
+# --- the grade scope is one rule (the adapter mirrors the prompt pack) --------
+
+
+def test_select_checks_matches_cumulative_checks_for_all_phases() -> None:
+    """`BackendAdapter.select_checks` must BE `PromptPack.cumulative_checks`.
+
+    The board rows' `checks` param is handed straight to the grader's
+    `--checks-file`, so the union has to be the live runner's own, exactly:
+    a second hand-kept copy could drift and grade a row over a different set
+    than production.
+    """
+    pack = PromptPack(adapters.PHASE_PLAN.parent)
+    adapter = BackendAdapter()
+    for k in range(1, 8):
+        assert adapter.select_checks({"checks": {"phase": k}}) == list(
+            pack.cumulative_checks(k)
+        ), k
 
 
 # --- port allocator (F6) -----------------------------------------------------

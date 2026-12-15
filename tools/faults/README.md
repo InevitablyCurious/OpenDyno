@@ -79,9 +79,12 @@ The board phase is the fourth phase, and it is OPT-IN.
 does NOT include it. Part A's engine + AI + server contract (80 rows) is
 deliberately unchanged, so a default run stays exactly what it was.
 
-Board rows carry `layer` (an int `1`..`3`) and grade at the row's layer with the
-grader's `--layer N`; there is no `--checks-file` (the grader's scope is the
-layer, and a checks file beside `--layer` would subsume it). The grader grades
+Board rows carry `layer` (an int `1`..`3`) and grade with BOTH the grader's
+`--layer N` and the row's cumulative `--checks-file` (the 92-id backend union,
+written by `run_grader`); the grader's scope is the UNION of the two
+(`grader/gate-results.mjs` `gateInScope`: the layer puts the page gates in
+scope, the checks file carries the backend set — a checks file does NOT subsume
+the layer). The grader grades
 layers 1..N and reports gates above `N` as `not_graded`. The four board phases
 map to a layer: phase-plan index 4 → layer 1, 5 → layer 2, 6 → layer 3, 7 →
 layer 3.
@@ -207,8 +210,9 @@ rule, or a line-completeness finding) sets `axis: "none"` and omits both.
 - an int phase-plan index `K` → grade with the CUMULATIVE union of phases 1..K
   (phase 1 = engine, 2 = AI, 3 = server), read from
   `task/backgammon/prompts/phase-plan.json`. Same as `{"phase": K}`.
-- a board row still writes the matching phase-plan index (`4`..`7`), but its
-  grade is scoped by `--layer N` alone, never by a `--checks-file` (see "Board
+- a board row still writes the matching phase-plan index (`4`..`7`); its grade
+  is scoped by `--layer N` UNION the cumulative `--checks-file` (the page gates
+  enter scope via the layer, the backend set via the checks file — see "Board
   phase (part B)").
 - a list of check ids → grade exactly those.
 
@@ -363,8 +367,9 @@ When the class phase lands, it is ROWS plus one adapter, never a new runner:
    runs no grader subprocess), then map the phase name in `PHASE_KIND`. The
    `Adapter` ABC (`select_checks` / `build_argv` / `layer_for`) is the contract.
    The live grader argv is built in `tools/faults/grade.py:run_grader`, NOT
-   `Adapter.build_argv` (which has zero callers); board's `--layer N` is wired
-   there via the adapter's `layer_for(row)`.
+   `Adapter.build_argv` (which has zero callers); a board row's `--checks-file`
+   (the cumulative union) and `--layer N` are wired there via the adapter's
+   `layer_for(row)`.
 2. New **rows** in `tools/faults/catalogue/class.json` with `"phase": "class"`.
    Keep slow rows out of the pytest fast tier (under `tools/faults/`, never a
    `test_*.py` under `tests/`).

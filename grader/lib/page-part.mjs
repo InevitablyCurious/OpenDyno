@@ -18,6 +18,8 @@
 // disagree about what was graded.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { gateInScope } from "../gate-results.mjs";
+
 // The REQ-* setup-row prefixes whose check is measured THROUGH a browser page.
 // A roster gate's `key` is the `checks.json` setup row's key, so the prefix is
 // the classification: `REQ-RENDER/checker`, `REQ-TESTID/testid.{x}`, …
@@ -42,17 +44,19 @@ export function isPagePartGateKey(key) {
 /**
  * Will this pass run the page part?
  *
- * `checks` is the selected check id/key set, or `null` for a full/layer run.
- * A null selection may hold page checks (it may hold anything), so the page part
- * runs; a named selection runs it only when it actually names a conformance
- * page-part gate. This mirrors `gateInScope`'s membership rule (`gate-results.mjs`
- * — `checks.has(gate.id) || checks.has(gate.key)`) restricted to the conformance
- * phase and the page-part prefixes.
+ * `scope` is the pass's selector — `{ layer, checks }` with either field null,
+ * or `null` for a full grade. The page part runs when any conformance
+ * page-part gate is IN SCOPE, judged by the SAME membership rule the verdict
+ * uses (`gateInScope`, `gate-results.mjs`): a `checks` set naming the gate by id
+ * or REQ-* key, or a `layer` at or above the gate's. Deciding from the check set
+ * alone was wrong: a `--layer 1 --checks-file <backend-union>` pass holds ~60
+ * layer-1 page gates, and skipping the page left them `not_run` — a FAIL with
+ * zero problems.
  */
-export function pagePartNeeded(roster, checks) {
-  if (checks == null) return true;
+export function pagePartNeeded(roster, scope) {
+  if (scope == null) return true;
   return roster.gates.some(
-    (g) => g.phase === "conformance" && isPagePartGateKey(g.key) && (checks.has(g.id) || checks.has(g.key)),
+    (g) => g.phase === "conformance" && isPagePartGateKey(g.key) && gateInScope(g, scope),
   );
 }
 

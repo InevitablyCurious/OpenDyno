@@ -3,11 +3,15 @@
 // Two pure functions in `lib/page-part.mjs` carry the whole change, and both
 // have a specific failure mode that a future edit could silently reintroduce:
 //
-//   1. `pagePartNeeded` must decide from the SELECTION (the check ids/keys the
-//      pass was asked to grade). An earlier shape decided from a phase or layer
-//      NUMBER, which meant a set-only grade could start a browser it never
-//      needed — or, worse, skip a page part it was asked for. Pinning the
-//      selection cases here makes a phase/layer-driven rewrite fail loudly.
+//   1. `pagePartNeeded` must decide from the pass's SCOPE — `{ layer, checks }`,
+//      either field null, or `null` for a full grade — and it must use the SAME
+//      membership rule the verdict uses, `gateInScope` from `gate-results.mjs`
+//      (a `checks` set naming the gate by id or REQ-* key, or a `layer` at or
+//      above the gate's). Deciding from the check set alone is wrong: a
+//      `--layer 1 --checks-file <backend-union>` pass holds ~60 layer-1 page
+//      gates, and skipping the page left them `not_run` — a FAIL with zero
+//      problems. The invariant case below pins the page decision to
+//      `gateInScope`, so a second membership rule fails loudly.
 //   2. `createPageBudget` must bound the page part exactly: `assert()` throws
 //      when the budget is exceeded and `race(promise)` rejects when a single
 //      await outlives it, both read from an injectable clock and injectable
@@ -19,6 +23,7 @@
 // Both are pure: no runner, no target, no server, no real timers.
 import { describe, expect, it } from "vitest";
 
+import { gateInScope } from "../gate-results.mjs";
 import {
   PAGE_BUDGET_MARKER,
   PAGE_CLOSE_CAP_MS,
@@ -30,60 +35,112 @@ import {
 } from "../lib/page-part.mjs";
 
 // A small roster shaped like the real one: conformance gates carry the
-// `checks.json` setup-row KEY (which is what classifies them), code gates carry
-// `key: null`. Every id below starts with `c-` so a selection naming an ID can
-// never be mistaken for one naming a key.
+// `checks.json` setup-row KEY (which is what classifies them) and the layer
+// `layers.json` stamps them at, so a layer scope is judged; code gates carry
+// `key: null` and no layer. Every id below starts with `c-` so a scope naming an
+// ID can never be mistaken for one naming a key.
 const roster = {
   gates: [
-    { id: "c-boot", key: "REQ-BIND/boot", phase: "conformance" },
-    { id: "c-state", key: "REQ-STATE/state.{x}", phase: "conformance" },
-    { id: "c-checker", key: "REQ-RENDER/checker", phase: "conformance" },
-    { id: "c-testid", key: "REQ-TESTID/testid.{x}", phase: "conformance" },
-    { id: "c-dom", key: "REQ-TESTID/dom", phase: "conformance" },
-    { id: "c-pregate", key: "REQ-TESTID/pregate", phase: "conformance" },
+    { id: "c-boot", key: "REQ-BIND/boot", phase: "conformance", layer: 3 },
+    { id: "c-state", key: "REQ-STATE/state.{x}", phase: "conformance", layer: 3 },
+    { id: "c-checker", key: "REQ-RENDER/checker", phase: "conformance", layer: 2 },
+    { id: "c-testid", key: "REQ-TESTID/testid.{x}", phase: "conformance", layer: 1 },
+    { id: "c-dom", key: "REQ-TESTID/dom", phase: "conformance", layer: 1 },
+    { id: "c-pregate", key: "REQ-TESTID/pregate", phase: "conformance", layer: 1 },
     { id: "G01", key: null, phase: "backend" },
   ],
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 1. THE SKIP DECISION — from the SELECTION, never a phase/layer number
+// 1. THE SKIP DECISION — from the pass's SCOPE (layer ∪ checks), by the verdict's
+//    own `gateInScope` rule
 // ─────────────────────────────────────────────────────────────────────────────
 
-describe("pagePartNeeded — the page part runs only when the selection names a page gate", () => {
-  it("runs for no selection at all: an unscoped pass may hold page checks", () => {
-    // `null` is the full/layer run. It is not a selection that excluded the
-    // page: it may hold anything, so the page part must be available.
+describe("pagePartNeeded — the page part runs when any conformance page gate is in scope", () => {
+  it("runs for a full grade: no scope at all may hold page checks", () => {
+    // `null` is the full grade. It is not a scope that excluded the page: it may
+    // hold anything, so the page part must be available.
     expect(pagePartNeeded(roster, null)).toBe(true);
   });
 
-  it("skips a selection of API-only conformance keys", () => {
-    // Boot is measured over HTTP. Selecting ONLY it must not start a browser.
-    expect(pagePartNeeded(roster, new Set(["REQ-BIND/boot"]))).toBe(false);
+  it("skips a check set of API-only conformance keys", () => {
+    // Boot is measured over HTTP. Scoping to ONLY it must not start a browser.
+    expect(pagePartNeeded(roster, { checks: new Set(["REQ-BIND/boot"]) })).toBe(false);
     // The `{x}` template is a page-family key but this one is state, not page.
-    expect(pagePartNeeded(roster, new Set(["REQ-STATE/state.{x}"]))).toBe(false);
+    expect(pagePartNeeded(roster, { checks: new Set(["REQ-STATE/state.{x}"]) })).toBe(false);
   });
 
-  it("skips a selection of backend code checks", () => {
-    expect(pagePartNeeded(roster, new Set(["G01"]))).toBe(false);
+  it("skips a check set of backend code checks", () => {
+    expect(pagePartNeeded(roster, { checks: new Set(["G01"]) })).toBe(false);
   });
 
   it("runs for a selected page singleton key", () => {
-    expect(pagePartNeeded(roster, new Set(["REQ-RENDER/checker"]))).toBe(true);
+    expect(pagePartNeeded(roster, { checks: new Set(["REQ-RENDER/checker"]) })).toBe(true);
   });
 
   it("runs for a selected page template key", () => {
-    expect(pagePartNeeded(roster, new Set(["REQ-TESTID/testid.{x}"]))).toBe(true);
+    expect(pagePartNeeded(roster, { checks: new Set(["REQ-TESTID/testid.{x}"]) })).toBe(true);
   });
 
   it("runs when a page gate is selected BY ID, not by key", () => {
-    // The membership rule is `checks.has(gate.id) || checks.has(gate.key)` —
-    // a selection addressing the gate by its roster id is just as authoritative
-    // as one addressing it by its key.
-    expect(pagePartNeeded(roster, new Set(["c-checker"]))).toBe(true);
+    // `gateInScope` names a gate by `checks.has(gate.id) || checks.has(gate.key)` —
+    // a scope addressing the gate by its roster id is just as authoritative as
+    // one addressing it by its key.
+    expect(pagePartNeeded(roster, { checks: new Set(["c-checker"]) })).toBe(true);
   });
 
   it("skips the pregate harness-integrity check — it carries a page prefix but opens no page", () => {
-    expect(pagePartNeeded(roster, new Set(["REQ-TESTID/pregate"]))).toBe(false);
+    expect(pagePartNeeded(roster, { checks: new Set(["REQ-TESTID/pregate"]) })).toBe(false);
+  });
+
+  it("runs for a LAYER that puts page gates in scope, even when the check set names none", () => {
+    // THE BUG this pins. A layer phase graded `--layer 1 --checks-file
+    // <backend-union>` names no page key, yet ~60 layer-1 page gates are in scope
+    // (layer ∪ checks). Deciding from the check set alone skipped the page part
+    // and left every one of them `not_run` — FAIL with zero problems.
+    expect(pagePartNeeded(roster, { layer: 1, checks: new Set(["G01", "REQ-BIND/boot"]) })).toBe(true);
+  });
+
+  it("runs for a layer alone, with no check set", () => {
+    expect(pagePartNeeded(roster, { layer: 1, checks: null })).toBe(true);
+    // c-checker is layer 2: a layer-2 scope grades everything at or below 2, so
+    // it reaches c-checker too — the layer is a CEILING, not an exact match.
+    expect(pagePartNeeded(roster, { layer: 2, checks: null })).toBe(true);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 1b. THE INVARIANT — the page decision IS `gateInScope`, never a second rule
+//
+// The verdict decides what was graded with `gateInScope`; the pregate decides
+// whether to open a page with `pagePartNeeded`. If the two ever disagree, page
+// gates come out `not_run` (a FAIL with no problem to tell) or a browser is paid
+// for nothing. So the page decision is pinned to the verdict's own predicate for
+// every scope shape — a future hand-rolled membership check fails here.
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe("pagePartNeeded — the page decision is the verdict's own membership rule", () => {
+  it("equals `any conformance page-part gate in scope` for every scope shape", () => {
+    const scopes: Array<[string, unknown]> = [
+      ["full grade", null],
+      ["layer 1", { layer: 1, checks: null }],
+      ["layer 2", { layer: 2, checks: null }],
+      ["layer 3", { layer: 3, checks: null }],
+      ["checks: backend only", { checks: new Set(["G01"]) }],
+      ["checks: API conformance only", { checks: new Set(["REQ-BIND/boot"]) }],
+      ["layer 1 ∪ backend union", { layer: 1, checks: new Set(["G01", "REQ-BIND/boot"]) }],
+      ["checks: pregate only", { checks: new Set(["REQ-TESTID/pregate"]) }],
+    ];
+
+    for (const [label, scope] of scopes) {
+      // `gateInScope` destructures its scope, so `null` cannot be handed to it;
+      // the full grade is the empty selector — both bounds null ⇒ every gate is
+      // in scope, which is the same answer the predicate gives for `{}`.
+      const expected = roster.gates.some(
+        (g) => g.phase === "conformance" && isPagePartGateKey(g.key) && gateInScope(g, scope ?? {}),
+      );
+      expect(pagePartNeeded(roster, scope), label).toBe(expected);
+    }
   });
 });
 

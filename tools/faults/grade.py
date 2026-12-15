@@ -144,11 +144,14 @@ def run_grader(
 ) -> tuple[dict, int]:
     """Run the real grader over `target`; return (report JSON, process-group id).
 
-    A backend phase passes `checks` and no `layer`: the grader scopes to that
-    check list. A board row passes `layer` and no `--checks-file`: the grader's
-    scope is the layer UNION whatever a checks file names, so a checks file
-    beside `--layer` would subsume the layer. The grader sets `BENCH_LAYER`
-    itself from `--layer` (grader/report.mjs:422-424).
+    Every row writes its cumulative `checks` list to a `--checks-file`, so the
+    grader's scope includes exactly that set. A board row ALSO passes
+    `--layer N`, and the grader's scope is the UNION of the layer and the
+    checks file (grader/gate-results.mjs `gateInScope`): the layer puts the page
+    gates in scope while the checks file carries the cumulative backend set,
+    exactly how the live runner grades (`--layer N` + `--checks-file`,
+    harness/grader_run.py). The grader sets `BENCH_LAYER` itself from `--layer`
+    (grader/report.mjs:422-424).
 
     The grader is launched with `start_new_session=True`, so its PID IS its
     process-group id: the caller can name the whole group by that number and
@@ -161,34 +164,21 @@ def run_grader(
         os.environ, BENCH_PORT=str(port), BENCH_WORKERS="2", BENCH_SKIP_CAPTURE="1"
     )
     env.pop("BENCH_LAYER", None)
-    if layer is None:
-        checks_file = Path(str(out) + ".checks")
-        checks_file.write_text("\n".join(checks) + "\n", encoding="utf-8")
-        argv = [
-            "node",
-            "report.mjs",
-            "--target",
-            str(target),
-            "--roster",
-            str(roster),
-            "--checks-file",
-            str(checks_file),
-            "--out",
-            str(out),
-        ]
-    else:
-        argv = [
-            "node",
-            "report.mjs",
-            "--target",
-            str(target),
-            "--roster",
-            str(roster),
-            "--layer",
-            str(layer),
-            "--out",
-            str(out),
-        ]
+    checks_file = Path(str(out) + ".checks")
+    checks_file.write_text("\n".join(checks) + "\n", encoding="utf-8")
+    argv = [
+        "node",
+        "report.mjs",
+        "--target",
+        str(target),
+        "--roster",
+        str(roster),
+        "--checks-file",
+        str(checks_file),
+    ]
+    if layer is not None:
+        argv += ["--layer", str(layer)]
+    argv += ["--out", str(out)]
     started = time.monotonic()
     with log_path.open("w", encoding="utf-8") as log:
         proc = subprocess.Popen(
