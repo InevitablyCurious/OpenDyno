@@ -165,7 +165,7 @@
       ]
     },
     "checks": 6,
-    "expect": { "told": { "check": "F64", "aspect": "shown", "stage": 16 }, "text": { "must": ["isn't working as intended"] } }
+    "expect": { "told": { "check": "F64", "aspect": "shown", "stage": 16 }, "text": { "first": { "must": ["isn't working as intended"] }, "repeat": { "must": ["no Fast Forward button showed"] } } }
   },
   {
     "id": "BOARD-L3-FF-LABEL",

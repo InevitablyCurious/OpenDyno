@@ -58,7 +58,7 @@ def render_told(problems, checks) -> dict:
     for problem in view.visible:
         check = str(problem.get("check", "")).split("\n")[0]
         first, channel = R._told_label(problem, pass_kind="first", among=records)
-        repeat, _ = R._told_label(problem, pass_kind="repeat", among=records)
+        repeat, _ = R._told_label(problem, pass_kind="repeat")
         lines.append(
             {
                 "check": check,

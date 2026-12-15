@@ -134,18 +134,50 @@ _TITLE = re.compile(r"""\b(?:test|it)\(\s*["'`]\[([A-Z]+[0-9]*)\]""")
 _SAYS_SEEN = re.compile(r"\[seen:|\b(?:seenMarker|clickedInWords|noPieceInWords)\(")
 
 
+_HELD = re.compile(r"^\s*(?:const|let)\s+(\w+)\b[^=]*=")
+
+
 def _assertions_with(gate: str, aspect: str) -> list[str]:
-    """The source lines of `gate`'s test that carry `[aspect: <aspect>]`."""
+    """The source lines of `gate`'s test that carry `[aspect: <aspect>]`.
+
+    A line that already says what it saw stands for its aspect on its own. An aspect
+    kept in a variable (`const where = … "[aspect: place] "`) is said by the messages
+    that use the variable, so those lines stand in for it — but only within the same
+    test: a later gate reusing the name does not say this aspect."""
     found: list[str] = []
     for path in [*GRADER.glob("frontend/*.spec.ts"), *GRADER.glob("backend/*.test.ts")]:
         owner = None
-        for line in path.read_text(encoding="utf-8").splitlines():
+        owner_line = -1
+        lines = path.read_text(encoding="utf-8").splitlines()
+        titles = [i for i, line in enumerate(lines) if _TITLE.search(line)]
+        for i, line in enumerate(lines):
             if m := _TITLE.search(line):
                 owner = m.group(1)
+                owner_line = i
             if line.lstrip().startswith("//"):
                 continue
-            if owner == gate and f"[aspect: {aspect}]" in line:
+            if owner != gate or f"[aspect: {aspect}]" not in line:
+                continue
+            if _SAYS_SEEN.search(line):
                 found.append(line)
+                continue
+            # The statement that holds it may start a few lines up, back to this check's title.
+            binding = next(
+                (
+                    h.group(1)
+                    for back in lines[owner_line : i + 1][::-1]
+                    if (h := _HELD.match(back))
+                ),
+                None,
+            )
+            # A user of the binding, but only within this same check (up to the next title).
+            end = next((t for t in titles if t > i), len(lines))
+            users = (
+                [u for u in lines[i + 1 : end] if "${" + binding in u]
+                if binding
+                else []
+            )
+            found.extend(users or [line])
     return found
 
 

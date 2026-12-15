@@ -407,6 +407,13 @@ EXCEPTIONS = ExceptionList(
             "{measured} slot: 'changed nothing' rides the finding, not the "
             "G-24.ignored.md text.",
         ),
+        entry(
+            "BOARD-L1-F30-SOME-UNDRAWN",
+            "two seams: the first-pass phrase is the general triangles.md line "
+            "('triangles aren't drawn right'), which F-30.someundrawn.md never "
+            "says; the repeat phrase is the enumerated painted points carried "
+            "by the finding through the {seen|…} slot.",
+        ),
     ],
 )
 

@@ -63,7 +63,7 @@
     "checks": 5,
     "expect": {
       "told": { "check": "F02", "stage": 6 },
-      "text": { "must": ["aren't set out right"] }
+      "text": { "first": { "must": ["aren't set out right"] }, "repeat": { "must": ["still isn't fully drawn"] } }
     }
   },
   {
@@ -133,7 +133,7 @@
     "checks": 5,
     "expect": {
       "told": { "check": "F43", "aspect": "stacked", "stage": 6 },
-      "text": { "must": ["aren't set out right"] }
+      "text": { "first": { "must": ["aren't set out right"] }, "repeat": { "must": ["still drawn on the same spot"] } }
     }
   },
   {

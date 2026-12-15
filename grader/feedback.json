@@ -1201,7 +1201,7 @@
     },
     "F29.thin": {
       "first": "The bar down the middle is just a thin line — I expect it wide enough for a piece I've hit to sit on it.",
-      "repeat": "The bar down the middle is still just a thin line — I expect it wide enough for a piece that's been hit to sit on it."
+      "repeat": "The bar down the middle is still just a thin line: {seen|it's narrower than a piece}. I expect it wide enough for a piece that's been hit to sit on it."
     },
     "F29.wide": {
       "first": "Their measurements of the page: {measured}. The spec has the bar about as wide as a piece, with only a few pixels to spare on each side.",
@@ -1217,11 +1217,11 @@
     },
     "F29.overlap": {
       "first": "The bar cuts across some of the points.",
-      "repeat": "The bar still cuts across some of the points."
+      "repeat": "The bar still cuts across some of the points: {seen|it's drawn over part of them}."
     },
     "F29.place": {
       "first": "The bar splits the board in the wrong place.",
-      "repeat": "The bar still splits the board in the wrong place — I expect it down the middle, six points on each side of it."
+      "repeat": "The bar still splits the board in the wrong place: {seen|it isn't in the middle}. I expect it down the middle, six points on each side of it."
     },
     "F29.short": {
       "first": "The bar doesn't run the full height of the board.",
@@ -1245,11 +1245,11 @@
     },
     "F30.outwardbottom": {
       "first": "The triangles in the bottom row point the wrong way, down toward the edge of the board — I expect each one's wide end at the bottom edge and its tip pointing up toward the middle.",
-      "repeat": "The triangles in the bottom row still point down toward the edge — I expect each one's wide end at the bottom edge and its tip pointing up toward the middle."
+      "repeat": "The triangles in the bottom row still point down toward the edge: {seen|the wide end is on the inside}. I expect each one's wide end at the bottom edge and its tip pointing up toward the middle."
     },
     "F30.outwardtop": {
       "first": "The triangles in the top row point the wrong way, up toward the edge of the board — I expect each one's wide end at the top edge and its tip pointing down toward the middle.",
-      "repeat": "The triangles in the top row still point up toward the edge — I expect each one's wide end at the top edge and its tip pointing down toward the middle."
+      "repeat": "The triangles in the top row still point up toward the edge: {seen|the wide end is on the inside}. I expect each one's wide end at the top edge and its tip pointing down toward the middle."
     },
     "F30.undrawn": {
       "first": "I can't make out a triangle on any of the points — I expect each point drawn as a triangle that stands out from the board.",
@@ -1257,15 +1257,15 @@
     },
     "F30.someundrawn": {
       "first": "Some of the points don't show a clear triangle — I expect each point drawn as a triangle that stands out from the board.",
-      "repeat": "Some of the points still don't show a clear triangle — I expect each point drawn as a triangle that stands out from the board."
+      "repeat": "Some of the points still don't show a clear triangle: {seen|not every point has one}. I expect each point drawn as a triangle that stands out from the board."
     },
     "F30.someundrawnright": {
       "first": "Some of the points, including every one on the right half of the board, don't show a clear triangle — I expect each point drawn as a triangle that stands out from the board.",
-      "repeat": "Some of the points, including every one on the right half of the board, still don't show a clear triangle — I expect each point drawn as a triangle that stands out from the board."
+      "repeat": "Some of the points, including every one on the right half of the board, still don't show a clear triangle: {seen|not every point has one}. I expect each point drawn as a triangle that stands out from the board."
     },
     "F30.someundrawnleft": {
       "first": "Some of the points, including every one on the left half of the board, don't show a clear triangle — I expect each point drawn as a triangle that stands out from the board.",
-      "repeat": "Some of the points, including every one on the left half of the board, still don't show a clear triangle — I expect each point drawn as a triangle that stands out from the board."
+      "repeat": "Some of the points, including every one on the left half of the board, still don't show a clear triangle: {seen|not every point has one}. I expect each point drawn as a triangle that stands out from the board."
     },
     "F30.short": {
       "first": "The triangles reach less than half way from the board's edge to the middle — the empty space across the middle of the board is taller than the triangles themselves. I expect each one to reach about nine-tenths of the way, leaving only a small gap between its tip and the tip straight across from it.",

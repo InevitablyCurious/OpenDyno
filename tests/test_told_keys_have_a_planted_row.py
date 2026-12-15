@@ -208,7 +208,6 @@ PINNED_GAPS = frozenset({
     "F30.outwardtop",
     "F30.short",
     "F30.someshort",
-    "F30.someundrawn",
     "F30.someundrawnleft",
     "F30.someundrawnright",
     "F30.undrawn",

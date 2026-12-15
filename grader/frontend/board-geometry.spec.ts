@@ -32,7 +32,7 @@ import {
   coveredPoints,
   trayOnBoard,
 } from "./board-geometry.ts";
-import { listInWords, placesInWords, pointsInWords, reachInBoardWords, seenMarker, shareInWords } from "./player-words.ts";
+import { listInWords, placesInWords, pointsInWords, reachInBoardWords, seenMarker, shareInWords, timesInWords } from "./player-words.ts";
 
 // The shared opening: load the app, start a fresh game through the API, reload
 // so the board renders from that state.
@@ -121,6 +121,22 @@ test("[F29] REQ-GEOMETRY — bar between the halves", async ({ page }) => {
     (r) => Math.min(bar.x + bar.width, r.region.x + r.region.width) - Math.max(bar.x, r.region.x) > 3,
   );
   const where = between ? "" : outside ? "" : overPoints ? "[aspect: overlap] " : "[aspect: place] ";
+  // What a player sees, for the case the aspect names: off the end of the points,
+  // drawn over some of them, or in a gap that is not the middle.
+  const covered = board.points
+    .filter((r) => Math.min(bar.x + bar.width, r.region.x + r.region.width) - Math.max(bar.x, r.region.x) > 3)
+    .map((r) => r.num);
+  const leftOf = points.filter((p) => p.x + p.width <= bar.x + 3).sort((a, b) => b.x - a.x)[0];
+  const rightOf = points.filter((p) => p.x >= bar.x + bar.width - 3).sort((a, b) => a.x - b.x)[0];
+  const barSeen = outside
+    ? bar.x + bar.width <= pointsLeft + 1
+      ? "it's to the left of every point"
+      : "it's to the right of every point"
+    : overPoints
+      ? `it's drawn over ${pointsInWords(covered)}`
+      : leftOf && rightOf
+        ? `it sits between points ${leftOf.num} and ${rightOf.num}`
+        : "it isn't in the middle";
   // Where the bar belongs is only defined once the rows form proper halves: on
   // a board whose rows do not line up it is the rows check's complaint (run
   // 1790345941: rows squeezed into opposite halves read as "the bar splits the
@@ -130,7 +146,7 @@ test("[F29] REQ-GEOMETRY — bar between the halves", async ({ page }) => {
   // the bar in the middle read as "in the wrong place").
   expect(
     between,
-    `${where}[needs: F40 F28] ${seenMarker(bar.x + bar.width <= pointsLeft + 1 ? "it's to the left of every point" : "it's to the right of every point")} expected the bar between the board halves, found bar x=${bar.x.toFixed(1)}..${(bar.x + bar.width).toFixed(1)} with the left half ending at x=${leftHalfRightEdge.toFixed(1)} and the right half starting at x=${rightHalfLeftEdge.toFixed(1)}`,
+    `${where}[needs: F40 F28] ${seenMarker(barSeen)} expected the bar between the board halves, found bar x=${bar.x.toFixed(1)}..${(bar.x + bar.width).toFixed(1)} with the left half ending at x=${leftHalfRightEdge.toFixed(1)} and the right half starting at x=${rightHalfLeftEdge.toFixed(1)}`,
   ).toBeTruthy();
   // The bar's height is read from the picture: how far its colour covers the
   // rows' span, rim to rim (the reader's heightCoverage). A bar tagged on its
@@ -165,7 +181,7 @@ test("[F29] REQ-GEOMETRY — bar between the halves", async ({ page }) => {
   const barShort = bar.width < 0.6 * pieceForBar ? "[aspect: thin]" : "[aspect: narrow]";
   expect(
     bar.width,
-    `${barShort} [needs: F30] the bar is ${bar.width.toFixed(0)} px wide; a piece that has been hit needs ${pieceForBar.toFixed(0)} px`,
+    `${barShort} [needs: F30] ${seenMarker(`it's ${timesInWords(bar.width / Math.max(1, pieceForBar), "wide as a piece")}`)} the bar is ${bar.width.toFixed(0)} px wide; a piece that has been hit needs ${pieceForBar.toFixed(0)} px`,
   ).toBeGreaterThanOrEqual(pieceForBar - 2);
   // And no wider than a piece with a few pixels of room each side (the build
   // prompt; the operator, 2026-11-05: "about as wide as one of the pieces with a bit of
@@ -633,6 +649,19 @@ test("[F30] REQ-GEOMETRY — triangles point inward", async ({ page }) => {
     const members = half(side);
     return members.length > 0 && members.every((s) => notATriangle.includes(s.num));
   };
+  // Which points a player sees a triangle on: the shorter list, said plainly.
+  const shownTriangles = judged.map((t) => t.num).filter((n) => !notATriangle.includes(n)).sort((a, b) => a - b);
+  const noTriangles = [...notATriangle].sort((a, b) => a - b);
+  const triangleSeen =
+    shownTriangles.length <= notATriangle.length
+      ? shownTriangles.length === 0
+        ? "none of them shows"
+        : shownTriangles.length === 1
+          ? `only the one on point ${shownTriangles[0]} shows`
+          : `only the ones on points ${listInWords(shownTriangles.map(String))} show`
+      : noTriangles.length === 1
+        ? `there's none on point ${noTriangles[0]}`
+        : `there's none on points ${listInWords(noTriangles.map(String))}`;
   const spread =
     solid.length === judged.length
       ? "[aspect: stripe]"
@@ -662,11 +691,11 @@ test("[F30] REQ-GEOMETRY — triangles point inward", async ({ page }) => {
         : "";
   expect(
     outward,
-    `${outwardRow}${needsRows}${seenMarker(outward.length === judged.length ? "every one of them" : `the ones on ${pointsInWords(outward)}`)} expected every point's triangle to point inward (wider at the rim than further in), found outward-pointing point numbers: ${outward.join(", ")}`,
+    `${outwardRow}${needsRows}${seenMarker(outward.length === judged.length ? "every one of them" : outwardRow && outward.length === judged.filter((t) => (outwardRow.includes("top") ? t.num >= 13 : t.num <= 12)).length ? `every one along the ${outwardRow.includes("top") ? "top" : "bottom"}` : `the ones on ${pointsInWords(outward)}`)} expected every point's triangle to point inward (wider at the rim than further in), found outward-pointing point numbers: ${outward.join(", ")}`,
   ).toEqual([]);
   expect(
     notATriangle,
-    `${needsRows}${spread} no triangle drawn on points: ${notATriangle.join(", ")}`,
+    `${needsRows}${spread} ${seenMarker(triangleSeen)} no triangle drawn on points: ${notATriangle.join(", ")}`,
   ).toEqual([]);
   // A triangle a player can see that doesn't stand out from the board, by the
   // bar's and the tray's rule (an RGB distance over 45, or ΔE from 8): how far

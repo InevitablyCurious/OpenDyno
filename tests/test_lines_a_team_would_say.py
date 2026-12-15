@@ -22,6 +22,7 @@ from tests.test_needs_only_steps import (
     _NEEDS_RE,
     _literals,
     _strip_comments,
+    _quoted_end,
 )
 
 LINES: dict[str, dict[str, str]] = json.loads(
@@ -82,7 +83,10 @@ VAGUE_ON_PURPOSE = {
     "F20": "the line already says where the cube went, back to the middle",
     "F28.rows": "the rows' distance in pixels is no help past the rule it states",
     "F32.blend": "two colours the eye can't tell apart are no clearer as numbers",
-    "F33": "the value belongs to a failed call, told by its own line",
+    "F33.nomove": "the check reports the server's own refusal text, not a position the player would describe",
+    "F33.one": "the check reports the server's own refusal text, not a position the player would describe",
+    "F33.two": "the check reports the server's own refusal text, not a position the player would describe",
+    "F33.three": "the check reports the server's own refusal text, not a position the player would describe",
     "F38": "each button not showing has its own line, by name",
     "F42.onecolour": "every neighbouring pair matches: the line already says all one colour",
     "F51": "the line names the 'Match score' line it saw",
@@ -94,6 +98,7 @@ VAGUE_ON_PURPOSE = {
     "F71": "the value belongs to its aspects, each with its own line",
     "F78.grey": "how far two dice stand out is a measure, not what a player sees",
     "F39.frozen": "the value is the browser's own error",
+    "F39.moves": "the check reports the server's own refusal text, not a position the player would describe",
     "F88.tie": "how many ties it took adds nothing to the freeze",
     "F89.rollbutton": "the value only says at which moment of the opening",
     "F92": "the new dice add nothing to 'it let me roll again'",
@@ -101,6 +106,24 @@ VAGUE_ON_PURPOSE = {
     "F93.readable": "how far the numbers stand out is a measure, not what a player sees",
     "F47.oneatatime": "the line already says all the moves came back at once",
     "G20": "the value belongs to its own aspect, told by that line",
+    "F30.undrawn": "the line already says no point shows a triangle",
+    "F30.stripe": "the line already says every point is a solid stripe",
+    **{
+        f"F38.{part}": "the line names the part it can't find; the window size adds nothing a player would say"
+        for part in (
+            "cube",
+            "difficulty",
+            "double",
+            "endturn",
+            "message",
+            "newgame",
+            "pipblack",
+            "pipwhite",
+            "roll",
+            "turn",
+            "undo",
+        )
+    },
 }
 
 
@@ -329,20 +352,129 @@ def _keeps(text: str, fragment: str) -> bool:
     return re.search(rf"\b{needle}\b", _normalise(text)) is not None
 
 
+_BINDING = re.compile(r"\b(?:const|let)\s+(\w+)\b[^=\n;]*=|\bfunction\s+(\w+)\s*\(")
+
+
+def _raw_literals(code: str):
+    """(start, end, raw source) of every quoted literal, `${…}` left in.
+
+    `_literals` hands back a template's static text only, with its interpolations
+    removed, so a scan for `${` in what it yields never matched: until 2026-12-14
+    this guard passed every line without reading one measurement."""
+    i, n = 0, len(code)
+    while i < n:
+        if code[i] in "\"'`":
+            end = _quoted_end(code, i)
+            yield i, end, code[i:end]
+            i = end
+        else:
+            i += 1
+
+
+def _held_aspects(src: str) -> dict[str, dict[str, set[str]]]:
+    """Per gate -> names whose value carries an aspect: `const where = … "[aspect: place] "`.
+
+    Run 2026-12-14 (board, F30): the triangle check keeps its aspect in `spread`
+    and writes `${spread} no triangle drawn on points: …`. The aspect never sits in
+    the message itself, so a repeat that named no point passed while the check
+    listed them, and the model spent its turn thinking. A binding's statement runs
+    to the first `;` outside brackets and strings. Names are scoped to the gate that
+    declares them, so a name reused by a later gate does not inherit an earlier one's
+    aspects (F29's `where` must not be credited to F70's `${where}`)."""
+    spans = list(_raw_literals(src))
+    bare = list(src)
+    for start, end, _ in spans:
+        for k in range(start + 1, end - 1):
+            bare[k] = " "
+    code = "".join(bare)
+    marks = [(m.start(), m.group(1)) for m in _TITLE.finditer(src)]
+    held: dict[str, dict[str, set[str]]] = {}
+    for m in _BINDING.finditer(code):
+        name = m.group(1) or m.group(2)
+        gate = next((g for p, g in reversed(marks) if p < m.start()), None)
+        # A binding before the first test is a module-level router (layout.spec.ts
+        # ASPECT_OF): shared by every test in the file, keyed under "" (file-wide).
+        scope = gate if gate is not None else ""
+        depth, stop = 0, len(code)
+        for k in range(m.end(), len(code)):
+            c = code[k]
+            if c in "([{":
+                depth += 1
+            elif c in ")]}":
+                depth -= 1
+                if depth < 0:
+                    stop = k
+                    break
+            elif c == ";" and depth == 0:
+                stop = k
+                break
+        aspects: set[str] = set()
+        for start, _, raw in spans:
+            if m.end() <= start < stop:
+                aspects.update(_ASPECT_RE.findall(raw))
+        if aspects:
+            held.setdefault(scope, {}).setdefault(name, set()).update(aspects)
+    return held
+
+
+def _measuring_messages_in(src: str) -> dict[str, list[str]]:
+    """Line key -> the messages one source builds with a value in them.
+
+    An aspect counts where the message names it, or interpolates a name that
+    holds it (`${spread} …`, `${ASPECT_OF[id]} …`, `${rowAspect(…)} …`)."""
+    found: dict[str, list[str]] = {}
+    marks = [(m.start(), m.group(1)) for m in _TITLE.finditer(src)]
+    held_by_gate = _held_aspects(src)
+    for start, _, raw in _raw_literals(src):
+        if not raw.startswith("`") or "${" not in raw or "[setup]" in raw:
+            continue
+        gate = next((g for p, g in reversed(marks) if p < start), None)
+        if gate is None:
+            continue
+        held = {**held_by_gate.get("", {}), **held_by_gate.get(gate, {})}
+        names = re.findall(r"\$\{\s*(\w+)", raw)
+        aspects = set(_ASPECT_RE.findall(raw))
+        for name in names:
+            aspects |= held.get(name, set())
+        # A value besides the aspect: a name that holds no aspect and is no marker helper.
+        values = [
+            n
+            for n in names
+            if n not in held
+            and n not in ("needsRows", "needsBar", "needs", "where")
+            or n == "where"
+            and "where" not in held
+        ]
+        if aspects and values:
+            for aspect in aspects:
+                found.setdefault(f"{gate}.{aspect}", []).append(raw)
+    return found
+
+
 def _measuring_messages() -> dict[str, list[str]]:
-    """Line key -> the messages its check builds with a value in them."""
     found: dict[str, list[str]] = {}
     for directory in ("frontend", "backend"):
         for path in sorted((_GRADER_DIR / directory).rglob("*.ts")):
             src = _strip_comments(path.read_text(encoding="utf-8"))
-            marks = [(m.start(), m.group(1)) for m in _TITLE.finditer(src)]
-            for start, literal in _literals(src):
-                gate = next((g for p, g in reversed(marks) if p < start), None)
-                if gate is None or "${" not in literal or "[setup]" in literal:
-                    continue
-                for aspect in _ASPECT_RE.findall(literal):
-                    found.setdefault(f"{gate}.{aspect}", []).append(literal)
+            for key, messages in _measuring_messages_in(src).items():
+                found.setdefault(key, []).extend(messages)
     return found
+
+
+def test_the_measurement_scan_bites() -> None:
+    planted = """
+test("[F99] x", async () => {
+  const spread = big ? "[aspect: few]" : "[aspect: some]";
+  expect(a, `${spread} no triangle on points: ${missing.join(", ")}`).toEqual([]);
+  expect(b, `[aspect: inline] it is ${width} px`).toBe(1);
+  expect(c, "[aspect: plain] no value at all").toBe(1);
+});
+"""
+    found = _measuring_messages_in(planted)
+    assert set(found) == {"F99.few", "F99.some", "F99.inline"}, found
+    assert _measuring_messages(), (
+        "the scan read no message in the grader — it is broken again"
+    )
 
 
 def test_a_repeat_says_what_the_check_measured() -> None:

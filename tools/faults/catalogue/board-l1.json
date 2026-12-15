@@ -203,5 +203,25 @@
       "told": { "check": "F30", "aspect": "boardcolours", "stage": 4 },
       "text": { "must": ["one plain colour"], "must_not": ["triangles aren't drawn right"] }
     }
+  },
+  {
+    "id": "BOARD-L1-F30-SOME-UNDRAWN",
+    "phase": "board",
+    "layer": 1,
+    "rule": "Only 2 of every 6 points are painted as a triangle; the rest show none, so F30 tells someundrawn and the repeat names every painted point, not 'and N more'.",
+    "side": "n-a",
+    "spec": "chunk-04-l1-board.md:15 (each point a long triangle); the live build's way (run 1797297599) paints {1,6,7,12,13,14,19,20}",
+    "baseline": "no-pieces",
+    "plant": {
+      "css": ".point::before { display: none; }\n.point[data-point=\"1\"]::before, .point[data-point=\"6\"]::before, .point[data-point=\"7\"]::before, .point[data-point=\"12\"]::before, .point[data-point=\"13\"]::before, .point[data-point=\"14\"]::before, .point[data-point=\"19\"]::before, .point[data-point=\"20\"]::before { display: block; }"
+    },
+    "checks": 4,
+    "expect": {
+      "told": { "check": "F30", "aspect": "someundrawn", "stage": 4 },
+      "text": {
+        "first": { "must": ["triangles aren't drawn right"] },
+        "repeat": { "must": ["only the ones on points 1, 6, 7, 12, 13, 14, 19 and 20 show"] }
+      }
+    }
   }
 ]
