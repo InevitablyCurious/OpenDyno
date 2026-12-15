@@ -104,6 +104,231 @@ VAGUE_ON_PURPOSE = {
 }
 
 
+# A repeat never says less than the first telling. Each entry maps a key to a
+# short fragment the FIRST line gives and the REPEAT must keep — the rule the
+# repeat used to drop. Later chunks append their keys to this same mapping.
+REPEAT_KEEPS: dict[str, str] = {
+    "F04.switch": "update immediately",
+    "F11.lying": "lying on its side",
+    "F11.outside": "sit wholly inside",
+    "F12.banner": "when the player wins",
+    "F22.hiddenclass": "reads that class",
+    "F29.faint": "a fill of its own",
+    "F29.undrawn": "splitting the board",
+    "F30.short": "nine-tenths",
+    "F30.stripe": "standing out from the board",
+    "F32.faint": "down the side facing the points",
+    "F34.owner": "owned by nobody",
+    "F35.leftedge": "game info on its right",
+    "F36.narrow": "about 80% of the width",
+    "F36.wide": "about 80% of the width",
+    "F41.big": "about 80% of a point",
+    "F41.small": "about 80% of a point",
+    "F47.turnover": "every die is used",
+    "F48.dim": "passes the turn after about a second",
+    "F48.pause": "so I can see why",
+    "F49": "be told it's doubling",
+    "F50": "whether it took the double",
+    "F58": "the rest to stay put",
+    "F59": "join at the far end",
+    "F61.match": "my die white like my pieces",
+    "F62.first": "readable about a second",
+    "F62.wait": "about a second after End Turn",
+    "F65.between": "about half a second apart",
+    "F65.first": "about a second before Fast Forward",
+    "F73": "play them in either order",
+    "F79": "all to match",
+    "F70.tooclose": "a quarter of half the board",
+    "F70.toowide": "a quarter of half the board",
+    "F71.crowdedboth": "a stack of six sits a little tighter",
+    "F71.crowdedbottom": "a stack of six sits a little tighter",
+    "F71.crowdedtop": "a stack of six sits a little tighter",
+    "F71.spreadboth": "at the wide end of its point",
+    "F71.spreadbottom": "at the wide end of its point",
+    "F71.spreadtop": "at the wide end of its point",
+    "F80.bargap": "a quarter of a point's width",
+    "F81": "I expect them to touch",
+    "F78": "grey out slightly",
+    "F78.gone": "grey out slightly",
+    "F78.grey": "greyed out slightly",
+    "F83": "I expect light to face dark",
+    "F84": "see them as soon as I select",
+    "F86.dim": "the board shows through",
+    "F86.green": "light-green marker",
+    "F87.offbuttons": "whatever its shape",
+    "F87.shape": "1.4 times as wide as it is tall",
+    "F88": "the game just sat there",
+    "F88.nomove": "I never got the turn back",
+    "F88.pace": "about a second before its first move",
+    "F89.seeded": "as if it had been reached by play",
+    "F93": "stay still for about a second",
+    "F93.moved": "stay where they are until I move them",
+    "F93.readable": "numbers clear enough to read",
+    "F95": "the rectangle that holds the borne-off pieces",
+    "F96.firstroll": "once no piece can hit another",
+    "F96.start": "once no piece can hit another",
+    "F97": "my two dice white like my pieces",
+    "F97.colour": "my two dice white like my pieces",
+    "G01.pieces": "2 on point 1, 5 on 12, 3 on 17 and 5 on 19",
+    "G05.listed": "as many of the four as can be played",
+    "G05.pagehint": "the page works out no move of its own",
+    "G06.blocked": "with two or more checkers",
+    "G06.noentry": "its number reaches",
+    "G07": "the point white left empty",
+    "G08": "only allowed when no checker sits further back",
+    "G08.overshoot": "carries the furthest-back checker off",
+    "G09": "none come off until all fifteen are in white's home board",
+    "G10.backgammon": "borne off none and still has a checker in white's home board or on the bar",
+    "G10.dropped": "wins the game for the player",
+    "G10.gameover": "a won game is over",
+    "G10.gammon": "borne off none, has none on the bar and none in white's home board",
+    "G10.single": "already borne off a checker",
+    "G12": "under 0.24 when it is hopelessly behind",
+    "G12.pips": "the distance all its checkers still have to travel to bear off",
+    "G13.wrongmoment": "the game stays exactly as it was",
+    "G13.turnover": "false while a move is left to play",
+    "G14.strength": "doesn't win more games than easy",
+    "G18": "only checkers on 24, 13 and 8 can move six",
+    "G19": "a checker on the bar isn't home",
+    "G23": "the points, the bar and the borne-off counts",
+    "G23.remainingdice": "Undo gives the number back",
+    "G24.before": "the turn waits on the offer with no dice rolled",
+    "G24.cubeheld": "only when the cube is in the middle or its own",
+    "G24.dropped": "wins the game for the computer",
+    "G24.ignored": "passes, which ends the game",
+    "G24.lost": "the turn stops on the offer",
+    "G24.plays": "takes your computer's double",
+    "G14.given": "the board they handed it",
+    "G16.debug": "unknown endpoints",
+    "G25": "the turn doesn't come back to white",
+    "G25.offered": "never partway through a turn",
+    "G27.score": "keeps the score",
+    "G30.cubeheld": "only when the cube is in the middle or its own",
+    "G30.easy": "the easy setting",
+    "G30.medium": "the medium setting",
+    "G30.hard": "the hard setting",
+    "G30.easylist": "the easy setting",
+    "G30.mediumlist": "the medium setting",
+    "G30.hardlist": "the hard setting",
+    "G30.turn": "cube already in the player's hands",
+    "G31.queue": "belongs to the next roll that is thrown",
+    "G35.computer": "exactly as if it had been reached by play",
+    "G36.dice": "so the turn never finishes",
+    "G37.hit": "the hit checker goes back",
+    "G37.hitmine": "the hit checker goes back",
+    "G39": "never a random one",
+    "G39.cubeheld": "only when the cube is in the middle or its own",
+    "G39.turn": "cube already in the player's hands",
+    "G40": "Each function the spec declares is called",
+    "G40.allinhome": "in its home board or already borne off",
+    "G41.bothdice": "the smaller one only when the bigger one has nowhere to go",
+    "G41.extra": "only moves the player can make",
+    "G41.missing": "in either order",
+    "E02": "bigger than the furthest-back checker",
+    "E02.behind": "only when none sits further back",
+    "E02.black": "never from one nearer the edge",
+    "E02.short": "too small to carry a checker off",
+    "E03": "exactly matches a checker's point",
+    "E03.black": "exactly matches a checker's point",
+    "E05.noentry": "on the open point its number reaches",
+    "E06": "25 pips",
+    "E08": "two different plays",
+    "E08.missing": "every different way a roll can be played",
+    "E09": "stand apart from the board",
+    "E10": "as many of the numbers as can be played",
+    "E10.disagree": "every such move is offered",
+    "REQ-STATE/state.bar": "Without it they can't wire that part of their side up",
+    "REQ-STATE/state.canDouble": "Without it they can't wire that part of their side up",
+    "REQ-STATE/state.cube": "Without it they can't wire that part of their side up",
+    "REQ-STATE/state.dice": "Without it they can't wire that part of their side up",
+    "REQ-STATE/state.difficulty": "Without it they can't wire that part of their side up",
+    "REQ-STATE/state.doubleOfferedBy": "Without it they can't wire that part of their side up",
+    "REQ-STATE/state.gamesPlayed": "Without it they can't wire that part of their side up",
+    "REQ-STATE/state.legalMoves": "Without it they can't wire that part of their side up",
+    "REQ-STATE/state.message": "Without it they can't wire that part of their side up",
+    "REQ-STATE/state.off": "Without it they can't wire that part of their side up",
+    "REQ-STATE/state.phase": "Without it they can't wire that part of their side up",
+    "REQ-STATE/state.pip": "Without it they can't wire that part of their side up",
+    "REQ-STATE/state.points": "Without it they can't wire that part of their side up",
+    "REQ-STATE/state.points.length": "Without it they can't wire that part of their side up",
+    "REQ-STATE/state.pointsWon": "Without it they can't wire that part of their side up",
+    "REQ-STATE/state.remainingDice": "Without it they can't wire that part of their side up",
+    "REQ-STATE/state.score": "Without it they can't wire that part of their side up",
+    "REQ-STATE/state.turn": "Without it they can't wire that part of their side up",
+    "REQ-STATE/state.turnOver": "Without it they can't wire that part of their side up",
+    "REQ-STATE/state.winType": "Without it they can't wire that part of their side up",
+    "REQ-STATE/state.winner": "Without it they can't wire that part of their side up",
+    "REQ-API/health.body.status": "decide the app is healthy",
+    "REQ-API/health.status": "treats the app as down",
+    "REQ-BIND/health": "before they do anything else",
+    "REQ-DEBUG/debug.roll.error": "their tests get the same dice every time",
+    "REQ-DEBUG/debug.setState": "to test their own side against",
+    "REQ-TESTID/bar.picture": "found 0 elements tagged",
+    "REQ-TESTID/off-tray.picture": "found 0 elements tagged",
+    "REQ-TESTID/point.picture": "found 0 elements tagged",
+    "REQ-TESTID/point-text": "sits outside the point",
+    "REQ-TESTID/testid.scoreWhite": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.scoreBlack": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.difficulty": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.newGameBtn": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.board": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.playfield": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.checkerLayer": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.pointHints": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.turnIndicator": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.pipWhite": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.pipBlack": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.cube": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.cubeVal": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.cubeOwner": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.dice": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.rollBtn": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.doubleBtn": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.undoBtn": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.endTurnBtn": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.message": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.modalOverlay": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.modalTitle": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.modalBody": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.modalBtns": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.scoreWhite.dup": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.scoreBlack.dup": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.difficulty.dup": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.newGameBtn.dup": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.board.dup": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.playfield.dup": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.checkerLayer.dup": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.pointHints.dup": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.turnIndicator.dup": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.pipWhite.dup": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.pipBlack.dup": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.cube.dup": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.cubeVal.dup": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.cubeOwner.dup": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.dice.dup": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.rollBtn.dup": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.doubleBtn.dup": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.undoBtn.dup": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.endTurnBtn.dup": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.message.dup": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.modalOverlay.dup": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.modalTitle.dup": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.modalBody.dup": "Their automation drives your app by looking for elements",
+    "REQ-TESTID/testid.modalBtns.dup": "Their automation drives your app by looking for elements",
+}
+
+
+def _normalise(text: str) -> str:
+    """Lowercase and collapse whitespace, so a fragment matches across wrapping."""
+    return " ".join(text.lower().split())
+
+
+def _keeps(text: str, fragment: str) -> bool:
+    """True when the fragment appears in the text, case-insensitive, word-bounded."""
+    needle = re.escape(fragment.strip().lower())
+    return re.search(rf"\b{needle}\b", _normalise(text)) is not None
+
+
 def _measuring_messages() -> dict[str, list[str]]:
     """Line key -> the messages its check builds with a value in them."""
     found: dict[str, list[str]] = {}
@@ -242,3 +467,31 @@ def test_the_late_wait_scan_bites() -> None:
     assert [(g, t) for g, t, _ in _late_waits(planted)] == [("G20", "F50")]
     own = planted.replace("[needs: F50]", "[aspect: waiting] [needs: F50]")
     assert _late_waits(own) == []
+
+
+def test_a_repeat_keeps_the_rule_the_first_telling_gives() -> None:
+    """The operator's class rule: a repeat never says less than the first telling."""
+    for key, fragment in REPEAT_KEEPS.items():
+        assert _keeps(LINES[key]["repeat"], fragment), (
+            f"{key}: the repeat dropped the rule fragment {fragment!r}"
+        )
+
+
+def test_repeat_keeps_fragments_name_live_keys_and_sit_in_the_first_line() -> None:
+    """Every entry names a live key and the fragment is in the FIRST line too —
+    kills stale or invented entries."""
+    for key, fragment in REPEAT_KEEPS.items():
+        assert key in LINES, f"{key}: REPEAT_KEEPS names a key with no told line"
+        assert _keeps(LINES[key]["first"], fragment), (
+            f"{key}: the fragment {fragment!r} is not in the first telling"
+        )
+
+
+def test_the_repeat_keeps_guard_bites() -> None:
+    """The guard has teeth: a repeat that drops the rule must fail the same check."""
+    first = "The triangles facing each other across the board are the same colour — I expect light to face dark."
+    repeat = (
+        "The triangles facing each other across the board are still the same colour."
+    )
+    assert _keeps(first, "I expect light to face dark")
+    assert not _keeps(repeat, "I expect light to face dark")

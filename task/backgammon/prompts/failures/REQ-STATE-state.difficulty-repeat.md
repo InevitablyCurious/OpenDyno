@@ -1,1 +1,1 @@
-They read your state again after your fix and "difficulty" — which of easy, medium or hard is set — still isn't in there.
+They read your state again after your fix and "difficulty" — which of easy, medium or hard is set — still isn't in there. Without it they can't wire that part of their side up.

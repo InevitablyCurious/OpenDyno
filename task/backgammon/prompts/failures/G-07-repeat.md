@@ -1,1 +1,1 @@
-Your engine still doesn't complete a hit when they play one.
+Your engine still doesn't complete a hit when they play one: the move reported as a hit, white on that point, the black checker on the bar, and the point white left empty.

@@ -1,1 +1,1 @@
-Undo through your server still doesn't put the board back exactly.
+Undo through your server still doesn't put the points, the bar and the borne-off counts back exactly as they were before the move.

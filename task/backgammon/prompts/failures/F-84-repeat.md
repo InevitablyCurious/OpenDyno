@@ -1,1 +1,1 @@
-The hints still show up before I've picked a piece.
+The hints still show up before I've picked a piece — I want to see them as soon as I select one, not before.

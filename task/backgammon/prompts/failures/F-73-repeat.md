@@ -1,1 +1,1 @@
-With two different numbers that can both be used, I still can't play the smaller one first.
+With two different numbers that can both be used, I still can't play the smaller one first. When both numbers can be used I expect to play them in either order; only when just one of them can be used does it have to be the bigger one.

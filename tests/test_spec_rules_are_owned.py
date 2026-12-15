@@ -185,6 +185,7 @@ OWNED = {
     "Clicking anywhere in the column of a point holding one of your movable pieces picks up that point's top piece and shows its hints; with a piece picked up, clicking anywhere in the column of a point it can move to plays that move — the point itself (the rectangle that encompasses its triangle), a stack of pieces on it, or its hint.": "F60",
     "Clicking it, at any point in your turn, plays out the rest of the game automatically from there for both you and the computer, rolling the dice and moving the pieces for each side in turn, at the computer's own pace — the dice stay readable about a second, then each move follows about half a second after the last, a double's four moves the same — until someone wins.": "F65",
     "Clicks work anywhere in a point's column — the upright rectangle the point's triangle stands in, from the board's edge to the middle.": "REQ-TESTID/point-column",
+    "Debug seam — gated by env DEBUG_API=1; when DEBUG_API is not 1 these routes behave as unknown endpoints (404).": "G16",
     "Difficulty and New Game: the difficulty control is a native <select> element; clicking New Game starts a new game at the selected difficulty (POST /api/new with {difficulty}).": "F08",
     "Difficulty is real. difficulty selects genuine strength: over repeated play, hard wins more games than easy.": "G14",
     "Doubling cube state: the cube is {value, owner}, and owner: null is how we represent a centered cube — a new game starts {value: 1, owner: null}. canDouble reports whether the human may offer a double at this exact moment.": "G26",
@@ -288,7 +289,6 @@ OWNED = {
 #: sentence -> why no check grades it yet, in that gap's own words. One reason
 #: per sentence (no shared block): the reason says what closing the gap means.
 KNOWN_GAPS = {
-    "Debug seam — gated by env DEBUG_API=1; when DEBUG_API is not 1 these routes behave as unknown endpoints (404).": "debug routes 404 unless DEBUG_API=1 — the debug checks test the enabled path, not the gating",
     "TASK: Implement the complete backgammon engine in src/game.ts — pure logic, no I/O.": "engine is pure logic with no I/O — no check grades that the engine imports nothing",
     "The AI answers promptly — choosing a move must never leave a player waiting, however many ways there are to play the dice.": "AI move-choice latency has no budget check",
     "The page responds promptly — no action hangs or leaves a player waiting.": "page action latency has no budget check",

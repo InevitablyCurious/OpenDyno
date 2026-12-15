@@ -1,1 +1,1 @@
-The die I used still disappears after I move.
+The die I used still disappears after I move. It should grey out slightly to signal it's been played.

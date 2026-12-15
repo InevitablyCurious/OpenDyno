@@ -1,1 +1,1 @@
-Moving a piece off a stack still slides away one that isn't on top.
+Moving a piece off a stack still slides away one that isn't on top. I expected the top one to leave and the rest to stay put.

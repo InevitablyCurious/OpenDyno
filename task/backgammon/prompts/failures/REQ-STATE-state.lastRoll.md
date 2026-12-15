@@ -1,1 +1,1 @@
-They're reading the state your app reports and "lastRoll" is {measured}, not null before the first roll or the last roll's owner and its dice after a roll. Without it they can't tell whose dice are on screen.
+They're reading the state your app reports and "lastRoll" is {measured}, not null before the first roll, and after a roll its owner — "both" for the opening roll, "white" or "black" for a player's roll — with the dice rolled. Without it they can't tell whose dice are on screen.

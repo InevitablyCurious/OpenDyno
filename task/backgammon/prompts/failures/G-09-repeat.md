@@ -1,1 +1,1 @@
-Your engine still lets white take checkers off with one still out on the other side of the board.
+Your engine still lets white take checkers off with one still out on the other side of the board — none come off until all fifteen are in white's home board.

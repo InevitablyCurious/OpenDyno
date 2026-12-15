@@ -9,11 +9,13 @@ import {
   getState,
   loadEngine,
   makeState,
+  moveInWords,
   openingPoints,
   startServer,
   stopServer,
   ordinaryTurn,
   seedRolled,
+  sceneInWords,
   SETUP_REFUSED,
   playMove,
   toPlay,
@@ -166,6 +168,10 @@ describe("Backgammon backend server-path integrity", () => {
     await api("/api/move", { from: winMove!.from, to: winMove!.to, die: winMove!.die });
     const state = await getState();
     expect(state.winner, "[aspect: winner]").toBe("white");
+    expect(
+      state.phase,
+      `[aspect: gameover] after the last white checker was borne off, winner is ${state.winner} but phase is "${state.phase}"`,
+    ).toBe("gameover");
     // A gammon named as something else is the classification's finding (G10's
     // own line); only a gammon that scores wrong is told as the points.
     expect(state.winType, "[aspect: gammon]").toBe("gammon");
@@ -222,12 +228,59 @@ describe("Backgammon backend server-path integrity", () => {
     worth(await settle(last({ 24: 6, 23: 5, 13: 4 }), { white: 14, black: 0 }, OWN_TWO), "gammon", 2, 4);
     worth(await settle(last({ 24: 6, 23: 5, 13: 3, 3: 1 }), { white: 14, black: 0 }, MIDDLE), "backgammon", 1, 3);
 
+    // A win after a double taken in the same game is worth the cube the take left.
+    // A seeded cube says nothing about what a server keeps from a real double: run
+    // 1797161282's passed its whole server phase and scored a later bear-off with the
+    // cube as it was before the take. The double is played in a race the build's own
+    // computer takes; when it doesn't take, or the take goes wrong, the take checks
+    // tell that, and there is nothing to judge here.
+    const evenRace = emptyPoints();
+    for (const [at, n] of Object.entries({ 6: 5, 5: 5, 4: 5, 19: -5, 20: -5, 21: -5 })) evenRace[Number(at)] = n;
+    let takes = false;
+    try {
+      takes = ["double", "take", "accept"].includes(String(ai.shouldAiAccept({ points: evenRace, bar: { white: 0, black: 0 }, off: { white: 0, black: 0 } }, "black", "easy")?.action));
+    } catch {
+      takes = false;
+    }
+    if (takes) {
+      await api("/api/new", {});
+      await debugSetState(makeState({ points: evenRace, turn: "white", phase: "roll", dice: [], remainingDice: [], cube: { value: 1, owner: null }, difficulty: "easy", winner: null, message: "" }));
+      await api("/api/double");
+      const taken = await getState();
+      if (!taken.winner && taken.cube?.value === 2 && taken.cube?.owner === "black") {
+        await debugSetState(
+          makeState({
+            points: last({ 24: 6, 23: 5, 13: 3 }),
+            bar: { white: 0, black: 0 },
+            off: { white: 14, black: 1 },
+            turn: "white",
+            phase: "roll",
+            dice: [],
+            remainingDice: [],
+            cube: { value: 2, owner: "black" },
+            winner: null,
+            winType: null,
+            pointsWon: 0,
+            message: "",
+          }),
+        );
+        const rolled = await debugRollVerified([1, 2]);
+        const winMove = (rolled.legalMoves as Move[]).find((m) => m.from === 1 && m.to === 25);
+        if (winMove) {
+          await api("/api/move", { from: winMove.from, to: winMove.to, die: winMove.die });
+          worth(await getState(), "single win after the computer took the player's double", 2, 2);
+        }
+      }
+    }
+
     // A double the computer passes is worth the cube as it stood before the double.
-    // White 2 pips from home against black's 354: the win chance the spec itself puts
+    // White 3 pips from home against black's 354: the win chance the spec itself puts
     // under every take point (chunk-02), so the computer passes by its own decision.
+    // (White's checker sat on point 2 under black's six there until 2026-12-14: a
+    // position with fourteen white checkers.)
     const points = emptyPoints();
-    points[2] = 1;
     for (const [at, n] of Object.entries({ 1: 9, 2: 6 })) points[Number(at)] = -n;
+    points[3] = 1;
     const race = { points, bar: { white: 0, black: 0 }, off: { white: 14, black: 0 } };
     let passes = false;
     try {
@@ -235,7 +288,7 @@ describe("Backgammon backend server-path integrity", () => {
     } catch {
       passes = false;
     }
-    expect(passes, "[setup] [needs: G12] the computer's own decision on a race it is 354 pips to 2 behind in is not to pass").toBe(true);
+    expect(passes, "[setup] [needs: G12] the computer's own decision on a race it is 354 pips to 3 behind in is not to pass").toBe(true);
     await api("/api/new", {});
     await debugSetState(makeState({ ...race, turn: "white", phase: "roll", dice: [], remainingDice: [], cube: { value: 2, owner: "white" }, difficulty: "hard", winner: null, winType: null, pointsWon: 0, message: "" }));
     await api("/api/double");
@@ -262,6 +315,7 @@ describe("Backgammon backend server-path integrity", () => {
       bar: { ...before.bar },
       off: { ...before.off },
     };
+    const beforeDice = [...(before.remainingDice as number[])].sort((a, b) => a - b);
     const afterMove = await api("/api/move", { from: move!.from, to: move!.to, die: move!.die });
     // The move landed before it is undone. Run 1795158914's server applied a
     // move to a copy of the board and still took its die; with nothing to take
@@ -278,6 +332,14 @@ describe("Backgammon backend server-path integrity", () => {
     expect(afterUndo.points).toEqual(beforeBoard.points);
     expect(afterUndo.bar).toEqual(beforeBoard.bar);
     expect(afterUndo.off).toEqual(beforeBoard.off);
+    if (usedDie) {
+      const undoDice = [...(afterUndo.remainingDice as number[])].sort((a, b) => a - b);
+      const nums = (ns: number[]) => (ns.length ? ns.join(" and ") : "none");
+      expect(
+        undoDice,
+        `[aspect: remainingdice] after undoing ${moveInWords(move!)}, the numbers still to play are ${nums(undoDice)} instead of ${nums(beforeDice)} — ${sceneInWords(before, "white", before.remainingDice ?? [])}`,
+      ).toEqual(beforeDice);
+    }
 
     // The turn's last number, while the turn still waits for End Turn: a build
     // that refuses Undo once the dice are spent is caught here, not four phases
@@ -399,14 +461,18 @@ describe("Backgammon backend server-path integrity", () => {
       }
     });
   const offeredRace = async () => {
+    const cube: { value: number; owner: "white" | "black" | null } = { value: 1, owner: null };
     const offering = [];
     let last: any;
     for (const race of raceLadder()) {
-      last = await toComputersTurn(race);
+      last = await toComputersTurn(race, cube);
       if (last.phase === "doubleOffered") offering.push(race);
     }
-    if (offering.length === 0) return last;
-    return toComputersTurn(offering[Math.floor((offering.length - 1) / 2)]!);
+    if (offering.length === 0) return { play: last, valueBeforeOffer: cube.value };
+    return {
+      play: await toComputersTurn(offering[Math.floor((offering.length - 1) / 2)]!, cube),
+      valueBeforeOffer: cube.value,
+    };
   };
 
   // [G35] THE COMPUTER'S SIDE OF THE DEBUG ROUTE: a race set up through it draws
@@ -503,7 +569,7 @@ describe("Backgammon backend server-path integrity", () => {
     // the build's, so a fixed race sits inside its window for some formulas and
     // below it for others (run 1793743564 round 4 rated black 0.77 here, held
     // by its own rule, and the check read that as a lost offer).
-    const play = await offeredRace();
+    const { play, valueBeforeOffer } = await offeredRace();
     const noOffer =
       engineDoubles().length > 0
         ? "[aspect: lost] [needs: G12 G35] the computer's own cube function said double, and its turn never offered it"
@@ -537,7 +603,7 @@ describe("Backgammon backend server-path integrity", () => {
     if (state.cube.owner !== "white") wrong.push(`${state.cube.owner === "black" ? "the computer" : "nobody"} owns ${wrong.length ? "it" : "the cube"}`);
     expect(
       wrong.length === 0,
-      `[aspect: taken] after the player takes the computer's double, ${wrong.join(" and ")}`,
+      `[aspect: taken] the player takes the computer's double of a cube at ${valueBeforeOffer}, and ${wrong.join(" and ")}`,
     ).toBe(true);
 
     // The doubler still plays the turn it doubled on: the computer moves before
@@ -558,6 +624,32 @@ describe("Backgammon backend server-path integrity", () => {
     // and was told it "hands the turn straight back".
     expect(after.phase, "[aspect: again] after the take the computer offered to double again").not.toBe("doubleOffered");
     expect(blackOf(after), "[aspect: plays] after the take the computer skipped its turn").not.toBe(before);
+  });
+
+  // M24-decline: the player declines the computer's double; the computer wins
+  // the game, worth the cube as it stood before the double (a decline never
+  // doubles the cube, so the declined offer pays the pre-offer value).
+  it("[G24] REQ-CUBE-ACCEPT — declining the computer's double ends the game", async () => {
+    const { play, valueBeforeOffer } = await offeredRace();
+    const noOffer =
+      engineDoubles().length > 0
+        ? "[aspect: lost] [needs: G12 G35] the computer's own cube function said double, and its turn never offered it"
+        : "[aspect: never] [needs: G12 G35] the computer never offered a double";
+    expect(play.phase, noOffer).toBe("doubleOffered");
+    const beforeBlack = play.score?.black ?? 0;
+    const beforeGames = play.gamesPlayed ?? 0;
+    await api("/api/double/respond", { accept: false }).catch(() => null);
+    const state = await getState();
+    // Only what came out wrong, each once: who won, what it was worth, the score, the count.
+    const wrong: string[] = [];
+    if (state.winner !== "black") wrong.push(state.winner ? "the player is the winner" : "nobody has won");
+    if (state.pointsWon !== valueBeforeOffer) wrong.push("it's scored as " + state.pointsWon);
+    if (state.score?.black !== beforeBlack + valueBeforeOffer) wrong.push("the computer's score goes from " + beforeBlack + " to " + state.score?.black);
+    if (state.gamesPlayed !== beforeGames + 1) wrong.push("games played goes from " + beforeGames + " to " + state.gamesPlayed);
+    const msg =
+      "[aspect: dropped] the player turns down the computer's double of a cube at " + valueBeforeOffer + ", and " + wrong.join(", ");
+    const declined = wrong.length === 0;
+    expect(declined, msg).toBe(true);
   });
 
   // The computer doubles before it rolls, as a player may: run 1793672355's build
@@ -635,6 +727,10 @@ describe("Backgammon backend server-path integrity", () => {
     const fresh = await getState();
     expect(fresh.gamesPlayed, "[aspect: carried] a new game lowered the count").toBeGreaterThanOrEqual(finished.gamesPlayed);
     expect(fresh.gamesPlayed, "[aspect: extra] a new game raised the count").toBeLessThanOrEqual(finished.gamesPlayed);
+    expect(
+      fresh.score?.white === finished.score?.white && fresh.score?.black === finished.score?.black,
+      `[aspect: score] [needs: G10] after the game ended ${finished.score?.white} to ${finished.score?.black} and /api/new was called, the score is ${fresh.score?.white} to ${fresh.score?.black}`,
+    ).toBe(true);
   });
 
   // The debug route takes turnOver and gamesPlayed like any other state field.

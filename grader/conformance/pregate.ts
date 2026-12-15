@@ -715,6 +715,118 @@ export async function runPreGate(): Promise<PreGateResult> {
     }
     resolve("REQ-DEBUG/debug.roll.error");
 
+    // ── THE OPENING ROLL'S OWNER IS "both", NOT THE PLAYER ────────────────
+    //
+    // The spec promises `lastRoll: { owner, dice } | null`, whose owner is
+    // "white"/"black" for a player's roll and "both" for the opening roll
+    // (chunk-03.md:33). The block above only ever rolls as the human on a
+    // NORMAL turn, so a server that records the OPENING roll as white's passed
+    // every lastRoll check. So open a fresh game, queue an opening pair white
+    // wins (white 3, black 1 — opening dibs keep the queue's own order), and
+    // read what /api/roll hands back: it is the full serialized state, so the
+    // turn, the phase, the pending dice and lastRoll are all on it.
+    //
+    // TOLERANT BY DESIGN: when black wins the opening (turn "black") the
+    // computer may have played that whole turn inside /api/roll, so the "both"
+    // moment may no longer exist — nothing is judged. A refused /api/new, debug
+    // roll or /api/roll throws out of `api()` and the catch below swallows it:
+    // the refused seam's own gate already reports the refusal, and this moment
+    // is simply unreachable.
+    try {
+      await api("/api/new", {});
+      await debugRoll([3, 1]);
+      const opened = await api("/api/roll");
+      // Judge only the moment white won and the opening pair is still pending.
+      if ((opened as any)?.turn === "white" && (opened as any)?.phase === "move") {
+        const openedRoll = (opened as any)?.lastRoll;
+        const openedRollDice = isRecord(openedRoll) ? sortedDice(openedRoll.dice) : null;
+        const openedStateDice = sortedDice((opened as any)?.dice);
+        // Shape mirrors the human-roll assertion above (an object naming the
+        // side and carrying the numbers, never a bare dice array), and the dice
+        // are compared SORTED against the state's own `dice` field — the roll's
+        // own answer, never the queue, so a queue fault stays debug.roll's
+        // finding.
+        const openedOk =
+          isRecord(openedRoll) &&
+          !Array.isArray(openedRoll) &&
+          openedRoll.owner === "both" &&
+          openedRollDice !== null &&
+          openedStateDice !== null &&
+          JSON.stringify(openedRollDice.slice(0, 2)) === JSON.stringify(openedStateDice.slice(0, 2));
+        if (!openedOk) {
+          add(
+            "REQ-STATE/state.lastRoll — state carries lastRoll as null before the first roll and the last roll's owner and its dice after a roll",
+            "null before the first roll, or the last roll's owner and its dice after a roll",
+            `${asObserved(openedRoll)} after the opening roll of ${(openedStateDice ?? []).join(" and ")}`,
+          );
+        }
+      }
+    } catch {
+      // A refused roll / broken debug seam leaves the opening moment
+      // unreachable; the seam's own gate reports the refusal.
+    }
+
+    // ── THE COMPUTER'S ROLL BELONGS TO "black", NOT THE PLAYER ────────────
+    //
+    // The human-roll block above proves only white's side. A server that records
+    // the COMPUTER's roll as white's also passed. Seed black's turn in phase
+    // "roll" at the starting position through the debug seam — a RAW body, not
+    // makeState, which would zero the points — and let /api/ai roll the queued
+    // normal pair. The computer's roll sets `lastRoll.owner` to "black"
+    // (golden server.ts:394); the hand-back clears `dice` but NOT `lastRoll`,
+    // so /api/state still names black.
+    //
+    // TOLERANT BY DESIGN: judge once the computer has actually taken a roll —
+    // the queued throw was consumed — and then REQUIRE `lastRoll` to name
+    // "black" with those dice. Two independent signals that the roll happened:
+    // /api/ai's answer carried the dice it rolled (`aiDice`), or the state
+    // moved from black's turn back to white's. A compliant server at that
+    // moment has `lastRoll.owner` "black"; null, a previous white record, or
+    // wrong numbers are all faults, never a skip. The ONLY legitimate skip is
+    // when the computer never rolled: a refused /api/ai (a throw, or a state
+    // that never changed) or a double answered with no roll after — no finding,
+    // no setup alarm.
+    try {
+      await api("/api/new", {});
+      await api("/api/debug/state", { turn: "black", phase: "roll" });
+      await debugRoll([6, 5]);
+      let ai = await api("/api/ai", {});
+      // A build that offers a double first must be answered before it rolls.
+      if ((ai as any)?.phase === "doubleOffered") {
+        await api("/api/double/respond", { accept: true });
+        ai = await api("/api/ai", {});
+      }
+      const after = await api("/api/state");
+      const aiDice = sortedDice((ai as any)?.aiDice);
+      const computerRolled =
+        (aiDice !== null && aiDice.length >= 2) || (after as any)?.turn === "white";
+      if (computerRolled) {
+        const afterRoll = (after as any)?.lastRoll;
+        // Compare against the dice THAT ROLL returned, never the queue: a queue
+        // that keeps only its last roll is debug.roll's finding. `/api/ai`'s
+        // answer carries `aiDice`; fall back to the sorted queued pair when a
+        // build does not report them.
+        const expectedDice = aiDice !== null && aiDice.length >= 2 ? aiDice : [5, 6];
+        const afterRollDice = isRecord(afterRoll) ? sortedDice(afterRoll.dice) : null;
+        const afterOk =
+          isRecord(afterRoll) &&
+          !Array.isArray(afterRoll) &&
+          afterRoll.owner === "black" &&
+          afterRollDice !== null &&
+          JSON.stringify(afterRollDice.slice(0, 2)) === JSON.stringify(expectedDice.slice(0, 2));
+        if (!afterOk) {
+          add(
+            "REQ-STATE/state.lastRoll — state carries lastRoll as null before the first roll and the last roll's owner and its dice after a roll",
+            "null before the first roll, or the last roll's owner and its dice after a roll",
+            `${asObserved(afterRoll)} after the computer rolled ${expectedDice.slice(0, 2).join(" and ")}`,
+          );
+        }
+      }
+    } catch {
+      // A refused setup or /api/ai leaves the computer's roll unreachable; the
+      // debug seam's own gate reports the refusal.
+    }
+
     const skipPagePart = process.env.BENCH_PAGE_NEEDED === "0";
     if (skipPagePart) {
       // The selection names no page check, so none of the browser work below has

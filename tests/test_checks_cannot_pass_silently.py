@@ -315,6 +315,17 @@ EXCEPTIONS_2 = ExceptionList(
         ),
         entry(
             "grader/backend/gates-13-16.test.ts G16: catch { }",
+            "the DEBUG-seam health poll retries a fetch until the server is "
+            "healthy; the `if (!healthy) throw` after the loop is the failure, so "
+            "the catch cannot hide it",
+        ),
+        entry(
+            "grader/backend/gates-13-16.test.ts G16: catch { } #2",
+            "best-effort SIGKILL of the debug-off server in a `finally`; the "
+            "assertions above already ran",
+        ),
+        entry(
+            "grader/backend/gates-13-16.test.ts G16: catch { } #3",
             "best-effort SIGKILL of the second server in a `finally`; the "
             "assertions above already ran",
         ),
@@ -527,6 +538,12 @@ EXCEPTIONS_5 = ExceptionList(
             "grader/meta/runner-kill.test.ts a: while (Date.now() < grace) {",
             "an expired deadline leaves `alive` true, and the "
             "`expect(alive).toBe(false)` fails on it",
+        ),
+        entry(
+            "grader/backend/gates-13-16.test.ts G16: while (Date.now() < deadline) {",
+            "the DEBUG-seam health poll throws when the deadline expires "
+            "(`if (!healthy) throw` after the loop), so expiry is never read as "
+            "success",
         ),
     ],
 )

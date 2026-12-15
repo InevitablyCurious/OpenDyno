@@ -48,6 +48,12 @@ FEEDBACK = GATES / "feedback.json"
 # for "which is unfair to my opponent" — a perfectly good player sentence with
 # zero leak value. A guard that fires on plain English trains the author to
 # write stilted text, which is itself a tell that no human wrote it.
+
+# `DEBUG_API` was here and is now deliberately NOT: it is the model's own
+# interface vocabulary — the build spec names it outright (chunk-03.md:43,
+# "gated by env DEBUG_API=1"), so a team line quoting it back is spec-faithful,
+# not a leak. (tests/test_challenge_constraints.py already treats DEBUG_API as
+# the model's vocabulary, not grader speech.)
 _IMPLEMENTATION_IDENTIFIERS = (
     "allSequences",
     "singleMoves",
@@ -65,7 +71,6 @@ _IMPLEMENTATION_IDENTIFIERS = (
     "shouldAiDouble",
     "shouldAiAccept",
     "data-testid",
-    "DEBUG_API",
 )
 
 #: THE CONTRACT CHECK NAMES WHAT IT CHECKS (the operator, 2026-11-23: no untold checks —

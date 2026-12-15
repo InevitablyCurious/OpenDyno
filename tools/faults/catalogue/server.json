@@ -100,6 +100,46 @@
     "expect": {"told": {"check": "REQ-STATE/state.lastRoll", "stage": 1}, "text": {"must": ["lastRoll"], "must_not": ["turnOver"]}}
   },
   {
+    "id": "SERVER-STATE-LASTROLL-OPENING",
+    "phase": "server",
+    "rule": "The opening roll's owner is \"both\", never the player's \"white\".",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:232; chunk-03.md:33",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "    game.lastRoll = { owner: \"both\", dice: dice.slice() };", "new": "    game.lastRoll = { owner: \"white\", dice: dice.slice() };"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "REQ-STATE/state.lastRoll", "stage": 1}, "text": {"must": ["lastRoll"], "must_not": ["turnOver"]}}
+  },
+  {
+    "id": "SERVER-STATE-LASTROLL-PLAYER",
+    "phase": "server",
+    "rule": "The player's own roll records owner \"white\", never the computer's \"black\".",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:253; chunk-03.md:33",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "  game.lastRoll = { owner: HUMAN, dice: game.dice.slice() };", "new": "  game.lastRoll = { owner: AI, dice: game.dice.slice() };"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "REQ-STATE/state.lastRoll", "stage": 1}, "text": {"must": ["lastRoll"], "must_not": ["turnOver"]}}
+  },
+  {
+    "id": "SERVER-STATE-LASTROLL-COMPUTER",
+    "phase": "server",
+    "rule": "The computer's roll records owner \"black\", never the player's \"white\".",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:394; chunk-03.md:33",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "  game.lastRoll = { owner: AI, dice: dice.slice() };", "new": "  game.lastRoll = { owner: HUMAN, dice: dice.slice() };"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "REQ-STATE/state.lastRoll", "stage": 1}, "text": {"must": ["lastRoll"], "must_not": ["turnOver"]}}
+  },
+  {
+    "id": "SERVER-STATE-LASTROLL-COMPUTER-DELETED",
+    "phase": "server",
+    "rule": "After the computer's roll, lastRoll names the computer and its dice — dropping the record is a fault.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:394; chunk-03.md:33",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "  game.lastRoll = { owner: AI, dice: dice.slice() };", "new": ""}]},
+    "checks": 3,
+    "expect": {"told": {"check": "REQ-STATE/state.lastRoll", "stage": 1}, "text": {"must": ["lastRoll"], "must_not": ["turnOver"]}}
+  },
+  {
     "id": "SERVER-DEBUG-STATE",
     "phase": "server",
     "rule": "POST /api/debug/state seeds a position that reads back unchanged.",
@@ -118,6 +158,16 @@
     "plant": {"replace": [{"file": "src/server.ts", "old": "case \"/api/debug/roll\":", "new": "case \"/api/debug/rollX\":"}]},
     "checks": 3,
     "expect": {"told": {"check": "REQ-DEBUG/debug.roll.error", "stage": 1}, "text": {"must": ["/api/debug/roll", "404"]}}
+  },
+  {
+    "id": "SERVER-DEBUG-GATE",
+    "phase": "server",
+    "rule": "The debug routes answer only while DEBUG_API is 1; otherwise they behave as unknown endpoints (404).",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:489; chunk-03.md:43 (debug seam)",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "      if (DEBUG && pathname.startsWith(\"/api/debug/\")) {", "new": "      if (pathname.startsWith(\"/api/debug/\")) {"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G16", "aspect": "debug", "stage": 1}, "text": {"must": ["404"]}}
   },
   {
     "id": "SERVER-TURN-ROLLONCE",
@@ -370,6 +420,16 @@
     "expect": {"told": {"check": "G23", "aspect": "lastnumber", "stage": 10}, "text": {"must": ["taking the turn's moves back one at a time"]}}
   },
   {
+    "id": "SERVER-UNDO-RESTORES-DIE",
+    "phase": "server",
+    "rule": "Undoing a sub-move returns the spent die to the numbers still to play.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:300 (remainingDice.push(am.die)); chunk-03.md (undo)",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "  game.remainingDice.push(am.die);", "new": ""}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G23", "aspect": "remainingdice", "stage": 10}, "text": {"must": ["numbers still to play"]}}
+  },
+  {
     "id": "SERVER-UNDO-BAR-ENTRY-COUNTS",
     "phase": "server",
     "rule": "Undoing a bar entry puts the board back exactly — the bar and the points as they were.",
@@ -461,6 +521,59 @@
   },
   {"id": "SERVER-DOUBLE-STAYS-OFFERED", "phase": "server", "rule": "Once the computer has answered the player's double the game leaves phase doubleOffered.", "side": "n-a", "spec": "chunk-03.md '/api/double: Human offers a double; AI responds'; golden actionDouble", "plant": {"replace": [{"file": "src/server.ts", "old": "    game.cube.owner = AI;\n    game.phase = \"roll\";", "new": "    game.cube.owner = AI;\n    game.phase = \"doubleOffered\";"}]}, "checks": 3, "expect": {"told": {"check": "G20", "aspect": "waiting", "stage": 17}, "text": {"must": ["straight away"], "must_not": ["owned by the computer"]}}},
   {"id": "SERVER-EQUIV-TAKE-PLAYS-ON", "phase": "server", "rule": "The computer's turn may run whole inside the player's answer to its double.", "side": "n-a", "spec": "chunk-03.md turn flow; G25's End Turn variation (run 1790608868), run 1797136252", "plant": {"replace": [{"file": "src/server.ts", "old": "    game.message = `You accepted the double. Cube is now ${game.cube.value}. AI rolls…`;", "new": "    game.message = `You accepted the double. Cube is now ${game.cube.value}. AI rolls…`;\n    while (game.turn === AI && !game.winner && game.phase !== \"doubleOffered\") actionAi();"}]}, "checks": 3, "expect": {"pass": true}},
-  {"id": "SERVER-DROP-SCORES-DOUBLED", "phase": "server", "rule": "A turned-down double is worth the cube as it stood before the double.", "side": "n-a", "spec": "golden finishGame(declined); chunk-03.md pointsWon", "plant": {"replace": [{"file": "src/server.ts", "old": "  const pts = declined ? g.cube.value : g.cube.value * multiplier(type);", "new": "  const pts = declined ? g.cube.value * 2 : g.cube.value * multiplier(type);"}]}, "checks": 3, "expect": {"told": {"check": "G10", "aspect": "dropped", "stage": 18}, "text": {"must": ["as it stood before the double"]}}},
-  {"id": "SERVER-AI-RANDOM", "phase": "server", "rule": "The computer's server turn answers the same position and dice the same way every time.", "side": "n-a", "spec": "chunk-02.md 'Always the same answer'; five saved builds passed one grade and failed the next, re-grade 2026-12-13", "plant": {"replace": [{"file": "src/server.ts", "old": "  const result = chooseMoves(b, AI, dice, game.difficulty);", "new": "  const all = allSequences(b, AI, [...dice]);\n  const result = all.length > 1 && Math.random() < 0.5 ? all[all.length - 1] : chooseMoves(b, AI, dice, game.difficulty);"}, {"file": "src/server.ts", "old": "  opponent,\n} from \"./game.ts\";", "new": "  opponent,\n  allSequences,\n} from \"./game.ts\";"}]}, "checks": 3, "expect": {"told": {"check": "G43", "stage": 12}, "text": {"must": ["on the same position and dice"]}}}
+  {"id": "SERVER-DROP-SCORES-DOUBLED", "phase": "server", "rule": "A turned-down double is worth the cube as it stood before the double.", "side": "n-a", "spec": "golden finishGame(declined); chunk-03.md pointsWon", "plant": {"replace": [{"file": "src/server.ts", "old": "    finishGame(game, HUMAN, null, true);", "new": "    game.cube.value *= 2;\n    finishGame(game, HUMAN, null, true);"}]}, "checks": 3, "expect": {"told": {"check": "G10", "aspect": "dropped", "stage": 18}, "text": {"must": ["as it stood before the double"]}}},
+  {"id": "SERVER-AI-RANDOM", "phase": "server", "rule": "The computer's server turn answers the same position and dice the same way every time.", "side": "n-a", "spec": "chunk-02.md 'Always the same answer'; five saved builds passed one grade and failed the next, re-grade 2026-12-13", "plant": {"replace": [{"file": "src/server.ts", "old": "  const result = chooseMoves(b, AI, dice, game.difficulty);", "new": "  const all = allSequences(b, AI, [...dice]);\n  const result = all.length > 1 && Math.random() < 0.5 ? all[all.length - 1] : chooseMoves(b, AI, dice, game.difficulty);"}, {"file": "src/server.ts", "old": "  opponent,\n} from \"./game.ts\";", "new": "  opponent,\n  allSequences,\n} from \"./game.ts\";"}]}, "checks": 3, "expect": {"told": {"check": "G43", "stage": 12}, "text": {"must": ["on the same position and dice"]}}},
+  {"id": "SERVER-DOUBLE-DECLINED", "phase": "server", "rule": "A double the player turns down wins the game for the computer, worth the cube as it stood before the double.", "side": "n-a", "spec": "golden/src/server.ts:358 (human-decline branch); chunk-03.md pointsWon", "plant": {"replace": [{"file": "src/server.ts", "old": "    finishGame(game, AI, null, true);", "new": "    game.cube.value *= 2;\n    finishGame(game, AI, null, true);"}]}, "checks": 3, "expect": {"told": {"check": "G24", "aspect": "dropped", "stage": 17}, "text": {"must": ["as it stood before the double"]}}},
+  {"id": "SERVER-WIN-PHASE-ROLL", "phase": "server", "rule": "A won game is over: the phase is gameover.", "side": "n-a", "spec": "golden/src/server.ts:112 (finishGame phase); chunk-03.md winner/phase", "plant": {"replace": [{"file": "src/server.ts", "old": "  g.phase = \"gameover\";", "new": "  g.phase = \"roll\";"}]}, "checks": 3, "expect": {"told": {"check": "G10", "aspect": "gameover", "stage": 18}, "text": {"must": ["gameover"]}}},
+  {"id": "SERVER-NEWGAME-DROPS-SCORE", "phase": "server", "rule": "A new game keeps the score: both totals carry over.", "side": "n-a", "spec": "golden/src/server.ts:217 (/api/new score carry); chunk-03.md score", "plant": {"replace": [{"file": "src/server.ts", "old": "  game.score = score;", "new": "  game.score = { white: 0, black: 0 };"}]}, "checks": 3, "expect": {"told": {"check": "G27", "aspect": "score", "stage": 19}, "text": {"must": ["score"]}}},
+  {
+    "id": "SERVER-WRONGMOMENT-ROLL",
+    "phase": "server",
+    "rule": "A request at the wrong moment changes nothing: /api/roll on the computer's turn is refused and the game stays exactly as it was.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:222-223 (actionRoll turn guard); chunk-03.md turn flow",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "function actionRoll() {\n  if (game.turn !== HUMAN || game.winner) return;", "new": "function actionRoll() {\n  if (game.winner) return;"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G13", "aspect": "wrongmoment", "stage": 14}, "text": {"must": ["the game stays exactly as it was"]}}
+  },
+  {
+    "id": "SERVER-WRONGMOMENT-AI",
+    "phase": "server",
+    "rule": "A request at the wrong moment changes nothing: /api/ai on the player's turn before the roll is refused and the game stays exactly as it was.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:365 (actionAi turn guard); chunk-03.md turn flow",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "if (game.turn !== AI || game.winner) return {};", "new": "if (game.winner) return {};"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G13", "aspect": "wrongmoment", "stage": 14}, "text": {"must": ["the game stays exactly as it was"]}}
+  },
+  {
+    "id": "SERVER-WRONGMOMENT-MOVE",
+    "phase": "server",
+    "rule": "A request at the wrong moment changes nothing: /api/move on the computer's turn is refused and the game stays exactly as it was.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:269-270 (actionMove turn guard); chunk-03.md turn flow",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "function actionMove(body: any) {\n  if (game.turn !== HUMAN || game.phase !== \"move\" || game.winner) return;", "new": "function actionMove(body: any) {\n  if (game.phase !== \"move\" || game.winner) return;"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G13", "aspect": "wrongmoment", "stage": 14}, "text": {"must": ["the game stays exactly as it was"]}}
+  },
+  {
+    "id": "SERVER-TURNOVER-UNDO",
+    "phase": "server",
+    "rule": "turnOver is false while a move is left to play and true once none is; undone, it is false again.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:301-302 (actionUndo turnOver reset); chunk-03.md turn flow",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "  game.remainingDice.sort((a, c) => a - c);\n  game.turnOver = false;", "new": "  game.remainingDice.sort((a, c) => a - c);\n  game.turnOver = true;"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G13", "aspect": "turnover", "stage": 14}, "text": {"must": ["false while a move is left to play"]}}
+  },
+  {
+    "id": "SERVER-EQUIV-OPENING-IN-ROLL",
+    "phase": "server",
+    "rule": "The computer's opening turn may run whole inside /api/roll, not step by step.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts actionRoll opening branch (223-266); the AI opening play (aiPlayDice, 400-432)",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "    game.message =\n      game.turn === HUMAN\n        ? `You rolled ${playerDie}, the computer rolled ${computerDie} — you go first.`\n        : `You rolled ${playerDie}, the computer rolled ${computerDie} — the computer goes first.`;\n    return;", "new": "    game.message =\n      game.turn === HUMAN\n        ? `You rolled ${playerDie}, the computer rolled ${computerDie} — you go first.`\n        : `You rolled ${playerDie}, the computer rolled ${computerDie} — the computer goes first.`;\n    if (game.turn === AI) {\n      game.lastRoll = { owner: AI, dice: game.dice.slice() };\n      actionAi();\n    }\n    return;"}]},
+    "checks": 3,
+    "expect": {"pass": true}
+  }
 ]

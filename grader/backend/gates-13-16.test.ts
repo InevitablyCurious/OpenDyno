@@ -15,6 +15,7 @@ import {
   makeState,
   openingPoints,
   resolveBootCommand,
+  sceneInWords,
   startServer,
   stopServer,
   toPlay,
@@ -287,6 +288,117 @@ describe("Backgammon backend gates 13-16", () => {
       expect(state.message.trim().length, notice).toBeGreaterThan(0);
       expect(state.message, notice).toMatch(/no moves available/i);
     });
+
+    it("[G13] REQ-TURN — a request out of turn is ignored", async () => {
+      const shapeOf = (s: any): string =>
+        JSON.stringify([s.turn, s.phase, sortedDice(s.dice ?? []), sortedDice(s.remainingDice ?? []), s.points, s.bar, s.off, s.winner]);
+      const sceneOf = (s: any): string => {
+        const dice = Array.isArray(s.remainingDice) ? s.remainingDice : [];
+        return dice.length > 0
+          ? sceneInWords(s, s.turn === "black" ? "black" : "white", dice)
+          : describePosition({ points: s.points, bar: s.bar, off: s.off }).replace(/; dice left none$/, "");
+      };
+      // What changed, in the order a reader looks: whose turn and the phase, the
+      // dice, the board, a winner.
+      const changes = (a: any, b: any): string => {
+        const out: string[] = [];
+        if (a.turn !== b.turn || a.phase !== b.phase) out.push("turn " + a.turn + ", phase " + a.phase + " became turn " + b.turn + ", phase " + b.phase);
+        const left = (s: any) => sortedDice(s.remainingDice ?? []).join(" and ") || "none";
+        if (JSON.stringify(sortedDice(a.dice ?? [])) !== JSON.stringify(sortedDice(b.dice ?? [])) || left(a) !== left(b)) out.push("the numbers to play went from " + left(a) + " to " + left(b));
+        if (JSON.stringify([a.points, a.bar, a.off]) !== JSON.stringify([b.points, b.bar, b.off])) out.push("checkers moved");
+        if (a.winner !== b.winner) out.push("the winner went from " + (a.winner ?? "nobody") + " to " + (b.winner ?? "nobody"));
+        return out.join(", ");
+      };
+      const unchanged = async (when: string, sent: string, body: any): Promise<void> => {
+        const route = sent.replace(/^POST /, "");
+        const before = await getState();
+        await api(route, body).catch(() => undefined);
+        const after = await getState();
+        expect(
+          shapeOf(before) === shapeOf(after),
+          `[aspect: wrongmoment] ${sent} ${when} changes the game: ${changes(before, after)} — ${sceneOf(after)}`,
+        ).toBe(true);
+      };
+
+      // The computer's turn after End Turn (turn black, phase roll): a roll or a
+      // move there is refused and the game stays as it was.
+      await debugSetState(makeState({ points: openingPoints(), turn: "black", phase: "roll" }));
+      let state = await getState();
+      if (state.turn === "black") {
+        await unchanged("on the computer's turn", "POST /api/roll", {});
+        await unchanged("on the computer's turn", "POST /api/move", { from: 13, to: 7, die: 6 });
+      }
+
+      // The computer's turn via the opening roll (turn black, phase move): the
+      // computer won the opening and its dice are on the table; a move is refused.
+      await api("/api/new", {});
+      await api("/api/debug/roll", { dice: [1, 6] });
+      state = await api("/api/roll", {});
+      if (state.turn === "black") {
+        await unchanged("on the computer's turn", "POST /api/move", { from: 13, to: 7, die: 6 });
+        await unchanged("on the computer's turn", "POST /api/roll", {});
+      }
+
+      // The player's turn, before the roll: the computer's route is refused.
+      await ordinaryTurn({ difficulty: "easy" });
+      await unchanged("on the player's turn before the roll", "POST /api/ai", {});
+
+      // Once the game is over, reached by play: every route is refused.
+      const points = emptyPoints();
+      points[1] = 1;
+      points[13] = -15;
+      await debugSetState(makeState({
+        points,
+        bar: { white: 0, black: 0 },
+        off: { white: 14, black: 0 },
+        turn: "white",
+        phase: "roll",
+        dice: [],
+        remainingDice: [],
+      }));
+      const last = await debugRollVerified([1, 2]).catch(() => null);
+      const off = ((last?.legalMoves ?? []) as Move[]).find((m) => m.from === 1 && m.to === 25);
+      state = off ? await api("/api/move", { from: off.from, to: off.to, die: off.die }).catch(() => null) : null;
+      if (state && state.winner) {
+        await unchanged("after the game is over", "POST /api/roll", {});
+        await unchanged("after the game is over", "POST /api/move", { from: 1, to: 25, die: 1 });
+        await unchanged("after the game is over", "POST /api/double", {});
+        await unchanged("after the game is over", "POST /api/ai", {});
+      }
+    });
+
+    it("[G13] REQ-TURN — turnOver is right at every moment", async () => {
+      // The player wins the opening roll: turn white, phase move, moves to play.
+      await api("/api/new", {});
+      await api("/api/debug/roll", { dice: [6, 1] });
+      let state = await api("/api/roll", {});
+      // Judged only at the moment it names: white won the opening and has moves.
+      if (state.turn === "white" && state.phase === "move" && (state.legalMoves ?? []).length > 0)
+        expect(state.turnOver, `[aspect: turnover] after white won the opening roll, turnOver is ${state.turnOver} while white has moves to play`).toBe(false);
+
+      // A normal roll that leaves a move; one move played with another left; the
+      // last move; then the last move undone.
+      await ordinaryTurn({ difficulty: "easy" });
+      state = await debugRollVerified([3, 1]);
+      if ((state.legalMoves ?? []).length > 0)
+        expect(state.turnOver, `[aspect: turnover] after the roll, turnOver is ${state.turnOver} while white has moves to play`).toBe(false);
+
+      const three = (state.legalMoves as Move[]).find((m) => m.die === 3);
+      if (three) {
+        state = await api("/api/move", { from: three.from, to: three.to, die: 3 });
+        if ((state.legalMoves ?? []).length > 0)
+          expect(state.turnOver, `[aspect: turnover] after one of two moves, turnOver is ${state.turnOver} while white has a move left`).toBe(false);
+
+        const one = (state.legalMoves as Move[]).find((m) => m.die === 1);
+        if (one) {
+          state = await api("/api/move", { from: one.from, to: one.to, die: 1 });
+          expect(state.turnOver, `[aspect: turnover] after the last move, turnOver is ${state.turnOver} with no move left`).toBe(true);
+
+          state = await api("/api/undo", {});
+          expect(state.turnOver, `[aspect: turnover] after the last move is undone, turnOver is ${state.turnOver} while white has a move to play again`).toBe(false);
+        }
+      }
+    });
   });
 
   describe("[G15] REQ-COMPLETE — a full game reaches a winner with zero exceptions (via server)", () => {
@@ -532,6 +644,85 @@ describe("Backgammon backend gates 13-16", () => {
         const combined = `${stdout}\n${stderr}`;
         expect(combined, "[aspect: port] its output never named the port it collided on").toContain(String(PORT));
         expect(combined, "[aspect: port] its output never said the port was in use").toMatch(/in use|already/i);
+
+        // DEBUG SEAM: the debug routes exist only while DEBUG_API is "1"; when
+        // it is not, they answer as unknown endpoints (404). Boot a second copy
+        // with DEBUG_API unset on a different port and ask the two debug routes.
+        let checkout3: string | null = null;
+        let p3: ChildProcessWithoutNullStreams | null = null;
+        try {
+          checkout3 = freshCheckout();
+          const startCmd3 = resolveBootCommand(checkout3);
+          // A port the system hands out, never one picked by arithmetic: a guessed
+          // port can be another server's.
+          const net = await import("node:net");
+          const port3 = await new Promise<number>((ok) => {
+            const probe = net.createServer().listen(0, "127.0.0.1", () => {
+              const a = probe.address() as { port: number };
+              probe.close(() => ok(a.port));
+            });
+          });
+          p3 = spawn("node", [...startCmd3.flags, startCmd3.entrypoint], {
+            cwd: checkout3,
+            env: { ...process.env, PORT: String(port3), DEBUG_API: "" },
+            stdio: ["ignore", "pipe", "pipe"],
+          });
+
+          const debugBase = "http://localhost:" + port3;
+          const deadline = Date.now() + 6000;
+          let healthy = false;
+          while (Date.now() < deadline) {
+            try {
+              const healthRes = await fetch(debugBase + "/health", {
+                headers: { "Connection": "close" },
+                signal: AbortSignal.timeout(500),
+              });
+              if (healthRes.status === 200) {
+                healthy = true;
+                break;
+              }
+            } catch {
+              // retry until timeout
+            }
+            await new Promise((resolve) => setTimeout(resolve, 100));
+          }
+          expect(healthy, "[aspect: debug] started without DEBUG_API=1, your server never answered /health within 6 seconds").toBe(true);
+
+          const stateRes = await fetch(debugBase + "/api/debug/state", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: "{}",
+          });
+          expect(
+            stateRes.status,
+            "[aspect: debug] " +
+              "with DEBUG_API off, POST /api/debug/state answered " +
+              stateRes.status +
+              " instead of 404",
+          ).toBe(404);
+
+          const rollRes = await fetch(debugBase + "/api/debug/roll", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: '{"dice":[1,2]}',
+          });
+          expect(
+            rollRes.status,
+            "[aspect: debug] " +
+              "with DEBUG_API off, POST /api/debug/roll answered " +
+              rollRes.status +
+              " instead of 404",
+          ).toBe(404);
+        } finally {
+          if (p3 && p3.exitCode === null) {
+            try {
+              p3.kill("SIGKILL");
+            } catch {
+              // best-effort cleanup only
+            }
+          }
+          if (checkout3) fs.rmSync(checkout3, { recursive: true, force: true });
+        }
       } finally {
         if (p2 && p2.exitCode === null) {
           try {

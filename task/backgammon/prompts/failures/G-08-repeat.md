@@ -1,1 +1,1 @@
-Your engine still bears a nearer checker off with a bigger number while one sits further back.
+Your engine still bears a nearer checker off with a bigger number while one sits further back — that's only allowed when no checker sits further back.

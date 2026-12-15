@@ -1,1 +1,1 @@
-Clicking the off tray still doesn't bear my piece off — only its hint does.
+Clicking the off tray still doesn't bear my piece off — only its hint does. I expect the piece to come off when I click anywhere for it to go, such as the off tray itself (the rectangle that holds the borne-off pieces) or its hint.

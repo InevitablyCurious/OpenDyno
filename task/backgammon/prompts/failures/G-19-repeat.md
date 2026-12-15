@@ -1,1 +1,1 @@
-Your engine still lets them bear off with a checker on the bar.
+Your engine still lets them bear off with a checker on the bar — a checker on the bar isn't home, so nothing bears off.

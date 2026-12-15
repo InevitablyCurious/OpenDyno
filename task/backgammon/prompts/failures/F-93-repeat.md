@@ -1,1 +1,1 @@
-After a roll, the game still moves on before I can read the dice.
+After a roll, the game still moves on before I can read the dice — I expect the dice to land and stay still for about a second before anything else happens.

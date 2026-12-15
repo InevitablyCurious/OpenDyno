@@ -1,1 +1,1 @@
-Your engine's opening 6s still aren't the moves white can play.
+Your engine's opening 6s still aren't the moves white can play — only checkers on 24, 13 and 8 can move six, onto points on the board.

@@ -1,1 +1,1 @@
-The triangles facing each other are still the same colour.
+The triangles facing each other across the board are still the same colour — I expect light to face dark.
