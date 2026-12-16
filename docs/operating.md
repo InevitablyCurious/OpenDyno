@@ -20,7 +20,8 @@ A model is an alias with an OpenAI-compatible endpoint: local (oMLX, LM Studio, 
 or cloud. The model alias and compaction mode are part of every cell's fingerprint, so a run on a different
 alias, or with a different compaction mode, is a different baseline. The mode is `off`, `after-build`, or
 `every-idle` — `every-idle` compacts at the end of every troubleshooting drive, and dev and board-started runs
-default to it while the CLI stays `off`. The proxy's live context window and output limit are not in the
+default to it while the CLI stays `off`. A piece of the board compacts once, when it passes, in every mode but
+`off`. The proxy's live context window and output limit are not in the
 fingerprint; a change there is outside what it can see. The README's quick start shows the local and cloud setup.
 
 ## Running

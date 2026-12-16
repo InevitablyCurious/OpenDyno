@@ -127,6 +127,8 @@ from .models import (
     ChallengeCellResult,
     _OpencodeRunStats,
 )
+from .piece_git import git_head
+from .piece_loop import PieceLoopMixin
 from .pricing import PricingMixin
 from .serve import ServeMixin
 from .telemetry import (
@@ -379,6 +381,7 @@ class ChallengeRunner(
     TransportMixin,
     BootstrapMixin,
     GradingMixin,
+    PieceLoopMixin,
     ServeMixin,
     VariantRecordMixin,
     AgentRunner,
@@ -586,6 +589,9 @@ class ChallengeRunner(
         # serve is up. None until/unless a serve session is established.
         self._serve_client: ServeClient | None = None
         self._cell_session_id: str | None = None
+        # Piece-phase durable records; re-set per cell at `_run_cell_impl` start.
+        self._piece_events: list[dict[str, Any]] = []
+        self._piece_rollback_count = 0
 
         self._effective_output_price_per_1m = 0.0
         self._cache_write_allowance_usd = 0.0
@@ -1031,6 +1037,11 @@ class ChallengeRunner(
         user_events_path = Path(f"{worktree}.user-events.jsonl")
 
         attempt_reports: list[dict[str, Any]] = []
+        self._piece_events: list[dict[str, Any]] = []
+        # Rollback count within the current piece phase; reset at each piece
+        # phase start. The third-or-later failure tells EVERY measured finding,
+        # earlier failures tell only the earliest.
+        self._piece_rollback_count = 0
         final_report: dict[str, Any] = {}
         verdict = "FAIL"
         # WHAT THE CELL REPORTED AS "PASSES THAT WERE NOT GREEN": the SUM of the
@@ -1298,6 +1309,9 @@ class ChallengeRunner(
             pack = PromptPack(self.task_dir / "prompts")
             phases = pack.phases()
             build_chunk_expected = len(phases)
+            first_piece_index = next(
+                (p.index for p in phases if p.rollback is not None), None
+            )
             # THE FIRST PHASE EACH CHECK IS GRADED AT, from the plan itself.
             # A phase's OWN ``checks`` are disjoint across phases (0 cross-phase
             # duplicates), so the first phase that declares an id is where that
@@ -1345,10 +1359,10 @@ class ChallengeRunner(
             else:
                 # ── THE OWNER'S SEQUENCE, ONE PHASE AT A TIME ───────────────
                 #
-                # The build is SEVEN phases and the pack's declaration is the
-                # only thing that orders them (harness/prompt_pack.py): three
-                # backend phases, then four layered frontend ones, each with the
-                # grader layer it must be graded against. Nothing here counts
+                # The pack's declaration is the only thing that orders the phases
+                # (harness/prompt_pack.py): three backend phases, the pieces the
+                # board is built in, then gameplay and wiring, the only two with a
+                # grader layer. Nothing here counts
                 # phases or knows which of them carry a layer — `phase.layer`
                 # is the declaration read back, so the two `--layer 3` passes
                 # (after "Layer 3 — gameplay" and again after "Wire and
@@ -1381,6 +1395,8 @@ class ChallengeRunner(
 
                 for phase in phases:
                     last_phase = phase
+                    if phase.rollback is not None:
+                        self._piece_rollback_count = 0
                     if self._serve_client is None or self._cell_session_id is None:
                         raise ServeTransportError(
                             "no serve session for the chunked build — the "
@@ -1414,19 +1430,35 @@ class ChallengeRunner(
                         # The check-point's phase repairs in the cell's own
                         # fresh serve session — no build drive handed one back.
                         session_id = self._cell_session_id
+                        if phase.rollback is not None:
+                            self._adopt_good_history(
+                                run_dir=run_dir, worktree=worktree, phase=phase
+                            )
                     if not seeded:
+                        if phase.index == first_piece_index:
+                            self._start_pieces(run_dir=run_dir, worktree=worktree)
+                        build_prompt = pack.build_step_message(phase.index)
+                        if phase.rollback is not None:
+                            piece_state_before = _snapshot_state_hash(worktree)
+                            piece_head_before = git_head(worktree)
+                            if phase.index == first_piece_index:
+                                build_prompt = (
+                                    pack.text("pieces/plan.md") + "\n\n" + build_prompt
+                                )
+                            build_prompt += "\n\n" + pack.text("pieces/commit.md")
                         try:
                             build_run = self._run_opencode_serve_chunked(
                                 active_cell=active_cell,
                                 serve_client=self._serve_client,
                                 session_id=self._cell_session_id,
-                                prompts=[pack.build_step_message(phase.index)],
+                                prompts=[build_prompt],
                                 phase_index=phase.index,
                                 phase_label=phase_label(phase, "build"),
                                 run_label=run_label,
                                 sidecar_path=user_events_path,
                                 prior_cost_usd=cell_cost_usd,
                                 kill_hook=active_cell.kill_worker_processes,
+                                compact_after_chunk=(phase.rollback is None),
                             )
                         except ServeTransportError:
                             raise
@@ -1574,6 +1606,21 @@ class ChallengeRunner(
                                 f"termination_reason={termination_reason}"
                             )
                             break
+
+                        if phase.rollback is not None:
+                            # The build turn runs BEFORE the grade loop increments
+                            # `attempt`, so the running value is the label here;
+                            # it only names the live record.
+                            self._piece_commit_after_turn(
+                                run_dir=run_dir,
+                                worktree=worktree,
+                                run_label=run_label,
+                                phase=phase,
+                                turn_kind="build",
+                                state_before=piece_state_before,
+                                head_before=piece_head_before,
+                                attempt=attempt,
+                            )
 
                         # WO-ABORT: a phase whose own completion row is not
                         # `complete` is an incomplete build — abort, never grade,
@@ -1760,6 +1807,19 @@ class ChallengeRunner(
                             verdict = "FAIL"
                             attempts_to_green = "INSTRUMENT_FAULT"
                             termination_reason = "instrument_fault"
+                            if phase.rollback is not None:
+                                self._piece_cannot_tell(
+                                    f"the grader could not grade this code: {exc}",
+                                    run_label=run_label,
+                                    run_dir=run_dir,
+                                    worktree=worktree,
+                                    active_cell=active_cell,
+                                    session_id=session_id,
+                                    attempt=attempt,
+                                    phase=phase,
+                                    grade_kind="troubleshooting",
+                                    attempt_reports=attempt_reports,
+                                )
                             self._progress(
                                 f"PROGRESS run_label={run_label} step=instrument-fault-recorded "
                                 f"attempt={attempt} termination_reason=instrument_fault detail={exc}"
@@ -1909,6 +1969,27 @@ class ChallengeRunner(
                         # about it is true for the model. One way only — dev or
                         # measurement, the cell aborts loudly with the findings.
                         if stage_view.alarms:
+                            if phase.rollback is not None:
+                                self._piece_cannot_tell(
+                                    "a step of the grader's own failed while the "
+                                    "checks it needs passed: "
+                                    + ", ".join(stage_view.alarms),
+                                    run_label=run_label,
+                                    run_dir=run_dir,
+                                    worktree=worktree,
+                                    active_cell=active_cell,
+                                    session_id=session_id,
+                                    attempt=attempt,
+                                    phase=phase,
+                                    grade_kind="troubleshooting",
+                                    attempt_reports=attempt_reports,
+                                    grade=_pause_grade(report, report_json),
+                                )
+                                verdict = "FAIL"
+                                attempts_to_green = "INSTRUMENT_FAULT"
+                                termination_reason = "instrument_fault"
+                                cell_terminal = True
+                                break
                             raise RuntimeError(
                                 "GRADER ALARM: a setup step failed while the checks it "
                                 "needs passed — fix the grader, nothing was told: "
@@ -2082,6 +2163,25 @@ class ChallengeRunner(
                             verdict = "PASS"
                             attempts_to_green += attempt - layer_first_attempt
                             termination_reason = "gates_green"
+                            if phase.rollback is not None:
+                                self._piece_passed(
+                                    run_dir=run_dir,
+                                    worktree=worktree,
+                                    phase=phase,
+                                    state_hash=attempt_state_hash,
+                                    session_id=session_id,
+                                    attempt=attempt,
+                                    grade_kind=grade_kind,
+                                )
+                                if self.compact != "off":
+                                    self._compact_after_drive(
+                                        serve_client=self._serve_client,
+                                        session_id=session_id,
+                                        run_label=run_label,
+                                        attempt=attempt,
+                                        phase_label=phase_label(phase, grade_kind),
+                                        tokens_before=None,
+                                    )
                             # A PASSING LAYER IS A GRADE TOO. Dev mode pauses
                             # after every grade (operator ruling); the round pause above
                             # sits on the repair path only, so run 1794248721
@@ -2185,6 +2285,221 @@ class ChallengeRunner(
                                 f"dropped_by_layer={stage_view.dropped_by_layer} "
                                 f"failed={[str(g) for g in failed_gates]}"
                             )
+
+                        # ── A PIECE BROKE SOMETHING OLDER: roll back, build it again ──
+                        # Read from everything that failed and could be judged, not
+                        # from the one stage being told: the older check is as
+                        # often as not behind the new piece's complaint.
+                        judged = {
+                            str(p.get("check", "")).strip() for p in stage_view.visible
+                        } | set(stage_view.withheld)
+                        broke = sorted(
+                            (
+                                p
+                                for p in problems
+                                if phase.rollback is not None
+                                and isinstance(p, dict)
+                                and (check := str(p.get("check", "")).strip()) in judged
+                                and first_phase_of_check.get(
+                                    check_id(check) or "", phase.index
+                                )
+                                < phase.index
+                            ),
+                            key=lambda p: player_order(
+                                str(p.get("check", "")).strip(), self._player_stages()
+                            ),
+                        )
+                        if broke:
+                            why = self._piece_why_not_roll_back(
+                                run_dir=run_dir,
+                                worktree=worktree,
+                                phase=phase,
+                                broke=[str(p["check"]) for p in broke],
+                                state_hash=attempt_state_hash,
+                            )
+                            good = self._last_good(run_dir, phase)
+                            restore_run = None
+                            if why is None and good is not None:
+                                self._piece_rollback_count += 1
+                                # The third time, everything measured, not one thing.
+                                told = (
+                                    broke
+                                    if self._piece_rollback_count >= 3
+                                    else broke[:1]
+                                )
+                                measured = "; ".join(
+                                    self._told_label(
+                                        p,
+                                        pass_kind="first",
+                                        among=[
+                                            q for q in problems if isinstance(q, dict)
+                                        ],
+                                    )[0].rstrip(".")
+                                    for p in told
+                                )
+                                message = (
+                                    pack.text("pieces/rollback.md")
+                                    .replace("{what was measured}", measured)
+                                    .replace("{last good}", good["tag"])
+                                    + "\n\n"
+                                    + pack.text("pieces/commit.md")
+                                )
+                                broken_commit = git_head(worktree)
+                                back = {
+                                    "who": "model",
+                                    "from_commit": broken_commit,
+                                    "to_commit": good["commit"],
+                                    "reason": measured,
+                                }
+                                self._piece_events.append(
+                                    {
+                                        "type": "rollback",
+                                        "piece": phase.piece_ordinal,
+                                        **back,
+                                    }
+                                )
+                                self._piece_live(
+                                    "piece.rollback",
+                                    phase,
+                                    grade_kind,
+                                    session_id=session_id,
+                                    attempt=attempt,
+                                    **back,
+                                )
+                                if phase.rollback == "ask":
+                                    # Asked even when the run doesn't pause after
+                                    # every grade: releasing it sends the message.
+                                    self._paused_seconds += self._run_operator_pause(
+                                        run_label=run_label,
+                                        run_dir=run_dir,
+                                        worktree=worktree,
+                                        active_cell=active_cell,
+                                        session_id=session_id,
+                                        kind="rollback",
+                                        attempt=attempt,
+                                        told_text=message,
+                                        grade=_pause_grade(report, report_json),
+                                        why=f"{measured} (back to {good['tag']}, "
+                                        f"{good['commit']}, from {broken_commit})",
+                                        phase_label=phase_label(
+                                            phase, "troubleshooting"
+                                        ),
+                                    )
+                                self._append_user_event(
+                                    kind="feedback",
+                                    run_label=run_label,
+                                    sidecar_path=user_events_path,
+                                    attempt=attempt + 1,
+                                    text=message,
+                                )
+                                self._write_worker_permission_config(worktree=worktree)
+                                piece_state_before = _snapshot_state_hash(worktree)
+                                drive = self._run_cell_attempt(
+                                    active_cell=active_cell,
+                                    run_label=run_label,
+                                    phase=f"rollback-{attempt}",
+                                    phase_label=phase_label(phase, "troubleshooting"),
+                                    prior_cost_usd=cell_cost_usd,
+                                    kill_hook=active_cell.kill_worker_processes,
+                                    stdin_text=message,
+                                    attempt=attempt + 1,
+                                )
+                                ended = None
+                                while True:
+                                    (
+                                        cell_cost_usd,
+                                        session_id,
+                                        input_tokens_total,
+                                        output_tokens_total,
+                                        reasoning_tokens_total,
+                                        turns_total,
+                                        provider_truncations_total,
+                                        cap_cutoffs_total,
+                                        cap_cutoffs_nudged_total,
+                                        unmetered_turns_total,
+                                        unmetered_turn_wall_total,
+                                    ) = self._account_piece_drive(
+                                        drive,
+                                        observed_attempt_costs=observed_attempt_costs,
+                                        turn_anomalies_all=turn_anomalies_all,
+                                        cell_cost_usd=cell_cost_usd,
+                                        session_id=session_id,
+                                        input_tokens_total=input_tokens_total,
+                                        output_tokens_total=output_tokens_total,
+                                        reasoning_tokens_total=reasoning_tokens_total,
+                                        turns_total=turns_total,
+                                        provider_truncations_total=provider_truncations_total,
+                                        cap_cutoffs_total=cap_cutoffs_total,
+                                        cap_cutoffs_nudged_total=cap_cutoffs_nudged_total,
+                                        unmetered_turns_total=unmetered_turns_total,
+                                        unmetered_turn_wall_total=unmetered_turn_wall_total,
+                                    )
+                                    prev_run_stats = drive
+                                    worker_killed_reason = drive.killed_reason
+                                    ended = self._piece_drive_terminal_outcome(
+                                        drive, conformed=conformed
+                                    )
+                                    if ended is not None or drive is restore_run:
+                                        break
+                                    self._piece_commit_after_turn(
+                                        run_dir=run_dir,
+                                        worktree=worktree,
+                                        run_label=run_label,
+                                        phase=phase,
+                                        turn_kind="rollback",
+                                        state_before=piece_state_before,
+                                        head_before=broken_commit,
+                                        attempt=attempt,
+                                    )
+                                    if self._piece_rolled_back(
+                                        worktree=worktree,
+                                        good_commit=good["commit"],
+                                        broken_commit=broken_commit,
+                                    ):
+                                        break
+                                    restore_run = self._restore_good_and_rebuild(
+                                        worktree=worktree,
+                                        run_dir=run_dir,
+                                        run_label=run_label,
+                                        phase=phase,
+                                        session_id=session_id,
+                                        attempt=attempt,
+                                        active_cell=active_cell,
+                                        user_events_path=user_events_path,
+                                        cell_cost_usd=cell_cost_usd,
+                                    )
+                                    if restore_run is None:
+                                        why = (
+                                            "the last good build could not be put back"
+                                        )
+                                        break
+                                    drive = restore_run
+                                if ended is not None:
+                                    verdict, attempts_to_green, termination_reason = (
+                                        ended
+                                    )
+                                    cell_terminal = True
+                                    break
+                            if why is None:
+                                continue
+                            self._piece_cannot_tell(
+                                why,
+                                run_label=run_label,
+                                run_dir=run_dir,
+                                worktree=worktree,
+                                active_cell=active_cell,
+                                session_id=session_id,
+                                attempt=attempt,
+                                phase=phase,
+                                grade_kind=grade_kind,
+                                attempt_reports=attempt_reports,
+                                grade=_pause_grade(report, report_json),
+                            )
+                            verdict = "FAIL"
+                            attempts_to_green = "INSTRUMENT_FAULT"
+                            termination_reason = "instrument_fault"
+                            cell_terminal = True
+                            break
 
                         # PLAYER ORDER: only what the player reported last round can be
                         # reported fixed — a check the model never heard about passing
@@ -2421,6 +2736,8 @@ class ChallengeRunner(
                                 f"PROGRESS run_label={run_label} step=spec-rehand "
                                 f"phase={phase.index} attempt={attempt}"
                             )
+                        if phase.rollback is not None:
+                            feedback += "\n\n" + pack.text("pieces/commit.md")
                         self._progress(
                             f"PROGRESS run_label={run_label} step=feedback-problems-only-built attempt={attempt} "
                             f"checks={len(feedback_checks)} repeats={len(repeat_complaints)}"
@@ -2468,6 +2785,9 @@ class ChallengeRunner(
                             )
 
                         self._mark_harness_resume(prev_run_stats)
+                        if phase.rollback is not None:
+                            piece_state_before = _snapshot_state_hash(worktree)
+                            piece_head_before = git_head(worktree)
                         feedback_run = self._run_cell_attempt(
                             active_cell=active_cell,
                             run_label=run_label,
@@ -2593,6 +2913,18 @@ class ChallengeRunner(
                             cell_terminal = True
                             break
 
+                        if phase.rollback is not None:
+                            self._piece_commit_after_turn(
+                                run_dir=run_dir,
+                                worktree=worktree,
+                                run_label=run_label,
+                                phase=phase,
+                                turn_kind="repair",
+                                state_before=piece_state_before,
+                                head_before=piece_head_before,
+                                attempt=attempt,
+                            )
+
                         # ── EVERY-IDLE COMPACTION ──────────────────────────
                         # `every-idle` compacts once per drive: after the
                         # feedback drive returns and its terminal checks pass,
@@ -2603,7 +2935,7 @@ class ChallengeRunner(
                         # same ordering that keeps the build compaction
                         # invisible. Any terminal `break` above already left
                         # the body, so an abnormally-ended drive skips it.
-                        if self.compact == "every-idle":
+                        if self.compact == "every-idle" and phase.rollback is None:
                             self._compact_after_drive(
                                 serve_client=self._serve_client,
                                 session_id=session_id,
@@ -2738,6 +3070,7 @@ class ChallengeRunner(
             worktree=str(worktree),
             session_id=session_id,
             session_title=self._session_title,
+            piece_events=self._piece_events,
             variant=self.variant,
             model=self.model,
             wall_cost_usd=cell_cost_usd,
@@ -2805,6 +3138,7 @@ class ChallengeRunner(
         attempt: int | None,
         told_text: str | None,
         grade: dict[str, Any] | None,
+        why: str | None = None,
         phase_label: dict[str, Any] | None = None,
     ) -> float:
         """Run ONE operator pause (WO-PAUSE-AFTER-GRADE).
@@ -2814,7 +3148,8 @@ class ChallengeRunner(
         `pause.start`/`pause.end` live events, and returns the seconds this
         pause took — the artifact boot included — so the caller can exclude
         them from wall time. `kind` is "round" (a graded pass, feedback not yet
-        sent) or "final" (run end). `phase_label` is the canonical phase identity
+        sent), "final" (run end), or a piece's question: "rollback" (may this be
+        sent?) and "instrument-fault" (we can't tell), each with its `why`. `phase_label` is the canonical phase identity
         (:func:`harness.prompt_pack.phase_label`) of the phase the cell is on, so
         both pause records name it in the same spelling as every other record —
         absent, never null, when no phase was reached.
@@ -2845,6 +3180,7 @@ class ChallengeRunner(
             max_attempts=None,
             told_text=told_text,
             grade=grade,
+            why=why,
         )
         held_s = time.monotonic() - started
         if live is not None:

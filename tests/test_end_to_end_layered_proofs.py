@@ -1,7 +1,7 @@
 """THE LAYERED HARNESS, END TO END, WITH NO MODEL IN THE LOOP.
 
-TWO PROOFS, ON REAL FILES AND THE REAL GRADER
----------------------------------------------
+THREE PROOFS, ON REAL FILES AND THE REAL GRADER
+-----------------------------------------------
 (A) THE GOLDEN TASK PASSES EVERY PHASE IN ORDER. The cell builds the challenge's
     own fourteen-phase plan, grades each phase against its own scope (phases
     1-12 by their cumulative checks — no layer; phases 13 and 14 by layer 3),
@@ -15,6 +15,11 @@ TWO PROOFS, ON REAL FILES AND THE REAL GRADER
     out ONE STAGE AT A TIME — the second is graded and counted, not lost), and
     the sequence stays at piece 2: phase 6 (piece 3, the 24 points) is never
     built and no attempt-6 report is written.
+
+(C) A PIECE THAT BREAKS AN OLDER ONE IS ROLLED BACK. The faked model gets the
+    board and the bar right, then narrows the bar while it adds the points. The
+    real grader finds it, the operator is asked, the roll-back message names the
+    bar, and after a real ``git reset`` to the last good build piece 3 passes.
 
 WHAT IS REAL AND WHAT IS FAKED
 ------------------------------
@@ -51,6 +56,7 @@ import json
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -294,6 +300,10 @@ def test_gate_argv_overlays_the_grader_source_when_gates_dir_is_set(
     assert _pair(argv, "--roster") == "/roster.json"
 
 
+class _Stopped(Exception):
+    """The proof has seen what it came for."""
+
+
 def _drive_cell(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -301,6 +311,9 @@ def _drive_cell(
     source: Path,
     run_label: str,
     roster: Path,
+    turns: dict[str, Callable[[Path], None]] | None = None,
+    stop_at: str | None = None,
+    pauses: list[dict[str, Any]] | None = None,
 ) -> tuple[Any, list[str], dict[str, str], Path]:
     """One whole cell over ``source``: real grader, faked model.
 
@@ -311,6 +324,11 @@ def _drive_cell(
     phase's files and then hands the call to the REAL drive over the shared
     hermetic serve client, which is the same seam ``tests/test_live_labels.py``
     uses for the same reason.
+
+    ``turns`` is what the faked model does in a named drive, after the phase's
+    files are written; ``stop_at`` ends the cell when it reaches that drive, so
+    there is no result (``None``), only what is on disk. ``pauses`` records
+    the questions put to the operator and answers each one by releasing it.
 
     Returns ``(result, drives, told, run_dir)``: the call's result, the drive
     phases in the order they ran, the prompt each FEEDBACK round carried, and
@@ -349,13 +367,21 @@ def _drive_cell(
     def _drive(**kwargs: Any) -> _OpencodeRunStats:
         phase = str(kwargs.get("phase") or "")
         drives.append(phase)
+        if phase == stop_at:
+            raise _Stopped(phase)
+        turn = (turns or {}).get(phase)
         if phase.startswith("initial-chunk-"):
             _write_phase_files(source, worktree, int(phase.rsplit("-", 1)[1]))
+            if turn is not None:
+                turn(worktree)
             return real_drive(**kwargs)
         # A repair round: the model's work on it is not what these proofs
         # measure, so it reports an exhausted output budget and the
         # troubleshooting stretch ends there — the bounded ending, never a loop.
         told[phase] = str(kwargs.get("prompt") or "")
+        if turn is not None:
+            turn(worktree)
+            return _stats(session_id="sess-1", exit_code=0, cost_usd=0.0)
         return _stats(
             session_id="sess-1",
             exit_code=0,
@@ -364,9 +390,20 @@ def _drive_cell(
         )
 
     monkeypatch.setattr(runner, "_run_opencode_serve", _drive)
+    if pauses is not None:
 
-    result = runner.run_cell(run_label, run_dir, task_id="backgammon")
-    return result, drives, told, run_dir
+        def _release(**kwargs: Any) -> float:
+            pauses.append(kwargs)
+            return 0.0
+
+        monkeypatch.setattr(runner, "_run_operator_pause", _release)
+
+    if stop_at is None:
+        result = runner.run_cell(run_label, run_dir, task_id="backgammon")
+        return result, drives, told, run_dir
+    with pytest.raises(Exception, match=stop_at):
+        runner.run_cell(run_label, run_dir, task_id="backgammon")
+    return None, drives, told, run_dir
 
 
 @pytest.mark.slow
@@ -587,3 +624,71 @@ def test_proof_b_broken_copy_fails_l1_and_never_builds_layer_two(
     # round ran out of output budget, which ends the CELL.
     assert result.termination_reason == "budget_stop_mid_attempt"
     assert result.verdict != "PASS"
+
+
+@pytest.mark.slow
+@REQUIRES_REAL_GRADING
+@pytest.mark.timeout(2400)
+def test_proof_c_a_piece_that_breaks_an_older_one_is_rolled_back(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    grader_roster: Path,
+) -> None:
+    """(C) Piece 3 narrows the bar piece 2 got right, and it is rolled back."""
+
+    def git(worktree: Path, *args: str) -> str:
+        return subprocess.run(
+            ["git", *args], cwd=worktree, capture_output=True, text=True, check=True
+        ).stdout.strip()
+
+    def narrow_the_bar(worktree: Path) -> None:
+        app = worktree / "public" / "app.js"
+        good = app.read_text(encoding="utf-8")
+        assert good.count(_BROKEN_ANCHOR) == 1
+        app.write_text(
+            good.replace(_BROKEN_ANCHOR, _BROKEN_ANCHOR + _BROKEN_LINE),
+            encoding="utf-8",
+        )
+
+    def roll_back_and_build_again(worktree: Path) -> None:
+        git(worktree, "reset", "--hard", "good-2")
+        app = worktree / "public" / "app.js"
+        app.write_text(app.read_text(encoding="utf-8") + "\n// the points\n")
+        git(worktree, "commit", "-am", "the points, again")
+
+    pauses: list[dict[str, Any]] = []
+    _result, drives, told, run_dir = _drive_cell(
+        tmp_path,
+        monkeypatch,
+        source=GOLDEN_DIR,
+        run_label="roll-back-proof",
+        roster=grader_roster,
+        turns={
+            "initial-chunk-6": narrow_the_bar,
+            "rollback-6": roll_back_and_build_again,
+        },
+        stop_at="initial-chunk-7",
+        pauses=pauses,
+    )
+    worktree = run_dir / "worktree"
+    assert drives == [
+        *(f"initial-chunk-{k}" for k in range(1, 7)),
+        "rollback-6",
+        "initial-chunk-7",
+    ], f"asked to roll back once, then on to piece 4; got {drives}"
+
+    # The real grader's own words: a check of piece 2, failing in piece 3's grade.
+    broken = json.loads((run_dir / "attempt-6-report.json").read_text("utf-8"))
+    assert sorted({_check_token(p) for p in broken["problems"]}) == ["F29", "F80"]
+    message = told["rollback-6"]
+    assert message.startswith("That broke something that was working: ")
+    assert "bar" in message.splitlines()[0] and "tagged good-2," in message
+    assert [(p["kind"], p["told_text"]) for p in pauses] == [("rollback", message)]
+
+    # Piece 3 passed on the good build's code, and the mark is on that commit.
+    again = json.loads((run_dir / "attempt-7-report.json").read_text("utf-8"))
+    assert again["verdict"] == "PASS"
+    assert git(worktree, "rev-parse", "good-3") == git(worktree, "rev-parse", "HEAD")
+    assert _BROKEN_LINE not in git(worktree, "show", "good-3:public/app.js") + "\n"
+    rolled = [row["who"] for row in _rows(run_dir) if row["kind"] == "piece.rollback"]
+    assert rolled == ["model"], "the model rolled back; the harness never had to"

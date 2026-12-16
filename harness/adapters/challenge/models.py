@@ -9,7 +9,7 @@ runtime import of those is needed here.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 
@@ -214,3 +214,5 @@ class ChallengeCellResult:
     # surfaced to the run-manifest status stream so the prod dashboard can
     # join exported session-DB rows to bench cells.
     session_title: str | None = None
+    # Piece-phase choreography (commit / good tag / snapshot), cell-level list.
+    piece_events: list[dict[str, Any]] = field(default_factory=list)

@@ -23,7 +23,8 @@ needed.
 WO-PAUSE-AFTER-GRADE: this was `_hold_for_ui_review`, a benchmark-end-only,
 env-gated (BENCH_HOLD_UI) hold. It is now `_hold_for_operator`, driven by the
 runner's `pause_after_grade` flag (never by env), and can fire per-grade
-(`kind="round"`) or at run end (`kind="final"`). It writes hold-ui.json with
+(`kind="round"`), at run end (`kind="final"`) or on a piece's question
+(`kind="rollback"`, `kind="instrument-fault"`). It writes hold-ui.json with
 schema_version 2 and honours an operator note carried in the release file. The
 runner times each pause itself and excludes it from wall time.
 
@@ -370,6 +371,7 @@ def _hold_for_operator(
     max_attempts: int | None = None,
     told_text: str | None = None,
     grade: dict[str, Any] | None = None,
+    why: str | None = None,
 ) -> None:
     """Hold the cell stack for operator review until released.
 
@@ -386,8 +388,9 @@ def _hold_for_operator(
 
     Writes hold-ui.json with schema_version 2, carrying `kind`, `attempt`,
     `max_attempts`, `told_text` (the exact feedback about to be sent, round
-    pauses only) and `grade` (values the attempt's grade report already
-    carries, plus the report path). `max_attempts` is now always `null` — the
+    pauses only), `grade` (values the attempt's grade report already
+    carries, plus the report path) and `why` (what the operator is being asked,
+    when the pause is a question and not a round). `max_attempts` is now always `null` — the
     cell has no round cap, so nothing bounds the attempt count. If the release
     file carries a JSON `{"note": "<text>"}`, the note is appended to
     operator-notes.jsonl beside hold-ui.json — never reaching the model.
@@ -516,6 +519,7 @@ def _hold_for_operator(
         "max_attempts": max_attempts,
         "told_text": told_text,
         "grade": grade,
+        "why": why,
         "dice": dice,
         "release": {
             "method": "touch_file",
@@ -653,9 +657,9 @@ def _hold_for_operator(
             state_path.unlink(missing_ok=True)
         except OSError:
             pass
-        # A round pause continues to the next round; only the final pause (or
-        # an interrupt) leads to teardown.
-        after = "next-round" if kind == "round" else "teardown"
+        # A round or rollback pause continues; only the final pause (or an
+        # interrupt) leads to teardown.
+        after = "next-round" if kind in ("round", "rollback") else "teardown"
         progress(
             f"PROGRESS run_label={run_label} step=hold-ui released "
             f"kind={kind} attempt={attempt} "

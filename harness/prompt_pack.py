@@ -53,6 +53,17 @@ _BARE_TOKEN_RE = re.compile(r"^[A-Z]+[0-9]+$")
 _ROSTER_SLUG_RE = re.compile(r"^[a-z][a-z-]*/.*::.*$")
 _CONFORMANCE_KEY_RE = re.compile(r"^REQ-[A-Z0-9-]+/\S+$")
 
+#: The shape of a piece (frontend build-piece) phase file: exactly
+#: `pieces/NN-name.md`. The same shape `phases()` globs when building `on_disk`,
+#: so the classifier and the on-disk check can never disagree about what a piece
+#: is.
+_PIECE_FILE_RE = re.compile(r"^pieces/[0-9][0-9]-.*\.md$")
+
+
+def is_piece_file(file: str) -> bool:
+    """Whether `file` names a build piece (`pieces/NN-name.md`)."""
+    return bool(_PIECE_FILE_RE.match(file))
+
 
 #: The machine-readable build-phase declaration, beside the chunk texts. This is
 #: the single source of truth for phase order, names and grader layers; the
@@ -176,6 +187,9 @@ class Phase:
     is keyword-only on purpose — it sits beside ``layer`` in the declaration,
     but a positional ``Phase(index, name, layer, file, text)`` must keep meaning
     what it always meant.
+
+    ``rollback`` is what a build piece does when it breaks an earlier one
+    (``"ask"`` or ``"auto"``), ``None`` for a phase that is not a piece.
     """
 
     index: int
@@ -185,6 +199,19 @@ class Phase:
     text: str
     checks: tuple[str, ...] = field(default=(), kw_only=True)
     work: str | None = None
+    rollback: str | None = field(default=None, kw_only=True)
+
+    @property
+    def is_piece(self) -> bool:
+        """Whether this phase is a frontend build piece (`pieces/NN-name.md`)."""
+        return is_piece_file(self.file)
+
+    @property
+    def piece_ordinal(self) -> int | None:
+        """The piece number from `pieces/NN-name.md` (1..9), or None."""
+        if not self.is_piece:
+            return None
+        return int(self.file.split("/", 1)[1][:2])
 
 
 def phase_label(phase: Phase, kind: str) -> dict[str, Any]:
@@ -319,6 +346,21 @@ class PromptPack:
                 raise MissingPromptError(
                     f"{decl_path}: phase {index} is missing a `file`."
                 )
+            rollback = entry.get("rollback")
+            if rollback is not None and (
+                not isinstance(rollback, str) or rollback not in ("ask", "auto")
+            ):
+                raise MissingPromptError(
+                    f"{decl_path}: phase {index} has `rollback` "
+                    f'{rollback!r}; allowed values are "ask" and "auto".'
+                )
+            if rollback is not None:
+                if not is_piece_file(file):
+                    raise MissingPromptError(
+                        f"{decl_path}: phase {index} declares `rollback` on "
+                        f"non-piece phase {file!r}; `rollback` is only allowed "
+                        "on a piece (pieces/NN-name.md)."
+                    )
             if file in declared:
                 raise MissingPromptError(
                     f"{decl_path}: `file` {file!r} declared more than once."
@@ -338,6 +380,7 @@ class PromptPack:
                     text=self.text(file),
                     checks=checks,
                     work=work,
+                    rollback=rollback,
                 )
             )
 

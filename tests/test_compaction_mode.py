@@ -92,13 +92,13 @@ def test_the_legacy_bool_is_fingerprinted_as_its_mode(tmp_path: Path) -> None:
     assert _fingerprint(tmp_path, True)["compaction"] == "after-build"
 
 
-def test_the_three_modes_are_three_distinct_fingerprint_values(tmp_path: Path) -> None:
+def test_the_named_modes_are_distinct_fingerprint_values(tmp_path: Path) -> None:
     """The point of naming the mode: results run under different modes must be
     distinguishable in the record, not collapsed into one truthy value."""
     recorded = {
         mode: _fingerprint(tmp_path, mode)["compaction"] for mode in COMPACTION_MODES
     }
-    assert len(set(recorded.values())) == 3, recorded
+    assert len(set(recorded.values())) == len(COMPACTION_MODES), recorded
 
 
 # ── "off" IS A TRUTHY STRING: NOTHING MAY COMPACT ON TRUTHINESS ─────────────

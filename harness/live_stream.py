@@ -145,6 +145,9 @@ CORE_KINDS = (
     "notice",  # a PROCESS reporting something it did or something done to it
     "compaction",  # the cell's context was compacted, and by how much
     "turn.tokens",  # one completed turn's token DELTA + session cumulative
+    "piece.commit",  # a piece turn's worktree was committed (model or harness)
+    "piece.good",  # a piece phase passed and was tagged/snapshotted good
+    "piece.rollback",  # a piece phase broke an earlier one and rolled back
 )
 
 #: WHO IS TALKING. The `source` axis of a ``notice``, and the ONLY values it may

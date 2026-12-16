@@ -60,7 +60,10 @@ a breaking change; readers must tolerate both.
 | `phase.start` | a build chunk or feedback round opens | `phase` |
 | `gate.result` | **one gate produces a verdict, at the moment it does** | `id`, `status`, `attempt`, `duration_ms` |
 | `attempt.end` | a feedback round closes | `attempt`, `verdict`, `conformed`, `failed`, `told`, `withheld`, `unevaluated`, `stage`, `stage_name` |
-| `pause.start` | an operator pause opens (WO-PAUSE-AFTER-GRADE) | `pause_kind` (`round`\|`final`), `attempt`, `max_attempts` (always `null` — there is no round cap) |
+| `piece.commit` | a piece turn's worktree is committed (model first, harness if it left changes) | `who`, `from_commit`, `to_commit`, `turn_kind` |
+| `piece.good` | a piece phase passed and was tagged/snapshotted good | `tag`, `commit`, `who` |
+| `piece.rollback` | a piece broke an earlier one and rolled back | `who`, `from_commit`, `to_commit`, `reason` |
+| `pause.start` | an operator pause opens | `pause_kind` (`round`\|`final`\|`rollback`\|`instrument-fault`), `attempt`, `max_attempts` (always `null` — there is no round cap) |
 | `pause.end` | an operator pause is released | `pause_kind`, `attempt`, `held_s` (this pause's seconds) |
 | `cell.end` | cell reaches a terminal state | `verdict`, `terminal_reason` |
 | `backend` | a backend announces itself | `ns`, `name`, `version` |
@@ -78,11 +81,17 @@ end.
 > app" to `cell.serve_url`. (And `attempt.end`'s `told`/`withheld`/`unevaluated`
 > are the three repair counts; the board surfaces only `withheld`.)
 
-> **`pause.start`/`pause.end` are the operator pause (WO-PAUSE-AFTER-GRADE), a
-> dev-mode-only feature.** They bracket each hold: `round` fires after a graded
-> pass (before the feedback is sent), `final` fires once at run end. They are
-> emitted only when the run's `pause_after_grade` flag is on, so a normal run
-> never sees them.
+> **`pause.start`/`pause.end` are the operator pause.** The `round` and `final`
+> kinds are the dev-mode pause-after-grade (WO-PAUSE-AFTER-GRADE): `round` fires
+> after a graded pass (before the feedback is sent), `final` fires once at run
+> end, and both are emitted only when the run's `pause_after_grade` flag is on,
+> so a normal run never sees them. The `rollback` kind is a piece phase's
+> `"rollback": "ask"` pause — it fires even when the run does not pause after
+> every grade, and releasing it sends the roll-back line and continues.
+> `instrument-fault` fires when the harness cannot tell whose fault a failure is:
+> the model is told nothing and the cell ends as an instrument fault. Both the
+> `rollback` and `instrument-fault` pauses carry `why` in the operator-pause hold
+> record (hold-ui.json), not in the live record itself.
 
 ## Liveness comes from `heartbeat`, and from nothing else
 

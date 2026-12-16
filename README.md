@@ -93,7 +93,7 @@ The control plane (`:8718`) is the only process that writes. The board (`:8717`)
 
 ### It is built for long work
 
-The bundled challenge builds in **7 phases**: engine, AI, server, board, pieces, gameplay, then wiring and verification. After every attempt, all 257 checks run again on a clean copy of the agent's code.
+The bundled challenge builds in **14 phases**: engine, AI, server, nine board pieces, gameplay, then wiring and verification. After every attempt, all 257 checks run again on a clean copy of the agent's code.
 
 There is no fixed retry cap. A cell keeps working until it passes, runs out of context or budget, or is stopped. Context compaction is recorded when it happens. Every graded attempt leaves a **checkpoint**, so any attempt can be replayed, played on the board, or resumed.
 
@@ -152,7 +152,7 @@ The board's single-number Δ is turns against the fingerprint's baseline average
 ![One cell from start to finish: isolate, build in phases, grade 257 checks, then either pass to the next phase or tell the first fault, checkpoint, and retry](docs/diagrams/run-pipeline.svg)
 
 1. **Isolate.** A fresh worktree from the challenge's starting files, in its own containers, on a sidecar-only network.
-2. **Build in phases.** The agent gets its slice of the spec for each phase: engine, AI, server, then the page in three layers, then wiring and verification.
+2. **Build in phases.** The agent gets its slice of the spec for each phase: engine, AI, server, then the board in nine pieces, then gameplay, then wiring and verification.
 3. **Grade.** After every attempt, the whole suite runs against the agent's code, on a clean checkout, in a container.
 4. **Conformance first.** The app must start, the names and routes the spec fixes must exist, and a position set through the debug route must play like one reached by play. If those fail, that is all the agent hears.
 5. **One moment at a time.** Findings are staged by the moment a person meets them. The earliest failing moment is told; later faults wait their turn.

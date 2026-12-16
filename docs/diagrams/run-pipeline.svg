@@ -3,7 +3,7 @@
          xmlns="http://www.w3.org/2000/svg" role="img"
          aria-labelledby="run-title run-desc">
       <title id="run-title">One OpenDyno cell from start to finish</title>
-      <desc id="run-desc">A cell isolates the work, builds in seven phases, grades 245 checks, and either passes to the next phase or tells the earliest fault, saves a checkpoint, and retries the build.</desc>
+      <desc id="run-desc">A cell isolates the work, builds in fourteen phases, grades 257 checks, and either passes to the next phase or tells the earliest fault, saves a checkpoint, and retries the build.</desc>
 
       <defs>
         <marker id="run-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
@@ -61,7 +61,7 @@
       <text x="480" y="236" fill="#e2ffec" font-size="16" font-weight="600"
             font-family="ui-sans-serif, -apple-system, 'Segoe UI', sans-serif" text-anchor="middle">Build in phases</text>
       <text x="480" y="256" fill="#5fae7a" font-size="12"
-            font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle">7 phases · engine → server → page</text>
+            font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle">14 phases · engine → 9 board pieces → wire</text>
       <text x="480" y="272" fill="#5fae7a" font-size="12"
             font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle">no fixed retry cap</text>
 
@@ -73,7 +73,7 @@
       <text x="480" y="364" fill="#e2ffec" font-size="16" font-weight="600"
             font-family="ui-sans-serif, -apple-system, 'Segoe UI', sans-serif" text-anchor="middle">Grade everything</text>
       <text x="480" y="384" fill="#5fae7a" font-size="12"
-            font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle">245 checks · conformance first</text>
+            font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle">257 checks · conformance first</text>
       <text x="480" y="400" fill="#5fae7a" font-size="12"
             font-family="ui-monospace, SFMono-Regular, Menlo, monospace" text-anchor="middle">clean copy · in a container</text>
 

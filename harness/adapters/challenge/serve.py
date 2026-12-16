@@ -1220,6 +1220,7 @@ class ServeMixin:
         sidecar_path: Path | None = None,
         prior_cost_usd: float = 0.0,
         kill_hook: Callable[[], None] | None = None,
+        compact_after_chunk: bool = True,
     ) -> _OpencodeRunStats:
         """WO-77 chunked first pass: drive the chunk prompts IN ORDER through the
         one serve session.
@@ -1415,7 +1416,7 @@ class ServeMixin:
             # aborted the cell when the evidence was missing. That inverted the
             # responsibility: the component that owns the boundary is the one
             # that should compact at it.
-            if self.compact != "off":
+            if self.compact != "off" and compact_after_chunk:
                 self._compact_after_chunk(
                     serve_client=serve_client,
                     session_id=session_id,

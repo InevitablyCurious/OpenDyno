@@ -213,10 +213,16 @@ def test_every_build_message_carries_the_header_and_the_spec_so_far(
 
     for k in range(1, 15):
         message = builds[f"initial-chunk-{k}"]
-        # The build sends EXACTLY the composer's message — no extra preamble,
-        # so the re-hand (which prepends the same string) cannot drift from it.
-        assert message == pack.build_step_message(k)
-        header = pack.build_step_message(k).split("\n\n", 1)[0]
+        base = pack.build_step_message(k)
+        phase = pack.phase(k)
+        if phase.is_piece:
+            if phase.index == 4:  # the FIRST piece phase opens with the whole plan
+                assert message.startswith(pack.text("pieces/plan.md") + "\n\n")
+            assert message.endswith("\n\n" + pack.text("pieces/commit.md"))
+            assert base in message, f"piece build {k} must carry the spec so far"
+        else:
+            assert message == base
+        header = base.split("\n\n", 1)[0]
         assert f"phase {k}: {names[k]}" in header
         for index, label in enumerate(labels, start=1):
             if index <= k:

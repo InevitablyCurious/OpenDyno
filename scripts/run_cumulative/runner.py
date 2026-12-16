@@ -867,6 +867,7 @@ class RealSessionRunner:
             # session(s) (bench-<org>-<variant>-<cell_ts>); joins exported
             # session-DB rows to bench cells on the prod dashboard.
             "session_title": str(getattr(result, "session_title", None) or ""),
+            "piece_events": list(getattr(result, "piece_events", None) or []),
         }
 
         stream = StatusStream(

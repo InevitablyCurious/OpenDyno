@@ -14,22 +14,21 @@ at the top; the method reads the package attribute into a local once per
 call -- same pattern as hold_ui.py's _HOLD_UI_PORT late-bind. The
 harness.grader_run-style names this module needs
 (build_worker_opencode_config) are not monkeypatched anywhere, so they
-import directly. subprocess is the dual-safe module singleton:
-monkeypatching challenge_mod.subprocess.run patches the same module
-object this module's `import subprocess` resolves to.
+import directly. Host git runs through piece_git's isolated runner, never a
+bare `git` subprocess.
 """
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
-import subprocess
 
 from .constants import _GRADER_DIR
 from harness.adapters.docker_worker import worker_config_host_dir
 from harness.egress import EGRESS_VARIANT_PORT
 from harness.variant_slot import variant_settings, variant_upstream, redacted
 
+from .piece_git import git_init_worktree
 from .worker_config import build_worker_opencode_config
 
 
@@ -151,34 +150,8 @@ class BootstrapMixin:
         # looking for .git; with no .git at/above the bind-mount root it falls
         # back to "/". git-init the seeded worktree so every session resolves
         # worktree=/work — the project a variant plugin is handed.
-        subprocess.run(
-            ["git", "init"],
-            cwd=str(worktree),
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        subprocess.run(
-            ["git", "config", "user.email", "dev@localhost"],
-            cwd=str(worktree),
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        subprocess.run(
-            ["git", "config", "user.name", "dev"],
-            cwd=str(worktree),
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        subprocess.run(
-            ["git", "commit", "--allow-empty", "-m", "Initial commit"],
-            cwd=str(worktree),
-            capture_output=True,
-            text=True,
-            check=True,
-        )
+        if not git_init_worktree(worktree):
+            raise RuntimeError(f"git init failed for worktree {worktree}")
         self._progress(f"PROGRESS step=worktree-git-init path={worktree}")
 
     def _prepare_variant(self, *, worktree: Path) -> bool:

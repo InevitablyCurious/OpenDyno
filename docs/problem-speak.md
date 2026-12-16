@@ -26,9 +26,9 @@ Where a check measures a part through its tag, conformance also confirms the tag
 bar's and the off tray's tags on the elements that draw the whole bar and the whole tray, read from the picture.
 Every later check then trusts that box.
 
-**Layers.** The page is built in three layers (board, pieces, gameplay). A grade during the board layer judges
-board checks only. A check from a finished layer that breaks again later is told, under its own opener: it was
-working, and it isn't now.
+**Pieces.** The page is built in nine small pieces, each graded on its own, then gameplay and wiring. A piece that
+breaks an earlier one is rolled back to the last good build and built again. A check from an earlier phase that
+breaks again later is told, under its own opener: it was working, and it isn't now.
 
 ## Two voices
 
