@@ -533,7 +533,8 @@ def test_proof_b_broken_copy_fails_l1_and_never_builds_layer_two(
     assert "F29" in (report.get("checks") or [])
     assert "F80" in (report.get("checks") or [])
     assert report["verdict"] == "FAIL"
-    assert report["conformed"] is False
+    # Its tags and its start-up are fine; only the drawing is wrong.
+    assert report["conformed"] is True
     # SCOPED PROBLEMS, NOT THE SUITE: only gates the model was asked for at
     # piece 2 can be reported as its failures.
     assert sorted(_check_token(problem) for problem in report["problems"]) == [
