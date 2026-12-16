@@ -104,7 +104,11 @@ def test_pieces_drawn_early_hand_back_the_brief() -> None:
         }
     ]
     respec = ChallengeRunner._respec_for(told)
-    assert len(respec) == 1 and "Draw NO pieces in this phase" in respec[0]
+    assert (
+        len(respec) == 1
+        and "Build only the piece I ask for now, and leave room for the rest."
+        in respec[0]
+    )
 
 
 def test_the_seen_marker_never_reaches_a_measured_line() -> None:

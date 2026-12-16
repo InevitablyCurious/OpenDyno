@@ -1,9 +1,9 @@
 """The build phases are data: one declaration, one loader, one composed spec.
 
-WHY. The owner's layered build is seven phases whose order, names and grader
+WHY. The owner's layered build is fourteen phases whose order, names and grader
 layers live in the prompt pack (phase-plan.json), never in Python. Every
 build-step message is the approved header plus the WHOLE spec, so a fresh
-context always sees all seven phases under their labels.
+context always sees all fourteen phases under their labels.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ REPO = Path(__file__).resolve().parents[1]
 PACK = default_pack()
 
 HEADER = (
-    "This build has 7 phases. You are in phase {K}: {name}. The build spec so "
+    "This build has {N} phases. You are in phase {K}: {name}. The build spec so "
     "far follows, ending with this phase. Build only what phase {K} asks for — "
     "don't build anything from an earlier or later phase now. Earlier phases "
     "are done and must keep working."
@@ -29,10 +29,22 @@ EXPECTED = [
     (1, "Backend 1 — engine", None, "chunk-01.md"),
     (2, "Backend 2 — AI", None, "chunk-02.md"),
     (3, "Backend 3 — server", None, "chunk-03.md"),
-    (4, "Layer 1 — board and controls", 1, "chunk-04-l1-board.md"),
-    (5, "Layer 2 — pieces", 2, "chunk-04-l2-pieces.md"),
-    (6, "Layer 3 — gameplay", 3, "chunk-04-l3-gameplay.md"),
-    (7, "Wire and verify", 3, "chunk-05.md"),
+    (4, "Board and side panel", None, "pieces/01-board-and-side-panel.md"),
+    (5, "Bar and off tray", None, "pieces/02-bar-and-off-tray.md"),
+    (6, "The 24 points", None, "pieces/03-the-24-points.md"),
+    (7, "The points' colours", None, "pieces/04-the-points-colours.md"),
+    (8, "The buttons", None, "pieces/05-the-buttons.md"),
+    (9, "The game info", None, "pieces/06-the-game-info.md"),
+    (10, "Checkers in place", None, "pieces/07-checkers-in-place.md"),
+    (11, "Tall stacks", None, "pieces/08-tall-stacks.md"),
+    (
+        12,
+        "Checkers on the bar and off",
+        None,
+        "pieces/09-checkers-on-the-bar-and-off.md",
+    ),
+    (13, "Layer 3 — gameplay", 3, "chunk-04-l3-gameplay.md"),
+    (14, "Wire and verify", 3, "chunk-05.md"),
 ]
 
 REMOVED_FRAMING = [
@@ -52,18 +64,20 @@ REMOVED_FRAMING = [
 ]
 
 
-def test_phase_plan_is_the_seven_declared_phases_in_order() -> None:
+def test_phase_plan_is_the_fourteen_declared_phases_in_order() -> None:
     plan = PACK.phases()
     assert [(p.index, p.name, p.layer, p.file) for p in plan] == EXPECTED
 
 
 def test_every_build_step_message_has_the_header_and_the_spec_so_far() -> None:
-    # Never a later phase: with all seven in every message, fresh runs built the
-    # whole product during phase 1 (the operator, 2026-11-13).
-    for k in range(1, 8):
+    # Never a later phase: with all fourteen in every message, fresh runs built
+    # the whole product during phase 1 (the operator, 2026-11-13).
+    for k in range(1, 15):
         phase = PACK.phase(k)
         message = PACK.build_step_message(k)
-        assert message.startswith(HEADER.format(K=k, name=phase.name))
+        assert message.startswith(
+            HEADER.format(N=len(PACK.phases()), K=k, name=phase.name)
+        )
         positions = []
         for p in PACK.phases():
             label = f"## Phase {p.index}: {p.name}"
@@ -77,6 +91,18 @@ def test_every_build_step_message_has_the_header_and_the_spec_so_far() -> None:
             assert p.text in message, f"phase {k} is missing the text for {p.index}"
             positions.append(message.index(label))
         assert positions == sorted(positions), "phase labels out of order"
+
+
+def test_no_note_to_ourselves_is_in_a_file_the_model_reads() -> None:
+    # A prompt file is sent whole, so a "draft, not approved yet" comment in one
+    # is read by the model (2026-12-16, the nine piece files).
+    prompts = REPO / "task" / "backgammon" / "prompts"
+    noted = [
+        str(path.relative_to(prompts))
+        for path in sorted(prompts.rglob("*.md"))
+        if "<!--" in path.read_text(encoding="utf-8")
+    ]
+    assert noted == []
 
 
 def test_no_removed_framing_appears_anywhere() -> None:
@@ -98,12 +124,22 @@ def test_a_missing_declaration_is_loud(tmp_path: Path) -> None:
         PromptPack(tmp_path).phases()
 
 
-def test_a_declared_file_missing_from_disk_is_loud(tmp_path: Path) -> None:
-    src = REPO / "task" / "backgammon" / "prompts"
+def _copy_declared_specs(src: Path, dst: Path) -> None:
+    """Copy every file the plan declares (chunks + numbered piece files)."""
     for chunk in src.glob("chunk-*.md"):
-        (tmp_path / chunk.name).write_text(
+        (dst / chunk.name).write_text(
             chunk.read_text(encoding="utf-8"), encoding="utf-8"
         )
+    (dst / "pieces").mkdir(exist_ok=True)
+    for piece in (src / "pieces").glob("[0-9][0-9]-*.md"):
+        (dst / "pieces" / piece.name).write_text(
+            piece.read_text(encoding="utf-8"), encoding="utf-8"
+        )
+
+
+def test_a_declared_file_missing_from_disk_is_loud(tmp_path: Path) -> None:
+    src = REPO / "task" / "backgammon" / "prompts"
+    _copy_declared_specs(src, tmp_path)
     data = json.loads((src / "phase-plan.json").read_text(encoding="utf-8"))
     data["phases"][0]["file"] = "chunk-99.md"
     (tmp_path / "phase-plan.json").write_text(json.dumps(data), encoding="utf-8")
@@ -113,10 +149,7 @@ def test_a_declared_file_missing_from_disk_is_loud(tmp_path: Path) -> None:
 
 def test_an_undeclared_chunk_file_on_disk_is_loud(tmp_path: Path) -> None:
     src = REPO / "task" / "backgammon" / "prompts"
-    for chunk in src.glob("chunk-*.md"):
-        (tmp_path / chunk.name).write_text(
-            chunk.read_text(encoding="utf-8"), encoding="utf-8"
-        )
+    _copy_declared_specs(src, tmp_path)
     (tmp_path / "chunk-99.md").write_text("extra", encoding="utf-8")
     (tmp_path / "phase-plan.json").write_text(
         (src / "phase-plan.json").read_text(encoding="utf-8"), encoding="utf-8"
@@ -127,8 +160,9 @@ def test_an_undeclared_chunk_file_on_disk_is_loud(tmp_path: Path) -> None:
 
 def test_the_repair_tag_list_never_names_a_later_phases_tag() -> None:
     # the operator, 2026-11-13: the spec so far, never ahead. The "keep these tags"
-    # block closing every repair message named fastForwardBtn in phase 5, and
-    # run 1794603490's model built a Fast Forward button while placing pieces.
+    # block closing every repair message named fastForwardBtn in a phase that had
+    # not asked for it yet, and the run's model built a Fast Forward button while
+    # drawing the board.
     from harness.adapters.challenge import ChallengeRunner
     from harness.adapters.challenge.constants import _CONSTRAINTS
 
@@ -139,12 +173,27 @@ def test_the_repair_tag_list_never_names_a_later_phases_tag() -> None:
         rest = line.split(": ", 1)[1].replace("; and on the dynamic elements ", ", ")
         return rest.split(", ")
 
+    # Phase 4 (piece 1: board and side panel) names the static board tags and
+    # nothing got only by a later piece. (`bar` and `die` are already named by the
+    # backend chunks' spec text, so they are not "later" tags.)
     four = tags(ChallengeRunner._constraints_for(4))
-    five = tags(ChallengeRunner._constraints_for(5))
-    assert "point" in four and "off-tray" in four
-    for later in ("checker", "checkerCount", "hint", "fastForwardBtn"):
+    assert "board" in four and "checkerLayer" in four
+    for later in (
+        "point",
+        "off-tray",
+        "checker",
+        "checkerCount",
+        "hint",
+        "fastForwardBtn",
+    ):
         assert later not in four, later
-    assert "checker" in five and "checkerCount" in five
-    assert "hint" not in five and "fastForwardBtn" not in five
-    assert ChallengeRunner._constraints_for(7) == _CONSTRAINTS
+    # Phase 5 (piece 2: bar and off tray) adds bar and off-tray.
+    five = tags(ChallengeRunner._constraints_for(5))
+    assert "bar" in five and "off-tray" in five
+    for later in ("point", "checker", "checkerCount", "hint", "fastForwardBtn"):
+        assert later not in five, later
+    # Phase 6 (piece 3: the 24 points) adds point and still no checkers.
+    six = tags(ChallengeRunner._constraints_for(6))
+    assert "point" in six and "checker" not in six
+    assert ChallengeRunner._constraints_for(14) == _CONSTRAINTS
     assert ChallengeRunner._constraints_for(None) == _CONSTRAINTS

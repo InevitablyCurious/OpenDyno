@@ -24,18 +24,18 @@ that proves it existed, but nothing wired it in, so the rule stayed ungraded
 until F98 became the last check at stage 20. That is the shape of every entry
 below: a proven behaviour with nobody grading it protects nothing.
 
-Three sets partition today's 201 derived sentences exactly (131 + 11 + 59):
+Three sets partition today's 204 derived sentences exactly (133 + 7 + 64):
 
-  * ``OWNED`` (134) — sentence -> the id of the check that grades it. A
+  * ``OWNED`` (133) — sentence -> the id of the check that grades it. A
     sentence is owned by the check whose ``name`` / ``what`` / ``how`` in
     ``grader/checks.json`` describes that rule; the mapping is read from the
     check's own description, never guessed from the sentence's wording.
-  * ``KNOWN_GAPS`` (8) — sentence -> why no check grades it yet. Each is a
+  * ``KNOWN_GAPS`` (7) — sentence -> why no check grades it yet. Each is a
     rule the product must obey that today's catalogue does not measure (an
     ungraded latency budget, a non-mutation promise, a 404 body, a sentinel
     only ever used in two positions, …). The one line is that gap's own
     reason, so a reader can see what closing it would mean.
-  * ``NON_RULES`` (59) — process, preamble, headings and directives
+  * ``NON_RULES`` (64) — process, preamble, headings and directives
     ("Before you hand it over, run it.", "Dice.", "TASK: Implement …"). These
     are not rules about the product, so no check can own them.
 
@@ -53,7 +53,7 @@ by a lowercase continuation (an ellipsis tail, a stray decimal) does not split
 either. A split that went wrong would turn one rule into two half-sentences —
 each unowned — and the guard would fail on prose the spec never changed.
 
-The guard is static: it reads the seven spec files and the literals below,
+The guard is static: it reads the fourteen spec files and the literals below,
 nothing else — no grader run, no browser, no network. The bite proofs build
 their broken populations in memory; no test in this file edits a real spec.
 
@@ -64,6 +64,7 @@ fire on a NEW sentence, a REWORDED sentence and a REMOVED sentence.
 from __future__ import annotations
 
 import re
+import shutil
 from pathlib import Path
 
 from tests.guard_registry import GuardError, assert_bites
@@ -75,8 +76,15 @@ SPEC_FILES = [
     "chunk-01.md",
     "chunk-02.md",
     "chunk-03.md",
-    "chunk-04-l1-board.md",
-    "chunk-04-l2-pieces.md",
+    "pieces/01-board-and-side-panel.md",
+    "pieces/02-bar-and-off-tray.md",
+    "pieces/03-the-24-points.md",
+    "pieces/04-the-points-colours.md",
+    "pieces/05-the-buttons.md",
+    "pieces/06-the-game-info.md",
+    "pieces/07-checkers-in-place.md",
+    "pieces/08-tall-stacks.md",
+    "pieces/09-checkers-on-the-bar-and-off.md",
     "chunk-04-l3-gameplay.md",
     "chunk-05.md",
 ]
@@ -113,9 +121,9 @@ def _flush(buf, out):
     return []
 
 
-def derive_sentences(spec_dir):
+def derive_sentences(spec_dir, names=None):
     out = []
-    for name in SPEC_FILES:
+    for name in names or SPEC_FILES:
         lines = (spec_dir / name).read_text(encoding="utf-8").splitlines()
         buf = []
         in_fence = False
@@ -190,8 +198,6 @@ OWNED = {
     "Difficulty is real. difficulty selects genuine strength: over repeated play, hard wins more games than easy.": "G14",
     "Doubling cube state: the cube is {value, owner}, and owner: null is how we represent a centered cube — a new game starts {value: 1, owner: null}. canDouble reports whether the human may offer a double at this exact moment.": "G26",
     "Doubling-cube policy — these are our house numbers, use them exactly.": "G12",
-    "Draw NO pieces in this phase — no checkers anywhere: not on the points, not on the bar, not in the off tray.": "F91",
-    "Draw only the board (its points, the bar and the off tray), the buttons and the game info.": "F02",
     "During the opening roll the page shows BOTH dice — the player's die and the computer's die — each marked with a data-owner of you (the player's) or ai (the computer's) so the player can tell whose is whose, and drawn in that side's colour — the player's die as pale as the player's checkers, the computer's as dark as its own.": "F63",
     'Each board point: data-testid="point" and data-point="<1..24>" on the element that is the point\'s column — exactly 24 points, no two overlapping.': "REQ-TESTID/point",
     "Each checker is a perfect circle, sized to about 80% of the width of the point it sits on (not counting the bar).": "F41",
@@ -319,8 +325,7 @@ NON_RULES = frozenset(
         "Import the engine and put it through a real sequence — a fresh game, several rolls, moves played out for both white and black, a position carried far enough to bear off.",
         "Import the engine and the AI together and let them play — have the AI choose moves from real positions at each difficulty, and check every move it returns is one the engine considers legal.",
         "It exists so a game can be driven into a known position with known dice:",
-        "Load the page in a browser and look at the board you built — the points, the bar, the off tray, the buttons and the game-info panels, sized to the window.",
-        "Load the page in a browser and look at the pieces you added — checkers on their points, the stacks, the count badges, and the bar and off tray when a piece lands there.",
+        "Load the page in a browser and look at the piece you just built, and at everything that was there before it.",
         "Load the page in a browser and play it — click a checker, take a move, roll again, watch the computer reply.",
         "Node ≥ 22.12 runs the .ts files with the --experimental-strip-types flag (already wired into npm start); engine imports use explicit ./x.ts specifiers.",
         "Picture the board from the human player's seat.",
@@ -334,11 +339,18 @@ NON_RULES = frozenset(
         "Speed.",
         "Start command: node --experimental-strip-types src/server.ts (also npm start).",
         "Start the server and drive it — every route, with real bodies, including the ones that should fail.",
+        "TASK: Add the bar and the off tray to the board.",
+        "TASK: Add the buttons and the difficulty box to the panel on the right.",
+        "TASK: Add the game info to the panel on the right.",
         "TASK: Add the gameplay in public/index.html, public/style.css, and public/app.js — rolling, opening, hints, moves, the computer's turn, the cube, bearing off and game over.",
-        "TASK: Add the pieces in public/index.html, public/style.css, and public/app.js — the checkers on the board: their placement, size, stacks and counts.",
-        "TASK: Build the board and controls in public/index.html, public/style.css, and public/app.js — the board (points, bar, off tray), the buttons and the game-info panels, laid out to fit the window.",
+        "TASK: Add the 24 points to the board.",
+        "TASK: Build the board and leave room for the panel on its right, in public/index.html, public/style.css and public/app.js.",
+        "TASK: Colour the points.",
         "TASK: Implement the AI in src/ai.ts — evaluation, move choice, win probability, and the doubling-cube policy with accept/decline reasoning.",
         "TASK: Implement the HTTP server and the full game API in src/server.ts, wiring the engine and AI into a playable backend.",
+        "TASK: Make the tall stacks right: six, and seven or more.",
+        "TASK: Put the checkers on their points.",
+        "TASK: Show the checkers that are on the bar and the ones that are borne off.",
         "TASK: Wire everything together and verify the product end to end.",
         "The API surface (EXACT):",
         "The complete product (all inside the current working directory), already present as stubs:",
@@ -347,7 +359,6 @@ NON_RULES = frozenset(
         "The notes in this folder show how to drive a browser from a script.",
         "The notes in this folder show how to open the page in a browser.",
         "The notes in this folder show how to start a server, test it, and stop it in one command.",
-        "The pieces are added in the next phase.",
         "What the game should feel like to play:",
         "What the server returns is not what a player sees, so a page that looks right in the API can still be broken on screen.",
         "What you cannot know is how THIS codebase lays the board out in memory, and the rest of the product is written against that layout.",
@@ -436,8 +447,35 @@ def _check(derived: set[str]) -> None:
 
 
 def test_every_rule_sentence_is_placed() -> None:
-    """Every sentence the seven phase specs state has an owner or a gap."""
+    """Every sentence the fourteen phase specs state has an owner or a gap."""
     _check(derive_sentences(SPEC_DIR))
+
+
+def _rules_by_piece(prompts: Path) -> dict[str, list[str]]:
+    """Every rule sentence of the piece files -> the piece files it sits in."""
+    found: dict[str, list[str]] = {}
+    for path in sorted((prompts / "pieces").glob("[0-9][0-9]-*.md")):
+        for sentence in derive_sentences(prompts, [f"pieces/{path.name}"]):
+            # A line ending in ":" only introduces the list under it.
+            if sentence not in NON_RULES and not sentence.endswith(":"):
+                found.setdefault(sentence, []).append(path.name)
+    return found
+
+
+def test_a_rule_is_asked_for_in_one_piece_only(tmp_path: Path) -> None:
+    """A piece is told its own rules; the earlier pieces' text already rides along."""
+    rules = _rules_by_piece(SPEC_DIR)
+    assert len({name for names in rules.values() for name in names}) == 8, (
+        "every piece but the last (its rules came with earlier pieces) has a rule"
+    )
+    assert {s: names for s, names in rules.items() if len(names) > 1} == {}
+    # Bite: the same rule in a second piece is found.
+    shutil.copytree(SPEC_DIR / "pieces", tmp_path / "pieces")
+    with (tmp_path / "pieces" / "09-checkers-on-the-bar-and-off.md").open("a") as f:
+        f.write("\n- All 24 points are the same size.\n")
+    assert [n for n in _rules_by_piece(tmp_path).values() if len(n) > 1] == [
+        ["03-the-24-points.md", "09-checkers-on-the-bar-and-off.md"]
+    ]
 
 
 def test_guard_rejects_a_new_sentence() -> None:

@@ -46,7 +46,7 @@ def test_the_pack_serves_exactly_the_on_disk_chunk_bytes() -> None:
     pack = PromptPack(TASK_DIR / "prompts")
     phases = pack.phases()
 
-    assert len(phases) == 7
+    assert len(phases) == 14
     for phase in phases:
         on_disk = (TASK_DIR / "prompts" / phase.file).read_text(encoding="utf-8")
         # Byte-identical to disk: nothing is prepended, appended, or formatted in.

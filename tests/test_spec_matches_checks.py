@@ -28,8 +28,16 @@ GOLDEN_SERVER = REPO / "task" / "backgammon" / "golden" / "src" / "server.ts"
 
 
 def _prompts() -> str:
-    return "\n".join(
-        p.read_text(encoding="utf-8") for p in sorted(PROMPTS_DIR.glob("chunk-*.md"))
+    return (
+        "\n".join(
+            p.read_text(encoding="utf-8")
+            for p in sorted(PROMPTS_DIR.glob("chunk-*.md"))
+        )
+        + "\n"
+        + "\n".join(
+            p.read_text(encoding="utf-8")
+            for p in sorted((PROMPTS_DIR / "pieces").glob("*.md"))
+        )
     )
 
 

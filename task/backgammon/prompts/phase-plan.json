@@ -98,9 +98,73 @@
       "REQ-DEBUG/debug.roll",
       "REQ-DEBUG/debug.roll.error"
     ] },
-    { "index": 4, "name": "Layer 1 — board and controls", "layer": 1, "file": "chunk-04-l1-board.md" },
-    { "index": 5, "name": "Layer 2 — pieces", "layer": 2, "file": "chunk-04-l2-pieces.md", "work": "putting the pieces on the board" },
-    { "index": 6, "name": "Layer 3 — gameplay", "layer": 3, "file": "chunk-04-l3-gameplay.md", "work": "adding the gameplay" },
-    { "index": 7, "name": "Wire and verify", "layer": 3, "file": "chunk-05.md", "work": "wiring everything together" }
+    { "index": 4, "name": "Board and side panel", "layer": null, "file": "pieces/01-board-and-side-panel.md", "checks": [
+      "F01",
+      "F27",
+      "F35",
+      "F36",
+      "F37",
+      "F87"
+    ], "rollback": "ask" },
+    { "index": 5, "name": "Bar and off tray", "layer": null, "file": "pieces/02-bar-and-off-tray.md", "checks": [
+      "F29",
+      "F32",
+      "F80",
+      "F81",
+      "REQ-RENDER/bar",
+      "REQ-TESTID/bar",
+      "REQ-RENDER/off-tray",
+      "REQ-TESTID/off-tray"
+    ], "rollback": "ask" },
+    { "index": 6, "name": "The 24 points", "layer": null, "file": "pieces/03-the-24-points.md", "checks": [
+      "F28",
+      "F40",
+      "F70",
+      "F79",
+      "F30",
+      "REQ-RENDER/point",
+      "REQ-TESTID/point",
+      "REQ-TESTID/point-column",
+      "REQ-TESTID/point-element",
+      "REQ-TESTID/point-text"
+    ], "rollback": "ask" },
+    { "index": 7, "name": "The points' colours", "layer": null, "file": "pieces/04-the-points-colours.md", "checks": [
+      "F42",
+      "F83"
+    ], "rollback": "ask" },
+    { "index": 8, "name": "The buttons", "layer": null, "file": "pieces/05-the-buttons.md", "checks": [
+      "F38",
+      "F44",
+      "F82",
+      "F08",
+      "F52"
+    ], "rollback": "ask" },
+    { "index": 9, "name": "The game info", "layer": null, "file": "pieces/06-the-game-info.md", "checks": [
+      "F06",
+      "F69",
+      "F34",
+      "F54",
+      "F68",
+      "F07"
+    ], "rollback": "ask" },
+    { "index": 10, "name": "Checkers in place", "layer": null, "file": "pieces/07-checkers-in-place.md", "checks": [
+      "F31",
+      "F41",
+      "F43",
+      "F02",
+      "REQ-RENDER/checker",
+      "REQ-TESTID/checker"
+    ], "rollback": "ask" },
+    { "index": 11, "name": "Tall stacks", "layer": null, "file": "pieces/08-tall-stacks.md", "checks": [
+      "F57",
+      "F71"
+    ], "rollback": "ask" },
+    { "index": 12, "name": "Checkers on the bar and off", "layer": null, "file": "pieces/09-checkers-on-the-bar-and-off.md", "checks": [
+      "F11",
+      "F09",
+      "F10"
+    ], "rollback": "ask" },
+    { "index": 13, "name": "Layer 3 — gameplay", "layer": 3, "file": "chunk-04-l3-gameplay.md", "work": "adding the gameplay" },
+    { "index": 14, "name": "Wire and verify", "layer": 3, "file": "chunk-05.md", "work": "wiring everything together" }
   ]
 }

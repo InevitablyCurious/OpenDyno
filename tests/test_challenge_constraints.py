@@ -37,8 +37,7 @@ REPO = Path(__file__).resolve().parents[1]
 PROMPTS = REPO / "task" / "backgammon" / "prompts"
 CHUNK_03 = PROMPTS / "chunk-03.md"  # the server chunk: routes + serialized state
 FRONTEND_CHUNKS = [
-    PROMPTS / "chunk-04-l1-board.md",  # layer 1: board + controls + their tags
-    PROMPTS / "chunk-04-l2-pieces.md",  # layer 2: pieces + their tags
+    *(PROMPTS / "pieces").glob("[0-9][0-9]-*.md"),
     PROMPTS / "chunk-04-l3-gameplay.md",  # layer 3: gameplay + its tags
 ]
 

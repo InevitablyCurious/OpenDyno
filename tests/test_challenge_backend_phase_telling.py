@@ -1,10 +1,9 @@
 """The backend phase tells in the team's voice alone; a layer round is unchanged.
 
 `_build_feedback_prompt` / `_build_pass_verdict` take `backend_phase: bool`
-(chosen once, by `_is_backend_phase(layer)`): a phase whose plan declares no
-grader layer is engine (1), AI (2) or server (3), the player never plays there,
-and the software team speaks alone under a header naming only what that phase
-checked.
+(chosen once, by `_is_backend_phase(phase_index, layer)`): plan phases 1-3 are the
+backend phases (engine, AI, server), the player never plays there, and the
+software team speaks alone under a header naming only what that phase checked.
 
 What this file pins, and why each part matters:
 

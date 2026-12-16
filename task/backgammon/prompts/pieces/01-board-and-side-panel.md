@@ -1,0 +1,15 @@
+TASK: Build the board and leave room for the panel on its right, in `public/index.html`, `public/style.css` and `public/app.js`.
+
+What the game should feel like to play:
+
+- The board should be on the left and fill the screen, with all the roll, double and other buttons and game info on the right — about 80% of the width for the board and 20% for the buttons. That's on an ordinary laptop screen, 1280×800 or 1440×900, with nothing to scroll.
+- The board keeps one shape at any window size: the whole board — its points, the bar and the bear-off tray — is 1.4 times as wide as it is tall. Size it in proportion to the window, never in fixed pixels, so a shorter, narrower or bigger window makes the board smaller or bigger without stretching it, and the pieces stay the same share of a point's width.
+- The board is drawn as separate elements — each point, the bar and the off tray draws itself — never as one picture, so that the UI automation can find and measure each part.
+
+Required `data-testid` hooks (EXACT — the UI automation selects on these; static elements keep their existing `id` and ALSO carry a `data-testid` with the same string):
+
+**Static:** `scoreWhite`, `scoreBlack`, `difficulty`, `newGameBtn`, `board`, `playfield`, `checkerLayer`, `pointHints`, `turnIndicator`, `pipWhite`, `pipBlack`, `cube`, `cubeVal`, `cubeOwner`, `dice`, `rollBtn`, `doubleBtn`, `undoBtn`, `endTurnBtn`, `message`, `modalOverlay`, `modalTitle`, `modalBody`, `modalBtns`.
+
+The notes in this folder show how to open the page in a browser.
+
+**Before you hand it over, look at it.** Load the page in a browser and look at the piece you just built, and at everything that was there before it.

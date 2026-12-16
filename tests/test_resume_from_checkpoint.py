@@ -132,10 +132,11 @@ def test_a_resumed_cell_starts_at_its_checkpoints_grade(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    """Resume at phase 4 (layer 1): phases 1-4 are never driven, layer 1 is
-    graded first, its first repair message re-hands the phase-4 header and the
-    whole spec, and phase 5 is the first build sent."""
-    cp = _scaffold_checkpoint(tmp_path, build_phase=4, layer=1)
+    """Resume at phase 4 (board and side panel, layer: null): phases 1-4 are
+    never driven, phase 4 is graded by its checks first, its first repair
+    message re-hands the phase-4 header and the whole spec, and phases 5-14
+    are the builds sent."""
+    cp = _scaffold_checkpoint(tmp_path, build_phase=4, layer=None)
     runner = _resumed_runner(tmp_path, monkeypatch, cp)
 
     drives: list[tuple[str, str]] = []
@@ -167,10 +168,10 @@ def test_a_resumed_cell_starts_at_its_checkpoints_grade(
     )
 
     builds = [phase for phase, _ in drives if phase.startswith("initial-chunk-")]
-    # Nothing up to the check-point's phase is built; 5, 6, 7 are.
-    assert builds == ["initial-chunk-5", "initial-chunk-6", "initial-chunk-7"]
-    # The first grade is the check-point's own layer.
-    assert grades[0] == 1
+    # Nothing up to the check-point's phase is built; phases 5-14 are.
+    assert builds == [f"initial-chunk-{k}" for k in range(5, 15)]
+    # The first grade is the check-point's own phase, with no layer.
+    assert grades[0] is None
     # The first message the fresh session receives is the repair after that
     # grade, and it carries the phase-4 header and the whole spec.
     first_prompt = drives[0][1]
@@ -184,7 +185,7 @@ def test_a_resumed_cell_starts_at_its_checkpoints_grade(
     assert result.build_chunks is not None
     assert [row["state"] for row in result.build_chunks] == ["seeded"] * 4 + [
         "complete"
-    ] * 3
+    ] * 10
     # And it says what it is.
     marker = json.loads((run_dir / "resume.json").read_text())
     assert marker["measurement"] is False and marker["build_phase"] == 4
@@ -201,7 +202,7 @@ def test_a_backend_phase_checkpoint_resumes_to_its_grade(
     ``build_phase`` is 2 must resume: phases 1-2 are seeded (never driven),
     phase 2 is graded by its CUMULATIVE check set with NO ``--layer`` flag, its
     first failed grade repairs in the fresh session, and the cell then builds
-    phases 3-7. The refusal this test used to hit is gone.
+    phases 3-14. The refusal this test used to hit is gone.
     """
     cp = _scaffold_checkpoint(tmp_path, build_phase=2, layer=None)
     runner = _resumed_runner(tmp_path, monkeypatch, cp)
@@ -246,7 +247,7 @@ def test_a_backend_phase_checkpoint_resumes_to_its_grade(
     assert grades[0][1] == expected_checks
     # (2) Phase 1 is seeded, never rebuilt: the first build driven is phase 3.
     builds = [phase for phase, _ in drives if phase.startswith("initial-chunk-")]
-    assert builds == [f"initial-chunk-{index}" for index in range(3, 8)]
+    assert builds == [f"initial-chunk-{index}" for index in range(3, 15)]
     # (4) The repair loop ran like a layer's: the first message is the repair
     # after the failed grade, carrying the phase-2 header and the whole spec.
     first_prompt = drives[0][1]
@@ -261,7 +262,7 @@ def test_a_backend_phase_checkpoint_resumes_to_its_grade(
     assert result.build_chunks is not None
     assert [row["state"] for row in result.build_chunks] == ["seeded"] * 2 + [
         "complete"
-    ] * 5
+    ] * 12
     # The cell completed on the repaired phase's grade.
     assert result.verdict == "PASS"
     assert result.termination_reason == "gates_green"

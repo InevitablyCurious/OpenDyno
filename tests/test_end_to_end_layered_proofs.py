@@ -2,17 +2,19 @@
 
 TWO PROOFS, ON REAL FILES AND THE REAL GRADER
 ---------------------------------------------
-(A) THE GOLDEN TASK PASSES EVERY LAYER IN ORDER. The cell builds the challenge's
-    own seven-phase plan, grades each layered phase against ITS layer, and ends
-    ``gates_green`` with four attempt reports on
-    disk — layers ``[1, 2, 3, 3]``, every one a PASS.
+(A) THE GOLDEN TASK PASSES EVERY PHASE IN ORDER. The cell builds the challenge's
+    own fourteen-phase plan, grades each phase against its own scope (phases
+    1-12 by their cumulative checks — no layer; phases 13 and 14 by layer 3),
+    and ends ``gates_green`` with fourteen attempt reports on disk — one per
+    phase, every one a PASS.
 
-(B) A BROKEN COPY FAILS LAYER 1 AND NEVER BUILDS LAYER 2. The same run over
-    ``golden/`` plus ONE inserted line draws the bar at half width. The layer-1
-    grade really runs and really fails on both of the bar's geometry gates, the
-    model is told the first of them (complaints go out ONE STAGE AT A TIME — the
-    second is graded and counted, not lost), and the sequence stays in layer 1:
-    phase 5 (Layer 2) is never built and no layer-2 report is written.
+(B) A BROKEN COPY FAILS PIECE 2 (the bar and off tray) AND NEVER BUILDS PIECE
+    3. The same run over ``golden/`` plus ONE inserted line draws the bar at
+    half width. The piece-2 grade really runs and really fails on both of the
+    bar's geometry gates, the model is told the first of them (complaints go
+    out ONE STAGE AT A TIME — the second is graded and counted, not lost), and
+    the sequence stays at piece 2: phase 6 (piece 3, the 24 points) is never
+    built and no attempt-6 report is written.
 
 WHAT IS REAL AND WHAT IS FAKED
 ------------------------------
@@ -36,8 +38,8 @@ label are the production emission sites — see the note beside the wrapper. A
 feedback round, whose repair we do not model, returns canned stats instead: the
 troubleshooting stretch is ended deliberately rather than by a real repair.
 
-WHY ``slow``: every graded phase is a real grading pass (40-90s here, four of
-them in proof A), so these are excluded from the default suite by the repo's
+WHY ``slow``: every graded phase is a real grading pass (up to three minutes
+here, fourteen of them in proof A), so these are excluded from the default suite by the repo's
 ``addopts = -m "not slow"``. Run them explicitly:
 
     .venv/bin/python -m pytest -q -n 0 -m slow tests/test_end_to_end_layered_proofs.py
@@ -75,14 +77,14 @@ GRADER_DIR = Path(__file__).resolve().parents[1] / "grader"
 
 #: WHICH FILES EACH PHASE OWNS — the fake's model of what a build phase writes.
 #:
-#: Phases 5 and 6 own NOTHING, and that is the truth about this challenge, not
-#: an omission: the frontend is ONE monolithic ``public/app.js``, so "Layer 2 —
-#: pieces" and "Layer 3 — gameplay" are incremental edits INSIDE a file phase 4
-#: already wrote. There is no per-layer snapshot of that file on disk to copy,
-#: so the fake writes each phase's files at their FINAL (golden) state and
+#: Phases 5-13 own NOTHING, and that is the truth about this challenge, not
+#: an omission: the frontend is ONE monolithic ``public/app.js``, so the nine
+#: piece phases and "Layer 3 — gameplay" are incremental edits INSIDE a file
+#: phase 4 already wrote. There is no per-phase snapshot of that file on disk to
+#: copy, so the fake writes each phase's files at their FINAL (golden) state and
 #: cannot reproduce the intra-``app.js`` increments a real model makes. What the
 #: proof still covers is everything that is not that: which PHASE was built,
-#: which LAYER was graded against which tree, and what the grader said.
+#: which checks/layer was graded against which tree, and what the grader said.
 _PHASE_FILES: dict[int, tuple[str, ...]] = {
     1: ("src/game.ts",),
     2: ("src/ai.ts",),
@@ -90,7 +92,14 @@ _PHASE_FILES: dict[int, tuple[str, ...]] = {
     4: ("public/index.html", "public/style.css", "public/app.js"),
     5: (),
     6: (),
-    7: ("src/test.ts",),
+    7: (),
+    8: (),
+    9: (),
+    10: (),
+    11: (),
+    12: (),
+    13: (),
+    14: ("src/test.ts",),
 }
 
 #: THE BROKEN COPY, BYTE-FOR-BYTE ``li-broken-b-bar-half-width``: golden plus one
@@ -362,21 +371,22 @@ def _drive_cell(
 
 @pytest.mark.slow
 @REQUIRES_REAL_GRADING
-@pytest.mark.timeout(1200)
+@pytest.mark.timeout(4500)
 def test_proof_a_golden_runs_all_phases_and_every_layer_passes(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     grader_roster: Path,
 ) -> None:
-    """(A) The golden task walks the whole 7-phase sequence and goes green.
+    """(A) The golden task walks the whole 14-phase sequence and goes green.
 
     EVERY VERDICT BELOW CAME OUT OF DOCKER. The golden tree is the known-good
     artifact, so a FAIL here is the harness's or the grader's, never a model's —
     which is exactly why the proof runs on it.
 
     The plan is the CHALLENGE'S OWN (task/backgammon/prompts/phase-plan.json):
-    three backend phases that declare no layer, then 1, 2, 3, 3. Nothing below
-    scripts the phases, so the two ``--layer 3`` passes fall out of the data.
+    phases 1-12 grade their cumulative checks with no layer, then phases 13
+    and 14 grade layer 3. Nothing below scripts the phases, so the two
+    ``--layer 3`` passes fall out of the data.
     """
     result, drives, _told, run_dir = _drive_cell(
         tmp_path,
@@ -391,28 +401,28 @@ def test_proof_a_golden_runs_all_phases_and_every_layer_passes(
     assert result.termination_reason == "gates_green"
     # No layer needed a repair round: every scoped grade passed the first time.
     assert result.attempts_to_green == 0
-    assert drives == [f"initial-chunk-{k}" for k in range(1, 8)], (
-        f"the build must run the plan's seven phases in order, got {drives}"
+    assert drives == [f"initial-chunk-{k}" for k in range(1, 15)], (
+        f"the build must run the plan's fourteen phases in order, got {drives}"
     )
 
-    # ── ONE REAL GRADING PASS PER LAYERED PHASE, EACH ON ITS OWN LAYER ─────
+    # ── ONE REAL GRADING PASS PER PHASE, EACH ON ITS OWN SCOPE ─────────────
     reports = [
         json.loads((run_dir / f"attempt-{n}-report.json").read_text(encoding="utf-8"))
-        for n in range(1, 5)
+        for n in range(1, 15)
     ]
-    assert [report["layer"] for report in reports] == [1, 2, 3, 3], (
-        "the layer is the pass being graded — phase 4 is L1, 5 is L2, and both "
-        "6 and 7 are L3"
+    assert [report["layer"] for report in reports] == [None] * 12 + [3, 3], (
+        "the layer is the pass being graded — phases 1-12 grade their checks "
+        "with no layer, and phases 13 and 14 are layer 3"
     )
-    assert [report["verdict"] for report in reports] == ["PASS"] * 4
-    assert not any((run_dir / f"attempt-{n}-report.json").is_file() for n in (5, 6)), (
-        "a green cell grades once per layered phase and never again"
-    )
+    assert [report["verdict"] for report in reports] == ["PASS"] * 14
+    assert not any(
+        (run_dir / f"attempt-{n}-report.json").is_file() for n in (15, 16)
+    ), "a green cell grades once per phase and never again"
 
     # ── THE LIVE STREAM CARRIES THE LABELS ─────────────────────────────────
     rows = _rows(run_dir)
     starts = [row["phase"] for row in rows if row["kind"] == "phase.start"]
-    assert starts == [f"initial-chunk-{k}" for k in range(1, 8)]
+    assert starts == [f"initial-chunk-{k}" for k in range(1, 15)]
 
     gate_rows = [row for row in rows if row["kind"] == "gate.result"]
     assert gate_rows, "a graded phase must publish one live row per gate"
@@ -426,27 +436,22 @@ def test_proof_a_golden_runs_all_phases_and_every_layer_passes(
 
     ends = [row for row in rows if row["kind"] == "attempt.end"]
     assert [
-        (row["phase_index"], row["phase_kind"], row["phase_layer"]) for row in ends
-    ] == [(4, "build", 1), (5, "build", 2), (6, "build", 3), (7, "build", 3)], (
-        "every attempt.end names the phase it graded, in order"
-    )
+        (row["phase_index"], row["phase_kind"], row.get("phase_layer")) for row in ends
+    ] == [(k, "build", None) for k in range(1, 13)] + [
+        (13, "build", 3),
+        (14, "build", 3),
+    ], "every attempt.end names the phase it graded, in order"
 
     # ── THE COST ATTRIBUTION READS THE SAME LABELS ─────────────────────────
     # Structure, not magnitudes: the faked session has no real serve DB to
     # export, so a bucket may carry no token at all (absent, never zero).
     phases = _derive_cost(run_dir)["phases"]
     by_phase = phases["by_phase"]
-    assert list(by_phase) == [str(index) for index in range(1, 8)]
-    assert [by_phase[str(index)].get("layer") for index in range(1, 8)] == [
-        None,
-        None,
-        None,
-        1,
-        2,
-        3,
-        3,
-    ]
-    for index in range(1, 8):
+    assert list(by_phase) == [str(index) for index in range(1, 15)]
+    assert [by_phase[str(index)].get("layer") for index in range(1, 15)] == [
+        None
+    ] * 12 + [3, 3]
+    for index in range(1, 15):
         assert by_phase[str(index)].get("name"), (
             f"phase {index} must be named by the stream it opened"
         )
@@ -459,7 +464,7 @@ def test_proof_a_golden_runs_all_phases_and_every_layer_passes(
         for kind in ("build", "troubleshooting")
         if "grades" in entry.get(kind, {})
     )
-    assert graded_per_phase == 4, "one grade per layered phase, in four buckets"
+    assert graded_per_phase == 14, "one grade per phase, in fourteen buckets"
     assert phases["total"]["grades"]["count"] == graded_per_phase
     for field, value in phases["total"].items():
         if field in {"grades", "context_peak"}:
@@ -484,18 +489,20 @@ def test_proof_b_broken_copy_fails_l1_and_never_builds_layer_two(
     tmp_path: Path,
     grader_roster: Path,
 ) -> None:
-    """(B) A broken layer-1 tree fails L1 and the sequence stays in L1.
+    """(B) A broken piece-2 tree fails piece 2 and the sequence stays there.
 
     THE DEFECT IS ONE LINE, and the same one the ``li-broken-b-bar-half-width``
     fixture carries: golden plus ``barDiv.style.width = "50%"`` after the bar
     whose ``gridColumn`` puts it between the halves. The bar is then drawn at
-    half width, which is a layer-1 geometry failure — no later layer is
-    involved, and no repair happens in this run.
+    half width, which is a piece-2 (bar and off tray) geometry failure — no
+    later phase is involved, and no repair happens in this run.
 
-    WHAT THIS PROVES: the L1 grade really RAN (a report exists with a verdict,
-    from docker), it really FAILED, its problems are the LAYER-1 ones and not
-    the whole suite's, the model was told about them, and layer 2 was never
-    built — a layer advances only on a scoped PASS.
+    WHAT THIS PROVES: the piece-2 grade really RAN (a report exists with a
+    verdict, from docker), it really FAILED, its problems are the bar's two
+    geometry checks and not the whole suite's, the model was told about them,
+    and phase 6 (piece 3) was never built — a phase advances only on a scoped
+    PASS. Phases 1-4 (the three backend phases and piece 1) pass and are
+    graded, so the failing grade is attempt 5.
     """
     broken_src = tmp_path / "broken-source"
     shutil.copytree(GOLDEN_DIR, broken_src)
@@ -518,17 +525,21 @@ def test_proof_b_broken_copy_fails_l1_and_never_builds_layer_two(
         roster=grader_roster,
     )
 
-    # ── THE L1 GRADE RAN, AND IT FAILED ────────────────────────────────────
-    report = json.loads((run_dir / "attempt-1-report.json").read_text(encoding="utf-8"))
-    assert report["layer"] == 1, "the first graded phase is layer 1"
+    # ── THE PIECE-2 GRADE RAN, AND IT FAILED ───────────────────────────────
+    # Phases 1-4 each passed their first grade (attempts 1-4), so phase 5's
+    # first grade is attempt 5.
+    report = json.loads((run_dir / "attempt-5-report.json").read_text(encoding="utf-8"))
+    assert report["layer"] is None, "phase 5 is checks-graded, not a layered pass"
+    assert "F29" in (report.get("checks") or [])
+    assert "F80" in (report.get("checks") or [])
     assert report["verdict"] == "FAIL"
     assert report["conformed"] is False
     # SCOPED PROBLEMS, NOT THE SUITE: only gates the model was asked for at
-    # layer 1 can be reported as its failures.
+    # piece 2 can be reported as its failures.
     assert sorted(_check_token(problem) for problem in report["problems"]) == [
         "F29",
         "F80",
-    ], f"the bar's two layer-1 geometry gates, got {report['problems']}"
+    ], f"the bar's two piece-2 geometry gates, got {report['problems']}"
 
     # ── THE MODEL WAS TOLD, IN PLAYER ORDER ────────────────────────────────
     # ONE COMPLAINT THIS ROUND, NOT TWO. The failing gates are told in the
@@ -543,7 +554,7 @@ def test_proof_b_broken_copy_fails_l1_and_never_builds_layer_two(
         ]
         for problem in report["problems"]
     }
-    prompt = told["feedback-1"]
+    prompt = told["feedback-5"]
     assert told_lines["F29"] in prompt, (
         f"the stage-1 complaint never reached the model: {told_lines['F29']!r}"
     )
@@ -551,23 +562,24 @@ def test_proof_b_broken_copy_fails_l1_and_never_builds_layer_two(
         "the model must be told one stage at a time — F80 is behind F29"
     )
     ends = [row for row in _rows(run_dir) if row["kind"] == "attempt.end"]
-    assert len(ends) == 1
-    assert ends[0]["phase_index"] == 4 and ends[0]["phase_layer"] == 1
-    assert (ends[0]["told"], ends[0]["unevaluated"]) == (1, 1), (
+    assert len(ends) == 5, "phases 1-4 graded PASS, then piece 2's grade FAILed"
+    assert all(row["verdict"] == "PASS" for row in ends[:4])
+    assert ends[-1]["phase_index"] == 5 and ends[-1]["verdict"] == "FAIL"
+    assert "phase_layer" not in ends[-1]
+    assert (ends[-1]["told"], ends[-1]["unevaluated"]) == (1, 1), (
         "one complaint told, one graded and held back — the stream must say so "
         "rather than the second gate vanishing"
     )
 
-    # ── IT STAYED IN LAYER 1 ───────────────────────────────────────────────
-    # Phase 5 is "Layer 2 — pieces": it was never built, so no layer-2 tree
-    # ever existed to grade.
-    assert f"initial-chunk-{5}" not in drives
+    # ── IT STAYED AT PIECE 2 ───────────────────────────────────────────────
+    # Phase 6 is piece 3 ("The 24 points"): it was never built, so no
+    # phase-6 tree ever existed to grade.
     assert [d for d in drives if d.startswith("initial-chunk-")] == [
-        f"initial-chunk-{k}" for k in (1, 2, 3, 4)
-    ], f"only the phases up to L1 were built, got {drives}"
-    assert not (run_dir / "attempt-2-report.json").is_file(), (
+        f"initial-chunk-{k}" for k in (1, 2, 3, 4, 5)
+    ], f"only the phases up to piece 2 were built, got {drives}"
+    assert not (run_dir / "attempt-6-report.json").is_file(), (
         "the stretch ended on the repair round's budget stop — there is no "
-        "second grade, and in particular none scoped to layer 2"
+        "second grade, and in particular none for phase 6"
     )
 
     # THE ENDING IS THE BUDGET STOP, not a silent infinite loop: the repair

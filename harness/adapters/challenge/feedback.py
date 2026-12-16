@@ -757,16 +757,19 @@ class FeedbackMixin:
         return "team"
 
     @classmethod
-    def _is_backend_phase(cls, layer: int | None) -> bool:
-        """A phase is backend-only when it declares no grader layer (engine/AI/server).
+    def _is_backend_phase(cls, phase_index: int, layer: int | None) -> bool:
+        """A phase is backend-only when it is engine (1), AI (2) or server (3).
 
-        THE ONE PLACE the telling branches on phase. The phase plan declares
-        ``layer: null`` for the three backend phases and ``1..3`` for the layered
-        frontend phases; a backend phase's grade is its backend check set alone —
-        no page/layer checks — so the player never plays there and the team
-        speaks alone.
+        THE ONE PLACE the telling branches on phase. The phase plan fixes the three
+        backend phases at indices 1..3 and they declare no grader layer; every
+        later phase is a frontend phase (a layered phase, or a layer-less piece
+        phase whose grade is its page/board checks). A backend phase's grade is its
+        backend check set alone — no page/layer checks — so the player never plays
+        there and the team speaks alone. The ``layer is None`` clause keeps a
+        synthetic layered fixture phase (layer 3) that happens to sit at a low
+        index from being read as backend.
         """
-        return layer is None
+        return phase_index <= 3 and layer is None
 
     @classmethod
     def _backend_team_header(cls, phase_index: int) -> str:

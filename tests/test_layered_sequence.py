@@ -1,14 +1,14 @@
 """THE LAYERED SEQUENCE: build one phase, grade ITS layer, repair, advance.
 
 THE RULE (harness/adapters/challenge/runner.py, ``_run_cell_impl``). The build
-is SEVEN phases and the pack's declaration is the only thing that orders them.
-Per phase, in ``PromptPack.phases()`` order, the runner drives that phase's
-build message over the one serve session and — when the phase declares a grader
-layer — grades ``--layer N`` and troubleshoots until that layer PASSes before
-the next phase is built. A phase whose ``layer`` is None (the three backend
-phases) is built and never graded. The real plan is
+is FOURTEEN phases and the pack's declaration is the only thing that orders
+them. Per phase, in ``PromptPack.phases()`` order, the runner drives that
+phase's build message over the one serve session and — when the phase declares
+a grader layer — grades ``--layer N``, or when it declares no layer grades its
+cumulative checks, and troubleshoots until the grade PASSes before the next
+phase is built. The real plan is
 
-    1,2,3 -> layer None   4 -> 1   5 -> 2   6 -> 3   7 -> 3
+    1..12 -> layer None   13 -> 3   14 -> 3
 
 so the sequence grades layer 3 TWICE: after "Layer 3 — gameplay" and again
 after "Wire and verify". That falls out of the data, not a special case.
@@ -20,7 +20,9 @@ layer would report a gate the model has not been asked for yet.
 
 WHAT THESE TESTS STATE, one rule each:
 
-  (a) the seven phases are built in order and layers are graded [1, 2, 3, 3];
+  (a) the fourteen phases are built in order and their grades run in order —
+      the twelve check-graded phases carry no layer, and layer 3 is graded
+      twice;
   (b) a layer whose scoped grade never passes never advances — the next phase
       is never built, and no grade is ever asked for a later layer;
   (c) every grade is invoked with its ``--layer N`` AND a gate roster (the argv
@@ -128,13 +130,13 @@ def test_every_phase_is_built_in_order_and_layer_three_is_graded_twice(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    """(a) Seven builds in phase order; every phase is graded — the backend
-    ones by their checks, the frontend ones by their layer [1, 2, 3, 3].
+    """(a) Fourteen builds in phase order; every phase is graded — the twelve
+    layer-less phases by their checks, the last two by layer 3.
 
     THIS IS THE CHALLENGE'S OWN PLAN — the runner constructs ``PromptPack`` from
-    the task dir, so nothing here scripts the phases: the three backend phases
-    declare no layer (they are graded by the checks they declare), the four
-    frontend phases declare layers 1, 2, 3, 3.
+    the task dir, so nothing here scripts the phases: phases 1-12 declare no
+    layer (they are graded by the checks they declare), phases 13 and 14 declare
+    layer 3.
 
     The gate PASSes every time, so each phase is green on its first scoped
     grade and the cell ends ``gates_green`` with nothing to repair.
@@ -163,21 +165,21 @@ def test_every_phase_is_built_in_order_and_layer_three_is_graded_twice(
         task_id="backgammon",
     )
 
-    # THE ORDER IS THE PACK'S: one drive per phase, phase indices 1..7.
-    assert builds == [f"initial-chunk-{k}" for k in range(1, 8)]
-    # EVERY PHASE IS GRADED: the three backend phases grade their own checks
-    # (`--checks`, no layer), then the frontend phases grade layers 1, 2, 3, 3.
-    # THE TWO LAYER-3 GRADES: phase 6 ("Layer 3 — gameplay") and phase 7
-    # ("Wire and verify") both declare layer 3, so 3 is graded twice.
-    assert layers == [None, None, None, 1, 2, 3, 3]
+    # THE ORDER IS THE PACK'S: one drive per phase, phase indices 1..14.
+    assert builds == [f"initial-chunk-{k}" for k in range(1, 15)]
+    # EVERY PHASE IS GRADED: phases 1-12 grade their own checks (`--checks`, no
+    # layer), then phases 13 and 14 grade layer 3. THE TWO LAYER-3 GRADES:
+    # phase 13 ("Layer 3 — gameplay") and phase 14 ("Wire and verify") both
+    # declare layer 3, so 3 is graded twice.
+    assert layers == [None] * 12 + [3, 3]
 
     assert result.verdict == "PASS"
     assert result.termination_reason == "gates_green"
     # Every layer passed its first scoped grade, so no layer needed a repair.
     assert result.attempts_to_green == 0
     assert result.build_chunks is not None
-    assert [row["chunk"] for row in result.build_chunks] == list(range(1, 8))
-    assert [row["state"] for row in result.build_chunks] == ["complete"] * 7
+    assert [row["chunk"] for row in result.build_chunks] == list(range(1, 15))
+    assert [row["state"] for row in result.build_chunks] == ["complete"] * 14
 
 
 def test_a_layer_never_advances_until_its_scoped_grade_passes(
@@ -426,11 +428,11 @@ def test_dev_mode_pauses_after_a_passing_layer_before_the_next_is_built(
 
     assert result.verdict == "PASS"
     pauses = [e for e in events if e[0] == "pause"]
-    # Every phase grades, so a round pause follows the PASS of phases 1..6 and
-    # the final pause closes phase 7.
-    assert [p[1] for p in pauses] == ["round"] * 6 + ["final"]
+    # Every phase grades, so a round pause follows the PASS of phases 1..13 and
+    # the final pause closes phase 14.
+    assert [p[1] for p in pauses] == ["round"] * 13 + ["final"]
     # Each round pause comes BEFORE the next phase's build and shows it.
-    for k in (2, 3, 4, 5, 6, 7):
+    for k in range(2, 15):
         pause_at = next(
             i for i, e in enumerate(events) if e[0] == "pause" and f"phase {k}:" in e[2]
         )

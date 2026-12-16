@@ -62,15 +62,16 @@ from tests.test_layered_sequence import (
 # The removed no-change note's exact text: asserted ABSENT, never emitted.
 _NO_CHANGE_TEXT = "You didn't change any code since my last message."
 
-# The real plan: 7 phases, phase 4 is layer 1 ("Layer 1 — board and controls").
+# The real plan: 14 phases; phase 4 is "Board and side panel" — a piece phase
+# graded by its checks with `layer: null`, the fourth graded phase.
 L1_PHASE = 4
 
 
 def _feedback_labels(count: int) -> list[str]:
-    """The drive labels a layer-1 stretch takes.
+    """The drive labels a piece-1 stretch takes.
 
     The attempt counter is the CELL's, not the phase's: the three backend phases
-    are graded first now (each green on its first try here), so layer 1's rounds
+    are graded first now (each green on its first try here), so piece 1's rounds
     are ``feedback-4``, ``feedback-5``, … — one grade per phase before it.
     """
     return [f"feedback-{L1_PHASE + k}" for k in range(count)]
@@ -98,7 +99,7 @@ def _drive_layer_one(
     fail_grades: int,
     compact: str = "off",
 ) -> tuple[Any, list[tuple[str, str]]]:
-    """Drive the REAL plan until layer 1 goes green; return the feedback messages.
+    """Drive the REAL plan until piece 1's grade goes green; return feedback.
 
     ``fail_grades`` is how many grades FAIL before one passes, so there are
     exactly that many feedback rounds. ``observed`` scripts, one entry per
@@ -138,17 +139,18 @@ def _drive_layer_one(
     monkeypatch.setattr(runner, "_run_opencode_serve", _fake_opencode)
 
     grades: list[int | None] = []
-    # ONLY THE LAYER-1 STRETCH FAILS. The three backend phases are graded now
-    # too — by the checks they declare — and they pass, so the feedback rounds
-    # under test are layer 1's, which is the stretch this module is about.
-    layer_one_grades = 0
+    # ONLY PIECE 1'S STRETCH FAILS. The three backend phases are graded now too
+    # — by the checks they declare — and they pass, so the feedback rounds under
+    # test are piece 1's, which is the stretch this module is about. "F01" first
+    # enters the cumulative check set at phase 4.
+    piece_one_grades = 0
 
     def _fake_gate(**kwargs: Any) -> dict[str, Any]:
-        nonlocal layer_one_grades
+        nonlocal piece_one_grades
         grades.append(kwargs.get("layer"))
-        if kwargs.get("layer") == 1:
-            layer_one_grades += 1
-            if layer_one_grades <= fail_grades:
+        if "F01" in (kwargs.get("checks") or ()):
+            piece_one_grades += 1
+            if piece_one_grades <= fail_grades:
                 return {
                     "verdict": "FAIL",
                     "conformed": True,
@@ -181,7 +183,7 @@ def test_every_build_message_carries_the_header_and_the_spec_so_far(
     pack = _pack()
     names = _phase_names(pack)
     labels = _all_phase_labels(pack)
-    assert sorted(names) == list(range(1, 8)), "the real plan is 7 phases"
+    assert sorted(names) == list(range(1, 15)), "the real plan is 14 phases"
 
     runner = _cell_runner(tmp_path, monkeypatch)
 
@@ -207,9 +209,9 @@ def test_every_build_message_carries_the_header_and_the_spec_so_far(
     )
 
     assert result.verdict == "PASS"
-    assert list(builds) == [f"initial-chunk-{k}" for k in range(1, 8)]
+    assert list(builds) == [f"initial-chunk-{k}" for k in range(1, 15)]
 
-    for k in range(1, 8):
+    for k in range(1, 15):
         message = builds[f"initial-chunk-{k}"]
         # The build sends EXACTLY the composer's message — no extra preamble,
         # so the re-hand (which prepends the same string) cannot drift from it.
@@ -364,8 +366,9 @@ def _drive_backend_phase(
 
     The same drive as ``_drive_layer_one`` — the same serve fake, the same one
     transport — except the grade that FAILs is a BACKEND phase's (``layer`` is
-    None) rather than layer 1's. Phase 1 is a backend phase, so ``fail_grades``
-    counts backend grades: it takes that many FAILs before one passes.
+    None, graded by its checks) rather than piece 1's. Phase 1 is a backend
+    phase whose checks include G01, so ``fail_grades`` counts backend grades: it
+    takes that many FAILs before one passes.
 
     The FAIL payload is the layer-1 problem. A backend phase has no ``--layer``
     flag, but the PASS/FAIL payload is the same shape, and
@@ -395,7 +398,7 @@ def _drive_backend_phase(
 
     def _fake_gate(**kwargs: Any) -> dict[str, Any]:
         nonlocal backend_grades
-        if kwargs.get("layer") is None:
+        if "G01" in (kwargs.get("checks") or ()):
             backend_grades += 1
             if backend_grades <= fail_grades:
                 return {

@@ -2228,7 +2228,7 @@ class ChallengeRunner(
                         # A BACKEND PHASE HAS NO PLACE AND NO GAME: the grade is
                         # its backend check set alone, so the player never plays
                         # and the telling is the team's alone (feedback.py).
-                        backend_phase = self._is_backend_phase(phase.layer)
+                        backend_phase = self._is_backend_phase(phase.index, phase.layer)
                         pass_verdict = self._build_pass_verdict(
                             newly_passing=newly_passing,
                             told=told_first_label,

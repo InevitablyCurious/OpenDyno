@@ -11,9 +11,16 @@ WINDOW = "[G12] REQ-CUBE-AI — offers only inside hard window, never when block
 
 
 def test_every_respec_line_is_the_briefs_own() -> None:
-    brief = "\n".join(
-        (PROMPTS / f).read_text(encoding="utf-8")
-        for f in sorted(p.name for p in PROMPTS.glob("chunk-*.md"))
+    brief = (
+        "\n".join(
+            (PROMPTS / f).read_text(encoding="utf-8")
+            for f in sorted(p.name for p in PROMPTS.glob("chunk-*.md"))
+        )
+        + "\n"
+        + "\n".join(
+            (PROMPTS / "pieces" / p.name).read_text(encoding="utf-8")
+            for p in sorted((PROMPTS / "pieces").glob("*.md"))
+        )
     )
     for path in (PROMPTS / "respec").rglob("*.md"):
         body = path.read_text(encoding="utf-8").splitlines()[1:]

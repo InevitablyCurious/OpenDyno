@@ -250,7 +250,7 @@ def test_select_checks_matches_cumulative_checks_for_all_phases() -> None:
     """
     pack = PromptPack(adapters.PHASE_PLAN.parent)
     adapter = BackendAdapter()
-    for k in range(1, 8):
+    for k in range(1, 15):
         assert adapter.select_checks({"checks": {"phase": k}}) == list(
             pack.cumulative_checks(k)
         ), k

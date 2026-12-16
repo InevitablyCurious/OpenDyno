@@ -61,8 +61,8 @@ _CONFORMANCE_KEY_RE = re.compile(r"^REQ-[A-Z0-9-]+/\S+$")
 _PHASE_DECLARATION = "phase-plan.json"
 
 #: The approved build-step header (owner wording, verbatim). `{K}` appears twice
-#: and `{name}` once; both are filled per phase. The "7" matches the declaration
-#: and is asserted at load — change both together.
+#: and `{name}` once; both are filled per phase. The count `{N}` is filled from
+#: the declaration, never hard-coded.
 #:
 #: THE SPEC SO FAR, NEVER AHEAD (operator, 2026-11-13). Phase K's message carries
 #: phases 1..K only. It used to carry all seven "for reference", and the last
@@ -70,7 +70,7 @@ _PHASE_DECLARATION = "phase-plan.json"
 #: find": fresh runs 1794311852 and 1794585511 both wrote the AI, the server,
 #: the page and its styling during phase 1, so the phases measured nothing.
 _BUILD_HEADER = (
-    "This build has 7 phases. You are in phase {K}: {name}. The build spec so "
+    "This build has {N} phases. You are in phase {K}: {name}. The build spec so "
     "far follows, ending with this phase. Build only what phase {K} asks for — "
     "don't build anything from an earlier or later phase now. Earlier phases "
     "are done and must keep working."
@@ -279,13 +279,10 @@ class PromptPack:
             raise MissingPromptError(
                 f"{decl_path} must declare a non-empty `phases` list."
             )
-        if len(entries) != 7:
-            raise MissingPromptError(
-                f"{decl_path} declares {len(entries)} phases; the approved "
-                "header says 7. Change the declaration and the header together."
-            )
-
         on_disk = {p.name for p in self.dir.glob("chunk-*.md")}
+        _pieces_dir = self.dir / "pieces"
+        if _pieces_dir.is_dir():
+            on_disk |= {f"pieces/{p.name}" for p in _pieces_dir.glob("[0-9][0-9]-*.md")}
         declared: set[str] = set()
         phases: list[Phase] = []
         for position, entry in enumerate(entries, start=1):
@@ -305,7 +302,7 @@ class PromptPack:
             if index != position:
                 raise MissingPromptError(
                     f"{decl_path}: phase at position {position} has index "
-                    f"{index!r}; expected {position} (1..7 in order)."
+                    f"{index!r}; expected {position}."
                 )
             if not isinstance(name, str) or not name.strip():
                 raise MissingPromptError(
@@ -316,7 +313,7 @@ class PromptPack:
             ):
                 raise MissingPromptError(
                     f"{decl_path}: phase {index} has layer {layer!r}; expected "
-                    "null (backend) or 1..3."
+                    "null (graded by its checks alone) or 1..3."
                 )
             if not isinstance(file, str) or not file.strip():
                 raise MissingPromptError(
@@ -397,7 +394,7 @@ class PromptPack:
     def build_step_message(self, k: int) -> str:
         """The composed build-step message for phase K: header + the spec so far."""
         p = self.phase(k)
-        header = _BUILD_HEADER.format(K=p.index, name=p.name)
+        header = _BUILD_HEADER.format(N=len(self.phases()), K=p.index, name=p.name)
         return f"{header}\n\n{self.spec_through(k)}"
 
 
