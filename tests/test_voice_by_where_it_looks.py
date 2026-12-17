@@ -24,7 +24,11 @@ _FIRST_PERSON = re.compile(r"\b(I|I'm|I've|I'd|i|me|my|mine|myself)\b")
 
 def _where_each_check_looks() -> dict[str, str]:
     looks: dict[str, set[str]] = {}
-    for path in [*GRADER.glob("backend/**/*.ts"), *GRADER.glob("frontend/*.spec.ts")]:
+    for path in [
+        *GRADER.glob("backend/**/*.ts"),
+        *GRADER.glob("frontend/*.spec.ts"),
+        *GRADER.glob("pieces/*.spec.ts"),
+    ]:
         kind = "code" if "backend" in path.parts else "page"
         for m in _TEST.finditer(path.read_text(encoding="utf-8")):
             looks.setdefault(m.group(1), set()).add(kind)

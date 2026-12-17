@@ -35,7 +35,7 @@ export const ROSTER_SCHEMA_VERSION = 1;
 const GATES_DIR = path.dirname(fileURLToPath(import.meta.url));
 
 /** Phases in the order the gate runner executes them. */
-export const PHASES = /** @type {const} */ (["conformance", "backend", "frontend"]);
+export const PHASES = /** @type {const} */ (["conformance", "backend", "frontend", "pieces"]);
 
 // ── identity ────────────────────────────────────────────────────────────────
 
@@ -364,7 +364,7 @@ export function suiteFingerprint(gates) {
 }
 
 /**
- * Enumerate the whole gate suite. Runs three list commands; executes no tests.
+ * Enumerate the whole gate suite. Runs four list commands; executes no tests.
  *
  * A phase that fails to enumerate is reported, not guessed at: its gates are
  * simply absent and `incomplete_reason` names the phase and the failure.
@@ -396,6 +396,16 @@ export function enumerateGates({ gatesDir = GATES_DIR, timeoutMs = 180_000 } = {
     gates.push(...gatesFromRows(parsePlaywrightList(frontend.stdout), "frontend", tiers));
   } else {
     failures.push(`frontend: ${frontend.error ?? `exit ${frontend.status}`}`);
+  }
+
+  const pieces = listCmd(
+    ["playwright", "test", "--config", "playwright.pieces.config.ts", "--list"],
+    { gatesDir, timeoutMs },
+  );
+  if (pieces.ok) {
+    gates.push(...gatesFromRows(parsePlaywrightList(pieces.stdout), "pieces", tiers));
+  } else {
+    failures.push(`pieces: ${pieces.error ?? `exit ${pieces.status}`}`);
   }
 
   assignIds(gates);

@@ -105,13 +105,28 @@ class BoardAdapter(BackendAdapter):
         return row["layer"]
 
 
-ADAPTERS = {"backend": BackendAdapter, "board": BoardAdapter}
+class PieceAdapter(BackendAdapter):
+    """The piece phase: piece-1 checks named by the row, no layer."""
+
+    kind = "piece"
+
+    def layer_for(self, row: dict) -> int | None:
+        """Pieces have no layer."""
+        return None
+
+    def select_checks(self, row: dict) -> list[str]:
+        """The row names its piece checks (P101…P108) explicitly; take them verbatim."""
+        return list(row["checks"])
+
+
+ADAPTERS = {"backend": BackendAdapter, "board": BoardAdapter, "piece": PieceAdapter}
 
 PHASE_KIND = {
     "engine": "backend",
     "ai": "backend",
     "server": "backend",
     "board": "board",
+    "piece": "piece",
 }
 
 

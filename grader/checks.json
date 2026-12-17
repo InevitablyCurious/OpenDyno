@@ -920,6 +920,54 @@
       "what": "A whole game played through the page from the opening roll to a declared winner, with every roll, move and board read refereed against the server's own state.",
       "how": "Runs the committed whole-game driver against the target: it queues deterministic dice, clicks like a player, and referees every roll and move against POST /api/state. The gate passes only when the game reaches a declared winner and the win pop-up shows; a game that stops partway, or bears off without a winner, fails with the turn, the dice and what differed.",
       "looks": "page"
+    },
+    "P101": {
+      "name": "Page opens cleanly",
+      "what": "The page opens at both host names with no error in the console or on the page.",
+      "how": "Opens the page at localhost and at 127.0.0.1, collects console errors and uncaught page errors, and fails on any error.",
+      "looks": "page"
+    },
+    "P102": {
+      "name": "The fixed hidden names",
+      "what": "Each hidden name piece 1 asks for is on the page once, as its tag and as its id.",
+      "how": "Opens the page and counts, for each of the 24 names, the elements carrying it as data-testid and as id; names every one that is missing or there twice.",
+      "looks": "page"
+    },
+    "P103": {
+      "name": "The board shows",
+      "what": "The board is drawn on the page as one solid block of the picture.",
+      "how": "Waits until two screenshots match, hides the part tagged board with no transition, compares the pictures, and fails when nothing changes or a good part of the block does not; cannot tell when the change is too faint to be sure.",
+      "looks": "page"
+    },
+    "P104": {
+      "name": "The board is on the left",
+      "what": "The board sits on the left with the right side free for the side panel.",
+      "how": "Measures the drawn board's box as a share of the window width at 1280×800 and 1440×900 and fails when it starts past a tenth of the width or ends past 90%; cannot tell just over either line.",
+      "looks": "page"
+    },
+    "P105": {
+      "name": "The board takes about 80% of the width",
+      "what": "The board takes at least 70% of the window width.",
+      "how": "Measures the drawn board's width share at 1280×800 and 1440×900 and fails under 66%; cannot tell in the 66–70% band.",
+      "looks": "page"
+    },
+    "P106": {
+      "name": "The board is 1.4 times as wide as tall",
+      "what": "The board is 1.4 times as wide as it is tall, with its frame or without.",
+      "how": "Measures the ratio of the drawn board's changed block at 1280×800 and 1440×900 and fails when it is more than 0.07 off 1.4; cannot tell between 0.03 and 0.07 off.",
+      "looks": "page"
+    },
+    "P107": {
+      "name": "Nothing to scroll, no edge cut off",
+      "what": "The page has nothing to scroll and no edge of the board lies outside the window.",
+      "how": "Reads scroll and window sizes and the drawn board's box at 1280×800 and 1440×900 and fails when the page scrolls either way or an edge of the board is clipped.",
+      "looks": "page"
+    },
+    "P108": {
+      "name": "The board keeps up across window sizes",
+      "what": "In every changed window the board still fits, keeps its 1.4 shape and fills at least 65% of the window one way; back at 1440×900 it is as it was.",
+      "how": "Measures the drawn board at 1440×648, 1152×720, 1000×900 and 2304×1440 on one open page, compares the final 1440×900 shot with the first, and fails when the board no longer fits, loses its shape, fills under 65% or fails to return; cannot tell when a ratio reading is in the 0.03–0.07 band.",
+      "looks": "page"
     }
   },
   "setup": [
@@ -1170,7 +1218,15 @@
         "REQ-RENDER/point",
         "REQ-RENDER/bar",
         "REQ-RENDER/off-tray",
-        "REQ-TESTID/"
+        "REQ-TESTID/",
+        "P101",
+        "P102",
+        "P103",
+        "P104",
+        "P105",
+        "P106",
+        "P107",
+        "P108"
       ]
     },
     {

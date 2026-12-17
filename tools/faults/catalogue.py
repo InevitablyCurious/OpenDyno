@@ -34,6 +34,7 @@ Row schema (`fault-plant-row-v2.2`):
                  {"told": {...}, "text": {...}?}
                  {"told": {...}, "text": {...}?, "xfail": {...}}
                  {"told": null, "should_own": "...", "text": {...}, "xfail": {...}}
+                 {"cannot_tell": {"check": "<id>"}}
 """
 
 import json
@@ -41,7 +42,7 @@ from pathlib import Path
 
 SCHEMA = "fault-plant-row-v2.2"
 CATALOGUE_DIR = Path(__file__).resolve().parent / "catalogue"
-VALID_PHASES = {"engine", "ai", "server", "board", "class"}
+VALID_PHASES = {"engine", "ai", "server", "board", "piece", "class"}
 BASELINES = {"no-pieces"}
 VALID_SIDES = {"white", "black", "both", "n-a"}
 VALID_AXES = {"side", "difficulty", "none"}
@@ -61,6 +62,8 @@ def load_catalogue(phase: str) -> list[dict]:
         )
     if phase == "board":
         paths = sorted(CATALOGUE_DIR.glob("board-*.json"))
+    elif phase == "piece":
+        paths = sorted(CATALOGUE_DIR.glob("piece-*.json"))
     else:
         paths = [CATALOGUE_DIR / f"{phase}.json"]
     rows: list[dict] = []
@@ -100,6 +103,8 @@ def load_all(phases: list[str] | None = None) -> list[dict]:
             stem = path.stem
             if stem.startswith("board-"):
                 phase = "board"
+            elif stem.startswith("piece-"):
+                phase = "piece"
             elif stem in VALID_PHASES:
                 phase = stem
             else:
@@ -318,10 +323,19 @@ def _validate_expect(expect: object, where: str) -> None:
     has_pass = "pass" in expect
     has_told = "told" in expect
     has_xfail = "xfail" in expect
-    if not (has_pass or has_told):
+    has_cannot_tell = "cannot_tell" in expect
+    if not (has_pass or has_told or has_cannot_tell):
         raise ValueError(
-            f"{where}: `expect` must carry `pass` or `told` (and optionally `xfail`)"
+            f"{where}: `expect` must carry `pass`, `told`, or `cannot_tell` "
+            "(and optionally `xfail`)"
         )
+    if has_cannot_tell:
+        if has_pass or has_told or has_xfail:
+            raise ValueError(
+                f"{where}: `expect.cannot_tell` cannot combine with pass/told/xfail"
+            )
+        _validate_cannot_tell(expect["cannot_tell"], where)
+        return
     if has_pass:
         if has_told or has_xfail:
             raise ValueError(f"{where}: `expect.pass` cannot combine with told/xfail")
@@ -347,6 +361,16 @@ def _validate_expect(expect: object, where: str) -> None:
             )
 
 
+def _validate_cannot_tell(cannot_tell: object, where: str) -> None:
+    if not isinstance(cannot_tell, dict):
+        raise TypeError(f"{where}: `expect.cannot_tell` must be an object")
+    check = cannot_tell.get("check")
+    if not isinstance(check, str) or not check.strip():
+        raise ValueError(
+            f"{where}: `expect.cannot_tell.check` must be a nonempty string"
+        )
+
+
 def _validate_told(told: object, where: str) -> None:
     if told is None:
         return
@@ -368,7 +392,9 @@ def _validate_told(told: object, where: str) -> None:
 def _validate_text(text: object, where: str) -> None:
     if not isinstance(text, dict):
         raise ValueError(f"{where}: `expect.text` must be an object")
-    for key in ("must", "must_not"):
+    # `must` quotes the line's own fixed words; `measured` is what the check has to
+    # have put in it, so a row also proves the number told is the one planted.
+    for key in ("must", "must_not", "measured"):
         if key in text:
             _validate_str_list(text[key], f"{where}: `expect.text.{key}`")
     for key in ("first", "repeat"):

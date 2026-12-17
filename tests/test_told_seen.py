@@ -149,7 +149,11 @@ def _assertions_with(gate: str, aspect: str) -> list[str]:
     that use the variable, so those lines stand in for it — but only within the same
     test: a later gate reusing the name does not say this aspect."""
     found: list[str] = []
-    for path in [*GRADER.glob("frontend/*.spec.ts"), *GRADER.glob("backend/*.test.ts")]:
+    for path in [
+        *GRADER.glob("frontend/*.spec.ts"),
+        *GRADER.glob("pieces/*.spec.ts"),
+        *GRADER.glob("backend/*.test.ts"),
+    ]:
         owner = None
         owner_line = -1
         lines = path.read_text(encoding="utf-8").splitlines()
@@ -188,7 +192,11 @@ def _assertions_with(gate: str, aspect: str) -> list[str]:
 def _assertions_without(gate: str) -> list[str]:
     """The source lines of `gate`'s tests that carry no `[aspect:`."""
     found: list[str] = []
-    for path in [*GRADER.glob("frontend/*.spec.ts"), *GRADER.glob("backend/*.test.ts")]:
+    for path in [
+        *GRADER.glob("frontend/*.spec.ts"),
+        *GRADER.glob("pieces/*.spec.ts"),
+        *GRADER.glob("backend/*.test.ts"),
+    ]:
         owner = None
         for line in path.read_text(encoding="utf-8").splitlines():
             if m := _TITLE.search(line):

@@ -1902,6 +1902,11 @@ class ChallengeRunner(
                             if isinstance(report.get("problems"), list)
                             else []
                         )
+                        cannot_tell = (
+                            report.get("cannot_tell")
+                            if isinstance(report.get("cannot_tell"), list)
+                            else []
+                        )
                         failed_gates_raw = report.get("failed_gates")
                         failed_gates = (
                             [str(item) for item in failed_gates_raw]
@@ -2272,6 +2277,39 @@ class ChallengeRunner(
 
                         # Never pass tool_choice="required" via worker config/CLI for these
                         # runs; provider path rejects it and the harness guard test enforces this.
+
+                        # ── A CAN'T-TELL GOES TO THE OPERATOR, NEVER THE MODEL ──
+                        # A piece rule that came back "can't tell" is not a pass and
+                        # not a fault the model can fix. When nothing else is plainly
+                        # wrong to tell first, the operator is asked and the model is
+                        # told nothing; the cell ends as an instrument fault (void).
+                        if (
+                            cannot_tell
+                            and not stage_view.visible
+                            and phase.rollback is not None
+                        ):
+                            self._piece_cannot_tell(
+                                "the grader could not tell: "
+                                + "; ".join(
+                                    f"{c.get('check')}: {c.get('observed')}"
+                                    for c in cannot_tell
+                                ),
+                                run_label=run_label,
+                                run_dir=run_dir,
+                                worktree=worktree,
+                                active_cell=active_cell,
+                                session_id=session_id,
+                                attempt=attempt,
+                                phase=phase,
+                                grade_kind=grade_kind,
+                                attempt_reports=attempt_reports,
+                                grade=_pause_grade(report, report_json),
+                            )
+                            verdict = "FAIL"
+                            attempts_to_green = "INSTRUMENT_FAULT"
+                            termination_reason = "instrument_fault"
+                            cell_terminal = True
+                            break
 
                         # NOTHING TRUE TO TELL IS A GRADER ALARM (operator, 2026-11-23:
                         # no untold checks). A failing grade whose every finding is

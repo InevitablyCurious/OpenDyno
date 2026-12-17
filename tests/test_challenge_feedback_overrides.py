@@ -221,7 +221,12 @@ def _test_titles(key: str) -> list[str]:
     """The lines of the gate files that carry `[key]` — the check's own title."""
     return [
         line
-        for path in (GATES / "backend", GATES / "frontend", GATES / "conformance")
+        for path in (
+            GATES / "backend",
+            GATES / "frontend",
+            GATES / "pieces",
+            GATES / "conformance",
+        )
         if path.is_dir()
         for file in path.rglob("*.ts")
         for line in file.read_text(encoding="utf-8").splitlines()

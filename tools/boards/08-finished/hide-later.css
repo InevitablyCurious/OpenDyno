@@ -1,0 +1,46 @@
+/* Piece 1 of 08-finished: keep our own finished game's page, hide its later parts
+   (points, bar, off-tray, checkers, point labels, landing hints, and the
+   panel/topbar chrome) so only the empty felt board and reserved panel space remain.
+   Hidden with display:none so the 24 data-testid hooks stay in the DOM, once each. */
+
+/* pieces 2,3,4,7,8,9 — JS-drawn board parts */
+[data-testid="bar"],
+[data-testid="off-tray"],
+[data-testid="point"],
+.plabel,
+[data-testid="checker"],
+[data-testid="checkerCount"],
+[data-testid="hint"] {
+  display: none !important;
+}
+
+/* pieces 5,6 + topbar chrome */
+#topbar,
+#turnIndicator,
+#pipWhite,
+#pipBlack,
+#cube,
+#dice,
+#actionbox,
+#rollBtn,
+#doubleBtn,
+#undoBtn,
+#endTurnBtn,
+#newGameBtn,
+#difficulty,
+#fastForwardBtn,
+#message,
+#modalOverlay,
+#sidepanel > * {
+  display: none !important;
+}
+
+/* KEEP the board skeleton: #board, .frame, #playfield, #checkerLayer,
+   #pointHints, #sidepanel (the reserved right panel stays as empty space). */
+
+/* When the board is height-limited the golden centers it in the #board region;
+   left-anchor it so its left edge stays inside the 10% margin at every viewport
+   (it is width-limited and fills the region at 1280x800 and 1440x900 anyway). */
+#board {
+  justify-content: flex-start;
+}

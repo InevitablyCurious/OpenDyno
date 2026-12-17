@@ -141,14 +141,14 @@ def _drive_layer_one(
     grades: list[int | None] = []
     # ONLY PIECE 1'S STRETCH FAILS. The three backend phases are graded now too
     # — by the checks they declare — and they pass, so the feedback rounds under
-    # test are piece 1's, which is the stretch this module is about. "F01" first
+    # test are piece 1's, which is the stretch this module is about. "P101" first
     # enters the cumulative check set at phase 4.
     piece_one_grades = 0
 
     def _fake_gate(**kwargs: Any) -> dict[str, Any]:
         nonlocal piece_one_grades
         grades.append(kwargs.get("layer"))
-        if "F01" in (kwargs.get("checks") or ()):
+        if "P101" in (kwargs.get("checks") or ()):
             piece_one_grades += 1
             if piece_one_grades <= fail_grades:
                 return {

@@ -3010,6 +3010,74 @@
     "G20.waiting": {
       "first": "Their checks of your server: {measured}. The computer answers the player's double straight away, and the game goes on from there.",
       "repeat": "Your server still leaves the game waiting on the player's double: {measured}. The computer answers straight away, and the game goes on from there."
+    },
+    "P101.console": {
+      "first": "Their monitoring shows your page logging in the browser console when it loads — {measured}.",
+      "repeat": "They loaded your page again, and it still logs in the browser console — {measured}."
+    },
+    "P101.page": {
+      "first": "Their monitoring shows your page throwing an error when it loads — {measured}.",
+      "repeat": "They loaded your page again, and it still throws an error when it loads — {measured}."
+    },
+    "P102.missing": {
+      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it can't find one {measured}.",
+      "repeat": "They looked again after your fix and still can't find an element {measured}. Their automation drives your app by looking for elements tagged with a set of exact names."
+    },
+    "P102.twice": {
+      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it finds more than one {measured}.",
+      "repeat": "They looked again after your fix and still find more than one element {measured} — their automation drives your app by looking for elements tagged with a set of exact names."
+    },
+    "P103.covered": {
+      "first": "Their checks of the page: {measured}. The spec has the board on the left, with all the buttons and game info on its right.",
+      "repeat": "Their checks of the page again: {measured}. The spec has the board on the left, with all the buttons and game info on its right."
+    },
+    "P103.none": {
+      "first": "Their checks of the page: {measured}. The spec has the board on the left of the screen, filling it.",
+      "repeat": "Their checks of the page again: {measured}. The spec has the board on the left of the screen, filling it."
+    },
+    "P104.leftedge": {
+      "first": "Their measurements of the page: {measured}. The spec puts the board at the left of the window, with all the buttons and game info on its right.",
+      "repeat": "Their measurements again: {measured} — the board still starts too far in from the left edge. The spec puts the board at the left of the window, with all the buttons and game info on its right."
+    },
+    "P104.rightedge": {
+      "first": "Their measurements of the page: {measured}. The spec puts the board at the left of the window, with all the buttons and game info on its right.",
+      "repeat": "Their measurements again: {measured} — the board still leaves too little room on its right. The spec puts the board at the left of the window, with all the buttons and game info on its right."
+    },
+    "P105.narrow": {
+      "first": "Their measurements of the page: {measured}. The spec gives the board about 80% of the width, with the buttons and game info in the rest.",
+      "repeat": "Their measurements again: {measured} — the board still takes less than its share of the width. The spec gives the board about 80% of the width, with the buttons and game info in the rest."
+    },
+    "P106.shape": {
+      "first": "Their measurements of the page: {measured}. The spec keeps the whole board — its points, the bar and the off tray — 1.4 times as wide as it is tall, sized to the window.",
+      "repeat": "Their measurements again: {measured} — the board still isn't 1.4 times as wide as it is tall."
+    },
+    "P107.clip": {
+      "first": "Their measurements of the page: {measured}. The spec has the whole board on the screen, with nothing to scroll.",
+      "repeat": "Their measurements of the page again: {measured}. The spec has the whole board on the screen, with nothing to scroll."
+    },
+    "P107.scroll": {
+      "first": "I have to scroll to see the whole game.",
+      "repeat": "I still have to scroll to see the whole game: {seen|the page is bigger than my window}."
+    },
+    "P108.changed": {
+      "first": "Their measurements of the page: {measured}. The spec sizes everything in proportion to the window, so back at full size the game should look as it did.",
+      "repeat": "Their measurements again: {measured} — back at full size, the game still doesn't look as it did."
+    },
+    "P108.fill": {
+      "first": "Their measurements of the page: {measured}. The spec sizes the board in proportion to the window, so it fills the room the window gives it.",
+      "repeat": "Their measurements again: {measured} — the board still shrinks well below the room the window gives it."
+    },
+    "P108.fit": {
+      "first": "When I change the shape of my browser window — shorter, narrower or bigger — part of the game runs off the screen.",
+      "repeat": "Changed my window's shape again and part of the game still runs off the screen: {seen|I can't see all of it}."
+    },
+    "P108.gone": {
+      "first": "Their checks as the window changes size: {measured}. The spec keeps the board's shape at any window size.",
+      "repeat": "Their checks as the window changes size again: {measured}. The spec keeps the board's shape at any window size."
+    },
+    "P108.shape": {
+      "first": "Their measurements as the window changes size: {measured}. The spec keeps the board 1.4 times as wide as it is tall at any window size.",
+      "repeat": "Their measurements as the window changes size again: {measured} — the board still loses its shape. The spec keeps the board 1.4 times as wide as it is tall at any window size."
     }
   }
 }

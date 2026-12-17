@@ -1,0 +1,1220 @@
+[
+  {
+    "id": "P1-P104-START-PAST-01light",
+    "phase": "piece",
+    "board": "01-light",
+    "side": "n-a",
+    "rule": "The board starts within a tenth of the window width, so a good board shifted to start at about 15% (past the 10% line) must be told by P104.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P104",
+    "plant": {
+      "css": ".frame { transform: translateX(9vw) !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P104",
+        "aspect": "leftedge",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "at the left of the window"
+        ],
+        "measured": [
+          "of the way across the window"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P104-START-PAST-02dark",
+    "phase": "piece",
+    "board": "02-dark",
+    "side": "n-a",
+    "rule": "The board starts within a tenth of the window width, so a good board shifted to start at about 15% (past the 10% line) must be told by P104.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P104",
+    "plant": {
+      "css": ".frame { transform: translateX(9vw) !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P104",
+        "aspect": "leftedge",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "at the left of the window"
+        ],
+        "measured": [
+          "of the way across the window"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P104-START-JUSTPASS-05noframe",
+    "phase": "piece",
+    "board": "05-noframe",
+    "side": "n-a",
+    "rule": "A board starting at 8% of the window width stays under the 10% line and outside the 9-11% cannot-tell band, so P104 must stay silent (just-pass pair under the start line).",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P104",
+    "plant": {
+      "css": ".frame { transform: translateX(6vw) !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P1-P104-START-JUSTFAIL-06rounded",
+    "phase": "piece",
+    "board": "06-rounded",
+    "side": "n-a",
+    "rule": "A board starting at 10.5% of the window width is just over the line, so P104 can't tell and the model isn't told.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P104",
+    "plant": {
+      "css": ".frame { transform: translateX(8.5vw) !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "cannot_tell": {
+        "check": "P104"
+      }
+    }
+  },
+  {
+    "id": "P1-P105-NARROW-01light",
+    "phase": "piece",
+    "board": "01-light",
+    "side": "n-a",
+    "rule": "The board takes 70% or more of the window width, so a good board shrunk to 64% (under the 66% fail line) must be told by P105.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P105",
+    "plant": {
+      "css": ".frame { width: min(64cqw, 134cqh) !important; aspect-ratio: 7/5 !important; max-width: none !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P105",
+        "aspect": "narrow",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "about 80% of the width"
+        ],
+        "measured": [
+          "of the window's width"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P105-NARROW-05noframe",
+    "phase": "piece",
+    "board": "05-noframe",
+    "side": "n-a",
+    "rule": "The board takes 70% or more of the window width, so a good board shrunk to 64% (under the 66% fail line) must be told by P105.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P105",
+    "plant": {
+      "css": ".frame { width: min(64vw, 140vh) !important; aspect-ratio: 7/5 !important; max-width: none !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P105",
+        "aspect": "narrow",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "about 80% of the width"
+        ],
+        "measured": [
+          "of the window's width"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P105-L66-FAIL-03thick",
+    "phase": "piece",
+    "board": "03-thick",
+    "side": "n-a",
+    "rule": "At the 66% fail line a board 65.9% of the window width is just under 66%, so P105 must tell.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P105",
+    "plant": {
+      "css": ".frame { width: min(65.9cqw, 128cqh) !important; aspect-ratio: 7/5 !important; max-width: none !important; box-shadow: none !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P105",
+        "aspect": "narrow",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "about 80% of the width"
+        ],
+        "measured": [
+          "of the window's width"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P105-L66-PASS-04thin",
+    "phase": "piece",
+    "board": "04-thin",
+    "side": "n-a",
+    "rule": "A board 66.5% of the window width is just over 66% and sits in the 66-70% can't-tell band, so P105 must never tell the model.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P105",
+    "plant": {
+      "css": ".frame { width: min(66.5vw, calc((100vh - 44px) * 1.4)) !important; aspect-ratio: 7/5 !important; max-width: none !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "cannot_tell": {
+        "check": "P105"
+      }
+    }
+  },
+  {
+    "id": "P1-P105-L70-PASS-01light",
+    "phase": "piece",
+    "board": "01-light",
+    "side": "n-a",
+    "rule": "A board 70.0% of the window width is exactly on the 70% pass line, so P105 must stay silent.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P105",
+    "plant": {
+      "css": ".frame { width: min(70cqw, 134cqh) !important; aspect-ratio: 7/5 !important; max-width: none !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P1-P105-L70-FAIL-02dark",
+    "phase": "piece",
+    "board": "02-dark",
+    "side": "n-a",
+    "rule": "A board 69.5% of the window width is just under 70% and sits in the 66-70% can't-tell band, so P105 must never tell the model.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P105",
+    "plant": {
+      "css": ".frame { width: min(69.5cqw, 128cqh) !important; aspect-ratio: 7/5 !important; max-width: none !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "cannot_tell": {
+        "check": "P105"
+      }
+    }
+  },
+  {
+    "id": "P1-P104-PANEL-LEFT-01light",
+    "phase": "piece",
+    "board": "01-light",
+    "side": "n-a",
+    "rule": "The board sits on the left with the right side free for the panel, so a panel placed on the left of the board (the board starts past a tenth of the window) must be told by P104.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P104",
+    "plant": {
+      "css": "#tablewrap { flex-direction: row-reverse !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P104",
+        "aspect": "leftedge",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "at the left of the window"
+        ],
+        "measured": [
+          "of the way across the window"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P104-PANEL-LEFT-04thin",
+    "phase": "piece",
+    "board": "04-thin",
+    "side": "n-a",
+    "rule": "The board sits on the left with the right side free for the panel, so a panel placed on the left of the board (the board starts past a tenth of the window) must be told by P104.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P104",
+    "plant": {
+      "css": "#tablewrap { flex-direction: row-reverse !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P104",
+        "aspect": "leftedge",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "at the left of the window"
+        ],
+        "measured": [
+          "of the way across the window"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P104-PANEL-UNDER-01light",
+    "phase": "piece",
+    "board": "01-light",
+    "side": "n-a",
+    "rule": "The board sits on the left with the right side free for the panel, so a panel stacked under the board (widening the board until it ends past 90% of the window) must be told by P104.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P104",
+    "plant": {
+      "css": "#tablewrap { flex-direction: column !important; align-items: flex-start !important; } #board { margin-left: 8.5cqw !important; width: min(82.5cqw, 140cqh) !important; max-width: none !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P104",
+        "aspect": "rightedge",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "at the left of the window"
+        ],
+        "measured": [
+          "of the way across the window"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P104-PANEL-UNDER-04thin",
+    "phase": "piece",
+    "board": "04-thin",
+    "side": "n-a",
+    "rule": "The board sits on the left with the right side free for the panel, so a panel stacked under the board (widening the board until it ends past 90% of the window) must be told by P104.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P104",
+    "plant": {
+      "css": "#tablewrap { flex-direction: column !important; align-items: flex-start !important; } #board { margin-left: 8.5vw !important; width: min(82.5vw, calc(140vh - 62px)) !important; max-width: none !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P104",
+        "aspect": "rightedge",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "at the left of the window"
+        ],
+        "measured": [
+          "of the way across the window"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P103-OVERLAY-03thick",
+    "phase": "piece",
+    "board": "03-thick",
+    "side": "n-a",
+    "rule": "Hiding the part tagged \"board\" changes one solid block of the picture, so a panel lying over part of the board (a good part of the board did not change when it was hidden) must be told by P103.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P103",
+    "plant": {
+      "css": "#sidepanel { position: fixed !important; left: 20vw !important; top: 10vh !important; width: 55vw !important; height: 80vh !important; margin: 0 !important; z-index: 50 !important; background: #ffffff !important; opacity: 1 !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P103",
+        "aspect": "covered",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "with all the buttons and game info on its right"
+        ],
+        "measured": [
+          "something else lies over"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P103-OVERLAY-06rounded",
+    "phase": "piece",
+    "board": "06-rounded",
+    "side": "n-a",
+    "rule": "Hiding the part tagged \"board\" changes one solid block of the picture, so a panel lying over part of the board (a good part of the board did not change when it was hidden) must be told by P103.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P103",
+    "plant": {
+      "css": "#sidepanel { position: fixed !important; left: 20vw !important; top: 10vh !important; width: 55vw !important; height: 80vh !important; margin: 0 !important; z-index: 50 !important; background: #ffffff !important; opacity: 1 !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P103",
+        "aspect": "covered",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "with all the buttons and game info on its right"
+        ],
+        "measured": [
+          "something else lies over"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P103-MODAL-01light",
+    "phase": "piece",
+    "board": "01-light",
+    "side": "n-a",
+    "rule": "Hiding the part tagged \"board\" changes one solid block of the picture, so a message box left open over the board (a good part of the board did not change when it was hidden) must be told by P103.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P103",
+    "plant": {
+      "css": ".modal-overlay { display: flex !important; background: transparent !important; } .modal-overlay .modal { width: 70vw !important; max-width: 70vw !important; height: 70vh !important; min-height: 70vh !important; background: #ffffff !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P103",
+        "aspect": "covered",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "with all the buttons and game info on its right"
+        ],
+        "measured": [
+          "something else lies over"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P103-MODAL-04thin",
+    "phase": "piece",
+    "board": "04-thin",
+    "side": "n-a",
+    "rule": "Hiding the part tagged \"board\" changes one solid block of the picture, so a message box left open over the board (a good part of the board did not change when it was hidden) must be told by P103.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P103",
+    "plant": {
+      "css": ".modal-overlay { display: flex !important; background: transparent !important; } .modal-overlay .modal { width: 70vw !important; max-width: 70vw !important; height: 70vh !important; min-height: 70vh !important; background: #ffffff !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P103",
+        "aspect": "covered",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "with all the buttons and game info on its right"
+        ],
+        "measured": [
+          "something else lies over"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P106-FLAT-01light",
+    "phase": "piece",
+    "board": "01-light",
+    "side": "n-a",
+    "rule": "The board is 1.4 times as wide as it is tall, so a board flattened to 1.7:1 (0.3 off) must be told by P106.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P106",
+    "plant": {
+      "css": ".frame { bottom: auto !important; height: auto !important; aspect-ratio: 1.7 !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P106",
+        "aspect": "shape",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "1.4 times as wide as it is tall"
+        ],
+        "measured": [
+          "times as wide as it is tall"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P106-FLAT-06rounded",
+    "phase": "piece",
+    "board": "06-rounded",
+    "side": "n-a",
+    "rule": "The board is 1.4 times as wide as it is tall, so a board flattened to 1.7:1 (0.3 off) must be told by P106.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P106",
+    "plant": {
+      "css": ".frame { bottom: auto !important; height: auto !important; aspect-ratio: 1.7 !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P106",
+        "aspect": "shape",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "1.4 times as wide as it is tall"
+        ],
+        "measured": [
+          "times as wide as it is tall"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P108-STRETCH-04thin",
+    "phase": "piece",
+    "board": "04-thin",
+    "side": "n-a",
+    "rule": "In every changed window the board keeps its 1.4 shape, so a board stretched with the window that loses its 1.4 in a changed window must be told by P108.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P108",
+    "plant": {
+      "css": ".frame { inset: auto !important; left: 0 !important; top: 0 !important; width: 72vw !important; height: 82.2857vh !important; aspect-ratio: auto !important; max-width: none !important; max-height: none !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P108",
+        "aspect": "shape",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "at any window size"
+        ],
+        "measured": [
+          "times as wide as it is tall"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P108-STRETCH-07boxtight",
+    "phase": "piece",
+    "board": "07-boxtight",
+    "side": "n-a",
+    "rule": "In every changed window the board keeps its 1.4 shape, so a board stretched with the window that loses its 1.4 in a changed window must be told by P108.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P108",
+    "plant": {
+      "css": ".frame { inset: auto !important; left: 0 !important; top: 0 !important; width: 72vw !important; height: 82.2857vh !important; aspect-ratio: auto !important; max-width: none !important; max-height: none !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P108",
+        "aspect": "shape",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "at any window size"
+        ],
+        "measured": [
+          "times as wide as it is tall"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P108-FIXED-01light",
+    "phase": "piece",
+    "board": "01-light",
+    "side": "n-a",
+    "rule": "In every changed window the board fills at least 65% of the window one way, so a board capped at a fixed 1020px that fits every changed window but fills under 65% of the big 2304x1440 window must be told by P108.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P108",
+    "plant": {
+      "css": "#board { overflow: hidden !important; } .frame { inset: auto !important; left: 0 !important; top: 0 !important; width: min(78cqw, 1020px, 128cqh) !important; height: auto !important; aspect-ratio: 7 / 5 !important; max-width: none !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P108",
+        "aspect": "fill",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "the room the window gives it"
+        ],
+        "measured": [
+          "of its width and"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P108-FIXED-04thin",
+    "phase": "piece",
+    "board": "04-thin",
+    "side": "n-a",
+    "rule": "In every changed window the board fills at least 65% of the window one way, so a board capped at a fixed 1020px that fits every changed window but fills under 65% of the big 2304x1440 window must be told by P108.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P108",
+    "plant": {
+      "css": "#board { overflow: hidden !important; } .frame { inset: auto !important; left: 0 !important; top: 0 !important; width: min(78cqw, 1020px, 128cqh) !important; height: auto !important; aspect-ratio: 7 / 5 !important; max-width: none !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P108",
+        "aspect": "fill",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "the room the window gives it"
+        ],
+        "measured": [
+          "of its width and"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P108-RESIZE-BREAK-03thick",
+    "phase": "piece",
+    "board": "03-thick",
+    "side": "n-a",
+    "rule": "Back at the first size the board is as it was, so a board that stays broken after a resize (the board did not return to its first size) must be told by P108.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P108",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</body>",
+          "new": "  <script>\n    (function () {\n      var changed = false;\n      window.addEventListener(\"resize\", function () {\n        if (changed) return;\n        changed = true;\n        var p = document.querySelector(\"#playfield\");\n        if (p) p.style.background = \"#ff00ff\";\n      });\n    })();\n  </script>\n</body>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P108",
+        "aspect": "changed",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "back at full size"
+        ],
+        "measured": [
+          "back at 1440×900"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P108-RESIZE-BREAK-06rounded",
+    "phase": "piece",
+    "board": "06-rounded",
+    "side": "n-a",
+    "rule": "Back at the first size the board is as it was, so a board that stays broken after a resize (the board did not return to its first size) must be told by P108.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P108",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</body>",
+          "new": "  <script>\n    (function () {\n      var changed = false;\n      window.addEventListener(\"resize\", function () {\n        if (changed) return;\n        changed = true;\n        var p = document.querySelector(\"#playfield\");\n        if (p) p.style.background = \"#ff00ff\";\n      });\n    })();\n  </script>\n</body>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P108",
+        "aspect": "changed",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "back at full size"
+        ],
+        "measured": [
+          "back at 1440×900"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P102-BOARD-MISSING-04thin",
+    "phase": "piece",
+    "board": "04-thin",
+    "side": "n-a",
+    "rule": "The fixed hidden names of piece 1 are each on the page once, so removing the hidden name board from the board element must be told by P102.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P102",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "<main id=\"board\" data-testid=\"board\" aria-label=\"Backgammon board\">",
+          "new": "<main id=\"boardBox\" data-testid=\"boardBox\" aria-label=\"Backgammon board\">"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P102",
+        "aspect": "missing",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "a set of exact names"
+        ],
+        "measured": [
+          "\"board\""
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P102-BOARD-MISSING-07boxtight",
+    "phase": "piece",
+    "board": "07-boxtight",
+    "side": "n-a",
+    "rule": "The fixed hidden names of piece 1 are each on the page once, so removing the hidden name board from the board element must be told by P102.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P102",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "<main id=\"board\" data-testid=\"board\" aria-label=\"Backgammon board\">",
+          "new": "<main id=\"boardBox\" data-testid=\"boardBox\" aria-label=\"Backgammon board\">"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P102",
+        "aspect": "missing",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "a set of exact names"
+        ],
+        "measured": [
+          "\"board\""
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P102-BOARD-EMPTY-01light",
+    "phase": "piece",
+    "board": "01-light",
+    "side": "n-a",
+    "rule": "Hiding the part tagged \"board\" changes one solid block of the picture, so when the hidden name board sits on a part that draws nothing while a fine board is drawn (nothing on the page changed when the part tagged \"board\" was hidden) P103 must tell.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P103",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "<main id=\"board\" data-testid=\"board\" aria-label=\"Backgammon board\">",
+          "new": "<main id=\"boardDraw\" aria-label=\"Backgammon board\">"
+        },
+        {
+          "file": "public/index.html",
+          "old": "</body>",
+          "new": "<div id=\"board\" data-testid=\"board\" style=\"display:none\"></div>\n</body>"
+        }
+      ],
+      "css": "#boardDraw { flex: 0 0 auto !important; margin-left: 2cqw !important; width: min(78cqw, 134cqh) !important; aspect-ratio: 7 / 5 !important; position: relative !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P103",
+        "aspect": "none",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "on the left of the screen, filling it"
+        ],
+        "measured": [
+          "nothing on the page changed"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P102-BOARD-EMPTY-06rounded",
+    "phase": "piece",
+    "board": "06-rounded",
+    "side": "n-a",
+    "rule": "Hiding the part tagged \"board\" changes one solid block of the picture, so when the hidden name board sits on a part that draws nothing while a fine board is drawn (nothing on the page changed when the part tagged \"board\" was hidden) P103 must tell.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P103",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "<main id=\"board\" data-testid=\"board\" aria-label=\"Backgammon board\">",
+          "new": "<main id=\"boardDraw\" aria-label=\"Backgammon board\">"
+        },
+        {
+          "file": "public/index.html",
+          "old": "</body>",
+          "new": "<div id=\"board\" data-testid=\"board\" style=\"display:none\"></div>\n</body>"
+        }
+      ],
+      "css": "#boardDraw { flex: 0 0 auto !important; margin-left: 2cqw !important; width: min(78cqw, 134cqh) !important; aspect-ratio: 7 / 5 !important; position: relative !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P103",
+        "aspect": "none",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "on the left of the screen, filling it"
+        ],
+        "measured": [
+          "nothing on the page changed"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P102-BOARD-WRAPPER-PASS-04thin",
+    "phase": "piece",
+    "board": "04-thin",
+    "side": "n-a",
+    "rule": "The fixed hidden names of piece 1 are each on the page once and hiding the part tagged \"board\" changes the drawn board, so the name board on a wrapper much bigger than what it draws must stay silent.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P102",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "<main id=\"board\" data-testid=\"board\" aria-label=\"Backgammon board\">",
+          "new": "<div id=\"board\" data-testid=\"board\" class=\"boardwrap\"><main class=\"realboard\" aria-label=\"Backgammon board\">"
+        },
+        {
+          "file": "public/index.html",
+          "old": "</main>",
+          "new": "</main></div>"
+        }
+      ],
+      "css": ".boardwrap { flex: 0 0 auto !important; width: 100% !important; margin: 0 !important; padding: 0 !important; box-sizing: border-box !important; display: flex !important; align-items: center !important; } .realboard { flex: 0 0 auto !important; margin-left: 2vw !important; width: 78vw !important; max-width: min(140vh, calc((100vh - 44px) * 1.4)) !important; aspect-ratio: 7 / 5 !important; position: relative !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P1-P102-BOARD-WRAPPER-PASS-07boxtight",
+    "phase": "piece",
+    "board": "07-boxtight",
+    "side": "n-a",
+    "rule": "The fixed hidden names of piece 1 are each on the page once and hiding the part tagged \"board\" changes the drawn board, so the name board on a wrapper much bigger than what it draws must stay silent.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P102",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "<main id=\"board\" data-testid=\"board\" aria-label=\"Backgammon board\">",
+          "new": "<div id=\"board\" data-testid=\"board\" class=\"boardwrap\"><main class=\"realboard\" aria-label=\"Backgammon board\">"
+        },
+        {
+          "file": "public/index.html",
+          "old": "</main>",
+          "new": "</main></div>"
+        }
+      ],
+      "css": ".boardwrap { flex: 0 0 auto !important; width: 100% !important; margin: 0 !important; padding: 0 !important; box-sizing: border-box !important; display: flex !important; align-items: center !important; } .realboard { flex: 0 0 auto !important; margin: 0 0 0 2% !important; padding: 0 !important; border: 0 !important; display: block !important; position: relative !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P1-P108-GONE-01light",
+    "phase": "piece",
+    "board": "01-light",
+    "side": "n-a",
+    "rule": "The board is on the screen at any window size, so one that goes away in a narrow window must be told by P108.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
+    "plant": {
+      "css": "@media (max-width: 1100px) { #board { display: none !important; } }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P108",
+        "aspect": "gone",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "at any window size"
+        ],
+        "measured": [
+          "with the window at 1000×900 nothing of the board shows"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P108-GONE-06rounded",
+    "phase": "piece",
+    "board": "06-rounded",
+    "side": "n-a",
+    "rule": "The board is on the screen at any window size, so one that goes away in a narrow window must be told by P108.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
+    "plant": {
+      "css": "@media (max-width: 1100px) { #board { display: none !important; } }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P108",
+        "aspect": "gone",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "at any window size"
+        ],
+        "measured": [
+          "with the window at 1000×900 nothing of the board shows"
+        ]
+      }
+    }
+  }
+]

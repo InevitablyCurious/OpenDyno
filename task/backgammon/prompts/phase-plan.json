@@ -99,12 +99,14 @@
       "REQ-DEBUG/debug.roll.error"
     ] },
     { "index": 4, "name": "Board and side panel", "layer": null, "file": "pieces/01-board-and-side-panel.md", "checks": [
-      "F01",
-      "F27",
-      "F35",
-      "F36",
-      "F37",
-      "F87"
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
     ], "rollback": "ask" },
     { "index": 5, "name": "Bar and off tray", "layer": null, "file": "pieces/02-bar-and-off-tray.md", "checks": [
       "F29",

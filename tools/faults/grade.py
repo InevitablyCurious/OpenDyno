@@ -30,6 +30,7 @@ DEFAULT_ROW_TIMEOUT_S = 180
 # the slowest healthy run seen; it is not the host-sized 60 s, and not the
 # engine/AI 180 s.
 BOARD_ROW_TIMEOUT_S = 900
+PIECE_ROW_TIMEOUT_S = 300
 
 
 class _RowTimeout(Exception):
@@ -128,6 +129,17 @@ def build_copy(row, work_root) -> Path:
         ignore=shutil.ignore_patterns("node_modules", ".git"),
         symlinks=True,
     )
+    board = row.get("board")
+    if board:
+        board_dir = ROOT / "tools" / "boards" / board
+        if not board_dir.is_dir():
+            raise SystemExit(f"{row_id}: board {board!r} not found at {board_dir}")
+        public = dest / "public"
+        for source in board_dir.rglob("*"):
+            if source.is_file():
+                target = public / source.relative_to(board_dir)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source, target)
     _apply_baseline(dest, row_id, row.get("baseline"))
     plant = row.get("plant") or {}
     for edit in plant.get("replace") or []:
@@ -222,11 +234,12 @@ def grade_row(row, work_root, roster, port, timeout_s=None) -> dict:
     checks = adapter.select_checks(row)
     layer = adapter.layer_for(row)
     if timeout_s is None:
-        timeout_s = (
-            BOARD_ROW_TIMEOUT_S
-            if row.get("phase") == "board"
-            else DEFAULT_ROW_TIMEOUT_S
-        )
+        if row.get("phase") == "board":
+            timeout_s = BOARD_ROW_TIMEOUT_S
+        elif row.get("phase") == "piece":
+            timeout_s = PIECE_ROW_TIMEOUT_S
+        else:
+            timeout_s = DEFAULT_ROW_TIMEOUT_S
     dest = build_copy(row, work_root)
     out = Path(work_root) / f"{row['id']}-report.json"
     try:

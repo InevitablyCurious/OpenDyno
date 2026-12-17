@@ -15,6 +15,7 @@ import {
 import { runConformancePhase } from "./lib/conformance.mjs";
 import { runBackendPhase } from "./lib/backend.mjs";
 import { runFrontendPhase } from "./lib/frontend.mjs";
+import { runPiecesPhase } from "./lib/pieces.mjs";
 import { dedupeProblems, dedupeStrings, stripAnsi, truncate } from "./lib/parse.mjs";
 import { loadLayerMap } from "./roster.mjs";
 import { pagePartNeeded, pageGateIds, PAGE_BUDGET_MARKER } from "./lib/page-part.mjs";
@@ -725,6 +726,7 @@ const CONFORMANCE_BUDGET_MS = Math.min(
 export function runnerBudgetMs(label) {
   const s = String(label ?? "");
   if (s === "conformance") return CONFORMANCE_BUDGET_MS;
+  if (s === "pieces") return RUNNER_TIMEOUT_MS;
   for (const [file, goldenMs] of Object.entries(GOLDEN_TIMINGS)) {
     if (!s.includes(file)) continue;
     const scaled = RUNNER_STARTUP_ALLOWANCE_MS + Number(goldenMs) * RUNNER_GOLDEN_MULTIPLIER;
@@ -874,10 +876,11 @@ function writeReport(outPath, payload) {
  * FAIL — gradability answers "was this measured", not "did it pass", and
  * collapsing the two would let a broken harness launder a real failure.
  */
-function gradability({ backend, frontend, conformance, folded }) {
+function gradability({ backend, frontend, conformance, pieces, folded }) {
   const aborted = [
     ...(backend.abortedFiles ?? []).map((f) => `backend ${f}`),
     ...(frontend.aborted ? ["frontend"] : []),
+    ...(pieces.aborted ? ["pieces"] : []),
     // A conformance phase that FAILED and produced nothing readable is in the
     // same class: the gates did not fail, the instrument did. It used to
     // manufacture a `conformance:boot` problem and publish as gradable, which
@@ -903,11 +906,13 @@ function gradability({ backend, frontend, conformance, folded }) {
   const timedOut = [
     ...(backend.timedOutFiles ?? []).map((f) => `backend ${f}`),
     ...(frontend.timedOut ? ["frontend"] : []),
+    ...(pieces.timedOut ? ["pieces"] : []),
     ...(conformance?.timedOut ? ["conformance"] : []),
   ];
   const skipped = [
     ...(backend.skippedFiles ?? []).map((f) => `backend ${f}`),
     ...(frontend.skipped ? ["frontend"] : []),
+    ...(pieces.skipped ? ["pieces"] : []),
     ...(conformance?.skipped ? ["conformance"] : []),
   ];
 
@@ -1139,6 +1144,7 @@ function skippedPhase(phase) {
     abortedFiles: [],
     timedOutFiles: [],
     skippedFiles: [],
+    cannotTell: [],
   };
 }
 
@@ -1206,12 +1212,16 @@ async function main() {
   const frontend = phaseSelected("frontend")
     ? await runPhase("frontend", runFrontendPhase)
     : skippedPhase("frontend");
-  const skippedPhases = ["conformance", "backend", "frontend"].filter((p) => !phaseSelected(p));
+  const pieces = phaseSelected("pieces")
+    ? await runPhase("pieces", runPiecesPhase)
+    : skippedPhase("pieces");
+  const skippedPhases = ["conformance", "backend", "frontend", "pieces"].filter((p) => !phaseSelected(p));
 
   const results = {
     conformance: conformance.passed,
     backend: backend.passed,
     frontend: frontend.passed,
+    pieces: pieces.passed,
   };
 
   // A SCOPED RUN TELLS ONLY ITS SCOPE. The verdict is scoped by the fold; the
@@ -1224,6 +1234,7 @@ async function main() {
     ...conformance.problems,
     ...backend.problems,
     ...frontend.problems,
+    ...pieces.problems,
   ]).filter((p) => checkInScope(p.check));
   // Scoped like the problems: run 1794248721's layer-1 grade counted 60 failed
   // gates, 52 of them layer-2/3 gates this pass never graded (8 truly failed).
@@ -1231,6 +1242,7 @@ async function main() {
     ...conformance.failedGates,
     ...backend.failedGates,
     ...frontend.failedGates,
+    ...pieces.failedGates,
   ]).filter((check) => checkInScope(check));
 
   // ── ONE REFUSED SEAM IS ONE LINE ────────────────────────────────────────
@@ -1322,11 +1334,17 @@ async function main() {
     conformance: conformance.gateResults.length > 0,
     backend: backend.gateResults.length > 0,
     frontend: frontend.gateResults.length > 0,
+    pieces: pieces.gateResults.length > 0,
   };
   const folded = foldGateResults({
     roster: ROSTER,
     matcher: MATCHER,
-    observed: [...conformance.gateResults, ...backend.gateResults, ...frontend.gateResults],
+    observed: [
+      ...conformance.gateResults,
+      ...backend.gateResults,
+      ...frontend.gateResults,
+      ...pieces.gateResults,
+    ],
     phaseRan,
     timedOutFiles: new Set(backend.timedOutFiles ?? []),
     layer: LAYER,
@@ -1372,7 +1390,8 @@ async function main() {
           skipped_phases: skippedPhases,
         }),
     // ── IS THIS ATTEMPT A MEASUREMENT AT ALL? ────────────────────────────
-    ...gradability({ backend, frontend, conformance, folded }),
+    ...gradability({ backend, frontend, conformance, pieces, folded }),
+    cannot_tell: pieces.cannotTell ?? [],
     // AFTER both spreads, deliberately: nothing may shadow this field.
     render_blocked: renderBlocked,
   };
@@ -1412,6 +1431,7 @@ main().catch((error) => {
       conformance: false,
       backend: false,
       frontend: false,
+      pieces: false,
     },
     verdict: "FAIL",
     conformed: false,
@@ -1438,13 +1458,14 @@ main().catch((error) => {
       roster: ROSTER,
       matcher: MATCHER,
       observed: [],
-      phaseRan: { conformance: false, backend: false, frontend: false },
+      phaseRan: { conformance: false, backend: false, frontend: false, pieces: false },
       layer: LAYER,
       checks: CHECK_SET,
     }),
     // The runner threw: nothing was measured, so no render-blocked cause can
     // be claimed.
     render_blocked: null,
+    cannot_tell: [],
   };
 
   try {

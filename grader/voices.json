@@ -76,6 +76,21 @@
     "F58.missingmove",
     "F59.missingmove",
     "F47.nomove",
-    "F10.barheld"
+    "F10.barheld",
+    "P101.console",
+    "P101.page",
+    "P102.missing",
+    "P102.twice",
+    "P103.none",
+    "P103.covered",
+    "P104.leftedge",
+    "P104.rightedge",
+    "P105.narrow",
+    "P106.shape",
+    "P107.clip",
+    "P108.gone",
+    "P108.shape",
+    "P108.fill",
+    "P108.changed"
   ]
 }

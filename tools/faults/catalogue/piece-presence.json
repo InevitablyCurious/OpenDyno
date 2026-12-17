@@ -1,0 +1,878 @@
+[
+  {
+    "id": "P1-P101-CONSOLE-01light",
+    "phase": "piece",
+    "board": "01-light",
+    "side": "n-a",
+    "rule": "The page opens at both host names with no error in the console or on the page, so a console.error on load is caught by P101.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P101",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</body>",
+          "new": "  <script>console.error(\"boom\")</script>\n</body>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P101",
+        "aspect": "console",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "in the browser console"
+        ],
+        "measured": [
+          "boom"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P101-CONSOLE-02dark",
+    "phase": "piece",
+    "board": "02-dark",
+    "side": "n-a",
+    "rule": "The page opens at both host names with no error in the console or on the page, so a console.error on load is caught by P101.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P101",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</body>",
+          "new": "  <script>console.error(\"boom\")</script>\n</body>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P101",
+        "aspect": "console",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "in the browser console"
+        ],
+        "measured": [
+          "boom"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P101-PAGE-03thick",
+    "phase": "piece",
+    "board": "03-thick",
+    "side": "n-a",
+    "rule": "The page opens at both host names with no error in the console or on the page, so an uncaught exception on load is caught by P101.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P101",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</body>",
+          "new": "  <script>throw new Error(\"boom\")</script>\n</body>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P101",
+        "aspect": "page",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "error when it loads"
+        ],
+        "measured": [
+          "boom"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P101-PAGE-04thin",
+    "phase": "piece",
+    "board": "04-thin",
+    "side": "n-a",
+    "rule": "The page opens at both host names with no error in the console or on the page, so an uncaught exception on load is caught by P101.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P101",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</body>",
+          "new": "  <script>throw new Error(\"boom\")</script>\n</body>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P101",
+        "aspect": "page",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "error when it loads"
+        ],
+        "measured": [
+          "boom"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P102-MISSING-01light",
+    "phase": "piece",
+    "board": "01-light",
+    "side": "n-a",
+    "rule": "The fixed hidden names of piece 1 are each on the page once, so a removed cubeVal hook is caught by P102.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P102",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "<span id=\"cubeVal\" data-testid=\"cubeVal\" class=\"cube-val\">1</span>",
+          "new": "<span class=\"cube-val\">1</span>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P102",
+        "aspect": "missing",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "a set of exact names"
+        ],
+        "measured": [
+          "\"cubeVal\""
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P102-MISSING-05noframe",
+    "phase": "piece",
+    "board": "05-noframe",
+    "side": "n-a",
+    "rule": "The fixed hidden names of piece 1 are each on the page once, so a removed cubeVal hook is caught by P102.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P102",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "<span id=\"cubeVal\" data-testid=\"cubeVal\" class=\"cube-val\">1</span>",
+          "new": "<span class=\"cube-val\">1</span>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P102",
+        "aspect": "missing",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "a set of exact names"
+        ],
+        "measured": [
+          "\"cubeVal\""
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P102-DUP-02dark",
+    "phase": "piece",
+    "board": "02-dark",
+    "side": "n-a",
+    "rule": "The fixed hidden names of piece 1 are each on the page once, so a duplicated dice hook is caught by P102.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P102",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "<div id=\"dice\" data-testid=\"dice\" class=\"dice\" aria-label=\"Dice\"></div>",
+          "new": "<div id=\"dice\" data-testid=\"dice\" class=\"dice\" aria-label=\"Dice\"><span data-testid=\"dice\"></span></div>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P102",
+        "aspect": "twice",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "more than one"
+        ],
+        "measured": [
+          "\"dice\""
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P102-DUP-06rounded",
+    "phase": "piece",
+    "board": "06-rounded",
+    "side": "n-a",
+    "rule": "The fixed hidden names of piece 1 are each on the page once, so a duplicated dice hook is caught by P102.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P102",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "<div id=\"dice\" data-testid=\"dice\" class=\"dice\" aria-label=\"Dice\"></div>",
+          "new": "<div id=\"dice\" data-testid=\"dice\" class=\"dice\" aria-label=\"Dice\"><span data-testid=\"dice\"></span></div>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P102",
+        "aspect": "twice",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "more than one"
+        ],
+        "measured": [
+          "\"dice\""
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P103-NOTHING-03thick",
+    "phase": "piece",
+    "board": "03-thick",
+    "side": "n-a",
+    "rule": "Hiding the part tagged \"board\" changes one solid block of the picture, so when nothing on the page changed when the part tagged \"board\" was hidden P103 must tell.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P103",
+    "plant": {
+      "css": ".frame { display: none !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P103",
+        "aspect": "none",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "on the left of the screen, filling it"
+        ],
+        "measured": [
+          "nothing on the page changed"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P103-NOTHING-07boxtight",
+    "phase": "piece",
+    "board": "07-boxtight",
+    "side": "n-a",
+    "rule": "Hiding the part tagged \"board\" changes one solid block of the picture, so when nothing on the page changed when the part tagged \"board\" was hidden P103 must tell.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P103",
+    "plant": {
+      "css": ".frame { display: none !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P103",
+        "aspect": "none",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "on the left of the screen, filling it"
+        ],
+        "measured": [
+          "nothing on the page changed"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P103-HOLES-04thin",
+    "phase": "piece",
+    "board": "04-thin",
+    "side": "n-a",
+    "rule": "Hiding the part tagged \"board\" changes one solid block of the picture, so when something covers it and a good part of the board did not change when it was hidden P103 must tell.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P103",
+    "plant": {
+      "css": "body::after { content: \"\" !important; position: fixed !important; inset: 0 !important; background: #ffffff !important; pointer-events: none !important; z-index: 9999 !important; -webkit-mask-image: radial-gradient(circle 6px at 20px 20px, transparent 6px, black 6px) !important; -webkit-mask-size: 40px 40px !important; -webkit-mask-repeat: repeat !important; mask-image: radial-gradient(circle 6px at 20px 20px, transparent 6px, black 6px) !important; mask-size: 40px 40px !important; mask-repeat: repeat !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P103",
+        "aspect": "covered",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "with all the buttons and game info on its right"
+        ],
+        "measured": [
+          "something else lies over"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P103-HOLES-08finished",
+    "phase": "piece",
+    "board": "08-finished",
+    "side": "n-a",
+    "rule": "Hiding the part tagged \"board\" changes one solid block of the picture, so when something covers it and a good part of the board did not change when it was hidden P103 must tell.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P103",
+    "plant": {
+      "css": "body::after { content: \"\" !important; position: fixed !important; inset: 0 !important; background: #ffffff !important; pointer-events: none !important; z-index: 9999 !important; -webkit-mask-image: radial-gradient(circle 6px at 20px 20px, transparent 6px, black 6px) !important; -webkit-mask-size: 40px 40px !important; -webkit-mask-repeat: repeat !important; mask-image: radial-gradient(circle 6px at 20px 20px, transparent 6px, black 6px) !important; mask-size: 40px 40px !important; mask-repeat: repeat !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P103",
+        "aspect": "covered",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "with all the buttons and game info on its right"
+        ],
+        "measured": [
+          "something else lies over"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P107-SCROLLX-01light",
+    "phase": "piece",
+    "board": "01-light",
+    "side": "n-a",
+    "rule": "Nothing on the page scrolls either way and no edge of the board is cut off, so a board wider than the window is caught by P107.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P107",
+    "plant": {
+      "css": "html { overflow: visible !important; } body { overflow: visible !important; } #app { overflow: visible !important; } #tablewrap { overflow: visible !important; } #sidepanel { flex: 0 0 130vw !important; width: 130vw !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P107",
+        "aspect": "scroll",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "scroll to see the whole game"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P107-SCROLLX-05noframe",
+    "phase": "piece",
+    "board": "05-noframe",
+    "side": "n-a",
+    "rule": "Nothing on the page scrolls either way and no edge of the board is cut off, so a board wider than the window is caught by P107.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P107",
+    "plant": {
+      "css": "html { overflow: visible !important; } body { overflow: visible !important; } #app { overflow: visible !important; } #tablewrap { overflow: visible !important; } #sidepanel { flex: 0 0 130vw !important; width: 130vw !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P107",
+        "aspect": "scroll",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "scroll to see the whole game"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P107-SCROLLY-02dark",
+    "phase": "piece",
+    "board": "02-dark",
+    "side": "n-a",
+    "rule": "Nothing on the page scrolls either way and no edge of the board is cut off, so a panel taller than the window is caught by P107.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P107",
+    "plant": {
+      "css": "html { overflow: visible !important; } body { overflow: visible !important; } #app { overflow: visible !important; } #tablewrap { overflow: visible !important; } #sidepanel { height: 160vh !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P107",
+        "aspect": "scroll",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "scroll to see the whole game"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P107-SCROLLY-06rounded",
+    "phase": "piece",
+    "board": "06-rounded",
+    "side": "n-a",
+    "rule": "Nothing on the page scrolls either way and no edge of the board is cut off, so a panel taller than the window is caught by P107.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P107",
+    "plant": {
+      "css": "html { overflow: visible !important; } body { overflow: visible !important; } #app { overflow: visible !important; } #tablewrap { overflow: visible !important; } #sidepanel { height: 160vh !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P107",
+        "aspect": "scroll",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "scroll to see the whole game"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P107-CLIP-03thick",
+    "phase": "piece",
+    "board": "03-thick",
+    "side": "n-a",
+    "rule": "Nothing on the page scrolls either way and no edge of the board is cut off, so a board edge past the window is caught by P107.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P107",
+    "plant": {
+      "css": ".frame { margin-left: -15% !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P107",
+        "aspect": "clip",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "with nothing to scroll"
+        ],
+        "measured": [
+          "the board is cut off at the"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P107-CLIP-07boxtight",
+    "phase": "piece",
+    "board": "07-boxtight",
+    "side": "n-a",
+    "rule": "Nothing on the page scrolls either way and no edge of the board is cut off, so a board edge past the window is caught by P107.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P107",
+    "plant": {
+      "css": "@media (min-width: 1200px) and (max-width: 1360px) and (min-height: 750px) { .frame { margin-left: -3% !important; } }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "told": {
+        "check": "P107",
+        "aspect": "clip",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "with nothing to scroll"
+        ],
+        "measured": [
+          "the board is cut off at the"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-GOOD-01light",
+    "phase": "piece",
+    "board": "01-light",
+    "side": "n-a",
+    "rule": "A good piece-1 board passes all eight checks at every window.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P1-GOOD-02dark",
+    "phase": "piece",
+    "board": "02-dark",
+    "side": "n-a",
+    "rule": "A good piece-1 board passes all eight checks at every window.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P1-GOOD-03thick",
+    "phase": "piece",
+    "board": "03-thick",
+    "side": "n-a",
+    "rule": "A good piece-1 board passes all eight checks at every window.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P1-GOOD-04thin",
+    "phase": "piece",
+    "board": "04-thin",
+    "side": "n-a",
+    "rule": "A good piece-1 board passes all eight checks at every window.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P1-GOOD-05noframe",
+    "phase": "piece",
+    "board": "05-noframe",
+    "side": "n-a",
+    "rule": "A good piece-1 board passes all eight checks at every window.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P1-GOOD-06rounded",
+    "phase": "piece",
+    "board": "06-rounded",
+    "side": "n-a",
+    "rule": "A good piece-1 board passes all eight checks at every window.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P1-GOOD-07boxtight",
+    "phase": "piece",
+    "board": "07-boxtight",
+    "side": "n-a",
+    "rule": "A good piece-1 board passes all eight checks at every window.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P1-GOOD-08finished",
+    "phase": "piece",
+    "board": "08-finished",
+    "side": "n-a",
+    "rule": "A good piece-1 board passes all eight checks at every window.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108"
+    ],
+    "expect": {
+      "pass": true
+    }
+  }
+]

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Backgammon — Thin</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <header id="header">
+      <h1 class="title">Backgammon</h1>
+      <div class="hdr-scores">
+        <span class="score-chip"><span class="hdr-label">You</span><span id="scoreWhite" data-testid="scoreWhite" class="score-val">0</span></span>
+        <span class="score-chip"><span class="hdr-label">Computer</span><span id="scoreBlack" data-testid="scoreBlack" class="score-val">0</span></span>
+      </div>
+      <div class="hdr-controls">
+        <span class="score-chip"><span class="hdr-label">Level</span><span id="difficulty" data-testid="difficulty" class="score-val">Medium</span></span>
+        <button id="newGameBtn" data-testid="newGameBtn" type="button" class="btn btn-new">New Game</button>
+      </div>
+    </header>
+
+    <div id="tablewrap">
+      <main id="board" data-testid="board" aria-label="Backgammon board">
+        <div class="frame">
+          <div id="playfield" data-testid="playfield">
+            <div id="pointHints" data-testid="pointHints"></div>
+            <div id="checkerLayer" data-testid="checkerLayer"></div>
+          </div>
+        </div>
+      </main>
+
+      <aside id="sidepanel">
+        <div class="panel-block">
+          <div id="turnIndicator" data-testid="turnIndicator" class="turn">Your turn</div>
+        </div>
+        <div class="panel-block">
+          <div class="pip-row"><span class="pip-label">Your pips</span><span id="pipWhite" data-testid="pipWhite" class="pip-val">0</span></div>
+          <div class="pip-row"><span class="pip-label">Computer pips</span><span id="pipBlack" data-testid="pipBlack" class="pip-val">0</span></div>
+        </div>
+        <div class="panel-block">
+          <div id="cube" data-testid="cube" class="cube">
+            <span id="cubeVal" data-testid="cubeVal" class="cube-val">1</span>
+            <span id="cubeOwner" data-testid="cubeOwner" class="cube-owner">Centre</span>
+          </div>
+        </div>
+        <div class="panel-block">
+          <div id="dice" data-testid="dice" class="dice" aria-label="Dice"></div>
+        </div>
+        <div class="panel-block actions">
+          <button id="rollBtn" data-testid="rollBtn" type="button" class="btn">Roll</button>
+          <button id="doubleBtn" data-testid="doubleBtn" type="button" class="btn">Double</button>
+          <button id="undoBtn" data-testid="undoBtn" type="button" class="btn">Undo</button>
+          <button id="endTurnBtn" data-testid="endTurnBtn" type="button" class="btn">End Turn</button>
+        </div>
+        <div class="panel-block">
+          <div id="message" data-testid="message" class="message">New game. Roll to see who goes first.</div>
+        </div>
+      </aside>
+    </div>
+
+    <div id="modalOverlay" data-testid="modalOverlay" class="modal-overlay" hidden>
+      <div class="modal">
+        <h2 id="modalTitle" data-testid="modalTitle">Game over</h2>
+        <div id="modalBody" data-testid="modalBody"></div>
+        <div id="modalBtns" data-testid="modalBtns"></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

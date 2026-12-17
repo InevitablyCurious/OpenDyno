@@ -119,6 +119,23 @@ def evaluate(row, report, rendered) -> tuple[str, str]:
     stage = rendered["stage"]
     expect = row["expect"]
 
+    cannot_tell = expect.get("cannot_tell")
+    if cannot_tell is not None:
+        wanted = cannot_tell["check"]
+        got = [
+            c.get("check")
+            for c in (report.get("cannot_tell") or [])
+            if isinstance(c, dict)
+        ]
+        if wanted in got and not visible:
+            return "PASS", f"can't tell on {wanted}, nothing told"
+        if wanted in got and visible:
+            return "FAIL", (
+                f"can't tell on {wanted} but a plain fault was also told: "
+                f"{describe(visible)}"
+            )
+        return "FAIL", f"expected can't-tell on {wanted}; cannot_tell={got}"
+
     if expect.get("pass") is True:
         if verdict == "PASS" and not visible:
             return "PASS", "graded PASS, nothing told"
@@ -165,8 +182,18 @@ def evaluate(row, report, rendered) -> tuple[str, str]:
             f"expected {expected_token} at stage {told['stage']}; got "
             f"{_actual_desc(actual, stage)}"
         )
+    if row.get("phase") == "piece" and len(visible) > 1:
+        # One mistake, one complaint: a second line is as wrong as a missing first.
+        return "FAIL", f"told {expected_token}, and more: {describe(visible[1:])}"
     if not text_result.ok:
         return "FAIL", "text assertion failed: " + "; ".join(text_result.problems)
+    untrue = [
+        phrase
+        for phrase in (expect.get("text") or {}).get("measured", [])
+        if not _phrase_in(first or "", phrase)
+    ]
+    if untrue:
+        return "FAIL", f"the line doesn't say what was planted: missing {untrue}"
     return "PASS", f"told {expected_token} at stage {stage}"
 
 
@@ -409,7 +436,11 @@ def _phrase_in(line: str, phrase: str) -> bool:
 
 
 def _parse_args(argv) -> argparse.Namespace:
-    from tools.faults.grade import BOARD_ROW_TIMEOUT_S, DEFAULT_ROW_TIMEOUT_S
+    from tools.faults.grade import (
+        BOARD_ROW_TIMEOUT_S,
+        DEFAULT_ROW_TIMEOUT_S,
+        PIECE_ROW_TIMEOUT_S,
+    )
 
     parser = argparse.ArgumentParser(
         prog="python3 -m tools.faults",
@@ -418,10 +449,10 @@ def _parse_args(argv) -> argparse.Namespace:
     )
     parser.add_argument(
         "--phase",
-        choices=["engine", "ai", "server", "board", "all"],
+        choices=["engine", "ai", "server", "board", "piece", "all"],
         default="all",
         help="which phase's catalogue to run (default: all — engine, ai, server; "
-        "board is opt-in: pass --phase board)",
+        "board and piece are opt-in: pass --phase board or --phase piece)",
     )
     parser.add_argument("--id", help="run only the row whose id equals this")
     parser.add_argument(
@@ -450,7 +481,7 @@ def _parse_args(argv) -> argparse.Namespace:
         default=None,
         help=f"per-row wall-clock timeout in seconds (default: "
         f"{DEFAULT_ROW_TIMEOUT_S} for engine/ai/server, {BOARD_ROW_TIMEOUT_S} for "
-        f"board; 0 disables)",
+        f"board, {PIECE_ROW_TIMEOUT_S} for piece; 0 disables)",
     )
     parser.add_argument(
         "--strict",
@@ -592,7 +623,11 @@ def _grade_all(
         index for index, row in enumerate(rows) if row.get("phase") in ("engine", "ai")
     ]
     server = [index for index, row in enumerate(rows) if row.get("phase") == "server"]
-    board = [index for index, row in enumerate(rows) if row.get("phase") == "board"]
+    board = [
+        index
+        for index, row in enumerate(rows)
+        if row.get("phase") in ("board", "piece")
+    ]
 
     def _submit(index):
         return grade_row(rows[index], work_root, roster, ports[index], timeout_s)
