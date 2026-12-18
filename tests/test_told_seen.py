@@ -134,8 +134,11 @@ _TITLE = re.compile(r"""\b(?:test|it)\(\s*["'`]\[([A-Z]+[0-9]*)\]""")
 
 #: The ways a check's own source line says what it saw: the marker by hand, the
 #: helper that writes it, and the helpers that write a whole marked phrase
-#: (grader/frontend/player-words.ts).
-_SAYS_SEEN = re.compile(r"\[seen:|\b(?:seenMarker|clickedInWords|noPieceInWords)\(")
+#: (grader/frontend/player-words.ts); and the pieces' shared judges, which hand back
+#: the aspect with what was seen (grader/pieces/stacks.ts).
+_SAYS_SEEN = re.compile(
+    r"\[seen:|\bseen: `|\b(?:seenMarker|clickedInWords|noPieceInWords)\("
+)
 
 
 _HELD = re.compile(r"^\s*(?:const|let)\s+(\w+)\b[^=]*=")
@@ -186,6 +189,15 @@ def _assertions_with(gate: str, aspect: str) -> list[str]:
                 else []
             )
             found.extend(users or [line])
+    if not found and gate.startswith("P"):
+        # Judged by a helper the pieces share, not in the check's own lines.
+        found = [
+            line
+            for path in GRADER.glob("pieces/*.ts")
+            if not path.name.endswith(".spec.ts")
+            for line in path.read_text(encoding="utf-8").splitlines()
+            if f"[aspect: {aspect}]" in line
+        ]
     return found
 
 

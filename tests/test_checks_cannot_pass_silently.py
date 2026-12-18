@@ -282,17 +282,6 @@ EXCEPTIONS_1 = ExceptionList(
             "request is in flight is skipped; the 50 ms interval still runs",
         ),
         entry(
-            "grader/frontend/core.spec.ts clickable: if (usableIds.length === 0) return;",
-            "F52: nothing usable to compare, so the whole check passes with no "
-            "assertion -- the comment defers to F61 but nothing records a "
-            "non-verdict (OFFENDER: a pass with nothing measured)",
-        ),
-        entry(
-            'grader/frontend/core.spec.ts label: if (still.phase !== "openingRoll" || (still.dice ?? []).length > 0) re',
-            "F52: a page that auto-rolled the opening (F61's fault) returns here "
-            "before any assertion, so F52 passes silently (OFFENDER)",
-        ),
-        entry(
             "grader/frontend/core.spec.ts playersOf: if (carried) return;",
             "the poll already saw the pieces move after Pause: a success "
             "short-circuit before the 'stopped at the turn end' assertion",

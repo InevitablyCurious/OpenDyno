@@ -1,0 +1,256 @@
+[
+  {
+    "id": "P1-P110-PAGE-01light",
+    "phase": "piece",
+    "board": "piece-1/01-light",
+    "side": "n-a",
+    "rule": "The page is flat #94258C off the spec's #0F1720, so a thin-framed page painted #94258C must be told by P110 as the page's colour.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P110",
+    "plant": {
+      "css": "html,body,#header{background:#94258C !important}"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110"
+    ],
+    "expect": {
+      "told": {
+        "check": "P110",
+        "aspect": "page",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "flat all over"
+        ],
+        "measured": [
+          "the page is #94258C"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P110-PAGE-03thick",
+    "phase": "piece",
+    "board": "piece-1/03-thick",
+    "side": "n-a",
+    "rule": "The page is flat #94258C off the spec's #0F1720, so a thick-framed page painted #94258C must be told by P110 as the page's colour.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P110",
+    "plant": {
+      "css": "html,body,#header{background:#94258C !important}"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110"
+    ],
+    "expect": {
+      "told": {
+        "check": "P110",
+        "aspect": "page",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "flat all over"
+        ],
+        "measured": [
+          "the page is #94258C"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P110-FADE-01light",
+    "phase": "piece",
+    "board": "piece-1/01-light",
+    "side": "n-a",
+    "rule": "The page fades continuously between #16654f and #94258c, so a thin-framed page with no dominant page colour must be told by P110 as many colours.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P110",
+    "plant": {
+      "css": "html,body,#header{background:linear-gradient(135deg,#16654f,#94258c) !important}"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110"
+    ],
+    "expect": {
+      "told": {
+        "check": "P110",
+        "aspect": "page",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "flat all over"
+        ],
+        "measured": [
+          "the page is many colours"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P110-FADE-06rounded",
+    "phase": "piece",
+    "board": "piece-1/06-rounded",
+    "side": "n-a",
+    "rule": "The page fades continuously between #16654f and #94258c, so a rounded-frame page with no dominant page colour must be told by P110 as many colours.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P110",
+    "plant": {
+      "css": "html,body,#header{background:linear-gradient(135deg,#16654f,#94258c) !important}"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110"
+    ],
+    "expect": {
+      "told": {
+        "check": "P110",
+        "aspect": "page",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "flat all over"
+        ],
+        "measured": [
+          "the page is many colours"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P110-FRAME-03thick",
+    "phase": "piece",
+    "board": "piece-1/03-thick",
+    "side": "n-a",
+    "rule": "The board's thick frame is #94258C off the spec's #6B4423, so a thick frame painted #94258C must be told by P110 as the board's frame.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P110",
+    "plant": {
+      "css": ".frame{border-color:#94258C !important}"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110"
+    ],
+    "expect": {
+      "told": {
+        "check": "P110",
+        "aspect": "frame",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "flat all over"
+        ],
+        "measured": [
+          "the board's frame is #94258C"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P110-FRAME-06rounded",
+    "phase": "piece",
+    "board": "piece-1/06-rounded",
+    "side": "n-a",
+    "rule": "The board's rounded frame is #94258C off the spec's #6B4423, so a rounded frame painted #94258C must be told by P110 as the board's frame.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P110",
+    "plant": {
+      "css": ".frame{border-color:#94258C !important}"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110"
+    ],
+    "expect": {
+      "told": {
+        "check": "P110",
+        "aspect": "frame",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "flat all over"
+        ],
+        "measured": [
+          "the board's frame is #94258C"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-GOOD-110-NOFRAME",
+    "phase": "piece",
+    "board": "piece-1/05-noframe",
+    "side": "n-a",
+    "rule": "A good page with a flat #0F1720 page and a board with no frame is not judged on its frame and passes P110.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P110",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110"
+    ],
+    "expect": {
+      "pass": true
+    }
+  }
+]

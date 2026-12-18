@@ -1,0 +1,128 @@
+// Piece 6: the game info.
+// What each check is for, and where its lines lie: checks.json. How it is looked at: controls.ts and games.ts.
+
+import type { ControlSeen } from "./controls.ts";
+import { NUMBERS, type GameSeen } from "./games.ts";
+import { fail, unsure, type Rect } from "./look.ts";
+import { right } from "./layout.ts";
+import { nothing, sameColour, seen } from "./rules.ts";
+import { CHANGED, INFO, onEachScreen, size, test, type Shot, type Sight } from "./sight.ts";
+
+/** What a player calls each part. */
+const CALLED: Record<string, string> = {
+  pipWhite: "my pip count", pipBlack: "the computer's pip count", scoreWhite: "my score", scoreBlack: "the computer's score",
+  cube: "the doubling cube", turnIndicator: "whose turn it is",
+};
+/** Each one's own line. Written out in full, so the tests that read this file find them. */
+const ASPECT: Record<string, string> = {
+  pipWhite: "[aspect: pipwhite]", pipBlack: "[aspect: pipblack]", scoreWhite: "[aspect: score]", scoreBlack: "[aspect: score]",
+  cube: "[aspect: cube]", turnIndicator: "[aspect: turn]",
+};
+type Named = ControlSeen & { name: string };
+const parts = (shot: Shot): Named[] => INFO.flatMap((name) => (shot.controls?.[name] ? [{ ...shot.controls[name], name }] : []));
+const into = (a: Rect, b: Rect): number => Math.min(right(a) - b.x, right(b) - a.x, a.y + a.h - b.y, b.y + b.h - a.y);
+const hidden = (c: ControlSeen): boolean => !c.drawn || c.drawn.w < 3 || c.drawn.h < 3;
+
+test("[P601] REQ-SHOWS — the pip counts, the score, the cube and whose turn it is show", ({ sight }) => {
+  onEachScreen(sight, (shot, at) => {
+    for (const name of INFO) {
+      const c = shot.controls?.[name];
+      if (!c) fail(`${ASPECT[name]} [needs: P102] no element is tagged "${name}"`);
+      if (hidden(c)) fail(`${ASPECT[name]} at ${at} ${nothing(name)}`);
+      if (c.covered > 0.6) fail(`${ASPECT[name]} at ${at} something else lies over ${CALLED[name]}`);
+    }
+  });
+});
+
+test("[P602] REQ-PLACE — the game info is inside the window, off the board and on its right", ({ sight }) => {
+  onEachScreen(sight, (shot, at) => {
+    const board = seen(shot, "board"), W = "[needs: P102 P103 P104 P601]", all = parts(shot);
+    const [w, h] = at.split("×").map(Number);
+    const past = all.find((c) => c.box.x < -1 || c.box.y < -1 || right(c.box) > w + 1 || c.box.y + c.box.h > h + 1);
+    if (past) fail(`[aspect: cutoff] ${W} [seen: part of ${CALLED[past.name]} is past it] at ${at} ${CALLED[past.name]} reaches past the window`);
+    const on = board && all.find((c) => into(c.box, board.drawn) > 2);
+    if (on) fail(`[aspect: onboard] ${W} [seen: ${CALLED[on.name]} is on it] at ${at} ${CALLED[on.name]} lies on the board`);
+    // The score may stand over the board, as on a scoreboard.
+    const off = board && all.find((c) => !c.name.startsWith("score") && c.box.x < right(board.drawn) - 2);
+    if (off) fail(`[aspect: side] ${W} [seen: ${CALLED[off.name]}] at ${at} ${CALLED[off.name]} isn't on the board's right`);
+  });
+});
+
+/** Judge what the page says of each game we set up. */
+function onEachGame(sight: Sight, judge: (game: GameSeen) => void): void {
+  const games = sight.games.slice(0, NUMBERS), doubt = games.find((g) => g.doubt)?.doubt;
+  if (doubt || !games.length) unsure(doubt ?? "no game was looked at");
+  games.forEach(judge);
+}
+const numbers = (text: string): number[] => (text.match(/\d+/g) ?? []).map(Number);
+const reads = (g: GameSeen, name: string): string => (g.says[name] ? `reads "${g.says[name].slice(0, 60)}"` : "is empty");
+
+test("[P603] REQ-PIPS — the pip counts on screen are the API's", ({ sight }) => {
+  onEachGame(sight, (g) => {
+    for (const [name, want] of [["pipWhite", g.api.pip.white], ["pipBlack", g.api.pip.black]] as const) {
+      const is = numbers(g.says[name] ?? "");
+      if (!is.length) fail(`[aspect: format] [needs: P102 P601] the part tagged "${name}" ${reads(g, name)}`);
+      if (!is.includes(want)) fail(`[aspect: sync] [needs: P102 P601] the part tagged "${name}" ${reads(g, name)} and the API says ${want}`);
+    }
+  });
+});
+
+test("[P604] REQ-SCORE — the score on screen is the API's", ({ sight }) => {
+  onEachGame(sight, (g) => {
+    for (const [name, want] of [["scoreWhite", g.api.score.white], ["scoreBlack", g.api.score.black]] as const) {
+      if (!numbers(g.says[name] ?? "").includes(want)) fail(`[aspect: score] [needs: P102 P601] the part tagged "${name}" ${reads(g, name)} and the API says ${want}`);
+    }
+  });
+});
+
+test("[P605] REQ-CUBE — the cube's value on screen is the API's", ({ sight }) => {
+  onEachGame(sight, (g) => {
+    if (!numbers(g.says.cubeVal ?? "").includes(g.api.cube.value)) fail(`[aspect: value] [needs: P102 P601] the part tagged "cubeVal" ${reads(g, "cubeVal")} and the API says ${g.api.cube.value}`);
+  });
+});
+
+/** What a part has to read in each game of ours; signs and capitals aside. */
+function readsIn(sight: Sight, name: string, aspect: string, want: (g: GameSeen) => [string, string]): void {
+  const plain = (s: string) => ` ${s.toLowerCase().replace(/[\u2019']/g, "").replace(/[^a-z]+/g, " ").trim()} `;
+  onEachGame(sight, (g) => {
+    const [words, when] = want(g);
+    if (!plain(g.says[name] ?? "").includes(plain(words))) fail(`${aspect} [needs: P102 P601] the part tagged "${name}" ${reads(g, name)} ${when}`);
+  });
+}
+
+test("[P606] REQ-OWNER — who owns the cube shows", ({ sight }) => {
+  readsIn(sight, "cubeOwner", "[aspect: owner]", ({ api }) =>
+    api.cube.owner === "white" ? ["Yours", "when white owns the cube"] : api.cube.owner === "black" ? ["Computer's", "when black owns the cube"] : ["Center", "when nobody owns the cube"]);
+});
+
+test("[P607] REQ-TURN — whose turn it is shows", ({ sight }) => {
+  readsIn(sight, "turnIndicator", "[aspect: turn]", ({ api }) => (api.turn === "white" ? ["Your turn", "on white's turn"] : ["Computer's turn", "on black's turn"]));
+});
+
+test("[P608] REQ-MESSAGE — the game's message shows", ({ sight }) => {
+  onEachGame(sight, (g) => {
+    const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    if (g.api.message && !plain(g.says.message ?? "").includes(plain(g.api.message)))
+      fail(`[aspect: message] [needs: P102] the part tagged "message" ${reads(g, "message")} and the API's message is "${g.api.message}"`);
+  });
+});
+
+test("[P609] REQ-WINDOW — the game info stays as the window changes", ({ sight }) => {
+  const doubts: string[] = [];
+  for (const now of CHANGED) {
+    const at = `with the window at ${size(now)}`, shot = sight.changed[size(now)];
+    if (shot.doubt) { doubts.push(`${at} ${shot.doubt}`); continue; }
+    for (const c of parts(shot)) {
+      const inside = c.box.x >= -1 && c.box.y >= -1 && right(c.box) <= now.width + 1 && c.box.y + c.box.h <= now.height + 1;
+      if (!c.somewhere || (inside && (hidden(c) || c.covered > 0.6))) fail(`[aspect: gone] [needs: P102 P601 P602 P708] [seen: ${CALLED[c.name]} is gone] ${at} ${CALLED[c.name]} doesn't show`);
+    }
+  }
+  if (doubts.length) unsure(doubts[0]);
+});
+
+test("[P610] REQ-TEXT — the panel's text is the spec's colour", ({ sight }) => {
+  onEachScreen(sight, (shot) => {
+    const off = parts(shot).find((c) => ["pipWhite", "pipBlack", "turnIndicator"].includes(c.name) && c.words && !sameColour(c.ink, "#E8EEF5"));
+    if (off) fail(`[aspect: text] [needs: P102 P601] ${CALLED[off.name]} is written in ${off.ink}`);
+  });
+});

@@ -137,6 +137,10 @@ def evaluate(row, report, rendered) -> tuple[str, str]:
         return "FAIL", f"expected can't-tell on {wanted}; cannot_tell={got}"
 
     if expect.get("pass") is True:
+        doubts = report.get("cannot_tell") or []
+        if doubts:
+            # The run stops and asks the operator about a page with nothing wrong.
+            return "FAIL", f"a good page, but the grader can't tell: {doubts}"
         if verdict == "PASS" and not visible:
             return "PASS", "graded PASS, nothing told"
         return "FAIL", f"correct-but-different plant was told: {describe(visible)}"
@@ -245,6 +249,22 @@ def _judge(row, result, *, retried=False, first_failure=None, wall=None) -> dict
     """Render one non-timed-out grade result and evaluate it into a record."""
     from tools.faults.adapters import get_adapter
     from tools.faults.render import render_told
+
+    if result.get("plant_refusal"):
+        # The pre-grade no-op guard already refused the plant; it is a FAIL,
+        # never a boot/port flake (empty rendered + problems keep _is_boot_flake
+        # false, so _run_row_with_retry does not retry it).
+        return {
+            "id": row["id"],
+            "status": "FAIL",
+            "detail": result["plant_refusal"],
+            "wall": result["wall"] if wall is None else wall,
+            "stage": None,
+            "rendered": {},
+            "retried": retried,
+            "first_failure": first_failure,
+            "last_lines": [],
+        }
 
     checks = get_adapter(row).select_checks(row)
     problems = result["report"].get("problems") or []

@@ -33,9 +33,7 @@ function buildBoard() {
   $("checkerLayer").innerHTML = "";
   pointDivs = {};
 
-  // A point's NUMBER is not written inside the point element: a point carries no
-  // text. The number is a sibling grid item in the point's own cell, appended
-  // after the point so it paints on top of it (still under the checker layer).
+  // Nothing is written on a point, and this board doesn't number them.
   const makePoint = (num, row, col, isTop) => {
     const d = document.createElement("div");
     const colorClass = (col % 2 === (isTop ? 0 : 1)) ? "a" : "b";
@@ -45,12 +43,6 @@ function buildBoard() {
     d.dataset.testid = "point";
     d.dataset.point = String(num);
     pf.appendChild(d);
-    const lbl = document.createElement("div");
-    lbl.className = `plabel ${isTop ? "top" : "bottom"}`;
-    lbl.textContent = String(num);
-    lbl.style.gridRow = String(row);
-    lbl.style.gridColumn = String(col);
-    pf.appendChild(lbl);
     pointDivs[num] = d;
   };
 
@@ -468,7 +460,7 @@ async function doDouble() {
   }
   state = s; updateUI();
   showModal("Double Accepted", `<p>The AI accepted your double. The cube is now <b>${s.cube.value}</b>.</p>`, [
-    { label: "Roll the dice", primary: true, onClick: () => { hideModal(); } },
+    { label: "Roll the dice", onClick: () => { hideModal(); } },
   ]);
 }
 
@@ -479,7 +471,7 @@ function showAiDoubleOffer(s) {
     `<p>The AI wants to raise the stake to <b>${s.cube.value * 2}</b>.</p>` +
     `<p>If you decline, the AI wins <b>${s.cube.value}</b> point${s.cube.value === 1 ? "" : "s"}.</p>`,
     [
-      { label: `Accept (play for ${s.cube.value * 2})`, primary: true, onClick: async () => { hideModal(); await respondDouble(true); } },
+      { label: `Accept (play for ${s.cube.value * 2})`, onClick: async () => { hideModal(); await respondDouble(true); } },
       { label: "Decline", onClick: async () => { hideModal(); await respondDouble(false); } },
     ],
   );
@@ -736,18 +728,14 @@ function updateUI() {
   $("pipWhite").textContent = state.pip.white;
   $("pipBlack").textContent = state.pip.black;
   $("cubeVal").textContent = state.cube.value;
-  $("cubeOwner").textContent = state.cube.owner === null ? "center" : (state.cube.owner === "white" ? "yours" : "AI");
+  $("cubeOwner").textContent = state.cube.owner === null ? "Center" : (state.cube.owner === "white" ? "Yours" : "Computer's");
 
   const ti = $("turnIndicator");
   const yourTurn = state.turn === "white";
-  ti.textContent = state.phase === "gameover" ? "—" : (yourTurn ? "You" : "AI");
-  ti.className = "turnchip " + (yourTurn ? "you" : "ai");
+  ti.textContent = state.phase === "gameover" ? "—" : (yourTurn ? "Your turn" : "Computer's turn");
 
   const msg = $("message");
   msg.innerHTML = escapeHtml(state.message || "");
-  msg.className = "";
-  if (state.winner === "white") msg.className = "good";
-  else if (state.winner === "black") msg.className = "bad";
 
   // dice — the opening roll's dice carry data-owner marks in EVERY opening
   // outcome: tie (phase still "openingRoll"), player win (phase already
@@ -767,8 +755,6 @@ function updateUI() {
   $("doubleBtn").disabled  = ffRunning || busy || over || !state.canDouble;
   $("undoBtn").disabled    = ffRunning || busy || over || !(state.turn === "white" && state.phase === "move" && hasHistory());
   $("endTurnBtn").disabled = ffRunning || busy || over || !(state.turn === "white" && state.turnOver);
-  $("endTurnBtn").classList.toggle("primary", !$("endTurnBtn").disabled);
-  $("rollBtn").classList.toggle("primary", !$("rollBtn").disabled);
 
   // Fast Forward: shown on the player's turn in a race (or while running, as "Pause").
   const showFF = ffRunning || (!over && state.turn === "white" && state.isRace);
@@ -791,7 +777,7 @@ function showModal(title, bodyHtml, buttons) {
   bc.innerHTML = "";
   (buttons || []).forEach((b) => {
     const btn = document.createElement("button");
-    btn.className = "btn" + (b.primary ? " primary" : "");
+    btn.className = "btn";
     btn.textContent = b.label;
     btn.onclick = b.onClick;
     bc.appendChild(btn);
@@ -800,7 +786,7 @@ function showModal(title, bodyHtml, buttons) {
 }
 function hideModal() { $("modalOverlay").classList.add("hidden"); }
 function gameOverButtons() {
-  return [{ label: "New Game", primary: true, onClick: () => doNewGame() }];
+  return [{ label: "New Game", onClick: () => doNewGame() }];
 }
 function showGameOver(s) {
   const won = s.winner === "white";

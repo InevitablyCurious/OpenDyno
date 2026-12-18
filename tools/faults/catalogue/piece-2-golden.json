@@ -1,0 +1,55 @@
+[
+  {
+    "id": "P2-GOLDEN-205-OFFBOARD",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The off tray sits at the right-hand end of the board, so a tray drawn outside the board's right edge must be told by P205 as sitting outside the board, not on it.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P205",
+    "plant": {
+      "css": ".offtray{position:fixed!important;top:2px!important;right:0!important;width:9vw!important;height:30px!important}.offtray .offlabel{display:none!important}"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210"],
+    "expect": {
+      "told": { "check": "P205", "aspect": "offboard", "stage": 1 },
+      "text": {
+        "must": ["sitting outside the board, not on it"]
+      }
+    }
+  },
+  {
+    "id": "P2-GOLDEN-209-GONE",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The bar and the off tray keep their place as the window changes size, so a bar hidden at a short window must be told by P209 as gone.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P209",
+    "plant": {
+      "css": "@media (max-height: 700px){ .bar{display:none!important} }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210"],
+    "expect": {
+      "told": { "check": "P209", "aspect": "gone", "stage": 1 },
+      "text": {
+        "must": ["the spec sizes the board in proportion to the window", "every part of it keeps its place"],
+        "measured": ["with the window at 1440×648 nothing of the bar shows"]
+      }
+    }
+  },
+  {
+    "id": "P2-GOLDEN-209-MOVED",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The bar and the off tray keep their place as the window changes size, so a bar shifted sideways at a short window must be told by P209 as moved.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P209",
+    "plant": {
+      "css": "@media (max-height: 700px){ .bar{transform:translateX(6cqw)!important} }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210"],
+    "expect": {
+      "told": { "check": "P209", "aspect": "moved", "stage": 1 },
+      "text": {
+        "must": ["the spec sizes the board in proportion to the window", "every part of it keeps its place"],
+        "measured": ["the middle of the bar is", "of the way across the board"]
+      }
+    }
+  }
+]

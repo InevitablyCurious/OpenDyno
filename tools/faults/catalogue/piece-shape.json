@@ -2,7 +2,7 @@
   {
     "id": "P1-P106-WRONGSHAPE-01light",
     "phase": "piece",
-    "board": "01-light",
+    "board": "piece-1/01-light",
     "side": "n-a",
     "rule": "The board is 1.4 times as wide as it is tall, so a good board squashed to 1.2:1 (0.2 off) must be told by P106.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P106",
@@ -17,7 +17,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -38,7 +40,7 @@
   {
     "id": "P1-P106-WRONGSHAPE-07boxtight",
     "phase": "piece",
-    "board": "07-boxtight",
+    "board": "piece-1/07-boxtight",
     "side": "n-a",
     "rule": "The board is 1.4 times as wide as it is tall, so a good script-sized board squashed to 1.2:1 (0.2 off) must be told by P106.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P106",
@@ -53,7 +55,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -74,7 +78,7 @@
   {
     "id": "P1-P106-L007-FAIL-02dark",
     "phase": "piece",
-    "board": "02-dark",
+    "board": "piece-1/02-dark",
     "side": "n-a",
     "rule": "At the 0.07 line a board at 1.32:1 (0.08 off) is just past 0.07, so P106 must tell.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P106",
@@ -89,7 +93,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -110,7 +116,7 @@
   {
     "id": "P1-P106-L007-PASS-04thin",
     "phase": "piece",
-    "board": "04-thin",
+    "board": "piece-1/04-thin",
     "side": "n-a",
     "rule": "A board at 1.35:1 (0.05 off) sits in the 0.03-0.07 can't-tell band, so P106 must not tell the model (just-pass pair at the 0.07 line).",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P106",
@@ -125,7 +131,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "cannot_tell": {
@@ -136,7 +144,7 @@
   {
     "id": "P1-P106-L003-PASS-04thin",
     "phase": "piece",
-    "board": "04-thin",
+    "board": "piece-1/04-thin",
     "side": "n-a",
     "rule": "A board at 1.375:1 (0.025 off, inside the 0.03 cannot-tell line) passes, so P106 must stay silent (just-pass pair inside the 0.03 line).",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P106",
@@ -151,7 +159,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "pass": true
@@ -160,7 +170,7 @@
   {
     "id": "P1-P106-L003-FAIL-05noframe",
     "phase": "piece",
-    "board": "05-noframe",
+    "board": "piece-1/05-noframe",
     "side": "n-a",
     "rule": "A board at 1.36:1 (0.04 off) is just past the 0.03 line and sits in the 0.03-0.07 can't-tell band, so P106 must not tell the model (just-fail pair at the 0.03 line).",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P106",
@@ -175,7 +185,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "cannot_tell": {
@@ -186,7 +198,7 @@
   {
     "id": "P1-P108-LOSESFIT-01light",
     "phase": "piece",
-    "board": "01-light",
+    "board": "piece-1/01-light",
     "side": "n-a",
     "rule": "In every changed window the board still fits, so a board fixed at 1008x720 that fits window A but runs off the screen at 1440x648 must be told by P108.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P108",
@@ -201,7 +213,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -219,7 +233,7 @@
   {
     "id": "P1-P108-LOSESFIT-08finished",
     "phase": "piece",
-    "board": "08-finished",
+    "board": "piece-1/08-finished",
     "side": "n-a",
     "rule": "In every changed window the board still fits, so a board held at 90% of its area that fits window A but overruns vertically at 1440x648 must be told by P108.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P108",
@@ -234,7 +248,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -252,7 +268,7 @@
   {
     "id": "P1-P108-FILL65-FAIL-02dark",
     "phase": "piece",
-    "board": "02-dark",
+    "board": "piece-1/02-dark",
     "side": "n-a",
     "rule": "At the 65% fill line a board shrunk on a short window to 60% fill at 1440x648 is just under 65%, so P108 must tell.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P108",
@@ -267,7 +283,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -288,7 +306,7 @@
   {
     "id": "P1-P108-FILL65-PASS-03thick",
     "phase": "piece",
-    "board": "03-thick",
+    "board": "piece-1/03-thick",
     "side": "n-a",
     "rule": "A board filling exactly 65% of the window height at 1440x648 sits on the 65% pass line, so P108 must stay silent (just-pass pair at the 65% fill line).",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P108",
@@ -303,7 +321,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "pass": true

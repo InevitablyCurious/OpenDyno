@@ -1,0 +1,420 @@
+[
+  {
+    "id": "P1-P109-COLOUR-01light",
+    "phase": "piece",
+    "board": "piece-1/01-light",
+    "side": "n-a",
+    "rule": "The board is a single flat colour off the spec's #1E6B4A, so a board painted #94258C must be told by P109 as another colour.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P109",
+    "plant": {
+      "css": ":root{--felt:#94258C !important}"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110"
+    ],
+    "expect": {
+      "told": {
+        "check": "P109",
+        "aspect": "colour",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "flat all over"
+        ],
+        "measured": [
+          "the board is"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P109-COLOUR-SVG",
+    "phase": "piece",
+    "board": "piece-1/svg-in-a-big-box",
+    "side": "n-a",
+    "rule": "The board is a single flat colour off the spec's #1E6B4A, so an SVG board painted #16654F must be told by P109 as another colour.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P109",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "fill=\"#1E6B4A\"",
+          "new": "fill=\"#16654F\""
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110"
+    ],
+    "expect": {
+      "told": {
+        "check": "P109",
+        "aspect": "colour",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "flat all over"
+        ],
+        "measured": [
+          "the board is"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P109-COLOUR-FADE",
+    "phase": "piece",
+    "board": "piece-1/drawn-by-before",
+    "side": "n-a",
+    "rule": "The board is a single flat colour off the spec's #1E6B4A, so a board fading across two colours must be told by P109 as many colours.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P109",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "#board::before{content:'';position:absolute;inset:0;background:#1E6B4A",
+          "new": "#board::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#16654f,#94258c)"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110"
+    ],
+    "expect": {
+      "told": {
+        "check": "P109",
+        "aspect": "colour",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "flat all over"
+        ],
+        "measured": [
+          "many colours"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P109-COLOUR-PATTERN",
+    "phase": "piece",
+    "board": "piece-1/woven-on-pattern",
+    "side": "n-a",
+    "rule": "The board is a single flat colour off the spec's #1E6B4A, so a striped board must be told by P109 as many colours.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P109",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "background:#1E6B4A",
+          "new": "background:repeating-linear-gradient(45deg,#16654f 0 4px,#94258c 4px 8px,#d9a066 8px 12px)"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110"
+    ],
+    "expect": {
+      "told": {
+        "check": "P109",
+        "aspect": "colour",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "flat all over"
+        ],
+        "measured": [
+          "many colours"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P109-COLOUR-SEETHROUGH",
+    "phase": "piece",
+    "board": "piece-1/glowing-button",
+    "side": "n-a",
+    "rule": "The board is a single flat colour off the spec's #1E6B4A, so a see-through board tinted rgba(148,37,92,0.55) must be told by P109 as see-through.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P109",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "background:#1E6B4A",
+          "new": "background:rgba(148,37,92,0.55)"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110"
+    ],
+    "expect": {
+      "told": {
+        "check": "P109",
+        "aspect": "colour",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "flat all over"
+        ],
+        "measured": [
+          "the board is"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P210-BAR-COLOUR-01light",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "The bar is a single flat colour off the spec's #4A2C17, so a bar painted #23D468 must be told by P210 as another colour.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P210",
+    "plant": {
+      "css": "[data-testid=\"bar\"]{background:#23D468 !important}"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P210",
+        "aspect": "colour",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "flat all over"
+        ],
+        "measured": [
+          "the bar is"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P210-BAR-LITTLEOFF",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "The bar is a single flat colour off the spec's #4A2C17, so a bar painted #53371D must be told by P210 as another colour.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P210",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "background:#4A2C17",
+          "new": "background:#53371D"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P210",
+        "aspect": "colour",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "flat all over"
+        ],
+        "measured": [
+          "the bar is"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P210-TRAY-LITTLEOFF",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "The off tray is a single flat colour off the spec's #2B1A0E, so an off tray painted #321F13 must be told by P210 as another colour.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P210",
+    "plant": {
+      "css": "[data-testid=\"off-tray\"]{background:#321F13 !important}"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P210",
+        "aspect": "colour",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "flat all over"
+        ],
+        "measured": [
+          "the off tray is"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P210-TRAY-COLOUR",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "The off tray is a single flat colour off the spec's #2B1A0E, so an off tray painted #028C62 must be told by P210 as another colour.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P210",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "background:#2B1A0E",
+          "new": "background:#028C62"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P210",
+        "aspect": "colour",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "flat all over"
+        ],
+        "measured": [
+          "the off tray is"
+        ]
+      }
+    }
+  }
+]

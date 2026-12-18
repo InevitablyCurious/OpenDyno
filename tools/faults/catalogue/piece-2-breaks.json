@@ -1,0 +1,1718 @@
+[
+  {
+    "id": "P2-P201-MISSING-BAR-01light",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "The fixed hidden names of piece 2 are each on the page once, so a removed data-testid=\"bar\" hook on the grid page must be told by P201 as missing.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P201",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "<div data-testid=\"bar\"></div>",
+          "new": "<div></div>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P201",
+        "aspect": "missing",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "a set of exact names"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P201-MISSING-TRAY-comeslate",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "The fixed hidden names of piece 2 are each on the page once, so a removed data-testid=\"off-tray\" hook on the absolute page must be told by P201 as missing.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P201",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "<div id=\"off-tray\" data-testid=\"off-tray\">Off</div>",
+          "new": "<div id=\"off-tray\">Off</div>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P201",
+        "aspect": "missing",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "a set of exact names"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P201-TWICE-BAR-01light",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "The fixed hidden names of piece 2 are each on the page once, so a second data-testid=\"bar\" hook on the grid page must be told by P201 as twice.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P201",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</body>",
+          "new": "<div data-testid=\"bar\" hidden></div>\n</body>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P201",
+        "aspect": "twice",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "more than one"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P201-TWICE-TRAY-comeslate",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "The fixed hidden names of piece 2 are each on the page once, so a second data-testid=\"off-tray\" hook on the absolute page must be told by P201 as twice.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P201",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</body>",
+          "new": "<div data-testid=\"off-tray\" hidden></div>\n</body>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P201",
+        "aspect": "twice",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "more than one"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P202-NONE-01light",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "The bar is a drawn block of the board, so a bar painted with no fill must be told by P202 as nothing drawn.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P202",
+    "plant": {
+      "css": "[data-testid=\"bar\"] { background: transparent !important; border: none !important; box-shadow: none !important }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P202",
+        "aspect": "none",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "run down the middle the full height"
+        ],
+        "measured": [
+          "nothing on the page changed when the part tagged \"bar\" was hidden"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P202-NONE-comeslate",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "The bar is a drawn block of the board, so a bar painted with no fill must be told by P202 as nothing drawn.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P202",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</style></head>",
+          "new": "</style><style>#bar { background: transparent !important; border: none !important; box-shadow: none !important }</style></head>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P202",
+        "aspect": "none",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "run down the middle the full height"
+        ],
+        "measured": [
+          "nothing on the page changed when the part tagged \"bar\" was hidden"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P202-COVERED-01light",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "The bar is drawn and not covered by anything, so a bar buried behind the felt must be told by P202 as covered.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P202",
+    "plant": {
+      "css": "[data-testid=\"bar\"] { z-index: -1 !important }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P202",
+        "aspect": "none",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "run down the middle the full height"
+        ],
+        "measured": [
+          "nothing on the page changed when the part tagged \"bar\" was hidden"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P202-COVERED-comeslate",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "The bar is drawn and not covered by anything, so a bar buried behind the felt must be told by P202 as covered.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P202",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</style></head>",
+          "new": "</style><style>#bar { z-index: -1 !important }</style></head>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P202",
+        "aspect": "none",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "run down the middle the full height"
+        ],
+        "measured": [
+          "nothing on the page changed when the part tagged \"bar\" was hidden"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P203-NONE-01light",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "The off tray is a drawn block of the board, so an off tray painted with no fill must be told by P203 as nothing drawn.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P203",
+    "plant": {
+      "css": "[data-testid=\"off-tray\"] { background: transparent !important; border: none !important; box-shadow: none !important }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P203",
+        "aspect": "none",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "at the right-hand end of the board"
+        ],
+        "measured": [
+          "nothing on the page changed when the part tagged \"off-tray\" was hidden"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P203-NONE-comeslate",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "The off tray is a drawn block of the board, so an off tray painted with no fill must be told by P203 as nothing drawn.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P203",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</style></head>",
+          "new": "</style><style>#off-tray { background: transparent !important; border: none !important; box-shadow: none !important; color: transparent !important }</style></head>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P203",
+        "aspect": "none",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "at the right-hand end of the board"
+        ],
+        "measured": [
+          "nothing on the page changed when the part tagged \"off-tray\" was hidden"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P203-COVERED-01light",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "The off tray is drawn and not covered by anything, so an off tray buried behind the felt must be told by P203 as covered.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P203",
+    "plant": {
+      "css": "[data-testid=\"off-tray\"] { z-index: -1 !important }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P203",
+        "aspect": "none",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "at the right-hand end of the board"
+        ],
+        "measured": [
+          "nothing on the page changed when the part tagged \"off-tray\" was hidden"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P203-COVERED-comeslate",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "The off tray is drawn and not covered by anything, so an off tray buried behind the felt must be told by P203 as covered.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P203",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</style></head>",
+          "new": "</style><style>#off-tray { z-index: -1 !important }</style></head>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P203",
+        "aspect": "none",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "at the right-hand end of the board"
+        ],
+        "measured": [
+          "nothing on the page changed when the part tagged \"off-tray\" was hidden"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P204-UNEVEN-01light",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "The bar runs down the middle so the two halves are the same width, so an off-centre bar on the grid page must be told by P204 with the wider half named.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P204",
+    "plant": {
+      "css": "#playfield { grid-template-columns: repeat(6,1fr) 6.5% repeat(6,1.4fr) 9% !important }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P204",
+        "aspect": "halves",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "the two halves"
+        ],
+        "measured": [
+          "the half left of the bar is"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P204-UNEVEN-comeslate",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "The bar runs down the middle so the two halves are the same width, so an off-centre bar on the absolute page must be told by P204 with the wider half named.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P204",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</style></head>",
+          "new": "</style><style>#bar { left: 38% !important }</style></head>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P204",
+        "aspect": "halves",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "the two halves"
+        ],
+        "measured": [
+          "the half left of the bar is"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P205-NOTLAST-01light",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "The off tray is the last block at the right-hand end of the board, so a grid-page tray moved to the last point column must be told by P205 as not at the right edge.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P205",
+    "plant": {
+      "css": "#playfield > [data-testid=\"off-tray\"] { grid-column: 13 !important }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P205",
+        "aspect": "side",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "isn't at the end of the board"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P205-NOTLAST-comeslate",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "The off tray is the last block at the right-hand end of the board, so an absolute-page tray that stops short of the right edge must be told by P205 as not at the right edge.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P205",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</style></head>",
+          "new": "</style><style>#off-tray { left: 82% !important }</style></head>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P205",
+        "aspect": "side",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "isn't at the end of the board"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P205-PAST-01light",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "The off tray is the last block at the right-hand end of the board, so a grid-page tray moved two columns in from the right edge must be told by P205 as not at the right edge.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P205",
+    "plant": {
+      "css": "#playfield > [data-testid=\"off-tray\"] { grid-column: 12 !important }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P205",
+        "aspect": "side",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "isn't at the end of the board"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P205-PAST-comeslate",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "The off tray is the last block at the right-hand end of the board, so an absolute-page tray moved further from the right edge must be told by P205 as not at the right edge.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P205",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</style></head>",
+          "new": "</style><style>#off-tray { left: 78% !important }</style></head>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P205",
+        "aspect": "side",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "isn't at the end of the board"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P206-BARSHORT-01light",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "The bar runs the full height of the board, so a grid-page bar that stops short of the top and bottom must be told by P206 as the wrong height.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P206",
+    "plant": {
+      "css": "[data-testid=\"bar\"] { height: 60% !important; align-self: center !important }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P206",
+        "aspect": "bar",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "the full height of the board"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P206-BARSHORT-comeslate",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "The bar runs the full height of the board, so an absolute-page bar that stops short of the top and bottom must be told by P206 as the wrong height.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P206",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</style></head>",
+          "new": "</style><style>#bar { top: 20% !important; bottom: 20% !important }</style></head>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P206",
+        "aspect": "bar",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "the full height of the board"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P206-TRAYSHORT-01light",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "The off tray runs the full height of the board, so a grid-page tray that stops short of the top and bottom must be told by P206 as the wrong height.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P206",
+    "plant": {
+      "css": "[data-testid=\"off-tray\"] { height: 60% !important; align-self: center !important }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P206",
+        "aspect": "tray",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "the full height of the board"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P206-TRAYSHORT-comeslate",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "The off tray runs the full height of the board, so an absolute-page tray that stops short of the top and bottom must be told by P206 as the wrong height.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P206",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</style></head>",
+          "new": "</style><style>#off-tray { top: 20% !important; bottom: 20% !important }</style></head>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P206",
+        "aspect": "tray",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "the full height of the board"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P207-NARROW-01light",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "The bar is about one point wide (at least 0.75 of a point), so a grid-page bar 4.5% wide (about 0.62 of a point) must be told by P207 as narrow.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P207",
+    "plant": {
+      "css": "#playfield { grid-template-columns: repeat(6,1fr) 4.5% repeat(6,1fr) 9% !important }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P207",
+        "aspect": "narrow",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "a piece"
+        ],
+        "measured": [
+          "the bar is"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P207-NARROW-comeslate",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "The bar is about one point wide (at least 0.75 of a point), so an absolute-page bar 4.5% wide (about 0.62 of a point) must be told by P207 as narrow.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P207",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</style></head>",
+          "new": "</style><style>#bar { left: 43.25% !important; width: 4.5% !important }</style></head>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P207",
+        "aspect": "narrow",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "a piece"
+        ],
+        "measured": [
+          "the bar is"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P207-WIDE-01light",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "The bar is about one point wide (no wider than 1.4 points), so a grid-page bar 10% wide (about 1.48 points) must be told by P207 as wide.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P207",
+    "plant": {
+      "css": "#playfield { grid-template-columns: repeat(6,1fr) 10% repeat(6,1fr) 9% !important }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P207",
+        "aspect": "wide",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "a piece"
+        ],
+        "measured": [
+          "the bar is"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P207-WIDE-comeslate",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "The bar is about one point wide (no wider than 1.4 points), so an absolute-page bar 10% wide (about 1.48 points) must be told by P207 as wide.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P207",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</style></head>",
+          "new": "</style><style>#bar { left: 40.5% !important; width: 10% !important }</style></head>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P207",
+        "aspect": "wide",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "a piece"
+        ],
+        "measured": [
+          "the bar is"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P208-NARROW-01light",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "The off tray is at least as wide as a piece (0.75 of a point), so a grid-page tray 4.5% wide (about 0.61 of a point) must be told by P208 as narrow.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P208",
+    "plant": {
+      "css": "#playfield { grid-template-columns: repeat(6,1fr) 6.5% repeat(6,1fr) 4.5% !important }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P208",
+        "aspect": "narrow",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "a piece"
+        ],
+        "measured": [
+          "the off tray is"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P208-NARROW-comeslate",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "The off tray is at least as wide as a piece (0.75 of a point), so an absolute-page tray 4.5% wide (about 0.61 of a point) must be told by P208 as narrow.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P208",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</style></head>",
+          "new": "</style><style>#off-tray { left: 95.5% !important; width: 4.5% !important } #bar { left: 44.5% !important }</style></head>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P208",
+        "aspect": "narrow",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "a piece"
+        ],
+        "measured": [
+          "the off tray is"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P208-WIDE-01light",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "The off tray is no wider than one and a half points (1.65 points measured), so a grid-page tray 11.5% wide (about 1.68 points) must be told by P208 as wide.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P208",
+    "plant": {
+      "css": "#playfield { grid-template-columns: repeat(6,1fr) 6.5% repeat(6,1fr) 11.5% !important }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P208",
+        "aspect": "wide",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "one and a half points"
+        ],
+        "measured": [
+          "the off tray is"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P208-WIDE-comeslate",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "The off tray is no wider than one and a half points (1.65 points measured), so an absolute-page tray 13% wide (about 1.9 points) must be told by P208 as wide.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P208",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</style></head>",
+          "new": "</style><style>#off-tray { left: 87% !important; width: 13% !important } #bar { left: 40.25% !important }</style></head>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P208",
+        "aspect": "wide",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "one and a half points"
+        ],
+        "measured": [
+          "the off tray is"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P209-SHARE-01light",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "The bar and off tray keep the same share of the board at every window, so a grid-page tray whose share changes at a narrow window must be told by P209.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P209",
+    "plant": {
+      "css": "@media (max-width:1100px){ [data-testid=\"off-tray\"] { width: 7% !important; justify-self: end } }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P209",
+        "aspect": "share",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "every part of it keeps its place"
+        ],
+        "measured": [
+          "of the board's width, and it was"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P209-SHARE-comeslate",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "The bar and off tray keep the same share of the board at every window, so an absolute-page tray whose share changes at a narrow window must be told by P209.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P209",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</style></head>",
+          "new": "</style><style>@media (max-width:1100px){ #off-tray { width: 7% !important; left: 93% !important } }</style></head>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P209",
+        "aspect": "share",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "every part of it keeps its place"
+        ],
+        "measured": [
+          "of the board's width, and it was"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P202-COVERED-BAR-comeslate",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "The bar is drawn and not covered by anything, so an opaque block lying over roughly 40% of it must be told by P202 as covered.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P202",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "<div id=\"off-tray\" data-testid=\"off-tray\">Off</div></div>",
+          "new": "<div id=\"off-tray\" data-testid=\"off-tray\">Off</div><div style=\"position:absolute;left:42.25%;top:0;bottom:0;width:2.6%;background:#ffffff;z-index:50\"></div></div>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P202",
+        "aspect": "covered",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "run down the middle the full height"
+        ],
+        "measured": [
+          "something else lies over"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P203-COVERED-TRAY-svgbox",
+    "phase": "piece",
+    "board": "piece-2/svg-in-a-big-box",
+    "side": "n-a",
+    "rule": "The off tray is drawn and not covered by anything, so a shape painted over roughly 40% of it must be told by P203 as covered.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P203",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "<rect data-testid=\"off-tray\" x=\"1255\" y=\"20\" width=\"125\" height=\"960\" fill=\"#2B1A0E\"/></svg>",
+          "new": "<rect data-testid=\"off-tray\" x=\"1255\" y=\"20\" width=\"125\" height=\"960\" fill=\"#2B1A0E\"/><rect x=\"1255\" y=\"20\" width=\"50\" height=\"960\" fill=\"#ffffff\"/></svg>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P203",
+        "aspect": "covered",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "at the right-hand end of the board"
+        ],
+        "measured": [
+          "something else lies over"
+        ]
+      }
+    }
+  }
+]

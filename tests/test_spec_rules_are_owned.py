@@ -24,18 +24,18 @@ that proves it existed, but nothing wired it in, so the rule stayed ungraded
 until F98 became the last check at stage 20. That is the shape of every entry
 below: a proven behaviour with nobody grading it protects nothing.
 
-Three sets partition today's 204 derived sentences exactly (133 + 7 + 64):
+Three sets partition today's 212 derived sentences exactly (139 + 8 + 65):
 
-  * ``OWNED`` (133) — sentence -> the id of the check that grades it. A
+  * ``OWNED`` (139) — sentence -> the id of the check that grades it. A
     sentence is owned by the check whose ``name`` / ``what`` / ``how`` in
     ``grader/checks.json`` describes that rule; the mapping is read from the
     check's own description, never guessed from the sentence's wording.
-  * ``KNOWN_GAPS`` (7) — sentence -> why no check grades it yet. Each is a
+  * ``KNOWN_GAPS`` (8) — sentence -> why no check grades it yet. Each is a
     rule the product must obey that today's catalogue does not measure (an
     ungraded latency budget, a non-mutation promise, a 404 body, a sentinel
     only ever used in two positions, …). The one line is that gap's own
     reason, so a reader can see what closing it would mean.
-  * ``NON_RULES`` (64) — process, preamble, headings and directives
+  * ``NON_RULES`` (65) — process, preamble, headings and directives
     ("Before you hand it over, run it.", "Dice.", "TASK: Implement …"). These
     are not rules about the product, so no check can own them.
 
@@ -217,7 +217,6 @@ OWNED = {
     "It is null before a game's first roll and after /api/debug/state sets a position.": "REQ-STATE/state.lastRoll",
     "It is worked out from the game's current fields alone, so a position set through /api/debug/state answers the same as one reached by play.": "G35",
     "It runs the full height of the board and is at least as wide as a piece but no wider than one and a half points, so a borne-off piece fits in it lying on its side, its long edge parallel to the top and bottom of the board.": "F32",
-    "It stands out from the board: a fill of its own, or a clear edge down the side that faces the points.": "REQ-TESTID/off-tray-element",
     "Load the current state from the server when the page opens — do not start a new game on load.": "F23",
     "Never use an absolute base such as http://127.0.0.1:8002/api/state — a browser treats localhost and 127.0.0.1 as distinct origins.": "F15",
     "Nothing is written on a point — if you number the points, the numbers sit outside them.": "REQ-TESTID/point-text",
@@ -241,10 +240,17 @@ OWNED = {
     "That's on an ordinary laptop screen, 1280×800 or 1440×900, with nothing to scroll.": "F37",
     "The acceptance bar is a complete product with 0 errors.": "F98",
     "The bar is about as wide as a piece, with a few pixels of room on each side, so a piece that has been hit fits on it.": "F29",
-    'The bar: data-testid="bar" on the one element that draws the whole bar, in its own visible colour, top to bottom.': "REQ-TESTID/bar",
+    'The bar: data-testid="bar" on the one element that draws the whole bar, in #4A2C17, top to bottom.': "P210",
     "The board is drawn as separate elements — each point, the bar and the off tray draws itself — never as one picture, so that the UI automation can find and measure each part.": "REQ-TESTID/point-element",
     "The board is drawn as you'd see it sitting at a real board as white: point 24 at the top right, the top row running 13 to 24 left to right and the bottom row 12 down to 1 left to right, each row split into two halves of six by the bar, which runs down the middle the full height of the board, so the two halves are the same width.": "F28",
-    "The board itself is one plain colour, and the points are drawn on it in two other colours that alternate side by side, and each point is the other colour from the point straight across the middle from it.": "F42",
+    "The points are #D9A066 and #8A4B2A.": "F42",
+    "The two alternate side by side, and each point is the other colour from the point straight across the middle from it.": "F42",
+    "The board is #1E6B4A.": "P109",
+    "The page is #0F1720, the board's frame #6B4423 and the panel #1B2735, with its text in #E8EEF5.": "P110",
+    "The buttons are #4AA3FF with their words in #05233F.": "P509",
+    "A button the player can't use is #2C3E52 with its words in #5F7286.": "P509",
+    'The turn reads "Your turn" or "Computer\'s turn".': "P607",
+    "Every colour in this spec is flat: that one colour all over the part, with no shading, no texture and nothing see-through.": "P109",
     "The board keeps one shape at any window size: the whole board — its points, the bar and the bear-off tray — is 1.4 times as wide as it is tall.": "F87",
     "The board should be on the left and fill the screen, with all the roll, double and other buttons and game info on the right — about 80% of the width for the board and 20% for the buttons.": "F36",
     'The button reads "Fast Forward" normally and "Pause" while it is running.': "F66",
@@ -253,12 +259,12 @@ OWNED = {
     "The computer's double and take messages are short and plain — they say the computer is offering, taking, or passing a double, and never show its win percentage, its pip counts, or its reasoning.": "F49",
     "The computer's double messages are plain words: when it offers a double the message says it is offering; when it answers a double the message says it accepts or declines — never a win percentage, a pip count, or its reasoning.": "F49",
     "The computer's turn is paced so a player can follow it: about a second after you click End Turn its dice roll, they stay readable for about a second before the first move, then each further move follows about half a second after the last.": "F62",
-    'The cube owner reads as the human ("you", "your" or "white"), the AI ("ai", "opponent" or "black"), or centered ("center", "centered" or "centre") when nobody owns it.': "F07",
+    'The cube\'s owner reads "Center", "Yours" or "Computer\'s".': "P606",
     'The end-of-game modal also shows who won and the points the game was worth, as a number with the word "point" or "points", and it does not show a "Match score" line.': "F51",
     "The greyed-out look that marks a die as played belongs to later rolls only.": "F78",
     "The human is white and the computer is black.": "G45",
     "The off tray sits at the right-hand end of the board, beside points 1 and 24, where the checkers are borne off.": "F81",
-    'The off tray: data-testid="off-tray" on the one element that draws the whole tray, in its own visible colour, where borne-off checkers go.': "REQ-TESTID/off-tray",
+    'The off tray: data-testid="off-tray" on the one element that draws the whole tray, in #2B1A0E, where borne-off checkers go.': "P210",
     "The page shows no errors in the browser console — on both localhost and 127.0.0.1.": "F27",
     "The root URL / and every other non-/api path serves the HTML page from public/ with Content-Type: text/html, so a browser renders it as a page — never as a file download.": "G29",
     "The server MUST hold a complete, initialized game state from startup, so /api/state and /api/debug/state return a valid serialized game even before any /api/new is called.": "G16",
@@ -281,7 +287,7 @@ OWNED = {
     "Win probability. winProbability(b, player) returns a number in [0, 1] that is ≈ 0.5 (within ±0.01) when both players have equal pip counts, never decreases as the player's pip lead grows, sits below 0.24 for a hopelessly lost position (say, opponent ~2 pips to the player's ~350), and above 0.90 for a nearly certain win.": "G22",
     "Window: medium 0.72 to 0.90, hard 0.68 to 0.90.": "G12",
     "Winning ends the game with a banner, and you can start a new game without reloading the page.": "F12",
-    'Wording the page uses: the buttons read Roll, Double, Undo, End Turn and New Game — a longer label such as "Roll Dice" is fine as long as it contains the name — and all five are on screen from the start, the same size as each other, each at least 60 px wide and 24 px tall; a button the player can\'t use is clearly greyed out — visibly fainter than any button they can use.': "F44",
+    'Wording the page uses: the buttons read Roll, Double, Undo, End Turn and New Game — a longer label such as "Roll Dice" is fine as long as it contains the name — and all five are on screen from the start, the same size as each other, each at least 60 px wide and 24 px tall.': "P501",
     "Your turn never ends by itself.": "F47",
     "canDouble: boolean — whether the human may offer a double at this moment: only on the human's own turn before they roll (phase roll), while the cube is in the middle or theirs and nobody has won — never before the opening move has been played.": "G11",
     "gamesPlayed: number — how many games have finished: it goes up by one when a game ends, and /api/new carries it over to the new game, as it does the score.": "G27",
@@ -301,6 +307,7 @@ KNOWN_GAPS = {
     "The shared types and constants (Player, BAR, OFF, Move, AppliedMove, Board, GameState) are already written at the top of that file — read them, implement against them, and do not change them; every later chunk imports those names as written.": "the shared types/constants are frozen as written — G40 grades function arity/words, not the type set",
     "They are only ever used in those two positions.": "the BAR/OFF sentinels are only ever bar-entry/off targets — no check asserts no other use",
     'Unknown /api/* → 404 {"error":"unknown endpoint"}.': "unknown /api/* 404 JSON body — told via the http_error infra template, not a dedicated check",
+    "White's checkers are #F4EBD9 and black's are #1C1C1E.": "the checkers' exact colours — piece 7's own checks aren't built yet",
     "history is NOT serialized.": "history is deliberately not in the serialized state — no check asserts its absence",
 }
 
@@ -310,6 +317,7 @@ KNOWN_GAPS = {
 NON_RULES = frozenset(
     {
         "A few of the functions below are ours rather than the game's, and their descriptions say exactly what they must return.",
+        "A thin edge or ring in another colour is fine.",
         "Always the same answer.",
         "Any function with those properties is fine.",
         "Ask it for a cube decision in a winning position and a losing one.",

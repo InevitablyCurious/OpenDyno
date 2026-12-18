@@ -1,0 +1,363 @@
+[
+  {
+    "id": "P6-P601-PIPWHITE",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Both pip counts are on screen, so hiding the player's pip count must be told by P601 as the player's pip count missing.",
+    "spec": "task/backgammon/prompts/pieces/06-the-game-info.md P601",
+    "plant": {
+      "css": "[data-testid=\"pipWhite\"]{display:none !important}"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610"],
+    "expect": {
+      "told": { "check": "P601", "aspect": "pipwhite", "stage": 1 },
+      "text": {
+        "must": ["can't see my pip count", "I expect it on screen all the time"],
+        "measured": ["I can't see my pip count"]
+      }
+    }
+  },
+  {
+    "id": "P6-P601-PIPBLACK",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Both pip counts are on screen, so hiding the computer's pip count must be told by P601 as the computer's pip count missing.",
+    "spec": "task/backgammon/prompts/pieces/06-the-game-info.md P601",
+    "plant": {
+      "css": "[data-testid=\"pipBlack\"]{display:none !important}"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610"],
+    "expect": {
+      "told": { "check": "P601", "aspect": "pipblack", "stage": 1 },
+      "text": {
+        "must": ["can't see the computer's pip count", "I expect it on screen all the time"],
+        "measured": ["I can't see the computer's pip count"]
+      }
+    }
+  },
+  {
+    "id": "P6-P601-CUBE",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The doubling cube is on screen, so hiding it must be told by P601 as the doubling cube missing.",
+    "spec": "task/backgammon/prompts/pieces/06-the-game-info.md P601",
+    "plant": {
+      "css": "[data-testid=\"cube\"]{display:none !important}"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610"],
+    "expect": {
+      "told": { "check": "P601", "aspect": "cube", "stage": 1 },
+      "text": {
+        "must": ["can't see the doubling cube", "I expect it on screen all the time"],
+        "measured": ["I can't see the doubling cube"]
+      }
+    }
+  },
+  {
+    "id": "P6-P601-TURN",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Whose turn it is is on screen, so hiding the turn indicator must be told by P601 as whose turn it is missing.",
+    "spec": "task/backgammon/prompts/pieces/06-the-game-info.md P601",
+    "plant": {
+      "css": "[data-testid=\"turnIndicator\"]{display:none !important}"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610"],
+    "expect": {
+      "told": { "check": "P601", "aspect": "turn", "stage": 1 },
+      "text": {
+        "must": ["can't see whose turn it is", "I expect it on screen all the time"],
+        "measured": ["I can't see whose turn it is"]
+      }
+    }
+  },
+  {
+    "id": "P6-P601-SCORE",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The score is on screen, so hiding the player's score must be told by P601 as my score missing.",
+    "spec": "task/backgammon/prompts/pieces/06-the-game-info.md P601",
+    "plant": {
+      "css": "[data-testid=\"scoreWhite\"]{display:none !important}"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610"],
+    "expect": {
+      "told": { "check": "P601", "aspect": "score", "stage": 1 },
+      "text": {
+        "must": ["can't see the score", "I expect it on screen all the time"],
+        "measured": ["I can't see the score"]
+      }
+    }
+  },
+  {
+    "id": "P6-P602-CUTOFF",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Every part of the game info is inside the window, so pushing the turn indicator past the right edge must be told by P602 as cut off by the edge of the window.",
+    "spec": "task/backgammon/prompts/pieces/06-the-game-info.md P602",
+    "plant": {
+      "css": "[data-testid=\"turnIndicator\"]{position:fixed !important; left:calc(100vw - 30px) !important; top:400px !important}"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610"],
+    "expect": {
+      "told": { "check": "P602", "aspect": "cutoff", "stage": 1 },
+      "text": {
+        "must": ["Some of the buttons or game info", "cut off by the edge of the window"],
+        "measured": ["on the right are cut off by the edge of the window"]
+      }
+    }
+  },
+  {
+    "id": "P6-P602-ONBOARD",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Every part of the game info is off the board, so moving the turn indicator onto the board must be told by P602 as sitting on top of the board.",
+    "spec": "task/backgammon/prompts/pieces/06-the-game-info.md P602",
+    "plant": {
+      "css": "[data-testid=\"turnIndicator\"]{position:fixed !important; left:400px !important; top:400px !important}"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610"],
+    "expect": {
+      "told": { "check": "P602", "aspect": "onboard", "stage": 1 },
+      "text": {
+        "must": ["Some of the buttons or game info", "sit on top of the board"]
+      }
+    }
+  },
+  {
+    "id": "P6-P602-SIDE",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Every part of the game info is on the right of the board, so pinning the turn indicator to the top-left corner must be told by P602 as somewhere else on the page.",
+    "spec": "task/backgammon/prompts/pieces/06-the-game-info.md P602",
+    "plant": {
+      "css": "[data-testid=\"turnIndicator\"]{position:fixed !important;left:0 !important;top:0 !important}"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610"],
+    "expect": {
+      "told": { "check": "P602", "aspect": "side", "stage": 1 },
+      "text": {
+        "must": ["on the right of the board", "I find", "somewhere else on the page"],
+        "measured": ["I find whose turn it is somewhere else on the page"]
+      }
+    }
+  },
+  {
+    "id": "P6-P603-FORMAT",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The pip counters show a number, so writing \"no number\" into the player's pip count must be told by P603 as no number shown.",
+    "spec": "task/backgammon/prompts/pieces/06-the-game-info.md P603",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "  $(\"pipWhite\").textContent = state.pip.white;",
+          "new": "  $(\"pipWhite\").textContent = \"no number\";"
+        }
+      ]
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610"],
+    "expect": {
+      "told": { "check": "P603", "aspect": "format", "stage": 1 },
+      "text": {
+        "must": ["The pip counters", "don't show a number"]
+      }
+    }
+  },
+  {
+    "id": "P6-P603-SYNC",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The pip counts match the game's own count, so adding 7 to the player's pip count must be told by P603 as not matching the game's own count.",
+    "spec": "task/backgammon/prompts/pieces/06-the-game-info.md P603",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "  $(\"pipWhite\").textContent = state.pip.white;",
+          "new": "  $(\"pipWhite\").textContent = state.pip.white + 7;"
+        }
+      ]
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610"],
+    "expect": {
+      "told": { "check": "P603", "aspect": "sync", "stage": 1 },
+      "text": {
+        "must": ["The pip numbers on screen"],
+        "first": { "must": ["don't match the game's own count"] },
+        "repeat": { "must": ["still disagree with the game"] }
+      }
+    }
+  },
+  {
+    "id": "P6-P604-SCORE",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The score matches the API, so writing 99 into the player's score must be told by P604 as the score not matching the game.",
+    "spec": "task/backgammon/prompts/pieces/06-the-game-info.md P604",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "  $(\"scoreWhite\").textContent = state.score.white;",
+          "new": "  $(\"scoreWhite\").textContent = 99;"
+        }
+      ]
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610"],
+    "expect": {
+      "told": { "check": "P604", "aspect": "score", "stage": 1 },
+      "text": {
+        "must": ["Their checks of the page", "The spec renders everything from the serialized state", "so what's on screen matches the API"],
+        "measured": ["the part tagged \"scoreWhite\" reads"]
+      }
+    }
+  },
+  {
+    "id": "P6-P605-VALUE",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The cube's value matches the API, so adding 7 to the cube's value must be told by P605 as the cube's value not matching the game.",
+    "spec": "task/backgammon/prompts/pieces/06-the-game-info.md P605",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "  $(\"cubeVal\").textContent = state.cube.value;",
+          "new": "  $(\"cubeVal\").textContent = state.cube.value + 7;"
+        }
+      ]
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610"],
+    "expect": {
+      "told": { "check": "P605", "aspect": "value", "stage": 1 },
+      "text": {
+        "must": ["Their checks of the page", "The spec renders everything from the serialized state", "so what's on screen matches the API"],
+        "measured": ["the part tagged \"cubeVal\" reads"]
+      }
+    }
+  },
+  {
+    "id": "P6-P606-OWNER",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The cube's owner reads Center, Yours or Computer's, so changing \"Yours\" to \"Mine\" must be told by P606 as the owner being off the spec's words.",
+    "spec": "task/backgammon/prompts/pieces/06-the-game-info.md P606",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "? \"Yours\" :",
+          "new": "? \"Mine\" :"
+        }
+      ]
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610"],
+    "expect": {
+      "told": { "check": "P606", "aspect": "owner", "stage": 1 },
+      "text": {
+        "must": ["Their checks of the page", "The spec has the cube's owner read \"Center\", \"Yours\" or \"Computer's\""],
+        "measured": ["the part tagged \"cubeOwner\" reads"]
+      }
+    }
+  },
+  {
+    "id": "P6-P607-TURN",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The turn reads \"Your turn\" or \"Computer's turn\", so changing \"Your turn\" to \"White to play\" must be told by P607 as the turn being off the spec's words.",
+    "spec": "task/backgammon/prompts/pieces/06-the-game-info.md P607",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "? \"Your turn\" :",
+          "new": "? \"White to play\" :"
+        }
+      ]
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610"],
+    "expect": {
+      "told": { "check": "P607", "aspect": "turn", "stage": 1 },
+      "text": {
+        "must": ["Their checks of the page", "The spec has the turn read \"Your turn\" or \"Computer's turn\""],
+        "measured": ["the part tagged \"turnIndicator\" reads"]
+      }
+    }
+  },
+  {
+    "id": "P6-P608-MESSAGE",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The game's message matches the API, so replacing it with \"Ready.\" must be told by P608 as the message not matching the API.",
+    "spec": "task/backgammon/prompts/pieces/06-the-game-info.md P608",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "  msg.innerHTML = escapeHtml(state.message || \"\");",
+          "new": "  msg.innerHTML = escapeHtml(\"Ready.\");"
+        }
+      ]
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610"],
+    "expect": {
+      "told": { "check": "P608", "aspect": "message", "stage": 1 },
+      "text": {
+        "must": ["Their checks of the page", "The spec renders everything from the serialized state", "so what's on screen matches the API"],
+        "measured": ["the part tagged \"message\" reads"]
+      }
+    }
+  },
+  {
+    "id": "P6-P609-GONE",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "All the game info stays on the page as the window changes, so hiding the player's pip count in a short window must be told by P609 as some of the game info disappearing.",
+    "spec": "task/backgammon/prompts/pieces/06-the-game-info.md P609",
+    "plant": {
+      "css": "@media (max-height: 700px){ [data-testid=\"pipWhite\"]{display:none !important} }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610"],
+    "expect": {
+      "told": { "check": "P609", "aspect": "gone", "stage": 1 },
+      "text": {
+        "must": ["some of the game info", "disappears"],
+        "measured": ["some of the game info disappears"]
+      }
+    }
+  },
+  {
+    "id": "P6-P610-TEXT",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The pip counts and the turn are written in #E8EEF5, so painting the turn indicator #FF0000 must be told by P610 as the panel's text in the wrong colour.",
+    "spec": "task/backgammon/prompts/pieces/06-the-game-info.md P610",
+    "plant": {
+      "css": "[data-testid=\"turnIndicator\"]{color:#FF0000 !important}"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610"],
+    "expect": {
+      "told": { "check": "P610", "aspect": "text", "stage": 1 },
+      "text": {
+        "must": ["Their checks of the page", "The spec has the panel's text in", "#E8EEF5"],
+        "measured": ["is written in #FF0000"]
+      }
+    }
+  },
+  {
+    "id": "P6-GOOD-GOLDEN",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The golden page with no plant passes all fifty-four piece-1 to piece-6 checks at every window with nothing told.",
+    "spec": "task/backgammon/prompts/pieces/06-the-game-info.md",
+    "plant": {
+      "css": ""
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610"],
+    "expect": {
+      "pass": true
+    }
+  }
+]

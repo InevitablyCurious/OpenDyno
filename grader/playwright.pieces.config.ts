@@ -1,21 +1,12 @@
 import { defineConfig } from "@playwright/test";
-import { resolveWorkers } from "./lib/workers.mjs";
 
 export default defineConfig({
   testDir: "./pieces",
-  // Every check starts its own game on its own port (look.ts), so they can run together.
-  workers: resolveWorkers(),
-  fullyParallel: true,
-  timeout: 120_000,
-  use: {
-    viewport: { width: 1280, height: 800 },
-  },
-  projects: [
-    {
-      name: "chromium",
-      use: {
-        browserName: "chromium",
-      },
-    },
-  ],
+  // The page is looked at once and every check reads from that (pieces/sight.ts), so one worker is enough.
+  workers: 1,
+  timeout: 180_000,
+  // Each grade its own: a run empties this folder when it starts, and grades may run side by side.
+  outputDir: `./test-results/pieces-${process.env.BENCH_PORT ?? 8002}`,
+  globalTeardown: "./pieces/forget.ts",
+  projects: [{ name: "chromium", use: { browserName: "chromium" } }],
 });

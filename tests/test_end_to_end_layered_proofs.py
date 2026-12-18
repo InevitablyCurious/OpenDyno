@@ -63,7 +63,7 @@ from typing import Any
 import pytest
 
 import harness.adapters.challenge as challenge_mod
-from harness.adapters.challenge import ChallengeRunner, _OpencodeRunStats
+from harness.adapters.challenge import _OpencodeRunStats
 from harness.grader_image import IMAGE
 from harness.grader_run import GATES, gate_argv
 from tests._serve_drive_fakes import (
@@ -468,7 +468,12 @@ def test_proof_a_golden_runs_all_phases_and_every_layer_passes(
             assert key in row, f"gate.result lost the phase label key {key}"
         # The grader's own grouping is `gate_phase`; `phase` keeps ONE meaning
         # (the drive string) and so is absent here.
-        assert row["gate_phase"] in {"conformance", "backend", "frontend"}
+        assert row["gate_phase"] in {
+            "conformance",
+            "backend",
+            "frontend",
+            "pieces",
+        }
         assert "phase" not in row, "gate.result must not carry the phase string"
 
     ends = [row for row in rows if row["kind"] == "attempt.end"]
@@ -535,8 +540,8 @@ def test_proof_b_broken_copy_fails_l1_and_never_builds_layer_two(
     later phase is involved, and no repair happens in this run.
 
     WHAT THIS PROVES: the piece-2 grade really RAN (a report exists with a
-    verdict, from docker), it really FAILED, its problems are the bar's two
-    geometry checks and not the whole suite's, the model was told about them,
+    verdict, from docker), it really FAILED, its one problem is the bar's
+    width and not the whole suite's, the model was told about it,
     and phase 6 (piece 3) was never built — a phase advances only on a scoped
     PASS. Phases 1-4 (the three backend phases and piece 1) pass and are
     graded, so the failing grade is attempt 5.
@@ -567,46 +572,29 @@ def test_proof_b_broken_copy_fails_l1_and_never_builds_layer_two(
     # first grade is attempt 5.
     report = json.loads((run_dir / "attempt-5-report.json").read_text(encoding="utf-8"))
     assert report["layer"] is None, "phase 5 is checks-graded, not a layered pass"
-    assert "F29" in (report.get("checks") or [])
-    assert "F80" in (report.get("checks") or [])
+    assert "P207" in (report.get("checks") or [])
     assert report["verdict"] == "FAIL"
     # Its tags and its start-up are fine; only the drawing is wrong.
     assert report["conformed"] is True
     # SCOPED PROBLEMS, NOT THE SUITE: only gates the model was asked for at
     # piece 2 can be reported as its failures.
-    assert sorted(_check_token(problem) for problem in report["problems"]) == [
-        "F29",
-        "F80",
-    ], f"the bar's two piece-2 geometry gates, got {report['problems']}"
-
-    # ── THE MODEL WAS TOLD, IN PLAYER ORDER ────────────────────────────────
-    # ONE COMPLAINT THIS ROUND, NOT TWO. The failing gates are told in the
-    # order a player meets them (harness/adapters/challenge/stages.py): the
-    # round reports the EARLIEST failing stage and counts the rest, so the bar's
-    # shape ("just a thin line") is told now and the half-width comparison
-    # behind it is graded-but-not-yet-told. Both are in the report's problems;
-    # only one is in the message, and the live record says which is which.
-    told_lines = {
-        _check_token(problem): ChallengeRunner._told_label(problem, pass_kind="first")[
-            0
-        ]
-        for problem in report["problems"]
-    }
-    prompt = told["feedback-5"]
-    assert told_lines["F29"] in prompt, (
-        f"the stage-1 complaint never reached the model: {told_lines['F29']!r}"
+    assert [_check_token(problem) for problem in report["problems"]] == ["P207"], (
+        f"one mistake, one complaint: the bar's width, got {report['problems']}"
     )
-    assert told_lines["F80"] not in prompt, (
-        "the model must be told one stage at a time — F80 is behind F29"
+
+    # ── THE MODEL WAS TOLD, WITH WHAT WAS MEASURED ─────────────────────────
+    prompt = told["feedback-5"]
+    assert "The spec has the bar about as wide as a piece" in prompt, prompt
+    assert "the bar is " in prompt and " px wide; a piece here is about " in prompt, (
+        f"the measurement never reached the model: {prompt!r}"
     )
     ends = [row for row in _rows(run_dir) if row["kind"] == "attempt.end"]
     assert len(ends) == 5, "phases 1-4 graded PASS, then piece 2's grade FAILed"
     assert all(row["verdict"] == "PASS" for row in ends[:4])
     assert ends[-1]["phase_index"] == 5 and ends[-1]["verdict"] == "FAIL"
     assert "phase_layer" not in ends[-1]
-    assert (ends[-1]["told"], ends[-1]["unevaluated"]) == (1, 1), (
-        "one complaint told, one graded and held back — the stream must say so "
-        "rather than the second gate vanishing"
+    assert (ends[-1]["told"], ends[-1]["unevaluated"]) == (1, 0), (
+        "one complaint told, and nothing held back behind it"
     )
 
     # ── IT STAYED AT PIECE 2 ───────────────────────────────────────────────
@@ -679,7 +667,8 @@ def test_proof_c_a_piece_that_breaks_an_older_one_is_rolled_back(
 
     # The real grader's own words: a check of piece 2, failing in piece 3's grade.
     broken = json.loads((run_dir / "attempt-6-report.json").read_text("utf-8"))
-    assert sorted({_check_token(p) for p in broken["problems"]}) == ["F29", "F80"]
+    # The narrow bar is told; what it leaves beside it (P307's empty board) waits on it.
+    assert "P207" in {_check_token(p) for p in broken["problems"]}
     message = told["rollback-6"]
     assert message.startswith("That broke something that was working: ")
     assert "bar" in message.splitlines()[0] and "tagged good-2," in message

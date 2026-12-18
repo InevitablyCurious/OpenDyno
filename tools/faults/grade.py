@@ -13,6 +13,7 @@ import subprocess
 import time
 from pathlib import Path
 
+from tools.faults import plant_guard
 from tools.faults.adapters import get_adapter
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -117,10 +118,16 @@ def _tail(path, n: int = 20) -> list[str]:
     return lines[-n:]
 
 
-def build_copy(row, work_root) -> Path:
-    """Copy the golden, plant `row["plant"]`, and return the planted directory."""
+def build_copy(row, work_root, apply_plant=True, *, dest_name=None) -> Path:
+    """Copy the golden, plant `row["plant"]`, and return the planted directory.
+
+    `dest_name` overrides the copy's directory name under `work_root` (defaults
+    to the row id). `apply_plant=False` builds the baseline copy: golden +
+    board overlay + baseline, with `replace`, `css` and `copy`-kind files
+    skipped, so the plant guard can render it beside the planted copy.
+    """
     row_id = row["id"]
-    dest = Path(work_root) / row_id
+    dest = Path(work_root) / (dest_name or row_id)
     if dest.exists():
         shutil.rmtree(dest)
     shutil.copytree(
@@ -141,6 +148,8 @@ def build_copy(row, work_root) -> Path:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source, target)
     _apply_baseline(dest, row_id, row.get("baseline"))
+    if not apply_plant:
+        return dest
     plant = row.get("plant") or {}
     for edit in plant.get("replace") or []:
         _replace(dest, row_id, edit)
@@ -149,6 +158,12 @@ def build_copy(row, work_root) -> Path:
     if plant.get("kind") == "copy":
         _copy_files(dest, row_id, plant.get("files") or {})
     return dest
+
+
+def _plant_guard_enabled() -> bool:
+    """The no-op plant guard is ON by default; `FAULT_PLANT_GUARD=0` skips it."""
+    value = os.environ.get("FAULT_PLANT_GUARD", "1").strip().lower()
+    return value not in {"0", "false", "no", "off"}
 
 
 def run_grader(
@@ -226,6 +241,21 @@ def grade_row(row, work_root, roster, port, timeout_s=None) -> dict:
     engine/AI `DEFAULT_ROW_TIMEOUT_S`; a concrete int (0 included) is used as
     given.
 
+    Before the grader runs, a piece-phase (board-page) row with a pure-CSS
+    plant (non-empty `plant.css` and no `plant.replace`) is checked against a
+    baseline copy built without the plant: if the full-page rendered picture
+    and tagged-element inventory are identical at every `plant_guard.VIEWPORTS`
+    viewport, the row is refused as a FAIL (`plant_refusal` on the result,
+    handled by `run._judge`) instead of being graded. Only a pure-CSS plant can
+    be silently inert (a selector matching nothing); a `replace` plant is
+    structurally effective (`_replace` SystemExits unless its `old` string
+    occurs exactly once), so replace and css+replace plants are skipped. This
+    guard applies to piece-phase (board-page) rows ONLY: engine/AI/server/board
+    rows plant JS logic (or a server behaviour) rather than the first-rendered
+    picture, so their plant can be functionally effective while leaving the
+    snapshot byte-identical. Set `FAULT_PLANT_GUARD=0` to skip this guard for a
+    fast run.
+
     `pgid` is the launched grader's process-group id (None when a fake/absent
     grade provides none), so the runner can verify the group has drained.
     """
@@ -241,6 +271,31 @@ def grade_row(row, work_root, roster, port, timeout_s=None) -> dict:
         else:
             timeout_s = DEFAULT_ROW_TIMEOUT_S
     dest = build_copy(row, work_root)
+    # The picture guard is for piece-phase (board-page) rows only — the rows
+    # whose plant is meant to alter the first-rendered page. Engine/AI/server/
+    # board rows plant JS/server logic whose effect is not in the first render.
+    if (
+        row.get("phase") == "piece"
+        and _plant_guard_enabled()
+        and plant_guard.guard_applies(row)
+    ):
+        baseline = build_copy(
+            row,
+            work_root,
+            apply_plant=False,
+            dest_name=f"{row['id']}-baseline",
+        )
+        noop, reason = plant_guard.plant_is_noop(row, baseline, dest)
+        if noop:
+            return {
+                "id": row["id"],
+                "report": {"verdict": "FAIL", "problems": [], "plant_guard": reason},
+                "wall": round(time.monotonic() - started, 2),
+                "timed_out": False,
+                "last_lines": [],
+                "pgid": None,
+                "plant_refusal": reason,
+            }
     out = Path(work_root) / f"{row['id']}-report.json"
     try:
         report, pgid = run_grader(dest, roster, checks, out, port, timeout_s, layer)

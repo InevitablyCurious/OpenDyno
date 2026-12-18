@@ -98,74 +98,37 @@
       "REQ-DEBUG/debug.roll",
       "REQ-DEBUG/debug.roll.error"
     ] },
-    { "index": 4, "name": "Board and side panel", "layer": null, "file": "pieces/01-board-and-side-panel.md", "checks": [
-      "P101",
-      "P102",
-      "P103",
-      "P104",
-      "P105",
-      "P106",
-      "P107",
-      "P108"
-    ], "rollback": "ask" },
+    { "index": 4, "name": "Board and side panel", "layer": null, "file": "pieces/01-board-and-side-panel.md", "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110"], "rollback": "ask" },
     { "index": 5, "name": "Bar and off tray", "layer": null, "file": "pieces/02-bar-and-off-tray.md", "checks": [
-      "F29",
-      "F32",
-      "F80",
-      "F81",
-      "REQ-RENDER/bar",
-      "REQ-TESTID/bar",
-      "REQ-RENDER/off-tray",
-      "REQ-TESTID/off-tray"
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
     ], "rollback": "ask" },
     { "index": 6, "name": "The 24 points", "layer": null, "file": "pieces/03-the-24-points.md", "checks": [
-      "F28",
-      "F40",
-      "F70",
-      "F79",
-      "F30",
-      "REQ-RENDER/point",
-      "REQ-TESTID/point",
-      "REQ-TESTID/point-column",
-      "REQ-TESTID/point-element",
-      "REQ-TESTID/point-text"
+      "P301",
+      "P302",
+      "P303",
+      "P304",
+      "P305",
+      "P306",
+      "P307",
+      "P308",
+      "P309",
+      "P310"
     ], "rollback": "ask" },
-    { "index": 7, "name": "The points' colours", "layer": null, "file": "pieces/04-the-points-colours.md", "checks": [
-      "F42",
-      "F83"
-    ], "rollback": "ask" },
-    { "index": 8, "name": "The buttons", "layer": null, "file": "pieces/05-the-buttons.md", "checks": [
-      "F38",
-      "F44",
-      "F82",
-      "F08",
-      "F52"
-    ], "rollback": "ask" },
-    { "index": 9, "name": "The game info", "layer": null, "file": "pieces/06-the-game-info.md", "checks": [
-      "F06",
-      "F69",
-      "F34",
-      "F54",
-      "F68",
-      "F07"
-    ], "rollback": "ask" },
-    { "index": 10, "name": "Checkers in place", "layer": null, "file": "pieces/07-checkers-in-place.md", "checks": [
-      "F31",
-      "F41",
-      "F43",
-      "F02",
-      "REQ-RENDER/checker",
-      "REQ-TESTID/checker"
-    ], "rollback": "ask" },
-    { "index": 11, "name": "Tall stacks", "layer": null, "file": "pieces/08-tall-stacks.md", "checks": [
-      "F57",
-      "F71"
-    ], "rollback": "ask" },
-    { "index": 12, "name": "Checkers on the bar and off", "layer": null, "file": "pieces/09-checkers-on-the-bar-and-off.md", "checks": [
-      "F11",
-      "F09",
-      "F10"
-    ], "rollback": "ask" },
+    { "index": 7, "name": "The points' colours", "layer": null, "file": "pieces/04-the-points-colours.md", "checks": ["P401", "P402", "P403"], "rollback": "ask" },
+    { "index": 8, "name": "The buttons", "layer": null, "file": "pieces/05-the-buttons.md", "checks": ["P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"], "rollback": "ask" },
+    { "index": 9, "name": "The game info", "layer": null, "file": "pieces/06-the-game-info.md", "checks": ["P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610"], "rollback": "ask" },
+    { "index": 10, "name": "Checkers in place", "layer": null, "file": "pieces/07-checkers-in-place.md", "checks": ["P701", "P702", "P703", "P704", "P705", "P706", "P707", "P708", "P709"], "rollback": "ask" },
+    { "index": 11, "name": "Tall stacks", "layer": null, "file": "pieces/08-tall-stacks.md", "checks": ["P801", "P802", "P803", "P804"], "rollback": "ask" },
+    { "index": 12, "name": "Checkers on the bar and off", "layer": null, "file": "pieces/09-checkers-on-the-bar-and-off.md", "checks": ["P901", "P902", "P903", "P904", "P905", "P906"], "rollback": "ask" },
     { "index": 13, "name": "Layer 3 — gameplay", "layer": 3, "file": "chunk-04-l3-gameplay.md", "work": "adding the gameplay" },
     { "index": 14, "name": "Wire and verify", "layer": 3, "file": "chunk-05.md", "work": "wiring everything together" }
   ]

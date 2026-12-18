@@ -1,0 +1,1121 @@
+[
+  {
+    "id": "P2-P204-L5-PASS",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "The bar splits the board into halves the same width; the bar shifted slightly so the halves are 1.01-1.03 stays under the 5% line, so P204 must stay silent (just-pass pair at the 5% line).",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P204",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</style></head>",
+          "new": "</style><style>#bar{left:42.1%}</style></head>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P2-P204-L5-CANT",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "Halves 1.07 (right half 1.07fr of the left) sit inside the 5-8% can't-tell band, so P204 can't tell (just-fail pair at the 5% line).",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P204",
+    "plant": {
+      "css": "#playfield { grid-template-columns: repeat(6,1fr) 6.5% repeat(6,1.07fr) 9% !important }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "cannot_tell": {
+        "check": "P204"
+      }
+    }
+  },
+  {
+    "id": "P2-P204-L8-CANT",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "The bar shifted so the wider half is about 1.06 the other sits inside the 5-8% can't-tell band just under the 8% line, so P204 can't tell (just-pass pair at the 8% line).",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P204",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</style></head>",
+          "new": "</style><style>#bar{left:43.5%}</style></head>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "cannot_tell": {
+        "check": "P204"
+      }
+    }
+  },
+  {
+    "id": "P2-P204-L8-FAIL",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "Halves 1.09 (right half 1.09fr of the left) are just over the 8% line, so P204 must tell (aspect uneven, measured wider).",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P204",
+    "plant": {
+      "css": "#playfield { grid-template-columns: repeat(6,1fr) 6.5% repeat(6,1.09fr) 9% !important }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P204",
+        "aspect": "halves",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "the two halves"
+        ],
+        "measured": [
+          "the half left of the bar is"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P206-L94-PASS",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "The bar at 96% of the playfield height spans 95-96% of the board height, just over the 94% pass line, so P206 must stay silent (just-pass pair at the 94% line).",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P206",
+    "plant": {
+      "css": "[data-testid=\"bar\"] { height: 96% !important; align-self: center !important }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P2-P206-L94-CANT",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "The bar spans 92% of the board height (top and bottom 4% of the playfield), inside the 90-94% can't-tell band, so P206 can't tell (just-fail pair at the 94% line).",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P206",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</style></head>",
+          "new": "</style><style>#bar{top:4% !important;bottom:4% !important}</style></head>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "cannot_tell": {
+        "check": "P206"
+      }
+    }
+  },
+  {
+    "id": "P2-P206-L90-CANT",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "The bar at 92% of the playfield height spans 91-92% of the board height, inside the 90-94% can't-tell band, so P206 can't tell (just-pass pair at the 90% line).",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P206",
+    "plant": {
+      "css": "[data-testid=\"bar\"] { height: 92% !important; align-self: center !important }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "cannot_tell": {
+        "check": "P206"
+      }
+    }
+  },
+  {
+    "id": "P2-P206-L90-FAIL",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "The bar spans 84-86% of the board height (top and bottom 6% of the playfield), under the 90% line, so P206 must tell (aspect short, measured height).",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P206",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</style></head>",
+          "new": "</style><style>#bar{top:6% !important;bottom:6% !important}</style></head>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P206",
+        "aspect": "bar",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "the full height of the board"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P207-L075-CANT",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "A bar 5.55% of the playfield is 0.77-0.79 of a point, just inside the 0.75-0.8 can't-tell band, so P207 can't tell (just-fail pair at the 0.75 line).",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P207",
+    "plant": {
+      "css": "#playfield { grid-template-columns: repeat(6,1fr) 5.55% repeat(6,1fr) 9% !important }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "cannot_tell": {
+        "check": "P207"
+      }
+    }
+  },
+  {
+    "id": "P2-P207-L075-FAIL",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "A bar 5.3% wide is 0.71-0.73 of a point, under the 0.75 line, so P207 must tell (aspect narrow, measured point).",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P207",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</style></head>",
+          "new": "</style><style>#bar{left:42.3%;width:5.3%}</style></head>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P207",
+        "aspect": "narrow",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "a piece"
+        ],
+        "measured": [
+          "the bar is"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P207-L08-CANT",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "A bar 5.65% wide is 0.76-0.78 of a point, in the 0.75-0.8 can't-tell band, so P207 can't tell (just-pass pair at the 0.8 line).",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P207",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</style></head>",
+          "new": "</style><style>#bar{left:42.125%;width:5.65%}</style></head>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "cannot_tell": {
+        "check": "P207"
+      }
+    }
+  },
+  {
+    "id": "P2-P207-L08-PASS",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "A bar 6% of the playfield is 0.83-0.86 of a point, just over the 0.8 pass line, so P207 must stay silent (just-pass pair at the 0.8 line).",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P207",
+    "plant": {
+      "css": "#playfield { grid-template-columns: repeat(6,1fr) 6% repeat(6,1fr) 9% !important }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P2-P207-L125-PASS",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "A bar 8.3% of the playfield is 1.19-1.20 of a point, just under the 1.25 pass line, so P207 must stay silent (just-pass pair at the 1.25 line).",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P207",
+    "plant": {
+      "css": "#playfield { grid-template-columns: repeat(6,1fr) 8.3% repeat(6,1fr) 9% !important }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P2-P207-L125-CANT",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "A bar 9.1% wide is 1.28-1.31 of a point, just inside the 1.25-1.4 can't-tell band, so P207 can't tell (just-fail pair at the 1.25 line).",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P207",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</style></head>",
+          "new": "</style><style>#bar{left:40.4%;width:9.1%}</style></head>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "cannot_tell": {
+        "check": "P207"
+      }
+    }
+  },
+  {
+    "id": "P2-P207-L14-CANT",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "A bar 8.9% of the playfield is 1.29-1.30 of a point, inside the 1.25-1.4 can't-tell band, so P207 can't tell (just-pass pair at the 1.4 line).",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P207",
+    "plant": {
+      "css": "#playfield { grid-template-columns: repeat(6,1fr) 8.9% repeat(6,1fr) 9% !important }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "cannot_tell": {
+        "check": "P207"
+      }
+    }
+  },
+  {
+    "id": "P2-P207-L14-FAIL",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "A bar 10.2% wide is 1.45-1.49 of a point, over the 1.4 line, so P207 must tell (aspect wide, measured point).",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P207",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</style></head>",
+          "new": "</style><style>#bar{left:39.85%;width:10.2%}</style></head>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P207",
+        "aspect": "wide",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "a piece"
+        ],
+        "measured": [
+          "the bar is"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P208-L075-CANT",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "A tray 5.7% of the playfield is 0.77-0.78 of a point, just inside the 0.75-0.8 can't-tell band, so P208 can't tell (just-fail pair at the 0.75 line).",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P208",
+    "plant": {
+      "css": "#playfield { grid-template-columns: repeat(6,1fr) 6.5% repeat(6,1fr) 5.7% !important }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "cannot_tell": {
+        "check": "P208"
+      }
+    }
+  },
+  {
+    "id": "P2-P208-L075-FAIL",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "A tray 5.45% wide is 0.72-0.74 of a point, under the 0.75 line, so P208 must tell (aspect narrow, measured point).",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P208",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</style></head>",
+          "new": "</style><style>#bar{left:43.5%}#off-tray{left:94.55%;width:5.45%}</style></head>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P208",
+        "aspect": "narrow",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "a piece"
+        ],
+        "measured": [
+          "the off tray is"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P208-L08-CANT",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "A tray 5.8% wide is 0.76-0.79 of a point, in the 0.75-0.8 can't-tell band, so P208 can't tell (just-pass pair at the 0.8 line).",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P208",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</style></head>",
+          "new": "</style><style>#bar{left:43.3%}#off-tray{left:94.2%;width:5.8%}</style></head>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "cannot_tell": {
+        "check": "P208"
+      }
+    }
+  },
+  {
+    "id": "P2-P208-L08-PASS",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "A tray 6.2% of the playfield is 0.84-0.86 of a point, just over the 0.8 pass line, so P208 must stay silent (just-pass pair at the 0.8 line).",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P208",
+    "plant": {
+      "css": "#playfield { grid-template-columns: repeat(6,1fr) 6.5% repeat(6,1fr) 6.2% !important }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P2-P208-L15-PASS",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "A tray 10.1% of the playfield is 1.44-1.46 of a point, just under the 1.5 pass line, so P208 must stay silent (just-pass pair at the 1.5 line).",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P208",
+    "plant": {
+      "css": "#playfield { grid-template-columns: repeat(6,1fr) 6.5% repeat(6,1fr) 10.1% !important }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P2-P208-L15-CANT",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "A tray 10.95% wide is 1.53-1.57 of a point, just inside the 1.5-1.65 can't-tell band, so P208 can't tell (just-fail pair at the 1.5 line).",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P208",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</style></head>",
+          "new": "</style><style>#bar{left:40.7%}#off-tray{left:89.05%;width:10.95%}</style></head>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "cannot_tell": {
+        "check": "P208"
+      }
+    }
+  },
+  {
+    "id": "P2-P208-L165-CANT",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "A tray 10.7% of the playfield is 1.54-1.55 of a point, inside the 1.5-1.65 can't-tell band, so P208 can't tell (just-pass pair at the 1.65 line).",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P208",
+    "plant": {
+      "css": "#playfield { grid-template-columns: repeat(6,1fr) 6.5% repeat(6,1fr) 10.7% !important }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "cannot_tell": {
+        "check": "P208"
+      }
+    }
+  },
+  {
+    "id": "P2-P208-L165-FAIL",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "A tray 12% wide is 1.70-1.74 of a point, over the 1.65 line, so P208 must tell (aspect wide, measured point).",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P208",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</style></head>",
+          "new": "</style><style>#bar{left:40.2%}#off-tray{left:88%;width:12%}</style></head>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P208",
+        "aspect": "wide",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "one and a half points"
+        ],
+        "measured": [
+          "the off tray is"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P209-L10-PASS",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "At the 1100px breakpoint the tray narrows to 8.2% of the playfield, changing its share of the board by about 9% - just under the 10% line - so P209 must stay silent (just-pass pair at the 10% share line).",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P209",
+    "plant": {
+      "css": "@media (max-width:1100px) { #playfield { grid-template-columns: repeat(6,1fr) 6.5% repeat(6,1fr) 8.2% !important } }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P2-P209-L10-FAIL",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "At the 1100px breakpoint the tray narrows to 6.5% (from 9%), changing its share of the board by about 28% - over the 10% line - so P209 must tell (aspect changed, measured share).",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P209",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</style></head>",
+          "new": "</style><style>@media (max-width:1100px){#off-tray{width:6.5% !important;left:93.5% !important}}</style></head>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P209",
+        "aspect": "share",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "every part of it keeps its place"
+        ],
+        "measured": [
+          "of the board's width, and it was"
+        ]
+      }
+    }
+  }
+]

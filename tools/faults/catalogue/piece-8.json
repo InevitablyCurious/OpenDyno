@@ -1,0 +1,326 @@
+[
+  {
+    "id": "P8-P801-CAP",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "A point holding seven or more draws six checkers at most, so removing the cap and drawing every checker must be told by P801 as too many showing.",
+    "spec": "task/backgammon/prompts/pieces/08-tall-stacks.md P801",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "Math.min(count, 6)",
+          "new": "count"
+        }
+      ]
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610", "P701", "P702", "P703", "P704", "P705", "P706", "P707", "P708", "P709", "P801", "P802", "P803", "P804"],
+    "expect": {
+      "told": { "check": "P801", "aspect": "cap", "stage": 1 },
+      "text": {
+        "must": ["A point piled with pieces", "six at most", "with the total on the top one"]
+      }
+    }
+  },
+  {
+    "id": "P8-P801-FEW",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "A point holding six or more draws six checkers, so capping the draw at five must be told by P801 as too few showing.",
+    "spec": "task/backgammon/prompts/pieces/08-tall-stacks.md P801",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "Math.min(count, 6)",
+          "new": "Math.min(count, 5)"
+        }
+      ]
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610", "P701", "P702", "P703", "P704", "P705", "P706", "P707", "P708", "P709", "P801", "P802", "P803", "P804"],
+    "expect": {
+      "told": { "check": "P801", "aspect": "few", "stage": 1 },
+      "text": {
+        "must": ["so I can see how many are there"],
+        "first": { "must": ["a lot of pieces pile up"] },
+        "repeat": { "must": ["piled high with pieces"] }
+      }
+    }
+  },
+  {
+    "id": "P8-P802-COUNT",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "From seven up the top piece carries the integer total for that point, so writing one less into the badge must be told by P802 as the count not matching the stack.",
+    "spec": "task/backgammon/prompts/pieces/08-tall-stacks.md P802",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "badge.textContent = count;",
+          "new": "badge.textContent = count - 1;"
+        }
+      ]
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610", "P701", "P702", "P703", "P704", "P705", "P706", "P707", "P708", "P709", "P801", "P802", "P803", "P804"],
+    "expect": {
+      "told": { "check": "P802", "aspect": "count", "stage": 1 },
+      "text": {
+        "must": ["A point piled with pieces", "show me how many are there"]
+      }
+    }
+  },
+  {
+    "id": "P8-P802-SPOT",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The count badge rides the top (6th) drawn piece of a tall point, so putting it on the edge-most piece must be told by P802 as the count not on the top piece.",
+    "spec": "task/backgammon/prompts/pieces/08-tall-stacks.md P802",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "if (count > 6 && stackPos === drawn - 1)",
+          "new": "if (count > 6 && stackPos === 0)"
+        }
+      ]
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610", "P701", "P702", "P703", "P704", "P705", "P706", "P707", "P708", "P709", "P801", "P802", "P803", "P804"],
+    "expect": {
+      "told": { "check": "P802", "aspect": "spot", "stage": 1 },
+      "text": {
+        "must": ["Their checks of the page", "the piece at the top of a stack of seven or more", "the total number on the point"],
+        "measured": ["the count of point 6", "isn't on the piece at the top of the stack"]
+      }
+    }
+  },
+  {
+    "id": "P8-P803-SIX",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "A stack of six tightens its step so all six fit within the point, so tightening only stacks above six must be told by P803 as six still at the shorter stacks' spacing.",
+    "spec": "task/backgammon/prompts/pieces/08-tall-stacks.md P803",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "if (count > 5)",
+          "new": "if (count > 6)"
+        }
+      ]
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610", "P701", "P702", "P703", "P704", "P705", "P706", "P707", "P708", "P709", "P801", "P802", "P803", "P804"],
+    "expect": {
+      "told": { "check": "P803", "aspect": "six", "stage": 1 },
+      "text": {
+        "must": ["Their measurements", "a stack of six"],
+        "first": { "must": ["sits a little tighter"] },
+        "repeat": { "must": ["is still drawn at the shorter stacks' spacing"] },
+        "measured": ["the six checkers of point 6", "and those of a shorter stack"]
+      }
+    }
+  },
+  {
+    "id": "P8-P804-PLACE",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "A tall stack stands centred on its point, so shifting the hold-six stacks sideways by 0.8 of a point must be told by P804 as a piece nearer another point.",
+    "spec": "task/backgammon/prompts/pieces/08-tall-stacks.md P804",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "translate(${x}px, ${y}px)",
+          "new": "translate(${(count===6 && [4,8,21].includes(Number(loc))) ? x + 0.8*pointDivs[6].offsetWidth : x}px, ${y}px)"
+        }
+      ]
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610", "P701", "P702", "P703", "P704", "P705", "P706", "P707", "P708", "P709", "P801", "P802", "P803", "P804"],
+    "expect": {
+      "told": { "check": "P804", "aspect": "place", "stage": 1 },
+      "text": {
+        "must": ["don't sit on their points", "drawn off to the side or floating in the wrong place", "I expect each stack to stand as a single straight column of pieces on its point"]
+      }
+    }
+  },
+  {
+    "id": "P8-P804-CASCADE",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Every stack stands straight along its point, so fanning tall stacks sideways by 0.05 of a point per piece must be told by P804 as the checkers drifting sideways.",
+    "spec": "task/backgammon/prompts/pieces/08-tall-stacks.md P804",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "const x = d.offsetLeft + d.offsetWidth / 2 - csize / 2;",
+          "new": "const x = d.offsetLeft + d.offsetWidth / 2 - csize / 2 + (count >= 6 ? (index - (count - 1) / 2) * 0.05 * d.offsetWidth : 0);"
+        }
+      ]
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610", "P701", "P702", "P703", "P704", "P705", "P706", "P707", "P708", "P709", "P801", "P802", "P803", "P804"],
+    "expect": {
+      "told": { "check": "P804", "aspect": "cascade", "stage": 1 },
+      "text": {
+        "must": ["Their measurements"],
+        "first": { "must": ["stand straight along its point"] },
+        "repeat": { "must": ["the stack still drifts sideways"] },
+        "measured": ["point 6's checkers drift", "to the side"]
+      }
+    }
+  },
+  {
+    "id": "P8-P804-OFFBOARD",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "A tall stack starts inside the board's top edge, so lifting the top tall stacks 0.7 of a checker past the top edge must be told by P804 as a piece drawn off the edge of the board.",
+    "spec": "task/backgammon/prompts/pieces/08-tall-stacks.md P804",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "return { x, y: d.offsetTop + index * step };",
+          "new": "return { x, y: d.offsetTop + index * step - (count >= 6 ? 0.7 * csize : 0) };"
+        }
+      ]
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610", "P701", "P702", "P703", "P704", "P705", "P706", "P707", "P708", "P709", "P801", "P802", "P803", "P804"],
+    "expect": {
+      "told": { "check": "P804", "aspect": "offboard", "stage": 1 },
+      "text": {
+        "must": ["Some of my pieces", "drawn off the edge of the board"]
+      }
+    }
+  },
+  {
+    "id": "P8-P804-SIDE",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Checkers sit centred on their point's column, so shifting tall stacks 0.4 of a point sideways must be told by P804 as off to one side of the point.",
+    "spec": "task/backgammon/prompts/pieces/08-tall-stacks.md P804",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "const x = d.offsetLeft + d.offsetWidth / 2 - csize / 2;",
+          "new": "const x = d.offsetLeft + d.offsetWidth / 2 - csize / 2 + (count >= 6 ? 0.4 * d.offsetWidth : 0);"
+        }
+      ]
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610", "P701", "P702", "P703", "P704", "P705", "P706", "P707", "P708", "P709", "P801", "P802", "P803", "P804"],
+    "expect": {
+      "told": { "check": "P804", "aspect": "side", "stage": 1 },
+      "text": {
+        "must": ["The pieces", "do not sit perfectly on center of their point, they are off to one side"]
+      }
+    }
+  },
+  {
+    "id": "P8-P804-UP",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The bottom hold-six stacks sit in the bottom half of the board, so lifting them one point-cell upward must be told by P804 as pieces for the bottom points drawn too far up the board.",
+    "spec": "task/backgammon/prompts/pieces/08-tall-stacks.md P804",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "return { x, y: d.offsetTop + d.offsetHeight - csize - index * step };",
+          "new": "return { x, y: d.offsetTop + d.offsetHeight - csize - index * step - (count >= 6 && (loc === 8 || loc === 4) ? d.offsetHeight : 0) };"
+        }
+      ]
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610", "P701", "P702", "P703", "P704", "P705", "P706", "P707", "P708", "P709", "P801", "P802", "P803", "P804"],
+    "expect": {
+      "told": { "check": "P804", "aspect": "up", "stage": 1 },
+      "text": {
+        "must": ["Some pieces for the bottom points", "drawn too far up the board"]
+      }
+    }
+  },
+  {
+    "id": "P8-P804-DOWN",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The top hold-six stack on point 21 sits in the top half of the board, so lowering it one point-cell downward must be told by P804 as pieces for the top points drawn too far down the board.",
+    "spec": "task/backgammon/prompts/pieces/08-tall-stacks.md P804",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "return { x, y: d.offsetTop + index * step };",
+          "new": "return { x, y: d.offsetTop + index * step + (count >= 6 && loc === 21 ? d.offsetHeight : 0) };"
+        }
+      ]
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610", "P701", "P702", "P703", "P704", "P705", "P706", "P707", "P708", "P709", "P801", "P802", "P803", "P804"],
+    "expect": {
+      "told": { "check": "P804", "aspect": "down", "stage": 1 },
+      "text": {
+        "must": ["Some pieces for the top points", "drawn too far down the board"]
+      }
+    }
+  },
+  {
+    "id": "P8-P804-RIM",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "A stack starts right at the wide edge of its point with no gap, so moving the hold-six stack on point 8 inward by 0.6 of a checker must be told by P804 as a stack not starting at the edge.",
+    "spec": "task/backgammon/prompts/pieces/08-tall-stacks.md P804",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "return { x, y: d.offsetTop + d.offsetHeight - csize - index * step };",
+          "new": "return { x, y: d.offsetTop + d.offsetHeight - csize - index * step - (count >= 6 && loc === 8 ? 0.6 * csize : 0) };"
+        }
+      ]
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610", "P701", "P702", "P703", "P704", "P705", "P706", "P707", "P708", "P709", "P801", "P802", "P803", "P804"],
+    "expect": {
+      "told": { "check": "P804", "aspect": "rim", "stage": 1 },
+      "text": {
+        "must": ["Some of the stacks", "don't start at the edge of the board", "start right at the edge, at the wide end of its point"]
+      }
+    }
+  },
+  {
+    "id": "P8-P804-PAST",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "A stack ends within its point's wide edge, so pushing the hold-six stack on point 8 outward by 0.32 of a checker must be told by P804 as pieces hanging over the edge, past the end of their point.",
+    "spec": "task/backgammon/prompts/pieces/08-tall-stacks.md P804",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "return { x, y: d.offsetTop + d.offsetHeight - csize - index * step };",
+          "new": "return { x, y: d.offsetTop + d.offsetHeight - csize - index * step + (count >= 6 && loc === 8 ? 0.32 * csize : 0) };"
+        }
+      ]
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610", "P701", "P702", "P703", "P704", "P705", "P706", "P707", "P708", "P709", "P801", "P802", "P803", "P804"],
+    "expect": {
+      "told": { "check": "P804", "aspect": "past", "stage": 1 },
+      "text": {
+        "must": ["Some of my pieces", "hang over the edge of the board"],
+        "first": { "must": ["past the end of their point"] }
+      }
+    }
+  },
+  {
+    "id": "P8-GOOD-GOLDEN",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The golden page with no plant passes all sixty-seven piece-1 to piece-8 checks at every window with nothing told.",
+    "spec": "task/backgammon/prompts/pieces/08-tall-stacks.md",
+    "plant": {
+      "css": ""
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610", "P701", "P702", "P703", "P704", "P705", "P706", "P707", "P708", "P709", "P801", "P802", "P803", "P804"],
+    "expect": {
+      "pass": true
+    }
+  }
+]
+

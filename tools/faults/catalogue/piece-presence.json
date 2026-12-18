@@ -2,7 +2,7 @@
   {
     "id": "P1-P101-CONSOLE-01light",
     "phase": "piece",
-    "board": "01-light",
+    "board": "piece-1/01-light",
     "side": "n-a",
     "rule": "The page opens at both host names with no error in the console or on the page, so a console.error on load is caught by P101.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P101",
@@ -23,7 +23,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -44,7 +46,7 @@
   {
     "id": "P1-P101-CONSOLE-02dark",
     "phase": "piece",
-    "board": "02-dark",
+    "board": "piece-1/02-dark",
     "side": "n-a",
     "rule": "The page opens at both host names with no error in the console or on the page, so a console.error on load is caught by P101.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P101",
@@ -65,7 +67,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -86,7 +90,7 @@
   {
     "id": "P1-P101-PAGE-03thick",
     "phase": "piece",
-    "board": "03-thick",
+    "board": "piece-1/03-thick",
     "side": "n-a",
     "rule": "The page opens at both host names with no error in the console or on the page, so an uncaught exception on load is caught by P101.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P101",
@@ -107,7 +111,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -128,7 +134,7 @@
   {
     "id": "P1-P101-PAGE-04thin",
     "phase": "piece",
-    "board": "04-thin",
+    "board": "piece-1/04-thin",
     "side": "n-a",
     "rule": "The page opens at both host names with no error in the console or on the page, so an uncaught exception on load is caught by P101.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P101",
@@ -149,7 +155,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -170,7 +178,7 @@
   {
     "id": "P1-P102-MISSING-01light",
     "phase": "piece",
-    "board": "01-light",
+    "board": "piece-1/01-light",
     "side": "n-a",
     "rule": "The fixed hidden names of piece 1 are each on the page once, so a removed cubeVal hook is caught by P102.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P102",
@@ -191,7 +199,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -212,7 +222,7 @@
   {
     "id": "P1-P102-MISSING-05noframe",
     "phase": "piece",
-    "board": "05-noframe",
+    "board": "piece-1/05-noframe",
     "side": "n-a",
     "rule": "The fixed hidden names of piece 1 are each on the page once, so a removed cubeVal hook is caught by P102.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P102",
@@ -233,7 +243,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -254,7 +266,7 @@
   {
     "id": "P1-P102-DUP-02dark",
     "phase": "piece",
-    "board": "02-dark",
+    "board": "piece-1/02-dark",
     "side": "n-a",
     "rule": "The fixed hidden names of piece 1 are each on the page once, so a duplicated dice hook is caught by P102.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P102",
@@ -275,7 +287,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -296,7 +310,7 @@
   {
     "id": "P1-P102-DUP-06rounded",
     "phase": "piece",
-    "board": "06-rounded",
+    "board": "piece-1/06-rounded",
     "side": "n-a",
     "rule": "The fixed hidden names of piece 1 are each on the page once, so a duplicated dice hook is caught by P102.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P102",
@@ -317,7 +331,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -338,7 +354,7 @@
   {
     "id": "P1-P103-NOTHING-03thick",
     "phase": "piece",
-    "board": "03-thick",
+    "board": "piece-1/03-thick",
     "side": "n-a",
     "rule": "Hiding the part tagged \"board\" changes one solid block of the picture, so when nothing on the page changed when the part tagged \"board\" was hidden P103 must tell.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P103",
@@ -353,7 +369,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -374,7 +392,7 @@
   {
     "id": "P1-P103-NOTHING-07boxtight",
     "phase": "piece",
-    "board": "07-boxtight",
+    "board": "piece-1/07-boxtight",
     "side": "n-a",
     "rule": "Hiding the part tagged \"board\" changes one solid block of the picture, so when nothing on the page changed when the part tagged \"board\" was hidden P103 must tell.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P103",
@@ -389,7 +407,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -410,7 +430,7 @@
   {
     "id": "P1-P103-HOLES-04thin",
     "phase": "piece",
-    "board": "04-thin",
+    "board": "piece-1/04-thin",
     "side": "n-a",
     "rule": "Hiding the part tagged \"board\" changes one solid block of the picture, so when something covers it and a good part of the board did not change when it was hidden P103 must tell.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P103",
@@ -425,7 +445,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -446,7 +468,7 @@
   {
     "id": "P1-P103-HOLES-08finished",
     "phase": "piece",
-    "board": "08-finished",
+    "board": "piece-1/08-finished",
     "side": "n-a",
     "rule": "Hiding the part tagged \"board\" changes one solid block of the picture, so when something covers it and a good part of the board did not change when it was hidden P103 must tell.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P103",
@@ -461,7 +483,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -482,7 +506,7 @@
   {
     "id": "P1-P107-SCROLLX-01light",
     "phase": "piece",
-    "board": "01-light",
+    "board": "piece-1/01-light",
     "side": "n-a",
     "rule": "Nothing on the page scrolls either way and no edge of the board is cut off, so a board wider than the window is caught by P107.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P107",
@@ -497,7 +521,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -515,7 +541,7 @@
   {
     "id": "P1-P107-SCROLLX-05noframe",
     "phase": "piece",
-    "board": "05-noframe",
+    "board": "piece-1/05-noframe",
     "side": "n-a",
     "rule": "Nothing on the page scrolls either way and no edge of the board is cut off, so a board wider than the window is caught by P107.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P107",
@@ -530,7 +556,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -548,7 +576,7 @@
   {
     "id": "P1-P107-SCROLLY-02dark",
     "phase": "piece",
-    "board": "02-dark",
+    "board": "piece-1/02-dark",
     "side": "n-a",
     "rule": "Nothing on the page scrolls either way and no edge of the board is cut off, so a panel taller than the window is caught by P107.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P107",
@@ -563,7 +591,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -581,7 +611,7 @@
   {
     "id": "P1-P107-SCROLLY-06rounded",
     "phase": "piece",
-    "board": "06-rounded",
+    "board": "piece-1/06-rounded",
     "side": "n-a",
     "rule": "Nothing on the page scrolls either way and no edge of the board is cut off, so a panel taller than the window is caught by P107.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P107",
@@ -596,7 +626,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -614,7 +646,7 @@
   {
     "id": "P1-P107-CLIP-03thick",
     "phase": "piece",
-    "board": "03-thick",
+    "board": "piece-1/03-thick",
     "side": "n-a",
     "rule": "Nothing on the page scrolls either way and no edge of the board is cut off, so a board edge past the window is caught by P107.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P107",
@@ -629,7 +661,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -650,7 +684,7 @@
   {
     "id": "P1-P107-CLIP-07boxtight",
     "phase": "piece",
-    "board": "07-boxtight",
+    "board": "piece-1/07-boxtight",
     "side": "n-a",
     "rule": "Nothing on the page scrolls either way and no edge of the board is cut off, so a board edge past the window is caught by P107.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P107",
@@ -665,7 +699,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -686,9 +722,9 @@
   {
     "id": "P1-GOOD-01light",
     "phase": "piece",
-    "board": "01-light",
+    "board": "piece-1/01-light",
     "side": "n-a",
-    "rule": "A good piece-1 board passes all eight checks at every window.",
+    "rule": "A good piece-1 board passes all nine checks at every window.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
     "plant": {
       "css": ""
@@ -701,7 +737,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "pass": true
@@ -710,9 +748,9 @@
   {
     "id": "P1-GOOD-02dark",
     "phase": "piece",
-    "board": "02-dark",
+    "board": "piece-1/02-dark",
     "side": "n-a",
-    "rule": "A good piece-1 board passes all eight checks at every window.",
+    "rule": "A good piece-1 board passes all nine checks at every window.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
     "plant": {
       "css": ""
@@ -725,7 +763,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "pass": true
@@ -734,9 +774,9 @@
   {
     "id": "P1-GOOD-03thick",
     "phase": "piece",
-    "board": "03-thick",
+    "board": "piece-1/03-thick",
     "side": "n-a",
-    "rule": "A good piece-1 board passes all eight checks at every window.",
+    "rule": "A good piece-1 board passes all nine checks at every window.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
     "plant": {
       "css": ""
@@ -749,7 +789,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "pass": true
@@ -758,9 +800,9 @@
   {
     "id": "P1-GOOD-04thin",
     "phase": "piece",
-    "board": "04-thin",
+    "board": "piece-1/04-thin",
     "side": "n-a",
-    "rule": "A good piece-1 board passes all eight checks at every window.",
+    "rule": "A good piece-1 board passes all nine checks at every window.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
     "plant": {
       "css": ""
@@ -773,7 +815,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "pass": true
@@ -782,9 +826,9 @@
   {
     "id": "P1-GOOD-05noframe",
     "phase": "piece",
-    "board": "05-noframe",
+    "board": "piece-1/05-noframe",
     "side": "n-a",
-    "rule": "A good piece-1 board passes all eight checks at every window.",
+    "rule": "A good piece-1 board passes all nine checks at every window.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
     "plant": {
       "css": ""
@@ -797,7 +841,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "pass": true
@@ -806,9 +852,9 @@
   {
     "id": "P1-GOOD-06rounded",
     "phase": "piece",
-    "board": "06-rounded",
+    "board": "piece-1/06-rounded",
     "side": "n-a",
-    "rule": "A good piece-1 board passes all eight checks at every window.",
+    "rule": "A good piece-1 board passes all nine checks at every window.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
     "plant": {
       "css": ""
@@ -821,7 +867,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "pass": true
@@ -830,9 +878,9 @@
   {
     "id": "P1-GOOD-07boxtight",
     "phase": "piece",
-    "board": "07-boxtight",
+    "board": "piece-1/07-boxtight",
     "side": "n-a",
-    "rule": "A good piece-1 board passes all eight checks at every window.",
+    "rule": "A good piece-1 board passes all nine checks at every window.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
     "plant": {
       "css": ""
@@ -845,7 +893,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "pass": true
@@ -854,9 +904,9 @@
   {
     "id": "P1-GOOD-08finished",
     "phase": "piece",
-    "board": "08-finished",
+    "board": "piece-1/08-finished",
     "side": "n-a",
-    "rule": "A good piece-1 board passes all eight checks at every window.",
+    "rule": "A good piece-1 board passes all nine checks at every window.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
     "plant": {
       "css": ""
@@ -869,7 +919,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "pass": true

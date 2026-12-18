@@ -1,0 +1,75 @@
+// Piece 9: the checkers on the bar, and the ones borne off.
+// What each check is for, and where its lines lie: checks.json. They are looked at in a game of ours (games.ts).
+
+import { OFF_AND_BAR } from "./games.ts";
+import { fail, unsure, type Rect } from "./look.ts";
+import { right } from "./layout.ts";
+import { SCREENS, size, test, type Sight } from "./sight.ts";
+import { pieces, stacksOf, type Piece, type Set } from "./stacks.ts";
+
+interface Away { s: Set; tagged: (loc: "bar" | "off", color: string) => Rect[]; of: (loc: "bar" | "off", color: string) => Piece[]; holds: (loc: "bar" | "off", color: string) => number }
+function away(sight: Sight): Away {
+  const game = sight.games[OFF_AND_BAR];
+  if (!game || game.doubt) unsure(game?.doubt ?? "no game was looked at");
+  const s = stacksOf(sight.screens[size(SCREENS[0])], game.checkers);
+  return { s, tagged: (loc, color) => (game.checkers ?? []).filter((c) => c.loc === loc && c.color === color).map((c) => c.box), of: (loc, color) => pieces(game.checkers).filter((c) => c.loc === loc && c.color === color && c.stands >= 0.05), holds: (loc, color) => game.api[loc][color] };
+}
+/** The piece as it is drawn: one that lies on its side isn't a circle. */
+const drawn = (c: Piece): Rect => c.drawn!;
+/** Two of them lie on one spot: the one underneath doesn't show. */
+const oneSpot = (all: Rect[], apart: number): boolean => all.some((a, i) => all.slice(i + 1).some((b) => a.w > 2 && Math.hypot(a.x + a.w / 2 - b.x - b.w / 2, a.y + a.h / 2 - b.y - b.h / 2) < apart));
+const within = (a: Rect, b: Rect, slack: number): boolean => a.x >= b.x - slack && right(a) <= right(b) + slack && a.y >= b.y - slack && a.y + a.h <= b.y + b.h + slack;
+
+test("[P901] REQ-BAR — a checker that was hit shows on the bar", ({ sight }) => {
+  const { s, of, holds } = away(sight), W = "[needs: P202 P701 P702 P902]";
+  for (const color of ["white", "black"]) {
+    const on = of("bar", color), want = holds("bar", color);
+    if (!on.length) fail(color === "white" ? `[aspect: mine] ${W} white has ${want} on the bar and none shows` : `[aspect: theirs] ${W} black has ${want} on the bar and none shows`);
+    if (on.length !== want) fail(`[aspect: count] ${W} ${color} has ${want} on the bar and ${on.length} show there`);
+    const off = on.find((c) => c.x < s.b.bar.x || c.x > right(s.b.bar) || c.y < s.b.bar.y || c.y > s.b.bar.y + s.b.bar.h);
+    const where = off && `it's drawn ${Math.round(Math.abs(off.x - s.b.bar.x - s.b.bar.w / 2))} px from the middle of the bar`;
+    if (off) fail(color === "white" ? `[aspect: mineoff] ${W} [seen: ${where}] ${where}` : `[aspect: theirsoff] ${W} [seen: ${where}] ${where}`);
+  }
+});
+
+test("[P902] REQ-BARPIECE — a checker on the bar looks like the others, each on its own spot", ({ sight }) => {
+  const { s, of, tagged } = away(sight), on = [...of("bar", "white"), ...of("bar", "black")];
+  if (oneSpot([...tagged("bar", "white"), ...tagged("bar", "black")], s.d / 3)) fail("[aspect: stacked] [needs: P701 P702] [seen: the bar shows fewer than are on it] two checkers on the bar are drawn on one spot");
+  for (const c of on) {
+    if (Math.abs(c.d - s.d) > 0.12 * s.d + 1.5) fail(`[aspect: size] [needs: P701 P702 P705] a ${c.color} checker on the bar is ${Math.round(c.d)} px across, and one on a point ${Math.round(s.d)} px`);
+  }
+});
+
+test("[P903] REQ-OFF — a checker that was borne off shows in the tray", ({ sight }) => {
+  const { s, of, holds } = away(sight), W = "[needs: P203 P701 P702 P906]";
+  for (const color of ["white", "black"]) {
+    const all = of("off", color), want = holds("off", color);
+    if (all.length < want) fail(`[aspect: off] ${W} ${color} has borne off ${want} and ${all.length} show`);
+    if (all.length > want) fail(`[aspect: count] ${W} ${color} has borne off ${want} and ${all.length} show`);
+    const out = all.find((c) => !within(drawn(c), s.b.tray, 0.15 * Math.min(s.b.tray.w, drawn(c).w)));
+    if (out) fail(`[aspect: outside] ${W} a ${color} checker that was borne off reaches past the off tray`);
+  }
+});
+
+test("[P904] REQ-LYING — a checker in the tray doesn't stand on its edge", ({ sight }) => {
+  const { of } = away(sight);
+  for (const c of [...of("off", "white"), ...of("off", "black")]) {
+    const box = Math.abs(c.box.w - drawn(c).w) <= 2 ? c.box : drawn(c);
+    // Seen from above it is a circle, and that is fine too: only one standing on its edge is wrong.
+    if (box.h > box.w + Math.max(2, 0.1 * box.h)) fail(`[aspect: lying] [needs: P701 P702 P903] a ${c.color} checker in the off tray is ${Math.round(box.w)} px wide and ${Math.round(box.h)} px tall`);
+  }
+});
+
+test("[P905] REQ-END — the player's checkers lie at their own end of the tray", ({ sight }) => {
+  const { s, of } = away(sight), centre = s.b.tray.y + s.b.tray.h / 2;
+  // White bears off past point 1, at the bottom.
+  const wrong = of("off", "white").filter((c) => c.y < centre);
+  if (wrong.length) fail(`[aspect: trayend] [needs: P303 P701 P702 P903] ${wrong.length} of white's checkers borne off lie at the computer's end`);
+});
+
+test("[P906] REQ-OWNSPOT — the checkers in the tray can be told apart", ({ sight }) => {
+  const { tagged } = away(sight);
+  for (const color of ["white", "black"]) {
+    if (oneSpot(tagged("off", color), 2)) fail(`[aspect: stacked] [needs: P701 P702] [seen: the off tray shows fewer than are in it] two ${color} checkers in the off tray are drawn on one spot`);
+  }
+});

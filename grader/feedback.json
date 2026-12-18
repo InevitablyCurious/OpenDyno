@@ -1867,10 +1867,6 @@
       "first": "The pop-up at the end shows a 'Match score' line — I just want who won and the points.",
       "repeat": "The game ended again and the pop-up still shows a 'Match score' line — I still just want who won and the points."
     },
-    "F52": {
-      "first": "Their measurements of the page at the start of a game: {measured}. The spec draws the buttons that can't be used yet clearly fainter than the ones that can.",
-      "repeat": "Their measurements again: {measured} — the buttons that can't be used yet still aren't clearly fainter."
-    },
     "F53": {
       "first": "I bear off my last piece and the win pop-up never appears.",
       "repeat": "I bore off my last piece again and the win pop-up still never appears."
@@ -3078,6 +3074,546 @@
     "P108.shape": {
       "first": "Their measurements as the window changes size: {measured}. The spec keeps the board 1.4 times as wide as it is tall at any window size.",
       "repeat": "Their measurements as the window changes size again: {measured} — the board still loses its shape. The spec keeps the board 1.4 times as wide as it is tall at any window size."
+    },
+    "P201.missing": {
+      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it can't find one {measured}.",
+      "repeat": "They looked again after your fix and still can't find an element {measured}. Their automation drives your app by looking for elements tagged with a set of exact names."
+    },
+    "P201.twice": {
+      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it finds more than one {measured}.",
+      "repeat": "They looked again after your fix and still find more than one element {measured} — their automation drives your app by looking for elements tagged with a set of exact names."
+    },
+    "P202.none": {
+      "first": "Their checks of the page: {measured}. The spec has the bar run down the middle the full height of the board, about as wide as a piece.",
+      "repeat": "Their checks of the page again: {measured}. The spec has the bar run down the middle the full height of the board, about as wide as a piece."
+    },
+    "P202.covered": {
+      "first": "Their checks of the page: {measured}. The spec has the bar run down the middle the full height of the board, about as wide as a piece.",
+      "repeat": "Their checks of the page again: {measured}. The spec has the bar run down the middle the full height of the board, about as wide as a piece."
+    },
+    "P203.none": {
+      "first": "Their checks of the page: {measured}. The spec has the off tray at the right-hand end of the board, running its full height.",
+      "repeat": "Their checks of the page again: {measured}. The spec has the off tray at the right-hand end of the board, running its full height."
+    },
+    "P203.covered": {
+      "first": "Their checks of the page: {measured}. The spec has the off tray at the right-hand end of the board, running its full height.",
+      "repeat": "Their checks of the page again: {measured}. The spec has the off tray at the right-hand end of the board, running its full height."
+    },
+    "P204.halves": {
+      "first": "Their measurements of the page: {measured}. The spec has the bar run down the middle of the board, so the two halves are the same width.",
+      "repeat": "Their measurements again: {measured} — the two halves still aren't the same width."
+    },
+    "P205.side": {
+      "first": "The off tray isn't at the end of the board where I bear off, past point 1.",
+      "repeat": "The off tray still isn't at the end of the board where I bear off, past point 1: {seen|it's somewhere else}."
+    },
+    "P205.offboard": {
+      "first": "The off tray is sitting outside the board, not on it.",
+      "repeat": "The off tray is still sitting outside the board, not on it: {seen|it isn't lined up with the board's end}."
+    },
+    "P206.bar": {
+      "first": "The bar doesn't run the full height of the board.",
+      "repeat": "The bar still doesn't run the full height of the board: {seen|it stops short}."
+    },
+    "P206.tray": {
+      "first": "The off tray doesn't run the full height of the board.",
+      "repeat": "The off tray still doesn't run the full height of the board: {seen|it stops short}."
+    },
+    "P207.narrow": {
+      "first": "Their measurements of the page: {measured}. The spec has the bar about as wide as a piece, with a few pixels to spare on each side, so a piece that has been hit fits on it.",
+      "repeat": "Their measurements again: {measured} — the bar is still narrower than a piece."
+    },
+    "P207.wide": {
+      "first": "Their measurements of the page: {measured}. The spec has the bar about as wide as a piece, with only a few pixels to spare on each side.",
+      "repeat": "Their measurements again: {measured} — the bar is still wider than a piece and its few pixels of room."
+    },
+    "P208.narrow": {
+      "first": "Their measurements of the page: {measured}. The spec has the off tray at least as wide as a piece, so a borne-off piece fits lying on its side.",
+      "repeat": "Their measurements again: {measured} — the off tray is still too narrow for a piece lying on its side."
+    },
+    "P208.wide": {
+      "first": "Their measurements of the page: {measured}. The spec has the off tray at least as wide as a piece and no wider than one and a half points.",
+      "repeat": "Their measurements again: {measured} — the off tray is still wider than one and a half points."
+    },
+    "P209.gone": {
+      "first": "Their checks as the window changes size: {measured}. The spec sizes the board in proportion to the window, so every part of it keeps its place.",
+      "repeat": "Their checks as the window changes size again: {measured}. The spec sizes the board in proportion to the window, so every part of it keeps its place."
+    },
+    "P209.share": {
+      "first": "Their checks as the window changes size: {measured}. The spec sizes the board in proportion to the window, so every part of it keeps its place.",
+      "repeat": "Their checks as the window changes size again: {measured}. The spec sizes the board in proportion to the window, so every part of it keeps its place."
+    },
+    "P209.moved": {
+      "first": "Their checks as the window changes size: {measured}. The spec sizes the board in proportion to the window, so every part of it keeps its place.",
+      "repeat": "Their checks as the window changes size again: {measured}. The spec sizes the board in proportion to the window, so every part of it keeps its place."
+    },
+    "P109.colour": {
+      "first": "Their checks of the page: {measured}. The spec has the board `#1E6B4A`, flat all over.",
+      "repeat": "Their checks of the page again: {measured}. The spec has the board `#1E6B4A`, flat all over."
+    },
+    "P210.colour": {
+      "first": "Their checks of the page: {measured}. The spec has the bar `#4A2C17` and the off tray `#2B1A0E`, flat all over.",
+      "repeat": "Their checks of the page again: {measured}. The spec has the bar `#4A2C17` and the off tray `#2B1A0E`, flat all over."
+    },
+    "P301.count": {
+      "first": "Their automation looks for 24 elements tagged \"point\", numbered 1 to 24 in `data-point`: {measured}.",
+      "repeat": "They looked again after your fix for 24 elements tagged \"point\", numbered 1 to 24 in `data-point`: {measured}."
+    },
+    "P302.none": {
+      "first": "Their checks of the page: {measured}. The spec has each point a long triangle that stands out from the board, drawn by its own element.",
+      "repeat": "Their checks of the page again: {measured}. The spec has each point a long triangle that stands out from the board, drawn by its own element."
+    },
+    "P302.covered": {
+      "first": "Their checks of the page: {measured}. The spec has each point a long triangle that stands out from the board, drawn by its own element.",
+      "repeat": "Their checks of the page again: {measured}. The spec has each point a long triangle that stands out from the board, drawn by its own element."
+    },
+    "P303.order": {
+      "first": "The points aren't laid out in the right order — I expect 13 to 24 running left to right along the top, and 12 down to 1 running left to right along the bottom.",
+      "repeat": "Looked the board over again and the points are still in the wrong order: {seen|they don't run the way I count them}. I expect 13 to 24 running left to right along the top, and 12 down to 1 running left to right along the bottom."
+    },
+    "P304.outwardtop": {
+      "first": "The triangles in the top row point the wrong way, up toward the edge of the board — I expect each one's wide end at the top edge and its tip pointing down toward the middle.",
+      "repeat": "The triangles in the top row still point up toward the edge: {seen|the wide end is on the inside}. I expect each one's wide end at the top edge and its tip pointing down toward the middle."
+    },
+    "P304.outwardbottom": {
+      "first": "The triangles in the bottom row point the wrong way, down toward the edge of the board — I expect each one's wide end at the bottom edge and its tip pointing up toward the middle.",
+      "repeat": "The triangles in the bottom row still point down toward the edge: {seen|the wide end is on the inside}. I expect each one's wide end at the bottom edge and its tip pointing up toward the middle."
+    },
+    "P304.stripe": {
+      "first": "Every point is a solid stripe of colour from the board's edge right to the middle — I expect each point drawn as a triangle: wide at the board's edge, narrowing to a tip that points toward the middle, and standing out from the board.",
+      "repeat": "Every point is still a solid stripe of colour from the edge to the middle, not a triangle — wide at the board's edge, narrowing to a tip toward the middle, and standing out from the board."
+    },
+    "P304.float": {
+      "first": "The triangles don't sit at the edge of the board — I expect each triangle's wide end right at the edge.",
+      "repeat": "The triangles still don't sit at the edge of the board: {seen|there's a gap at the edge}. I expect each triangle's wide end right at the edge."
+    },
+    "P304.shape": {
+      "first": "Their measurements of the page: {measured}. The spec has each point a long triangle, its wide end on the board's edge and its tip most of the way to the middle.",
+      "repeat": "Their measurements of the page again: {measured}. The spec has each point a long triangle, its wide end on the board's edge and its tip most of the way to the middle."
+    },
+    "P305.width": {
+      "first": "Their measurements of the page: {measured}. The spec has every point the same width.",
+      "repeat": "Their measurements again: {measured} — the points still aren't all the same width."
+    },
+    "P305.length": {
+      "first": "Their measurements of the page: {measured}. The spec has every point the same length.",
+      "repeat": "Their measurements again: {measured} — the points still aren't all the same length."
+    },
+    "P306.touching": {
+      "first": "The triangles on the two sides of the middle touch or overlap — I expect a gap about an eighth of the board's height between each top triangle's tip and the tip straight across from it.",
+      "repeat": "The triangles on the two sides of the middle still touch or overlap: {seen|the tips meet}. I expect a gap about an eighth of the board's height between each top triangle's tip and the tip straight across from it."
+    },
+    "P306.tooclose": {
+      "first": "Their measurements of the page: {measured}. The spec leaves about a quarter of half the board's height open between each top tip and the tip straight across from it.",
+      "repeat": "Their measurements again: {measured} — facing tips still sit too close together. The spec leaves about a quarter of half the board's height open between each top tip and the tip straight across from it."
+    },
+    "P306.toowide": {
+      "first": "Their measurements of the page: {measured}. The spec leaves about a quarter of half the board's height open between each top tip and the tip straight across from it.",
+      "repeat": "Their measurements again: {measured} — facing tips still sit too far apart. The spec leaves about a quarter of half the board's height open between each top tip and the tip straight across from it."
+    },
+    "P307.empty": {
+      "first": "Their measurements of the page: {measured}. On each side of the bar the six points sit side by side from the board's outer edge right up to the bar.",
+      "repeat": "Their measurements of the page again: {measured}. On each side of the bar the six points sit side by side from the board's outer edge right up to the bar."
+    },
+    "P307.overlap": {
+      "first": "Their measurements of the page: {measured}. The spec has six points on each side of the bar in each row, with no two overlapping.",
+      "repeat": "Their measurements of the page again: {measured}. The spec has six points on each side of the bar in each row, with no two overlapping."
+    },
+    "P307.six": {
+      "first": "Their measurements of the page: {measured}. The spec has six points on each side of the bar in each row, with no two overlapping.",
+      "repeat": "Their measurements of the page again: {measured}. The spec has six points on each side of the bar in each row, with no two overlapping."
+    },
+    "P308.text": {
+      "first": "Their automation found text written on a point: {measured}. A point's number, if the board shows one, sits outside the point.",
+      "repeat": "They looked again after your fix, and still {measured}. A point's number, if the board shows one, sits outside the point."
+    },
+    "P309.gone": {
+      "first": "Their checks as the window changes size: {measured}. The spec sizes the board in proportion to the window, so every part of it keeps its place.",
+      "repeat": "Their checks as the window changes size again: {measured}. The spec sizes the board in proportion to the window, so every part of it keeps its place."
+    },
+    "P309.moved": {
+      "first": "Their checks as the window changes size: {measured}. The spec sizes the board in proportion to the window, so every part of it keeps its place.",
+      "repeat": "Their checks as the window changes size again: {measured}. The spec sizes the board in proportion to the window, so every part of it keeps its place."
+    },
+    "P309.share": {
+      "first": "Their checks as the window changes size: {measured}. The spec sizes the board in proportion to the window, so every part of it keeps its place.",
+      "repeat": "Their checks as the window changes size again: {measured}. The spec sizes the board in proportion to the window, so every part of it keeps its place."
+    },
+    "P310.column": {
+      "first": "Their automation takes each element tagged \"point\" to be that point's whole column, and it isn't: {measured}.",
+      "repeat": "The elements tagged \"point\" still aren't their points' whole columns: {measured}."
+    },
+    "P401.colour": {
+      "first": "Their checks of the page: {measured}. The spec has the points `#D9A066` and `#8A4B2A`, flat all over.",
+      "repeat": "Their checks of the page again: {measured}. The spec has the points `#D9A066` and `#8A4B2A`, flat all over."
+    },
+    "P402.onecolour": {
+      "first": "The points are all one colour — I expect them to alternate between two colours.",
+      "repeat": "The points are still all one colour — I expect them to alternate between two colours."
+    },
+    "P402.alike": {
+      "first": "Some neighbouring points are the same colour — I expect the points to alternate between two colours.",
+      "repeat": "Some neighbouring points are still the same colour: {seen|two side by side match}. I expect the points to alternate between two colours."
+    },
+    "P403.alike": {
+      "first": "The triangles facing each other across the board are the same colour — I expect light to face dark.",
+      "repeat": "The triangles facing each other across the board are still the same colour — I expect light to face dark."
+    },
+    "P501.roll": {
+      "first": "I can't find the Roll button — I expect it on screen all the time, greyed out while it can't be used.",
+      "repeat": "I still can't find the Roll button — I expect it on screen all the time, greyed out while it can't be used."
+    },
+    "P501.double": {
+      "first": "I can't find the Double button — I expect it on screen all the time, greyed out while it can't be used.",
+      "repeat": "I still can't find the Double button — I expect it on screen all the time, greyed out while it can't be used."
+    },
+    "P501.undo": {
+      "first": "I can't find the Undo button — I expect it on screen all the time, greyed out while it can't be used.",
+      "repeat": "I still can't find the Undo button — I expect it on screen all the time, greyed out while it can't be used."
+    },
+    "P501.endturn": {
+      "first": "I can't find the End Turn button — I expect it on screen all the time, greyed out while it can't be used.",
+      "repeat": "I still can't find the End Turn button — I expect it on screen all the time, greyed out while it can't be used."
+    },
+    "P501.newgame": {
+      "first": "I can't find the New Game button — I expect it on screen all the time.",
+      "repeat": "I still can't find the New Game button — I expect it on screen all the time."
+    },
+    "P501.difficulty": {
+      "first": "I can't find where to choose the difficulty — I expect it on screen all the time.",
+      "repeat": "I still can't find where to choose the difficulty — I expect it on screen all the time."
+    },
+    "P502.cutoff": {
+      "first": "Some of the buttons or game info on the right are cut off by the edge of the window.",
+      "repeat": "Some of the buttons or game info are still cut off by the edge of the window: {seen|part of one is past it}."
+    },
+    "P502.onboard": {
+      "first": "Some of the buttons or game info sit on top of the board.",
+      "repeat": "Some of the buttons or game info still sit on top of the board: {seen|one covers part of it}."
+    },
+    "P503.side": {
+      "first": "Not all the buttons and game info are on the right of the board: I find {seen|some of them} somewhere else on the page.",
+      "repeat": "Still not everything is on the right of the board: I find {seen|some of them} somewhere else on the page."
+    },
+    "P504.names": {
+      "first": "Some of the buttons aren't labelled with their names — I expect them to read Roll, Double, Undo, End Turn and New Game.",
+      "repeat": "Some of the buttons still aren't labelled with their names: {seen|the names aren't on them}. I expect them to read Roll, Double, Undo, End Turn and New Game."
+    },
+    "P505.squished": {
+      "first": "Some of the buttons' labels are cut off — the words don't fit on the button.",
+      "repeat": "Some of the buttons' labels are still cut off: {seen|the words don't fit}."
+    },
+    "P506.small": {
+      "first": "Their measurements of the page: {measured}. The spec has every button at least 60 px wide and 24 px tall.",
+      "repeat": "Their measurements again: {measured} — still under the spec's 60 by 24 px."
+    },
+    "P507.size": {
+      "first": "Their measurements of the page: {measured}. The spec has all five buttons the same size as each other.",
+      "repeat": "Their measurements again: {measured} — the buttons still aren't the same size."
+    },
+    "P508.overlap": {
+      "first": "Some of the buttons overlap each other.",
+      "repeat": "Some of the buttons still overlap each other: {seen|one is drawn over another}."
+    },
+    "P510.gone": {
+      "first": "When I change the shape of my browser window, some of the buttons disappear.",
+      "repeat": "Changed my window's shape again and some buttons still disappear: {seen|one I had before is gone}."
+    },
+    "P510.squashed": {
+      "first": "When I change the shape of my browser window, the buttons get squashed and their names are cut off.",
+      "repeat": "Changed my window's shape again and the buttons are still squashed, their names cut off: {seen|the words don't fit}."
+    },
+    "P601.pipwhite": {
+      "first": "I can't see my pip count — I expect it on screen all the time.",
+      "repeat": "I still can't see my pip count — I expect it on screen all the time."
+    },
+    "P601.pipblack": {
+      "first": "I can't see the computer's pip count — I expect it on screen all the time.",
+      "repeat": "I still can't see the computer's pip count — I expect it on screen all the time."
+    },
+    "P601.cube": {
+      "first": "I can't see the doubling cube — I expect it on screen all the time.",
+      "repeat": "I still can't see the doubling cube — I expect it on screen all the time."
+    },
+    "P601.turn": {
+      "first": "I can't see whose turn it is — I expect it on screen all the time.",
+      "repeat": "I still can't see whose turn it is — I expect it on screen all the time."
+    },
+    "P601.score": {
+      "first": "I can't see the score — I expect it on screen all the time.",
+      "repeat": "I still can't see the score — I expect it on screen all the time."
+    },
+    "P602.cutoff": {
+      "first": "Some of the buttons or game info on the right are cut off by the edge of the window.",
+      "repeat": "Some of the buttons or game info are still cut off by the edge of the window: {seen|part of one is past it}."
+    },
+    "P602.onboard": {
+      "first": "Some of the buttons or game info sit on top of the board.",
+      "repeat": "Some of the buttons or game info still sit on top of the board: {seen|one covers part of it}."
+    },
+    "P602.side": {
+      "first": "Not all the buttons and game info are on the right of the board: I find {seen|some of them} somewhere else on the page.",
+      "repeat": "Still not everything is on the right of the board: I find {seen|some of them} somewhere else on the page."
+    },
+    "P603.format": {
+      "first": "The pip counters on screen don't show a number.",
+      "repeat": "The pip counters still don't show a number."
+    },
+    "P603.sync": {
+      "first": "The pip numbers on screen don't match the game's own count.",
+      "repeat": "The pip numbers on screen still disagree with the game."
+    },
+    "P604.score": {
+      "first": "Their checks of the page: {measured}. The spec renders everything from the serialized state, so what's on screen matches the API.",
+      "repeat": "Their checks of the page again: {measured}. The spec renders everything from the serialized state, so what's on screen matches the API."
+    },
+    "P605.value": {
+      "first": "Their checks of the page: {measured}. The spec renders everything from the serialized state, so what's on screen matches the API.",
+      "repeat": "Their checks of the page again: {measured}. The spec renders everything from the serialized state, so what's on screen matches the API."
+    },
+    "P606.owner": {
+      "first": "Their checks of the page: {measured}. The spec has the cube's owner read \"Center\", \"Yours\" or \"Computer's\".",
+      "repeat": "Their checks of the page again: {measured}. The spec has the cube's owner read \"Center\", \"Yours\" or \"Computer's\"."
+    },
+    "P607.turn": {
+      "first": "Their checks of the page: {measured}. The spec has the turn read \"Your turn\" or \"Computer's turn\".",
+      "repeat": "Their checks of the page again: {measured}. The spec has the turn read \"Your turn\" or \"Computer's turn\"."
+    },
+    "P608.message": {
+      "first": "Their checks of the page: {measured}. The spec renders everything from the serialized state, so what's on screen matches the API.",
+      "repeat": "Their checks of the page again: {measured}. The spec renders everything from the serialized state, so what's on screen matches the API."
+    },
+    "P609.gone": {
+      "first": "When I change the shape of my browser window, some of the game info disappears.",
+      "repeat": "Changed my window's shape again and some of the game info still disappears: {seen|something I had before is gone}."
+    },
+    "P110.page": {
+      "first": "Their checks of the page: {measured}. The spec has the page `#0F1720`, the board's frame `#6B4423` and the panel `#1B2735`, each flat all over.",
+      "repeat": "Their checks of the page again: {measured}. The spec has the page `#0F1720`, the board's frame `#6B4423` and the panel `#1B2735`, each flat all over."
+    },
+    "P110.frame": {
+      "first": "Their checks of the page: {measured}. The spec has the page `#0F1720`, the board's frame `#6B4423` and the panel `#1B2735`, each flat all over.",
+      "repeat": "Their checks of the page again: {measured}. The spec has the page `#0F1720`, the board's frame `#6B4423` and the panel `#1B2735`, each flat all over."
+    },
+    "P509.colour": {
+      "first": "Their checks of the page: {measured}. The spec has the buttons `#4AA3FF` with their words in `#05233F`, and a button the player can't use `#2C3E52` with its words in `#5F7286`.",
+      "repeat": "Their checks of the page again: {measured}. The spec has the buttons `#4AA3FF` with their words in `#05233F`, and a button the player can't use `#2C3E52` with its words in `#5F7286`."
+    },
+    "P511.panel": {
+      "first": "Their checks of the page: {measured}. The spec has the page `#0F1720`, the board's frame `#6B4423` and the panel `#1B2735`, each flat all over.",
+      "repeat": "Their checks of the page again: {measured}. The spec has the page `#0F1720`, the board's frame `#6B4423` and the panel `#1B2735`, each flat all over."
+    },
+    "P610.text": {
+      "first": "Their checks of the page: {measured}. The spec has the panel's text in `#E8EEF5`.",
+      "repeat": "Their checks of the page again: {measured}. The spec has the panel's text in `#E8EEF5`."
+    },
+    "P701.count": {
+      "first": "Their automation finds each checker by its tag \"checker\", its `data-color` and its `data-loc`: {measured}.",
+      "repeat": "They looked again after your fix for each checker's tag \"checker\", its `data-color` and its `data-loc`: {measured}."
+    },
+    "P702.hidden": {
+      "first": "I can't see the pieces properly — some are hidden or cut off.",
+      "repeat": "I still can't see the pieces properly — some are hidden or cut off."
+    },
+    "P702.stacked": {
+      "first": "Pieces in a stack are drawn on the same spot, so I can't tell them apart — I expect each drawn piece on its own spot.",
+      "repeat": "Pieces in a stack are still drawn on the same spot, so I can't tell them apart: {seen|a stack shows as one piece}. I still expect each drawn piece on its own spot."
+    },
+    "P702.clipped": {
+      "first": "Some of the pieces are cut off — I expect to see each drawn piece as a whole circle.",
+      "repeat": "Some of the pieces are still cut off: {seen|part of one is missing}. I still expect to see each drawn piece as a whole circle."
+    },
+    "P703.place": {
+      "first": "The checkers don't sit on their points — they're drawn off to the side or floating in the wrong place; I expect each stack to stand as a single straight column of pieces on its point.",
+      "repeat": "Fresh game again, and the checkers still don't sit on their points — still drawn off to the side or floating in the wrong place: {seen|they're nearer another point}. I expect each stack to stand as a single straight column of pieces on its point."
+    },
+    "P703.offboard": {
+      "first": "Some of my pieces are drawn off the edge of the board.",
+      "repeat": "Some of my pieces are still drawn off the edge of the board: {seen|they're past it}."
+    },
+    "P703.side": {
+      "first": "The pieces do not sit perfectly on center of their point, they are off to one side.",
+      "repeat": "The pieces still do not sit perfectly on center of their point, they are off to one side: {seen|they're not on the middle of it}."
+    },
+    "P703.up": {
+      "first": "Some pieces for the bottom points are drawn too far up the board, away from their point.",
+      "repeat": "Some pieces for the bottom points are still drawn too far up the board: {seen|they're away from their points}."
+    },
+    "P703.down": {
+      "first": "Some pieces for the top points are drawn too far down the board, away from their point.",
+      "repeat": "Some pieces for the top points are still drawn too far down the board: {seen|they're away from their points}."
+    },
+    "P703.rim": {
+      "first": "Some of the stacks don't start at the edge of the board — I expect each stack to start right at the edge, at the wide end of its point.",
+      "repeat": "Some of the stacks still don't start at the edge of the board: {seen|there's a gap before the first piece}. I expect each stack to start right at the edge, at the wide end of its point."
+    },
+    "P703.past": {
+      "first": "Some of my pieces hang over the edge of the board, past the end of their point.",
+      "repeat": "Some of my pieces still hang over the edge of the board: {seen|they're past the end of their point}."
+    },
+    "P704.round": {
+      "first": "The pieces aren't perfect circles.",
+      "repeat": "The pieces still aren't perfect circles: {seen|not all of them are round}."
+    },
+    "P705.big": {
+      "first": "Their measurements of the page: {measured}. The spec makes a checker about 80% of a point's width.",
+      "repeat": "Their measurements again: {measured} — the checkers are still too big for their points. The spec makes a checker about 80% of a point's width."
+    },
+    "P705.small": {
+      "first": "Their measurements of the page: {measured}. The spec makes a checker about 80% of a point's width.",
+      "repeat": "Their measurements again: {measured} — the checkers are still too small for their points. The spec makes a checker about 80% of a point's width."
+    },
+    "P705.mixed": {
+      "first": "Their measurements of the page: {measured}. The spec has every checker about 80% of a point's width.",
+      "repeat": "Their measurements of the page again: {measured}. The spec has every checker about 80% of a point's width."
+    },
+    "P706.cascade": {
+      "first": "Their measurements of the page: {measured}. The spec has each stack stand straight along its point, every checker centred on the point.",
+      "repeat": "Their measurements again: {measured} — the stack still drifts sideways."
+    },
+    "P706.uneven": {
+      "first": "Their measurements of the page: {measured}. The spec has the checkers in a stack evenly spaced, each touching the next.",
+      "repeat": "Their measurements again: {measured} — the steps in a stack still aren't even."
+    },
+    "P706.crowdedtop": {
+      "first": "Their measurements of the page: {measured}. The spec has each piece in a stack touching the next without overlapping it; only a stack of six sits a little tighter.",
+      "repeat": "Their measurements again: {measured} — the checkers in a stack still overlap. The spec has each piece in a stack touching the next without overlapping it; only a stack of six sits a little tighter."
+    },
+    "P706.crowdedbottom": {
+      "first": "Their measurements of the page: {measured}. The spec has each piece in a stack touching the next without overlapping it; only a stack of six sits a little tighter.",
+      "repeat": "Their measurements again: {measured} — the checkers in a stack still overlap. The spec has each piece in a stack touching the next without overlapping it; only a stack of six sits a little tighter."
+    },
+    "P706.spreadtop": {
+      "first": "Their measurements of the page: {measured}. The spec has every stack start right at the edge, at the wide end of its point, each piece touching the next.",
+      "repeat": "Their measurements again: {measured} — the checkers in a stack still aren't touching. The spec has every stack start right at the edge, at the wide end of its point, each piece touching the next."
+    },
+    "P706.spreadbottom": {
+      "first": "Their measurements of the page: {measured}. The spec has every stack start right at the edge, at the wide end of its point, each piece touching the next.",
+      "repeat": "Their measurements again: {measured} — the checkers in a stack still aren't touching. The spec has every stack start right at the edge, at the wide end of its point, each piece touching the next."
+    },
+    "P707.colour": {
+      "first": "Their checks of the page: {measured}. The spec has white's checkers `#F4EBD9` and black's `#1C1C1E`, with no more than a thin edge or ring in another colour.",
+      "repeat": "Their checks of the page again: {measured}. The spec has white's checkers `#F4EBD9` and black's `#1C1C1E`, with no more than a thin edge or ring in another colour."
+    },
+    "P708.missing": {
+      "first": "When I change the shape of my browser window, some of my pieces disappear from the board.",
+      "repeat": "Changed my window's shape again and pieces still disappear from the board: {seen|I count fewer than before}."
+    },
+    "P708.place": {
+      "first": "When I change the shape of my browser window, the pieces don't move with the board — they end up away from their points.",
+      "repeat": "Changed my window's shape again and the pieces still end up away from their points: {seen|they're not over them}."
+    },
+    "P708.uneven": {
+      "first": "Their measurements of the page: {measured}. The spec has the pieces stay the same share of a point's width at any window size.",
+      "repeat": "Their measurements again: {measured} — the pieces still aren't one size after the window changes shape."
+    },
+    "P709.game": {
+      "first": "Their checks of the page: {measured}. The spec renders everything from the serialized state, so what's on screen matches the API.",
+      "repeat": "Their checks of the page again: {measured}. The spec renders everything from the serialized state, so what's on screen matches the API."
+    },
+    "P801.cap": {
+      "first": "A point piled with pieces shows too many of them — I expect six at most, with the total on the top one.",
+      "repeat": "A point piled with pieces still shows too many of them: {seen|I can see more than six}. I expect six at most, with the total on the top one."
+    },
+    "P801.few": {
+      "first": "When a lot of pieces pile up on one point, they aren't drawn so I can see how many are there.",
+      "repeat": "A point piled high with pieces still isn't drawn so I can see how many are there."
+    },
+    "P802.count": {
+      "first": "A point piled with pieces doesn't show me how many are there.",
+      "repeat": "A point piled with pieces still doesn't show me how many are there: {seen|I can't find the number}. I expect the total on the top one."
+    },
+    "P802.spot": {
+      "first": "Their checks of the page: {measured}. The spec has the piece at the top of a stack of seven or more show the total number on the point.",
+      "repeat": "Their checks of the page again: {measured}. The spec has the piece at the top of a stack of seven or more show the total number on the point."
+    },
+    "P803.six": {
+      "first": "Their measurements of the page: {measured}. The spec: a stack of six sits a little tighter so all six fit within their point, while stacks of five or fewer stay as they are — starting right at the edge, each piece touching the next.",
+      "repeat": "Their measurements again: {measured} — a stack of six is still drawn at the shorter stacks' spacing."
+    },
+    "P804.place": {
+      "first": "The checkers don't sit on their points — they're drawn off to the side or floating in the wrong place; I expect each stack to stand as a single straight column of pieces on its point.",
+      "repeat": "Fresh game again, and the checkers still don't sit on their points — still drawn off to the side or floating in the wrong place: {seen|they're nearer another point}. I expect each stack to stand as a single straight column of pieces on its point."
+    },
+    "P804.cascade": {
+      "first": "Their measurements of the page: {measured}. The spec has each stack stand straight along its point, every checker centred on the point.",
+      "repeat": "Their measurements again: {measured} — the stack still drifts sideways."
+    },
+    "P804.offboard": {
+      "first": "Some of my pieces are drawn off the edge of the board.",
+      "repeat": "Some of my pieces are still drawn off the edge of the board: {seen|they're past it}."
+    },
+    "P804.side": {
+      "first": "The pieces do not sit perfectly on center of their point, they are off to one side.",
+      "repeat": "The pieces still do not sit perfectly on center of their point, they are off to one side: {seen|they're not on the middle of it}."
+    },
+    "P804.up": {
+      "first": "Some pieces for the bottom points are drawn too far up the board, away from their point.",
+      "repeat": "Some pieces for the bottom points are still drawn too far up the board: {seen|they're away from their points}."
+    },
+    "P804.down": {
+      "first": "Some pieces for the top points are drawn too far down the board, away from their point.",
+      "repeat": "Some pieces for the top points are still drawn too far down the board: {seen|they're away from their points}."
+    },
+    "P804.rim": {
+      "first": "Some of the stacks don't start at the edge of the board — I expect each stack to start right at the edge, at the wide end of its point.",
+      "repeat": "Some of the stacks still don't start at the edge of the board: {seen|there's a gap before the first piece}. I expect each stack to start right at the edge, at the wide end of its point."
+    },
+    "P804.past": {
+      "first": "Some of my pieces hang over the edge of the board, past the end of their point.",
+      "repeat": "Some of my pieces still hang over the edge of the board: {seen|they're past the end of their point}."
+    },
+    "P901.mine": {
+      "first": "One of my pieces was on the bar and I couldn't see it there.",
+      "repeat": "A piece of mine on the bar still isn't drawn there."
+    },
+    "P901.theirs": {
+      "first": "When i hit an opponent piece i don't see it go up onto the bar",
+      "repeat": "Hit one of theirs again and never saw the piece travel up to the bar on screen."
+    },
+    "P901.mineoff": {
+      "first": "My piece on the bar isn't drawn on the bar: {seen|it's drawn somewhere else on the board}.",
+      "repeat": "My piece on the bar still isn't drawn on the bar: {seen|it's drawn somewhere else on the board}."
+    },
+    "P901.theirsoff": {
+      "first": "When I hit one of the computer's pieces it doesn't go up onto the bar: {seen|it's drawn somewhere else on the board}.",
+      "repeat": "A piece I hit still doesn't go up onto the bar: {seen|it's drawn somewhere else on the board}."
+    },
+    "P901.count": {
+      "first": "Their checks of the page: {measured}. The spec renders everything from the serialized state, so what's on screen matches the API.",
+      "repeat": "Their checks of the page again: {measured}. The spec renders everything from the serialized state, so what's on screen matches the API."
+    },
+    "P902.size": {
+      "first": "Their measurements of the page: {measured}. The spec has every checker about 80% of a point's width.",
+      "repeat": "Their measurements of the page again: {measured}. The spec has every checker about 80% of a point's width."
+    },
+    "P902.stacked": {
+      "first": "Pieces in a stack are drawn on the same spot, so I can't tell them apart — I expect each drawn piece on its own spot.",
+      "repeat": "Pieces in a stack are still drawn on the same spot, so I can't tell them apart: {seen|a stack shows as one piece}. I still expect each drawn piece on its own spot."
+    },
+    "P903.off": {
+      "first": "When i take a piece off the board it doesn't show up in the off tray",
+      "repeat": "Took several pieces off again and they still don't show up in the off tray."
+    },
+    "P903.count": {
+      "first": "Their checks of the page: {measured}. The spec renders everything from the serialized state, so what's on screen matches the API.",
+      "repeat": "Their checks of the page again: {measured}. The spec renders everything from the serialized state, so what's on screen matches the API."
+    },
+    "P903.outside": {
+      "first": "Some of the pieces I take off are drawn past the edges of the off tray, not inside it — I expect every piece I take off to sit wholly inside the tray.",
+      "repeat": "Pieces I take off are still drawn past the edges of the off tray. I expect every piece I take off to sit wholly inside the tray."
+    },
+    "P904.lying": {
+      "first": "The pieces I take off don't lie on their side in the off tray — I expect each piece I take off to be lying on its side in the tray.",
+      "repeat": "Another new game, and the pieces I take off are still not lying on their side in the off tray. I expect each piece I take off to be lying on its side in the tray."
+    },
+    "P905.trayend": {
+      "first": "When I bore a piece off, it landed in the computer's end of the tray, away from my home. i expect my pieces to start on my side of the board and stack inward towards the middle accumulating inside the bear off tray, and for my opponent their pieces stack on their end of the board and stack inward towards the middle accumulating inside the bear off tray.",
+      "repeat": "The pieces I bear off still land in the computer's end of the tray. I expect my pieces to start on my side of the board and stack inward towards the middle accumulating inside the bear off tray, and for my opponent their pieces stack on their end of the board and stack inward towards the middle accumulating inside the bear off tray."
+    },
+    "P906.stacked": {
+      "first": "Pieces in a stack are drawn on the same spot, so I can't tell them apart — I expect each drawn piece on its own spot.",
+      "repeat": "Pieces in a stack are still drawn on the same spot, so I can't tell them apart: {seen|a stack shows as one piece}. I still expect each drawn piece on its own spot."
     }
   }
 }

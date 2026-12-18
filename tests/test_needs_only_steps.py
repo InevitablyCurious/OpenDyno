@@ -234,8 +234,6 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
         "a button that is not on screen measures what F38 judges (buttons and info showing)",
         (
             "",
-            "the button is not on screen",
-            "the button, which can't be used yet, stands out % as much as the button, which can",
             "the difficulty control or New Game is covered or off screen",
         ),
     ),

@@ -20,7 +20,7 @@ import { devModeState } from "./devmode.js";
  *   grading  the gate suite is executing     animated, second hue
  *   failure  stalled, or ended not-ok        static, danger
  *   stopped  ended cleanly, or idle          static, dim
- * Grading is read from the phase: conformance, backend, frontend and verdict-*.
+ * Grading is read from the phase: conformance, backend, frontend, pieces and verdict-*.
  */
 /**
  * Whole class names, written out: the style-coverage test cannot see an
@@ -41,6 +41,7 @@ export function runPulse(run) {
     phase === "conformance" ||
     phase === "backend" ||
     phase === "frontend" ||
+    phase === "pieces" ||
     phase.startsWith("verdict-");
 
   if (r.state === "running") return grading ? "grading" : "running";

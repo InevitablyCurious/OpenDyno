@@ -1,0 +1,905 @@
+[
+  {
+    "id": "P2-GOOD-01light",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "A good piece-2 board (bar + off tray) passes all nineteen checks at every window.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P2-GOOD-02dark",
+    "phase": "piece",
+    "board": "piece-2/02-dark",
+    "side": "n-a",
+    "rule": "A good piece-2 board (bar + off tray) passes all nineteen checks at every window.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P2-GOOD-03thick",
+    "phase": "piece",
+    "board": "piece-2/03-thick",
+    "side": "n-a",
+    "rule": "A good piece-2 board (bar + off tray) passes all nineteen checks at every window.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P2-GOOD-04thin",
+    "phase": "piece",
+    "board": "piece-2/04-thin",
+    "side": "n-a",
+    "rule": "A good piece-2 board (bar + off tray) passes all nineteen checks at every window.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P2-GOOD-05noframe",
+    "phase": "piece",
+    "board": "piece-2/05-noframe",
+    "side": "n-a",
+    "rule": "A good piece-2 board (bar + off tray) passes all nineteen checks at every window.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P2-GOOD-06rounded",
+    "phase": "piece",
+    "board": "piece-2/06-rounded",
+    "side": "n-a",
+    "rule": "A good piece-2 board (bar + off tray) passes all nineteen checks at every window.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P2-GOOD-07boxtight",
+    "phase": "piece",
+    "board": "piece-2/07-boxtight",
+    "side": "n-a",
+    "rule": "A good piece-2 board (bar + off tray) passes all nineteen checks at every window.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P2-GOOD-08finished",
+    "phase": "piece",
+    "board": "piece-2/08-finished",
+    "side": "n-a",
+    "rule": "A good piece-2 board (bar + off tray) passes all nineteen checks at every window.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P2-GOOD-svg-in-a-big-box",
+    "phase": "piece",
+    "board": "piece-2/svg-in-a-big-box",
+    "side": "n-a",
+    "rule": "A good piece-2 board (bar + off tray) passes all nineteen checks at every window.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P2-GOOD-drawn-by-before",
+    "phase": "piece",
+    "board": "piece-2/drawn-by-before",
+    "side": "n-a",
+    "rule": "A good piece-2 board (bar + off tray) passes all nineteen checks at every window.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P2-GOOD-script-sized-shadow",
+    "phase": "piece",
+    "board": "piece-2/script-sized-shadow",
+    "side": "n-a",
+    "rule": "A good piece-2 board (bar + off tray) passes all nineteen checks at every window.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P2-GOOD-scaled-by-transform",
+    "phase": "piece",
+    "board": "piece-2/scaled-by-transform",
+    "side": "n-a",
+    "rule": "A good piece-2 board (bar + off tray) passes all nineteen checks at every window.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P2-GOOD-comes-late-fades-in",
+    "phase": "piece",
+    "board": "piece-2/comes-late-fades-in",
+    "side": "n-a",
+    "rule": "A good piece-2 board (bar + off tray) passes all nineteen checks at every window.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P2-GOOD-glowing-button",
+    "phase": "piece",
+    "board": "piece-2/glowing-button",
+    "side": "n-a",
+    "rule": "A good piece-2 board (bar + off tray) passes all nineteen checks at every window.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P2-GOOD-woven-on-pattern",
+    "phase": "piece",
+    "board": "piece-2/woven-on-pattern",
+    "side": "n-a",
+    "rule": "A good piece-2 board (bar + off tray) passes all nineteen checks at every window.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P2-GOOD-flush-left-table",
+    "phase": "piece",
+    "board": "piece-2/flush-left-table",
+    "side": "n-a",
+    "rule": "A good piece-2 board (bar + off tray) passes all nineteen checks at every window.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P2-PAGE-BROKEN-TRAY-ON-LEFT",
+    "phase": "piece",
+    "board": "piece-2/broken-tray-on-left",
+    "side": "n-a",
+    "rule": "The off tray is on the left instead of the right end, so P205 tells.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P205",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P205",
+        "aspect": "side",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "isn't at the end of the board"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-PAGE-BROKEN-BAR-LEFT-OF-MIDDLE",
+    "phase": "piece",
+    "board": "piece-2/broken-bar-left-of-middle",
+    "side": "n-a",
+    "rule": "The bar is left of the middle instead of in the middle, so the two halves are uneven and P204 tells.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P204",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P204",
+        "aspect": "halves",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "the two halves"
+        ],
+        "measured": [
+          "the half left of the bar is"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-PAGE-BROKEN-TRAY-OUTSIDE-BOARD",
+    "phase": "piece",
+    "board": "piece-2/broken-tray-outside-board",
+    "side": "n-a",
+    "rule": "The off tray is outside the board instead of at its right end, so P205 tells.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P205",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P106",
+        "aspect": "shape",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "1.4 times as wide as it is tall"
+        ],
+        "measured": [
+          "times as wide as it is tall"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-PAGE-BROKEN-BAR-STOPS-SHORT",
+    "phase": "piece",
+    "board": "piece-2/broken-bar-stops-short",
+    "side": "n-a",
+    "rule": "The bar stops short of the full height, so P206 tells.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P206",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P206",
+        "aspect": "bar",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "the full height of the board"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-PAGE-BROKEN-NAMES-SWAPPED",
+    "phase": "piece",
+    "board": "piece-2/broken-names-swapped",
+    "side": "n-a",
+    "rule": "The side names are swapped so the two halves are uneven, so P204 tells.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P204",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P205",
+        "aspect": "side",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "isn't at the end of the board"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-PAGE-BROKEN-TRAY-SHRINKS-NARROW",
+    "phase": "piece",
+    "board": "piece-2/broken-tray-shrinks-narrow",
+    "side": "n-a",
+    "rule": "The off tray shrinks as the window narrows so its share of the width changes, so P209 tells.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P209",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P209",
+        "aspect": "share",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "every part of it keeps its place"
+        ],
+        "measured": [
+          "of the board's width, and it was"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-PAGE-BROKEN-BOARD-GROWS-FOR-TRAY",
+    "phase": "piece",
+    "board": "piece-2/broken-board-grows-for-tray",
+    "side": "n-a",
+    "rule": "The board grows wider to make room for the tray so its shape changes, so P106 tells.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P106",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P106",
+        "aspect": "shape",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "1.4 times as wide as it is tall"
+        ],
+        "measured": [
+          "times as wide as it is tall"
+        ]
+      }
+    }
+  }
+]

@@ -639,12 +639,6 @@
       "how": "Ends the game with the player's own last bear-off (F53's move). The end-of-game pop-up must say what the game was worth ([aspect: points]) and must not show a match score.",
       "looks": "page"
     },
-    "F52": {
-      "name": "Greyed-out buttons look different",
-      "what": "Buttons the player can't use look clearly different from usable ones — dimmed and greyed out.",
-      "how": "New game: Undo and End Turn cannot be used yet, New Game and Roll can. From each button's screenshot, the spread between its brightest and darkest marks; the unusable pair must be at most 60% of the least clear usable button; Roll counts as usable only when it can be clicked (a Roll shut at the start is F61's fault).",
-      "looks": "page"
-    },
     "F53": {
       "name": "Bearing off the last piece opens the win pop-up",
       "what": "When the player bears off their last piece, the end-of-game pop-up opens at once with a title that says they won.",
@@ -968,6 +962,396 @@
       "what": "In every changed window the board still fits, keeps its 1.4 shape and fills at least 65% of the window one way; back at 1440×900 it is as it was.",
       "how": "Measures the drawn board at 1440×648, 1152×720, 1000×900 and 2304×1440 on one open page, compares the final 1440×900 shot with the first, and fails when the board no longer fits, loses its shape, fills under 65% or fails to return; cannot tell when a ratio reading is in the 0.03–0.07 band.",
       "looks": "page"
+    },
+    "P109": {
+      "name": "The board's colour",
+      "what": "The board is the colour the spec gives, flat.",
+      "how": "Reads the part alone, inside its frame and without the parts that lie on it; fails when under 85% of it is the spec's colour, to two steps in each of red, green and blue.",
+      "looks": "page"
+    },
+    "P201": {
+      "name": "The bar's and the off tray's hidden names",
+      "what": "Each of the two parts carries its hidden name, once.",
+      "how": "Counts the elements tagged bar and off-tray; names the one that is missing or there twice.",
+      "looks": "page"
+    },
+    "P202": {
+      "name": "The bar shows",
+      "what": "A player can see the bar, and nothing lies over it.",
+      "how": "Hides the part tagged bar and compares the pictures of the page; fails when nothing changes, or when something else lies over more than a tenth of it; can't tell when the change is faint.",
+      "looks": "page"
+    },
+    "P203": {
+      "name": "The off tray shows",
+      "what": "A player can see the off tray, by its own fill or by a clear edge, and nothing lies over it.",
+      "how": "Hides the part tagged off-tray and compares the pictures of the page; fails when nothing changes, or when something else lies over more than a tenth of it; can't tell when the change is faint.",
+      "looks": "page"
+    },
+    "P204": {
+      "name": "The bar is in the middle",
+      "what": "The bar splits the board into two halves the same width.",
+      "how": "Measures what is left of the bar and what lies between the bar and the off tray, with the frame counted or not, whichever is evener; fails when the wider half is over 8% wider than the other; can't tell from 5%.",
+      "looks": "page"
+    },
+    "P205": {
+      "name": "The off tray is at the right-hand end",
+      "what": "The off tray is the last thing on the right of the board.",
+      "how": "Fails when the off tray is left of the bar, when more than half a point of board lies past it, or when it starts past the board's end; can't tell when it is drawn right against the end.",
+      "looks": "page"
+    },
+    "P206": {
+      "name": "Both run the full height",
+      "what": "The bar and the off tray run from the top of the board to the bottom.",
+      "how": "Compares their drawn height with the board's, with its frame or without; fails under 90%; can't tell under 94%.",
+      "looks": "page"
+    },
+    "P207": {
+      "name": "The bar's width",
+      "what": "The bar is as wide as a piece with a few pixels of room.",
+      "how": "A point is a twelfth of what the bar and the tray leave of the board, and a piece 80% of it; fails when the bar is under 0.75 or over 1.4 of a point; can't tell under 0.8 and over 1.25.",
+      "looks": "page"
+    },
+    "P208": {
+      "name": "The off tray's width",
+      "what": "The off tray is at least as wide as a piece and at most one and a half points.",
+      "how": "Measured like the bar; fails under 0.75 or over 1.65 of a point; can't tell under 0.8 and over 1.53.",
+      "looks": "page"
+    },
+    "P209": {
+      "name": "They keep their place as the window changes",
+      "what": "At any window size the bar and the off tray keep their share of the board and their place on it.",
+      "how": "On one page made short, smaller, narrow and big: fails when either stops showing, when its width is more than 12% off its share of the board at 1440×900, or when its middle moves more than 2% of the board's width.",
+      "looks": "page"
+    },
+    "P210": {
+      "name": "The bar's and the off tray's colours",
+      "what": "The bar and the off tray are the colours the spec gives, flat.",
+      "how": "Reads the part alone, inside its frame and without the parts that lie on it; fails when under 85% of it is the spec's colour, to two steps in each of red, green and blue.",
+      "looks": "page"
+    },
+    "P301": {
+      "name": "24 points, numbered",
+      "what": "24 parts are tagged point, numbered 1 to 24, each once.",
+      "how": "Counts the elements tagged point and reads their data-point; names the numbers that are missing or there twice.",
+      "looks": "page"
+    },
+    "P302": {
+      "name": "Every point shows",
+      "what": "A player can see each of the 24 points.",
+      "how": "Photographs the points alone, then with five different halves of them hidden, so each pixel tells which point painted it; fails when a point painted nothing, when hiding it changes nothing on the page, or when something else lies over a quarter of it; can't tell when most of it can hardly be told from the board.",
+      "looks": "page"
+    },
+    "P303": {
+      "name": "The points are in order",
+      "what": "13 to 24 run along the top and 12 down to 1 along the bottom, six each side of the bar.",
+      "how": "Compares the middle of each point's own paint with where its number belongs; fails when it is in the other row or over 0.6 of a point away.",
+      "looks": "page"
+    },
+    "P304": {
+      "name": "The points are triangles",
+      "what": "Each point is widest on the board's edge and narrows to a tip toward the middle.",
+      "how": "Measures each point's paint at ten heights; fails when it is half again as wide at the inner end as at the edge, as wide near the middle as at the edge, starts over 6% of half the board away from the edge, or doesn't narrow (half way in, 20 to 75% of its width at the edge; at the end, under 35%).",
+      "looks": "page"
+    },
+    "P305": {
+      "name": "All points are one size",
+      "what": "The 24 points are equally wide and equally long.",
+      "how": "Compares the widest with the narrowest and the longest with the shortest; fails over 8% and 2 px; can't tell from 5%.",
+      "looks": "page"
+    },
+    "P306": {
+      "name": "The gap across the middle",
+      "what": "The tips leave about 24% of half the board's height between them.",
+      "how": "Measures the gap between each pair of facing tips; fails when they touch, under 14% or over 36%; can't tell under 18% and over 30%.",
+      "looks": "page"
+    },
+    "P307": {
+      "name": "Six points fill each half",
+      "what": "Six points stand side by side in each half of each row, and none lies over another.",
+      "how": "Measures the empty board beside and between the points of each half; fails when a strip is over 0.4 of a point wide or two points lie over each other; can't tell from 0.33.",
+      "looks": "page"
+    },
+    "P308": {
+      "name": "Nothing is written on a point",
+      "what": "No text is drawn on a point's triangle.",
+      "how": "Takes every piece of text on the page and fails when 40% of it lies on one point's own paint.",
+      "looks": "page"
+    },
+    "P309": {
+      "name": "The points keep their place as the window changes",
+      "what": "At any window size each point keeps its place and its share of the board.",
+      "how": "On one page made short, smaller, narrow and big: fails when fewer than 24 show, when a point's middle moves more than 2% of the board's width, or when its width or height is over a tenth off its share of the board at 1440×900.",
+      "looks": "page"
+    },
+    "P310": {
+      "name": "A point's tag is on its column",
+      "what": "The element tagged point is the column its triangle stands in.",
+      "how": "Compares each tagged element's box with its point's own paint; fails when the paint sticks out of it, or when it is much wider than a point or taller than half the board.",
+      "looks": "page"
+    },
+    "P401": {
+      "name": "The points' colours",
+      "what": "Every point is one of the two colours the spec gives, flat.",
+      "how": "Reads each point's own paint, its softened edge aside; fails when under 85% of it is one of the two, to two steps in each of red, green and blue, or when what is behind a point shows through it.",
+      "looks": "page"
+    },
+    "P402": {
+      "name": "Neighbouring points differ",
+      "what": "Side by side, the points alternate between the two colours.",
+      "how": "Within each quarter of the board, no two neighbours are the same one of the two. The two points beside the bar are let be: the bar stands between them.",
+      "looks": "page"
+    },
+    "P403": {
+      "name": "Facing points differ",
+      "what": "Each point is the other colour from the point straight across the middle from it.",
+      "how": "Compares each top point with the one facing it (13 with 12 to 24 with 1).",
+      "looks": "page"
+    },
+    "P501": {
+      "name": "The buttons show",
+      "what": "Roll, Double, Undo, End Turn, New Game and the difficulty box are on screen from the start.",
+      "how": "Photographs the page with and without each one; fails when hiding it changes nothing, or when something else lies over more than 60% of it.",
+      "looks": "page"
+    },
+    "P502": {
+      "name": "The buttons are inside the window and off the board",
+      "what": "Each button is whole, and none lies on the board.",
+      "how": "Compares each button's box with the window's edge and with the drawn board, at 1280×800 and 1440×900.",
+      "looks": "page"
+    },
+    "P503": {
+      "name": "The buttons are on the board's right",
+      "what": "All the buttons are in the panel on the right.",
+      "how": "Fails when a button starts left of the board's right-hand edge.",
+      "looks": "page"
+    },
+    "P504": {
+      "name": "The buttons read their names",
+      "what": "The buttons read Roll, Double, Undo, End Turn and New Game, or a longer label with the name in it.",
+      "how": "Reads the words on each button, those drawn with CSS too; capitals and signs don't matter.",
+      "looks": "page"
+    },
+    "P505": {
+      "name": "The words fit on the buttons",
+      "what": "No button's words are cut off or stick out past it.",
+      "how": "Measures how far each button's words reach past its box; fails over 2 px.",
+      "looks": "page"
+    },
+    "P506": {
+      "name": "The buttons are big enough",
+      "what": "Each button is at least 60 px wide and 24 px tall.",
+      "how": "Reads each button's box, to half a px.",
+      "looks": "page"
+    },
+    "P507": {
+      "name": "The buttons are the same size",
+      "what": "All five buttons are the same size as each other.",
+      "how": "Fails when the widest is over 5% and 2 px wider than the narrowest, and the same for their height.",
+      "looks": "page"
+    },
+    "P508": {
+      "name": "No two buttons lie over each other",
+      "what": "Every button has its own place.",
+      "how": "Fails when two boxes share more than 2 px both ways.",
+      "looks": "page"
+    },
+    "P509": {
+      "name": "The buttons' colours",
+      "what": "The buttons and their words are the colours the spec gives, and the other two where a button can't be used.",
+      "how": "Reads the colour most of each button is painted in and the colour of its words. At the start of a game Undo and End Turn can't be used; the rest are as the page has them.",
+      "looks": "page"
+    },
+    "P510": {
+      "name": "The buttons stay when the window changes",
+      "what": "In a short, smaller, narrow or big window the buttons are still there and their words still fit.",
+      "how": "Changes the open page's window four times; fails when a button is nowhere on the page, or its words reach over 2 px past it.",
+      "looks": "page"
+    },
+    "P601": {
+      "name": "The game info shows",
+      "what": "Both pip counts, the score, the cube and whose turn it is are on screen.",
+      "how": "Photographs the page with and without each one; fails when hiding it changes nothing, or when something else lies over more than 60% of it.",
+      "looks": "page"
+    },
+    "P602": {
+      "name": "The game info is in the panel on the right",
+      "what": "Each part is whole, off the board and on its right; the score may stand over the board.",
+      "how": "Compares each part's box with the window's edge and with the drawn board, at 1280×800 and 1440×900.",
+      "looks": "page"
+    },
+    "P603": {
+      "name": "The pip counts match the game",
+      "what": "Both pip counts on screen are the API's.",
+      "how": "Sets up three different games through the debug route, opens the page on each, and looks for the API's number in each count.",
+      "looks": "page"
+    },
+    "P604": {
+      "name": "The score matches the game",
+      "what": "Both scores on screen are the API's.",
+      "how": "The same three games: the API's number must be in each score.",
+      "looks": "page"
+    },
+    "P605": {
+      "name": "The cube's value matches the game",
+      "what": "The cube on screen reads what the API says.",
+      "how": "The same three games, with the cube at 2, 4 and 1.",
+      "looks": "page"
+    },
+    "P606": {
+      "name": "Who owns the cube shows",
+      "what": "The cube's owner reads Center, Yours or Computer's.",
+      "how": "The same three games: one where white owns the cube, one where black does, one where nobody does. Capitals and signs don't matter.",
+      "looks": "page"
+    },
+    "P607": {
+      "name": "Whose turn it is shows",
+      "what": "The turn reads Your turn or Computer's turn.",
+      "how": "The same three games; what the page sends is held, so the computer doesn't play on.",
+      "looks": "page"
+    },
+    "P608": {
+      "name": "The game's message shows",
+      "what": "The message from the API is on screen.",
+      "how": "The same three games: the API's message must be in the message part; capitals and signs don't matter.",
+      "looks": "page"
+    },
+    "P609": {
+      "name": "The game info stays when the window changes",
+      "what": "In a short, smaller, narrow or big window all of it is still there.",
+      "how": "Changes the open page's window four times; fails when a part is nowhere on the page.",
+      "looks": "page"
+    },
+    "P110": {
+      "name": "The page's and the frame's colours",
+      "what": "The page around the board and the board's frame are the colours the spec gives, flat.",
+      "how": "Reads the colours along the window's own edge, the board aside: the commonest of them, the panel's and the frame's aside, must be the page's. Reads the frame between the board's outer line and its inner one: under 85% fails; a board without a frame, or one 2 px or thinner, isn't judged, and a frame cut off by the window waits for that to be told.",
+      "looks": "page"
+    },
+    "P511": {
+      "name": "The panel's colour",
+      "what": "The panel the buttons stand on is the colour the spec gives.",
+      "how": "Reads the commonest colour right around the buttons.",
+      "looks": "page"
+    },
+    "P610": {
+      "name": "The panel's text colour",
+      "what": "The pip counts and the turn are written in the colour the spec gives.",
+      "how": "Reads the colour of their words.",
+      "looks": "page"
+    },
+    "P701": {
+      "name": "The checkers carry their names",
+      "what": "30 checkers at the start of a game, 15 of each colour, each tagged with its colour and the point it is on.",
+      "how": "Counts the parts tagged \"checker\" by data-color and data-loc, against the points the API reports.",
+      "looks": "page"
+    },
+    "P702": {
+      "name": "Every checker shows, whole",
+      "what": "Each checker can be seen as a whole piece, on a spot of its own.",
+      "how": "Photographs the checkers alone on a plain colour with half of them hidden at a time, so every pixel has one owner; fails when one paints nothing on the page, over a quarter of it lies under something, part of it is cut off, or two of one point lie on one spot.",
+      "looks": "page"
+    },
+    "P703": {
+      "name": "The checkers stand on their own points",
+      "what": "Each checker is on the middle of its point, and each stack starts at the board's edge.",
+      "how": "Compares each checker's middle with its point's own paint; fails over a quarter of a point to the side, past the middle of the board, half a piece in from the edge, or a quarter of a piece past it.",
+      "looks": "page"
+    },
+    "P704": {
+      "name": "The checkers are circles",
+      "what": "Every checker is a perfect circle.",
+      "how": "Reads the piece that shows the most on each point: as wide as it is tall to 6%, and filling 72 to 84.5% of its square (a circle fills 78.5%).",
+      "looks": "page"
+    },
+    "P705": {
+      "name": "The checkers are the right size",
+      "what": "A checker is about 80% of a point's width, and all are the same size.",
+      "how": "Fails under 70% or over 90% of both the point's column and its triangle's wide end, or when the biggest is over 8% bigger than the smallest.",
+      "looks": "page"
+    },
+    "P706": {
+      "name": "The stacks stand straight and close",
+      "what": "In a stack of two to five each piece is right against the last, in a straight line.",
+      "how": "Measures the steps between the pieces' middles: between 85 and 105% of a piece, even to a fifth of a step, and no more than a tenth of a piece to the side.",
+      "looks": "page"
+    },
+    "P707": {
+      "name": "The checkers' colours",
+      "what": "White's and black's checkers are the two colours the spec gives.",
+      "how": "Fails when under 55% of a checker's paint is its colour, to two steps in each of red, green and blue: the rest may be an edge or a ring.",
+      "looks": "page"
+    },
+    "P708": {
+      "name": "The checkers keep up with the window",
+      "what": "In a short, smaller, narrow or big window every checker is still on its point and the same share of it.",
+      "how": "Changes the open page's window four times; fails when one is missing, off its point, or its share of a point's width changes by over a tenth.",
+      "looks": "page"
+    },
+    "P709": {
+      "name": "The checkers show the game",
+      "what": "The checkers stand where the API has them.",
+      "how": "Sets up three games through the debug route and opens the page on each.",
+      "looks": "page"
+    },
+    "P801": {
+      "name": "Six at most on a point",
+      "what": "A point that holds more than six draws six.",
+      "how": "Two games of ours with stacks of six, seven, eight and ten: counts the checkers that show on each.",
+      "looks": "page"
+    },
+    "P802": {
+      "name": "A tall stack shows its total",
+      "what": "From seven up the top piece carries the number on the point.",
+      "how": "Looks for a checkerCount that shows on the point, reads the API's number, and lies on the piece farthest from the edge.",
+      "looks": "page"
+    },
+    "P803": {
+      "name": "Six sit a little tighter",
+      "what": "A stack of six is closer together than a shorter one.",
+      "how": "Compares its step with the one the page keeps in its stacks of two to five: at least 1.5% less, and no less than 60% of a piece.",
+      "looks": "page"
+    },
+    "P804": {
+      "name": "A tall stack stands on its point",
+      "what": "The same as P703 and P706's straight line, for the tall stacks.",
+      "how": "The same two games.",
+      "looks": "page"
+    },
+    "P901": {
+      "name": "A hit checker is on the bar",
+      "what": "Every checker the game has on the bar is drawn on it.",
+      "how": "A game of ours with one white and two black on the bar: counts them, and compares each one's middle with the bar's own paint.",
+      "looks": "page"
+    },
+    "P902": {
+      "name": "The bar's checkers are ordinary ones",
+      "what": "A checker on the bar is as big as any other, on a spot of its own.",
+      "how": "Compares its width with the checkers' on the points, to an eighth, and the distance between any two.",
+      "looks": "page"
+    },
+    "P903": {
+      "name": "Borne-off checkers are in the tray",
+      "what": "Every checker the game has borne off is drawn inside the tray.",
+      "how": "The same game, with three white and four black off: counts them, and compares each with the tray's own paint.",
+      "looks": "page"
+    },
+    "P904": {
+      "name": "Borne-off checkers don't stand on their edge",
+      "what": "A checker in the tray lies flat, or is drawn as the circle it is.",
+      "how": "Fails when one is over a tenth (and 2 px) taller than it is wide.",
+      "looks": "page"
+    },
+    "P905": {
+      "name": "Your checkers are at your end of the tray",
+      "what": "White's checkers lie in the bottom half of the tray, beside point 1.",
+      "how": "Compares each one's middle with the middle of the tray.",
+      "looks": "page"
+    },
+    "P906": {
+      "name": "The tray's checkers can be told apart",
+      "what": "No two lie on one spot.",
+      "how": "Compares the middles of each side's checkers.",
+      "looks": "page"
     }
   },
   "setup": [
@@ -1094,7 +1478,7 @@
       "title": "nothing is written on a point",
       "key": "REQ-TESTID/point-text",
       "name": "No text on a point",
-      "what": "No element tagged \"point\" carries text of its own or a child's, as the build prompt requires \u2014 if a point is numbered, the number sits outside it.",
+      "what": "No element tagged \"point\" carries text of its own or a child's, as the build prompt requires — if a point is numbered, the number sits outside it.",
       "how": "Loads the page and reads the text of every element tagged as a point: none may carry any."
     },
     {
@@ -1226,7 +1610,72 @@
         "P105",
         "P106",
         "P107",
-        "P108"
+        "P108",
+        "P109",
+        "P201",
+        "P202",
+        "P203",
+        "P204",
+        "P205",
+        "P206",
+        "P207",
+        "P208",
+        "P209",
+        "P210",
+        "P301",
+        "P302",
+        "P303",
+        "P304",
+        "P305",
+        "P306",
+        "P307",
+        "P308",
+        "P309",
+        "P310",
+        "P401",
+        "P402",
+        "P403",
+        "P501",
+        "P502",
+        "P503",
+        "P504",
+        "P505",
+        "P506",
+        "P507",
+        "P508",
+        "P509",
+        "P510",
+        "P601",
+        "P602",
+        "P603",
+        "P604",
+        "P605",
+        "P606",
+        "P607",
+        "P608",
+        "P609",
+        "P110",
+        "P511",
+        "P610",
+        "P701",
+        "P702",
+        "P703",
+        "P704",
+        "P705",
+        "P706",
+        "P707",
+        "P708",
+        "P709",
+        "P801",
+        "P802",
+        "P803",
+        "P804",
+        "P901",
+        "P902",
+        "P903",
+        "P904",
+        "P905",
+        "P906"
       ]
     },
     {
@@ -1268,7 +1717,6 @@
         "F38",
         "F44",
         "F82",
-        "F52",
         "F08"
       ]
     },

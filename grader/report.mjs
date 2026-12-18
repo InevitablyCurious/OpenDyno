@@ -474,6 +474,12 @@ export const MATCHER = makeMatcher(ROSTER);
 // names no page check must not open a page. The pregate reads this from its own
 // env because it runs as a child of this process.
 env.BENCH_PAGE_NEEDED = pagePartNeeded(ROSTER, SCOPE) ? "1" : "0";
+// How far the board is built, for the pieces phase: the highest piece with a check in scope (P2xx is piece 2's).
+// It looks for no part of a later piece, so an unfinished page is never waited on or judged by what isn't asked yet.
+// A grade of everything (no scope, as the image's own proof runs it) looks at every piece.
+env.BENCH_PIECE = SCOPE == null ? "99" : String(Math.max(0, ...ROSTER.gates
+  .filter((g) => g.phase === "pieces" && gateInScope(g, SCOPE))
+  .map((g) => Number(/^P(\d)\d\d$/.exec(g.id ?? "")?.[1] ?? 0))));
 
 // A LAYER RUN NEEDS LAYERS. Without them every phase is unplaceable, so a
 // pass would either grade nothing or grade everything under a header claiming
@@ -1391,7 +1397,8 @@ async function main() {
         }),
     // ── IS THIS ATTEMPT A MEASUREMENT AT ALL? ────────────────────────────
     ...gradability({ backend, frontend, conformance, pieces, folded }),
-    cannot_tell: pieces.cannotTell ?? [],
+    // Of the checks this pass asked for only: a later piece's check can't tell anything yet, and that is nobody's business.
+    cannot_tell: (pieces.cannotTell ?? []).filter((c) => checkInScope(`[${c.check}]`)),
     // AFTER both spreads, deliberately: nothing may shadow this field.
     render_blocked: renderBlocked,
   };

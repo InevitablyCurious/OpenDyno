@@ -1,0 +1,260 @@
+/* 06-rounded — flat #0F1720 page, thick #6B4423 frame with very rounded corners, header bar.
+   Sized by container queries (container-type: size + cqw/cqh), like 01-light. */
+
+:root {
+  --bg: #0F1720;
+  --panel: #1c1a20;
+  --ink: #eee8dc;
+  --muted: #99928c;
+  --line: #2e2a32;
+  --frame: #7a5f3c;
+  --felt: #1E6B4A;
+  --btn-bg: #25222a;
+  --btn-hover: #2f2b34;
+  --accent: #e2b877;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+#app {
+  height: 100vh;
+  height: 100dvh;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ---------- header bar above the board ---------- */
+
+#header {
+  flex: 0 0 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 0 18px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.title {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.hdr-scores,
+.hdr-controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  white-space: nowrap;
+}
+
+.hdr-controls { margin-left: auto; }
+
+.score-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.hdr-label {
+  font-size: 10px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.score-val {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* ---------- main row: board left, panel right ---------- */
+
+#tablewrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  overflow: hidden;
+  container-type: size;
+}
+
+#board {
+  flex: 0 0 auto;
+  margin-left: 2cqw;
+  width: min(78cqw, 134cqh);
+  aspect-ratio: 7 / 5;
+  position: relative;
+}
+
+.frame {
+  position: absolute;
+  inset: 0;
+  border: 14px solid #6B4423;
+  border-radius: 44px;
+  background: var(--felt);
+  overflow: hidden;
+}
+
+#playfield {
+  position: absolute;
+  inset: 0;
+  border-radius: 28px;
+  background: var(--felt);
+}
+
+#pointHints,
+#checkerLayer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* ---------- right panel (~20% width, sparse) ---------- */
+
+#sidepanel {
+  flex: 0 0 20%;
+  width: 20%;
+  margin-left: auto;
+  align-self: stretch;
+  padding: 14px 14px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+  font-size: 13px;
+}
+
+.panel-block {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px 10px;
+  min-width: 0;
+}
+
+.turn {
+  font-weight: 600;
+  color: var(--accent);
+  font-size: 14px;
+}
+
+.pip-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  padding: 2px 0;
+}
+
+.pip-label { color: var(--muted); font-size: 11px; }
+.pip-val { font-weight: 600; }
+
+.cube {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cube-val {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 4px;
+  border-radius: 8px;
+  border: 1px solid var(--frame);
+  background: var(--btn-bg);
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.cube-owner { color: var(--muted); font-size: 11px; }
+
+.dice {
+  min-height: 30px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.btn {
+  font: inherit;
+  font-size: 12px;
+  padding: 6px 8px;
+  color: var(--ink);
+  background: var(--btn-bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.btn:hover { background: var(--btn-hover); }
+
+.btn-new {
+  padding: 5px 12px;
+  font-size: 12px;
+}
+
+.message {
+  color: var(--muted);
+  font-size: 12px;
+  min-height: 15px;
+}
+
+/* ---------- modal (kept out of the way in piece 1) ---------- */
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.modal-overlay[hidden] { display: none; }
+
+.modal {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 16px 20px;
+  min-width: 240px;
+  max-width: 80vw;
+}

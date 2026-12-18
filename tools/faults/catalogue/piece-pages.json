@@ -2,7 +2,7 @@
   {
     "id": "P1-PAGE-SVG-IN-A-BIG-BOX",
     "phase": "piece",
-    "board": "svg-in-a-big-box",
+    "board": "piece-1/svg-in-a-big-box",
     "side": "n-a",
     "rule": "An SVG draws the board in the middle of a much bigger box. A good piece 1.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
@@ -17,7 +17,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "pass": true
@@ -26,7 +28,7 @@
   {
     "id": "P1-PAGE-DRAWN-BY-BEFORE",
     "phase": "piece",
-    "board": "drawn-by-before",
+    "board": "piece-1/drawn-by-before",
     "side": "n-a",
     "rule": "The board is a ::before and its frame an outline outside the box. A good piece 1.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
@@ -41,7 +43,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "pass": true
@@ -50,7 +54,7 @@
   {
     "id": "P1-PAGE-SCRIPT-SIZED-SHADOW",
     "phase": "piece",
-    "board": "script-sized-shadow",
+    "board": "piece-1/script-sized-shadow",
     "side": "n-a",
     "rule": "Sized by script, with a wide soft shadow that reaches the bottom of the window. A good piece 1.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
@@ -65,7 +69,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "pass": true
@@ -74,7 +80,7 @@
   {
     "id": "P1-PAGE-SCALED-BY-TRANSFORM",
     "phase": "piece",
-    "board": "scaled-by-transform",
+    "board": "piece-1/scaled-by-transform",
     "side": "n-a",
     "rule": "A 1400 by 1000 board shrunk with a transform inside a clipping stage. A good piece 1.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
@@ -89,7 +95,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "pass": true
@@ -98,7 +106,7 @@
   {
     "id": "P1-PAGE-COMES-LATE-FADES-IN",
     "phase": "piece",
-    "board": "comes-late-fades-in",
+    "board": "piece-1/comes-late-fades-in",
     "side": "n-a",
     "rule": "The board comes 0.9 s after the page and fades in. A good piece 1.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
@@ -113,7 +121,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "pass": true
@@ -122,7 +132,7 @@
   {
     "id": "P1-PAGE-GLOWING-BUTTON",
     "phase": "piece",
-    "board": "glowing-button",
+    "board": "piece-1/glowing-button",
     "side": "n-a",
     "rule": "A button in the panel never stops glowing. A good piece 1.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
@@ -137,7 +147,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "pass": true
@@ -146,7 +158,7 @@
   {
     "id": "P1-PAGE-WOVEN-ON-PATTERN",
     "phase": "piece",
-    "board": "woven-on-pattern",
+    "board": "piece-1/woven-on-pattern",
     "side": "n-a",
     "rule": "A woven board on a striped page that shares one of its colours. A good piece 1.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
@@ -161,7 +173,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "pass": true
@@ -170,7 +184,7 @@
   {
     "id": "P1-PAGE-FLUSH-LEFT-TABLE",
     "phase": "piece",
-    "board": "flush-left-table",
+    "board": "piece-1/flush-left-table",
     "side": "n-a",
     "rule": "Laid out with a table, against the very left edge of the window. A good piece 1.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
@@ -185,7 +199,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "pass": true
@@ -194,7 +210,7 @@
   {
     "id": "P1-PAGE-SAME-COLOUR-AS-PAGE",
     "phase": "piece",
-    "board": "broken-same-colour-as-page",
+    "board": "piece-1/broken-same-colour-as-page",
     "side": "n-a",
     "rule": "The board has the page's colour and no edge.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
@@ -209,7 +225,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -230,7 +248,7 @@
   {
     "id": "P1-PAGE-PANEL-OVER-BOARD",
     "phase": "piece",
-    "board": "broken-panel-over-board",
+    "board": "piece-1/broken-panel-over-board",
     "side": "n-a",
     "rule": "The panel lies over the right side of the board.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
@@ -245,7 +263,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -266,7 +286,7 @@
   {
     "id": "P1-PAGE-MESSAGE-BOX-OPEN",
     "phase": "piece",
-    "board": "broken-message-box-open",
+    "board": "piece-1/broken-message-box-open",
     "side": "n-a",
     "rule": "The game-over box is left open over the board.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
@@ -281,7 +301,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -302,7 +324,7 @@
   {
     "id": "P1-PAGE-SVG-STRETCHED",
     "phase": "piece",
-    "board": "broken-svg-stretched",
+    "board": "piece-1/broken-svg-stretched",
     "side": "n-a",
     "rule": "The SVG board stretches to fill its box.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
@@ -317,7 +339,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -338,7 +362,7 @@
   {
     "id": "P1-PAGE-SCRIPT-NEVER-RESIZES",
     "phase": "piece",
-    "board": "broken-script-never-resizes",
+    "board": "piece-1/broken-script-never-resizes",
     "side": "n-a",
     "rule": "Sized by script once, when the page opens.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
@@ -353,7 +377,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -371,7 +397,7 @@
   {
     "id": "P1-PAGE-BOTTOM-CUT-NO-SCROLL",
     "phase": "piece",
-    "board": "broken-bottom-cut-no-scroll",
+    "board": "piece-1/broken-bottom-cut-no-scroll",
     "side": "n-a",
     "rule": "A tall header pushes the board past the bottom, and the page can't scroll.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
@@ -386,7 +412,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -407,7 +435,7 @@
   {
     "id": "P1-PAGE-NAME-ON-EMPTY-PART",
     "phase": "piece",
-    "board": "broken-name-on-empty-part",
+    "board": "piece-1/broken-name-on-empty-part",
     "side": "n-a",
     "rule": "\"board\" is on a part that draws nothing, beside a fine board without a name.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
@@ -422,7 +450,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -443,7 +473,7 @@
   {
     "id": "P1-PAGE-BOARD-TWICE",
     "phase": "piece",
-    "board": "broken-board-twice",
+    "board": "piece-1/broken-board-twice",
     "side": "n-a",
     "rule": "Two parts are tagged \"board\".",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
@@ -458,7 +488,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -479,7 +511,7 @@
   {
     "id": "P1-PAGE-BROKEN-PROMISE",
     "phase": "piece",
-    "board": "broken-broken-promise",
+    "board": "piece-1/broken-broken-promise",
     "side": "n-a",
     "rule": "The page trips over the server's answer after it opened.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
@@ -494,7 +526,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -512,7 +546,7 @@
   {
     "id": "P1-PAGE-BOARD-ON-THE-RIGHT",
     "phase": "piece",
-    "board": "broken-board-on-the-right",
+    "board": "piece-1/broken-board-on-the-right",
     "side": "n-a",
     "rule": "The panel is on the left and the board on the right.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
@@ -527,7 +561,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -548,7 +584,7 @@
   {
     "id": "P1-PAGE-SMALL-BOARD",
     "phase": "piece",
-    "board": "broken-small-board",
+    "board": "piece-1/broken-small-board",
     "side": "n-a",
     "rule": "The board is about half as wide as the window.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
@@ -563,7 +599,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -584,7 +622,7 @@
   {
     "id": "P1-PAGE-STAYS-SMALL-AFTER",
     "phase": "piece",
-    "board": "broken-stays-small-after",
+    "board": "piece-1/broken-stays-small-after",
     "side": "n-a",
     "rule": "The board shrinks with the window and never grows back.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
@@ -599,7 +637,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -620,7 +660,7 @@
   {
     "id": "P1-PAGE-STRETCHES-WITH-WINDOW",
     "phase": "piece",
-    "board": "broken-stretches-with-window",
+    "board": "piece-1/broken-stretches-with-window",
     "side": "n-a",
     "rule": "The board takes the window's shape.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
@@ -635,7 +675,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {
@@ -656,7 +698,7 @@
   {
     "id": "P1-PAGE-SCROLLS-DOWN",
     "phase": "piece",
-    "board": "broken-scrolls-down",
+    "board": "piece-1/broken-scrolls-down",
     "side": "n-a",
     "rule": "The panel is taller than the window and the page scrolls.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
@@ -671,7 +713,9 @@
       "P105",
       "P106",
       "P107",
-      "P108"
+      "P108",
+      "P109",
+      "P110"
     ],
     "expect": {
       "told": {

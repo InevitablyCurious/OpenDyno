@@ -24,7 +24,6 @@ What the game should feel like to play:
 - Difficulty and New Game: the difficulty control is a native `<select>` element; clicking New Game starts a new game at the selected difficulty (POST `/api/new` with `{difficulty}`).
 
 `pipWhite` and `pipBlack` contain just the number (e.g. `167`), with any label outside those elements; a hint's visible text is the die value it would use, or "off" for bearing off.
-The cube owner reads as the human ("you", "your" or "white"), the AI ("ai", "opponent" or "black"), or centered ("center", "centered" or "centre") when nobody owns it.
 The win banner says "You win" when the human wins; the game has an end-of-game modal (`modalOverlay`), shown by toggling the `hidden` class off `modalOverlay`, and its title contains the word "win" (any capitals).
 The end-of-game modal also shows who won and the points the game was worth, as a number with the word "point" or "points", and it does not show a "Match score" line.
 When the computer offers a double, the two buttons that answer it read Accept (or Take) and Decline (or Pass).

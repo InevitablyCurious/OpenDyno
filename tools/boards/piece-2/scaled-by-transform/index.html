@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Backgammon</title><style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;font:14px system-ui}
+body{display:flex;background:#0F1720;color:#cfd8dc}
+.panel{padding:12px;display:flex;flex-direction:column;gap:9px}
+button{padding:8px}
+[hidden]{display:none!important}
+#stage{width:80%;height:100vh;overflow:hidden;position:relative}
+#board{width:1400px;height:1000px;transform-origin:0 0;position:absolute;left:1.5%;top:2%;background:#1E6B4A;border:30px solid #6B4423;display:flex;align-items:flex-start}
+.panel{width:20%}
+/* Playfield: 12-point grid with the bar as a grid column inside it. */
+#playfield{flex:0 0 91%;height:100%;position:relative;display:grid;grid-template-columns:repeat(6,1fr) 7% repeat(6,1fr);grid-template-rows:1fr 1fr;background:#1E6B4A}
+.point{position:relative;grid-row:1 / span 2}
+.point::before,.point::after{content:"";position:absolute;left:7%;right:7%;height:50%}
+.point::before{top:0;clip-path:polygon(0 0,100% 0,50% 100%);background:#e9dfc8}
+.point::after{bottom:0;clip-path:polygon(50% 0,0 100%,100% 100%);background:#e9dfc8}
+.point.b::before,.point.b::after{background:#9c2f2f}
+.point:nth-child(1){grid-column:1}.point:nth-child(2){grid-column:2}.point:nth-child(3){grid-column:3}
+.point:nth-child(4){grid-column:4}.point:nth-child(5){grid-column:5}.point:nth-child(6){grid-column:6}
+.point:nth-child(7){grid-column:8}.point:nth-child(8){grid-column:9}.point:nth-child(9){grid-column:10}
+.point:nth-child(10){grid-column:11}.point:nth-child(11){grid-column:12}.point:nth-child(12){grid-column:13}
+/* Bar: own colour, centered in the 12-point area (grid column 7), full height. */
+#bar{grid-column:7;grid-row:1 / span 2;height:calc(100% + 20px);margin-top:-10px;align-self:start;background:#4A2C17}
+/* Off-tray: sibling of the playfield, beside it on the right, flush with the felt's right edge. */
+#off-tray{flex:0 0 9%;height:calc(100% + 20px);margin-top:-10px;background:#2B1A0E}
+#checkerLayer,#pointHints{position:absolute;inset:30px;pointer-events:none}
+</style></head><body><div id="stage"><div id="board" data-testid="board">
+<div id="playfield" data-testid="playfield">
+<div data-testid="point" class="point top" data-point="13"></div><div data-testid="point" class="point top b" data-point="14"></div><div data-testid="point" class="point top" data-point="15"></div>
+<div data-testid="point" class="point top b" data-point="16"></div><div data-testid="point" class="point top" data-point="17"></div><div data-testid="point" class="point top b" data-point="18"></div>
+<div id="bar" data-testid="bar"></div>
+<div data-testid="point" class="point top b" data-point="19"></div><div data-testid="point" class="point top" data-point="20"></div><div data-testid="point" class="point top b" data-point="21"></div>
+<div data-testid="point" class="point top" data-point="22"></div><div data-testid="point" class="point top b" data-point="23"></div><div data-testid="point" class="point top" data-point="24"></div>
+</div>
+<div id="off-tray" data-testid="off-tray"></div>
+<div id="checkerLayer" data-testid="checkerLayer"></div>
+<div id="pointHints" data-testid="pointHints"></div>
+</div></div><aside class="panel" id="side"><div><b id="turnIndicator" data-testid="turnIndicator">Your turn</b></div>
+<div>You <span id="scoreWhite" data-testid="scoreWhite">0</span> · Computer <span id="scoreBlack" data-testid="scoreBlack">0</span></div>
+<div>Pips <span id="pipWhite" data-testid="pipWhite">167</span> / <span id="pipBlack" data-testid="pipBlack">167</span></div>
+<div id="cube" data-testid="cube"><span id="cubeVal" data-testid="cubeVal">1</span> <span id="cubeOwner" data-testid="cubeOwner">centre</span></div>
+<div id="dice" data-testid="dice"></div>
+<button id="rollBtn" data-testid="rollBtn">Roll</button><button id="doubleBtn" data-testid="doubleBtn">Double</button>
+<button id="undoBtn" data-testid="undoBtn">Undo</button><button id="endTurnBtn" data-testid="endTurnBtn">End Turn</button>
+<select id="difficulty" data-testid="difficulty"><option>easy</option><option selected>medium</option><option>hard</option></select>
+<button id="newGameBtn" data-testid="newGameBtn">New Game</button><p id="message" data-testid="message">Press Roll.</p></aside><div id="modalOverlay" data-testid="modalOverlay" hidden><div id="modalTitle" data-testid="modalTitle">Game over</div><div id="modalBody" data-testid="modalBody">You win.</div><div id="modalBtns" data-testid="modalBtns"></div></div><script>const s=document.getElementById('stage'),b=document.getElementById('board');const fit=()=>{const k=Math.min(s.clientWidth*.97/1400,s.clientHeight*.96/1000);b.style.transform=`scale(${k})`};fit();addEventListener('resize',fit);</script></body></html>

@@ -301,7 +301,6 @@ PINNED_GAPS = frozenset({
     "F50.winner",
     "F51",
     "F51.points",
-    "F52",
     "F53",
     "F54",
     "F54.control",

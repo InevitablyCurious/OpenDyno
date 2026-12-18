@@ -1,0 +1,430 @@
+[
+  {
+    "id": "P3-P301-COUNT",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "There are 24 elements tagged point numbered 1 to 24, so leaving point 24 without its data-point must be told by P301 as a missing number.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P301",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "    d.dataset.point = String(num);",
+          "new": "    if (num !== 24) d.dataset.point = String(num);"
+        }
+      ]
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "expect": {
+      "told": { "check": "P301", "aspect": "count", "stage": 1 },
+      "text": {
+        "must": ["numbered 1 to 24"],
+        "measured": ["and none for point 24"]
+      }
+    }
+  },
+  {
+    "id": "P3-P302-COVERED",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Every point shows and nothing lies over it, so an overlay painted over the top-left point must be told by P302 as something lying over it.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P302",
+    "plant": {
+      "css": "#playfield::after { content:\"\"; position:absolute; left:1%; top:0; width:4%; height:8%; background:#ff00ff; z-index:5; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "expect": {
+      "told": { "check": "P302", "aspect": "covered", "stage": 1 },
+      "text": {
+        "must": ["long triangle that stands out from the board"],
+        "measured": ["something else lies over"]
+      }
+    }
+  },
+  {
+    "id": "P3-P302-NONE",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Every point shows, so a point whose triangle is transparent must be told by P302 as not showing.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P302",
+    "plant": {
+      "css": ".point[data-point=\"13\"]::before { background: transparent; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "expect": {
+      "told": { "check": "P302", "aspect": "none", "stage": 1 },
+      "text": {
+        "must": ["long triangle that stands out from the board"],
+        "measured": ["the element tagged as point 13 was hidden"]
+      }
+    }
+  },
+  {
+    "id": "P3-P303-ORDER",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The points stand in the board's order, so swapping points 13 and 14 must be told by P303 as the rows being out of order.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P303",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "const TOP_LEFT = [13, 14, 15, 16, 17, 18];",
+          "new": "const TOP_LEFT = [14, 13, 15, 16, 17, 18];"
+        }
+      ]
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "expect": {
+      "told": { "check": "P303", "aspect": "order", "stage": 1 },
+      "text": {
+        "must": ["13 to 24 running left to right along the top"],
+        "measured": ["laid out in the right order"]
+      }
+    }
+  },
+  {
+    "id": "P3-P304-FLOAT",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Each triangle's wide end sits on the board's edge, so moving every triangle inward from the edge by 8% must be told by P304 as floating.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P304",
+    "plant": {
+      "css": ".point.top::before { top: 8%; } .point.bottom::before { bottom: 8%; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "expect": {
+      "told": { "check": "P304", "aspect": "float", "stage": 1 },
+      "text": {
+        "must": ["wide end right at the edge"],
+        "measured": ["sit at the edge of the board"]
+      }
+    }
+  },
+  {
+    "id": "P3-P304-OUTWARDBOTTOM",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The bottom row's triangles point inward with their wide end at the bottom edge, so flipping them must be told by P304 as pointing outward.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P304",
+    "plant": {
+      "css": ".point.bottom::before { clip-path: polygon(0 0, 100% 0, 50% 100%); }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "expect": {
+      "told": { "check": "P304", "aspect": "outwardbottom", "stage": 1 },
+      "text": {
+        "must": ["wide end at the bottom edge"],
+        "measured": ["tip pointing up toward the middle"]
+      }
+    }
+  },
+  {
+    "id": "P3-P304-OUTWARDTOP",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The top row's triangles point inward with their wide end at the top edge, so flipping them must be told by P304 as pointing outward.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P304",
+    "plant": {
+      "css": ".point.top::before { clip-path: polygon(50% 0, 0 100%, 100% 100%); }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "expect": {
+      "told": { "check": "P304", "aspect": "outwardtop", "stage": 1 },
+      "text": {
+        "must": ["wide end at the top edge"],
+        "measured": ["tip pointing down toward the middle"]
+      }
+    }
+  },
+  {
+    "id": "P3-P304-SHAPE",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Each point is a triangle narrowing from the edge to a tip, so a rectangle on point 13 must be told by P304 as the wrong shape.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P304",
+    "plant": {
+      "css": ".point[data-point=\"13\"]::before { clip-path: none; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "expect": {
+      "told": { "check": "P304", "aspect": "shape", "stage": 1 },
+      "text": {
+        "must": ["its wide end on the board's edge and its tip most of the way to the middle"],
+        "measured": ["doesn't narrow from the edge to a tip"]
+      }
+    }
+  },
+  {
+    "id": "P3-P304-STRIPE",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Each point is a triangle narrowing from the board's edge to a tip, so a near-rectangle stripe must be told by P304 as a stripe.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P304",
+    "plant": {
+      "css": ".point.top::before, .point.bottom::before { clip-path: polygon(0 0, 100% 0, 92% 100%, 8% 100%); }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "expect": {
+      "told": { "check": "P304", "aspect": "stripe", "stage": 1 },
+      "text": {
+        "must": ["wide at the board's edge", "standing out from the board"],
+        "measured": ["solid stripe of colour"]
+      }
+    }
+  },
+  {
+    "id": "P3-P305-LENGTH",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "All 24 points are the same length, so shortening point 13 to 70% must be told by P305 as a length difference.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P305",
+    "plant": {
+      "css": ".point[data-point=\"13\"]::before { height: 70%; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "expect": {
+      "told": { "check": "P305", "aspect": "length", "stage": 1 },
+      "text": {
+        "must": ["the same length"],
+        "measured": ["at 1280×800", "px long and point"]
+      }
+    }
+  },
+  {
+    "id": "P3-P305-WIDTH",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "All 24 points are the same width, so narrowing point 13 to 68% must be told by P305 as a width difference.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P305",
+    "plant": {
+      "css": ".point[data-point=\"13\"]::before { left: 16%; right: 16%; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "expect": {
+      "told": { "check": "P305", "aspect": "width", "stage": 1 },
+      "text": {
+        "must": ["the same width"],
+        "measured": ["at 1280×800", "px wide and point"]
+      }
+    }
+  },
+  {
+    "id": "P3-P306-TOOCLOSE",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The facing tips leave about a quarter of half the board's height between them, so lengthening every triangle to 95% must be told by P306 as too close.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P306",
+    "plant": {
+      "css": ".point::before { height: 95%; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "expect": {
+      "told": { "check": "P306", "aspect": "tooclose", "stage": 1 },
+      "text": {
+        "must": ["about a quarter of half the board's height"],
+        "measured": ["at 1280×800", "the gap between the tips is"]
+      }
+    }
+  },
+  {
+    "id": "P3-P306-TOOWIDE",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The facing tips leave about a quarter of half the board's height between them, so shortening every triangle to 70% must be told by P306 as too far apart.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P306",
+    "plant": {
+      "css": ".point::before { height: 70%; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "expect": {
+      "told": { "check": "P306", "aspect": "toowide", "stage": 1 },
+      "text": {
+        "must": ["about a quarter of half the board's height"],
+        "measured": ["at 1280×800", "the gap between the tips is"]
+      }
+    }
+  },
+  {
+    "id": "P3-P306-TOUCHING",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The facing tips leave a gap across the middle, so lengthening every triangle to the full row height must be told by P306 as touching.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P306",
+    "plant": {
+      "css": ".point::before { height: 100%; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "expect": {
+      "told": { "check": "P306", "aspect": "touching", "stage": 1 },
+      "text": {
+        "must": ["a gap about an eighth of the board's height"],
+        "measured": ["touch or overlap"]
+      }
+    }
+  },
+  {
+    "id": "P3-P307-EMPTY",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Six points fill each half from the outer edge to the bar, so narrowing every triangle to 40% must be told by P307 as empty board between points.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P307",
+    "plant": {
+      "css": ".point::before { left: 30%; right: 30%; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "expect": {
+      "told": { "check": "P307", "aspect": "empty", "stage": 1 },
+      "text": {
+        "must": ["sit side by side from the board's outer edge right up to the bar"],
+        "measured": ["at 1280×800", "px of empty board between points 13 and 14"]
+      }
+    }
+  },
+  {
+    "id": "P3-P307-OVERLAP",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Six points stand side by side in each half with no two overlapping, so painted strips reaching into the next column must be told by P307 as an overlap.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P307",
+    "plant": {
+      "css": ".point::after{content:\"\";position:absolute;height:6%;left:50%;right:-4%;} .point.a::after{background:var(--tri-a)} .point.b::after{background:var(--tri-b)} .point.top::after{top:18%} .point.bottom::after{bottom:60%} .point[data-point=\"18\"]::after,.point[data-point=\"24\"]::after,.point[data-point=\"7\"]::after,.point[data-point=\"1\"]::after{left:-4%;right:50%} .point.top[data-point=\"18\"]::after,.point.top[data-point=\"24\"]::after{top:70%} .point.bottom[data-point=\"7\"]::after,.point.bottom[data-point=\"1\"]::after{bottom:20%}"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "expect": {
+      "told": { "check": "P307", "aspect": "overlap", "stage": 1 },
+      "text": {
+        "must": ["six points on each side of the bar in each row, with no two overlapping"],
+        "measured": ["at 1280×800", "px over each other"]
+      }
+    }
+  },
+  {
+    "id": "P3-P307-SIX",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Each half of each row holds six points, so shifting point 18 past the bar must be told by P307 as a half holding five points.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P307",
+    "plant": {
+      "css": ".point[data-point=\"18\"] { transform: translateX(56%); }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "expect": {
+      "told": { "check": "P307", "aspect": "six", "stage": 1 },
+      "text": {
+        "must": ["six points on each side of the bar in each row", "no two overlapping"],
+        "measured": ["at 1280×800", "holds 5 points"]
+      }
+    }
+  },
+  {
+    "id": "P3-P308-TEXT",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Nothing is written on a point, so writing 13 on point 13 must be told by P308 as text on a point.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P308",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "    d.dataset.point = String(num);\n    pf.appendChild(d);",
+          "new": "    d.dataset.point = String(num);\n    if (num === 13) { d.textContent = \"13\"; d.style.textAlign = \"center\"; d.style.color = \"#fff\"; d.style.fontSize = \"12px\"; }\n    pf.appendChild(d);"
+        }
+      ]
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "expect": {
+      "told": { "check": "P308", "aspect": "text", "stage": 1 },
+      "text": {
+        "must": ["sits outside the point"],
+        "measured": ["on point 13"]
+      }
+    }
+  },
+  {
+    "id": "P3-P309-GONE",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The points keep their place as the window changes, so hiding every point in a short window must be told by P309 as points gone.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P309",
+    "plant": {
+      "css": "@media (max-height: 700px) { .point { display: none; } }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "expect": {
+      "told": { "check": "P309", "aspect": "gone", "stage": 1 },
+      "text": {
+        "must": ["the spec sizes the board in proportion to the window", "every part of it keeps its place"],
+        "measured": ["with the window at 1440×648", "only 0 of the 24 points show"]
+      }
+    }
+  },
+  {
+    "id": "P3-P309-MOVED",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The points keep their place as the window changes, so shifting point 13 sideways in a short window must be told by P309 as moved.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P309",
+    "plant": {
+      "css": "@media (max-height: 700px) { .point[data-point=\"13\"] { transform: translateX(50%); } }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "expect": {
+      "told": { "check": "P309", "aspect": "moved", "stage": 1 },
+      "text": {
+        "must": ["the spec sizes the board in proportion to the window", "every part of it keeps its place"],
+        "measured": ["with the window at 1440×648", "point 13 is"]
+      }
+    }
+  },
+  {
+    "id": "P3-P309-SHARE",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The points keep their share of the board as the window changes, so shrinking every triangle's height in a short window must be told by P309 as a changed share.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P309",
+    "plant": {
+      "css": "@media (max-height: 700px) { .point::before { height: 70%; } }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "expect": {
+      "told": { "check": "P309", "aspect": "share", "stage": 1 },
+      "text": {
+        "must": ["the spec sizes the board in proportion to the window", "every part of it keeps its place"],
+        "measured": ["with the window at 1440×648", "of the board's height, and it was", "at 1440×900"]
+      }
+    }
+  },
+  {
+    "id": "P3-P310-COLUMN",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Each point's tagged element is the column its triangle stands in, so a triangle sticking out past its element must be told by P310 as not held by its column.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P310",
+    "plant": {
+      "css": ".point::before { left: 26%; right: -10%; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "expect": {
+      "told": { "check": "P310", "aspect": "column", "stage": 1 },
+      "text": {
+        "must": ["tagged \"point\""],
+        "first": { "must": ["whole column"] },
+        "repeat": { "must": ["whole columns"] },
+        "measured": ["at 1280×800", "doesn't hold all of its triangle"]
+      }
+    }
+  },
+  {
+    "id": "P3-GOOD-GOLDEN",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The golden page with no plant passes all thirty piece-1 to piece-3 checks at every window with nothing told.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md",
+    "plant": {
+      "css": ""
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "expect": { "pass": true }
+  }
+]

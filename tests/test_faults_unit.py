@@ -25,7 +25,7 @@ sys.path.insert(0, str(ROOT))
 from harness.prompt_pack import PromptPack
 from tools.faults import adapters
 from tools.faults import catalogue as cat
-from tools.faults.adapters import BackendAdapter
+from tools.faults.adapters import BackendAdapter, PieceAdapter
 from tools.faults.grade import _descendants, _kill_process_group_and_tree
 from tools.faults.ports import RESERVED, free_blocks
 from tools.faults.run import (
@@ -800,3 +800,84 @@ def test_grade_all_runs_server_phase_only_after_fast_tier_drains():
     assert [result["id"] for result in results] == [row["id"] for row in rows]
     assert fast_max == fast_rows  # the barrier proved the fast tier overlaps
     assert server_saw == [0, 0]  # every server row saw an empty fast tier
+
+
+# --- piece adapter + piece-2 catalogue rows ---------------------------------
+
+PIECE_CHECKS = [
+    "P101",
+    "P102",
+    "P103",
+    "P104",
+    "P105",
+    "P106",
+    "P107",
+    "P108",
+    "P109",
+    "P110",
+    "P201",
+    "P202",
+    "P203",
+    "P204",
+    "P205",
+    "P206",
+    "P207",
+    "P208",
+    "P209",
+    "P210",
+]
+
+
+def test_piece_adapter_select_checks_and_layer():
+    adapter = PieceAdapter()
+    row = {"id": "P2-X", "phase": "piece", "checks": list(PIECE_CHECKS)}
+    assert adapter.select_checks(row) == list(row["checks"])
+    assert len(adapter.select_checks(row)) == 20
+    assert adapter.layer_for(row) is None
+
+
+def test_cannot_tell_evaluation():
+    row = {
+        "id": "P2-P204-CANT",
+        "phase": "piece",
+        "expect": {"cannot_tell": {"check": "P204"}},
+    }
+
+    # cannot_tell carries P204 and nothing is visible: PASS.
+    status, detail = evaluate(
+        row,
+        {"verdict": "FAIL", "cannot_tell": [{"check": "P204"}]},
+        _rendered(None),
+    )
+    assert status == "PASS"
+    assert "P204" in detail and "can't tell" in detail
+
+    # A good page must leave no doubt either: the run would stop on it.
+    good = {"id": "P2-GOOD", "phase": "piece", "expect": {"pass": True}}
+    doubtful = {"verdict": "PASS", "cannot_tell": [{"check": "P603"}]}
+    assert evaluate(good, doubtful, _rendered(None))[0] == "FAIL"
+    assert evaluate(good, {"verdict": "PASS"}, _rendered(None))[0] == "PASS"
+
+    # cannot_tell carries P204 but a visible line is also told: FAIL.
+    status, detail = evaluate(
+        row,
+        {"verdict": "FAIL", "cannot_tell": [{"check": "P204"}]},
+        _rendered(2, "P201", "missing", "line one", "line one"),
+    )
+    assert status == "FAIL"
+    assert "plain fault was also told" in detail
+
+    # cannot_tell does not carry P204: FAIL.
+    status, detail = evaluate(
+        row,
+        {"verdict": "FAIL", "cannot_tell": [{"check": "P206"}]},
+        _rendered(None),
+    )
+    assert status == "FAIL"
+    assert "expected can't-tell on P204" in detail
+
+
+def test_load_catalogue_piece_includes_piece2_files():
+    rows = cat.load_catalogue("piece")
+    assert len(rows) > 92
+    assert any(row["id"].startswith("P2-") for row in rows)

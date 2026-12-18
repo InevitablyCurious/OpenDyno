@@ -1,0 +1,88 @@
+[
+  {
+    "id": "P4-P401-COLOUR",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Every point is one of the two colours the spec gives, so painting point 1 #123456 must be told by P401 as another colour.",
+    "spec": "task/backgammon/prompts/pieces/04-the-points-colours.md P401",
+    "plant": {
+      "css": ".point[data-point=\"1\"]::before { background: #123456 !important; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403"],
+    "expect": {
+      "told": { "check": "P401", "aspect": "colour", "stage": 1 },
+      "text": {
+        "must": ["The spec has the points `#D9A066` and `#8A4B2A`", "flat all over"],
+        "measured": ["point 1 is #123456"]
+      }
+    }
+  },
+  {
+    "id": "P4-P402-ONECOLOUR",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The points alternate between the two colours, so painting every dark point light must be told by P402 as all one colour.",
+    "spec": "task/backgammon/prompts/pieces/04-the-points-colours.md P402",
+    "plant": {
+      "css": ".point.b::before { background: var(--tri-a) !important; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403"],
+    "expect": {
+      "told": { "check": "P402", "aspect": "onecolour", "stage": 1 },
+      "text": {
+        "must": ["all one colour", "I expect them to alternate between two colours"],
+        "measured": ["all one colour"]
+      }
+    }
+  },
+  {
+    "id": "P4-P402-ALIKE",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Neighbouring points alternate between the two colours, so painting point 2 light to match its neighbours must be told by P402 as neighbouring points alike.",
+    "spec": "task/backgammon/prompts/pieces/04-the-points-colours.md P402",
+    "plant": {
+      "css": ".point[data-point=\"2\"]::before { background: var(--tri-a) !important; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403"],
+    "expect": {
+      "told": { "check": "P402", "aspect": "alike", "stage": 1 },
+      "text": {
+        "must": ["the same colour", "I expect the points to alternate between two colours"],
+        "measured": ["the same colour"]
+      }
+    }
+  },
+  {
+    "id": "P4-P403-ALIKE",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Facing points are different colours, so swapping the two colours across the whole top row must be told by P403 as facing points alike.",
+    "spec": "task/backgammon/prompts/pieces/04-the-points-colours.md P403",
+    "plant": {
+      "css": ".point.top.a::before{background:var(--tri-b)!important}.point.top.b::before{background:var(--tri-a)!important}"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403"],
+    "expect": {
+      "told": { "check": "P403", "aspect": "alike", "stage": 1 },
+      "text": {
+        "must": ["the same colour", "I expect light to face dark"],
+        "measured": ["the same colour"]
+      }
+    }
+  },
+  {
+    "id": "P4-GOOD-GOLDEN",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The golden's points already alternate and face different colours, so an unplanted page must pass every piece-4 check with nothing told.",
+    "spec": "task/backgammon/prompts/pieces/04-the-points-colours.md P401 P402 P403",
+    "plant": {
+      "css": ""
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403"],
+    "expect": {
+      "pass": true
+    }
+  }
+]

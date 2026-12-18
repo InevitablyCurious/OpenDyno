@@ -12,14 +12,16 @@ python3 -m tools.faults
 ```
 
 Runs the whole catalogue across the three backend phases (engine, AI, server)
-plus the board phase when asked for, and prints a per-row verdict plus a
-summary. Options:
+plus the board and piece phases when asked for, and prints a per-row verdict
+plus a summary. Options:
 
-- `--phase {engine,ai,server,board,all}` — restrict to one phase (default
+- `--phase {engine,ai,server,board,piece,all}` — restrict to one phase (default
   `all`). `--phase all` deliberately stays engine + AI + server; the board phase
-  is OPT-IN with `--phase board` (see "Board phase (part B)").
+  is OPT-IN with `--phase board` (see "Board phase (part B)") and the piece
+  phase with `--phase piece` (see "Piece phase").
 - `--id ROW_ID` — run a single row (a board row needs `--phase board --id <ID>`
-  too — `--id` alone does not load the board catalogue).
+  and a piece row `--phase piece --id <ID>` — `--id` alone does not load the
+  board or piece catalogues).
 - `--jobs N` — rows graded concurrently (default `min(4, cpu)`).
 - `--server-jobs N` — max concurrent server-phase rows (default `2`; each
   server row boots a server, runs Playwright conformance, and launches
@@ -28,7 +30,8 @@ summary. Options:
   row boots a server and renders chromium and takes minutes). Never more than
   `--jobs`.
 - `--timeout SECONDS` — per-row wall-clock timeout in seconds (default per
-  phase: `180` for engine/AI/server, `900` for board; `0` disables).
+  phase: `180` for engine/AI/server, `900` for board, `300` for piece; `0`
+  disables).
 - `--strict` — an XPASS (a known finding that now passes) fails the exit code.
 - `--keep` — keep the planted copies under `tools/faults/.work` (gitignored).
 - `--json-out PATH` — also write a JSON list of per-row results.
@@ -117,6 +120,66 @@ passes, and an L1 plant is told by its intended check instead of being masked.
 This is phase-honest — it reproduces what a layer-1 build actually does (no piece
 rendering) — it is NOT a way to weaken a check.
 
+## Piece phase
+
+The piece phase (`--phase piece`) grades the picture checks for the board
+pieces: piece 1 (P101–P110) and piece 2 (the bar and the off tray, graded
+P101–P110 plus P201–P210 — piece 1's rules must still hold, plus the bar/off-tray
+checks P201–P210). P109 is the board-colour check, P210 the bar+tray colour
+check, and P110 the page + frame colour check (flat spec: board `#1E6B4A`, bar
+`#4A2C17`, tray `#2B1A0E`, page `#0F1720`, frame `#6B4423`; "within 2 steps" =
+±2 per RGB channel). It is OPT-IN like board — `--phase all` does NOT include
+it. A piece row:
+
+- names its piece checks explicitly in `checks` (a list of P-ids, taken
+  verbatim by `PieceAdapter` — no cumulative phase scope, no `layer`);
+- carries a `board` field, the page folder under `tools/boards/` (e.g.
+  `piece-1/01-light`, `piece-2/01-light`) that `build_copy` overlays into the
+  copy's `public/`;
+- runs in the board tier (capped by `--board-jobs`), with a 300 s per-row
+  timeout (`PIECE_ROW_TIMEOUT_S`), and is NOT retried (only a server-phase
+  timeout is retried);
+- uses `expect` `pass` / `told` / `cannot_tell` (see below); a `told` row
+  asserts `text.measured` — phrases matched word-boundary against the runtime
+  first line, i.e. what the check measured — rather than `must`.
+
+### No-op plant guard (piece phase)
+
+A piece row that plants a pure-CSS change (`plant.css` only, no `replace`) is
+refused up front if it changes nothing in the rendered picture. The guard
+(`tools/faults/plant_guard.py`, wired through `grade.py::build_copy(…,
+apply_plant=False)` and `run.py::_judge`) builds a baseline copy without the
+plant, renders baseline and planted at 1280×800 + 1000×900 + 1440×648
+(`plant_snapshot.mjs`, full-page screenshots), and compares the screenshot
+sha256 and the `data-testid` inventory — NOT the full DOM, so a legitimate
+non-visual plant (a hidden `data-testid="bar"` div) is not refused, and a
+testid-removing plant still changes pixels. A no-op plant is reported
+`plant_refusal` → FAIL, never retried. The guard applies only to
+`phase == "piece"` pure-CSS plants: an empty `{"css": ""}` is exempt, and a
+`replace` plant is structurally effective (`_replace` errors unless the needle
+occurs exactly once), so neither is refused. `FAULT_PLANT_GUARD=0` disables it.
+The snapshot renders the opening page only (no seeded bar/off state), so a
+`plant.css` keyed on stateful selectors like `[data-loc="bar"]` /
+`[data-loc="off"]` matches nothing and is refused as a no-op — express a P9
+size/shape fault as an `app.js` `render()` `replace` instead.
+
+### Colour-fault rows
+
+`catalogue/piece-colour.json` holds the board/tray colour-fault rows: P109
+(board colour) and P210 (bar/tray colour) planted with wrong hexes, a
+many-colours repeating-gradient, a continuous-gradient fade, and a see-through
+rgba. The P110 page/frame colour breaks live in `piece-p110.json` (two
+page-colour, two page-fade, two frame-colour breaks + a no-frame PASS row), and
+P110 is wired into every piece row's `checks`. Two partly-covered rows (aspect
+`covered`, measured "something else lies over") live in `piece-2-breaks.json`;
+the pre-existing fully-covered rows stay aspect `none` (buried → "nothing
+changed"). The full piece catalogue is 314 rows — the piece-1/piece-2 page and
+colour rows (split across `piece-pages/place/presence/shape.json`,
+`piece-2-boundary/breaks/pages.json`, `piece-colour.json`), the P110 and
+P2-golden rows (`piece-p110.json`, `piece-2-golden.json`), and one
+golden-planted row per P3–P9 told key plus one good row each
+(`piece-3.json`..`piece-9.json`, 113 told keys + 7 good rows).
+
 ## The conformance trigger and the state-row wedge
 
 A server row grades through the Playwright conformance runner **because its
@@ -170,7 +233,8 @@ B)"). Each file is a JSON array of rows. A row:
 | field | required | meaning |
 |---|---|---|
 | `id` | yes | stable id, unique across the suite (e.g. `ENGINE-BAR-BLACK`); also the pytest test id |
-| `phase` | yes | `engine` \| `ai` \| `server` \| `board` \| `class` |
+| `phase` | yes | `engine` \| `ai` \| `server` \| `board` \| `piece` \| `class` |
+| `board` | piece only | the page folder under `tools/boards/` (e.g. `piece-1/01-light`, `piece-2/01-light`) that `build_copy` overlays into the copy's `public/` |
 | `layer` | board only | int `1`..`3`, required for `phase: "board"` and rejected for every other phase — the layer the row grades at |
 | `baseline` | no | optional `"no-pieces"` — the layer-1 board baseline only (see "Board phase (part B)") |
 | `rule` | yes | one sentence, in words — the rule the row proves |
@@ -222,7 +286,9 @@ rule, or a line-completeness finding) sets `axis: "none"` and omits both.
 2. `{"told": {"check": "G49", "aspect": "entries", "stage": 11}, "text": {...}}` —
    the check (gate token), its aspect (or null), and the stage of the FIRST
    telling (no earlier stage may tell anything). `text`: `{must: [...],
-   must_not: [...]}` substrings (see Matching semantics below); `text.first` /
+   must_not: [...]}` substrings (see Matching semantics below) plus `measured:
+   [...]` (a piece row's assertion that the runtime first line names the
+   planted measurement, word-boundary matched like `must`); `text.first` /
    `text.repeat` add first-only / repeat-only phrases on top of the base.
 3. A KNOWN finding (xfail) — exactly one of two shapes:
    - with an owning check (the check exists but its line is not yet right):
@@ -238,6 +304,11 @@ rule, or a line-completeness finding) sets `axis: "none"` and omits both.
    every xfail cites `class` + `finding`. `should_own` says in words what check
    should own the rule (e.g. `"G22 (or a G22.bounds aspect) asserts each
    board's winProbability is in [0, 1]"`).
+4. `{"cannot_tell": {"check": "<id>"}}` — a piece-phase boundary row: the check
+   is expected to report "can't tell" (the picture sits in the just-acceptable
+   band) and not a plain fault. PASS when `<id>` is in the report's
+   `cannot_tell` and nothing is told; FAIL if a fault was also told, or the
+   check did not report can't-tell.
 
 ## Matching semantics
 

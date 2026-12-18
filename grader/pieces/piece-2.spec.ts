@@ -1,0 +1,120 @@
+// Piece 2: the bar down the middle and the off tray at the right-hand end.
+// What each check is for, and where its lines lie: checks.json. How the page is seen: look.ts and sight.ts.
+
+import { fail, percent, unsure, type Rect } from "./look.ts";
+import { laid, right, type Laid } from "./layout.ts";
+import { namedOnce, nothing, seen, wrongColour } from "./rules.ts";
+import { CHANGED, SCREENS, onEachScreen, size, test, type Sight } from "./sight.ts";
+
+const middle = (r: Rect): number => r.x + r.w / 2;
+
+test("[P201] REQ-NAMES — the bar and the off tray each have their hidden name", ({ sight }) => {
+  namedOnce(sight, ["bar", "off-tray"], false);
+});
+
+/** A part shows, and nothing lies over it. Without its tag there is nothing to hide: that is P201's to tell. */
+function shows(sight: Sight, tag: string, name: string): void {
+  onEachScreen(sight, (shot) => {
+    const part = seen(shot, tag);
+    if (!part) fail(sight.names[tag].tags ? `[aspect: none] ${nothing(tag)}` : `[aspect: none] [needs: P201] ${nothing(tag)}`);
+    if (part.covered > 0.1) fail(`[aspect: covered] something else lies over ${percent(part.covered)} of the ${name}`);
+    if (part.seen === "faint") unsure(`the ${name} can hardly be told from the board`);
+  });
+}
+
+test("[P202] REQ-SHOWS — the bar shows and stands out", ({ sight }) => {
+  shows(sight, "bar", "bar");
+});
+
+test("[P203] REQ-SHOWS — the off tray shows and stands out", ({ sight }) => {
+  shows(sight, "off-tray", "off tray");
+});
+
+test("[P210] REQ-COLOUR — the bar and the off tray are the spec's colours", ({ sight }) => {
+  onEachScreen(sight, (shot) => {
+    const b = seen(shot, "bar"), t = seen(shot, "off-tray");
+    const bar = b && wrongColour("the bar", b, "#4A2C17"), tray = t && wrongColour("the off tray", t, "#2B1A0E");
+    if (bar || tray) fail(`[aspect: colour] [needs: P202 P203] ${[bar, tray].filter(Boolean).join(", and ")}`);
+  });
+});
+
+test("[P204] REQ-PLACE — the bar splits the board into two equal halves", ({ sight }) => {
+  onEachScreen(sight, (shot, at) => {
+    const b = laid(shot);
+    const uneven = Math.max(b.left, b.right) / Math.max(1, Math.min(b.left, b.right)) - 1;
+    const text = `at ${at} the half left of the bar is ${Math.round(b.left)} px wide and the half right of it ${Math.round(b.right)} px`;
+    if (uneven > 0.08) fail(`[aspect: halves] [needs: P202 P203 P205] ${text}`);
+    if (uneven > 0.05) unsure(text);
+  });
+});
+
+test("[P205] REQ-PLACE — the off tray is at the right-hand end of the board", ({ sight }) => {
+  onEachScreen(sight, (shot, at) => {
+    const b = laid(shot), end = right(b.board.drawn);
+    const past = Math.round(right(b.field) - right(b.tray));
+    if (b.tray.x < b.bar.x) fail(`[aspect: side] [needs: P202 P203] [seen: it's left of the bar] at ${at} it's left of the bar`);
+    if (b.tray.x > end + 3) {
+      fail(`[aspect: offboard] [needs: P203] [seen: there's a gap between it and the board] at ${at} it starts ${Math.round(b.tray.x - end)} px past the board`);
+    }
+    if (b.tray.x > end - 3) unsure(`at ${at} the off tray is drawn against the board's end, not on it`);
+    if (past > 0.5 * Math.abs(b.point)) fail(`[aspect: side] [needs: P203] [seen: there are ${past} px of board past it] at ${at} there are ${past} px of board past it`);
+  });
+});
+
+test("[P206] REQ-HEIGHT — the bar and the off tray run the full height of the board", ({ sight }) => {
+  onEachScreen(sight, (shot, at) => {
+    const b = laid(shot);
+    const tall = (r: Rect) => Math.max(...b.board.outlines.map((o) => r.h / o.h));
+    const bar = tall(b.bar), tray = tall(b.tray);
+    if (bar < 0.9) fail(`[aspect: bar] [needs: P202 P204] [seen: it covers ${percent(bar)} of it] at ${at} the bar covers ${percent(bar)} of the height`);
+    if (tray < 0.9) fail(`[aspect: tray] [needs: P203 P205] [seen: it covers ${percent(tray)} of it] at ${at} the off tray covers ${percent(tray)} of the height`);
+    if (bar < 0.94) unsure(`at ${at} the bar covers ${(bar * 100).toFixed(1)}% of the board's height`);
+    if (tray < 0.94) unsure(`at ${at} the off tray covers ${(tray * 100).toFixed(1)}% of the board's height`);
+  });
+});
+
+/** A piece is 80% of a point, so each width is said beside the piece it has to hold. */
+const beside = (r: Rect, point: number) => `${Math.round(r.w)} px wide; a piece here is about ${Math.round(0.8 * point)} px`;
+
+test("[P207] REQ-WIDTH — the bar is as wide as a piece and a little more", ({ sight }) => {
+  onEachScreen(sight, (shot, at) => {
+    const b = laid(shot), wide = b.bar.w / b.point, text = `at ${at} the bar is ${beside(b.bar, b.point)}`;
+    if (wide < 0.75) fail(`[aspect: narrow] [needs: P202 P204 P205] ${text}`);
+    if (wide > 1.4) fail(`[aspect: wide] [needs: P202 P204 P205] ${text}`);
+    if (wide < 0.8 || wide > 1.25) unsure(text);
+  });
+});
+
+test("[P208] REQ-WIDTH — the off tray is one piece to one and a half points wide", ({ sight }) => {
+  onEachScreen(sight, (shot, at) => {
+    const b = laid(shot), wide = b.tray.w / b.point, text = `at ${at} the off tray is ${beside(b.tray, b.point)}`;
+    if (wide < 0.75) fail(`[aspect: narrow] [needs: P203 P204 P205] ${text}`);
+    if (wide > 1.65) fail(`[aspect: wide] [needs: P203 P204 P205] ${text}`);
+    if (wide < 0.8 || wide > 1.53) unsure(text);
+  });
+});
+
+test("[P209] REQ-WINDOW — the bar and the off tray keep their place as the window changes", ({ sight }) => {
+  const WAITS = "[needs: P108 P202 P203 P204 P205 P206 P207 P208]";
+  const first = size(SCREENS[SCREENS.length - 1]), was = laid(sight.screens[first]);
+  /** A part's width and its middle, as shares of the board. */
+  const share = (b: Laid, r: Rect) => ({ wide: r.w / b.board.drawn.w, at: (middle(r) - b.board.drawn.x) / b.board.drawn.w });
+  const doubts: string[] = [];
+  for (const now of CHANGED) {
+    const at = `with the window at ${size(now)}`, shot = sight.changed[size(now)];
+    if (shot.doubt) { doubts.push(`${at} ${shot.doubt}`); continue; }
+    if (!seen(shot, "board")) fail(`[aspect: gone] ${WAITS} ${at} nothing of the board shows`);
+    if (!seen(shot, "bar")) fail(`[aspect: gone] ${WAITS} ${at} nothing of the bar shows`);
+    if (!seen(shot, "off-tray")) fail(`[aspect: gone] ${WAITS} ${at} nothing of the off tray shows`);
+    const is = laid(shot), one = 1 / is.board.drawn.w;
+    for (const [name, a, b] of [["bar", share(was, was.bar), share(is, is.bar)], ["off tray", share(was, was.tray), share(is, is.tray)]] as const) {
+      if (Math.abs(b.wide - a.wide) > 0.12 * a.wide + 2 * one) {
+        fail(`[aspect: share] ${WAITS} ${at} the ${name} is ${(b.wide * 100).toFixed(1)}% of the board's width, and it was ${(a.wide * 100).toFixed(1)}% at ${first}`);
+      }
+      if (Math.abs(b.at - a.at) > 0.02 + 2 * one) {
+        fail(`[aspect: moved] ${WAITS} ${at} the middle of the ${name} is ${percent(b.at)} of the way across the board, and it was ${percent(a.at)} at ${first}`);
+      }
+    }
+  }
+  if (doubts.length) unsure(doubts[0]);
+});
