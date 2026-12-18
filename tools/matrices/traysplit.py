@@ -13,26 +13,22 @@ SPLIT_LOW_HIDDEN = (
     "  pf.appendChild(trayDiv);",
     '  trayDiv.style.gridRow = "1";\n  pf.appendChild(trayDiv);\n  const trayLow = trayDiv.cloneNode(true);\n  trayLow.style.gridRow = "2";\n  trayLow.style.visibility = "hidden";\n  pf.appendChild(trayLow);',
 )
-F32 = [
-    ("P", "F32"),
-    ("P", "F32.short"),
-    ("P", "F32.overlap"),
-    ("P", "F32.side"),
-    ("P", "F32.offboard"),
-]
+# 12-17: F32 retired (the pieces' own checks say the same). The spec now has ONE element draw the whole tray, so a
+# tray in two tagged pieces is told as a name on more than one element (P201.twice), never as a short tray.
+TRAY = [("P", "P201.twice"), ("P", "P203"), ("P", "P206.tray")]
 
 ROWS = [
-    {"name": "golden-L1", "layer": 1, "expect": {"has": [("P", "F91")], "lacks": F32}},
+    {"name": "golden-L1", "layer": 1, "expect": {"has": [], "lacks": TRAY}},
     {
         "name": "split-tray",
         "layer": 1,
         "replace": [SPLIT],
-        "expect": {"has": [("P", "F91")], "lacks": F32},
+        "expect": {"has": [("P", "P201.twice")], "lacks": [("P", "P206.tray")]},
     },
     {
         "name": "split-tray-lower-hidden",
         "layer": 1,
         "replace": [SPLIT_LOW_HIDDEN],
-        "expect": {"has": [("P", "F32.short")], "lacks": []},
+        "expect": {"has": [("P", "P201.twice")], "lacks": [("P", "P206.tray")]},
     },
 ]

@@ -1,13 +1,14 @@
 """A line says what the check saw, in a player's words.
 
-The operator, 2026-12-01, on F35.controls "Some of the buttons and game info aren't on
-the right of the board, like I asked.": "if the buttons on the right are wrong we should
-either tell them what is missing (more work on the grader side) or reference the build
-spec". And on F30.short, told three rounds running while the model crept from 38% to 50%
-of the way: say where the triangles reach now, measured, in whole-board words, and hand
-back the brief's triangle sentence. The check puts what it saw in a `[seen: …]` marker
-(grader/frontend/player-words.ts), the line says it through `{seen|fallback}`, and the
-brief's own sentence comes back word for word (respec/F35.md, respec/F30.md).
+The operator, 2026-12-01, on the controls placement check (then F35.controls, now
+P503.side) "Some of the buttons and game info aren't on the right of the board, like I
+asked.": "if the buttons on the right are wrong we should either tell them what is
+missing (more work on the grader side) or reference the build spec". And on the
+triangles check (then F30.short, now P304), told three rounds running while the model
+crept from 38% to 50% of the way: say where the triangles reach now. The check puts what
+it saw in a `[seen: …]` marker (grader/frontend/player-words.ts, or a piece's own judge),
+the line says it through `{seen|fallback}`. The retired layout and triangle respec files
+(respec/F35.md, respec/F30.md) are gone: the P checks hand back no excerpt.
 """
 
 import re
@@ -19,10 +20,10 @@ from harness.adapters.challenge.feedback import load_feedback_overrides_from_fai
 REPO = Path(__file__).resolve().parents[1]
 PROMPTS = REPO / "task" / "backgammon" / "prompts"
 GRADER = REPO / "grader"
-CONTROLS = "[F35] REQ-LAYOUT — board and controls placement"
-TRIANGLES = "[F30] REQ-GEOMETRY — triangles point inward"
+CONTROLS = "[P503] REQ-RIGHT — the buttons are on the board's right"
+TRIANGLES = "[P304] REQ-TRIANGLE — each point is a triangle with its wide end on the board's edge"
 TWO_OFF = (
-    "Error: [aspect: controls] [brief] [seen: the difficulty setting and the New Game button] "
+    "Error: [aspect: side] [seen: the difficulty setting and the New Game button] "
     "at 1280×800 not right of the board (it ends at x=1037): difficulty, newGameBtn\n\n"
     "expect(received).toEqual(expected)"
 )
@@ -70,30 +71,69 @@ def test_an_unmeasured_slot_says_its_own_fallback() -> None:
     assert line == "Short: more than half the board's height is empty."
 
 
-def test_the_brief_comes_back_with_the_layout_lines() -> None:
+def test_the_layout_check_hands_back_no_brief_and_says_what_it_saw() -> None:
+    # The retired layout respec (respec/F35.md) is gone: P503 hands nothing back,
+    # and the seen words ride the line itself instead.
     for observed in (
         TWO_OFF,
-        "Error: [brief] at 1280×800 none of the buttons and game info is right of the board",
+        "Error: [aspect: side] at 1280×800 the difficulty box is left of the board",
     ):
         respec = ChallengeRunner._respec_for(
             [{"check": CONTROLS, "observed": observed}]
         )
-        assert len(respec) == 1
-        assert "- The board should be on the left and fill the screen" in respec[0]
-    # The left-edge measurement is the team's, and states the rough rule itself.
-    leftedge = "Error: [aspect: leftedge] at 1280×800 the board starts at x=200, too far in from the left edge"
+        assert respec == []
+    repeat = (
+        "Still not everything is on the right of the board: I find {seen|some of them} "
+        "somewhere else on the page."
+    )
     assert (
-        ChallengeRunner._respec_for([{"check": CONTROLS, "observed": leftedge}]) == []
+        ChallengeRunner._fill_seen(repeat, TWO_OFF)
+        == "Still not everything is on the right of the board: I find the difficulty "
+        "setting and the New Game button somewhere else on the page."
+    )
+    # Without a seen marker the line says its own fallback words.
+    assert (
+        ChallengeRunner._fill_seen(
+            repeat,
+            "Error: [aspect: side] at 1280×800 the difficulty box is left of the board",
+        )
+        == "Still not everything is on the right of the board: I find some of them "
+        "somewhere else on the page."
     )
 
 
-def test_short_triangles_hand_back_the_briefs_triangle_sentence() -> None:
-    respec = ChallengeRunner._respec_for([{"check": TRIANGLES, "observed": SHORT}])
-    assert len(respec) == 1
-    assert "its tip reaching most of the way to the middle" in respec[0]
-    # Some short (paint fading before half way) is not the reach rule: nothing comes back.
-    some = "Error: [aspect: someshort] triangles standing out less than half way in from the rim on points: 3"
-    assert ChallengeRunner._respec_for([{"check": TRIANGLES, "observed": some}]) == []
+def test_short_triangles_say_what_the_check_saw() -> None:
+    observed = (
+        "Error: [aspect: outwardtop] [seen: the wide ends are on the inside] "
+        "the top row's points are widest toward the middle\n\n"
+        "expect(received).toEqual(expected)"
+    )
+    # P304 hands back no respec (respec/F30.md is gone); the seen words ride the
+    # repeat line instead.
+    assert (
+        ChallengeRunner._respec_for([{"check": TRIANGLES, "observed": observed}]) == []
+    )
+    repeat = (
+        "The triangles in the top row still point up toward the edge: "
+        "{seen|the wide end is on the inside}. I expect each one's wide end at the top "
+        "edge and its tip pointing down toward the middle."
+    )
+    assert (
+        ChallengeRunner._fill_seen(repeat, observed)
+        == "The triangles in the top row still point up toward the edge: the wide ends "
+        "are on the inside. I expect each one's wide end at the top edge and its tip "
+        "pointing down toward the middle."
+    )
+    # Without a seen marker the line says its own fallback words.
+    assert (
+        ChallengeRunner._fill_seen(
+            repeat,
+            "Error: [aspect: outwardtop] the top row's points are widest toward the middle",
+        )
+        == "The triangles in the top row still point up toward the edge: the wide end "
+        "is on the inside. I expect each one's wide end at the top edge and its tip "
+        "pointing down toward the middle."
+    )
 
 
 def test_pieces_drawn_early_hand_back_the_brief() -> None:
@@ -122,7 +162,7 @@ def test_the_seen_marker_never_reaches_a_measured_line() -> None:
 def test_a_seen_marker_on_a_later_line_is_not_read() -> None:
     # Markers are read from the message alone (stages.finding_message): a code frame
     # showing a neighbouring assertion never names what was seen.
-    observed = "Error: [aspect: controls] at 1280×800 not right\n\n  > 12 | `[seen: the Roll button]`"
+    observed = "Error: [aspect: side] at 1280×800 not right\n\n  > 12 | `[seen: the Roll button]`"
     assert (
         ChallengeRunner._fill_seen("I find {seen|some of them}.", observed)
         == "I find some of them."
@@ -261,12 +301,25 @@ def test_every_seen_slot_carries_its_fallback() -> None:
 def test_the_name_map_covers_every_item_the_layout_check_places() -> None:
     src = (GRADER / "frontend" / "layout.spec.ts").read_text(encoding="utf-8")
     right = re.search(r"const RIGHT_SIDE = \[(.*?)\];", src, re.DOTALL)
-    names = re.search(
-        r"const PLAYER_NAME: Record<string, string> = \{(.*?)\};", src, re.DOTALL
-    )
-    assert right and names
+    assert right
     placed = set(re.findall(r'"(\w+)"', right.group(1)))
-    named = set(re.findall(r"^\s*(\w+):", names.group(1), re.MULTILINE))
-    assert placed == named, (
-        f"named but not placed {named - placed}; placed but not named {placed - named}"
+    # The layout checks' PLAYER_NAME map was retired 12-17 with the layout
+    # checks; the pieces that own the controls name them now: piece 5's
+    # LABEL (buttons) and piece 6's CALLED (game info), with the difficulty
+    # box named by piece 5's `called` fallback.
+    buttons_src = (GRADER / "pieces" / "piece-5.spec.ts").read_text(encoding="utf-8")
+    info_src = (GRADER / "pieces" / "piece-6.spec.ts").read_text(encoding="utf-8")
+    labels = re.search(
+        r"const LABEL: Record<string, string> = \{(.*?)\};", buttons_src, re.DOTALL
     )
+    called = re.search(
+        r"const CALLED: Record<string, string> = \{(.*?)\};", info_src, re.DOTALL
+    )
+    assert labels and called
+    assert '"the difficulty box"' in buttons_src
+    named = (
+        set(re.findall(r'(\w+):\s*"', labels.group(1)))
+        | set(re.findall(r'(\w+):\s*"', called.group(1)))
+        | {"difficulty"}
+    )
+    assert placed <= named, f"placed but not named {placed - named}"

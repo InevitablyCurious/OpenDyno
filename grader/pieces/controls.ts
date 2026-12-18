@@ -106,13 +106,15 @@ export async function lookAtControls(page: Page, desk: Page, names: string[]): P
   if (!here.length) return {};
   const at = (n: string) => `[data-testid="${n}"]`;
   const set = `:is(${here.map(at).join(",")})`;
+  // A checker over a button is the checkers' fault to tell (P708), never the button's.
+  const loose = rule('[data-testid="checker"],[data-testid="checkerCount"],[data-testid="hint"]', "visibility:hidden");
   const pictures = {
-    page: await shot(page, ""), again: "",
+    page: await shot(page, loose), again: "",
     pink: await shot(page, only(set, "#ff00ff") + rule(set, "visibility:visible")), green: await shot(page, only(set, "#00ff00") + rule(set, "visibility:visible")),
     without: [] as string[],
   };
-  for (const n of here) pictures.without.push(await shot(page, rule(at(n), "opacity:0")));
-  pictures.again = await shot(page, "");
+  for (const n of here) pictures.without.push(await shot(page, loose + rule(at(n), "opacity:0")));
+  pictures.again = await shot(page, loose);
   const read = await desk.evaluate(async ({ pics, boxes }) => {
     const load = async (src: string) => {
       const img = new Image(); img.src = `data:image/png;base64,${src}`; await img.decode();

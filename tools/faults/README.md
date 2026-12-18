@@ -127,7 +127,7 @@ pieces: piece 1 (P101–P110) and piece 2 (the bar and the off tray, graded
 P101–P110 plus P201–P210 — piece 1's rules must still hold, plus the bar/off-tray
 checks P201–P210). P109 is the board-colour check, P210 the bar+tray colour
 check, and P110 the page + frame colour check (flat spec: board `#1E6B4A`, bar
-`#4A2C17`, tray `#2B1A0E`, page `#0F1720`, frame `#6B4423`; "within 2 steps" =
+`#4A2C17`, tray `#9C7A54`, page `#0F1720`, frame `#6B4423`; "within 2 steps" =
 ±2 per RGB channel). It is OPT-IN like board — `--phase all` does NOT include
 it. A piece row:
 

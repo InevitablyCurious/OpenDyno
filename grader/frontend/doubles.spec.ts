@@ -48,7 +48,7 @@ test("[F33] REQ-DOUBLES — a double lets the player make four moves", async ({ 
   // Four bounded moves, each allowed its full bound, and room to set up.
   test.setTimeout(90_000);
   await page.goto("/");
-  await expect(page.locator('[data-testid="board"]'), "[needs: F01]").toBeVisible();
+  await expect(page.locator('[data-testid="board"]'), "[needs: P103]").toBeVisible();
 
   const points = new Array(26).fill(0);
   points[24] = 2;
@@ -76,7 +76,7 @@ test("[F33] REQ-DOUBLES — a double lets the player make four moves", async ({ 
   // than be handed a mid-move position that no roll ever reached.
   await page.request.post("/api/debug/roll", { data: { dice: [6, 6, 6, 6] } });
   await rollAndCheck(page, [6, 6, 6, 6], () => page.getByTestId("rollBtn").click());
-  await expect(page.locator('[data-testid="board"]'), "[aspect: nomove] [needs: F01]").toBeVisible();
+  await expect(page.locator('[data-testid="board"]'), "[aspect: nomove] [needs: P103]").toBeVisible();
 
   const firstMove = "[aspect: nomove] [needs: REQ-HINT/hint F03 F92]";
   const movesMade = ["", "[aspect: one]", "[aspect: two]", "[aspect: three]"];
@@ -280,7 +280,7 @@ test("[F39] REQ-DICE — a roll shows two dice, and two different numbers give t
     remainingDice: [],
   });
   await page.reload();
-  await expect(page.locator('[data-testid="board"]'), "[needs: F01]").toBeVisible();
+  await expect(page.locator('[data-testid="board"]'), "[needs: P103]").toBeVisible();
   await page.request.post("/api/debug/roll", { data: { dice: [6, 6, 6, 6] } });
   await rollAndCheck(page, [6, 6, 6, 6], () => page.getByTestId("rollBtn").click());
   // A page that draws NO dice after a double passes "no more than two", so the

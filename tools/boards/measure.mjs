@@ -43,7 +43,7 @@ const SELECTORS = [
 const COLOUR_PARTS = [
   ["board", '[data-testid="board"]', "#1E6B4A"],
   ["bar", '[data-testid="bar"]', "#4A2C17"],
-  ["offTray", '[data-testid="off-tray"]', "#2B1A0E"],
+  ["offTray", '[data-testid="off-tray"]', "#9C7A54"],
 ];
 const ON_BOARD = ["bar", "off-tray", "point", "checker", "checkerCount", "die", "dice", "hint", "cube"];
 // P110 spec colours: the page around the board and the board's frame.

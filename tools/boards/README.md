@@ -12,7 +12,7 @@ Pages are grouped by board piece, one folder per piece.
   six windows) and seven `broken-*` whole pages (one mistake each).
 
 All 53 pages are painted to the flat spec colours — board `#1E6B4A`, bar
-`#4A2C17`, off tray `#2B1A0E`, page `#0F1720`, and (where a frame is drawn)
+`#4A2C17`, off tray `#9C7A54`, page `#0F1720`, and (where a frame is drawn)
 frame `#6B4423` — flat meaning one colour all over on each of those parts (no
 shading/texture/transparency); frameless pages keep no frame, and the panel
 stays free. Piece-1 pages carry only the board (no bar/tray); piece-2 pages
@@ -31,7 +31,7 @@ bar / off-tray and pixel-diffs to recover their DRAWN boxes, and prints the
 derived metrics at six window sizes, saving screenshots to `dev/shots`. It also
 reports each part's colour — `fraction_within_2steps`, `dominant`,
 `distinct_colours` — against the flat spec (board `#1E6B4A`, bar `#4A2C17`,
-tray `#2B1A0E`, plus the P110 page `#0F1720` and frame `#6B4423`); "2 steps"
+tray `#9C7A54`, plus the P110 page `#0F1720` and frame `#6B4423`); "2 steps"
 is a ±2-per-RGB-channel match, and the scan hides
 on-board parts by `data-testid` only.
 

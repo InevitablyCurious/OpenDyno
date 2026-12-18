@@ -17,58 +17,60 @@ from harness.adapters.challenge.stages import (
 )
 
 ORDER = aspect_order(_GRADER_DIR)
-F87 = "[F87] REQ-LAYOUT — the board keeps its shape as the window changes"
-F31 = "[F31] REQ-GEOMETRY — checkers over their own points"
+F66 = "[F66] REQ-FASTFORWARD-PAUSE — Pause stops Fast Forward and it carries on"
+F10 = "[F10] REQ-BAR — bar re-entry visual"
+F88 = "[F88] REQ-OPENING — the computer plays when it wins the opening"
+F84 = "[F84] REQ-HINT — a roll alone draws no hints"
 
 
 def test_an_aspect_asked_later_in_its_own_loop_proves_the_earlier_one() -> None:
-    assert asked_after(ORDER, "F87", "uneven", "overlap")
-    assert not asked_after(ORDER, "F87", "overlap", "uneven")
+    assert asked_after(ORDER, "F10", "onbar", "rollbutton")
+    assert not asked_after(ORDER, "F10", "rollbutton", "onbar")
 
 
 def test_an_aspect_asked_twice_is_proved_only_after_its_last_ask() -> None:
     # G03 asks "doublemoves" more than once, with "plainmoves" between two of
     # those asks: plainmoves does not come after doublemoves' last ask.
     assert not asked_after(ORDER, "G03", "plainmoves", "doublemoves")
-    # F87 counts leftover bars (stale) early and compares the picture (changed)
-    # last: the picture is asked after the count.
-    assert asked_after(ORDER, "F87", "changed", "stale")
-    assert not asked_after(ORDER, "F87", "stale", "changed")
+    # F66 asks "running" twice — as Fast Forward starts and again after Pause —
+    # and asks "turnend" last: turnend is asked after the last running ask.
+    assert asked_after(ORDER, "F66", "turnend", "running")
+    assert not asked_after(ORDER, "F66", "running", "turnend")
 
 
 def test_aspects_asked_piece_by_piece_in_one_loop_prove_nothing_about_each_other() -> (
     None
 ):
-    assert not asked_after(ORDER, "F31", "past", "up")
-    assert not asked_after(ORDER, "F31", "up", "past")
-    assert asked_after(ORDER, "F31", "rim", "up")
+    assert not asked_after(ORDER, "F88", "tiemoved", "tie")
+    assert not asked_after(ORDER, "F88", "tie", "tiemoved")
+    assert asked_after(ORDER, "F88", "stuck", "tie")
 
 
 def test_comments_naming_an_aspect_are_not_asks() -> None:
-    # F31's comment "[aspect: offboard] FIRST" sits above the real ask.
-    offboard = ORDER["F31"]["offboard"]
-    assert len(offboard) == 1
+    # F84's comment "(was F04's [aspect: early])" sits above the real ask.
+    early = ORDER["F84"]["early"]
+    assert len(early) == 1
 
 
 def test_a_passing_check_fixes_every_complaint_told_for_it() -> None:
-    told = [(F87, "overlap")]
+    told = [(F66, "label")]
     assert told_complaints_fixed(told, [], ORDER) == told
 
 
 def test_a_check_failing_later_fixes_the_told_complaint() -> None:
-    told = [(F87, "overlap")]
-    assert told_complaints_fixed(told, [(F87, "uneven")], ORDER) == told
+    told = [(F66, "gone")]
+    assert told_complaints_fixed(told, [(F66, "label")], ORDER) == told
 
 
 def test_a_check_failing_earlier_or_the_same_way_fixes_nothing() -> None:
-    assert told_complaints_fixed([(F87, "uneven")], [(F87, "overlap")], ORDER) == []
-    assert told_complaints_fixed([(F87, "overlap")], [(F87, "overlap")], ORDER) == []
+    assert told_complaints_fixed([(F66, "label")], [(F66, "gone")], ORDER) == []
+    assert told_complaints_fixed([(F66, "label")], [(F66, "label")], ORDER) == []
 
 
 def test_one_earlier_failure_among_several_keeps_the_complaint_open() -> None:
     assert (
         told_complaints_fixed(
-            [(F87, "overlap")], [(F87, "uneven"), (F87, "stale")], ORDER
+            [(F66, "paused")], [(F66, "label"), (F66, "turnend")], ORDER
         )
         == []
     )
@@ -77,13 +79,15 @@ def test_one_earlier_failure_among_several_keeps_the_complaint_open() -> None:
 def test_a_general_line_or_an_unaspected_failure_is_never_called_fixed_while_failing() -> (
     None
 ):
-    assert told_complaints_fixed([(F87, None)], [(F87, "ratio")], ORDER) == []
-    assert told_complaints_fixed([(F87, "overlap")], [(F87, None)], ORDER) == []
+    assert told_complaints_fixed([(F66, None)], [(F66, "paused")], ORDER) == []
+    assert told_complaints_fixed([(F66, "paused")], [(F66, None)], ORDER) == []
 
 
 def test_a_loop_shared_with_the_told_complaint_keeps_it_open() -> None:
-    assert told_complaints_fixed([(F31, "up")], [(F31, "past")], ORDER) == []
-    assert told_complaints_fixed([(F31, "up")], [(F31, "rim")], ORDER) == [(F31, "up")]
+    assert told_complaints_fixed([(F88, "tie")], [(F88, "tiemoved")], ORDER) == []
+    assert told_complaints_fixed([(F88, "tie")], [(F88, "stuck")], ORDER) == [
+        (F88, "tie")
+    ]
 
 
 def test_a_sibling_check_of_the_same_gate_keeps_its_line_open() -> None:
@@ -94,6 +98,6 @@ def test_a_sibling_check_of_the_same_gate_keeps_its_line_open() -> None:
     )
     window = "[G12] REQ-CUBE-AI — offers only inside hard window, never when blocked/easy/too-good"
     assert told_complaints_fixed([(accepts, None)], [(window, None)], ORDER) == []
-    assert told_complaints_fixed([(accepts, None)], [(F87, None)], ORDER) == [
+    assert told_complaints_fixed([(accepts, None)], [(F66, None)], ORDER) == [
         (accepts, None)
     ]

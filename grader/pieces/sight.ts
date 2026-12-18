@@ -43,10 +43,12 @@ const BUTTONS_FROM = 5;
 /** The game info, and the piece that brings it (controls.ts, games.ts). */
 export const INFO = ["pipWhite", "pipBlack", "scoreWhite", "scoreBlack", "cube", "turnIndicator"];
 const INFO_FROM = 6;
+/** Where the game's message is, is judged with the rest of the info; whether it shows isn't, as it may be empty. */
+export const PLACED = [...INFO, "message"];
 /** The piece that brings the checkers (checkers.ts, stacks.ts). */
 const CHECKERS_FROM = 7;
 /** What stands beside the board by now. */
-const beside = (): string[] => [...(PIECE >= BUTTONS_FROM ? BUTTONS : []), ...(PIECE >= INFO_FROM ? INFO : [])];
+const beside = (): string[] => [...(PIECE >= BUTTONS_FROM ? BUTTONS : []), ...(PIECE >= INFO_FROM ? PLACED : [])];
 /** How far the board is built: the grade's scope says it (lib/pieces.mjs). A later part is never waited for. */
 const PIECE = Math.min(PARTS.length, Number(process.env.BENCH_PIECE ?? PARTS.length));
 
@@ -105,7 +107,7 @@ async function shoot(page: Page, desk: Page, fresh: boolean, until: number): Pro
     const after = await rest(page, desk, false);
     const held = after !== null && (after === before || (await differs(desk, after, before)) < 0.002);
     const missing = Object.values(parts).some((p) => p === null || p.seen === "none") || (points && points.filter((p) => p.drawn).length < 24) ||
-      (controls && beside().some((n) => !controls[n]?.drawn)) || (checkers && checkers.filter((c) => c.drawn).length < 30);
+      (controls && beside().some((n) => n !== "message" && !controls[n]?.drawn)) || (checkers && checkers.filter((c) => c.drawn).length < 30);
     const late = fresh && missing && Date.now() - opened < 9_000;
     if (held && !late) return shot;
     if (!held && tries >= 3) return { ...shot, doubt: "the board kept changing while we looked at it" };

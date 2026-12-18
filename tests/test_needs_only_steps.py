@@ -11,8 +11,8 @@ message is normalised by stripping every `[needs: …]` marker and collapsing
 whitespace, so a genuine duplicate of a pinned assertion lands on the same key
 while a brand-new sentence on an already-pinned set does NOT. A step that adds
 a new measurement to a known set therefore still fails, until someone gives it
-its own `[aspect:]` or pins that exact set + message. Today 70 needs-sets, 102
-distinct sentences and 227 sites are pinned.
+its own `[aspect:]` or pins that exact set + message. Today 54 needs-sets, 74
+(set, message) keys and 173 sites are pinned.
 
 The scan is static, and honest about it: a marker built inside a `${…}`
 interpolation is invisible here (only the literal text around it is read); the
@@ -182,17 +182,9 @@ def _describe(entry: tuple[frozenset[str], str]) -> str:
 # NOT exempt — it must be judged and added here (or given its own [aspect:]).
 PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
     # ── The board-visible idiom and its one-off same-measure waits ──
-    frozenset({"F01"}): (
-        "waits on F01 and reads the same drawn board's visibility it waits on (the shared open-the-page wait)",
-        ("", "expected the board to read", "board never appeared at"),
-    ),
-    frozenset({"F02"}): (
-        "rowAspect (:473/:477) and point 13's top/bottom choice (:504) pick the aspect inside `${}`, so only the needs part is static; every branch carries its aspect",
-        (
-            "point ( row) holds checkers, drawn times a checker's width apart, with gaps between them — touching pieces are one width apart",
-            "point ( row) holds checkers, drawn times a checker's width apart, squeezed together — touching pieces are one width apart",
-            "point 13 ( row) holds six checkers, drawn times a checker's width apart, with gaps between them",
-        ),
+    frozenset({"P103"}): (
+        "waits on P103 and reads the same drawn board's visibility it waits on (the shared open-the-page wait)",
+        ("", "board never appeared at"),
     ),
     frozenset({"F03"}): (
         "a click that raised no move hint measures the same click-and-hint behaviour F03 judges",
@@ -209,33 +201,6 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
     frozenset({"F10"}): (
         "a white checker on the bar measures the barred-piece display F10 judges",
         ("",),
-    ),
-    frozenset({"F28"}): (
-        "a checker with no matching point box in the draw is F28's own drawn-board fault; `needsRows` (:602, :772) only adds F28 when the rows are not two halves",
-        ("", 'expected a [data-testid="point"] matching checker loc=, found none'),
-    ),
-    frozenset({"F29"}): (
-        "`needsBar` (:694) is the bar-over-a-point-box fragment and is only ever interpolated beside [aspect: boardcolours] (:701)",
-        ("",),
-    ),
-    frozenset({"F30"}): (
-        "the bar's drawn width against a checker's is the inward-triangle/bar geometry F30 measures",
-        (
-            "expected a drawn triangle tip to read on every point, found no tip on points:",
-            "no point is drawn with any width",
-            "the bar is px wide; a piece that has been hit needs px",
-        ),
-    ),
-    frozenset({"F32"}): (
-        "a tray the picture does not show is exactly F32's own drawn-tray fault",
-        ("",),
-    ),
-    frozenset({"F38"}): (
-        "a button that is not on screen measures what F38 judges (buttons and info showing)",
-        (
-            "",
-            "the difficulty control or New Game is covered or off screen",
-        ),
     ),
     frozenset({"F53"}): (
         "the win pop-up opening after the last bear-off is F53's own subject",
@@ -330,6 +295,10 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
         "G15's ask helper prepends this only on a refused bear-off (to === 25), the exact move G52 judges; the stop line it rides carries no aspect, so the marker stands alone",
         ("",),
     ),
+    frozenset({"P501", "P601"}): (
+        "a button that is not on screen measures what P501/P601 judge (buttons and info showing)",
+        ("the difficulty control or New Game is covered or off screen",),
+    ),
     frozenset({"REQ-HINT/hint"}): (
         "legal moves existing is the hint state the conformance hint check measures",
         ("", "clicking a movable piece showed no hints"),
@@ -338,20 +307,16 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
         "a point column box found is what REQ-TESTID/point checks",
         ("",),
     ),
-    frozenset({"REQ-TESTID/testid.board"}): (
-        "the board's own data-testid is exactly what testid.board checks",
-        ("",),
-    ),
     # ── Two-fact idioms: the same screen read through two checks ──
-    frozenset({"F01", "F07"}): (
-        "a win pop-up after the computer passed the player's double: the F01 board wait plus the cube/win display F07 judges",
+    frozenset({"F07", "P103"}): (
+        "a win pop-up after the computer passed the player's double: the P103 board wait plus the cube/win display F07 judges",
         (
             "",
             'the accept showed internal math: ""',
             'the decline showed internal math: ""',
         ),
     ),
-    frozenset({"F01", "G12"}): (
+    frozenset({"G12", "P103"}): (
         "the double offer's state with no internal math shown is the same doubles state G12 judges",
         ('the double offer showed internal math: ""',),
     ),
@@ -383,41 +348,6 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
         "the cube at 2 with the computer after a take is what F07 and G12 measure",
         ("the computer's take did not leave the cube at 2 with it",),
     ),
-    frozenset({"F28", "F30"}): (
-        "points that should differ in colour and match: F28's order and F30's triangles read the same drawn points",
-        ("points that should differ in colour and match:",),
-    ),
-    frozenset({"F28", "F40"}): (
-        "`where` (:123) is '' on the outside-the-points branch, whose fault is the rows' straight-across F40 and the order F28",
-        (
-            "expected 12 top points each straight across from a bottom point, found above and below the middle",
-            "expected the bar between the board halves, found bar x=.. with the left half ending at x= and the right half starting at x=",
-        ),
-    ),
-    frozenset({"F28", "F43"}): (
-        "a checker drawn on another point is F28's numbering plus F43's whole-piece placement",
-        ("checker loc= drawn on another point:",),
-    ),
-    frozenset({"F28", "REQ-TESTID/point-column"}): (
-        "24 triangle samples need the point columns F28 names and the tag REQ-TESTID/point-column checks",
-        ("expected 24 triangle samples, found",),
-    ),
-    frozenset({"F29", "REQ-RENDER/bar", "REQ-TESTID/bar"}): (
-        "the bar read inside F80's between-the-halves test is the bar render/tag pair; a bar not drawn at all is F29's own undrawn line",
-        ("",),
-    ),
-    frozenset({"F30", "F37"}): (
-        "a board wider than the window is F37's fit measured on F30's drawn geometry",
-        ("at the board is of the width — wider than the window",),
-    ),
-    frozenset({"F32", "REQ-RENDER/off-tray", "REQ-TESTID/off-tray"}): (
-        "F36's tray drawn clear of the points is exactly the tray render/tag pair",
-        ("",),
-    ),
-    frozenset({"F38", "F44"}): (
-        "buttons of different sizes are the same buttons F38 (shown, clear) and F44 (label) read",
-        ("the buttons are different sizes:",),
-    ),
     frozenset({"F39", "REQ-RENDER/die"}): (
         "two dice shown after a roll is what F39 and REQ-RENDER/die both count",
         ("", "no dice showed after the roll"),
@@ -443,29 +373,19 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
         "the computer's double offer arriving is the doubles state G12/G24 judge",
         ("",),
     ),
-    frozenset({"REQ-RENDER/bar", "REQ-TESTID/bar"}): (
-        "a bar on the board is exactly the bar render/tag pair the same element carries",
-        ("",),
-    ),
     frozenset({"REQ-RENDER/checker", "REQ-TESTID/checker"}): (
         "checkers read off the points is the drawn+tagged checker pair the same element carries",
-        ("expected the checkers on the points to read", "checkers never rendered at"),
+        ("checkers never rendered at",),
     ),
     frozenset({"REQ-RENDER/off-tray", "REQ-TESTID/off-tray"}): (
         "an off-tray element on the board is exactly that render/tag pair",
-        (
-            'expected an [data-testid="off-tray"] element on the board, found none',
-            "no off tray drawn",
-            "no part of the off tray clear of the hints to click",
-        ),
+        ("no part of the off tray clear of the hints to click",),
     ),
     frozenset({"REQ-RENDER/point", "REQ-TESTID/point"}): (
         "24 points to read is the render/tag pair every board read waits on (gameReady fixture)",
         (
             "",
             "board geometry never drew: no point renders a visible triangle within 5000ms ( pieces showing)",
-            "expected 24 points to read",
-            "expected points 1 and 12 to read",
             "points never rendered at",
         ),
     ),
@@ -478,8 +398,8 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
         ("did not hold a bare number",),
     ),
     # ── Whole-board idioms: one drawn board read through three or more checks ──
-    frozenset({"F01", "F49", "G12"}): (
-        "no way to take the double after the reload: board (F01), offer words (F49) and doubles state (G12) on one screen",
+    frozenset({"F49", "G12", "P103"}): (
+        "no way to take the double after the reload: board (P103), offer words (F49) and doubles state (G12) on one screen",
         (
             "no way to pass the double after the reload",
             "no way to take the double after the reload",
@@ -500,14 +420,6 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
         "the tagged column box is what those tags and F03's click need",
         ("",),
     ),
-    frozenset({"F28", "F29", "F40"}): (
-        "the two board halves about the bar: F28's order, F29's bar and F40's straight-across",
-        ("the half left of the bar is px wide and the half right of it px",),
-    ),
-    frozenset({"F28", "F30", "F42"}): (
-        "points straight across in the same colour: F28's order, F30's triangle and F42's colour",
-        ("points straight across from each other in the same colour:",),
-    ),
     frozenset({"F39", "REQ-RENDER/die", "REQ-TESTID/die"}): (
         "the 3-5 roll showing two dice is F39 and the die render/tag pair",
         ("the 3-5 roll did not show two dice",),
@@ -519,10 +431,6 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
     frozenset({"E03", "F03", "F60", "G08", "REQ-HINT/hint"}): (
         "the same bear-off hint state through a column click: E03/G08's move, F03/F60's click and the hint tag",
         ("",),
-    ),
-    frozenset({"F28", "F32", "F40", "F79", "F80"}): (
-        "the empty board between points and tray: F28/F40 geometry with F32/F79/F80's drawn board parts",
-        ("px of empty board between points 1 and 24 and the off tray",),
     ),
 }
 

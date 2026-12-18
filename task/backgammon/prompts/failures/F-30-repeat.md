@@ -1,1 +1,0 @@
-Looked at the triangles again and they still point outward, away from the middle: {seen|the wide end is on the inside}. I expect each triangle's wide end at the edge and its tip pointing toward the middle.

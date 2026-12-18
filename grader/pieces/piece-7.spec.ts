@@ -31,7 +31,8 @@ test("[P702] REQ-SHOWS — every checker shows, whole", ({ sight }) => {
       if (a.loc === b.loc && a.box.w > 3 && apart < a.box.w / 3) fail(`[aspect: stacked] ${W} [seen: point ${a.loc}'s stack shows as fewer pieces] at ${at} two checkers of point ${a.loc} are drawn on one spot`);
     }
     const none = all.filter((c) => !c.drawn || c.stands < 0.05 || c.covered > 0.25);
-    if (none.length) fail(`[aspect: hidden] ${W} at ${at} ${none.length} of the checkers don't show, or only partly; the first is on point ${none[0].loc}`);
+    // Where the setup check of drawn checkers runs (the gameplay phases), a checker not drawn is its to tell.
+    if (none.length) fail(`[aspect: hidden] [needs: P701 REQ-RENDER/checker] at ${at} ${none.length} of the checkers don't show, or only partly; the first is on point ${none[0].loc}`);
     // One partly under another isn't cut off: how they stand and how big they are is P705's and P706's to tell.
     const under = (c: CheckerSeen) => all.some((b) => b !== c && Math.abs(b.box.x - c.box.x) < 0.97 * c.box.w && Math.abs(b.box.y - c.box.y) < 0.97 * c.box.h);
     const cut = all.find((c) => Math.abs(c.box.w / c.box.h - 1) < 0.05 && c.drawn && (c.drawn.w < 0.88 * c.box.w - 1 || (c.drawn.h < 0.88 * c.box.h - 1 && !under(c))) && c.fill > 0.7);
@@ -91,7 +92,7 @@ test("[P707] REQ-COLOUR — white's and black's checkers are the spec's colours"
       for (const c of tops(shot).tops.filter((p) => p.color === color)) {
         const right = c.colours.filter((k) => sameColour(k.hex, COLOUR[color])).reduce((sum, k) => sum + k.share, 0);
         // An edge or a ring may be another colour.
-        if (right < 0.55 || c.through > 0.3) fail(`[aspect: colour] [needs: P701 P702 P703] ${wrongColour(`a ${color} checker`, c, COLOUR[color])}`);
+        if (right < 0.55 || c.through > 0.3) fail(`[aspect: colour] [needs: P701 P702 P703 P705] ${wrongColour(`a ${color} checker`, c, COLOUR[color])}`);
       }
     }
   });

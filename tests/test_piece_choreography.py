@@ -45,8 +45,8 @@ REAL_PROMPTS = TASK_DIR / "prompts"
 # synthetic labels, so the loop must be driven with genuine gate ids.
 G01_CHECK = "[G01] REQ-INIT — initial position"
 G02_CHECK = "[G02] REQ-PIP — pip count"
-F01_CHECK = "[F01] REQ-BOARD — the board appears"
-F02_CHECK = "[F02] REQ-FULL — full board is drawn"
+F37_CHECK = "[F37] REQ-LAYOUT — the game fits the screen"
+F69_CHECK = "[F69] REQ-PIPUI — the pip elements hold just the number"
 
 PIECE_PLAN_TEXT = (
     (REAL_PROMPTS / "pieces" / "plan.md").read_text(encoding="utf-8").rstrip("\n")
@@ -249,7 +249,7 @@ def _orphan_rewrite(message: str = "rewritten history") -> Callable[[Path], None
 
 def _piece_plan(
     rollback: str | None = "auto",
-    piece_check: str = "F01",
+    piece_check: str = "F37",
     backend_checks: tuple[str, ...] = ("G01",),
 ) -> list[Phase]:
     return [
@@ -690,9 +690,9 @@ def test_turns_that_do_not_commit_are_committed_by_the_harness(
     agent.phase("initial-chunk-1")
     # Build turn writes a file and never commits.
     agent.phase("initial-chunk-2", _write_only("public/board.txt", "build work"))
-    # Repair turn (new-wrong F01) writes a file and never commits either.
+    # Repair turn (new-wrong F37) writes a file and never commits either.
     agent.phase("feedback-2", _write_only("public/board.txt", "repair work"))
-    grades = ScriptedGrades().queue(_pass(), _fail(F01_CHECK), _pass())
+    grades = ScriptedGrades().queue(_pass(), _fail(F37_CHECK), _pass())
     h = _wire_cell(tmp_path, monkeypatch, agent=agent, grades=grades)
 
     result = h.run()
@@ -719,10 +719,10 @@ def test_turns_that_do_not_commit_are_committed_by_the_harness(
 def test_old_broke_and_new_wrong_rollback_message_names_only_the_old_broke_finding(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    # F02 is the new piece's check here, not F01: F01 is stage 1 and G01 is
-    # stage 6, so with F01+G01 failing only F01 would be visible and the
-    # old-broke finding would be withheld. F02 and G01 share stage 6, so BOTH
-    # are visible and the test proves the rollback names only the old-broke one.
+    # F69 is the new piece's check here, not F37: F37 is stage 3 and G01 is
+    # stage 6, so with F37+G01 failing only F37 would be the visible stage
+    # complaint. F69 and G01 share stage 6, so BOTH are visible and the test
+    # proves the rollback names only the old-broke one.
     agent = ScriptedAgent()
     agent.phase("initial-chunk-1")
     agent.phase(
@@ -738,27 +738,27 @@ def test_old_broke_and_new_wrong_rollback_message_names_only_the_old_broke_findi
             )(wt),
         ),
     )
-    grades = ScriptedGrades().queue(_pass(), _fail(G01_CHECK, F02_CHECK), _pass())
+    grades = ScriptedGrades().queue(_pass(), _fail(G01_CHECK, F69_CHECK), _pass())
     h = _wire_cell(
         tmp_path,
         monkeypatch,
-        plan=_piece_plan("auto", piece_check="F02"),
+        plan=_piece_plan("auto", piece_check="F69"),
         agent=agent,
         grades=grades,
     )
 
     result = h.run()
 
-    assert h.grades.calls[1]["checks"] == ("G01", "F02")
+    assert h.grades.calls[1]["checks"] == ("G01", "F69")
     rb_prompt = agent.prompts_for("rollback-2")[0]
     assert _told(G01_CHECK) in rb_prompt, "the old-broke finding is told"
-    assert _told(F02_CHECK) not in rb_prompt, (
+    assert _told(F69_CHECK) not in rb_prompt, (
         "the new piece's own complaint is not swept into the rollback message"
     )
     rollbacks = [e for e in result.piece_events if e["type"] == "rollback"]
     assert len(rollbacks) == 1
     assert _told(G01_CHECK) in rollbacks[0]["reason"]
-    assert _told(F02_CHECK) not in rollbacks[0]["reason"]
+    assert _told(F69_CHECK) not in rollbacks[0]["reason"]
     assert result.verdict == "PASS"
     assert "good-1" in h.git_tags()
 
@@ -777,14 +777,14 @@ def test_new_piece_wrong_only_repairs_in_place_with_no_rollback(
     agent.phase(
         "feedback-2", _write_and_commit("public/board.txt", "v2", "fix piece 1")
     )
-    grades = ScriptedGrades().queue(_pass(), _fail(F01_CHECK), _pass())
+    grades = ScriptedGrades().queue(_pass(), _fail(F37_CHECK), _pass())
     h = _wire_cell(tmp_path, monkeypatch, agent=agent, grades=grades)
 
     result = h.run()
 
     assert h.agent.phases() == ["initial-chunk-1", "initial-chunk-2", "feedback-2"]
     feedback_prompt = agent.prompts_for("feedback-2")[0]
-    assert _told(F01_CHECK) in feedback_prompt, "the new-wrong finding is told"
+    assert _told(F37_CHECK) in feedback_prompt, "the new-wrong finding is told"
     assert COMMIT_TEXT in feedback_prompt
     assert "Roll back to the commit tagged" not in feedback_prompt
     assert ROLLBACK_TEXT.split("{what was measured}")[0] not in feedback_prompt
@@ -996,15 +996,15 @@ def test_old_code_changed_but_old_checks_pass_takes_the_new_wrong_path(
     agent.phase(
         "feedback-2", _write_and_commit("public/board.txt", "fixed", "fix piece")
     )
-    grades = ScriptedGrades().queue(_pass(), _fail(F01_CHECK), _pass())
+    grades = ScriptedGrades().queue(_pass(), _fail(F37_CHECK), _pass())
     h = _wire_cell(tmp_path, monkeypatch, agent=agent, grades=grades)
 
     result = h.run()
 
-    assert h.grades.calls[1]["checks"] == ("G01", "F01")
+    assert h.grades.calls[1]["checks"] == ("G01", "F37")
     assert h.agent.phases() == ["initial-chunk-1", "initial-chunk-2", "feedback-2"]
     feedback_prompt = agent.prompts_for("feedback-2")[0]
-    assert _told(F01_CHECK) in feedback_prompt
+    assert _told(F37_CHECK) in feedback_prompt
     assert COMMIT_TEXT in feedback_prompt
     assert "Roll back to the commit tagged" not in feedback_prompt
     assert not [e for e in result.piece_events if e["type"] == "rollback"]

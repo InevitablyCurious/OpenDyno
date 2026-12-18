@@ -62,12 +62,12 @@ def test_only_the_earliest_failing_stage_is_told() -> None:
     problems = [
         {"check": "[G08] REQ-BEAROFF — bear-off"},  # stage 16
         {"check": "[G01] REQ-INIT — initial position"},  # stage 6
-        {"check": "[F06] REQ-PIPUI — pips on screen"},  # stage 6
+        {"check": "[F69] REQ-PIPUI — the pip elements hold just the number"},  # stage 6
         {"check": "[G14] REQ-AISTRENGTH — hard beats easy"},  # stage 12
     ]
     view = player_view(problems, STAGES, is_infra=_infra)
     assert view.stage is not None and view.stage.number == 6
-    assert [p["check"][:5] for p in view.visible] == ["[G01]", "[F06]"]
+    assert [p["check"][:5] for p in view.visible] == ["[G01]", "[F69]"]
     assert len(view.withheld) == 2
 
 
@@ -80,15 +80,13 @@ def test_the_board_as_it_opens_is_told_before_anything_played() -> None:
             {
                 "check": "[F88] REQ-OPENING — the computer plays when it wins the opening"
             },
-            {
-                "check": "[F87] REQ-LAYOUT — the board keeps its shape as the window changes"
-            },
+            {"check": "[F69] REQ-PIPUI — the pip elements hold just the number"},
         ],
         STAGES,
         is_infra=_infra,
     )
     assert view.stage is not None and view.stage.number == 6
-    assert [p["check"][:5] for p in view.visible] == ["[F87]"]
+    assert [p["check"][:5] for p in view.visible] == ["[F69]"]
 
 
 def test_a_stage_is_told_in_the_order_a_player_meets_it() -> None:
@@ -97,21 +95,17 @@ def test_a_stage_is_told_in_the_order_a_player_meets_it() -> None:
     # read the stage's own order instead (WO-LI-GRADER-ORIENTATION).
     view = player_view(
         [
-            {
-                "check": "[F87] REQ-LAYOUT — the board keeps its shape as the window changes"
-            },
+            {"check": "[F69] REQ-PIPUI — the pip elements hold just the number"},
             {"check": "[G01] REQ-INIT — initial position"},
-            {
-                "check": "[F41] REQ-GEOMETRY — checkers drawn as circles sized to their points"
-            },
+            {"check": "[F91] REQ-RENDER — no pieces before the pieces layer"},
         ],
         STAGES,
         is_infra=_infra,
     )
     assert [p["check"][:5] for p in view.visible] == [
-        "[F41]",
+        "[F91]",
         "[G01]",
-        "[F87]",
+        "[F69]",
     ]
 
 
@@ -123,12 +117,16 @@ def test_the_first_look_is_told_big_picture_first() -> None:
     # pieces. Placement is told alone; the board's drawing, the buttons' details
     # and the pieces each wait for the stage before them to be clean (a button
     # 4 px shorter than the rest is not told over points squeezed into a corner).
+    # The retired layout checks (F35/F36/F30/F38) were replaced by live checks
+    # at the same staged moments: buttons, pieces, first roll, first hint.
     told = [
+        {"check": "[F03] REQ-HINT — clicking a piece shows its moves"},
+        {
+            "check": "[F61] REQ-OPENING — the opening roll shows both dice and the winner plays them"
+        },
+        {"check": "[F69] REQ-PIPUI — the pip elements hold just the number"},
         {"check": "[F91] REQ-RENDER — no pieces before the pieces layer"},
-        {"check": "[F30] REQ-GEOMETRY — triangles point inward"},
-        {"check": "[F36] REQ-LAYOUT — the board takes about 80% of the width"},
-        {"check": "[F38] REQ-LAYOUT — the buttons and game info show properly"},
-        {"check": "[F35] REQ-LAYOUT — board and controls placement"},
+        {"check": "[F08] REQ-TESTID — difficulty selector"},
     ]
     order = []
     while told:
@@ -137,7 +135,12 @@ def test_the_first_look_is_told_big_picture_first() -> None:
         order.append([p["check"][:5] for p in view.visible])
         shown = {p["check"] for p in view.visible}
         told = [p for p in told if p["check"] not in shown]
-    assert order == [["[F35]"], ["[F36]", "[F30]"], ["[F38]"], ["[F91]"]]
+    assert order == [
+        ["[F08]"],
+        ["[F91]", "[F69]"],
+        ["[F61]"],
+        ["[F03]"],
+    ]
 
 
 def test_a_clean_stage_unlocks_the_next_failing_one_skipping_clean_stages() -> None:
@@ -317,7 +320,7 @@ _TITLE = re.compile(r"\b(?:test|it)\(\s*[\"'`]\[([A-Z]+[0-9]*)\]")
 _MARKER = re.compile(r"\[(aspect|needs): ([^\]]+)\]")
 # A marker in a shared helper sits in no test: each is listed with the gates
 # whose tests call the helper, so it is checked for each of them.
-_LAYOUT = ("F35", "F36", "F37", "F38")  # layout.spec.ts openAt / drawnBoard
+_LAYOUT = ("F37",)  # layout.spec.ts openAt / drawnBoard
 # fixtures.ts waits for the drawn game on every open and reload of every
 # frontend gate.
 _FRONTEND = tuple(
@@ -421,8 +424,6 @@ _HELPER_MARKERS = {
         "F75",
         "F84",
     ),
-    ("frontend/core.spec.ts", "[aspect: format]"): ("F06",),  # readInt
-    ("frontend/core.spec.ts", "[needs: F69]"): ("F06",),  # readInt
     # bearOffTheLastPiece: the player's own last bear-off, shared by the end-of-game checks.
     ("frontend/core.spec.ts", "[needs: F03]"): ("F51", "F53"),
     ("frontend/core.spec.ts", "[needs: F04]"): ("F51", "F53"),
@@ -442,13 +443,13 @@ _HELPER_MARKERS = {
         "[needs: REQ-RENDER/point REQ-TESTID/point]",
     ): _FRONTEND,
     ("frontend/fixtures.ts", "[needs: REQ-RENDER/point]"): _FRONTEND,
-    ("frontend/layout.spec.ts", "[needs: F01]"): _LAYOUT,
+    ("frontend/layout.spec.ts", "[needs: P103]"): _LAYOUT,
     ("frontend/layout.spec.ts", "[needs: REQ-RENDER/point]"): _LAYOUT,
     ("frontend/layout.spec.ts", "[needs: REQ-RENDER/point REQ-TESTID/point]"): _LAYOUT,
     # Every spec's shared open-the-page helper waits on the board check: with no
-    # board, the checks that read it defer to F01 (run 1790452916).
+    # board, the checks that read it defer to it (run 1790452916; F01's, P103's since 12-17).
     **{
-        (f"frontend/{spec}", "[needs: F01]"): tuple(
+        (f"frontend/{spec}", "[needs: P103]"): tuple(
             sorted(
                 {
                     m.group(1)
@@ -456,31 +457,13 @@ _HELPER_MARKERS = {
                         (_GRADER_DIR / "frontend" / spec).read_text(encoding="utf-8")
                     )
                 }
-                - {"F01"}
+                - {"P103"}
             )
         )
         for spec in (
             "core.spec.ts",
-            "board-geometry.spec.ts",
             "edges.spec.ts",
             "doubles.spec.ts",
-        )
-    },
-    # layout.spec.ts ASPECT_OF: F38 names the item on the right that isn't showing.
-    **{
-        ("frontend/layout.spec.ts", f"[aspect: {a}]"): ("F38",)
-        for a in (
-            "roll",
-            "double",
-            "undo",
-            "endturn",
-            "newgame",
-            "difficulty",
-            "cube",
-            "pipwhite",
-            "pipblack",
-            "turn",
-            "message",
         )
     },
     # pregate.ts flags a duplicated data-testid with an [aspect: dup] marker on
@@ -752,11 +735,8 @@ _ALLOWLIST: dict[str, str] = {
     "E05": "the only failure is an offered move not starting on the bar, verbatim the general line",
     "E08": "a duplicate end position is the general line's own fault",
     "E09": "the copy-changes-the-original aliasing fault is exactly the general line",
-    "F02": "missing or wrong point and piece counts are the general line's own wording",
     "F05": "with no moves the game showing nothing is the general line exactly",
     "F08": "the difficulty changed on the control but the game didn't is the general line exactly",
-    "F09": "a hit piece not visible on the bar is the general line's own observation",
-    "F11": "fewer than three pieces in the off tray is exactly 'doesn't show up in the off tray'",
     "F12": "nothing announcing the win is byte-for-byte the general line",
     "F16": "the turn not surviving the reload is the general line exactly",
     "F17": "the score not coming back as it was is the general line exactly",
@@ -765,15 +745,7 @@ _ALLOWLIST: dict[str, str] = {
     "F20": "the cube resetting after a refresh is the general line exactly",
     "F21": "the remaining dice not surviving the reload is the general line exactly",
     "F23": "starting a fresh game by reloading the page is the general line's subject",
-    "F27": "console errors on load are the general line exactly",
-    "F28": "top/bottom row numbers in the wrong order are the general line's two clauses verbatim",
-    "F30": "the outward branch spanning both rows carries no aspect and the general line states it exactly",
-    "F32": "a tray that is not showing (no box, or nothing drawn in it) is the general line's own words",
     "F33": "four UI moves leaving the dice unspent is the general line exactly",
-    "F35": "a wholesale orientation failure is verbatim the general line",
-    "F40": "a top point with no bottom point straight across is the general line verbatim",
-    "F41": "non-circular pieces or off-square boxes are the general line verbatim",
-    "F44": "a button label lacking its name is precisely the general line's subject",
     "F51": "the pop-up's 'Match score' line is the general line exactly",
     "F54": "the control no longer showing Hard after reload is the general line exactly",
     "F58": "the non-top stack piece moving to 11 is the same fact the general line reports",
@@ -1219,11 +1191,19 @@ def test_the_failure_point_guard_flags_a_planted_unmarked_point(tmp_path) -> Non
     assert missing == ["F99 frontend/planted.spec.ts:2"]
 
 
-# Needs edges that can never apply together with the reverse edge, so they form no
-# real cycle. F30's boardcolours waits on F29 only when the bar is drawn over a
-# point box; F29 fails its overlap aspect in exactly that case, before it reaches
-# its blend aspect, the only place it waits on F30 (run 1793876536 cell 1).
-_EXCLUSIVE_NEEDS: frozenset[tuple[str, str]] = frozenset({("F30", "F29")})
+# No exclusive needs pairs remain: F30/F29's boardcolours-vs-blend cycle was
+# retired with the layout checks (2026-12-17).
+_EXCLUSIVE_NEEDS: frozenset[tuple[str, str]] = frozenset()
+
+
+def _known_tokens() -> set[str]:
+    """Tokens a check can be told by: a base line, or any aspect line of the gate."""
+    lines = load_feedback_overrides_from_failures(_PACK.dir)
+    return set(lines) | {
+        key.split(".", 1)[0]
+        for key in lines
+        if re.fullmatch(r"[A-Z]+[0-9]*\.[a-z]+", key)
+    }
 
 
 def _needs_violations(
@@ -1288,7 +1268,7 @@ def test_a_needed_check_exists_in_the_same_or_an_earlier_stage_and_never_in_a_cy
 ):
     # A needed check must be one the player can hear: withholding a stuck check
     # is only honest when the check it names has a complaint line of its own.
-    known = set(load_feedback_overrides_from_failures(_PACK.dir))
+    known = _known_tokens()
     violations = _needs_violations(_suite_markers(), known, STAGES)
     assert violations == [], "\n".join(violations)
 
@@ -1303,17 +1283,17 @@ def test_the_needs_guard_flags_a_planted_self_need(tmp_path) -> None:
         '  expect(a, "[needs: F33] its own gate").toBe(b);\n'
         "});\n"
     )
-    known = set(load_feedback_overrides_from_failures(_PACK.dir))
+    known = _known_tokens()
     violations = _needs_violations(_suite_markers(tmp_path), known, STAGES)
     assert any("F33 needs itself" in v for v in violations), violations
 
 
 def test_a_new_complaint_from_a_check_already_told_is_a_first_sighting() -> None:
-    # Run 1790345941: F32 told "The off tray isn't showing", then — the model
-    # drew the tray over the points — "The off tray is STILL drawn over some of
-    # the points.", a complaint the player had never made. Repeats are per
+    # Run 1790345941: the off tray told "The off tray isn't showing", then — the
+    # model drew the tray over the points — "The off tray is STILL drawn over some
+    # of the points.", a complaint the player had never made. Repeats are per
     # complaint (check + aspect), not per check.
-    check = "[F32] REQ-GEOMETRY — off tray is visible"
+    check = "[P203] REQ-SHOWS — the off tray shows and stands out"
     told_before = {
         ChallengeRunner._complaint_id(
             {"check": check, "observed": "expected the off tray to be drawn"}
@@ -1321,18 +1301,20 @@ def test_a_new_complaint_from_a_check_already_told_is_a_first_sighting() -> None
     }
     record = {
         "check": check,
-        "observed": "[aspect: overlap] the off tray is drawn over points",
+        "observed": "[aspect: covered] the off tray is drawn over points",
     }
     message = ChallengeRunner._build_feedback_prompt(
         problems=[record], repeat_complaints=told_before
     )
-    lines = ChallengeRunner._feedback_overrides()["F32.overlap"]
-    assert lines["first"] in message and lines["repeat"] not in message
+    lines = ChallengeRunner._feedback_overrides()["P203.covered"]
+    first = ChallengeRunner._fill_measured(lines["first"], record["observed"])
+    repeat = ChallengeRunner._fill_measured(lines["repeat"], record["observed"])
+    assert first in message and repeat not in message
     again = ChallengeRunner._build_feedback_prompt(
         problems=[record],
         repeat_complaints=told_before | {ChallengeRunner._complaint_id(record)},
     )
-    assert lines["repeat"] in again
+    assert repeat in again
 
 
 def test_every_needs_marker_in_one_message_counts() -> None:

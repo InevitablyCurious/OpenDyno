@@ -1765,18 +1765,21 @@ export async function diceBackdropBox(
 ): Promise<{ x: number; y: number; width: number; height: number } | null> {
   return page.evaluate(() => {
     const diceBox = document.querySelector('[data-testid="dice"]');
-    const panel = (diceBox?.closest(".panelcard") ?? diceBox?.parentElement ?? null) as HTMLElement | null;
-    if (!diceBox || !panel) return null;
-    const p = panel.getBoundingClientRect();
+    if (!diceBox) return null;
     const obstacles = [...document.querySelectorAll('[data-testid="die"], [data-testid="cube"]')]
       .map((el) => el.getBoundingClientRect())
       .filter((r) => r.width > 0 && r.height > 0);
     const size = 10;
     const clear = (x: number, y: number) =>
       obstacles.every((r) => Math.max(r.left - (x + size), x - r.right, r.top - (y + size), y - r.bottom) >= 10);
-    for (let x = p.right - 14 - size; x >= p.left + 14; x -= 2) {
-      for (let y = p.top + 14; y + size <= p.bottom - 14; y += 2) {
-        if (clear(x, y)) return { x, y, width: size, height: size };
+    // The nearest box around the dice that has a clear patch: a tight one round the dice and the cube may have none
+    // (the reference's own dice sat beside the cube in one, 12-18), and then the panel around it is what shows.
+    for (let panel = diceBox.parentElement; panel && panel !== document.documentElement; panel = panel.parentElement) {
+      const p = panel.getBoundingClientRect();
+      for (let x = p.right - 14 - size; x >= p.left + 14; x -= 2) {
+        for (let y = p.top + 14; y + size <= p.bottom - 14; y += 2) {
+          if (clear(x, y)) return { x, y, width: size, height: size };
+        }
       }
     }
     return null;

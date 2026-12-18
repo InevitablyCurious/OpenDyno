@@ -58,14 +58,14 @@
     "id": "BOARD-WIRE-CBD-PALETTE",
     "phase": "board",
     "layer": 3,
-    "rule": "Any two point colours that alternate within a row and stand out from the felt are a valid board — a different (light/dark blue) palette grades clean.",
+    "rule": "Any two point colours that alternate within a row and stand out from the felt are a valid board — a different (light/dark blue) palette grades clean. Was a correct-but-different look; since 12-17 the spec gives the points' exact colours, so another palette is told by P401.colour.",
     "side": "n-a",
     "spec": "golden/public/style.css:18-19 (--tri-a/--tri-b); F42 (alternation), F83 (facing differ), F30 (triangle-vs-felt contrast)",
     "plant": {
       "css": ":root { --tri-a: #a8c8ec; --tri-b: #3d6ec4; }"
     },
     "checks": 7,
-    "expect": { "pass": true }
+    "expect": { "told": { "check": "P401", "aspect": "colour", "stage": 1}, "text": { "must": ["The spec has the points `#D9A066` and `#8A4B2A`, flat all over"], "measured": ["point 13 is"] } }
   },
   {
     "id": "BOARD-WIRE-CBD-TRAY-WIDTH",

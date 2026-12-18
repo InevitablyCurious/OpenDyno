@@ -151,11 +151,6 @@ EXCEPTIONS = ExceptionList(
     "C07 told lines carry the fix",
     [
         entry(
-            "F29.place:first",
-            "a player's first telling starts vague, by the operator's rule; the "
-            "repeat says what is right.",
-        ),
-        entry(
             "F39.moves:first",
             "a player's first telling starts vague, by the operator's rule; the "
             "repeat says what is right.",

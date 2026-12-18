@@ -11,7 +11,7 @@ import { CHANGED, INFO, onEachScreen, size, test, type Shot, type Sight } from "
 /** What a player calls each part. */
 const CALLED: Record<string, string> = {
   pipWhite: "my pip count", pipBlack: "the computer's pip count", scoreWhite: "my score", scoreBlack: "the computer's score",
-  cube: "the doubling cube", turnIndicator: "whose turn it is",
+  cube: "the doubling cube", turnIndicator: "whose turn it is", message: "the game's messages",
 };
 /** Each one's own line. Written out in full, so the tests that read this file find them. */
 const ASPECT: Record<string, string> = {
@@ -20,6 +20,7 @@ const ASPECT: Record<string, string> = {
 };
 type Named = ControlSeen & { name: string };
 const parts = (shot: Shot): Named[] => INFO.flatMap((name) => (shot.controls?.[name] ? [{ ...shot.controls[name], name }] : []));
+const placedMessage = (shot: Shot): Named[] => (shot.controls?.message?.drawn ? [{ ...shot.controls.message, name: "message" }] : []);
 const into = (a: Rect, b: Rect): number => Math.min(right(a) - b.x, right(b) - a.x, a.y + a.h - b.y, b.y + b.h - a.y);
 const hidden = (c: ControlSeen): boolean => !c.drawn || c.drawn.w < 3 || c.drawn.h < 3;
 
@@ -36,7 +37,8 @@ test("[P601] REQ-SHOWS — the pip counts, the score, the cube and whose turn it
 
 test("[P602] REQ-PLACE — the game info is inside the window, off the board and on its right", ({ sight }) => {
   onEachScreen(sight, (shot, at) => {
-    const board = seen(shot, "board"), W = "[needs: P102 P103 P104 P601]", all = parts(shot);
+    // The message too, where it shows: it may be empty at the start of a game.
+    const board = seen(shot, "board"), W = "[needs: P102 P103 P104 P601]", all = [...parts(shot), ...placedMessage(shot)];
     const [w, h] = at.split("×").map(Number);
     const past = all.find((c) => c.box.x < -1 || c.box.y < -1 || right(c.box) > w + 1 || c.box.y + c.box.h > h + 1);
     if (past) fail(`[aspect: cutoff] ${W} [seen: part of ${CALLED[past.name]} is past it] at ${at} ${CALLED[past.name]} reaches past the window`);
@@ -114,7 +116,7 @@ test("[P609] REQ-WINDOW — the game info stays as the window changes", ({ sight
     if (shot.doubt) { doubts.push(`${at} ${shot.doubt}`); continue; }
     for (const c of parts(shot)) {
       const inside = c.box.x >= -1 && c.box.y >= -1 && right(c.box) <= now.width + 1 && c.box.y + c.box.h <= now.height + 1;
-      if (!c.somewhere || (inside && (hidden(c) || c.covered > 0.6))) fail(`[aspect: gone] [needs: P102 P601 P602 P708] [seen: ${CALLED[c.name]} is gone] ${at} ${CALLED[c.name]} doesn't show`);
+      if (!c.somewhere || (inside && (hidden(c) || c.covered > 0.6))) fail(`[aspect: gone] [needs: P102 P601 P602] [seen: ${CALLED[c.name]} is gone] ${at} ${CALLED[c.name]} doesn't show`);
     }
   }
   if (doubts.length) unsure(doubts[0]);

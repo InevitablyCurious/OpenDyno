@@ -39,16 +39,9 @@
 
 import { type Page } from "@playwright/test";
 import { expect, playerClickUntilShown, playMoveThroughServer, rollAndCheck, setupState, test } from "./fixtures.ts";
-import { readCheckerBoxes, readCheckerShapes, typicalWidth, waitForBoardSettled } from "./board-geometry.ts";
-import { clickedInWords, listInWords, noPieceInWords, seenMarker } from "./player-words.ts";
+import { waitForBoardSettled } from "./board-geometry.ts";
+import { clickedInWords, noPieceInWords } from "./player-words.ts";
 import { leavesOut } from "../lib/harness.ts";
-
-/**
- * The widest step a stack may take, in checker-widths: pieces "right against
- * the last" (the build prompt), so a gap of a few pixels at most — 1.05 of a
- * piece is about 3 px at 1280x800. The reference steps exactly 1.00.
- */
-const SPREAD_MAX = 1.05;
 
 interface ApiState {
   legalMoves: { from: number; to: number; die: number }[];
@@ -69,88 +62,16 @@ function emptyPoints(): number[] {
   return new Array(26).fill(0);
 }
 
-test("[F57] REQ-GEOMETRY — a tall stack shows six and a count", async ({ page }) => {
-  await page.goto("/");
-  await expect(page.getByTestId("board"), "[needs: F01]").toBeVisible();
-
-  // Seven white checkers on point 13 — one more than a stack may draw — and
-  // fifteen per side, as the client requires. No roll: the drawn board alone.
-  const points = emptyPoints();
-  points[13] = 7;
-  points[8] = 3;
-  points[6] = 5;
-  points[1] = -2;
-  points[12] = -5;
-  points[17] = -3;
-  points[19] = -5;
-  await setupState(page, {
-    points,
-    bar: { white: 0, black: 0 },
-    off: { white: 0, black: 0 },
-    turn: "white",
-    phase: "roll",
-    dice: [],
-    remainingDice: [],
-    message: "",
-  });
-  await page.reload();
-  await expect(page.getByTestId("board"), "[needs: F01]").toBeVisible();
-
-  // CAP — at most six pieces drawn on the point. The seventh is the badge's
-  // job below; a board that draws all seven shows a stack running into the
-  // other row.
-  // Counted as a player counts them: the pieces on screen (a page may keep
-  // the surplus in the page, hidden).
-  const drawn13 = await page.locator('[data-testid="checker"][data-loc="13"]').evaluateAll(
-    (els) =>
-      els.filter((el) => {
-        const r = el.getBoundingClientRect();
-        return r.width > 0 && r.height > 0 && (el as HTMLElement).checkVisibility({ opacityProperty: true, visibilityProperty: true });
-      }).length,
-  );
-  expect(
-    drawn13,
-    `[aspect: cap] ${seenMarker(`seven of my pieces are on point 13, and I can see ${drawn13} of them`)} the game holds seven white checkers on point 13, and the board shows ${drawn13} on it`,
-  ).toBeLessThanOrEqual(6);
-
-  // COUNT — the total a player can read on the stack: the tagged badge, or any
-  // number shown on point 13's column (a page that draws the number but misses
-  // the tag still tells the player how many there are).
-  const shown = await page.evaluate(() => {
-    const tagged = [...document.querySelectorAll('[data-testid="checkerCount"]')].map((el) =>
-      (el as HTMLElement).innerText.replace(/\s+/g, ""),
-    );
-    const column = document.querySelector('[data-testid="point"][data-point="13"]')?.getBoundingClientRect();
-    const onColumn: string[] = [];
-    if (column) {
-      for (const el of document.querySelectorAll("body *")) {
-        const h = el as HTMLElement;
-        if (h.children.length > 0 || !h.checkVisibility()) continue;
-        const text = (h.innerText ?? "").trim();
-        if (!/^\d+$/.test(text)) continue;
-        const r = h.getBoundingClientRect();
-        const cx = r.x + r.width / 2;
-        if (cx >= column.x && cx <= column.x + column.width) onColumn.push(text);
-      }
-    }
-    return { tagged, onColumn };
-  });
-  expect(
-    shown.tagged.includes("7") || shown.onColumn.includes("7"),
-    `[aspect: count] ${seenMarker(`seven of my pieces are on point 13, and ${shown.onColumn.length === 0 ? "there's no number there" : `the only ${shown.onColumn.length === 1 ? "number I can see there is" : "numbers I can see there are"} ${listInWords(shown.onColumn)}`}`)} the game holds seven white checkers on point 13; tagged counts read ${JSON.stringify(shown.tagged)}, numbers shown on its column ${JSON.stringify(shown.onColumn)}`,
-  ).toBe(true);
-});
-
 test("[F58] REQ-GEOMETRY — the top piece slides away", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByTestId("board"), "[needs: F01]").toBeVisible();
+  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
 
   // The opening position with the roll fixed to 2-1, as F45 sets it: the back
   // piece on 13 has one move, to the empty 11 (black holds 12).
   await postJson(page, "/api/new", {});
   await postJson(page, "/api/debug/roll", { dice: [2, 1] });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: F01]").toBeVisible();
+  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
 
   // A Roll shut at the start of a game is F61's finding, not this check's.
   const canRoll = await page.getByTestId("rollBtn").click({ trial: true, timeout: 5_000 }).then(() => true, () => false);
@@ -173,7 +94,7 @@ test("[F58] REQ-GEOMETRY — the top piece slides away", async ({ page }) => {
     (window as unknown as { __stack13: unknown }).__stack13 = { top, rest: els.filter((el) => el !== top) };
     return els.length;
   });
-  expect(held, `[aspect: missingpiece] [needs: F02] ${noPieceInWords([13])} the opening position drew no white checker on point 13`).toBeGreaterThan(0);
+  expect(held, `[aspect: missingpiece] [needs: P701] ${noPieceInWords([13])} the opening position drew no white checker on point 13`).toBeGreaterThan(0);
 
   const hints = page.getByTestId("hint");
   const back = page.locator('[data-testid="checker"][data-color="white"][data-loc="13"]');
@@ -207,7 +128,7 @@ test("[F58] REQ-GEOMETRY — the top piece slides away", async ({ page }) => {
     const box = point.getBoundingClientRect();
     return { x: box.x + box.width / 2, y: firsts[Math.floor(firsts.length / 2)] };
   });
-  expect(spot, "[setup] [needs: F28 F02] the board drew no point 11, and no bottom-row stack to aim the click at").not.toBeNull();
+  expect(spot, "[setup] [needs: P303 P701] the board drew no point 11, and no bottom-row stack to aim the click at").not.toBeNull();
   await page.mouse.click(spot!.x, spot!.y);
 
   await expect
@@ -231,7 +152,7 @@ test("[F58] REQ-GEOMETRY — the top piece slides away", async ({ page }) => {
 
 test("[F59] REQ-GEOMETRY — a piece lands at the far end", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByTestId("board"), "[needs: F01]").toBeVisible();
+  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
 
   // A crafted position: one white on 11, one on 13, fifteen per side, black
   // out of the way on its opening points. White is at the START of their turn,
@@ -261,14 +182,14 @@ test("[F59] REQ-GEOMETRY — a piece lands at the far end", async ({ page }) => 
     message: "",
   });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: F01]").toBeVisible();
+  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
   await page.request.post("/api/debug/roll", { data: { dice: [2, 6] } });
   await rollAndCheck(page, [2, 6], () => page.getByTestId("rollBtn").click());
   // Play the 6 through the server (24→18), leaving the 2 — white to move with a
   // 2 left to play: the piece on 13 has one move, onto 11.
   await playMoveThroughServer(page, { from: 24, to: 18, die: 6 });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: F01]").toBeVisible();
+  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
 
   const before = await readState(page);
   expect(
@@ -284,7 +205,7 @@ test("[F59] REQ-GEOMETRY — a piece lands at the far end", async ({ page }) => 
     (window as unknown as { __arrival: unknown }).__arrival = { mover, resident };
     return [...(mover ? [] : [13]), ...(resident ? [] : [11])];
   });
-  expect(held.length === 0, `[aspect: missingpiece] [needs: F02] ${noPieceInWords(held)} the position's pieces on ${held.join(" and ")} were not drawn`).toBe(true);
+  expect(held.length === 0, `[aspect: missingpiece] [needs: P701] ${noPieceInWords(held)} the position's pieces on ${held.join(" and ")} were not drawn`).toBe(true);
 
   const hints = page.getByTestId("hint");
   const piece = page.locator('[data-testid="checker"][data-color="white"][data-loc="13"]');
@@ -323,7 +244,7 @@ test("[F59] REQ-GEOMETRY — a piece lands at the far end", async ({ page }) => 
     const far = stack.reduce((a, b) => (b.y < a.y ? b : a));
     return { x: pb.x + pb.width / 2, y: far.y + far.height / 2 - far.height };
   });
-  expect(dest, "[setup] [needs: F28 F02 F03] the board drew no point 11, no hint over it, and no tagged checker on it").not.toBeNull();
+  expect(dest, "[setup] [needs: P303 P701 F03] the board drew no point 11, no hint over it, and no tagged checker on it").not.toBeNull();
   await page.mouse.click(dest!.x, dest!.y);
 
   await expect
@@ -346,190 +267,4 @@ test("[F59] REQ-GEOMETRY — a piece lands at the far end", async ({ page }) => 
     return mover.getBoundingClientRect().y < resident.getBoundingClientRect().y ? "far end" : "at the edge";
   });
   expect(landed, "the piece that arrived on 11 lands at the edge, below the piece already there").not.toBe("at the edge");
-});
-
-test("[F71] REQ-GEOMETRY — a point keeps an even pitch", async ({ page }) => {
-  await page.goto("/");
-  await expect(page.getByTestId("board"), "[needs: F01]").toBeVisible();
-
-  // Stacks of every height the spacing rule distinguishes — 2, 3, 4, 5 and
-  // one of 6 — across both rows and both colours, fifteen per side as the
-  // client requires. No roll: the drawn board alone.
-  const points = emptyPoints();
-  points[24] = 2;
-  points[13] = 6;
-  points[8] = 4;
-  points[6] = 3;
-  points[1] = -2;
-  points[12] = -5;
-  points[17] = -3;
-  points[19] = -5;
-  await setupState(page, {
-    points,
-    bar: { white: 0, black: 0 },
-    off: { white: 0, black: 0 },
-    turn: "white",
-    phase: "roll",
-    dice: [],
-    remainingDice: [],
-    message: "",
-  });
-  await page.reload();
-  await expect(page.getByTestId("board"), "[needs: F01]").toBeVisible();
-
-  // Every stack's centre-Ys, read from the candidate's own drawn pieces.
-  const boxes = await readCheckerBoxes(page);
-  // The scale anchor: the median checker width across the board — the
-  // candidate's own drawn piece size, so every reach below is a unit-free
-  // ratio, never a px constant.
-  const shapes = await readCheckerShapes(page);
-  const width = typicalWidth(shapes);
-  const centresAt = (loc: number): number[] =>
-    boxes
-      .filter((b) => b.loc === String(loc))
-      .map((b) => b.centerY)
-      .sort((a, b) => a - b);
-  const pitchesOf = (ys: number[]): number[] => ys.slice(1).map((y, i) => y - ys[i]);
-  // Which row a stack is DRAWN in — above or below the board's middle — so a
-  // spacing line says where the player sees it. Told only "the wrong distance
-  // up the board", run b5c6a356's model measured a six-stack on the wrong row
-  // while point 1's two pieces overlapped, and reasoned in circles until it ran
-  // out of room.
-  const boardBox = await page.getByTestId("board").boundingBox();
-  const middle = boardBox ? boardBox.y + boardBox.height / 2 : 0;
-  const rowOf = (ys: number[]): "top" | "bottom" =>
-    ys.reduce((sum, y) => sum + y, 0) / ys.length < middle ? "top" : "bottom";
-
-  // EVEN — a stack of two to five keeps one pitch: the spread between its
-  // widest and narrowest step stays a small share of the step itself. The
-  // 0.2 share sits far above sub-pixel rounding (the reference's steps are
-  // equal to within ~1e-13 px) and far below a stack drawn ~50% uneven.
-  const shortStacks = [
-    { loc: 24, held: 2 },
-    { loc: 1, held: 2 },
-    { loc: 6, held: 3 },
-    { loc: 17, held: 3 },
-    { loc: 8, held: 4 },
-    { loc: 12, held: 5 },
-    { loc: 19, held: 5 },
-  ];
-  // Which rows hold a stack too spread or too squeezed, read before any is told:
-  // the check stops at its first bad stack, so naming only that stack's row
-  // told run 1794597495 "on the top row" while both rows were spread alike.
-  const rowsWhere = (bad: (extent: number) => boolean): Set<string> =>
-    new Set(
-      shortStacks.flatMap(({ loc }) => {
-        const ys = centresAt(loc);
-        if (ys.length < 2) return [];
-        const p = pitchesOf(ys);
-        const step = p.reduce((sum, x) => sum + x, 0) / p.length;
-        const ext = width > 0 ? step / width : step > 0 ? Infinity : 0;
-        return bad(ext) ? [rowOf(ys)] : [];
-      }),
-    );
-  const crowdedRows = rowsWhere((e) => e <= 0.85);
-  const spreadRows = rowsWhere((e) => e >= SPREAD_MAX);
-  // Written out whole: the aspect markers are read from this source to pin
-  // that every one has its lines (tests/test_player_stages.py).
-  const rowAspect = (kind: "crowded" | "spread", rows: Set<string>, row: string): string => {
-    const both = rows.size === 2;
-    if (kind === "crowded") {
-      return both ? "[aspect: crowdedboth]" : row === "top" ? "[aspect: crowdedtop]" : "[aspect: crowdedbottom]";
-    }
-    return both ? "[aspect: spreadboth]" : row === "top" ? "[aspect: spreadtop]" : "[aspect: spreadbottom]";
-  };
-  const evenPitches: number[] = [];
-  for (const { loc, held } of shortStacks) {
-    const ys = centresAt(loc);
-    expect(
-      ys.length,
-      `[setup] [needs: F02] the game holds ${held} checkers on point ${loc}, and the board drew ${ys.length} of them — no pitch to read`,
-    ).toBeGreaterThanOrEqual(2);
-    const pitches = pitchesOf(ys);
-    const avg = pitches.reduce((sum, p) => sum + p, 0) / pitches.length;
-    const spread = Math.max(...pitches) - Math.min(...pitches);
-    // A collapsed stack (avg 0) reads as fully uneven: F43 tells the collapse
-    // itself, this tells a spacing no player can read.
-    const unevenness = avg > 0 ? spread / avg : 1;
-    expect(
-      unevenness,
-      `[aspect: uneven] [needs: F02] point ${loc} holds ${held} checkers, drawn at steps of ${pitches.map((p) => p.toFixed(1)).join(", ")} px — widest against narrowest differs by ${Math.round(unevenness * 100)}% of their ${avg.toFixed(1)} px average, where a player needs one even pitch`,
-    ).toBeLessThanOrEqual(0.2);
-    // REACH — evenness is relative; this is the step judged against the
-    // piece itself. Extent 1.0 is one checker wide, each piece right
-    // against the last (the build prompt). The top is SPREAD_MAX: a gap of
-    // a few pixels at most (the operator, 2026-11-16: the old 1.4 passed run
-    // 1794837109's stacks at 1.15 — a 15% gap a player sees at every window
-    // size — while the reference steps exactly 1.00). The 0.85 bottom is
-    // a step tighter than a checker — crowded, not collapsed (F43 tells
-    // the collapse itself). A board whose median piece has no width
-    // leaves the ratio unreadable — any step against nothing reads as
-    // spread, no step at all as bunched.
-    // Told as the fault it is — squeezed or spread — and the row it is on: one
-    // line for both, "the wrong distance up the board", sent run b5c6a356's
-    // model reversing itself 48 times between the two.
-    const extent = width > 0 ? avg / width : avg > 0 ? Infinity : 0;
-    const row = rowOf(ys);
-    expect(
-      extent,
-      `${rowAspect("crowded", crowdedRows, row)} [needs: F02] point ${loc} (${row} row) holds ${held} checkers, drawn ${extent.toFixed(2)} times a checker's width apart, squeezed together — touching pieces are one width apart`,
-    ).toBeGreaterThan(0.85);
-    expect(
-      extent,
-      `${rowAspect("spread", spreadRows, row)} [needs: F02] point ${loc} (${row} row) holds ${held} checkers, drawn ${extent.toFixed(2)} times a checker's width apart, with gaps between them — touching pieces are one width apart`,
-    ).toBeLessThan(SPREAD_MAX);
-    evenPitches.push(avg);
-  }
-
-  // TIGHTER AT SIX — six pieces do not fit the point at the full pitch, so
-  // the reference compresses the step (~5.8% at 1280x800). Asked as a ratio
-  // of the candidate's own two pitches — at least 3% tighter, a threshold
-  // between the reference's tightening and no change at all — never as a px
-  // value: a differently-sized but correct board still passes.
-  const sixYs = centresAt(13);
-  expect(
-    sixYs.length,
-    `[setup] [needs: F02] the game holds six black checkers on point 13, and the board drew ${sixYs.length} of them — no pitch to read`,
-  ).toBeGreaterThanOrEqual(2);
-  const sixPitches = pitchesOf(sixYs);
-  const sixPitch = sixPitches.reduce((sum, p) => sum + p, 0) / sixPitches.length;
-  // REACH AT SIX — judged by pitch alone, and judged before the
-  // compression ratio below: a six-stack drawn at the full step fails
-  // both, but what the player sees is the reach, so the reach tells. No
-  // bunched bound here — six pieces are compressed by design (the
-  // reference reaches ~0.94 checker-widths); 1.10 sits between that and
-  // the ~1.14 a spread six-stack measures.
-  const sixExtent = width > 0 ? sixPitch / width : sixPitch > 0 ? Infinity : 0;
-  const sixRow = rowOf(sixYs);
-  expect(
-    sixExtent,
-    `${sixRow === "top" ? "[aspect: spreadtop]" : "[aspect: spreadbottom]"} [needs: F02] point 13 (${sixRow} row) holds six checkers, drawn ${sixExtent.toFixed(2)} times a checker's width apart, with gaps between them`,
-  ).toBeLessThan(1.1);
-  const evenPitch = evenPitches.reduce((sum, p) => sum + p, 0) / evenPitches.length;
-  const tighter = sixPitch / evenPitch;
-  expect(
-    tighter,
-    `[aspect: six] [needs: F02] point 13 holds six checkers, drawn at an average step of ${sixPitch.toFixed(1)} px against the ${evenPitch.toFixed(1)} px the two-to-five stacks keep — ${Math.round(tighter * 100)}% of it`,
-  ).toBeLessThanOrEqual(0.97);
-
-  // CASCADE — even pitch says nothing about the horizontal: a stack can step
-  // perfectly and still fan sideways off its point. Per stack, the span of
-  // its pieces' centre-Xs must stay within a tenth of a checker width. The
-  // reference measures 0 px; sub-pixel rounding stays under 1 px. Run
-  // 1791194460's fan — 2.5 px a piece, plain to a player — spans 5–10 px
-  // across its stacks of 3 to 6 (0.08–0.15 of a 63 px piece); at half a
-  // width, the first limit, it passed and was never told. A lone piece has
-  // no spread to read; a zero-width board leaves the ratio unreadable and
-  // never fires here (the degenerate board is F41/reach's complaint).
-  const cascadeLimit = width > 0 ? 0.1 * width : Infinity;
-  const stackLocs = [...new Set(boxes.map((b) => Number(b.loc)))].sort((a, b) => a - b);
-  for (const loc of stackLocs) {
-    const xs = boxes.filter((b) => b.loc === String(loc)).map((b) => b.centerX);
-    if (xs.length < 2) continue;
-    const spreadX = Math.max(...xs) - Math.min(...xs);
-    expect(
-      spreadX,
-      `[aspect: cascade] [needs: F02] point ${loc} holds ${xs.length} checkers whose centres span ${spreadX.toFixed(1)} px side to side — over a tenth of a checker width, so they cascade off to the side, where a stack's pieces must line up in a single straight column over its point, not drift sideways across it`,
-    ).toBeLessThanOrEqual(cascadeLimit);
-  }
 });

@@ -320,7 +320,7 @@
     "phase": "piece",
     "board": "piece-2/01-light",
     "side": "n-a",
-    "rule": "The off tray is a single flat colour off the spec's #2B1A0E, so an off tray painted #321F13 must be told by P210 as another colour.",
+    "rule": "The off tray is a single flat colour off the spec's #9C7A54, so an off tray painted #321F13 must be told by P210 as another colour.",
     "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P210",
     "plant": {
       "css": "[data-testid=\"off-tray\"]{background:#321F13 !important}"
@@ -368,13 +368,13 @@
     "phase": "piece",
     "board": "piece-2/comes-late-fades-in",
     "side": "n-a",
-    "rule": "The off tray is a single flat colour off the spec's #2B1A0E, so an off tray painted #028C62 must be told by P210 as another colour.",
+    "rule": "The off tray is a single flat colour off the spec's #9C7A54, so an off tray painted #028C62 must be told by P210 as another colour.",
     "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P210",
     "plant": {
       "replace": [
         {
           "file": "public/index.html",
-          "old": "background:#2B1A0E",
+          "old": "background:#9C7A54",
           "new": "background:#028C62"
         }
       ]

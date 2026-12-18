@@ -151,7 +151,6 @@ _LITERALS = {
     r"/win/i": 'contains the word "win"',
     r"match score": '"Match score"',
     r"in use|already": "already in use",
-    r"/center|centre|centr/": 'The cube\'s owner reads "Center"',
 }
 
 

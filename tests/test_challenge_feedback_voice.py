@@ -47,12 +47,12 @@ def test_grader_identity_is_stripped_from_delivered_text() -> None:
     # identity leaks into the delivered text.
     for check, token in (
         ("[G05] REQ-HIGHER-DIE — use higher die", "G05"),
-        ("[F01] REQ-RENDER — page loads, no console errors", "F01"),
+        ("[F03] REQ-HINT — clicking a piece shows its moves", "F03"),
         ("[E01] REQ-DOUBLES — doubles are played as four plies", "E01"),
     ):
         text = ChallengeRunner._humanize_check(check)
         assert text == overrides[token]["first"]
-        assert "[G05]" not in text and "REQ-" not in text and "F01" not in text
+        assert "[G05]" not in text and "REQ-" not in text and "F03" not in text
     # Conformance carries a phase namespace and a slashed REQ token. It resolves
     # to ITS OWN line when one exists (2026-09-05) — previously every one of the
     # ~34 checks fell through to the broad CONF override, which is how eleven
@@ -381,10 +381,11 @@ def test_empty_checks_never_claims_a_clean_run() -> None:
 def test_legacy_checks_kwarg_still_works() -> None:
     """Older callers pass a bare list; they must keep working unchanged. The
     label is the human-written override, not the title."""
-    text = ChallengeRunner._build_feedback_prompt(
-        checks=["[F34] REQ-CUBEUI — a new game shows the cube at one"]
+    text = ChallengeRunner._build_feedback_prompt(checks=["[F07] REQ-CUBEUI — cube UI"])
+    assert (
+        "1) After I doubled and the computer took it, the cube on screen didn't change to match."
+        in text
     )
-    assert "1) On a new game the cube on the board isn't at one, in the middle." in text
 
 
 # ── harness-infra check names are not gates ──────────────────────────────────

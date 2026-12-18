@@ -54,8 +54,10 @@ def test_load_layers_reads_the_map() -> None:
     # G49 added (bar entry: every way in + whole turn, 2026-12-10): 179->180.
     # G50 and E10 added (2026-12-10): 180->182. G51 and G52 added: 182->184.
     # P101–P110, P201–P210, P301–P310, P401–P403, P501–P511, P601–P610, P701–P709, P801–P804, P901–P906 added (the nine pieces), F52 gone (P509 has it): 184->256.
-    assert len(LAYERS.checks) == 256
-    assert len(LAYERS.stages) == 20
+    # 29 old page checks retired, the pieces' own checks say the same (Jerry 12-17), and with them
+    # the three stages they alone filled (2, 4, 15): 256->227, 20 stages->17.
+    assert len(LAYERS.checks) == 227
+    assert len(LAYERS.stages) == 17
     assert LAYERS.stages[1] == 1  # first look, the board surface
     assert LAYERS.stages[6] == 1  # first look's last stage, the pieces
     assert LAYERS.stages[19] == 3  # finished: gameplay, the last pass
@@ -67,15 +69,14 @@ def test_layer_of_resolves_exact_template_and_stage() -> None:
     # key, a `{x}` setup template, and the stage default for a check the map
     # names no key for.
     assert LAYERS.layer_of("REQ-RENDER/checker", STAGES) == 2
-    assert LAYERS.layer_of("[F01] board appears", STAGES) == 1
+    assert LAYERS.layer_of("[P103] REQ-SHOWS — the board shows", STAGES) == 1
     assert LAYERS.layer_of("G05", STAGES) == 3
     # REQ-STATE/state.points is not named one by one: it is an instance of the
     # REQ-STATE/state.{x} template.
     assert LAYERS.layer_of("REQ-STATE/state.points", STAGES) == 3
-    # F87/F29 are written as {"layer": int, "reason": str} — the reason records
-    # WHY a stage-1 gate sits in a later layer, so both forms must read.
-    assert LAYERS.layer_of("F87", STAGES) == 2
-    assert LAYERS.layer_of("F29", STAGES) == 1
+    # F37 is written as {"layer": int, "reason": str} — the reason records
+    # WHY a gate sits where it does, so both forms must read.
+    assert LAYERS.layer_of("F37", STAGES) == 1
     # Named by neither key nor template: resolves through its stage (1).
     assert LAYERS.layer_of("REQ-RESPONSIVE/startup", STAGES) == 1
     with pytest.raises(UnstagedCheckError):
@@ -83,7 +84,7 @@ def test_layer_of_resolves_exact_template_and_stage() -> None:
 
 
 def test_stages_carry_layer() -> None:
-    assert len(STAGES) == 20
+    assert len(STAGES) == 17
     assert STAGES[0].name == "First look: the game opens" and STAGES[0].layer == 1
     assert STAGES[-1].number == 20 and STAGES[-1].layer == 3
 
@@ -226,11 +227,11 @@ def test_a_later_pass_still_tells_an_earlier_layers_regression() -> None:
     from harness.adapters.challenge.stages import player_view
 
     triangles = {
-        "check": "[F30] REQ-GEOMETRY — triangles point inward",
+        "check": "[P304] REQ-TRIANGLE — each point is a triangle with its wide end on the board's edge",
         "observed": "Error: [aspect: float] triangles whose wide end doesn't sit at the edge",
     }
     stacks = {
-        "check": "[F43] REQ-GEOMETRY — every piece shows",
+        "check": 'conformance:REQ-RENDER/checker — board renders 30 data-testid "checker" elements',
         "observed": "Error: [aspect: clipped] pieces cut off on points: 13",
     }
     later = {"check": "[G05] REQ-ROLL — roll", "observed": "Error: x"}

@@ -75,11 +75,17 @@ def test_the_channel_is_decided_in_one_place() -> None:
     # the code underneath is the team's; a page check is the player's unless
     # grader/voices.json gives it, or one of its aspects, to the team.
     assert R.feedback_channel("[G07] REQ-HIT — hitting → bar") == "team"
-    assert R.feedback_channel("[F09] REQ-HIT — hit -> bar visual") == "tester"
+    assert (
+        R.feedback_channel("[P901] REQ-BAR — a checker that was hit shows on the bar")
+        == "tester"
+    )
     assert (
         R.feedback_channel("[F58] REQ-GEOMETRY — the top piece slides away") == "tester"
     )
-    assert R.feedback_channel("[F27] REQ-RENDER — no console errors") == "team"
+    assert (
+        R.feedback_channel("[F63] REQ-OPENING — the opening dice carry whose they are")
+        == "team"
+    )
 
 
 def test_a_missing_field_is_never_reported_as_a_boot_failure() -> None:
@@ -99,7 +105,7 @@ def test_a_missing_field_is_never_reported_as_a_boot_failure() -> None:
 def test_the_two_lists_are_separate_and_each_numbered_from_one() -> None:
     msg = R._build_feedback_prompt(
         problems=[
-            _problem("[F09] REQ-HIT — hit -> bar visual"),
+            _problem("[F10] REQ-BAR — bar re-entry visual"),
             _problem(
                 'conformance:REQ-STATE/state.winType — /api/state carries "winType"'
             ),
@@ -118,7 +124,7 @@ def test_the_team_section_is_absent_when_the_team_has_nothing_to_say() -> None:
     # Announcing an integration attempt and listing nothing is a sentence with no
     # content, and it still hands the model a party to argue with.
     msg = R._build_feedback_prompt(
-        problems=[_problem("[F09] REQ-HIT — hit -> bar visual")],
+        problems=[_problem("[F10] REQ-BAR — bar re-entry visual")],
     )
     assert "software team" not in msg
 
@@ -167,12 +173,12 @@ def test_a_tester_check_told_in_the_teams_voice_still_silences_the_tester(
     view, msg = _feedback(
         [
             {
-                "check": "[F34] REQ-CUBEUI — a new game shows the cube at one",
+                "check": "[F07] REQ-CUBEUI — cube UI",
                 "observed": observed,
             }
         ]
     )
-    assert view.visible and view.visible[0]["check"].startswith("[F34]")
+    assert view.visible and view.visible[0]["check"].startswith("[F07]")
     assert "Nothing jumped out" not in msg
     assert "while playing the game" not in msg
     assert "Also, my software team" not in msg
@@ -185,13 +191,13 @@ def test_a_later_stage_tester_failure_silences_the_tester() -> None:
     view, msg = _feedback(
         [
             {"check": "conformance:REQ-TESTID/testid.board", "observed": "missing"},
-            {"check": "[F09] REQ-HIT — hit -> bar visual", "observed": "x"},
+            {"check": "[F10] REQ-BAR — bar re-entry visual", "observed": "x"},
         ]
     )
     assert [p["check"].split(" ")[0] for p in view.visible] == [
         "conformance:REQ-TESTID/testid.board"
     ]
-    assert view.withheld == ["[F09] REQ-HIT — hit -> bar visual"]
+    assert view.withheld == ["[F10] REQ-BAR — bar re-entry visual"]
     assert "Nothing jumped out" not in msg
     assert "while playing the game" not in msg
     assert "Also, my software team" not in msg
@@ -718,39 +724,42 @@ def test_a_labelled_assertion_is_told_as_that_aspect() -> None:
     assert plain != pieces
 
 
-def test_f06_aspects_resolve_to_three_distinct_complaints() -> None:
-    # Run 1790237137: F06 failed on VALUE — the screen showed 208 where the
-    # engine said 167 — but the model was told the sync-flavoured gate line
-    # and hunted a screen-vs-game disagreement that didn't exist. The three
-    # failure causes must name three DIFFERENT complaint lines, and an
-    # unmarked finding must fall back to the gate's own line.
+def test_f66_aspects_resolve_to_distinct_complaints() -> None:
+    # A check whose failure causes have different symptoms must name a
+    # DIFFERENT complaint line for each cause, and an unmarked finding must fall
+    # back to the gate's own line. F66 (Fast Forward pause) has running,
+    # label and paused aspects, each with its own told line.
     from harness.adapters.challenge import ChallengeRunner as R
 
-    check = "[F06] REQ-PIPUI — pip display cross-checked vs engine"
+    check = "[F66] REQ-FASTFORWARD-PAUSE — Pause stops Fast Forward and it carries on"
 
-    value = R._humanize_check(
-        check, observed="AssertionError: [aspect: value]: expected 208 to be 167"
+    running = R._humanize_check(
+        check,
+        observed="AssertionError: [aspect: running]: expected button to read Pause",
     )
-    assert "wrong numbers for the position" in value
-    # A wrong-number failure must NOT read as a sync problem.
-    assert "own count" not in value
+    assert "never read Pause" in running
 
-    sync = R._humanize_check(
-        check, observed="AssertionError: [aspect: sync]: expected 208 to be 167"
+    label = R._humanize_check(
+        check,
+        observed="AssertionError: [aspect: label]: expected Fast Forward",
     )
-    assert "own count" in sync  # the screen disagrees with the game's count
+    assert "never went back to Fast Forward" in label
 
-    fmt = R._humanize_check(
-        check, observed="AssertionError: [aspect: format]: expected '208' to match"
+    paused = R._humanize_check(
+        check,
+        observed="AssertionError: [aspect: paused]: pieces moved after Pause",
     )
-    assert "don't show a number" in fmt  # no number on the counter at all
+    assert "still being moved" in paused
+
+    # A label failure must NOT read as a running problem.
+    assert "never read Pause" not in label
 
     # Three causes, three different lines.
-    assert len({value, sync, fmt}) == 3
+    assert len({running, label, paused}) == 3
 
     plain = R._humanize_check(check, observed="Error: x")
-    assert "don't match the game" in plain  # the gate-level fallback
-    assert plain not in (value, sync, fmt)
+    assert "couldn't pause Fast Forward" in plain  # the gate-level fallback
+    assert plain not in (running, label, paused)
 
 
 def test_a_press_of_roll_that_rolled_nothing_is_told_as_that_in_any_gate() -> None:

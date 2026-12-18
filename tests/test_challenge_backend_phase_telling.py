@@ -12,7 +12,7 @@ What this file pins, and why each part matters:
   measurements / "while playing the game" prose. A player sentence at a phase
   the player never played is a report of a playthrough that did not happen.
 * a layer round is BYTE-UNCHANGED: the golden below is the whole message, so any
-  drift in the player opener, the first-round header, the F06 told line or the
+  drift in the player opener, the first-round header, the P603 told line or the
   constraints block fails here rather than at a live run.
 * the fixed-problems verdicts use the team's openers at a backend phase, and the
   backend regression opener never appears beside the player's.
@@ -22,7 +22,7 @@ What this file pins, and why each part matters:
 
 The constants themselves are pack text, loaded from
 `task/backgammon/prompts/repair/*.md`; this file pins the SHAPE and the
-per-phase choice, and the F06 line as the one delivered literal.
+per-phase choice, and the P603 line as the one delivered literal.
 """
 
 from __future__ import annotations
@@ -49,7 +49,7 @@ from harness.adapters.challenge.constants import (
 # hard-fails on synthetic labels, so every problem below is a live one.
 E02 = "[E02] REQ-BEAROFF-HIGHEST — overshoot bears off only from the highest occupied point"  # team
 G17 = "[G17] REQ-MOVES — legal-move generation (hits)"  # team
-PIP = "[F06] REQ-PIPUI — pip display"  # tester (a page finding)
+PIP = "[P603] REQ-PIPS — the pip counts on screen are the API's"  # tester (a page finding)
 BOOT = "REQ-BIND/boot — server boots and listens on :8002 with /health ok"  # tester
 
 E02_PROBLEM = {
@@ -62,11 +62,15 @@ G17_PROBLEM = {
     "expected": "exactly the move 8->6",
     "observed": "no moves offered",
 }
-PIP_PROBLEM = {"check": PIP, "expected": "present", "observed": "missing"}
+PIP_PROBLEM = {
+    "check": PIP,
+    "expected": "present",
+    "observed": "Error: [aspect: sync] missing",
+}
 BOOT_PROBLEM = {"check": BOOT, "expected": "listening", "observed": "threw"}
 
-# The F06 first sighting as delivered (task/backgammon/prompts/failures/F-06.md).
-F06_TOLD_FIRST = "The pip numbers on screen don't match the game."
+# The P603.sync first sighting as delivered (task/backgammon/prompts/failures/P-603.sync.md).
+P603_TOLD_FIRST = "The pip numbers on screen don't match the game's own count."
 
 
 @pytest.mark.parametrize(
@@ -117,9 +121,9 @@ def test_backend_round_has_no_player_voice_and_per_phase_header(
 def test_layer_round_is_unchanged_golden() -> None:
     """A layer-phase round is BYTE-UNCHANGED — the whole message, pinned.
 
-    A page finding (F06 looks at the rendered page) is told by the tester: the
+    A page finding (P603 looks at the rendered page) is told by the tester: the
     excuse eliminator, a blank line, the first-round header, a blank line, the
-    numbered F06 first sighting, a blank line, the constraints block. No
+    numbered P603 first sighting, a blank line, the constraints block. No
     `backend_phase`, no `phase_index`, so the layer path is exercised exactly as
     the runner drives it for a layered frontend phase.
     """
@@ -130,7 +134,7 @@ def test_layer_round_is_unchanged_golden() -> None:
         + _FEEDBACK_HEADER_FIRST
         + "\n\n"
         + "1) "
-        + F06_TOLD_FIRST
+        + P603_TOLD_FIRST
         + "\n\n"
         + _CONSTRAINTS
     )

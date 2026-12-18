@@ -43,10 +43,10 @@ from harness.prompt_pack import Phase, phase_label
 
 STAGES = load_stages(_GRADER_DIR / "checks.json")
 
-# REAL check strings, all stage 1, each with a feedback override — the
+# REAL check strings, both stage 6, each with a feedback override — the
 # single-system contract hard-fails on synthetic labels in the real pipeline.
-PIP = "[F06] REQ-PIPUI — pip display"  # tester channel
-INIT = "[F34] REQ-CUBEUI — a new game shows the cube at one"  # tester channel
+PIP = "[F91] REQ-RENDER — no pieces before the pieces layer"  # tester channel
+INIT = "[F15] REQ-SAME-ORIGIN — the app works on either host name"  # tester channel
 DOM = "REQ-TESTID/dom"  # team channel (conformance)
 CHECKER = "REQ-TESTID/checker"  # team channel (conformance)
 
@@ -94,19 +94,19 @@ def test_pass_then_fail_is_regression() -> None:
 
 
 def test_a_pass_on_broken_groundwork_is_not_a_regression() -> None:
-    # Run 1794591826 round 2: F83 (facing colours) "passed" the round before,
-    # but on a board whose points were flat wedges — F30, which F83 needs, was
-    # failing. That pass was the broken part's, so F83 failing now is not
+    # Run 1794591826 round 2: P403 (facing colours) "passed" the round before,
+    # but on a board whose points were flat wedges — P304, which P403 needs, was
+    # failing. That pass was the broken part's, so P403 failing now is not
     # "working last time".
-    f30 = "[F30] REQ-GEOMETRY — triangles point inward"
-    f83 = {
-        "check": "[F83] REQ-GEOMETRY — facing points differ in colour",
-        "observed": "Error: [needs: F28 F30 F42] points straight across in the same colour",
+    p304 = "[P304] REQ-TRIANGLE — each point is a triangle with its wide end on the board's edge"
+    p403 = {
+        "check": "[P403] REQ-FACING — facing points are different colours",
+        "observed": "Error: [needs: P303 P304 P402] points straight across in the same colour",
     }
-    broken_before = [{"state_hash": "h0", "failed_gates": [f30]}, {"state_hash": "h1"}]
-    assert _regressed_checks(broken_before, [f83]) == set()
+    broken_before = [{"state_hash": "h0", "failed_gates": [p304]}, {"state_hash": "h1"}]
+    assert _regressed_checks(broken_before, [p403]) == set()
     sound_before = [{"state_hash": "h0", "failed_gates": []}, {"state_hash": "h1"}]
-    assert _regressed_checks(sound_before, [f83]) == {f83["check"]}
+    assert _regressed_checks(sound_before, [p403]) == {p403["check"]}
 
 
 def test_fail_then_pass_then_fail_is_regression() -> None:
@@ -176,8 +176,8 @@ def test_previous_withheld_or_unevaluated_is_not_regression() -> None:
 
 def test_regression_opener_heads_the_tester_list() -> None:
     view, msg = _feedback([_problem(PIP), _problem(INIT)], regressions={PIP})
-    # Told in the stage's own order (the pip display before the cube, by the
-    # stage's key order), whatever order the grader reported them in.
+    # Told in the stage's own order (F91 before F15, by the stage's key order),
+    # whatever order the grader reported them in.
     assert [p["check"] for p in view.visible] == [PIP, INIT]
     assert _REGRESSION_HEADER in msg
     assert msg.index(_REGRESSION_HEADER) < msg.index(_FEEDBACK_HEADER_FIRST), (
@@ -340,7 +340,7 @@ def test_check_above_previous_layer_is_never_a_regression() -> None:
     # one first graded at or before it did run, and did pass.
     # The records carry their identity the way the runner writes them — through
     # phase_label — so this test cannot pass on a key production never emits.
-    first_phase = {"F04": 5, "F06": 1}  # HINT is first graded at 5, PIP at 1
+    first_phase = {"F04": 5, "F91": 1}  # HINT is first graded at 5, PIP at 1
 
     def first_graded(check: str) -> int:
         return first_phase[check_id(check) or ""]
@@ -367,7 +367,7 @@ def test_an_earlier_phase_broken_now_is_told_first_with_what_broke_it() -> None:
     assert gameplay.work == "adding the gameplay"
     assert default_pack().phase(14).work == "wiring everything together"
     triangles = {
-        "check": "[F30] REQ-GEOMETRY — triangles point inward",
+        "check": "[P304] REQ-TRIANGLE — each point is a triangle with its wide end on the board's edge",
         "observed": "Error: [aspect: float] triangles whose wide end doesn't sit at the edge",
     }
     msg = R._build_feedback_prompt(

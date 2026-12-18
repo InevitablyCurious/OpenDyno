@@ -117,7 +117,7 @@ test("[P509] REQ-COLOUR — the buttons are the spec's colours, and others when 
 });
 
 test("[P510] REQ-WINDOW — the buttons stay as the window changes", ({ sight }) => {
-  const doubts: string[] = [], W = "[needs: P102 P501 P502 P505 P708]";
+  const doubts: string[] = [], W = "[needs: P102 P501 P502 P505]";
   for (const now of CHANGED) {
     const at = `with the window at ${size(now)}`, shot = sight.changed[size(now)];
     if (shot.doubt) { doubts.push(`${at} ${shot.doubt}`); continue; }

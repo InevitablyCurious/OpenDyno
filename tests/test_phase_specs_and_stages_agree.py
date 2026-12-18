@@ -35,7 +35,7 @@ stall detector, ``grader/lib/stall.mjs:52,54``) and
 ``grader/report.mjs:1294-1296``).
 
 THE 4 DICT-FORM LAYER ENTRIES (ExceptionList B), the checks whose layer is a
-``{layer, reason}`` record: F29, F32, F37 and F87.
+``{layer, reason}`` record: F37 (F29, F32 and F87 retired 12-17).
 
 HONEST SCOPE. "Phase" here maps to the graded LAYER -- ``layers.json`` is the
 single authored home for a check's layer, and no stage->phase field exists
@@ -116,24 +116,9 @@ DICT_LAYER_ENTRIES = ExceptionList(
     "C10 dict-form layer entries",
     [
         entry(
-            "F29",
-            "bar position/height/colour are L1; the width band vs a piece is "
-            "re-expressed in pointWidth (0.86 x point) by chunk B",
-        ),
-        entry(
-            "F32",
-            "off-tray presence/height/position are L1; the narrow band vs a piece "
-            "is re-expressed in pointWidth by chunk B",
-        ),
-        entry(
             "F37",
             "scroll/height clauses are L1; the no-piece-past-edge clause is L2 "
             "but vacuous with zero pieces -- deferred",
-        ),
-        entry(
-            "F87",
-            "mixes L1 board ratio/buttons with L2 pieces/ratio; NaN-fails with "
-            "zero pieces -- assigned the later layer",
         ),
     ],
 )
@@ -367,10 +352,7 @@ def test_guard_rejects_a_check_that_appears_in_no_stage() -> None:
 def test_guard_rejects_a_new_dict_layer_entry() -> None:
     """Bite (d): a fifth `{layer, reason}` record nobody declared."""
     layer_checks = {
-        "F29": {"layer": 1, "reason": "bar clauses are L1"},
-        "F32": {"layer": 1, "reason": "tray clauses are L1"},
         "F37": {"layer": 1, "reason": "scroll clauses are L1"},
-        "F87": {"layer": 2, "reason": "mixes L1 and L2"},
         "G99": {"layer": 2, "reason": "new"},
     }
     assert_bites(_dict_layer_entries_are_declared, layer_checks, match="G99")

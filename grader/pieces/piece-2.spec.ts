@@ -16,8 +16,9 @@ test("[P201] REQ-NAMES — the bar and the off tray each have their hidden name"
 function shows(sight: Sight, tag: string, name: string): void {
   onEachScreen(sight, (shot) => {
     const part = seen(shot, tag);
-    if (!part) fail(sight.names[tag].tags ? `[aspect: none] ${nothing(tag)}` : `[aspect: none] [needs: P201] ${nothing(tag)}`);
-    if (part.covered > 0.1) fail(`[aspect: covered] something else lies over ${percent(part.covered)} of the ${name}`);
+    // A name on two elements is P201's to tell: what the second does to the first is no fault of its own.
+    if (!part) fail(`[aspect: none] [needs: P201] ${nothing(tag)}`);
+    if (part.covered > 0.1) fail(`[aspect: covered] [needs: P201] something else lies over ${percent(part.covered)} of the ${name}`);
     if (part.seen === "faint") unsure(`the ${name} can hardly be told from the board`);
   });
 }
@@ -33,7 +34,7 @@ test("[P203] REQ-SHOWS — the off tray shows and stands out", ({ sight }) => {
 test("[P210] REQ-COLOUR — the bar and the off tray are the spec's colours", ({ sight }) => {
   onEachScreen(sight, (shot) => {
     const b = seen(shot, "bar"), t = seen(shot, "off-tray");
-    const bar = b && wrongColour("the bar", b, "#4A2C17"), tray = t && wrongColour("the off tray", t, "#2B1A0E");
+    const bar = b && wrongColour("the bar", b, "#4A2C17"), tray = t && wrongColour("the off tray", t, "#9C7A54");
     if (bar || tray) fail(`[aspect: colour] [needs: P202 P203] ${[bar, tray].filter(Boolean).join(", and ")}`);
   });
 });

@@ -52,7 +52,7 @@
     "id": "BOARD-L2-CHECKER-WRONG-COLOR",
     "phase": "board",
     "layer": 2,
-    "rule": "A new game draws 15 white and 15 black checkers.",
+    "rule": "A new game draws 15 white and 15 black checkers. Told by P701.count since the old page checks retired (12-17).",
     "side": "both",
     "spec": "chunk-04-l2-pieces.md (15 per colour); grader/frontend/core.spec.ts F02",
     "plant": {
@@ -61,32 +61,26 @@
       ]
     },
     "checks": 5,
-    "expect": {
-      "told": { "check": "F02", "stage": 6 },
-      "text": { "first": { "must": ["aren't set out right"] }, "repeat": { "must": ["still isn't fully drawn"] } }
-    }
+    "expect": { "told": { "check": "P701", "aspect": "count", "stage": 1}, "text": { "first": { "must": ["by its tag \"checker\", its `data-color` and its `data-loc`"] }, "repeat": { "must": ["tag \"checker\", its `data-color` and its `data-loc`"] } }}
   },
   {
     "id": "BOARD-L2-CHECKER-SQUARE",
     "phase": "board",
     "layer": 2,
-    "rule": "Each checker is drawn as a perfect circle.",
+    "rule": "Each checker is drawn as a perfect circle. Told by P704.round since the old page checks retired (12-17).",
     "side": "both",
     "spec": "chunk-04-l2-pieces.md (perfect circle); grader/frontend/board-geometry.spec.ts F41",
     "plant": {
       "css": ".checker { border-radius: 0 !important; }"
     },
     "checks": 5,
-    "expect": {
-      "told": { "check": "F41", "stage": 6 },
-      "text": { "must": ["perfect circles"] }
-    }
+    "expect": { "told": { "check": "P704", "aspect": "round", "stage": 1}, "text": { "first": { "must": ["The pieces aren't perfect circles"] }, "repeat": { "must": ["The pieces still aren't perfect circles"] } }}
   },
   {
     "id": "BOARD-L2-CHECKER-SMALL",
     "phase": "board",
     "layer": 2,
-    "rule": "A checker is sized to about 80% of the width of the point it sits on.",
+    "rule": "A checker is sized to about 80% of the width of the point it sits on. Told by P705.small since the old page checks retired (12-17).",
     "side": "both",
     "spec": "chunk-04-l2-pieces.md (about 80% of the point width); grader/frontend/board-geometry.spec.ts F41.small",
     "plant": {
@@ -95,16 +89,13 @@
       ]
     },
     "checks": 5,
-    "expect": {
-      "told": { "check": "F41", "aspect": "small", "stage": 6 },
-      "text": { "must": ["measurements"], "first": { "must": ["makes a checker about"] } }
-    }
+    "expect": { "told": { "check": "P705", "aspect": "small", "stage": 1}, "text": { "first": { "must": ["The spec makes a checker about 80% of a point's width"] }, "repeat": { "must": ["The spec makes a checker about 80% of a point's width"] } }}
   },
   {
     "id": "BOARD-L2-CHECKER-BIG",
     "phase": "board",
     "layer": 2,
-    "rule": "A checker is sized to about 80% of the width of the point it sits on.",
+    "rule": "A checker is sized to about 80% of the width of the point it sits on. Told by P705.big since the old page checks retired (12-17).",
     "side": "both",
     "spec": "chunk-04-l2-pieces.md (about 80% of the point width); grader/frontend/board-geometry.spec.ts F41.big",
     "plant": {
@@ -113,16 +104,13 @@
       ]
     },
     "checks": 5,
-    "expect": {
-      "told": { "check": "F41", "aspect": "big", "stage": 6 },
-      "text": { "must": ["measurements"], "first": { "must": ["makes a checker about"] } }
-    }
+    "expect": { "told": { "check": "P705", "aspect": "big", "stage": 1}, "text": { "first": { "must": ["The spec makes a checker about 80% of a point's width"] }, "repeat": { "must": ["The spec makes a checker about 80% of a point's width"] } }}
   },
   {
     "id": "BOARD-L2-STACK-ONE-SPOT",
     "phase": "board",
     "layer": 2,
-    "rule": "Pieces in a stack are drawn each on its own spot, not collapsed onto one.",
+    "rule": "Pieces in a stack are drawn each on its own spot, not collapsed onto one. Told by P702.stacked since the old page checks retired (12-17).",
     "side": "both",
     "spec": "chunk-04-l2-pieces.md (each piece right against the last); grader/frontend/board-geometry.spec.ts F43.stacked",
     "plant": {
@@ -131,16 +119,13 @@
       ]
     },
     "checks": 5,
-    "expect": {
-      "told": { "check": "F43", "aspect": "stacked", "stage": 6 },
-      "text": { "first": { "must": ["aren't set out right"] }, "repeat": { "must": ["still drawn on the same spot"] } }
-    }
+    "expect": { "told": { "check": "P702", "aspect": "stacked", "stage": 1}, "text": { "first": { "must": ["tell them apart — I expect each drawn piece on its own spot"] }, "repeat": { "must": ["still drawn on the same spot, so I can't tell them apart"] } }}
   },
   {
     "id": "BOARD-L2-STACK-OFF-CENTER",
     "phase": "board",
     "layer": 2,
-    "rule": "Each checker sits over its own point, centred on it.",
+    "rule": "Each checker sits over its own point, centred on it. Told by P703.side since the old page checks retired (12-17).",
     "side": "both",
     "spec": "chunk-04-l2-pieces.md (positioned at their board/bar/off location); grader/frontend/board-geometry.spec.ts F31.side",
     "plant": {
@@ -149,16 +134,13 @@
       ]
     },
     "checks": 5,
-    "expect": {
-      "told": { "check": "F31", "aspect": "side", "stage": 6 },
-      "text": { "must": ["off to one side"] }
-    }
+    "expect": { "told": { "check": "P703", "aspect": "side", "stage": 1}, "text": { "first": { "must": ["on center of their point, they are off to one side"] }, "repeat": { "must": ["on center of their point, they are off to one side"] } }}
   },
   {
     "id": "BOARD-L2-SIX-NOT-TIGHTER",
     "phase": "board",
     "layer": 2,
-    "rule": "A full stack of six sits a little tighter than the two-to-five pitch.",
+    "rule": "A full stack of six sits a little tighter than the two-to-five pitch. Told by P803.six since the old page checks retired (12-17).",
     "side": "both",
     "spec": "chunk-04-l2-pieces.md (a full stack of six sits a little tighter); grader/frontend/stacks.spec.ts F71.six",
     "plant": {
@@ -167,16 +149,13 @@
       ]
     },
     "checks": 5,
-    "expect": {
-      "told": { "check": "F71", "aspect": "six", "stage": 6 },
-      "text": { "must": ["a stack of six"], "first": { "must": ["sits a little tighter"] } }
-    }
+    "expect": { "told": { "check": "P803", "aspect": "six", "stage": 1}, "text": { "first": { "must": ["— starting right at the edge, each piece touching the next"] }, "repeat": { "must": ["a stack of six is still drawn at the shorter stacks' spacing"] } }}
   },
   {
     "id": "BOARD-L2-SEVEN-CAP",
     "phase": "board",
     "layer": 2,
-    "rule": "A point draws at most six checkers; from seven up it draws six.",
+    "rule": "A point draws at most six checkers; from seven up it draws six. Told by P801.cap since the old page checks retired (12-17).",
     "side": "both",
     "spec": "chunk-04-l2-pieces.md (at most six per point); grader/frontend/stacks.spec.ts F57.cap",
     "plant": {
@@ -185,16 +164,13 @@
       ]
     },
     "checks": 5,
-    "expect": {
-      "told": { "check": "F57", "aspect": "cap", "stage": 15 },
-      "text": { "must": ["too many of them"] }
-    }
+    "expect": { "told": { "check": "P801", "aspect": "cap", "stage": 1}, "text": { "first": { "must": ["them — I expect six at most, with the total on the top one"] }, "repeat": { "must": ["A point piled with pieces still shows too many of them"] } }}
   },
   {
     "id": "BOARD-L2-SEVEN-COUNT",
     "phase": "board",
     "layer": 2,
-    "rule": "From seven up, the top drawn piece shows the total number on the point.",
+    "rule": "From seven up, the top drawn piece shows the total number on the point. Told by P802.count since the old page checks retired (12-17).",
     "side": "both",
     "spec": "chunk-04-l2-pieces.md (the top piece shows the total); grader/frontend/stacks.spec.ts F57.count",
     "plant": {
@@ -203,9 +179,6 @@
       ]
     },
     "checks": 5,
-    "expect": {
-      "told": { "check": "F57", "aspect": "count", "stage": 15 },
-      "text": { "must": ["show me how many are there"] }
-    }
+    "expect": { "told": { "check": "P802", "aspect": "count", "stage": 1}, "text": { "first": { "must": ["A point piled with pieces doesn't show me how many are there"] }, "repeat": { "must": ["piled with pieces still doesn't show me how many are there"] } }}
   }
 ]

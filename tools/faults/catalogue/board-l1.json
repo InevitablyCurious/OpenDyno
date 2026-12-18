@@ -3,7 +3,7 @@
     "id": "BOARD-L1-CONSOLE-ERROR",
     "phase": "board",
     "layer": 1,
-    "rule": "A layer-1 build must be silent in the console: the no-pieces baseline empties the drawn board so F91 (no pieces) is not the masking check, and a planted console.error is told by F27 instead.",
+    "rule": "A layer-1 build must be silent in the console: the no-pieces baseline empties the drawn board so F91 (no pieces) is not the masking check, and a planted console.error is told by F27 instead. Told by P101.console since the old page checks retired (12-17).",
     "side": "n-a",
     "spec": "chunk-04-l1-board.md; grader/frontend/core.spec.ts F27",
     "baseline": "no-pieces",
@@ -13,7 +13,7 @@
       ]
     },
     "checks": 4,
-    "expect": { "told": { "check": "F27", "stage": 1 } }
+    "expect": { "told": { "check": "P101", "aspect": "console", "stage": 1}, "text": { "first": { "must": ["your page logging in the browser console when it loads"] }, "repeat": { "must": ["your page again, and it still logs in the browser console"] } }}
   },
   {
     "id": "BOARD-L1-CONTROL",
@@ -35,7 +35,7 @@
     "id": "BOARD-L1-LAYOUT-PANEL-LEFT",
     "phase": "board",
     "layer": 1,
-    "rule": "The board sits on the left with every button and piece of game info on its right (F35).",
+    "rule": "The board sits on the left with every button and piece of game info on its right. Told by P104.leftedge since the old page checks retired (12-17).",
     "side": "n-a",
     "spec": "chunk-04-l1-board.md:11; legacy leanonmemory.py PANEL_LEFT_CSS",
     "baseline": "no-pieces",
@@ -43,33 +43,13 @@
       "css": "#tablewrap { flex-direction: row-reverse !important; }\n.controls { justify-content: flex-start !important; }"
     },
     "checks": 4,
-    "expect": {
-      "told": { "check": "F35", "stage": 2 },
-      "text": { "must": ["on the left", "on the right"] }
-    }
-  },
-  {
-    "id": "BOARD-L1-LAYOUT-TOPBAR-TWO",
-    "phase": "board",
-    "layer": 1,
-    "rule": "Difficulty and New Game sit on the right of the board, with the rest of the controls (F35.controls).",
-    "side": "n-a",
-    "spec": "chunk-04-l1-board.md:11; legacy leanonmemory.py TOPBAR_TWO_CSS",
-    "baseline": "no-pieces",
-    "plant": {
-      "css": ".controls { justify-content: flex-start !important; }"
-    },
-    "checks": 4,
-    "expect": {
-      "told": { "check": "F35", "aspect": "controls", "stage": 2 },
-      "text": { "must": ["somewhere else on the page"] }
-    }
+    "expect": { "told": { "check": "P104", "aspect": "leftedge", "stage": 1}, "text": { "first": { "must": ["the window, with all the buttons and game info on its right"] }, "repeat": { "must": ["the window, with all the buttons and game info on its right"] } }}
   },
   {
     "id": "BOARD-L1-LAYOUT-MESSAGE-ONE",
     "phase": "board",
     "layer": 1,
-    "rule": "The message line sits on the right of the board with the other game info (F35.controls).",
+    "rule": "The message line sits on the right of the board with the other game info. Told by P602.side since the old page checks retired (12-17).",
     "side": "n-a",
     "spec": "chunk-04-l1-board.md:11; legacy leanonmemory.py MESSAGE_ONE_CSS",
     "baseline": "no-pieces",
@@ -77,16 +57,13 @@
       "css": ".msgbox { position: fixed !important; top: 12px; left: 220px; width: 200px; }"
     },
     "checks": 4,
-    "expect": {
-      "told": { "check": "F35", "aspect": "controls", "stage": 2 },
-      "text": { "must": ["somewhere else on the page"] }
-    }
+    "expect": { "told": { "check": "P602", "aspect": "side", "stage": 1}, "text": { "first": { "must": ["buttons and game info are on the right of the board: I find"] }, "repeat": { "must": ["Still not everything is on the right of the board: I find"] } }}
   },
   {
     "id": "BOARD-L1-F70-GAP-WIDE",
     "phase": "board",
     "layer": 1,
-    "rule": "The tip of each top-half triangle and the tip straight across leave a gap of about 24% of the board's half-height (F70).",
+    "rule": "The tip of each top-half triangle and the tip straight across leave a gap of about 24% of the board's half-height. Told by P306.toowide since the old page checks retired (12-17).",
     "side": "n-a",
     "spec": "chunk-04-l1-board.md:15 (gap ~24% of half the board's height); legacy o004o007.py f70-wide-all",
     "baseline": "no-pieces",
@@ -94,10 +71,7 @@
       "css": ".point::before { height: 80% !important; }"
     },
     "checks": 4,
-    "expect": {
-      "told": { "check": "F70", "aspect": "toowide", "stage": 4 },
-      "text": { "first": { "must": ["a quarter of half the board"] }, "repeat": { "must": ["facing tips still sit too far apart"] } }
-    }
+    "expect": { "told": { "check": "P306", "aspect": "toowide", "stage": 1}, "text": { "first": { "must": ["between each top tip and the tip straight across from it"] }, "repeat": { "must": ["between each top tip and the tip straight across from it"] } }}
   },
   {
     "id": "BOARD-L1-STATE-PIP-MISSING",
@@ -122,24 +96,21 @@
     "id": "BOARD-L1-F30-SOLID-STRIPES",
     "phase": "board",
     "layer": 1,
-    "rule": "Each point is drawn as a triangle that narrows to a tip, never a solid stripe of colour from the edge to the middle (F30).",
+    "rule": "Each point is drawn as a triangle that narrows to a tip, never a solid stripe of colour from the edge to the middle. Told by P304.stripe since the old page checks retired (12-17).",
     "side": "n-a",
     "spec": "chunk-04-l1-board.md:15 (each point a long triangle); legacy stripes.py stripes-golden-solid-L1",
     "baseline": "no-pieces",
     "plant": {
-      "css": ".point::before { display: none !important; } .point.a { background: #8b6914 !important; } .point.b { background: #c4a35a !important; }"
+      "css": ".point::before { display: none !important; } .point.a { background: #D9A066 !important; } .point.b { background: #8A4B2A !important; }"
     },
     "checks": 4,
-    "expect": {
-      "told": { "check": "F30", "aspect": "stripe", "stage": 4 },
-      "text": { "must": ["solid stripe of colour"] }
-    }
+    "expect": { "told": { "check": "P304", "aspect": "stripe", "stage": 1}, "text": { "first": { "must": ["points toward the middle, and standing out from the board"] }, "repeat": { "must": ["to a tip toward the middle, and standing out from the board"] } }}
   },
   {
     "id": "BOARD-L1-F32-TRAY-SPLIT-HIDDEN",
     "phase": "board",
     "layer": 1,
-    "rule": "The off tray runs the full height of the board, top to bottom (F32).",
+    "rule": "The off tray runs the full height of the board, top to bottom. Told by P201.twice since the old page checks retired (12-17).",
     "side": "n-a",
     "spec": "chunk-04-l1-board.md:17 (tray runs the full height); legacy traysplit.py split-tray-lower-hidden",
     "baseline": "no-pieces",
@@ -149,16 +120,13 @@
       ]
     },
     "checks": 4,
-    "expect": {
-      "told": { "check": "F32", "aspect": "short", "stage": 4 },
-      "text": { "must": ["full height"] }
-    }
+    "expect": { "told": { "check": "P201", "aspect": "twice", "stage": 1}, "text": { "first": { "must": ["with a set of exact names, and it finds more than one"] }, "repeat": { "must": ["by looking for elements tagged with a set of exact names"] } }}
   },
   {
     "id": "BOARD-L1-F32-TRAY-SPLIT",
     "phase": "board",
     "layer": 1,
-    "rule": "A tray drawn as two stacked half-trays at one end is still one full-height tray to a player (correct-but-different).",
+    "rule": "A tray drawn as two stacked half-trays at one end is still one full-height tray to a player (correct-but-different). Since 12-17 the spec has ONE element draw the whole tray, so a tray in two tagged pieces is told by P201.twice.",
     "side": "n-a",
     "spec": "chunk-04-l1-board.md:17; legacy traysplit.py split-tray",
     "baseline": "no-pieces",
@@ -168,13 +136,13 @@
       ]
     },
     "checks": 4,
-    "expect": { "pass": true }
+    "expect": { "told": { "check": "P201", "aspect": "twice", "stage": 1}, "text": { "first": { "must": ["with a set of exact names, and it finds more than one"] }, "repeat": { "must": ["by looking for elements tagged with a set of exact names"] } }}
   },
   {
     "id": "BOARD-L1-BAR-NARROW",
     "phase": "board",
     "layer": 1,
-    "rule": "The bar is about as wide as a piece so a hit piece fits on it (F29 narrow).",
+    "rule": "The bar is about as wide as a piece so a hit piece fits on it. Told by P207.narrow since the old page checks retired (12-17).",
     "side": "n-a",
     "spec": "chunk-04-l1-board.md:13 (bar about as wide as a piece); brief listed this as a FINDING, but grader/frontend/board-geometry.spec.ts F29 measures the width band vs 0.8 x pointWidth at layer 1",
     "baseline": "no-pieces",
@@ -182,16 +150,13 @@
       "css": ".playfield { grid-template-columns: repeat(6, 1fr) 5% repeat(6, 1fr) 9% !important; }"
     },
     "checks": 4,
-    "expect": {
-      "told": { "check": "F29", "aspect": "narrow", "stage": 4 },
-      "text": { "first": { "must": ["about as wide as a piece"] }, "repeat": { "must": ["still narrower than a piece"] } }
-    }
+    "expect": { "told": { "check": "P207", "aspect": "narrow", "stage": 1}, "text": { "first": { "must": ["spare on each side, so a piece that has been hit fits on it"] }, "repeat": { "must": ["the bar is still narrower than a piece"] } }}
   },
   {
     "id": "BOARD-L1-BOARD-MULTICOLOUR",
     "phase": "board",
     "layer": 1,
-    "rule": "The board behind the points is one plain colour (F30 boardcolours).",
+    "rule": "The board behind the points is one plain colour. Told by P109.colour since the old page checks retired (12-17).",
     "side": "n-a",
     "spec": "chunk-04-l1-board.md:15 (the board itself one plain colour); brief listed this as a FINDING, but grader/frontend/board-geometry.spec.ts F30.boardcolours measures it at layer 1",
     "baseline": "no-pieces",
@@ -199,16 +164,13 @@
       "css": ".playfield { background: repeating-linear-gradient(90deg, #14563a 0 32px, #3a1f5c 32px 64px) !important; }"
     },
     "checks": 4,
-    "expect": {
-      "told": { "check": "F30", "aspect": "boardcolours", "stage": 4 },
-      "text": { "must": ["one plain colour"], "must_not": ["triangles aren't drawn right"] }
-    }
+    "expect": { "told": { "check": "P109", "aspect": "colour", "stage": 1}, "text": { "first": { "must": ["The spec has the board `#1E6B4A`, flat all over"] }, "repeat": { "must": ["The spec has the board `#1E6B4A`, flat all over"] } }}
   },
   {
     "id": "BOARD-L1-F30-SOME-UNDRAWN",
     "phase": "board",
     "layer": 1,
-    "rule": "Only 2 of every 6 points are painted as a triangle; the rest show none, so F30 tells someundrawn and the repeat names every painted point, not 'and N more'.",
+    "rule": "Only 2 of every 6 points are painted as a triangle; the rest show none, so F30 tells someundrawn and the repeat names every painted point, not 'and N more'. Told by P302.none since the old page checks retired (12-17).",
     "side": "n-a",
     "spec": "chunk-04-l1-board.md:15 (each point a long triangle); the live build's way (run 1797297599) paints {1,6,7,12,13,14,19,20}",
     "baseline": "no-pieces",
@@ -216,12 +178,6 @@
       "css": ".point::before { display: none; }\n.point[data-point=\"1\"]::before, .point[data-point=\"6\"]::before, .point[data-point=\"7\"]::before, .point[data-point=\"12\"]::before, .point[data-point=\"13\"]::before, .point[data-point=\"14\"]::before, .point[data-point=\"19\"]::before, .point[data-point=\"20\"]::before { display: block; }"
     },
     "checks": 4,
-    "expect": {
-      "told": { "check": "F30", "aspect": "someundrawn", "stage": 4 },
-      "text": {
-        "first": { "must": ["triangles aren't drawn right"] },
-        "repeat": { "must": ["only the ones on points 1, 6, 7, 12, 13, 14, 19 and 20 show"] }
-      }
-    }
+    "expect": { "told": { "check": "P302", "aspect": "none", "stage": 1}, "text": { "first": { "must": ["that stands out from the board, drawn by its own element"] }, "repeat": { "must": ["that stands out from the board, drawn by its own element"] } }}
   }
 ]

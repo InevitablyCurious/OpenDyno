@@ -7,6 +7,6 @@ TASK: Add the bar and the off tray to the board.
 **Dynamic:**
 
 - The bar: `data-testid="bar"` on the one element that draws the whole bar, in `#4A2C17`, top to bottom.
-- The off tray: `data-testid="off-tray"` on the one element that draws the whole tray, in `#2B1A0E`, where borne-off checkers go.
+- The off tray: `data-testid="off-tray"` on the one element that draws the whole tray, in `#9C7A54`, where borne-off checkers go.
 
 **Before you hand it over, look at it.** Load the page in a browser and look at the piece you just built, and at everything that was there before it.

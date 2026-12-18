@@ -351,18 +351,6 @@
       "how": "Copies a board, changes the copy's points, bar and borne-off counts, and checks the original is untouched.",
       "looks": "code"
     },
-    "F01": {
-      "name": "The board appears",
-      "what": "The game page loads and the board appears.",
-      "how": "Opens the page in a browser and requires the board to be visible.",
-      "looks": "page"
-    },
-    "F02": {
-      "name": "Full board is drawn",
-      "what": "A new game draws the whole board.",
-      "how": "Starts a new game and reloads: exactly 24 points and 30 checkers, 15 of each colour.",
-      "looks": "page"
-    },
     "F03": {
       "name": "Clicking shows the moves",
       "what": "Clicking a checker that can move shows where it can go.",
@@ -387,22 +375,10 @@
       "how": "Puts white on the bar with both entry points blocked and fixes the roll to 2-4. After Roll the message must read exactly 'No moves available'.",
       "looks": "page"
     },
-    "F06": {
-      "name": "Pip counts on screen",
-      "what": "The pip counts on screen match the game.",
-      "how": "On a new game the displayed counts must show a number ([aspect: format]) that matches the server and the pieces on the board, counted by the grader (a wrong opening is the setup check's complaint, a wrong formula the pip check's). A custom position is then set, and the displayed counts must match the server again.",
-      "looks": "page"
-    },
     "F07": {
       "name": "The cube after a double",
       "what": "After the player doubles, the cube on screen shows the new value and who owns it.",
       "how": "After the player doubles and the computer accepts, the server must hold the cube at 2 owned by black (waits on G12); then on the page the cube reads 2 ([aspect: value]) and its owner label names the computer ([aspect: owner]: ai, black, opponent or computer).",
-      "looks": "page"
-    },
-    "F34": {
-      "name": "The cube on a new game",
-      "what": "A new game shows the cube at one, centered on screen.",
-      "how": "New game: the cube value reads 1 and the owner label reads centered.",
       "looks": "page"
     },
     "F08": {
@@ -411,22 +387,10 @@
       "how": "Selects hard and clicks New game: the server must report hard. Then the same for easy.",
       "looks": "page"
     },
-    "F09": {
-      "name": "Hit checker shown on the bar",
-      "what": "A hit checker is drawn on the bar.",
-      "how": "Sets a position with one black checker on the bar and reloads: the bar must be visible with exactly one black checker drawn on it. The piece must be drawn on the bar's paint, not just tagged there ([aspect: offbar], told with where it is drawn).",
-      "looks": "page"
-    },
     "F10": {
       "name": "Re-entering shown on the board",
       "what": "Coming back in from the bar is shown on the board.",
       "how": "After the page is reloaded with the dice queued, a Roll button must be on screen ([aspect: rollbutton]). White on the bar with the roll fixed to 3-5. After Roll, clicking the bar checker shows the two entry hints, one per playable entry die; the white checker must be drawn on the bar first ([aspect: onbar], waits on F09) and the dice must hold still (waits on F93); clicking one must take the checker off the bar ([aspect: reentry]), the server must agree (waits on G06), and a white checker must appear on point 20 or 22 (waits on G06). The bar piece must be drawn on the bar's paint ([aspect: offbar], told with where it is drawn) before its hints are judged.",
-      "looks": "page"
-    },
-    "F11": {
-      "name": "Borne-off checkers in the tray",
-      "what": "Borne-off checkers appear in the player's off tray.",
-      "how": "Sets a position with 3 white checkers borne off. The tray judged is the off tray as drawn on screen (read from the picture), framed top to bottom by the rows of points. At least 3 white checkers must be drawn — tagged off, or untagged pieces inside the tray — and each must lie within the tray's sides and reach no more than half a piece past its top or bottom ([aspect: outside]). The pieces taken off must lie inside the whole tray ([aspect: outside]) and in the player's end of it — the half on the side of their home points ([aspect: trayend], Jerry 2026-11-27).",
       "looks": "page"
     },
     "F12": {
@@ -495,58 +459,10 @@
       "how": "Puts white on the bar with both entry points blocked and fixes the roll to 2-4. After Roll the turn must be over with no legal moves, and clicking the bar checker must show no hints.",
       "looks": "page"
     },
-    "F27": {
-      "name": "Page loads cleanly",
-      "what": "The game page loads without errors.",
-      "how": "Opens the page in a browser at its usual address and at the other host name (127.0.0.1 for localhost) and requires no console errors and no page errors. Told by the integrating team: no player sees the console.",
-      "looks": "page"
-    },
-    "F28": {
-      "name": "Points in board order",
-      "what": "The 24 points are drawn in the standard board order — the top half runs 13 through 24 left to right, the bottom half 12 down to 1.",
-      "how": "In a browser: reads the 24 point boxes and requires two rows, one above the other ([aspect: rows] — held back while the tagged points overlap, which is the point-column check's finding), then 13 to 24 along the top and 12 down to 1 along the bottom.",
-      "looks": "page"
-    },
-    "F29": {
-      "name": "Bar between the halves",
-      "what": "The bar sits between the two board halves, not at the outer edge, and spans both rows.",
-      "how": "Measures the bar's box and asserts its left edge is right of the left half's right edge, its right edge is left of the right half's left edge, and its height spans both point rows.",
-      "looks": "page"
-    },
-    "F30": {
-      "name": "Triangles point inward",
-      "what": "Each point's triangle points inward toward the board, not outward.",
-      "how": "Hides checkers, screenshots the board, samples each point's colour near the outer edge versus the inner end, and asserts the outer edge is triangle paint while the inner end is felt. A point with nothing painted at either end, or painted right across at both ends (a block), has no triangle and is told as such; pointing outward means wider at the inner end than at the rim. Paint is read against each point's own contrast: half way from the felt to its strongest colour, capped at 45. Each point is read every 5% of the way in: the painted stretch must narrow away from the rim and stand out from the felt at least half way in, told as all or some of the triangles; when all are short, the line says how far the tips reach in whole-board words, measured from the tip lines ([seen: …]), and hands back the brief's triangle sentence. A triangle that reads but doesn't stand out from the board — RGB distance 45 or less and ΔE under 8, the bar's and tray's rule — is [aspect: faint], told by the team with the measured ΔE.",
-      "looks": "page"
-    },
-    "F31": {
-      "name": "Checkers over their own points",
-      "what": "Every checker is drawn over the point it belongs to, not offset to a neighbour.",
-      "how": "Measures each checker's centre against its point's centre and vertical band: each sits within a quarter of a point's width of its own point's centre, inside its band — toward the middle is [aspect: up] (bottom points) or [aspect: down] (top points), past the board end of its point is [aspect: past], which waits on F37. Then each stack must start at the edge of the board: the piece nearest its point's rim within half a piece of it. Judged only once the points are numbered in order (F28): with the numbers wrong, a checker drawn where a player expects it can sit over the wrong number.",
-      "looks": "page"
-    },
-    "F32": {
-      "name": "Off tray visible",
-      "what": "The off tray is present and visible, not hidden or zero-sized, on the board, at the end where checkers bear off.",
-      "how": "New game: the off tray exists, is visible, is actually drawn (a fill, an outline or a label — not an empty see-through box), sits over no point, lies on the board (its centre inside the board's frame, or drawn flush against points 1 and 24 and lined up with the points top to bottom), lies past points 1 and 24 — the end white and black bear off from (not told while another tray-like element stands at that end: a player can't tell which strip is the tray) — runs at least 90% of the height of the rows of points, and is at least as wide as a checker (at most 90% of a point).",
-      "looks": "page"
-    },
     "F33": {
       "name": "A double lets the player make four moves",
       "what": "A double gives the player four moves, not two.",
       "how": "Seeds a real 15-per-side board at the player's roll, reloads, queues 6-6-6-6 and presses Roll, then clicks checker, hint, and move four times, asserting all four dice are consumed; a failure names how many moves the double gave, and one click that plays more than one move is told as that ([aspect: twice]). One click, one move: when a click spends more than one die of the double the player says so ([aspect: twice]), and when that click sent more than one move to /api/move the team says that too ([aspect: twicewhere]).",
-      "looks": "page"
-    },
-    "F35": {
-      "name": "Board left, controls right",
-      "what": "The board sits on the left and every button and piece of game info on the right, as the build prompt asks.",
-      "how": "At 1280×800 and 1440×900 on a new game: the drawn board (points, bar and off tray) starts in the left tenth of the window, and roll, double, undo, end turn, cube, pip counts, turn, message, difficulty and New Game all sit to its right; a failure names the items that don't, in a player's words ([aspect: controls]), and hands back the brief's layout sentence.",
-      "looks": "page"
-    },
-    "F36": {
-      "name": "Board about 80% of the width",
-      "what": "The board takes about 80% of the window's width, leaving about 20% for the buttons.",
-      "how": "At both sizes the drawn board must be 70–88% of the window's width (the reference measures 76% and 79%).",
       "looks": "page"
     },
     "F37": {
@@ -555,46 +471,10 @@
       "how": "At both sizes the page must not scroll either way, a scrollable board must not scroll sideways, no piece may have more than a tenth of its circle past the window's edge (told by the edge it crosses: bottom, top, left or right), and the drawn board must be at least 70% of the window's height (the reference: 88–89%). From the pieces layer: a piece drawn wholly outside a window that cannot scroll is one nobody can see — the player says so ([aspect: unseen]) and the team says where it is drawn ([aspect: unseenwhere]), together; a piece partly cut off at an edge is the player's [aspect: offbottom/offtop/offleft/offright].",
       "looks": "page"
     },
-    "F38": {
-      "name": "Buttons show properly",
-      "what": "Every button and piece of game info is showing, inside the window, clear of the board and of each other, and big enough to use.",
-      "how": "At both sizes each control is visible, inside the window and off the board; no button's label is cut off ([aspect: squished]) and each button is at least 60×24 px ([aspect: small], told by the team with its size); no two buttons overlap. A control that isn't showing is named in the line (the Roll button, my pip count, whose turn it is …).",
-      "looks": "page"
-    },
     "F39": {
       "name": "Two dice, two moves",
       "what": "After any roll exactly two dice are on screen, and two different numbers give exactly two moves (a double's four are F33).",
       "how": "Fixes the roll to 6-5 — the player's die first, so the player wins the opening roll and plays both numbers (a forced 5-6 would hand the turn to the computer) — and clicks Roll: two dice on screen ([aspect: extra]), two moves playable by clicking, no third; then a real 15-per-side board at the player's roll with 6-6-6-6 queued and the page's own Roll dealing it, since an opening roll is one die per side and can no longer be a double (G31): still two dice on screen ([aspect: double]). A third click that never comes back within 25 s is a frozen game ([aspect: frozen]), not 'no third move'.",
-      "looks": "page"
-    },
-    "F40": {
-      "name": "Rows line up",
-      "what": "The top row of points sits straight across from the bottom row, column for column.",
-      "how": "New game: each row's drawn points sorted left to right; each top point's centre must be within half a point's width of the bottom point in the same column.",
-      "looks": "page"
-    },
-    "F41": {
-      "name": "Checkers are circles sized to their points",
-      "what": "Every checker is a perfect circle, about 80% as wide as the point it sits on.",
-      "how": "New game: every checker on a point is drawn round (a circular border radius, clip or SVG circle) with a square box, and the typical checker is 70–90% of a point's width.",
-      "looks": "page"
-    },
-    "F42": {
-      "name": "Points alternate in colour",
-      "what": "The points alternate between two colours, as on every backgammon board.",
-      "how": "New game, checkers hidden: each triangle's own colour down its middle at its widest; within each quarter, side-by-side neighbours must differ. Colours are compared with each other only; neither across the bar nor straight across the board is judged, and a point the bar or tray is drawn over is skipped.",
-      "looks": "page"
-    },
-    "F43": {
-      "name": "Every drawn piece shows",
-      "what": "Every drawn piece on the board can be seen whole: a stack of up to six shows each of its pieces, and no drawn piece is cut off.",
-      "how": "New game: a grid of spots inside each drawn checker on a point is hit-tested (the pieces made hit-testable for the reading). Two pieces on the same point with centres closer than a third of a piece are drawn on one spot; a piece showing less than three quarters of itself on screen, not because another piece is drawn over it, is cut off. Pieces mostly past the window are the fit check's.",
-      "looks": "page"
-    },
-    "F44": {
-      "name": "Buttons carry their names",
-      "what": "Each button's label carries its name: Roll, Double, Undo, End Turn and New Game.",
-      "how": "New game: each button's own text, whether or not it shows, must contain its name (case aside; \"Roll Dice\" carries Roll). A button that isn't there is the tag check's; one that doesn't show is F38's.",
       "looks": "page"
     },
     "F45": {
@@ -661,12 +541,6 @@
       "name": "The pending double offer shows again after a reload",
       "what": "If the player reloads while the computer's double offer is on screen, the offer shows again so the player can accept or decline.",
       "how": "Reaches the computer's double offer the way F49 does — a race the build's own server doubles in, End Turn on the page — then reloads: visible buttons to take and to pass the double must be on screen again, wherever the page puts them.",
-      "looks": "page"
-    },
-    "F57": {
-      "name": "A tall stack caps at six with a count",
-      "what": "A point holds at most six drawn checkers; from seven up it draws six and the top piece shows the total.",
-      "how": "Seven white on 13, drawn at rest: at most six shown on screen ([aspect: cap]), and the total 7 readable on the stack — a checkerCount badge or a number shown on point 13's column ([aspect: count]).",
       "looks": "page"
     },
     "F58": {
@@ -747,18 +621,6 @@
       "how": "In a browser: opens a new game and requires the text of pipWhite and pipBlack to be a bare number (F06 judges the numbers themselves).",
       "looks": "page"
     },
-    "F70": {
-      "name": "Triangles leave a gap across the middle",
-      "what": "The tip of each top-half triangle and the tip of the bottom-half triangle directly across the middle leave a clear gap — about 24% of the board's half-height — neither touching nor crossing, and not so short that the gap is wider than that.",
-      "how": "Measures each point's painted tip from a screenshot, pairs top and bottom points by column, and checks the gap as a fraction of the point's height against the 19%–29% band (≤0 touching, <19% too close, >29% too wide).",
-      "looks": "page"
-    },
-    "F71": {
-      "name": "Checkers on a point stack evenly, tighter at six",
-      "what": "The checkers on a point stack evenly apart (two to five pieces), and a full stack of six sits a little tighter.",
-      "how": "Reads checker boxes by data-loc, sorts by centre y, and compares consecutive pitch: even within a stack for two to five pieces, and a six-piece stack's pitch at least ~3% tighter than the even pitch. Also measures each stack's extent — the mean pitch against the median checker width — flagging stacks squeezed together at the edge (crowded) or spread apart along the point (spread), each told with the row the stack is drawn in, and requiring a six-stack to compress. Also checks horizontal alignment — a stack's pieces share one x, and a stack whose centres fan out more than a tenth of a checker width drifts sideways (cascades) instead of standing in a single straight column over its point.",
-      "looks": "page"
-    },
     "G33": {
       "name": "The computer does not offer a double at an even start",
       "what": "From the even opening position the computer's first turn, at any difficulty, offers no double.",
@@ -783,36 +645,6 @@
       "how": "In a browser: the opening layout with a 3-5 to play; reads each die on two measures — its face-against-number spread (99th minus 1st percentile brightness on a 41x41 grid) and how far it stands out from the panel behind it (its median brightness against the panel's, on the same 9x9 grid) — picks up the piece on 13 and clicks a hint, waits 1.5 s, then requires two dice still on screen ([aspect: gone]) and the most-changed die, judged against ITS OWN look before the move and faded by whichever measure dropped further, at most 0.95 of it before ([aspect: grey]) and at most 0.8 of it before ([aspect: slight], told by the team with both numbers).",
       "looks": "page"
     },
-    "F79": {
-      "name": "Every point is the same size",
-      "what": "All 24 points are drawn the same width and the same length.",
-      "how": "On a fresh board reads every tagged point's box: the widest at most 5% wider than the narrowest ([aspect: width]) and the longest at most 5% longer than the shortest ([aspect: length]).",
-      "looks": "page"
-    },
-    "F80": {
-      "name": "The bar is in the middle",
-      "what": "The bar splits the board into two halves of the same width.",
-      "how": "On a fresh board measures each half from the outer edge of its outermost point to the bar's edge: the wider at most 5% wider than the other.",
-      "looks": "page"
-    },
-    "F81": {
-      "name": "The off tray sits right beside points 1 and 24",
-      "what": "No strip of empty board between the last points and the off tray.",
-      "how": "On a fresh board: the gap from the right edge of points 1 and 24 to the off tray at most a quarter of a point's width. Waits on F79 and F80: a half squeezed narrow leaves this strip as a side effect.",
-      "looks": "page"
-    },
-    "F82": {
-      "name": "The buttons match",
-      "what": "Roll, Double, Undo and End Turn are the same size, and so is any other button stacked in line with them.",
-      "how": "Reads the four buttons' boxes, plus New Game when it shares their column or row: widths and heights each within 5% of one another.",
-      "looks": "page"
-    },
-    "F83": {
-      "name": "Facing points differ in colour",
-      "what": "Each point is a different colour from the point straight across the board from it.",
-      "how": "On a fresh board samples each triangle's own colour; for every top point and the bottom point straight across (13/12 … 24/1), not covered by the bar or tray, the two colours must differ.",
-      "looks": "page"
-    },
     "F84": {
       "name": "A roll alone draws no hints",
       "what": "After a roll, no move hint shows until the player picks a piece up.",
@@ -829,12 +661,6 @@
       "name": "A move hint looks like a faint green piece",
       "what": "A move hint is a dimmed, light-green marker the size of a piece, and it does not animate.",
       "how": "A 15-a-side board, white on 6 and black on 13, at the player's roll: queues 3-5, presses Roll, picks up a piece and reads the first hint's own style: its box between 0.7 and 1.3 of a piece's width ([aspect: size]); a fill, border or text colour that is light green ([aspect: green]); that green, or the hint, see-through ([aspect: dim]); no running CSS animation ([aspect: still]).",
-      "looks": "page"
-    },
-    "F87": {
-      "name": "The game follows the window as it changes size",
-      "what": "On one live page the window is squeezed narrower and 150 px shorter and then made full size again: squeezed, the game still fits with its pieces apart; back at full size it looks as it did.",
-      "how": "Opens one live page at 1440×900 — the board there must be 1.4 times as wide as it is tall ([aspect: ratio], told by the team) — then resizes the same page to four shapes of that window: a banner taking a quarter of its height (1440×648), a fifth smaller both ways, narrower at full height, and bigger (2304×1440). At each: no scrolling and no piece past the window ([aspect: fit], waits on F37); one bar and one off tray drawn ([aspect: stale]); every piece seen at full size still seen ([aspect: missing]); pieces on their points ([aspect: place]) and apart from other points' pieces ([aspect: overlap]); the board 1.4 times as wide as it is tall within 0.03 ([aspect: shape]); a piece the same share of a point's width as at full size, within 0.05 ([aspect: size]); the biggest piece on a point at most 1.1 times the smallest ([aspect: uneven]); and the board filling at least 65% of the window one way ([aspect: small]). Back at 1440×900, at most 2% of the screen differs from before ([aspect: changed]). Every measured aspect is told by the team with its numbers.",
       "looks": "page"
     },
     "F88": {
@@ -1175,8 +1001,8 @@
     },
     "P602": {
       "name": "The game info is in the panel on the right",
-      "what": "Each part is whole, off the board and on its right; the score may stand over the board.",
-      "how": "Compares each part's box with the window's edge and with the drawn board, at 1280×800 and 1440×900.",
+      "what": "Each part of the game info, and the game's message where it shows, is whole, off the board and on its right; the score may stand over the board.",
+      "how": "Compares each part's box with the window's edge and with the drawn board, at 1280×800 and 1440×900. The message is judged only for where it is: it may be empty.",
       "looks": "page"
     },
     "P603": {
@@ -1592,8 +1418,6 @@
         "REQ-STATE/",
         "REQ-DEBUG/",
         "REQ-RESPONSIVE/startup",
-        "F01",
-        "F27",
         "G29",
         "G28",
         "G35",
@@ -1679,13 +1503,6 @@
       ]
     },
     {
-      "stage": 2,
-      "name": "First look: where the board and the buttons sit",
-      "checks": [
-        "F35"
-      ]
-    },
-    {
       "stage": 3,
       "name": "First look: the game fits the screen",
       "checks": [
@@ -1693,30 +1510,9 @@
       ]
     },
     {
-      "stage": 4,
-      "name": "First look: the board's size and drawing",
-      "checks": [
-        "F36",
-        "F28",
-        "F40",
-        "F30",
-        "F70",
-        "F79",
-        "F42",
-        "F83",
-        "F81",
-        "F29",
-        "F80",
-        "F32"
-      ]
-    },
-    {
       "stage": 5,
       "name": "First look: the buttons",
       "checks": [
-        "F38",
-        "F44",
-        "F82",
         "F08"
       ]
     },
@@ -1725,20 +1521,12 @@
       "name": "First look: the pieces",
       "checks": [
         "F91",
-        "F02",
         "REQ-RENDER/checker",
-        "F41",
-        "F43",
-        "F31",
-        "F71",
         "G01",
         "G02",
-        "F06",
         "F69",
-        "F34",
         "G26",
-        "F15",
-        "F87"
+        "F15"
       ]
     },
     {
@@ -1850,7 +1638,6 @@
       "checks": [
         "G07",
         "G17",
-        "F09",
         "G37"
       ]
     },
@@ -1872,13 +1659,6 @@
       ]
     },
     {
-      "stage": 15,
-      "name": "Playing: tall stacks",
-      "checks": [
-        "F57"
-      ]
-    },
-    {
       "stage": 16,
       "name": "Playing: bearing off",
       "checks": [
@@ -1887,7 +1667,6 @@
         "G08",
         "E02",
         "E03",
-        "F11",
         "REQ-RESPONSIVE/bearingoff",
         "F64",
         "F66",

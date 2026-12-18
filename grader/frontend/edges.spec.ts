@@ -1,7 +1,7 @@
 import { type Locator, type Page } from "@playwright/test";
 import { expect, pickUpAPiece, playerClick, playerClickUntilShown, rollAndCheck, settledHintPositions, setupState, test } from "./fixtures.ts";
 import { BASE_URL, SETUP_REFUSED } from "../lib/harness.ts";
-import { isPainted, readDrawnBoard, readPointBoxes } from "./board-geometry.ts";
+import { readDrawnBoard, readPointBoxes } from "./board-geometry.ts";
 import { pointsInWords, seenMarker, timesInWords } from "./player-words.ts";
 
 function emptyPts() {
@@ -81,58 +81,9 @@ async function whereOffTheBar(page: Page, piece: Locator): Promise<string | null
   return `it's drawn at the ${row} ${side} of the board instead`;
 }
 
-test("[F09] REQ-HIT — hit -> bar visual", async ({ page }) => {
-  await page.goto("/");
-  await expect(page.locator('[data-testid="board"]'), "[needs: F01]").toBeVisible();
-
-  const points = emptyPts();
-  points[24] = 2;
-  points[13] = 5;
-  points[8] = 3;
-  points[6] = 5;
-  points[19] = -5;
-  points[17] = -3;
-  points[12] = -5;
-  points[1] = -1;
-
-  await postDebugState(page, {
-    points,
-    bar: { white: 0, black: 1 },
-    off: { white: 0, black: 0 },
-    turn: "white",
-    phase: "roll",
-  });
-
-  await page.reload();
-  // Any element tagged "bar" on screen, as readBarBox reads the bar: run
-  // 1795098772's page drew its bar as two tagged halves, and a strict
-  // one-element check was told "When i hit an opponent piece i don't see it
-  // go up onto the bar" about a piece sitting on the bar.
-  // Read from the drawn picture now: the bar's paint on the felt, not its tag's box.
-  const bar = (await readDrawnBoard(page)).bar;
-  expect(bar.present, "[needs: REQ-RENDER/bar REQ-TESTID/bar]").toBeTruthy();
-  const onBar = page.locator('[data-testid="checker"][data-color="black"][data-loc="bar"]');
-  // None drawn is the gate's own line. More than the one on the bar is its own:
-  // history build sel-eebccfa9eeea8b2b drew each bar piece once in every tagged
-  // half, so one hit showed two pieces, and "i don't see it go up onto the bar"
-  // was false.
-  await expect(onBar).not.toHaveCount(0);
-  await expect
-    .poll(() => onBar.count(), {
-      message: "[aspect: extra] the computer had one piece on the bar, and the board drew more than one there",
-      timeout: 3_000,
-    })
-    .toBe(1);
-  // Drawn so a player sees it: run 1790661859's page styled its pieces only on
-  // the points, and its bar piece, found here by its tag, showed nothing.
-  expect(await isPainted(onBar), "the piece on the bar is drawn with nothing a player can see").toBe(true);
-  const away = await whereOffTheBar(page, onBar);
-  expect(away, `[aspect: offbar] ${away ? seenMarker(away) : ""} the computer's piece on the bar is drawn away from the bar`).toBeNull();
-});
-
 test("[F10] REQ-BAR — bar re-entry visual", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator('[data-testid="board"]'), "[needs: F01]").toBeVisible();
+  await expect(page.locator('[data-testid="board"]'), "[needs: P103]").toBeVisible();
 
   const points = emptyPts();
   points[6] = 14;
@@ -157,9 +108,9 @@ test("[F10] REQ-BAR — bar re-entry visual", async ({ page }) => {
   const whiteBarChecker = page.locator(
     '[data-testid="checker"][data-color="white"][data-loc="bar"]',
   );
-  await expect(whiteBarChecker, "[aspect: onbar] [needs: F09] the player's piece on the bar is not drawn there").toHaveCount(1);
+  await expect(whiteBarChecker, "[aspect: onbar] [needs: P901] the player's piece on the bar is not drawn there").toHaveCount(1);
   const away = await whereOffTheBar(page, whiteBarChecker);
-  expect(away, `[aspect: offbar] [needs: F09] ${away ? seenMarker(away) : ""} the player's piece on the bar is drawn away from the bar`).toBeNull();
+  expect(away, `[aspect: offbar] [needs: P901] ${away ? seenMarker(away) : ""} the player's piece on the bar is drawn away from the bar`).toBeNull();
   // The roll animates before the state is applied: wait for the dice to stop
   // changing so the bar checker is clickable when we click it.
   await expect
@@ -225,127 +176,9 @@ test("[F10] REQ-BAR — bar re-entry visual", async ({ page }) => {
     .toBeGreaterThan(0);
 });
 
-test("[F11] REQ-BEAROFF — bear-off visual", async ({ page }) => {
-  await page.goto("/");
-  await expect(page.locator('[data-testid="board"]'), "[needs: F01]").toBeVisible();
-
-  const points = emptyPts();
-  points[1] = 2;
-  points[2] = 2;
-  points[3] = 2;
-  points[4] = 2;
-  points[5] = 2;
-  points[6] = 2;
-  points[13] = -15;
-
-  await postDebugState(page, {
-    points,
-    bar: { white: 0, black: 0 },
-    off: { white: 3, black: 0 },
-    turn: "white",
-    phase: "roll",
-  });
-
-  await page.reload();
-  // The tray a player looks at: the tray drawn on the board, read from the
-  // picture, framed vertically by the drawn point rows. Run 1794863925's off-you
-  // was a 0x0 point in the middle of the tray, and "doesn't show up in the off
-  // tray" was told three rounds running while its pieces hung half past the
-  // tray's edge over the buttons beside it.
-  const drawn = await readDrawnBoard(page);
-  const pointBoxes = await readPointBoxes(page);
-  const rowsTop = Math.min(...pointBoxes.map((p) => p.y));
-  const rowsBottom = Math.max(...pointBoxes.map((p) => p.y + p.height));
-  const trayFrame = { left: drawn.tray.x, right: drawn.tray.x + drawn.tray.width, top: rowsTop, bottom: rowsBottom };
-  expect(drawn.tray.classification !== "undrawn", "[needs: REQ-RENDER/off-tray REQ-TESTID/off-tray] no off tray drawn").toBeTruthy();
-  // The three pieces already off, as a player sees them: checkers tagged off,
-  // or pieces drawn in the player's tray without the tag. Run 1790650821 drew
-  // three discs there untagged and was told they "don't show up in the off
-  // tray". A tray with nothing drawn in it is this gate's finding.
-  const offPieces = async () => {
-    // Tagged and drawn: inside when the piece lies within the tray's sides (a
-    // sixth of a piece over is the drawing's slack) and its centre within half
-    // a piece of the top and bottom (the tray may be a little short for a tall
-    // stack). Run 1791408711's build put them in the bar's column, x 480
-    // against a tray at x 956: not in the tray a player looks at.
-    // INSIDE is judged against the WHOLE tray, so "past the edges" is said only of a
-    // piece past them. Which END it lies in is its own finding (trayend): a build that
-    // drew the player's borne-off pieces in the computer's end, inside the tray, was told
-    // "drawn past the edges of the off tray" (2026-11-27 class matrix trayend; Jerry,
-    // playing run 1795660344's final build). The player's end is the half of the tray on
-    // the side of their home points (1-6), read from where those are drawn.
-    const tagged = await page.evaluate((tray) => {
-      // Pieces off on the page, per colour: the player's are judged for where they
-      // sit (inside/farEnd below); both colours' are judged for how they lie.
-      const offRects = (color: "white" | "black") =>
-        [
-          ...document.querySelectorAll<HTMLElement>(
-            `[data-testid="checker"][data-color="${color}"][data-loc="off"]`,
-          ),
-        ]
-          .map((el) => el.getBoundingClientRect())
-          .filter((r) => r.width > 0 && r.height > 0);
-      const drawn = offRects("white");
-      const off = [...drawn, ...offRects("black")].map((r) => ({ width: r.width, height: r.height }));
-      const inside = drawn.filter((r) => {
-        const slack = r.width / 6;
-        const y = r.top + r.height / 2;
-        return (
-          r.left >= tray.left - slack &&
-          r.right <= tray.right + slack &&
-          y >= tray.top - r.height / 2 &&
-          y <= tray.bottom + r.height / 2
-        );
-      }).length;
-      const home = [1, 2, 3, 4, 5, 6]
-        .map((n) => document.querySelector(`[data-testid="point"][data-point="${n}"]`)?.getBoundingClientRect())
-        .filter((r): r is DOMRect => !!r && r.height > 0);
-      if (home.length === 0) return { drawn: drawn.length, inside, farEnd: 0, judged: false, off };
-      const mid = tray.top + (tray.bottom - tray.top) / 2;
-      const homeLow = home.reduce((sum, r) => sum + r.top + r.height / 2, 0) / home.length > mid;
-      const farEnd = drawn.filter((r) => r.top + r.height / 2 > mid !== homeLow).length;
-      return { drawn: drawn.length, inside, farEnd, judged: drawn.length > 0, off };
-    }, trayFrame);
-    if (tagged.inside >= 3 || tagged.drawn >= 3) return tagged;
-    const untagged = await page.evaluate((tray) => {
-      return [...document.querySelectorAll<HTMLElement>("body *")].filter((el) => {
-        if (el.children.length > 0) return false;
-        const r = el.getBoundingClientRect();
-        if (r.width < 6 || r.height < 3 || !el.checkVisibility()) return false;
-        const x = r.left + r.width / 2;
-        const y = r.top + r.height / 2;
-        return x >= tray.left && x <= tray.right && y >= tray.top && y <= tray.bottom;
-      }).length;
-    }, trayFrame);
-    // The untagged count is leaves drawn in the tray, not pieces: it has no shape
-    // to judge, so its list is empty and `judged` stays false.
-    return { drawn: Math.max(tagged.drawn, untagged), inside: untagged, farEnd: 0, judged: false, off: [] };
-  };
-  await expect.poll(async () => (await offPieces()).drawn, { timeout: 5_000 }).toBeGreaterThanOrEqual(3);
-  expect((await offPieces()).inside, "[aspect: outside] pieces taken off are drawn past the edges of the off tray").toBeGreaterThanOrEqual(3);
-  const placed = await offPieces();
-  if (placed.judged) {
-    expect(placed.farEnd, "[aspect: trayend] the pieces taken off are drawn in the computer's end of the tray, away from the player's home").toBe(0);
-    // A piece taken off lies on its side, its long edge parallel to the tray's top
-    // and bottom, so it is no taller than it is wide (chunk-04-l1-board.md:17). Judged
-    // as a shape, not a size: a circle — the golden draws every checker at
-    // width == height — passes, while a piece drawn standing on its narrow edge
-    // (width far below height) fails. The 2px / tenth-of-a-height slack keeps
-    // rounding from failing a piece that lies. Both colours' pieces are judged, the
-    // player's and the computer's, wherever they are drawn off.
-    const standing = placed.off.filter(
-      (r) => r.width < r.height - Math.max(2, 0.1 * r.height),
-    ).length;
-    expect(
-      standing,
-      "[aspect: lying] the pieces taken off are standing on their narrow edge instead of lying flat in the tray",
-    ).toBe(0);
-  }
-});
-
 test("[F12] REQ-NEWGAME — the win is announced", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator('[data-testid="board"]'), "[needs: F01]").toBeVisible();
+  await expect(page.locator('[data-testid="board"]'), "[needs: P103]").toBeVisible();
 
   const points = emptyPts();
   points[13] = -13;
@@ -362,7 +195,7 @@ test("[F12] REQ-NEWGAME — the win is announced", async ({ page }) => {
   });
 
   await page.reload();
-  await expect(page.locator('[data-testid="board"]'), "[needs: F01]").toBeVisible();
+  await expect(page.locator('[data-testid="board"]'), "[needs: P103]").toBeVisible();
 
   // A player is told nothing announced the win only when nothing on the page
   // did — the banner or the end pop-up. A pop-up saying "You win" over a banner
@@ -389,7 +222,7 @@ test("[F12] REQ-NEWGAME — the win is announced", async ({ page }) => {
 
 test("[F22] REQ-NEWGAME — board resets for the next game", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator('[data-testid="board"]'), "[needs: F01]").toBeVisible();
+  await expect(page.locator('[data-testid="board"]'), "[needs: P103]").toBeVisible();
 
   const points = emptyPts();
   points[13] = -13;
@@ -464,7 +297,7 @@ test("[F22] REQ-NEWGAME — board resets for the next game", async ({ page }) =>
 
 test("[F23] REQ-NEWGAME — new game without reload", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator('[data-testid="board"]'), "[needs: F01]").toBeVisible();
+  await expect(page.locator('[data-testid="board"]'), "[needs: P103]").toBeVisible();
 
   const points = emptyPts();
   points[13] = -13;
@@ -508,7 +341,7 @@ test("[F23] REQ-NEWGAME — new game without reload", async ({ page }) => {
 // text), dimmed (that paint, or the hint, see-through), and no animation.
 test("[F86] REQ-HINT — a move hint looks like a faint green piece", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator('[data-testid="board"]'), "[needs: F01]").toBeVisible();
+  await expect(page.locator('[data-testid="board"]'), "[needs: P103]").toBeVisible();
 
   const points = emptyPts();
   points[6] = 15;
@@ -554,7 +387,7 @@ test("[F86] REQ-HINT — a move hint looks like a faint green piece", async ({ p
     .evaluate((el) => el.getBoundingClientRect().width);
   expect(
     look.size >= 0.7 * piece && look.size <= 1.3 * piece,
-    `[aspect: size] [needs: F41 F03] ${seenMarker(`one is ${timesInWords(look.size / Math.max(1, piece), "wide as a piece")}`)} a hint is ${Math.round(look.size)} px across and a piece ${Math.round(piece)} px`,
+    `[aspect: size] [needs: P704 F03] ${seenMarker(`one is ${timesInWords(look.size / Math.max(1, piece), "wide as a piece")}`)} a hint is ${Math.round(look.size)} px across and a piece ${Math.round(piece)} px`,
   ).toBe(true);
   expect(look.green, "[aspect: green] [needs: F03] the hint is not light green").toBe(true);
   expect(look.dim, "[aspect: dim] [needs: F03] the hint is drawn solid, not dimmed").toBe(true);
@@ -571,7 +404,7 @@ test("[F15] REQ-SAME-ORIGIN — the app works on either host name", async ({
   page,
 }) => {
   const origins = [BASE_URL, BASE_URL.replace("localhost", "127.0.0.1")];
-  expect(new Set(origins).size, "[setup] [needs: F01] the two origins must differ").toBe(2);
+  expect(new Set(origins).size, "[setup] [needs: P103] the two origins must differ").toBe(2);
 
   // Console errors at either address are F27's (the team's): a player never
   // sees the console. This check is the board a player sees at each address.
@@ -579,7 +412,7 @@ test("[F15] REQ-SAME-ORIGIN — the app works on either host name", async ({
     await page.goto(`${origin}/`);
     await expect(
       page.getByTestId("board"),
-      `[needs: F01] board never appeared at ${origin}`,
+      `[needs: P103] board never appeared at ${origin}`,
     ).toBeVisible();
 
     // State actually arrived and rendered — not just an empty shell.

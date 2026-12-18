@@ -87,7 +87,7 @@ def _ends_with_the_block(msg: str) -> None:
 def test_the_block_ends_the_tester_only_message() -> None:
     """(a) One tester-channel complaint; the team has nothing to say, so there
     is no team section at all — the block still closes the message."""
-    _, msg = _feedback([_problem("[F09] REQ-HIT — hit -> bar visual")])
+    _, msg = _feedback([_problem("[F10] REQ-BAR — bar re-entry visual")])
     _ends_with_the_block(msg)
     assert "software team" not in msg, "this variant has no team section"
 
@@ -109,7 +109,11 @@ def test_the_block_ends_the_both_channels_message() -> None:
     composed into the one message."""
     _, msg = _feedback(
         [
-            _problem("[F01] REQ-RENDER — page loads and the board appears"),
+            {
+                "check": "[P304] REQ-TRIANGLE — each point is a triangle with its wide end on the board's edge",
+                "expected": "present",
+                "observed": "Error: [aspect: float] the triangles don't sit at the edge",
+            },
             _problem(
                 'conformance:REQ-STATE/state.winType — /api/state carries "winType"'
             ),
@@ -129,11 +133,11 @@ def test_the_block_ends_the_tester_silent_message() -> None:
     view, msg = _feedback(
         [
             {"check": "conformance:REQ-TESTID/testid.board", "observed": "missing"},
-            {"check": "[F09] REQ-HIT — hit -> bar visual", "observed": "x"},
+            {"check": "[F10] REQ-BAR — bar re-entry visual", "observed": "x"},
         ]
     )
     _ends_with_the_block(msg)
-    assert view.withheld == ["[F09] REQ-HIT — hit -> bar visual"]
+    assert view.withheld == ["[F10] REQ-BAR — bar re-entry visual"]
     assert "My software team" in msg
     assert "Also, my software team" not in msg, "the team opens alone, without 'Also'"
 

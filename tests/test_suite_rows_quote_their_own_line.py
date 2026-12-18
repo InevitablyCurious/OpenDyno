@@ -241,16 +241,6 @@ EXCEPTIONS = ExceptionList(
         # ── general part line: a big board-part finding is told the part's
         #    general line (general/pieces.md, general/fastforward.md) ────────
         entry(
-            "BOARD-L2-CHECKER-WRONG-COLOR",
-            "big part finding: the told line is the general pieces.md line "
-            "('aren't set out right'), not F02's own failures line.",
-        ),
-        entry(
-            "BOARD-L2-STACK-ONE-SPOT",
-            "big part finding: the told line is the general pieces.md line "
-            "('aren't set out right'), not F43.stacked's own failures line.",
-        ),
-        entry(
             "BOARD-L3-FF-NEVER",
             "big part finding: the told line is the general fastforward.md line "
             "('isn't working as intended'), not F64.shown's own line.",
@@ -406,13 +396,6 @@ EXCEPTIONS = ExceptionList(
             "SERVER-DOUBLE-IGNORED",
             "{measured} slot: 'changed nothing' rides the finding, not the "
             "G-24.ignored.md text.",
-        ),
-        entry(
-            "BOARD-L1-F30-SOME-UNDRAWN",
-            "two seams: the first-pass phrase is the general triangles.md line "
-            "('triangles aren't drawn right'), which F-30.someundrawn.md never "
-            "says; the repeat phrase is the enumerated painted points carried "
-            "by the finding through the {seen|…} slot.",
         ),
     ],
 )

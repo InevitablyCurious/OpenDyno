@@ -44,7 +44,7 @@ test("[P803] REQ-TIGHTER — a stack of six sits a little tighter", ({ sight }) 
   // The steps the page keeps in its stacks of two to five.
   const usual = mean([1, 6, 8, 12, 13, 17, 19, 24].flatMap((n) => (loose.on(n).length > 1 ? [mean(steps(loose.on(n), loose.d))] : [])));
   onEachTall(sight, (s, n, holds) => {
-    const stack = s.on(n), W = "[needs: P701 P702 P706 P801]";
+    const stack = s.on(n), W = "[needs: P701 P702 P705 P706 P801]";
     if (stack.length !== 6) return;
     const step = mean(steps(stack, s.d)), say = `the six checkers of point ${n} stand ${(step * s.d).toFixed(1)} px apart`;
     if (step > 0.985 * usual) fail(`[aspect: six] ${W} ${say}, and those of a shorter stack ${(usual * s.d).toFixed(1)} px`);

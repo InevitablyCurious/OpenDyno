@@ -264,7 +264,7 @@ OWNED = {
     "The greyed-out look that marks a die as played belongs to later rolls only.": "F78",
     "The human is white and the computer is black.": "G45",
     "The off tray sits at the right-hand end of the board, beside points 1 and 24, where the checkers are borne off.": "F81",
-    'The off tray: data-testid="off-tray" on the one element that draws the whole tray, in #2B1A0E, where borne-off checkers go.': "P210",
+    'The off tray: data-testid="off-tray" on the one element that draws the whole tray, in #9C7A54, where borne-off checkers go.': "P210",
     "The page shows no errors in the browser console — on both localhost and 127.0.0.1.": "F27",
     "The root URL / and every other non-/api path serves the HTML page from public/ with Content-Type: text/html, so a browser renders it as a page — never as a file download.": "G29",
     "The server MUST hold a complete, initialized game state from startup, so /api/state and /api/debug/state return a valid serialized game even before any /api/new is called.": "G16",

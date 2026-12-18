@@ -1,11 +1,12 @@
 """General lines: the whole picture for a part when it is wrong, details when it is close.
 
-The operator, 2026-11-11/12. A part of the board (triangles, bar, off tray, pieces) has
-one GENERAL line that states what it should look like. It is told only while
-one of the part's BIG findings fails; when only details are off, each finding
-tells its own line. And a general line is never reported fixed while anything
-it covers still fails — the round that put "That fixed it — the pieces aren't
-set out right" above "The pieces still aren't set out right".
+The operator, 2026-11-11/12. A part has one GENERAL line that states what it
+should look like. It is told only while one of the part's BIG findings fails;
+when only details are off, each finding tells its own line. And a general line
+is never reported fixed while anything it covers still fails.
+
+The four board groups (triangles, bar, off tray, pieces) were retired 12-17;
+only the fastforward part remains.
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from harness.adapters.challenge.feedback import TOLD_LINE_CAP, load_general_line
 
 PROMPTS = Path(__file__).resolve().parents[1] / "task" / "backgammon" / "prompts"
 GENERAL = load_general_lines(PROMPTS)
-PIECES = GENERAL["pieces"]
+FASTFORWARD = GENERAL["fastforward"]
 
 
 def _problem(check: str, aspect: str | None = None) -> dict[str, str]:
@@ -26,10 +27,23 @@ def _problem(check: str, aspect: str | None = None) -> dict[str, str]:
     return {"check": check, "observed": observed}
 
 
-ON_THE_WRONG_POINT = _problem("[F31] REQ-GEOMETRY — checkers over their own points")
-OFF_CENTRE = _problem("[F31] REQ-GEOMETRY — checkers over their own points", "side")
-CUT_OFF = _problem("[F43] REQ-GEOMETRY — every piece shows", "clipped")
-SPREAD = _problem("[F71] REQ-GEOMETRY — a point keeps an even pitch", "spreadtop")
+# F65 (bare) is a big finding: when it fails, Fast Forward's whole picture is wrong.
+BIG = _problem(
+    "[F65] REQ-FASTFORWARD-PLAYOUT — Fast Forward plays the race out to a win"
+)
+# The three below are non-big members: details told by their own lines when close.
+BETWEEN = _problem(
+    "[F65] REQ-FASTFORWARD-PLAYOUT — Fast Forward plays the race out to a win",
+    "between",
+)
+SIZE = _problem(
+    "[F64] REQ-FASTFORWARD-SHOW — the Fast Forward button appears only in a race",
+    "size",
+)
+POPUP = _problem(
+    "[F65] REQ-FASTFORWARD-PLAYOUT — Fast Forward plays the race out to a win",
+    "popup",
+)
 
 
 def _list(problems: list[dict[str, str]], **kw: object) -> str:
@@ -37,7 +51,7 @@ def _list(problems: list[dict[str, str]], **kw: object) -> str:
 
 
 def test_every_part_is_complete_and_fits_the_delivery_cap() -> None:
-    assert set(GENERAL) == {"triangles", "bar", "tray", "pieces", "fastforward"}
+    assert set(GENERAL) == {"fastforward"}
     for part, spec in GENERAL.items():
         assert spec["line"], part
         assert len(spec["line"]) <= TOLD_LINE_CAP, part
@@ -59,63 +73,58 @@ def test_every_member_keeps_its_own_specific_line() -> None:
 
 
 def test_a_part_whose_picture_is_wrong_is_told_once_as_its_general_line() -> None:
-    msg = _list([ON_THE_WRONG_POINT, CUT_OFF, SPREAD])
-    assert msg.count(PIECES["line"]) == 1
-    assert "cut off" not in msg.replace(PIECES["line"], "")
+    msg = _list([BIG, BETWEEN, SIZE])
+    assert msg.count(FASTFORWARD["line"]) == 1
+    assert "about half a second apart" not in msg.replace(FASTFORWARD["line"], "")
 
 
 def test_a_part_that_is_close_is_told_its_details_not_the_general_line() -> None:
-    msg = _list([CUT_OFF])
-    assert PIECES["line"] not in msg
-    assert "cut off" in msg
+    msg = _list([BETWEEN])
+    assert FASTFORWARD["line"] not in msg
+    assert "about half a second apart" in msg
 
 
 def test_a_general_line_is_never_fixed_while_its_part_still_fails() -> None:
-    told = {"a": PIECES["line"], "b": PIECES["line"]}
+    told = {"a": FASTFORWARD["line"], "b": FASTFORWARD["line"]}
     # One of its findings passes, another still fails: nothing is fixed.
     assert (
-        R._build_pass_verdict(newly_passing=["a"], told=told, still_failing=["[F43] x"])
+        R._build_pass_verdict(newly_passing=["a"], told=told, still_failing=["[F65] x"])
         == ""
     )
     # Everything it covers passes: now it is fixed, quoted whole.
     verdict = R._build_pass_verdict(
         newly_passing=["a", "b"], told=told, still_failing=["[F87] x"]
     )
-    assert PIECES["line"] in verdict and "…" not in verdict
+    assert FASTFORWARD["line"] in verdict and "…" not in verdict
 
 
 def test_a_big_finding_held_back_for_a_smaller_one_still_calls_the_general_line() -> (
     None
 ):
-    # Told: cut off and spread apart. Found but held back ([needs: F43]): the
-    # pieces are on the wrong points. The picture is wrong, so the general line.
-    msg = _list([CUT_OFF, SPREAD], found=[ON_THE_WRONG_POINT, CUT_OFF, SPREAD])
-    assert msg.count(PIECES["line"]) == 1
+    # Told: timing between moves and button size. Found but held back ([needs: F65]):
+    # Fast Forward plays the race out to a win. The picture is wrong, so the general
+    # line.
+    msg = _list([BETWEEN, SIZE], found=[BIG, BETWEEN, SIZE])
+    assert msg.count(FASTFORWARD["line"]) == 1
 
 
-def test_a_piece_off_centre_is_a_detail_with_the_operators_line() -> None:
-    # the operator, 2026-11-12: a close board whose stacks sit 13 px left of centre.
-    msg = _list([OFF_CENTRE])
-    assert PIECES["line"] not in msg
-    assert "do not sit perfectly on center of their point" in msg
+def test_an_aspect_detail_is_told_with_the_operators_line() -> None:
+    msg = _list([POPUP])
+    assert FASTFORWARD["line"] not in msg
+    assert "no end-of-game pop-up appeared" in msg
 
 
 def test_a_part_told_before_gets_its_specific_lines_not_the_list_again() -> None:
-    # the operator, 2026-11-13: the picture once, then the specifics. Run 1794592634
-    # heard the same five-bullet triangles list three rounds running while its
-    # points went from outward-pointing to plain stripes; it never learned WHICH
-    # expectation it missed.
-    triangles = GENERAL["triangles"]
-    undrawn = _problem("[F30] REQ-GEOMETRY — triangles point inward", "undrawn")
-    fresh = _list([undrawn])
-    assert triangles["line"] in fresh
-    again = _list([undrawn], repeat_parts={"triangles"})
-    assert triangles["line"] not in again
-    assert "I can't make out a triangle on any of the points" in again
+    # the operator, 2026-11-13: the picture once, then the specifics.
+    fresh = _list([BIG])
+    assert FASTFORWARD["line"] in fresh
+    again = _list([BIG], repeat_parts={"fastforward"})
+    assert FASTFORWARD["line"] not in again
+    assert "Fast Forward didn't carry the game through to the end for me." in again
     # Told as a repeat of its own line when that line was said before.
     still = _list(
-        [undrawn],
-        repeat_parts={"triangles"},
-        repeat_complaints={R._complaint_id(undrawn)},
+        [BIG],
+        repeat_parts={"fastforward"},
+        repeat_complaints={R._complaint_id(BIG)},
     )
-    assert "I still can't make out a triangle on any of the points" in still
+    assert "Again Fast Forward didn't carry the game through to the end." in still

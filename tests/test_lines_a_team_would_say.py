@@ -81,21 +81,16 @@ def test_the_spot_scan_bites() -> None:
 VAGUE_ON_PURPOSE = {
     "F17.zero": "the line already says the score it read, zero-zero",
     "F20": "the line already says where the cube went, back to the middle",
-    "F28.rows": "the rows' distance in pixels is no help past the rule it states",
-    "F32.blend": "two colours the eye can't tell apart are no clearer as numbers",
     "F33.nomove": "the check reports the server's own refusal text, not a position the player would describe",
     "F33.one": "the check reports the server's own refusal text, not a position the player would describe",
     "F33.two": "the check reports the server's own refusal text, not a position the player would describe",
     "F33.three": "the check reports the server's own refusal text, not a position the player would describe",
-    "F38": "each button not showing has its own line, by name",
-    "F42.onecolour": "every neighbouring pair matches: the line already says all one colour",
     "F51": "the line names the 'Match score' line it saw",
     "F59": "the value belongs to a step before the one judged",
     "F61.match": "how bright each die reads is a measure, not what a player sees",
     "F65.doubled": "how many times it asked adds nothing to 'it asked'",
     "F67": "the line is the whole rule of the behaviour",
     "F67.carry": "the value only says whether the player had rolled",
-    "F71": "the value belongs to its aspects, each with its own line",
     "F78.grey": "how far two dice stand out is a measure, not what a player sees",
     "F39.frozen": "the value is the browser's own error",
     "F39.moves": "the check reports the server's own refusal text, not a position the player would describe",
@@ -106,24 +101,6 @@ VAGUE_ON_PURPOSE = {
     "F93.readable": "how far the numbers stand out is a measure, not what a player sees",
     "F47.oneatatime": "the line already says all the moves came back at once",
     "G20": "the value belongs to its own aspect, told by that line",
-    "F30.undrawn": "the line already says no point shows a triangle",
-    "F30.stripe": "the line already says every point is a solid stripe",
-    **{
-        f"F38.{part}": "the line names the part it can't find; the window size adds nothing a player would say"
-        for part in (
-            "cube",
-            "difficulty",
-            "double",
-            "endturn",
-            "message",
-            "newgame",
-            "pipblack",
-            "pipwhite",
-            "roll",
-            "turn",
-            "undo",
-        )
-    },
 }
 
 
@@ -132,21 +109,8 @@ VAGUE_ON_PURPOSE = {
 # repeat used to drop. Later chunks append their keys to this same mapping.
 REPEAT_KEEPS: dict[str, str] = {
     "F04.switch": "update immediately",
-    "F11.lying": "lying on its side",
-    "F11.outside": "sit wholly inside",
     "F12.banner": "when the player wins",
     "F22.hiddenclass": "reads that class",
-    "F29.faint": "a fill of its own",
-    "F29.undrawn": "splitting the board",
-    "F30.short": "nine-tenths",
-    "F30.stripe": "standing out from the board",
-    "F32.faint": "down the side facing the points",
-    "F34.owner": "owned by nobody",
-    "F35.leftedge": "game info on its right",
-    "F36.narrow": "about 80% of the width",
-    "F36.wide": "about 80% of the width",
-    "F41.big": "about 80% of a point",
-    "F41.small": "about 80% of a point",
     "F47.turnover": "every die is used",
     "F48.dim": "passes the turn after about a second",
     "F48.pause": "so I can see why",
@@ -160,26 +124,12 @@ REPEAT_KEEPS: dict[str, str] = {
     "F65.between": "about half a second apart",
     "F65.first": "about a second before Fast Forward",
     "F73": "play them in either order",
-    "F79": "all to match",
-    "F70.tooclose": "a quarter of half the board",
-    "F70.toowide": "a quarter of half the board",
-    "F71.crowdedboth": "a stack of six sits a little tighter",
-    "F71.crowdedbottom": "a stack of six sits a little tighter",
-    "F71.crowdedtop": "a stack of six sits a little tighter",
-    "F71.spreadboth": "at the wide end of its point",
-    "F71.spreadbottom": "at the wide end of its point",
-    "F71.spreadtop": "at the wide end of its point",
-    "F80.bargap": "a quarter of a point's width",
-    "F81": "I expect them to touch",
     "F78": "grey out slightly",
     "F78.gone": "grey out slightly",
     "F78.grey": "greyed out slightly",
-    "F83": "I expect light to face dark",
     "F84": "see them as soon as I select",
     "F86.dim": "the board shows through",
     "F86.green": "light-green marker",
-    "F87.offbuttons": "whatever its shape",
-    "F87.shape": "1.4 times as wide as it is tall",
     "F88": "the game just sat there",
     "F88.nomove": "I never got the turn back",
     "F88.pace": "about a second before its first move",
@@ -560,7 +510,8 @@ def test_respec_headers_do_not_speak_the_graders_own_words() -> None:
         / "respec"
     )
     paths = sorted(respec.rglob("*.md"))
-    assert len(paths) == 18
+    # 29 retired 12-17 removed respec/F30.md and respec/F35.md
+    assert len(paths) == 16
     found = []
     for p in paths:
         lines = p.read_text(encoding="utf-8").splitlines()

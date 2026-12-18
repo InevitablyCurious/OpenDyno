@@ -38,9 +38,9 @@ from tests.test_piece_choreography import (
 )
 
 # One real check per piece. POINT_TAG is a first-stage check and BAR a
-# fourth-stage one, so a complaint about piece 3 is told before one about piece 2.
-CONSOLE = "[F27] REQ-RENDER — no console or page errors on load"
-BAR = "[F29] REQ-GEOMETRY — bar between the halves"
+# fourteenth-stage one, so a complaint about piece 3 is told before one about piece 2.
+CONSOLE = "[F15] REQ-SAME-ORIGIN — the app works on either host name"
+BAR = "[F10] REQ-BAR — bar re-entry visual"
 POINT_TAG = "REQ-TESTID/point"
 
 
@@ -50,8 +50,8 @@ def _plan() -> list[Phase]:
 
     return [
         Phase(1, "Backend", None, "chunk-01.md", "SPEC", checks=("G01",)),
-        piece(2, "pieces/01-board.md", "F27"),
-        piece(3, "pieces/02-bar.md", "F29"),
+        piece(2, "pieces/01-board.md", "F15"),
+        piece(3, "pieces/02-bar.md", "F10"),
         piece(4, "pieces/03-points.md", POINT_TAG),
         Phase(5, "Game", 3, "chunk-04-l3-gameplay.md", "SPEC", work="the gameplay"),
     ]
@@ -163,7 +163,7 @@ def test_an_old_check_that_fails_on_unchanged_code_is_never_blamed_on_the_model(
     )  # fmt: skip
     assert agent.phases()[-1] == "initial-chunk-3", "nothing is told to the model"
     assert cell.pauses and cell.pauses[0][1] is None
-    assert "F27" in str(pauses[0].get("why")), "the operator sees why"
+    assert "F15" in str(pauses[0].get("why")), "the operator sees why"
     assert cell_void({"terminal_reason": result.termination_reason})["is_void"]
 
 
@@ -193,7 +193,7 @@ def test_an_old_check_that_could_not_be_judged_is_not_a_break(
     """The bar can't be measured while the new piece's points are wrong."""
     report = _fail(POINT_TAG, BAR)
     report["problems"][1]["observed"] = (
-        f"Error: [aspect: thin] [needs: {POINT_TAG}] the bar is 32 px wide"
+        f"Error: [aspect: onbar] [needs: {POINT_TAG}] the bar is 32 px wide"
     )
     agent = _agent()
     agent.phase("feedback-4", _write_and_commit("public/p4b.txt", "x"))

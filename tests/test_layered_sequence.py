@@ -58,10 +58,13 @@ from tests.test_challenge_budget_stop import (
 # a symptom line. The feedback voice is single-system: every complaint must carry
 # a human-written line in grader/feedback.json, so loop-mechanics tests drive
 # real gates, never synthetic labels.
-L1_CHECK = "[F29] the bar sits between the two halves"
+# F29 was retired 2026-12-17; the live layer-1 gate is P202's bar check, whose
+# told lines are aspect-only (`P202.none` / `P202.covered`), so the problem
+# names the `none` aspect — a bare P check has no general line.
+L1_CHECK = "[P202] REQ-SHOWS — the bar shows and stands out"
 _L1_PROBLEM = {
     "check": L1_CHECK,
-    "observed": "the bar sits out at the edge of the board, not between the halves",
+    "observed": "Error: [aspect: none] the bar is not drawn between the halves",
 }
 
 _PASS: dict[str, Any] = {

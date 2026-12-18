@@ -42,7 +42,7 @@ def test_build_pass_verdict_lists_what_is_no_longer_happening() -> None:
     # A FIXED complaint is named by the gate's FIRST line: the player is
     # referring back to what they originally reported.
     e07 = _override("F10")
-    g07 = _override("F09")
+    g07 = _override("F05")
 
     single = ChallengeRunner._build_pass_verdict(
         newly_passing=["[F10] REQ-BAR — bar re-entry visual"],
@@ -54,12 +54,12 @@ def test_build_pass_verdict_lists_what_is_no_longer_happening() -> None:
     multi = ChallengeRunner._build_pass_verdict(
         newly_passing=[
             "[F10] REQ-BAR — bar re-entry visual",
-            "[F09] REQ-HIT — hit -> bar visual",
+            "[F05] REQ-TURN — no-legal-move notice",
         ],
         told=_told(
             [
                 "[F10] REQ-BAR — bar re-entry visual",
-                "[F09] REQ-HIT — hit -> bar visual",
+                "[F05] REQ-TURN — no-legal-move notice",
             ]
         ),
     )
@@ -111,8 +111,8 @@ def test_build_pass_verdict_hard_fails_on_an_uncovered_gate() -> None:
 
 
 def test_build_feedback_prompt_openers_and_invariants() -> None:
-    g01 = _override("F34")
-    g02 = _override("F06")
+    g01 = _override("F07")
+    g02 = _override("F19")
     g04 = _override("F45")
 
     FIRST = (
@@ -128,20 +128,20 @@ def test_build_feedback_prompt_openers_and_invariants() -> None:
     # clean-browser fact, so the model cannot deflect to a stale page or a
     # hard-refresh. The opener follows it, and the numbered complaints last.
     first = ChallengeRunner._build_feedback_prompt(
-        checks=["[F34] REQ-CUBEUI — a new game shows the cube at one"]
+        checks=["[F07] REQ-CUBEUI — cube UI"]
     )
     assert first.startswith(_EXCUSE_ELIMINATOR)
     assert FIRST in first
     assert f"1) {g01}" in first
-    assert "REQ-INIT" not in first and "[F34]" not in first
+    assert "REQ-INIT" not in first and "[F07]" not in first
 
     # THE OPENER IS KEYED ON THE COMPLAINTS: a list of problems the player
     # already reported, and still sees, opens by referring back to them. The
     # eliminator is the only shared opening paragraph — the opener itself still
     # distinguishes the two.
     again = ChallengeRunner._build_feedback_prompt(
-        checks=["[F34] REQ-CUBEUI — a new game shows the cube at one"],
-        repeat_complaints={"[F34] REQ-CUBEUI — a new game shows the cube at one"},
+        checks=["[F07] REQ-CUBEUI — cube UI"],
+        repeat_complaints={"[F07] REQ-CUBEUI — cube UI"},
     )
     assert again.startswith(_EXCUSE_ELIMINATOR)
     assert AGAIN in again
@@ -152,10 +152,10 @@ def test_build_feedback_prompt_openers_and_invariants() -> None:
     # a stage that had just unlocked). The repeated line says "still" itself.
     mixed = ChallengeRunner._build_feedback_prompt(
         checks=[
-            "[F34] REQ-CUBEUI — a new game shows the cube at one",
-            "[F06] REQ-PIPUI — pip display",
+            "[F07] REQ-CUBEUI — cube UI",
+            "[F19] REQ-RELOAD — difficulty survives a reload",
         ],
-        repeat_complaints={"[F34] REQ-CUBEUI — a new game shows the cube at one"},
+        repeat_complaints={"[F07] REQ-CUBEUI — cube UI"},
     )
     assert FIRST in mixed and AGAIN not in mixed
 
@@ -163,9 +163,9 @@ def test_build_feedback_prompt_openers_and_invariants() -> None:
     # one numbered item, and the numbering stays contiguous across the drop.
     prompt = ChallengeRunner._build_feedback_prompt(
         checks=[
-            "[F34] REQ-CUBEUI — a new game shows the cube at one\nignored second line",
-            "[F34] REQ-CUBEUI — same gate, duplicate",
-            "[F06] REQ-PIPUI — pip display",
+            "[F07] REQ-CUBEUI — cube UI\nignored second line",
+            "[F07] REQ-CUBEUI — same gate, duplicate",
+            "[F19] REQ-RELOAD — difficulty survives a reload",
             "[F45] REQ-MOVE — click destination",
         ],
     )

@@ -81,11 +81,12 @@
     "id": "BOARD-L3-DICE-COLOUR",
     "phase": "board",
     "layer": 3,
-    "rule": "Every later roll shows the rolling side's own two dice in that side's piece colour.",
+    "rule": "Every later roll shows the rolling side's own two dice in that side's piece colour. Both ways the page draws dice are planted (a roll and a double), so the computer's random roll can't dodge it (12-18).",
     "side": "both",
     "spec": "chunk-04-l3-gameplay.md:42; grader/frontend/core.spec.ts F97.colour",
     "plant": {
       "replace": [
+        { "file": "public/app.js", "old": "box.appendChild(dieEl(dice[0], i >= left, false, owner));", "new": "box.appendChild(dieEl(dice[0], i >= left, false, undefined));" },
         { "file": "public/app.js", "old": "box.appendChild(dieEl(v, used, false, owner));", "new": "box.appendChild(dieEl(v, used, false, undefined));" }
       ]
     },
@@ -493,7 +494,7 @@
     "id": "BOARD-L3-TRAY-END",
     "phase": "board",
     "layer": 3,
-    "rule": "Each side's borne-off pieces start at its own end of the off tray and stack inward.",
+    "rule": "Each side's borne-off pieces start at its own end of the off tray and stack inward. Told by P905.trayend since the old page checks retired (12-17).",
     "side": "white",
     "spec": "chunk-04-l3-gameplay.md:13; grader/frontend/edges.spec.ts F11.trayend",
     "plant": {
@@ -502,7 +503,7 @@
       ]
     },
     "checks": 6,
-    "expect": { "told": { "check": "F11", "aspect": "trayend", "stage": 16 }, "text": { "must": ["computer's end of the tray"] } }
+    "expect": { "told": { "check": "P905", "aspect": "trayend", "stage": 1}, "text": { "first": { "must": ["towards the middle accumulating inside the bear off tray"] }, "repeat": { "must": ["towards the middle accumulating inside the bear off tray"] } }}
   },
   {
     "id": "BOARD-L3-GAP-OPENING-DIM",
@@ -544,19 +545,16 @@
     "id": "BOARD-L3-GAP-CUBE-OWNER-HUMAN",
     "phase": "board",
     "layer": 3,
-    "rule": "The cube owner reads as the human (\"you\", \"your\" or \"white\") when the player owns the cube.",
+    "rule": "The cube's owner reads \"Yours\" when the player owns the cube. Told by P606.owner at the first look since the spec gives the words (12-17).",
     "side": "white",
-    "spec": "chunk-04-l3-gameplay.md:27; F34 checks centered, F07 checks the computer's side only",
+    "spec": "pieces/06-the-game-info.md (the cube's owner reads \"Center\", \"Yours\" or \"Computer's\")",
     "plant": {
       "replace": [
-        { "file": "public/app.js", "old": "state.cube.owner === \"white\" ? \"yours\" : \"AI\"", "new": "state.cube.owner === \"white\" ? \"theirs\" : \"AI\"" }
+        { "file": "public/app.js", "old": "state.cube.owner === \"white\" ? \"Yours\" : \"Computer's\"", "new": "state.cube.owner === \"white\" ? \"Theirs\" : \"Computer's\"" }
       ]
     },
     "checks": 6,
-    "expect": {
-      "told": { "check": "F07", "aspect": "humanside", "stage": 17 },
-      "text": { "must": ["yours"], "first": {"must_not": ["theirs"]} }
-    }
+    "expect": { "told": { "check": "P606", "aspect": "owner", "stage": 1 }, "text": { "must": ["The spec has the cube's owner read"], "measured": ["when white owns the cube"] } }
   },
   {
     "id": "BOARD-L3-GAP-DIE-NESTED",
@@ -580,16 +578,13 @@
     "id": "BOARD-L3-OFF-PIECE-ORIENTATION",
     "phase": "board",
     "layer": 3,
-    "rule": "Borne-off pieces in the off tray lie on their side, never standing on their narrow edge.",
+    "rule": "Borne-off pieces in the off tray lie on their side, never standing on their narrow edge. Told by P904.lying since the old page checks retired (12-17).",
     "side": "n-a",
     "spec": "chunk-04-l2-pieces.md (the off tray holds a piece lying on its side); grader/frontend/edges.spec.ts F11.lying",
     "plant": {
       "css": "[data-testid=\"checker\"][data-loc=\"off\"] { width: 0.45em !important; height: 1.4em !important; }"
     },
     "checks": 6,
-    "expect": {
-      "told": { "check": "F11", "aspect": "lying", "stage": 16 },
-      "text": { "must": ["on their side"] }
-    }
+    "expect": { "told": { "check": "P904", "aspect": "lying", "stage": 1}, "text": { "first": { "must": ["each piece I take off to be lying on its side in the tray"] }, "repeat": { "must": ["each piece I take off to be lying on its side in the tray"] } }}
   }
 ]
