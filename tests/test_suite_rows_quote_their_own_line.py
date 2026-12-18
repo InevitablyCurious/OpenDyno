@@ -397,6 +397,11 @@ EXCEPTIONS = ExceptionList(
             "{measured} slot: 'changed nothing' rides the finding, not the "
             "G-24.ignored.md text.",
         ),
+        entry(
+            "ENGINE-XFUNC-ALLSEQUENCES",
+            "{measured} slot: the allSequences whole-turn list rides G44's "
+            "finding, not the G-44.bigger.md template.",
+        ),
     ],
 )
 

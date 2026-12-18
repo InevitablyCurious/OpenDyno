@@ -641,7 +641,7 @@ describe("Backgammon backend gates 01-08", () => {
         seqs.flatMap((s) => s.moves ?? []).every((m) => m.die === higher);
       const seqClause = (() => {
         const list = Array.isArray(seqs) ? seqs : [];
-        if (list.length === 0) return "your engine's list of whole turns is empty";
+        if (list.length === 0) return "your engine's allSequences — its list of every position a full turn can reach — is empty";
         // Every listed turn that breaks the rule is named — the faults first
         // (an empty turn, then a both-dice turn, then the smaller die alone),
         // the correct bigger-alone turn last. A turn with no moves has no
@@ -665,7 +665,7 @@ describe("Backgammon backend gates 01-08", () => {
           if (i > 0) clause += fragments[i - 1].phrase ? ", as well as " : " as well as ";
           clause += fragment.text;
         }
-        return `your engine's list of whole turns offers ${clause}`;
+        return `your engine's allSequences — its list of every position a full turn can reach — lists ${clause}`;
       })();
       expect(allBiggerOnly, `[aspect: bigger] ${prefix}, ${seqClause}`).toBe(true);
 
@@ -710,7 +710,7 @@ describe("Backgammon backend gates 01-08", () => {
       const listsSmaller =
         Array.isArray(seqs) &&
         seqs.some((s) => (s.moves ?? []).length >= 1 && (s.moves ?? []).every((m) => m.die === smaller));
-      const seqClause = `your engine's list of whole turns doesn't list the ${smaller} alone (${moveText(smallerMove)})`;
+      const seqClause = `your engine's allSequences — its list of every position a full turn can reach — doesn't list the ${smaller} alone (${moveText(smallerMove)})`;
       expect(listsSmaller, `[aspect: smaller] ${prefix}, ${seqClause}`).toBe(true);
 
       // 2. The move offered to pick right now must be the smaller number's.

@@ -948,6 +948,42 @@
     }
   },
   {
+    "id": "ENGINE-XFUNC-ALLSEQUENCES",
+    "phase": "engine",
+    "rule": "On a position where only one number can be played, the engine's whole-turn list (allSequences) must list only the bigger number alone.",
+    "side": "both",
+    "spec": "golden/src/game.ts:333 (legalMovesNowForSequence's higher-die filter removed; legalMovesNow keeps its own) — owned by G44, not E10",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "  if (needed === 1 && !isDouble && dice.length === 2) {",
+          "new": "  if (false && needed === 1 && !isDouble && dice.length === 2) {"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "told": {
+        "check": "G44",
+        "aspect": "bigger",
+        "stage": 11
+      },
+      "text": {
+        "must": [
+          "black to play a 2 and 5",
+          "allSequences",
+          "its list of every position a full turn can reach",
+          "lists the 2 alone (6 to 8)",
+          "as well as the 5 alone (6 to 11)"
+        ],
+        "must_not": [
+          "pick right now"
+        ]
+      }
+    }
+  },
+  {
     "id": "ENGINE-XFUNC-DEADEND",
     "phase": "engine",
     "rule": "Every move offered to pick right now starts a turn that plays as many of the numbers as can be played — no dead-end first move.",
