@@ -688,7 +688,9 @@
       },
       "text": {
         "must": [
-          "at any window size"
+          "at any window size",
+          "its points, the bar and the off tray",
+          "never in fixed pixels"
         ],
         "measured": [
           "times as wide as it is tall"
