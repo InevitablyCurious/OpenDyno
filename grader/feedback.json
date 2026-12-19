@@ -2524,8 +2524,8 @@
       "repeat": "Their measurements again: {measured} — the board still shrinks well below the room the window gives it."
     },
     "P108.fit": {
-      "first": "When I change the shape of my browser window — shorter, narrower or bigger — part of the game runs off the screen.",
-      "repeat": "Changed my window's shape again and part of the game still runs off the screen: {seen|I can't see all of it}."
+      "first": "When I change the shape of my browser window — shorter, narrower or bigger — the board runs off the screen.",
+      "repeat": "Changed my window's shape again and the board still runs off the screen: {seen|I can't see all of it}."
     },
     "P108.gone": {
       "first": "Their checks as the window changes size: {measured}. The spec keeps the board's shape at any window size.",
@@ -2783,6 +2783,10 @@
       "first": "When I change the shape of my browser window, the buttons get squashed and their names are cut off.",
       "repeat": "Changed my window's shape again and the buttons are still squashed, their names cut off: {seen|the words don't fit}."
     },
+    "P510.cutoff": {
+      "first": "When I change the shape of my browser window, some of the buttons are cut off by the edge of the window.",
+      "repeat": "Changed my window's shape again and some buttons are still cut off by the edge: {seen|part of one is past it}."
+    },
     "P601.pipwhite": {
       "first": "I can't see my pip count — I expect it on screen all the time.",
       "repeat": "I still can't see my pip count — I expect it on screen all the time."
@@ -2846,6 +2850,10 @@
     "P609.gone": {
       "first": "When I change the shape of my browser window, some of the game info disappears.",
       "repeat": "Changed my window's shape again and some of the game info still disappears: {seen|something I had before is gone}."
+    },
+    "P609.cutoff": {
+      "first": "When I change the shape of my browser window, some of the game info is cut off by the edge of the window.",
+      "repeat": "Changed my window's shape again and some of the game info is still cut off by the edge: {seen|part of one is past it}."
     },
     "P110.page": {
       "first": "Their checks of the page: {measured}. The spec has the page `#0F1720`, the board's frame `#6B4423` and the panel `#1B2735`, each flat all over.",

@@ -110,13 +110,14 @@ test("[P608] REQ-MESSAGE — the game's message shows", ({ sight }) => {
 });
 
 test("[P609] REQ-WINDOW — the game info stays as the window changes", ({ sight }) => {
-  const doubts: string[] = [];
+  const doubts: string[] = [], W = "[needs: P102 P601 P602]";
   for (const now of CHANGED) {
     const at = `with the window at ${size(now)}`, shot = sight.changed[size(now)];
     if (shot.doubt) { doubts.push(`${at} ${shot.doubt}`); continue; }
     for (const c of parts(shot)) {
       const inside = c.box.x >= -1 && c.box.y >= -1 && right(c.box) <= now.width + 1 && c.box.y + c.box.h <= now.height + 1;
-      if (!c.somewhere || (inside && (hidden(c) || c.covered > 0.6))) fail(`[aspect: gone] [needs: P102 P601 P602] [seen: ${CALLED[c.name]} is gone] ${at} ${CALLED[c.name]} doesn't show`);
+      if (c.somewhere && !inside) fail(`[aspect: cutoff] ${W} [seen: part of ${CALLED[c.name]} is past it] ${at} ${CALLED[c.name]} reaches past the window`);
+      if (!c.somewhere || (inside && (hidden(c) || c.covered > 0.6))) fail(`[aspect: gone] ${W} [seen: ${CALLED[c.name]} is gone] ${at} ${CALLED[c.name]} doesn't show`);
     }
   }
   if (doubts.length) unsure(doubts[0]);

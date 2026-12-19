@@ -123,6 +123,7 @@ test("[P510] REQ-WINDOW — the buttons stay as the window changes", ({ sight })
     if (shot.doubt) { doubts.push(`${at} ${shot.doubt}`); continue; }
     for (const c of controls(shot)) {
       const inside = c.box.x >= -1 && c.box.y >= -1 && right(c.box) <= now.width + 1 && c.box.y + c.box.h <= now.height + 1;
+      if (c.somewhere && !inside) fail(`[aspect: cutoff] ${W} [seen: part of ${called(c.name)} is past it] ${at} ${called(c.name)} reaches past the window`);
       if (!c.somewhere || (inside && (hidden(c) || c.covered > 0.6))) fail(`[aspect: gone] ${W} [seen: ${called(c.name)} is gone] ${at} ${called(c.name)} doesn't show`);
       if (LABEL[c.name] && (c.out.x > 2 || c.out.y > 2)) fail(`[aspect: squashed] ${W} [seen: ${called(c.name)}'s words don't fit] ${at} the words on ${called(c.name)} don't fit on it`);
     }

@@ -101,7 +101,7 @@
     "side": "n-a",
     "rule": "The buttons and difficulty box sit inside the window, so pushing the difficulty box past the right edge must be told by P502 as cut off by the edge of the window.",
     "spec": "task/backgammon/prompts/pieces/05-the-buttons.md P502",
-    "plant": { "css": "#difficulty { position: fixed !important; left: calc(100vw - 30px) !important; top: 400px !important; }" },
+    "plant": { "css": "@media (min-width:1200px) and (max-width:1600px) and (min-height:760px) { #difficulty { position: fixed !important; left: calc(100vw - 30px) !important; top: 400px !important; } }" },
     "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
     "expect": {
       "told": { "check": "P502", "aspect": "cutoff", "stage": 1 },
@@ -274,6 +274,22 @@
       "text": {
         "must": ["shape", "window", "the buttons", "squashed", "cut off"],
         "measured": ["the buttons get squashed and their names are cut off"]
+      }
+    }
+  },
+  {
+    "id": "P5-P510-CUTOFF",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The buttons and the difficulty box stay inside the window as it changes, so pushing the panel past the right edge in a narrow window must be told by P510 as cut off by the edge of the window.",
+    "spec": "task/backgammon/prompts/pieces/05-the-buttons.md P510",
+    "plant": { "css": "@media (max-width:1100px) { #sidepanel { transform: translateX(180px) !important; } }" },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
+    "expect": {
+      "told": { "check": "P510", "aspect": "cutoff", "stage": 1 },
+      "text": {
+        "must": ["shape", "window", "cut off by the edge", "buttons"],
+        "measured": ["cut off by the edge of the window"]
       }
     }
   },

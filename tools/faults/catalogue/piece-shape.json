@@ -225,7 +225,8 @@
       },
       "text": {
         "must": [
-          "part of the game"
+          "the board",
+          "runs off the screen"
         ]
       }
     }
@@ -260,7 +261,8 @@
       },
       "text": {
         "must": [
-          "part of the game"
+          "the board",
+          "runs off the screen"
         ]
       }
     }
