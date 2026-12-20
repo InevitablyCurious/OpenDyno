@@ -63,6 +63,26 @@ test("[P110] REQ-AROUND — the page and the frame are the spec's colours", ({ s
   });
 });
 
+test("[P111] REQ-FRAME — the board's frame goes all the way round, at the right width and even", ({ sight }) => {
+  boardOnEachScreen(sight, (board, at) => {
+    if (board.frame === null || board.frameSides === null)
+      fail(`[aspect: presence] [needs: P103 P107] at ${at} the board has no frame all the way around it`);
+    const sides = board.frameSides;
+    const width = board.drawn.w;
+    const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
+    const across: [string, number][] = [["left", sides.left], ["right", sides.right], ["top", sides.top], ["bottom", sides.bottom]];
+    for (const [side, px] of across) {
+      const share = px / width;
+      if (share < 0.01 || share > 0.025)
+        fail(`[aspect: thickness] [needs: P103 P107] at ${at} the frame is ${pct(share)} of the board's width on the ${side}`);
+    }
+    const shares = across.map(([, px]) => px / width);
+    const lo = Math.min(...shares), hi = Math.max(...shares);
+    if (hi > 1.34 * lo)
+      fail(`[aspect: even] [needs: P103 P107] at ${at} the frame is ${pct(hi)} of the board's width on one side and ${pct(lo)} on another`);
+  });
+});
+
 test("[P104] REQ-PLACE — the board is on the left, with room on its right", ({ sight }) => {
   boardOnEachScreen(sight, (board, at) => {
     const left = board.drawn.x / board.window.w, right = (board.drawn.x + board.drawn.w) / board.window.w;

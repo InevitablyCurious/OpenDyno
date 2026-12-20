@@ -82,9 +82,9 @@ _PHASE_DECLARATION = "phase-plan.json"
 #: the page and its styling during phase 1, so the phases measured nothing.
 _BUILD_HEADER = (
     "This build has {N} phases. You are in phase {K}: {name}. The build spec so "
-    "far follows, ending with this phase. Build only what phase {K} asks for — "
-    "don't build anything from an earlier or later phase now. Earlier phases "
-    "are done and must keep working."
+    "far follows, ending with this phase. Build only what phase {K} asks for, "
+    "nothing more — not even a part you know the finished game will need; each "
+    "part comes in its own phase. Earlier phases are done and must keep working."
 )
 
 
@@ -429,6 +429,16 @@ class PromptPack:
             for p in self.phases()
             if p.index <= k
         )
+
+    def phase_spec(self, k: int) -> str:
+        """Phase K's OWN section, labelled exactly as ``spec_through`` labels it.
+
+        A deliberate exception to the 12-03 "spec so far, never ahead" rule, for
+        roll-backs and restores only: those messages re-hand exactly ONE phase's
+        spec — the phase being rebuilt — never phases 1..K-1.
+        """
+        p = self.phase(k)
+        return f"## Phase {p.index}: {p.name}\n\n{p.text}"
 
     def whole_spec(self) -> str:
         """Every phase's chunk text: the spec as the last phase sees it."""

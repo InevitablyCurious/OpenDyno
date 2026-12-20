@@ -672,6 +672,24 @@ def test_proof_c_a_piece_that_breaks_an_older_one_is_rolled_back(
     message = told["rollback-6"]
     assert message.startswith("That broke something that was working: ")
     assert "bar" in message.splitlines()[0] and "tagged good-2," in message
+
+    # The roll-back message re-hands phase 6's OWN build prompt (the spec for the
+    # piece being rebuilt), never the earlier phases and never a later phase.
+    assert "## Phase 6: The 24 points" in message
+    assert "data-point" in message
+    assert "## Phase 5: Bar and off tray" not in message
+    assert "## Phase 7: The points' colours" not in message
+
+    # The conformance block closes the message: phase line, keep-list, naming rules.
+    assert (
+        "You are working on phase 6: The 24 points. Work only on what this phase asks for."
+        in message
+    )
+    assert "keep what the team's software depends on exactly as it is" in message
+    assert (
+        "Each of the 24 points is tagged `point` and carries `data-point` numbered 1 to 24."
+        in message
+    )
     assert [(p["kind"], p["told_text"]) for p in pauses] == [("rollback", message)]
 
     # Piece 3 passed on the good build's code, and the mark is on that commit.

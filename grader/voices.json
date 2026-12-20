@@ -95,6 +95,8 @@
     "P608.message",
     "P110.page",
     "P110.frame",
+    "P111.thickness",
+    "P111.even",
     "P509.colour",
     "P511.panel",
     "P610.text",

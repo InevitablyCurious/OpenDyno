@@ -29,7 +29,7 @@
     "checks": 5,
     "expect": {
       "told": { "check": "REQ-TESTID/checker", "stage": 1 },
-      "text": { "must": ["automation", "30 of them"] }
+      "text": { "must": ["software", "30 of them"] }
     }
   },
   {
@@ -100,7 +100,7 @@
     "spec": "chunk-04-l2-pieces.md (about 80% of the point width); grader/frontend/board-geometry.spec.ts F41.big",
     "plant": {
       "replace": [
-        { "file": "public/app.js", "old": "pw * 0.86", "new": "pw * 0.92" }
+        { "file": "public/app.js", "old": "Math.min(pw * 0.86, (ph * 0.94) / 5.2)", "new": "pw * 0.95" }
       ]
     },
     "checks": 5,

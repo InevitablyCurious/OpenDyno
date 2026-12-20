@@ -1,4 +1,4 @@
-/* 01-light — flat #0F1720 page, felt board, thin #6B4423 frame line, small header above the board. */
+/* 01-light — flat #0F1720 page, felt board with a proportional #6B4423 frame, small header above the board. */
 
 :root {
   --bg: #0F1720;
@@ -115,16 +115,16 @@ body {
 .frame {
   position: absolute;
   inset: 0;
-  border: 2px solid #6B4423;
+  border: 0;
   border-radius: 10px;
-  background: var(--felt);
+  background: #6B4423;
   overflow: hidden;
-  box-shadow: 0 1px 2px rgba(70, 60, 40, 0.08);
 }
 
 #playfield {
   position: absolute;
   inset: 0;
+  margin: 1.4%;
   background: var(--felt);
 }
 

@@ -16,17 +16,16 @@ export function laid(shot: Shot): Laid {
   if (!board) fail(`[aspect: none] [needs: P103] ${nothing("board")}`);
   if (!bar) fail(`[aspect: none] [needs: P202] ${nothing("bar")}`);
   if (!tray) fail(`[aspect: none] [needs: P203] ${nothing("off-tray")}`);
-  const tried = board.outlines.map((field) => {
-    const l = bar.drawn.x - field.x, r = tray.drawn.x - right(bar.drawn);
-    // Before there are points, a point is a twelfth of what the bar and the tray leave.
-    return { board, bar: bar.drawn, tray: tray.drawn, field, left: l, right: r, point: (l + r) / 12 };
-  });
-  const best = tried.reduce((a, b) => (Math.abs(b.left - b.right) < Math.abs(a.left - a.right) ? b : a));
+  // The felt (the board inside its frame): the innermost outline that still holds most of it.
+  // The bar splits the felt, not the board-plus-frame, so a symmetric frame never hides an uneven split.
+  const field = [...board.outlines].reverse().find((o) => o.w * o.h >= 0.4 * board.drawn.w * board.drawn.h) ?? board.drawn;
+  const l = bar.drawn.x - field.x, r = tray.drawn.x - right(bar.drawn);
+  const b: Laid = { board, bar: bar.drawn, tray: tray.drawn, field, left: l, right: r, point: (l + r) / 12 };
   // An off tray may be no more than a clear edge on the side that faces the points. What lies past that edge is
   // the tray, if it is no more than a tray's worth of board.
-  const past = right(best.field) - best.tray.x;
-  if (best.tray.w < 0.3 * best.point && past <= 2.5 * best.point) best.tray = { ...best.tray, w: past };
-  return best;
+  const past = right(field) - tray.drawn.x;
+  if (tray.drawn.w < 0.3 * b.point && past <= 2.5 * b.point) b.tray = { ...b.tray, w: past };
+  return b;
 }
 
 export const middle = (r: Rect): number => r.x + r.w / 2;

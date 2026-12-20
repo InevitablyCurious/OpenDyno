@@ -122,6 +122,15 @@ from .feedback import (
 )
 from .grading import GradingMixin
 from .hold_ui import _hold_for_operator
+from .messages import (
+    NON_ROLLBACK_WORK,
+    ROLLBACK_WORK,
+    naming_rules_for,
+    non_rollback_message,
+    restore_message,
+    rollback_causing_problems,
+    rollback_message,
+)
 from .variant_record import VariantRecordMixin
 from .models import (
     ChallengeCellResult,
@@ -592,6 +601,7 @@ class ChallengeRunner(
         # Piece-phase durable records; re-set per cell at `_run_cell_impl` start.
         self._piece_events: list[dict[str, Any]] = []
         self._piece_rollback_count = 0
+        self._round_method: str | None = None
 
         self._effective_output_price_per_1m = 0.0
         self._cache_write_allowance_usd = 0.0
@@ -1446,6 +1456,7 @@ class ChallengeRunner(
                                     pack.text("pieces/plan.md") + "\n\n" + build_prompt
                                 )
                             build_prompt += "\n\n" + pack.text("pieces/commit.md")
+                        self._round_method = None
                         try:
                             build_run = self._run_opencode_serve_chunked(
                                 active_cell=active_cell,
@@ -2028,6 +2039,14 @@ class ChallengeRunner(
                             if attempt == layer_first_attempt
                             else "troubleshooting"
                         )
+                        method = (
+                            self._round_method
+                            if grade_kind == "troubleshooting"
+                            else None
+                        )
+                        method_fields: dict[str, Any] = (
+                            {"method": method} if method is not None else {}
+                        )
                         if live is not None:
                             # No `phase.start` here: this site is where an attempt
                             # ENDS. The phase identity is the canonical label, on
@@ -2049,6 +2068,7 @@ class ChallengeRunner(
                                     gate_phase=row.get("phase"),
                                     duration_ms=row.get("duration_ms"),
                                     **phase_label(phase, grade_kind),
+                                    **method_fields,
                                 )
                             live.emit(
                                 "attempt.end",
@@ -2073,6 +2093,7 @@ class ChallengeRunner(
                                 context_peak=context_peak,
                                 context_window=context_window,
                                 **phase_label(phase, grade_kind),
+                                **method_fields,
                             )
 
                         attempt_state_hash = _snapshot_state_hash(worktree)
@@ -2102,6 +2123,7 @@ class ChallengeRunner(
                                 # phase identity as the live `attempt.end`
                                 # beside it: one spelling, from `phase_label`.
                                 **phase_label(phase, grade_kind),
+                                **method_fields,
                                 "attempt": attempt,
                                 "verdict": attempt_verdict,
                                 "conformed": conformed,
@@ -2332,16 +2354,8 @@ class ChallengeRunner(
                             str(p.get("check", "")).strip() for p in stage_view.visible
                         } | set(stage_view.withheld)
                         broke = sorted(
-                            (
-                                p
-                                for p in problems
-                                if phase.rollback is not None
-                                and isinstance(p, dict)
-                                and (check := str(p.get("check", "")).strip()) in judged
-                                and first_phase_of_check.get(
-                                    check_id(check) or "", phase.index
-                                )
-                                < phase.index
+                            rollback_causing_problems(
+                                phase, problems, judged, first_phase_of_check, check_id
                             ),
                             key=lambda p: player_order(
                                 str(p.get("check", "")).strip(), self._player_stages()
@@ -2375,12 +2389,19 @@ class ChallengeRunner(
                                     )[0].rstrip(".")
                                     for p in told
                                 )
-                                message = (
-                                    pack.text("pieces/rollback.md")
-                                    .replace("{what was measured}", measured)
-                                    .replace("{last good}", good["tag"])
-                                    + "\n\n"
-                                    + pack.text("pieces/commit.md")
+                                message = rollback_message(
+                                    measured=measured,
+                                    last_good=good["tag"],
+                                    own_spec=pack.phase_spec(phase.index),
+                                    phase_index=phase.index,
+                                    phase_name=phase.name,
+                                    constraints=self._constraints_for(phase.index),
+                                    naming_rules=naming_rules_for(phase.index),
+                                    commit=pack.text("pieces/commit.md"),
+                                )
+                                self._progress(
+                                    f"PROGRESS run_label={run_label} step=piece-rollback "
+                                    f"attempt={attempt} method={ROLLBACK_WORK} to={good['tag']}"
                                 )
                                 broken_commit = git_head(worktree)
                                 back = {
@@ -2402,6 +2423,7 @@ class ChallengeRunner(
                                     grade_kind,
                                     session_id=session_id,
                                     attempt=attempt,
+                                    method=ROLLBACK_WORK,
                                     **back,
                                 )
                                 if phase.rollback == "ask":
@@ -2432,11 +2454,15 @@ class ChallengeRunner(
                                 )
                                 self._write_worker_permission_config(worktree=worktree)
                                 piece_state_before = _snapshot_state_hash(worktree)
+                                self._round_method = ROLLBACK_WORK
                                 drive = self._run_cell_attempt(
                                     active_cell=active_cell,
                                     run_label=run_label,
                                     phase=f"rollback-{attempt}",
-                                    phase_label=phase_label(phase, "troubleshooting"),
+                                    phase_label={
+                                        **phase_label(phase, "troubleshooting"),
+                                        "method": ROLLBACK_WORK,
+                                    },
                                     prior_cost_usd=cell_cost_usd,
                                     kill_hook=active_cell.kill_worker_processes,
                                     stdin_text=message,
@@ -2505,6 +2531,7 @@ class ChallengeRunner(
                                         active_cell=active_cell,
                                         user_events_path=user_events_path,
                                         cell_cost_usd=cell_cost_usd,
+                                        what_broke=measured,
                                     )
                                     if restore_run is None:
                                         why = (
@@ -2774,14 +2801,26 @@ class ChallengeRunner(
                                 f"PROGRESS run_label={run_label} step=spec-rehand "
                                 f"phase={phase.index} attempt={attempt}"
                             )
+                        # The conformance block closes every troubleshooting message:
+                        # phase line + keep-list + naming rules. The keep-list that
+                        # _build_feedback_prompt already appended is re-homed inside it.
+                        feedback = non_rollback_message(
+                            problem_speak=feedback,
+                            phase_index=phase.index,
+                            phase_name=phase.name,
+                            constraints=self._constraints_for(phase.index),
+                            naming_rules=naming_rules_for(phase.index),
+                        )
                         if phase.rollback is not None:
                             feedback += "\n\n" + pack.text("pieces/commit.md")
                         self._progress(
                             f"PROGRESS run_label={run_label} step=feedback-problems-only-built attempt={attempt} "
+                            f"method={NON_ROLLBACK_WORK} "
                             f"checks={len(feedback_checks)} repeats={len(repeat_complaints)}"
                         )
                         self._progress(
                             f"PROGRESS run_label={run_label} step=feedback-injection attempt={attempt} "
+                            f"method={NON_ROLLBACK_WORK} "
                             f"problem_count={len(problems)} session_id={session_id}"
                         )
 
@@ -2826,11 +2865,15 @@ class ChallengeRunner(
                         if phase.rollback is not None:
                             piece_state_before = _snapshot_state_hash(worktree)
                             piece_head_before = git_head(worktree)
+                        self._round_method = NON_ROLLBACK_WORK
                         feedback_run = self._run_cell_attempt(
                             active_cell=active_cell,
                             run_label=run_label,
                             phase=f"feedback-{attempt}",
-                            phase_label=phase_label(phase, "troubleshooting"),
+                            phase_label={
+                                **phase_label(phase, "troubleshooting"),
+                                "method": NON_ROLLBACK_WORK,
+                            },
                             prior_cost_usd=cell_cost_usd,
                             kill_hook=active_cell.kill_worker_processes,
                             stdin_text=feedback,

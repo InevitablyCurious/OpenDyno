@@ -28,7 +28,7 @@ The win banner says "You win" when the human wins; the game has an end-of-game m
 The end-of-game modal also shows who won and the points the game was worth, as a number with the word "point" or "points", and it does not show a "Match score" line.
 When the computer offers a double, the two buttons that answer it read Accept (or Take) and Decline (or Pass).
 
-Required `data-testid` hooks (EXACT — the UI automation selects on these; static elements keep their existing `id` and ALSO carry a `data-testid` with the same string):
+Required `data-testid` hooks (EXACT — the team's software selects on these; static elements keep their existing `id` and ALSO carry a `data-testid` with the same string):
 
 **Dynamic:**
 

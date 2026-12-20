@@ -1,4 +1,4 @@
-/* 04-thin — flat #0F1720 page, hairline #6B4423 frame line around the felt, header bar above.
+/* 04-thin — flat #0F1720 page, proportional #6B4423 frame around the felt, header bar above.
    Sized by CSS ratio (no container queries): aspect-ratio + % width + height cap. */
 
 :root {
@@ -116,15 +116,16 @@ body {
 .frame {
   position: absolute;
   inset: 0;
-  border: 1px solid #6B4423;
+  border: 0;
   border-radius: 3px;
-  background: var(--felt);
+  background: #6B4423;
   overflow: hidden;
 }
 
 #playfield {
   position: absolute;
   inset: 0;
+  margin: 1.4%;
   background: var(--felt);
 }
 

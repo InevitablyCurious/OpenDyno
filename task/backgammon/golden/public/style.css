@@ -58,7 +58,7 @@ select { flex: 1; min-width: 0; background: var(--bg); color: var(--text); }
   padding: 1.4%;
 }
 .playfield {
-  position: absolute; inset: 1.4%;
+  position: absolute; inset: 1.96% 1.4%; /* 1.4% of the board's width on every side (top/bottom % are of its height) */
   display: grid;
   grid-template-columns: repeat(6, 1fr) 6.5% repeat(6, 1fr) 9%;
   grid-template-rows: 1fr 1fr;
@@ -97,7 +97,7 @@ select { flex: 1; min-width: 0; background: var(--bg); color: var(--text); }
 .offhalf.bottom .offlabel { bottom: 2px; }
 
 /* ---------- checkers ---------- */
-#checkerLayer, #pointHints { position: absolute; inset: 1.4%; pointer-events: none; }
+#checkerLayer, #pointHints { position: absolute; inset: 1.96% 1.4%; pointer-events: none; }
 .checker {
   position: absolute;
   width: var(--csize);

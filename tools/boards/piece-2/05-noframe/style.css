@@ -1,5 +1,5 @@
-/* 05-noframe — light page, no frame at all: the flat green felt IS the board, just a
-   rounded rectangle; bar and off-tray are flat spec colours.
+/* 05-noframe — light page, flat green felt board with a proportional wood frame;
+   bar and off-tray are flat spec colours.
    Sized by CSS ratio (no container queries): aspect-ratio + % width + height cap. */
 
 :root {
@@ -68,7 +68,7 @@ body {
   inset: 0;
   border: none;
   border-radius: 28px;
-  background: var(--felt);
+  background: #6B4423;
   overflow: hidden;
   box-shadow: none;
 }
@@ -76,7 +76,8 @@ body {
 #playfield {
   position: absolute;
   inset: 0;
-  border-radius: inherit;
+  margin: 1.4%;
+  border-radius: 16px;
   background: var(--felt);
   display: grid;
   grid-template-columns: repeat(6, 1fr) 6.5% repeat(6, 1fr) 9%;

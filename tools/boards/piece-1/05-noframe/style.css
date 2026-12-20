@@ -1,5 +1,5 @@
-/* 05-noframe — flat #0F1720 page, no frame at all: the felt IS the board, just a
-   rounded rectangle; no header bar, topbar controls tucked into the panel.
+/* 05-noframe — flat #0F1720 page, felt board with a proportional #6B4423 frame;
+   no header bar, topbar controls tucked into the panel.
    Sized by CSS ratio (no container queries): aspect-ratio + % width + height cap. */
 
 :root {
@@ -60,13 +60,13 @@ body {
   position: relative;
 }
 
-/* the felt itself: rounded rectangle, no border, no shadow edge */
+/* the flat felt board inside a proportional wood frame */
 .frame {
   position: absolute;
   inset: 0;
   border: none;
   border-radius: 28px;
-  background: var(--felt);
+  background: #6B4423;
   overflow: hidden;
   box-shadow: none;
 }
@@ -74,7 +74,8 @@ body {
 #playfield {
   position: absolute;
   inset: 0;
-  border-radius: inherit;
+  margin: 1.4%;
+  border-radius: 16px;
   background: var(--felt);
 }
 

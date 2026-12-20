@@ -19,7 +19,8 @@
       "P107",
       "P108",
       "P109",
-      "P110"
+      "P110",
+      "P111"
     ],
     "expect": {
       "pass": true
@@ -45,7 +46,8 @@
       "P107",
       "P108",
       "P109",
-      "P110"
+      "P110",
+      "P111"
     ],
     "expect": {
       "pass": true
@@ -71,7 +73,8 @@
       "P107",
       "P108",
       "P109",
-      "P110"
+      "P110",
+      "P111"
     ],
     "expect": {
       "pass": true
@@ -97,7 +100,8 @@
       "P107",
       "P108",
       "P109",
-      "P110"
+      "P110",
+      "P111"
     ],
     "expect": {
       "pass": true
@@ -123,7 +127,8 @@
       "P107",
       "P108",
       "P109",
-      "P110"
+      "P110",
+      "P111"
     ],
     "expect": {
       "pass": true
@@ -149,7 +154,8 @@
       "P107",
       "P108",
       "P109",
-      "P110"
+      "P110",
+      "P111"
     ],
     "expect": {
       "pass": true
@@ -175,7 +181,8 @@
       "P107",
       "P108",
       "P109",
-      "P110"
+      "P110",
+      "P111"
     ],
     "expect": {
       "pass": true
@@ -201,7 +208,8 @@
       "P107",
       "P108",
       "P109",
-      "P110"
+      "P110",
+      "P111"
     ],
     "expect": {
       "pass": true
@@ -212,7 +220,7 @@
     "phase": "piece",
     "board": "piece-1/broken-same-colour-as-page",
     "side": "n-a",
-    "rule": "The board has the page's colour and no edge.",
+    "rule": "The board is the same colour as the page, so its frame shows but the board itself is the page's colour, off the spec's #1E6B4A.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md",
     "plant": {
       "css": ""
@@ -227,20 +235,21 @@
       "P107",
       "P108",
       "P109",
-      "P110"
+      "P110",
+      "P111"
     ],
     "expect": {
       "told": {
-        "check": "P103",
-        "aspect": "none",
+        "check": "P109",
+        "aspect": "colour",
         "stage": 1
       },
       "text": {
         "must": [
-          "on the left of the screen, filling it"
+          "flat all over"
         ],
         "measured": [
-          "nothing on the page changed"
+          "the board is"
         ]
       }
     }
@@ -265,7 +274,8 @@
       "P107",
       "P108",
       "P109",
-      "P110"
+      "P110",
+      "P111"
     ],
     "expect": {
       "told": {
@@ -303,7 +313,8 @@
       "P107",
       "P108",
       "P109",
-      "P110"
+      "P110",
+      "P111"
     ],
     "expect": {
       "told": {
@@ -341,7 +352,8 @@
       "P107",
       "P108",
       "P109",
-      "P110"
+      "P110",
+      "P111"
     ],
     "expect": {
       "told": {
@@ -379,7 +391,8 @@
       "P107",
       "P108",
       "P109",
-      "P110"
+      "P110",
+      "P111"
     ],
     "expect": {
       "told": {
@@ -415,7 +428,8 @@
       "P107",
       "P108",
       "P109",
-      "P110"
+      "P110",
+      "P111"
     ],
     "expect": {
       "told": {
@@ -453,7 +467,8 @@
       "P107",
       "P108",
       "P109",
-      "P110"
+      "P110",
+      "P111"
     ],
     "expect": {
       "told": {
@@ -491,7 +506,8 @@
       "P107",
       "P108",
       "P109",
-      "P110"
+      "P110",
+      "P111"
     ],
     "expect": {
       "told": {
@@ -529,7 +545,8 @@
       "P107",
       "P108",
       "P109",
-      "P110"
+      "P110",
+      "P111"
     ],
     "expect": {
       "told": {
@@ -564,7 +581,8 @@
       "P107",
       "P108",
       "P109",
-      "P110"
+      "P110",
+      "P111"
     ],
     "expect": {
       "told": {
@@ -602,7 +620,8 @@
       "P107",
       "P108",
       "P109",
-      "P110"
+      "P110",
+      "P111"
     ],
     "expect": {
       "told": {
@@ -640,7 +659,8 @@
       "P107",
       "P108",
       "P109",
-      "P110"
+      "P110",
+      "P111"
     ],
     "expect": {
       "told": {
@@ -678,7 +698,8 @@
       "P107",
       "P108",
       "P109",
-      "P110"
+      "P110",
+      "P111"
     ],
     "expect": {
       "told": {
@@ -718,7 +739,8 @@
       "P107",
       "P108",
       "P109",
-      "P110"
+      "P110",
+      "P111"
     ],
     "expect": {
       "told": {

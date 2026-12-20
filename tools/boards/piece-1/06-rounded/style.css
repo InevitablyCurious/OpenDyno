@@ -1,4 +1,4 @@
-/* 06-rounded — flat #0F1720 page, thick #6B4423 frame with very rounded corners, header bar.
+/* 06-rounded — flat #0F1720 page, proportional #6B4423 frame with very rounded corners, header bar.
    Sized by container queries (container-type: size + cqw/cqh), like 01-light. */
 
 :root {
@@ -116,15 +116,16 @@ body {
 .frame {
   position: absolute;
   inset: 0;
-  border: 14px solid #6B4423;
+  border: 0;
   border-radius: 44px;
-  background: var(--felt);
+  background: #6B4423;
   overflow: hidden;
 }
 
 #playfield {
   position: absolute;
   inset: 0;
+  margin: 1.4%;
   border-radius: 28px;
   background: var(--felt);
 }

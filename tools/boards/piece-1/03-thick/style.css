@@ -1,4 +1,4 @@
-/* 03-thick — flat #0F1720 page, thick #6B4423 wooden frame around a felt board, header bar above the board.
+/* 03-thick — flat #0F1720 page, proportional #6B4423 wooden frame around a felt board, header bar above.
    Sizing container is #stage (the area below the header); board width derives from cqw/cqh. */
 
 :root {
@@ -122,16 +122,16 @@ body {
 .frame {
   position: absolute;
   inset: 0;
-  border: 22px solid #6B4423;
+  border: 0;
   border-radius: 28px;
-  background: var(--felt);
+  background: #6B4423;
   overflow: hidden;
-  box-shadow: 0 4px 14px rgba(95, 68, 38, 0.25);
 }
 
 #playfield {
   position: absolute;
   inset: 0;
+  margin: 1.4%;
   background: var(--felt);
 }
 

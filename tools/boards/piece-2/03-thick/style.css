@@ -1,7 +1,8 @@
 /* 03-thick — light page, thick wooden frame around a flat green felt, header bar above the board.
    Playing area is a 14-column grid: [6 points][bar][6 points][off-tray].
    The bar and off-tray are flat spec colours.
-   Sizing container is #stage (the area below the header); board width derives from cqw/cqh. */
+   Sizing container is #stage (the area below the header); board width derives from cqw/cqh.
+   The frame is a proportional rim (1.4% of the board's width on every side). */
 
 :root {
   --bg: #0F1720;
@@ -126,15 +127,16 @@ body {
 .frame {
   position: absolute;
   inset: 0;
-  border: 22px solid #6B4423;
+  border: 0;
   border-radius: 28px;
-  background: var(--felt);
-  box-shadow: 0 2px 5px rgba(95, 68, 38, 0.22);
+  background: #6B4423;
+  overflow: hidden;
 }
 
 #playfield {
   position: absolute;
   inset: 0;
+  margin: 1.4%;
   background: var(--felt);
   border-radius: 6px;
   display: grid;
@@ -142,12 +144,10 @@ body {
   grid-template-rows: 1fr;
 }
 
-/* bar: flat spec colour. Negative block margins let it run from the top edge
-   of the board to the bottom edge, joining the thick frame's top and bottom rails. */
+/* bar: flat spec colour, full felt height. */
 #playfield > [data-testid="bar"] {
   grid-column: 7;
   grid-row: 1;
-  margin: -22px 0;
   background: var(--bar);
 }
 
@@ -155,7 +155,6 @@ body {
 #playfield > [data-testid="off-tray"] {
   grid-column: 14;
   grid-row: 1;
-  margin: -22px 0;
   background: var(--tray);
 }
 

@@ -17,6 +17,7 @@ from harness.adapters.challenge import (
     _OpencodeRunStats,
 )
 from harness.adapters.challenge.constants import _REGRESSION_HEADER
+from harness.adapters.challenge.messages import naming_rules_for, non_rollback_message
 from harness.adapters.challenge.runner import _FIRST_MESSAGE_PREAMBLE
 from harness.adapters.docker_worker import ImageFingerprint
 from harness.prompt_pack import Phase
@@ -282,8 +283,15 @@ def test_prompts_are_delivered_over_the_serve_session_never_on_argv(
 
     assert result.verdict == "PASS"
     # The fakes' single phase is K=1: its repair message names only the tags
-    # the spec through phase 1 names (_constraints_for).
-    feedback_prompt = runner._build_feedback_prompt(checks=[REAL_CHECK], phase_index=1)
+    # the spec through phase 1 names (_constraints_for), and the conformance
+    # block closes the message.
+    feedback_prompt = non_rollback_message(
+        problem_speak=runner._build_feedback_prompt(checks=[REAL_CHECK], phase_index=1),
+        phase_index=1,
+        phase_name="Layer 3 — build 1",
+        constraints=runner._constraints_for(1),
+        naming_rules=naming_rules_for(1),
+    )
     # The build text is the PACK's message for the phase being built
     # (`build_step_message(1)`), never a chunk list the runner assembled.
     assert delivered == [
@@ -391,10 +399,17 @@ def test_feedback_gap_folds_pass_verdict_into_failure_feedback_with_sidecar_fide
     )
     # REAL_CHECK failed in BOTH of the last two attempts, so it is a repeat and
     # renders as that gate's second-sighting line — the gradient, per gate.
-    failure_feedback = runner._build_feedback_prompt(
-        checks=[REAL_CHECK],
-        repeat_complaints={REAL_CHECK},
+    # The runner closes every troubleshooting message with the conformance block.
+    failure_feedback = non_rollback_message(
+        problem_speak=runner._build_feedback_prompt(
+            checks=[REAL_CHECK],
+            repeat_complaints={REAL_CHECK},
+            phase_index=1,
+        ),
         phase_index=1,
+        phase_name="Layer 3 — build 1",
+        constraints=runner._constraints_for(1),
+        naming_rules=naming_rules_for(1),
     )
     assert (
         "I've checked your resolution for the problems that were given before, "
@@ -417,10 +432,14 @@ def test_feedback_gap_folds_pass_verdict_into_failure_feedback_with_sidecar_fide
     assert prompt_texts[0] == "BUILD STEP 1"
     # Feedback 1 — the player's FIRST report, so the first-pass opener. Nothing
     # newly passed after attempt 1, so no pass verdict rides along.
-    assert prompt_texts[
-        1
-    ] == f"{_FIRST_MESSAGE_PREAMBLE}\n\n" + runner._build_feedback_prompt(
-        checks=[REAL_PASS1, REAL_CHECK], phase_index=1
+    assert prompt_texts[1] == f"{_FIRST_MESSAGE_PREAMBLE}\n\n" + non_rollback_message(
+        problem_speak=runner._build_feedback_prompt(
+            checks=[REAL_PASS1, REAL_CHECK], phase_index=1
+        ),
+        phase_index=1,
+        phase_name="Layer 3 — build 1",
+        constraints=runner._constraints_for(1),
+        naming_rules=naming_rules_for(1),
     )
     assert runner._humanize_check(REAL_PASS2) not in prompt_texts[1], (
         "a stage-2 problem is withheld while stage 1 still fails"

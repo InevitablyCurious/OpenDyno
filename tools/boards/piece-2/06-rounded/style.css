@@ -125,14 +125,15 @@ body {
 .frame {
   position: absolute;
   inset: 0;
-  border: 14px solid #6B4423;
+  border: 0;
   border-radius: 44px;
-  background: var(--felt);
+  background: #6B4423;
 }
 
 #playfield {
   position: absolute;
   inset: 0;
+  margin: 1.4%;
   border-radius: 28px;
   background: var(--felt);
   display: grid;
@@ -141,12 +142,10 @@ body {
 }
 
 /* bar: flat spec colour with one small central seam (a 2px groove, under 15% of
-   the bar) marking it as a folding board's bar. Negative block margins let it
-   run the full board height (felt top-to-bottom and into the top/bottom frame rails). */
+   the bar) marking it as a folding board's bar, full felt height. */
 #playfield > [data-testid="bar"] {
   grid-column: 7;
   grid-row: 1;
-  margin: -14px 0;
   background-color: var(--bar);
   background-image: linear-gradient(90deg,
     transparent calc(50% - 1px),
@@ -156,13 +155,12 @@ body {
 }
 
 /* off-tray: flat spec colour at the right end, flush with the felt's right edge,
-   full board height, rounded right corners following the inner frame curve. */
+   full felt height, rounded right corners following the inner frame curve. */
 #playfield > [data-testid="off-tray"] {
   grid-column: 14;
   grid-row: 1;
-  margin: -14px 0;
   background: var(--tray);
-  border-radius: 0 30px 30px 0;
+  border-radius: 0 28px 28px 0;
 }
 
 #pointHints,

@@ -2,8 +2,8 @@
 
 WHY. The owner's layered build is fourteen phases whose order, names and grader
 layers live in the prompt pack (phase-plan.json), never in Python. Every
-build-step message is the approved header plus the WHOLE spec, so a fresh
-context always sees all fourteen phases under their labels.
+build-step message is the approved header plus the spec so far (phases 1..K),
+so a fresh context always sees phases 1..K under their labels.
 """
 
 from __future__ import annotations
@@ -20,9 +20,9 @@ PACK = default_pack()
 
 HEADER = (
     "This build has {N} phases. You are in phase {K}: {name}. The build spec so "
-    "far follows, ending with this phase. Build only what phase {K} asks for — "
-    "don't build anything from an earlier or later phase now. Earlier phases "
-    "are done and must keep working."
+    "far follows, ending with this phase. Build only what phase {K} asks for, "
+    "nothing more — not even a part you know the finished game will need; each "
+    "part comes in its own phase. Earlier phases are done and must keep working."
 )
 
 EXPECTED = [
@@ -174,14 +174,13 @@ def test_the_repair_tag_list_never_names_a_later_phases_tag() -> None:
         return rest.split(", ")
 
     # Phase 4 (piece 1: board and side panel) names the static board tags and
-    # nothing got only by a later piece. (`bar` and `die` are already named by the
-    # backend chunks' spec text, so they are not "later" tags.)
+    # nothing got only by a later piece. (`bar` is already named by the backend
+    # chunks' spec text; `checker` and `die` are named up front from piece 1.)
     four = tags(ChallengeRunner._constraints_for(4))
     assert "board" in four and "checkerLayer" in four
     for later in (
         "point",
         "off-tray",
-        "checker",
         "checkerCount",
         "hint",
         "fastForwardBtn",
@@ -190,10 +189,31 @@ def test_the_repair_tag_list_never_names_a_later_phases_tag() -> None:
     # Phase 5 (piece 2: bar and off tray) adds bar and off-tray.
     five = tags(ChallengeRunner._constraints_for(5))
     assert "bar" in five and "off-tray" in five
-    for later in ("point", "checker", "checkerCount", "hint", "fastForwardBtn"):
+    for later in ("point", "checkerCount", "hint", "fastForwardBtn"):
         assert later not in five, later
-    # Phase 6 (piece 3: the 24 points) adds point and still no checkers.
+    # Phase 6 (piece 3: the 24 points) adds point; checker was named from piece 1.
     six = tags(ChallengeRunner._constraints_for(6))
-    assert "point" in six and "checker" not in six
+    assert "point" in six and "checker" in six
     assert ChallengeRunner._constraints_for(14) == _CONSTRAINTS
     assert ChallengeRunner._constraints_for(None) == _CONSTRAINTS
+
+
+def test_checker_and_die_named_from_piece_one() -> None:
+    from harness.adapters.challenge import ChallengeRunner
+
+    def tags(block: str) -> list[str]:
+        line = next(
+            l for l in block.splitlines() if l.startswith("- the data-testid tags: ")
+        )
+        rest = line.split(": ", 1)[1].replace("; and on the dynamic elements ", ", ")
+        return rest.split(", ")
+
+    # Phase 3 is before piece 1. `die` was ALREADY named from phase 1
+    # (chunk-01.md:46 has a backticked `die` parameter in a JSDoc signature), so
+    # `die` is in the keep-list from phase 3 too — do NOT assert "die not in
+    # phase 3"; the piece-1 line re-names `die` and newly names `checker`.
+    assert "checker" not in tags(ChallengeRunner._constraints_for(3))
+    four = tags(ChallengeRunner._constraints_for(4))
+    assert "checker" in four and "die" in four
+    for later in ("point", "off-tray", "checkerCount", "hint", "fastForwardBtn"):
+        assert later not in four, later

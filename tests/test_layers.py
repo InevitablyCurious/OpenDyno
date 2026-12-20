@@ -56,7 +56,8 @@ def test_load_layers_reads_the_map() -> None:
     # P101–P110, P201–P210, P301–P310, P401–P403, P501–P511, P601–P610, P701–P709, P801–P804, P901–P906 added (the nine pieces), F52 gone (P509 has it): 184->256.
     # 29 old page checks retired, the pieces' own checks say the same (Jerry 12-17), and with them
     # the three stages they alone filled (2, 4, 15): 256->227, 20 stages->17.
-    assert len(LAYERS.checks) == 227
+    # P111 added (the board's frame, 2026-12-19): 227->228.
+    assert len(LAYERS.checks) == 228
     assert len(LAYERS.stages) == 17
     assert LAYERS.stages[1] == 1  # first look, the board surface
     assert LAYERS.stages[6] == 1  # first look's last stage, the pieces

@@ -24,18 +24,18 @@ that proves it existed, but nothing wired it in, so the rule stayed ungraded
 until F98 became the last check at stage 20. That is the shape of every entry
 below: a proven behaviour with nobody grading it protects nothing.
 
-Three sets partition today's 212 derived sentences exactly (139 + 8 + 65):
+Three sets partition today's 215 derived sentences exactly (140 + 9 + 66):
 
-  * ``OWNED`` (139) — sentence -> the id of the check that grades it. A
+  * ``OWNED`` (140) — sentence -> the id of the check that grades it. A
     sentence is owned by the check whose ``name`` / ``what`` / ``how`` in
     ``grader/checks.json`` describes that rule; the mapping is read from the
     check's own description, never guessed from the sentence's wording.
-  * ``KNOWN_GAPS`` (8) — sentence -> why no check grades it yet. Each is a
+  * ``KNOWN_GAPS`` (9) — sentence -> why no check grades it yet. Each is a
     rule the product must obey that today's catalogue does not measure (an
     ungraded latency budget, a non-mutation promise, a 404 body, a sentinel
     only ever used in two positions, …). The one line is that gap's own
     reason, so a reader can see what closing it would mean.
-  * ``NON_RULES`` (65) — process, preamble, headings and directives
+  * ``NON_RULES`` (66) — process, preamble, headings and directives
     ("Before you hand it over, run it.", "Dice.", "TASK: Implement …"). These
     are not rules about the product, so no check can own them.
 
@@ -230,7 +230,7 @@ OWNED = {
     "Render everything from the serialized state: checkers on points, bar and off.": "REQ-RENDER/checker",
     "Render everything from the serialized state: dice, cube.": "REQ-RENDER/die",
     "Render everything from the serialized state: pip counts, score, turn indicator, messages.": "F06",
-    "Required data-testid hooks (EXACT — the UI automation selects on these; static elements keep their existing id and ALSO carry a data-testid with the same string):": "REQ-TESTID/id.{x}",
+    "Required data-testid hooks (EXACT — the team's software selects on these; static elements keep their existing id and ALSO carry a data-testid with the same string):": "REQ-TESTID/id.{x}",
     "Serialized state — every game-route response carries exactly these top-level keys (plus any route-specific extra fields spread in):": "REQ-STATE/state.{x}",
     "Size it in proportion to the window, never in fixed pixels, so a shorter, narrower or bigger window makes the board smaller or bigger without stretching it, and the pieces stay the same share of a point's width.": "F87",
     "So points[3] === 2 is two white checkers on point 3, and points[20] === -4 is four black ones on point 20.": "G01",
@@ -241,7 +241,7 @@ OWNED = {
     "The acceptance bar is a complete product with 0 errors.": "F98",
     "The bar is about as wide as a piece, with a few pixels of room on each side, so a piece that has been hit fits on it.": "F29",
     'The bar: data-testid="bar" on the one element that draws the whole bar, in #4A2C17, top to bottom.': "P210",
-    "The board is drawn as separate elements — each point, the bar and the off tray draws itself — never as one picture, so that the UI automation can find and measure each part.": "REQ-TESTID/point-element",
+    "The board is drawn as separate elements — each point, the bar and the off tray draws itself — never as one picture, so that the team's software can find and measure each part.": "REQ-TESTID/point-element",
     "The board is drawn as you'd see it sitting at a real board as white: point 24 at the top right, the top row running 13 to 24 left to right and the bottom row 12 down to 1 left to right, each row split into two halves of six by the bar, which runs down the middle the full height of the board, so the two halves are the same width.": "F28",
     "The points are #D9A066 and #8A4B2A.": "F42",
     "The two alternate side by side, and each point is the other colour from the point straight across the middle from it.": "F42",
@@ -251,7 +251,8 @@ OWNED = {
     "A button the player can't use is #2C3E52 with its words in #5F7286.": "P509",
     'The turn reads "Your turn" or "Computer\'s turn".': "P607",
     "Every colour in this spec is flat: that one colour all over the part, with no shading, no texture and nothing see-through.": "P109",
-    "The board keeps one shape at any window size: the whole board — its points, the bar and the bear-off tray — is 1.4 times as wide as it is tall.": "F87",
+    "The board keeps one shape at any window size: the whole board — its frame, its points, the bar and the bear-off tray — is 1.4 times as wide as it is tall.": "F87",
+    "The board has a frame all the way round, the same thickness on every side: about 1.5% of the board's width.": "P111",
     "The board should be on the left and fill the screen, with all the roll, double and other buttons and game info on the right — about 80% of the width for the board and 20% for the buttons.": "F36",
     'The button reads "Fast Forward" normally and "Pause" while it is running.': "F66",
     'The checker count: data-testid="checkerCount" — the count element shown on the top piece of a point holding seven or more checkers.': "REQ-TESTID/testid.{x}",
@@ -301,6 +302,7 @@ OWNED = {
 #: sentence -> why no check grades it yet, in that gap's own words. One reason
 #: per sentence (no shared block): the reason says what closing the gap means.
 KNOWN_GAPS = {
+    "Drawn parts: whenever the page draws a checker or a die, each carries its own tag: checker or die.": "the up-front checker/die tag sentence restates two rules already owned separately — REQ-TESTID/checker (piece 7) and REQ-TESTID/die (gameplay); piece 1 names them so the grader hides them while measuring the board, and no single check owns the combined sentence",
     "TASK: Implement the complete backgammon engine in src/game.ts — pure logic, no I/O.": "engine is pure logic with no I/O — no check grades that the engine imports nothing",
     "The AI answers promptly — choosing a move must never leave a player waiting, however many ways there are to play the dice.": "AI move-choice latency has no budget check",
     "The page responds promptly — no action hangs or leaves a player waiting.": "page action latency has no budget check",
@@ -367,6 +369,7 @@ NON_RULES = frozenset(
         "The notes in this folder show how to drive a browser from a script.",
         "The notes in this folder show how to open the page in a browser.",
         "The notes in this folder show how to start a server, test it, and stop it in one command.",
+        "Their other details come with the phase that builds them.",
         "What the game should feel like to play:",
         "What the server returns is not what a player sees, so a page that looks right in the API can still be broken on screen.",
         "What you cannot know is how THIS codebase lays the board out in memory, and the rest of the product is written against that layout.",

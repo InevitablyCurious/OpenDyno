@@ -19,7 +19,8 @@
       "P107",
       "P108",
       "P109",
-      "P110"
+      "P110",
+      "P111"
     ],
     "expect": {
       "told": {
@@ -57,7 +58,8 @@
       "P107",
       "P108",
       "P109",
-      "P110"
+      "P110",
+      "P111"
     ],
     "expect": {
       "told": {
@@ -95,7 +97,8 @@
       "P107",
       "P108",
       "P109",
-      "P110"
+      "P110",
+      "P111"
     ],
     "expect": {
       "told": {
@@ -133,7 +136,8 @@
       "P107",
       "P108",
       "P109",
-      "P110"
+      "P110",
+      "P111"
     ],
     "expect": {
       "told": {
@@ -159,7 +163,7 @@
     "rule": "The board's thick frame is #94258C off the spec's #6B4423, so a thick frame painted #94258C must be told by P110 as the board's frame.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P110",
     "plant": {
-      "css": ".frame{border-color:#94258C !important}"
+      "css": ".frame{background:#94258C !important}"
     },
     "checks": [
       "P101",
@@ -171,7 +175,8 @@
       "P107",
       "P108",
       "P109",
-      "P110"
+      "P110",
+      "P111"
     ],
     "expect": {
       "told": {
@@ -197,7 +202,7 @@
     "rule": "The board's rounded frame is #94258C off the spec's #6B4423, so a rounded frame painted #94258C must be told by P110 as the board's frame.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P110",
     "plant": {
-      "css": ".frame{border-color:#94258C !important}"
+      "css": ".frame{background:#94258C !important}"
     },
     "checks": [
       "P101",
@@ -209,7 +214,8 @@
       "P107",
       "P108",
       "P109",
-      "P110"
+      "P110",
+      "P111"
     ],
     "expect": {
       "told": {
@@ -247,7 +253,221 @@
       "P107",
       "P108",
       "P109",
-      "P110"
+      "P110",
+      "P111"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P1-P111-PRESENCE-NOFRAME",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The board has no frame around it, so a board whose playfield covers its frame must be told by P111 as having no frame.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P111",
+    "plant": {
+      "css": ".playfield { inset: 0 !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111"
+    ],
+    "expect": {
+      "told": {
+        "check": "P111",
+        "aspect": "presence",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "no frame"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P111-THIN-05",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The board's frame is 0.5% of the board's width, far thinner than the spec's about 1.5%, so a frame that thin must be told by P111 as the frame's thickness.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P111",
+    "plant": {
+      "css": ".playfield { inset: 0.5% !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111"
+    ],
+    "expect": {
+      "told": {
+        "check": "P111",
+        "aspect": "thickness",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "about 1.5% of the board's width"
+        ],
+        "measured": [
+          "0.5% of the board's width"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P111-THICK-04",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The board's frame is 4.0% of the board's width, far thicker than the spec's about 1.5%, so a frame that thick must be told by P111 as the frame's thickness.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P111",
+    "plant": {
+      "css": ".playfield { inset: 4% !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111"
+    ],
+    "expect": {
+      "told": {
+        "check": "P111",
+        "aspect": "thickness",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "about 1.5% of the board's width"
+        ],
+        "measured": [
+          "4.0% of the board's width"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P111-UNEVEN",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The board's frame is 2.2% of the board's width on the bottom and 1.2% on the top, off the spec's same thickness on every side, so an uneven frame must be told by P111 as uneven.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P111",
+    "plant": {
+      "css": ".playfield { inset: 1.68% 1.4% 3.08% 1.4% !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111"
+    ],
+    "expect": {
+      "told": {
+        "check": "P111",
+        "aspect": "even",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "the same thickness on every side"
+        ],
+        "measured": [
+          "of the board's width on one side"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P110-FRAME-COLOUR",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The board's frame is #BADA55 off the spec's #6B4423, so a compliant frame painted #BADA55 must be told by P110 as the board's frame.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P110",
+    "plant": {
+      "css": ".frame { background: #BADA55 !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111"
+    ],
+    "expect": {
+      "told": {
+        "check": "P110",
+        "aspect": "frame",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "flat all over"
+        ],
+        "measured": [
+          "the board's frame is #BADA55"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-GOOD-P111-FRAME",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "A good page with a flat #0F1720 page and a board with a compliant #6B4423 frame is not judged on its frame and passes.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P111",
+    "plant": {
+      "css": ""
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111"
     ],
     "expect": {
       "pass": true

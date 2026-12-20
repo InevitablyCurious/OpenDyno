@@ -1,1 +1,1 @@
-Their automation drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged "playfield" — the playing area.
+Their software drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged "playfield" — the playing area.

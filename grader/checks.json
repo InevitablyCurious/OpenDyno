@@ -1053,6 +1053,12 @@
       "how": "Reads the colours along the window's own edge, the board aside: the commonest of them, the panel's and the frame's aside, must be the page's. Reads the frame between the board's outer line and its inner one: under 85% fails; a board without a frame, or one 2 px or thinner, isn't judged, and a frame cut off by the window waits for that to be told.",
       "looks": "page"
     },
+    "P111": {
+      "name": "The board's frame",
+      "what": "The board has a frame all the way round: on all four sides, about 1% to 2.5% of the board's width, and the same thickness on every side.",
+      "how": "Reads the frame between the board's outer line and its inner one: fails when the board has no frame, when a side is under 0.9% or over 2.5% of the board's width, or when one side is more than half again the thinnest; a frame cut off by the window waits for that to be told.",
+      "looks": "page"
+    },
     "P511": {
       "name": "The panel's colour",
       "what": "The panel the buttons stand on is the colour the spec gives.",
@@ -1479,6 +1485,7 @@
         "P608",
         "P609",
         "P110",
+        "P111",
         "P511",
         "P610",
         "P701",

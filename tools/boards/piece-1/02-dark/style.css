@@ -1,4 +1,4 @@
-/* 02-dark — flat #0F1720 page, felt board, thin #6B4423 frame line, no header bar.
+/* 02-dark — flat #0F1720 page, felt board with a proportional #6B4423 frame, no header bar.
    Sizing container is #app (the full page); board width derives from cqw/cqh. */
 
 :root {
@@ -60,16 +60,16 @@ body {
 .frame {
   position: absolute;
   inset: 0;
-  border: 1px solid #6B4423;
+  border: 0;
   border-radius: 8px;
-  background: var(--felt);
+  background: #6B4423;
   overflow: hidden;
-  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5);
 }
 
 #playfield {
   position: absolute;
   inset: 0;
+  margin: 1.4%;
   background: var(--felt);
 }
 

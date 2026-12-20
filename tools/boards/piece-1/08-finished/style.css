@@ -58,7 +58,7 @@ select { flex: 1; min-width: 0; background: var(--bg); color: var(--text); }
   padding: 1.4%;
 }
 .playfield {
-  position: absolute; inset: 1.4%;
+  position: absolute; inset: 0; margin: 1.4%;
   display: grid;
   grid-template-columns: repeat(6, 1fr) 6.5% repeat(6, 1fr) 9%;
   grid-template-rows: 1fr 1fr;

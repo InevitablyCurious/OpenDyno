@@ -146,7 +146,8 @@ def test_the_roll_back_sentence_has_one_full_stop(
     agent = _agent()
     agent.phase("rollback-3", _roll_back("good-1"))
     _run(tmp_path, monkeypatch, agent, _pass(), _pass(), _fail(CONSOLE), *[_pass()] * 3)
-    assert ".." not in agent.prompts_for("rollback-3")[0]
+    opening = agent.prompts_for("rollback-3")[0].split("\n\n", 1)[0]
+    assert ".." not in opening
 
 
 # ── THE GRADER, NOT THE MODEL ───────────────────────────────────────────────

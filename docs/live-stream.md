@@ -73,6 +73,14 @@ a breaking change; readers must tolerate both.
 gate wall fill in during a run rather than snapping to a finished state at cell
 end.
 
+> **`method` marks a troubleshooting round.** On a troubleshooting round (any
+> round after a phase's first build grade), `gate.result`, `attempt.end`,
+> `phase.start`, `piece.rollback` and the attempt report each carry
+> `method: "roll-back"` or `method: "non-roll-back"`; a build round carries no
+> `method`. `roll-back` means this round rolled the build back to the last good
+> tag and rebuilt, `non-roll-back` means ordinary feedback — so a reader can
+> tell at a glance whether a round rewound or just asked for changes.
+
 > **`serve_url`/`serve_host_port` is the agent attach, not the built app.** On
 > `cell.start` those fields name the cell's opencode AGENT live-view (the
 > `opencode attach` endpoint) — not the graded backgammon app. The built app's

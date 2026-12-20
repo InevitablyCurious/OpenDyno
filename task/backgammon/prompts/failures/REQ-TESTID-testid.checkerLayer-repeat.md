@@ -1,1 +1,1 @@
-They looked again after your fix and still can't find an element tagged "checkerLayer" — the layer the checkers sit in. Their automation drives your app by looking for elements tagged with a set of exact names.
+They looked again after your fix and still can't find an element tagged "checkerLayer" — the layer the checkers sit in. Their software drives your app by looking for elements tagged with a set of exact names.

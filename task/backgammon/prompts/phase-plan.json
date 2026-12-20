@@ -98,7 +98,7 @@
       "REQ-DEBUG/debug.roll",
       "REQ-DEBUG/debug.roll.error"
     ] },
-    { "index": 4, "name": "Board and side panel", "layer": null, "file": "pieces/01-board-and-side-panel.md", "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110"], "rollback": "ask" },
+    { "index": 4, "name": "Board and side panel", "layer": null, "file": "pieces/01-board-and-side-panel.md", "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111"], "rollback": "ask" },
     { "index": 5, "name": "Bar and off tray", "layer": null, "file": "pieces/02-bar-and-off-tray.md", "checks": [
       "P201",
       "P202",

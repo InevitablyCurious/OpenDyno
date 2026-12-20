@@ -34,6 +34,9 @@ export interface Look {
   colours: { hex: string; share: number }[];
   /** The colours of the frame around it, or null where it has none to speak of. */
   frame: { hex: string; share: number }[] | null;
+  /** The frame's thickness in px on each side, measured through the solid frame colour from the board's outer line.
+   *  A side with no frame band reads 0; the whole field is null where the board has no frame to speak of (frame === null). */
+  frameSides: { left: number; right: number; top: number; bottom: number } | null;
   /** The share of it that what is behind it shows through. */
   through: number;
   /** How clearly it stands in the picture: "clear", "faint" or "none". */
@@ -234,6 +237,38 @@ function read(desk: Page, pictures: Pictures): Promise<Omit<Look, "cut" | "windo
         }
       }
       const frame = planks ? named(wood, planks) : null;
+      // Each side's real thickness: the run of solid frame-coloured pixels in from the outer line, read along a
+      // middle line (the bare picture has the bar and tray hidden, so the scan sees only frame then board).
+      const frameSides = (() => {
+        if (frame === null) return null;
+        const woodColour = [...wood].sort((a, b) => b[1] - a[1])[0]?.[0];
+        if (woodColour === undefined) return null;
+        const ref = [(woodColour >> 16) & 255, (woodColour >> 8) & 255, woodColour & 255];
+        // The same plank test the frame tally uses, plus a match to the frame's colour: the bare board behind the frame is solid too.
+        const plank = (i: number) => apart(B.d, i, none.d, i) > 2 && apart(B.d, i, B2.d, i) <= 4;
+        const same = (i: number) => Math.max(Math.abs(B.d[i] - ref[0]), Math.abs(B.d[i + 1] - ref[1]), Math.abs(B.d[i + 2] - ref[2])) <= 45;
+        // The outer line is the last solid edge, so a translucent anti-aliasing halo can sit on it: skip leading
+        // halo pixels (painted, yet showing the plain background through) before counting the solid frame run.
+        const halo = (i: number) => apart(B.d, i, none.d, i) > 2 && apart(B.d, i, B2.d, i) > 4;
+        const run = (x: number, y: number, dx: number, dy: number): number => {
+          let n = 0, leading = true;
+          for (let px = x, py = y; px >= 0 && py >= 0 && px < w && py < h; px += dx, py += dy) {
+            const i = 4 * (py * w + px);
+            if (leading && halo(i)) continue;
+            leading = false;
+            if (!plank(i) || !same(i)) break;
+            n += 1;
+          }
+          return n;
+        };
+        const midX = Math.floor(drawn.x + drawn.w / 2), midY = Math.floor(drawn.y + drawn.h / 2);
+        return {
+          left: run(drawn.x, midY, 1, 0),
+          right: run(right - 1, midY, -1, 0),
+          top: run(midX, drawn.y, 0, 1),
+          bottom: run(midX, bottom - 1, 0, -1),
+        };
+      })();
       const tally = new Map<number, number>();
       let paint = 0, glass = 0;
       const inset = Math.min(3, 0.1 * inner.w);
@@ -291,7 +326,7 @@ function read(desk: Page, pictures: Pictures): Promise<Omit<Look, "cut" | "windo
       // A board in the page's own colour is seen by its frame: three sides are enough to see it.
       const framed = side.filter((n, k) => n >= 0.6 * sideOf[k]).length >= 3;
       const seen = clear >= 0.5 * cells || framed ? "clear" : faint >= 0.25 * cells ? "faint" : "none";
-      return { drawn, outlines, colours, frame, through: glass / Math.max(1, paint), seen, covered: solid ? over / solid : 0 } as const;
+      return { drawn, outlines, colours, frame, frameSides, through: glass / Math.max(1, paint), seen, covered: solid ? over / solid : 0 } as const;
     }, pictures) as Promise<Omit<Look, "cut" | "window" | "picture" | "box"> | null>;
 }
 

@@ -25,6 +25,7 @@ PIECE1_CHECKS = [
     "P108",
     "P109",
     "P110",
+    "P111",
 ]
 PIECE2_CHECKS = PIECE1_CHECKS + [
     "P201",

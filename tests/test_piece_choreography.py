@@ -27,6 +27,7 @@ from typing import Any
 import pytest
 
 import harness.adapters.challenge as challenge_mod
+import harness.adapters.challenge.piece_loop as piece_loop_mod
 import harness.adapters.challenge.runner as runner_mod
 from harness.adapters.challenge import ChallengeRunner, _OpencodeRunStats
 from harness.live_stream import LiveStream
@@ -279,6 +280,9 @@ def _pack_factory(phases: list[Phase]) -> type:
         def build_step_message(self, k: int) -> str:
             return f"BUILD STEP {k}"
 
+        def phase_spec(self, k: int) -> str:
+            return f"PHASE SPEC {k}"
+
         def cumulative_checks(self, up_to_index: int) -> tuple[str, ...]:
             merged: dict[str, None] = {}
             for phase in phases:
@@ -382,7 +386,9 @@ def _wire_cell(
     resume_phase: int | None = None,
 ) -> _Harness:
     _patch_fake_docker(monkeypatch)
-    monkeypatch.setattr(runner_mod, "PromptPack", _pack_factory(plan or _piece_plan()))
+    fake_pack = _pack_factory(plan or _piece_plan())
+    monkeypatch.setattr(runner_mod, "PromptPack", fake_pack)
+    monkeypatch.setattr(piece_loop_mod, "PromptPack", fake_pack)
     if resume_checkpoint is not None:
         runner = ChallengeRunner(
             task_dir=TASK_DIR,
@@ -531,6 +537,8 @@ def test_old_broke_rollback_to_good_base_is_verified_and_wins_the_piece(
     assert "Roll back to the commit tagged good-base" in rb_prompt
     assert COMMIT_TEXT in rb_prompt
     assert "{what was measured}" not in rb_prompt and "{last good}" not in rb_prompt
+    assert "PHASE SPEC 2" in rb_prompt
+    assert "You are working on phase 2: Piece 1." in rb_prompt
 
     # (b) The TREE: the broken file is gone, the rebuilt piece is in.
     assert not (h.worktree / "public/broken.txt").exists()
@@ -623,6 +631,9 @@ def test_old_broke_ignored_by_agent_restores_from_good_snapshot(
     restore_prompt = agent.prompts_for("restore-2")[0]
     assert RESTORED_TEXT in restore_prompt
     assert COMMIT_TEXT in restore_prompt
+    assert "PHASE SPEC 2" in restore_prompt
+    assert "You are working on phase 2: Piece 1." in restore_prompt
+    assert "Build this piece again." not in restore_prompt
     restores = [e for e in result.piece_events if e["type"] == "restore"]
     assert len(restores) == 1 and restores[0]["who"] == "harness"
     assert any(
@@ -668,7 +679,11 @@ def test_rollback_to_wrong_commit_is_detected_and_restored_from_snapshot(
     assert len(restores) == 1 and restores[0]["who"] == "harness", (
         f"a wrong-ref reset must be detected and restored: {result.piece_events}"
     )
-    assert RESTORED_TEXT in agent.prompts_for("restore-2")[0]
+    restore_prompt = agent.prompts_for("restore-2")[0]
+    assert RESTORED_TEXT in restore_prompt
+    assert "PHASE SPEC 2" in restore_prompt
+    assert "You are working on phase 2: Piece 1." in restore_prompt
+    assert "Build this piece again." not in restore_prompt
     assert any(
         r["kind"] == "piece.rollback" and r.get("who") == "harness"
         for r in h.live_rows()
@@ -755,6 +770,8 @@ def test_old_broke_and_new_wrong_rollback_message_names_only_the_old_broke_findi
     assert _told(F69_CHECK) not in rb_prompt, (
         "the new piece's own complaint is not swept into the rollback message"
     )
+    assert "PHASE SPEC 2" in rb_prompt
+    assert "You are working on phase 2: Piece 1." in rb_prompt
     rollbacks = [e for e in result.piece_events if e["type"] == "rollback"]
     assert len(rollbacks) == 1
     assert _told(G01_CHECK) in rollbacks[0]["reason"]
@@ -788,6 +805,7 @@ def test_new_piece_wrong_only_repairs_in_place_with_no_rollback(
     assert COMMIT_TEXT in feedback_prompt
     assert "Roll back to the commit tagged" not in feedback_prompt
     assert ROLLBACK_TEXT.split("{what was measured}")[0] not in feedback_prompt
+    assert "You are working on phase 2:" in feedback_prompt
     assert not [e for e in result.piece_events if e["type"] == "rollback"]
     assert "piece.rollback" not in h.live_kinds()
     assert "good-base" in h.git_tags() and "good-1" in h.git_tags()
@@ -891,6 +909,9 @@ def test_third_failure_after_two_rollbacks_tells_every_old_broke_finding(
     assert _told(G01_CHECK) in third and _told(G02_CHECK) in third, (
         "the third failure must name every measured old-broke finding"
     )
+    for prompt in (first, second, third):
+        assert "PHASE SPEC 2" in prompt
+        assert "You are working on phase 2: Piece 1." in prompt
     rollbacks = [e for e in result.piece_events if e["type"] == "rollback"]
     assert len(rollbacks) == 3
     assert _told(G01_CHECK) in rollbacks[2]["reason"]
@@ -935,7 +956,11 @@ def test_damaged_history_is_detected_and_restored_from_snapshot(
     assert len(restores) == 1 and restores[0]["who"] == "harness", (
         f"{damage}: damaged history must be restored from the good snapshot: {result.piece_events}"
     )
-    assert RESTORED_TEXT in agent.prompts_for("restore-2")[0]
+    restore_prompt = agent.prompts_for("restore-2")[0]
+    assert RESTORED_TEXT in restore_prompt
+    assert "PHASE SPEC 2" in restore_prompt
+    assert "You are working on phase 2: Piece 1." in restore_prompt
+    assert "Build this piece again." not in restore_prompt
     assert any(
         r["kind"] == "piece.rollback" and r.get("who") == "harness"
         for r in h.live_rows()
@@ -1007,6 +1032,7 @@ def test_old_code_changed_but_old_checks_pass_takes_the_new_wrong_path(
     assert _told(F37_CHECK) in feedback_prompt
     assert COMMIT_TEXT in feedback_prompt
     assert "Roll back to the commit tagged" not in feedback_prompt
+    assert "You are working on phase 2:" in feedback_prompt
     assert not [e for e in result.piece_events if e["type"] == "rollback"]
     assert "piece.rollback" not in h.live_kinds()
     changed = _git(h.worktree, "diff", "--name-only", "good-base", "HEAD").splitlines()
@@ -1062,6 +1088,8 @@ def test_ask_rollback_pauses_unconditionally_shows_the_message_and_continues(
     assert "Roll back to the commit tagged good-base" in told
     assert COMMIT_TEXT in told
     assert "{what was measured}" not in told and "{last good}" not in told
+    assert "PHASE SPEC 2" in told
+    assert "You are working on phase 2: Piece 1." in told
     assert agent.phases() == ["initial-chunk-1", "initial-chunk-2", "rollback-2"]
     assert result.verdict == "PASS"
     assert "good-1" in h.git_tags()

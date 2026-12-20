@@ -24,6 +24,7 @@ from harness.prompt_pack import Phase, PromptPack, phase_label
 from harness.serve_client import WORKER_DIED
 
 from .constants import _HARNESS_LIMIT_REASONS
+from .messages import ROLLBACK_WORK, naming_rules_for, restore_message
 from .models import _OpencodeRunStats
 from .piece_git import (
     GOOD_SNAPSHOTS_DIR,
@@ -378,6 +379,7 @@ class PieceLoopMixin:
         active_cell: DockerCell,
         user_events_path: Path,
         cell_cost_usd: float,
+        what_broke: str,
     ) -> _OpencodeRunStats | None:
         """The model didn't roll back: do it for them and give the piece again.
 
@@ -416,10 +418,18 @@ class PieceLoopMixin:
             from_commit=None,
             to_commit=head,
             reason="the model did not roll back",
+            method=ROLLBACK_WORK,
         )
         pack = PromptPack(self.task_dir / "prompts")
-        message = (
-            pack.text("pieces/restored.md") + "\n\n" + pack.text("pieces/commit.md")
+        message = restore_message(
+            measured=what_broke,
+            restored=pack.text("pieces/restored.md"),
+            own_spec=pack.phase_spec(phase.index),
+            phase_index=phase.index,
+            phase_name=phase.name,
+            constraints=self._constraints_for(phase.index),
+            naming_rules=naming_rules_for(phase.index),
+            commit=pack.text("pieces/commit.md"),
         )
         self._append_user_event(
             kind="feedback",
@@ -430,11 +440,15 @@ class PieceLoopMixin:
         )
         self._write_worker_permission_config(worktree=worktree)
         state_before = _snapshot_state_hash(worktree)
+        self._round_method = ROLLBACK_WORK
         run = self._run_cell_attempt(
             active_cell=active_cell,
             run_label=run_label,
             phase=f"restore-{attempt}",
-            phase_label=phase_label(phase, "troubleshooting"),
+            phase_label={
+                **phase_label(phase, "troubleshooting"),
+                "method": ROLLBACK_WORK,
+            },
             prior_cost_usd=cell_cost_usd,
             kill_hook=active_cell.kill_worker_processes,
             stdin_text=message,

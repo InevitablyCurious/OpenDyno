@@ -456,8 +456,8 @@
       "repeat": "Your engine still leaves out an ordinary move when a checker could bear off: {measured}. With every checker home, both stay legal."
     },
     "E04": {
-      "first": "They ask your engine for the moves of a side shut out on the bar, and it fails. With no way in there are no moves, and the answer is an empty list.",
-      "repeat": "Your engine still fails when they ask for the moves of a side shut out on the bar. With no way in, the answer is an empty list."
+      "first": "They ask your engine for the moves of a side shut out on the bar, and it throws. With no way in there are no moves, and the answer is an empty list.",
+      "repeat": "Your engine still throws when they ask for the moves of a side shut out on the bar. With no way in, the answer is an empty list."
     },
     "E05": {
       "first": "Their checks of your engine: {measured}. A piece on the bar has to come back in before any other piece may move.",
@@ -668,196 +668,196 @@
       "repeat": "They read your state again after your fix and \"canDouble\" is still {measured}, not true or false. Without it they can't wire that part of their side up."
     },
     "REQ-TESTID/testid.scoreWhite": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"scoreWhite\" — the human player's score.",
-      "repeat": "They looked again after your fix and still can't find an element tagged \"scoreWhite\" — the human player's score. Their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"scoreWhite\" — the human player's score.",
+      "repeat": "They looked again after your fix and still can't find an element tagged \"scoreWhite\" — the human player's score. Their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.scoreBlack": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"scoreBlack\" — the AI's score.",
-      "repeat": "They looked again after your fix and still can't find an element tagged \"scoreBlack\" — the AI's score. Their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"scoreBlack\" — the AI's score.",
+      "repeat": "They looked again after your fix and still can't find an element tagged \"scoreBlack\" — the AI's score. Their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.difficulty": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"difficulty\" — the difficulty selector.",
-      "repeat": "They looked again after your fix and still can't find an element tagged \"difficulty\" — the difficulty selector. Their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"difficulty\" — the difficulty selector.",
+      "repeat": "They looked again after your fix and still can't find an element tagged \"difficulty\" — the difficulty selector. Their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.newGameBtn": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"newGameBtn\" — the new-game button.",
-      "repeat": "They looked again after your fix and still can't find an element tagged \"newGameBtn\" — the new-game button. Their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"newGameBtn\" — the new-game button.",
+      "repeat": "They looked again after your fix and still can't find an element tagged \"newGameBtn\" — the new-game button. Their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.board": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"board\" — the board itself.",
-      "repeat": "They looked again after your fix and still can't find an element tagged \"board\" — the board itself. Their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"board\" — the board itself.",
+      "repeat": "They looked again after your fix and still can't find an element tagged \"board\" — the board itself. Their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.playfield": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"playfield\" — the playing area.",
-      "repeat": "They looked again after your fix and still can't find an element tagged \"playfield\" — the playing area. Their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"playfield\" — the playing area.",
+      "repeat": "They looked again after your fix and still can't find an element tagged \"playfield\" — the playing area. Their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.checkerLayer": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"checkerLayer\" — the layer the checkers sit in.",
-      "repeat": "They looked again after your fix and still can't find an element tagged \"checkerLayer\" — the layer the checkers sit in. Their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"checkerLayer\" — the layer the checkers sit in.",
+      "repeat": "They looked again after your fix and still can't find an element tagged \"checkerLayer\" — the layer the checkers sit in. Their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.pointHints": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"pointHints\" — the area move hints appear in.",
-      "repeat": "They looked again after your fix and still can't find an element tagged \"pointHints\" — the area move hints appear in. Their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"pointHints\" — the area move hints appear in.",
+      "repeat": "They looked again after your fix and still can't find an element tagged \"pointHints\" — the area move hints appear in. Their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.turnIndicator": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"turnIndicator\" — whatever shows whose turn it is.",
-      "repeat": "They looked again after your fix and still can't find an element tagged \"turnIndicator\" — whatever shows whose turn it is. Their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"turnIndicator\" — whatever shows whose turn it is.",
+      "repeat": "They looked again after your fix and still can't find an element tagged \"turnIndicator\" — whatever shows whose turn it is. Their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.pipWhite": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"pipWhite\" — the human's pip count.",
-      "repeat": "They looked again after your fix and still can't find an element tagged \"pipWhite\" — the human's pip count. Their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"pipWhite\" — the human's pip count.",
+      "repeat": "They looked again after your fix and still can't find an element tagged \"pipWhite\" — the human's pip count. Their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.pipBlack": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"pipBlack\" — the AI's pip count.",
-      "repeat": "They looked again after your fix and still can't find an element tagged \"pipBlack\" — the AI's pip count. Their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"pipBlack\" — the AI's pip count.",
+      "repeat": "They looked again after your fix and still can't find an element tagged \"pipBlack\" — the AI's pip count. Their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.cube": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"cube\" — the doubling cube.",
-      "repeat": "They looked again after your fix and still can't find an element tagged \"cube\" — the doubling cube. Their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"cube\" — the doubling cube.",
+      "repeat": "They looked again after your fix and still can't find an element tagged \"cube\" — the doubling cube. Their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.cubeVal": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"cubeVal\" — the number on the cube.",
-      "repeat": "They looked again after your fix and still can't find an element tagged \"cubeVal\" — the number on the cube. Their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"cubeVal\" — the number on the cube.",
+      "repeat": "They looked again after your fix and still can't find an element tagged \"cubeVal\" — the number on the cube. Their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.cubeOwner": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"cubeOwner\" — whose side the cube is on.",
-      "repeat": "They looked again after your fix and still can't find an element tagged \"cubeOwner\" — whose side the cube is on. Their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"cubeOwner\" — whose side the cube is on.",
+      "repeat": "They looked again after your fix and still can't find an element tagged \"cubeOwner\" — whose side the cube is on. Their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.dice": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"dice\" — the dice area.",
-      "repeat": "They looked again after your fix and still can't find an element tagged \"dice\" — the dice area. Their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"dice\" — the dice area.",
+      "repeat": "They looked again after your fix and still can't find an element tagged \"dice\" — the dice area. Their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.rollBtn": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"rollBtn\" — the roll button.",
-      "repeat": "They looked again after your fix and still can't find an element tagged \"rollBtn\" — the roll button. Their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"rollBtn\" — the roll button.",
+      "repeat": "They looked again after your fix and still can't find an element tagged \"rollBtn\" — the roll button. Their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.doubleBtn": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"doubleBtn\" — the double button.",
-      "repeat": "They looked again after your fix and still can't find an element tagged \"doubleBtn\" — the double button. Their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"doubleBtn\" — the double button.",
+      "repeat": "They looked again after your fix and still can't find an element tagged \"doubleBtn\" — the double button. Their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.undoBtn": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"undoBtn\" — the undo button.",
-      "repeat": "They looked again after your fix and still can't find an element tagged \"undoBtn\" — the undo button. Their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"undoBtn\" — the undo button.",
+      "repeat": "They looked again after your fix and still can't find an element tagged \"undoBtn\" — the undo button. Their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.endTurnBtn": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"endTurnBtn\" — the end-turn button.",
-      "repeat": "They looked again after your fix and still can't find an element tagged \"endTurnBtn\" — the end-turn button. Their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"endTurnBtn\" — the end-turn button.",
+      "repeat": "They looked again after your fix and still can't find an element tagged \"endTurnBtn\" — the end-turn button. Their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.message": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"message\" — the message line.",
-      "repeat": "They looked again after your fix and still can't find an element tagged \"message\" — the message line. Their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"message\" — the message line.",
+      "repeat": "They looked again after your fix and still can't find an element tagged \"message\" — the message line. Their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.modalOverlay": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"modalOverlay\" — the end-of-game overlay.",
-      "repeat": "They looked again after your fix and still can't find an element tagged \"modalOverlay\" — the end-of-game overlay. Their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"modalOverlay\" — the end-of-game overlay.",
+      "repeat": "They looked again after your fix and still can't find an element tagged \"modalOverlay\" — the end-of-game overlay. Their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.modalTitle": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"modalTitle\" — the overlay's title.",
-      "repeat": "They looked again after your fix and still can't find an element tagged \"modalTitle\" — the overlay's title. Their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"modalTitle\" — the overlay's title.",
+      "repeat": "They looked again after your fix and still can't find an element tagged \"modalTitle\" — the overlay's title. Their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.modalBody": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"modalBody\" — the overlay's body.",
-      "repeat": "They looked again after your fix and still can't find an element tagged \"modalBody\" — the overlay's body. Their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"modalBody\" — the overlay's body.",
+      "repeat": "They looked again after your fix and still can't find an element tagged \"modalBody\" — the overlay's body. Their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.modalBtns": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"modalBtns\" — the overlay's buttons.",
-      "repeat": "They looked again after your fix and still can't find an element tagged \"modalBtns\" — the overlay's buttons. Their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it can't find one tagged \"modalBtns\" — the overlay's buttons.",
+      "repeat": "They looked again after your fix and still can't find an element tagged \"modalBtns\" — the overlay's buttons. Their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.scoreWhite.dup": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"scoreWhite\".",
-      "repeat": "They looked again after your fix and still find more than one element tagged \"scoreWhite\" — their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"scoreWhite\".",
+      "repeat": "They looked again after your fix and still find more than one element tagged \"scoreWhite\" — their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.scoreBlack.dup": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"scoreBlack\".",
-      "repeat": "They looked again after your fix and still find more than one element tagged \"scoreBlack\" — their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"scoreBlack\".",
+      "repeat": "They looked again after your fix and still find more than one element tagged \"scoreBlack\" — their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.difficulty.dup": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"difficulty\".",
-      "repeat": "They looked again after your fix and still find more than one element tagged \"difficulty\" — their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"difficulty\".",
+      "repeat": "They looked again after your fix and still find more than one element tagged \"difficulty\" — their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.newGameBtn.dup": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"newGameBtn\".",
-      "repeat": "They looked again after your fix and still find more than one element tagged \"newGameBtn\" — their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"newGameBtn\".",
+      "repeat": "They looked again after your fix and still find more than one element tagged \"newGameBtn\" — their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.board.dup": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"board\".",
-      "repeat": "They looked again after your fix and still find more than one element tagged \"board\" — their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"board\".",
+      "repeat": "They looked again after your fix and still find more than one element tagged \"board\" — their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.playfield.dup": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"playfield\".",
-      "repeat": "They looked again after your fix and still find more than one element tagged \"playfield\" — their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"playfield\".",
+      "repeat": "They looked again after your fix and still find more than one element tagged \"playfield\" — their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.checkerLayer.dup": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"checkerLayer\".",
-      "repeat": "They looked again after your fix and still find more than one element tagged \"checkerLayer\" — their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"checkerLayer\".",
+      "repeat": "They looked again after your fix and still find more than one element tagged \"checkerLayer\" — their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.pointHints.dup": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"pointHints\".",
-      "repeat": "They looked again after your fix and still find more than one element tagged \"pointHints\" — their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"pointHints\".",
+      "repeat": "They looked again after your fix and still find more than one element tagged \"pointHints\" — their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.turnIndicator.dup": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"turnIndicator\".",
-      "repeat": "They looked again after your fix and still find more than one element tagged \"turnIndicator\" — their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"turnIndicator\".",
+      "repeat": "They looked again after your fix and still find more than one element tagged \"turnIndicator\" — their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.pipWhite.dup": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"pipWhite\".",
-      "repeat": "They looked again after your fix and still find more than one element tagged \"pipWhite\" — their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"pipWhite\".",
+      "repeat": "They looked again after your fix and still find more than one element tagged \"pipWhite\" — their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.pipBlack.dup": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"pipBlack\".",
-      "repeat": "They looked again after your fix and still find more than one element tagged \"pipBlack\" — their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"pipBlack\".",
+      "repeat": "They looked again after your fix and still find more than one element tagged \"pipBlack\" — their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.cube.dup": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"cube\".",
-      "repeat": "They looked again after your fix and still find more than one element tagged \"cube\" — their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"cube\".",
+      "repeat": "They looked again after your fix and still find more than one element tagged \"cube\" — their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.cubeVal.dup": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"cubeVal\".",
-      "repeat": "They looked again after your fix and still find more than one element tagged \"cubeVal\" — their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"cubeVal\".",
+      "repeat": "They looked again after your fix and still find more than one element tagged \"cubeVal\" — their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.cubeOwner.dup": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"cubeOwner\".",
-      "repeat": "They looked again after your fix and still find more than one element tagged \"cubeOwner\" — their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"cubeOwner\".",
+      "repeat": "They looked again after your fix and still find more than one element tagged \"cubeOwner\" — their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.dice.dup": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"dice\".",
-      "repeat": "They looked again after your fix and still find more than one element tagged \"dice\" — their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"dice\".",
+      "repeat": "They looked again after your fix and still find more than one element tagged \"dice\" — their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.rollBtn.dup": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"rollBtn\".",
-      "repeat": "They looked again after your fix and still find more than one element tagged \"rollBtn\" — their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"rollBtn\".",
+      "repeat": "They looked again after your fix and still find more than one element tagged \"rollBtn\" — their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.doubleBtn.dup": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"doubleBtn\".",
-      "repeat": "They looked again after your fix and still find more than one element tagged \"doubleBtn\" — their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"doubleBtn\".",
+      "repeat": "They looked again after your fix and still find more than one element tagged \"doubleBtn\" — their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.undoBtn.dup": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"undoBtn\".",
-      "repeat": "They looked again after your fix and still find more than one element tagged \"undoBtn\" — their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"undoBtn\".",
+      "repeat": "They looked again after your fix and still find more than one element tagged \"undoBtn\" — their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.endTurnBtn.dup": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"endTurnBtn\".",
-      "repeat": "They looked again after your fix and still find more than one element tagged \"endTurnBtn\" — their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"endTurnBtn\".",
+      "repeat": "They looked again after your fix and still find more than one element tagged \"endTurnBtn\" — their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.message.dup": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"message\".",
-      "repeat": "They looked again after your fix and still find more than one element tagged \"message\" — their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"message\".",
+      "repeat": "They looked again after your fix and still find more than one element tagged \"message\" — their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.modalOverlay.dup": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"modalOverlay\".",
-      "repeat": "They looked again after your fix and still find more than one element tagged \"modalOverlay\" — their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"modalOverlay\".",
+      "repeat": "They looked again after your fix and still find more than one element tagged \"modalOverlay\" — their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.modalTitle.dup": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"modalTitle\".",
-      "repeat": "They looked again after your fix and still find more than one element tagged \"modalTitle\" — their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"modalTitle\".",
+      "repeat": "They looked again after your fix and still find more than one element tagged \"modalTitle\" — their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.modalBody.dup": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"modalBody\".",
-      "repeat": "They looked again after your fix and still find more than one element tagged \"modalBody\" — their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"modalBody\".",
+      "repeat": "They looked again after your fix and still find more than one element tagged \"modalBody\" — their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/testid.modalBtns.dup": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"modalBtns\".",
-      "repeat": "They looked again after your fix and still find more than one element tagged \"modalBtns\" — their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it finds more than one tagged \"modalBtns\".",
+      "repeat": "They looked again after your fix and still find more than one element tagged \"modalBtns\" — their software drives your app by looking for elements tagged with a set of exact names."
     },
     "REQ-TESTID/id.scoreWhite": {
       "first": "They also look up your page's elements by id, and nothing on it has the id \"scoreWhite\" — the human player's score.",
@@ -988,16 +988,16 @@
       "repeat": "They still reach your app, but it still hands back an empty game — no state is set up, so they still get nothing back to draw."
     },
     "REQ-DEBUG/debug.setState": {
-      "first": "They need to put your game into a specific position to test their own side against, but the app won't take the position — when they send it, they get an error back.",
-      "repeat": "Setting your game to a specific position still comes back with an error — they need to put your game into a specific position to test their own side against."
+      "first": "They need to put your game into a specific position to try their own side against, but the app won't take the position — when they send it, they get an error back.",
+      "repeat": "Setting your game to a specific position still comes back with an error — they need to put your game into a specific position to try their own side against."
     },
     "REQ-DEBUG/debug.roll": {
       "first": "They queue two rolls through the debug route, 6-1 and then 5-2, and roll twice: the dice that come back are {measured}, not 6-1 then 5-2.",
       "repeat": "They queued the two rolls again and the dice still come back {measured}, not 6-1 then 5-2."
     },
     "REQ-DEBUG/debug.roll.error": {
-      "first": "They queue a roll through the debug route so their tests get the same dice every time, but when they roll, they get an error back.",
-      "repeat": "Rolling the dice they queued still comes back with an error — they queue a roll through the debug route so their tests get the same dice every time."
+      "first": "They queue a roll through the debug route so they get the same dice every time, but when they roll, they get an error back.",
+      "repeat": "Rolling the dice they queued still comes back with an error — they queue a roll through the debug route so they get the same dice every time."
     },
     "REQ-TESTID/dom": {
       "first": "Their software opened your page and couldn't get through it: {measured}.",
@@ -1008,56 +1008,56 @@
       "repeat": "Their integration run still falls over before it finishes."
     },
     "REQ-TESTID/point": {
-      "first": "The points show up on screen, but their automation can't select them — it looks for exactly 24 of them, each tagged \"point\".",
-      "repeat": "The points are still on screen without the tagging their automation looks for — exactly 24 of them, each tagged \"point\"."
+      "first": "The points show up on screen, but their software can't select them — it looks for exactly 24 of them, each tagged \"point\".",
+      "repeat": "The points are still on screen without the tagging their software looks for — exactly 24 of them, each tagged \"point\"."
     },
     "REQ-TESTID/point.picture": {
-      "first": "The board is drawn, but none of its points is an element of its own tagged \"point\" — their automation found 0 elements tagged \"point\".",
-      "repeat": "The board is still drawn, but none of its points is an element of its own tagged \"point\" — their automation found 0 elements tagged \"point\"."
+      "first": "The board is drawn, but none of its points is an element of its own tagged \"point\" — their software found 0 elements tagged \"point\".",
+      "repeat": "The board is still drawn, but none of its points is an element of its own tagged \"point\" — their software found 0 elements tagged \"point\"."
     },
     "REQ-TESTID/point-column": {
-      "first": "Their automation finds each point by the element tagged \"point\" and takes that element to be the point's column, but some of those elements overlap one another — the same spot on the board falls inside two points.",
+      "first": "Their software finds each point by the element tagged \"point\" and takes that element to be the point's column, but some of those elements overlap one another — the same spot on the board falls inside two points.",
       "repeat": "They looked again after your fix and the elements tagged \"point\" still overlap one another — some spots on the board still fall inside two points."
     },
     "REQ-TESTID/point-element": {
-      "first": "Their automation takes each element tagged \"point\" to be that point's whole column, and it isn't: {measured}.",
+      "first": "Their software takes each element tagged \"point\" to be that point's whole column, and it isn't: {measured}.",
       "repeat": "The elements tagged \"point\" still aren't their points' whole columns: {measured}."
     },
     "REQ-TESTID/point-text": {
-      "first": "Their automation found text written on a point: {measured}. A point's number, if the board shows one, sits outside the point.",
+      "first": "Their software found text written on a point: {measured}. A point's number, if the board shows one, sits outside the point.",
       "repeat": "They looked again after your fix, and still {measured}. A point's number, if the board shows one, sits outside the point."
     },
     "REQ-TESTID/checker": {
-      "first": "The checkers show up on screen, but their automation can't select them — it looks for exactly 30 of them, 15 a side, each tagged \"checker\".",
-      "repeat": "The checkers are still on screen without the tagging their automation looks for — exactly 30 of them, 15 a side, each tagged \"checker\"."
+      "first": "The checkers show up on screen, but their software can't select them — it looks for exactly 30 of them, 15 a side, each tagged \"checker\".",
+      "repeat": "The checkers are still on screen without the tagging their software looks for — exactly 30 of them, 15 a side, each tagged \"checker\"."
     },
     "REQ-TESTID/bar": {
-      "first": "The bar shows up on screen, but their automation can't select it — it looks for the bar column tagged \"bar\".",
-      "repeat": "The bar is still on screen without the tagging their automation looks for — the bar column tagged \"bar\"."
+      "first": "The bar shows up on screen, but their software can't select it — it looks for the bar column tagged \"bar\".",
+      "repeat": "The bar is still on screen without the tagging their software looks for — the bar column tagged \"bar\"."
     },
     "REQ-TESTID/bar.picture": {
-      "first": "The board is drawn, but its bar is not an element of its own tagged \"bar\" — their automation found 0 elements tagged \"bar\".",
-      "repeat": "The board is still drawn, but its bar is not an element of its own tagged \"bar\" — their automation found 0 elements tagged \"bar\"."
+      "first": "The board is drawn, but its bar is not an element of its own tagged \"bar\" — their software found 0 elements tagged \"bar\".",
+      "repeat": "The board is still drawn, but its bar is not an element of its own tagged \"bar\" — their software found 0 elements tagged \"bar\"."
     },
     "REQ-TESTID/bar-element": {
-      "first": "Their automation takes the element tagged \"bar\" to be the whole bar as drawn, and it isn't: {measured}.",
+      "first": "Their software takes the element tagged \"bar\" to be the whole bar as drawn, and it isn't: {measured}.",
       "repeat": "The element tagged \"bar\" still isn't the whole bar as drawn: {measured}."
     },
     "REQ-TESTID/off-tray": {
-      "first": "The off tray shows up on screen, but their automation can't select it — it looks for the off tray tagged \"off-tray\".",
-      "repeat": "The off tray is still on screen without the tagging their automation looks for — the off tray tagged \"off-tray\"."
+      "first": "The off tray shows up on screen, but their software can't select it — it looks for the off tray tagged \"off-tray\".",
+      "repeat": "The off tray is still on screen without the tagging their software looks for — the off tray tagged \"off-tray\"."
     },
     "REQ-TESTID/off-tray.picture": {
-      "first": "The board is drawn, but its off tray is not an element of its own tagged \"off-tray\" — their automation found 0 elements tagged \"off-tray\".",
-      "repeat": "The board is still drawn, but its off tray is not an element of its own tagged \"off-tray\" — their automation found 0 elements tagged \"off-tray\"."
+      "first": "The board is drawn, but its off tray is not an element of its own tagged \"off-tray\" — their software found 0 elements tagged \"off-tray\".",
+      "repeat": "The board is still drawn, but its off tray is not an element of its own tagged \"off-tray\" — their software found 0 elements tagged \"off-tray\"."
     },
     "REQ-TESTID/off-tray-element": {
-      "first": "Their automation takes the element tagged \"off-tray\" to be the whole off tray as drawn, and it isn't: {measured}.",
+      "first": "Their software takes the element tagged \"off-tray\" to be the whole off tray as drawn, and it isn't: {measured}.",
       "repeat": "The element tagged \"off-tray\" still isn't the whole off tray as drawn: {measured}."
     },
     "REQ-TESTID/die": {
-      "first": "The dice show up on screen, but their automation can't select them — it looks for each die tagged \"die\", at least two showing after a roll.",
-      "repeat": "The dice are still on screen without the tagging their automation looks for — each die tagged \"die\", at least two showing after a roll."
+      "first": "The dice show up on screen, but their software can't select them — it looks for each die tagged \"die\", at least two showing after a roll.",
+      "repeat": "The dice are still on screen without the tagging their software looks for — each die tagged \"die\", at least two showing after a roll."
     },
     "REQ-BIND/boot": {
       "first": "The game doesn't come up at all for me — I get nothing.",
@@ -2440,8 +2440,8 @@
       "repeat": "Another new game, and one click of Undo still brings back all my moves together, not one at a time."
     },
     "REQ-TESTID/die.nested": {
-      "first": "Their measurements: {measured}. They find the dice through the container they are drawn in, and a die sitting outside that container is one their automation can't match to the roll.",
-      "repeat": "Their measurements: {measured}. The dice are still not all inside the container they're drawn in, so their automation still can't match a die to the roll."
+      "first": "Their measurements: {measured}. They find the dice through the container they are drawn in, and a die sitting outside that container is one their software can't match to the roll.",
+      "repeat": "Their measurements: {measured}. The dice are still not all inside the container they're drawn in, so their software still can't match a die to the roll."
     },
     "G51": {
       "first": "Their checks of your server: {measured}. Your server lists the way in for a checker on the bar, plays it when it's sent, and uses up its number.",
@@ -2476,12 +2476,12 @@
       "repeat": "They loaded your page again, and it still throws an error when it loads — {measured}."
     },
     "P102.missing": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it can't find one {measured}.",
-      "repeat": "They looked again after your fix and still can't find an element {measured}. Their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it can't find one {measured}.",
+      "repeat": "They looked again after your fix and still can't find an element {measured}. Their software drives your app by looking for elements tagged with a set of exact names."
     },
     "P102.twice": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it finds more than one {measured}.",
-      "repeat": "They looked again after your fix and still find more than one element {measured} — their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it finds more than one {measured}.",
+      "repeat": "They looked again after your fix and still find more than one element {measured} — their software drives your app by looking for elements tagged with a set of exact names."
     },
     "P103.covered": {
       "first": "Their checks of the page: {measured}. The spec has the board on the left, with all the buttons and game info on its right.",
@@ -2536,12 +2536,12 @@
       "repeat": "Their measurements as the window changes size again: {measured} — the board still loses its shape. The spec keeps the whole board — its points, the bar and the off tray — 1.4 times as wide as it is tall at any window size, sized in proportion to the window and never in fixed pixels."
     },
     "P201.missing": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it can't find one {measured}.",
-      "repeat": "They looked again after your fix and still can't find an element {measured}. Their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it can't find one {measured}.",
+      "repeat": "They looked again after your fix and still can't find an element {measured}. Their software drives your app by looking for elements tagged with a set of exact names."
     },
     "P201.twice": {
-      "first": "Their automation drives your app by looking for elements tagged with a set of exact names, and it finds more than one {measured}.",
-      "repeat": "They looked again after your fix and still find more than one element {measured} — their automation drives your app by looking for elements tagged with a set of exact names."
+      "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it finds more than one {measured}.",
+      "repeat": "They looked again after your fix and still find more than one element {measured} — their software drives your app by looking for elements tagged with a set of exact names."
     },
     "P202.none": {
       "first": "Their checks of the page: {measured}. The spec has the bar run down the middle the full height of the board, about as wide as a piece.",
@@ -2616,7 +2616,7 @@
       "repeat": "Their checks of the page again: {measured}. The spec has the bar `#4A2C17` and the off tray `#9C7A54`, flat all over."
     },
     "P301.count": {
-      "first": "Their automation looks for 24 elements tagged \"point\", numbered 1 to 24 in `data-point`: {measured}.",
+      "first": "Their software looks for 24 elements tagged \"point\", numbered 1 to 24 in `data-point`: {measured}.",
       "repeat": "They looked again after your fix for 24 elements tagged \"point\", numbered 1 to 24 in `data-point`: {measured}."
     },
     "P302.none": {
@@ -2684,7 +2684,7 @@
       "repeat": "Their measurements of the page again: {measured}. The spec has six points on each side of the bar in each row, with no two overlapping."
     },
     "P308.text": {
-      "first": "Their automation found text written on a point: {measured}. A point's number, if the board shows one, sits outside the point.",
+      "first": "Their software found text written on a point: {measured}. A point's number, if the board shows one, sits outside the point.",
       "repeat": "They looked again after your fix, and still {measured}. A point's number, if the board shows one, sits outside the point."
     },
     "P309.gone": {
@@ -2700,7 +2700,7 @@
       "repeat": "Their checks as the window changes size again: {measured}. The spec sizes the board in proportion to the window, so every part of it keeps its place."
     },
     "P310.column": {
-      "first": "Their automation takes each element tagged \"point\" to be that point's whole column, and it isn't: {measured}.",
+      "first": "Their software takes each element tagged \"point\" to be that point's whole column, and it isn't: {measured}.",
       "repeat": "The elements tagged \"point\" still aren't their points' whole columns: {measured}."
     },
     "P401.colour": {
@@ -2863,6 +2863,18 @@
       "first": "Their checks of the page: {measured}. The spec has the page `#0F1720`, the board's frame `#6B4423` and the panel `#1B2735`, each flat all over.",
       "repeat": "Their checks of the page again: {measured}. The spec has the page `#0F1720`, the board's frame `#6B4423` and the panel `#1B2735`, each flat all over."
     },
+    "P111.presence": {
+      "first": "The board has no frame around it.",
+      "repeat": "The board still has no frame around it."
+    },
+    "P111.thickness": {
+      "first": "Their measurements of the page: {measured}. The spec has the board's frame about 1.5% of the board's width.",
+      "repeat": "Their measurements of the page again: {measured}. The spec has the board's frame about 1.5% of the board's width."
+    },
+    "P111.even": {
+      "first": "Their measurements of the page: {measured}. The spec has the board's frame the same thickness on every side.",
+      "repeat": "Their measurements of the page again: {measured}. The spec has the board's frame the same thickness on every side."
+    },
     "P509.colour": {
       "first": "Their checks of the page: {measured}. The spec has the buttons `#4AA3FF` with their words in `#05233F`, and a button the player can't use `#2C3E52` with its words in `#5F7286`.",
       "repeat": "Their checks of the page again: {measured}. The spec has the buttons `#4AA3FF` with their words in `#05233F`, and a button the player can't use `#2C3E52` with its words in `#5F7286`."
@@ -2876,7 +2888,7 @@
       "repeat": "Their checks of the page again: {measured}. The spec has the panel's text in `#E8EEF5`."
     },
     "P701.count": {
-      "first": "Their automation finds each checker by its tag \"checker\", its `data-color` and its `data-loc`: {measured}.",
+      "first": "Their software finds each checker by its tag \"checker\", its `data-color` and its `data-loc`: {measured}.",
       "repeat": "They looked again after your fix for each checker's tag \"checker\", its `data-color` and its `data-loc`: {measured}."
     },
     "P702.hidden": {

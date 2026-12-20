@@ -1,4 +1,4 @@
-/* 07-boxtight — flat #0F1720 page, felt board whose drawn edges ARE the #board box,
+/* 07-boxtight — flat #0F1720 page, felt board inside a proportional #6B4423 frame;
    board width/height set by app.js from the window size (no aspect-ratio / container units here). */
 
 :root {
@@ -121,13 +121,14 @@ body {
   padding: 0;
   border: 0;
   border-radius: 6px;
-  background: var(--felt);
+  background: #6B4423;
   overflow: hidden;
 }
 
 #playfield {
   position: absolute;
   inset: 0;
+  margin: 1.4%;
   background: var(--felt);
   border-radius: 6px;
 }

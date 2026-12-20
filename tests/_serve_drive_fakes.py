@@ -397,6 +397,9 @@ def _pack_factory(phases: list[Phase]) -> type:
         def build_step_message(self, k: int) -> str:
             return f"BUILD STEP {k}"
 
+        def phase_spec(self, k: int) -> str:
+            return f"PHASE SPEC {k}"
+
         def cumulative_checks(self, up_to_index: int) -> tuple[str, ...]:
             """The real rule (``harness/prompt_pack.py``): phases 1..K's own
             ``checks``, in plan order, each id kept at its first position.

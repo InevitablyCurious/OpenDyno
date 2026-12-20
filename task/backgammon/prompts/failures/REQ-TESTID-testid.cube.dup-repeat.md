@@ -1,1 +1,1 @@
-They looked again after your fix and still find more than one element tagged "cube" — their automation drives your app by looking for elements tagged with a set of exact names.
+They looked again after your fix and still find more than one element tagged "cube" — their software drives your app by looking for elements tagged with a set of exact names.

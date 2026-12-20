@@ -8,7 +8,7 @@ What the game should feel like to play:
 - White's checkers are `#F4EBD9` and black's are `#1C1C1E`. A thin edge or ring in another colour is fine.
 - A point's checkers stack from the board's edge toward the middle, each piece right against the last and stepping evenly, and a full stack of six sits a little tighter together; a point draws at most six checkers — from seven up it draws six, and the piece at the top of the stack (the sixth, farthest from the edge) shows the total number on the point.
 
-Required `data-testid` hooks (EXACT — the UI automation selects on these; static elements keep their existing `id` and ALSO carry a `data-testid` with the same string):
+Required `data-testid` hooks (EXACT — the team's software selects on these; static elements keep their existing `id` and ALSO carry a `data-testid` with the same string):
 
 **Dynamic:**
 
