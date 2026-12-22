@@ -241,7 +241,7 @@ describe("computer determinism", () => {
           );
           expect(
             secondMoves.moves,
-            `on ${positionText(board)}, with ${toPlay("black", dice)} at ${difficulty}, it chose ${movesText(
+            `[needs: G40] on ${positionText(board)}, with ${toPlay("black", dice)} at ${difficulty}, it chose ${movesText(
               firstMoves.moves,
             )} the first time and ${movesText(secondMoves.moves)} the second time`,
           ).toEqual(firstMoves.moves);
@@ -254,7 +254,7 @@ describe("computer determinism", () => {
           );
           expect(
             secondDouble,
-            `on ${positionText(board)}, with ${toPlay("black", dice)} at ${difficulty}, it answered ${
+            `[needs: G40] on ${positionText(board)}, with ${toPlay("black", dice)} at ${difficulty}, it answered ${
               firstDouble.action
             } to a double the first time and ${secondDouble.action} the second time`,
           ).toEqual(firstDouble);
@@ -267,7 +267,7 @@ describe("computer determinism", () => {
           );
           expect(
             secondAccept,
-            `on ${positionText(board)}, with ${toPlay("black", dice)} at ${difficulty}, it answered ${
+            `[needs: G40] on ${positionText(board)}, with ${toPlay("black", dice)} at ${difficulty}, it answered ${
               firstAccept.action
             } to a double offered to it the first time and ${secondAccept.action} the second time`,
           ).toEqual(firstAccept);

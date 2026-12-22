@@ -359,6 +359,66 @@
       "first": "Their checks of your engine: {measured}. allInHome(board, player) is true only when all 15 of that side's pieces are in its home board or already borne off — false with any piece outside it or on the bar.",
       "repeat": "Their checks again: {measured}. allInHome still answers wrong on that board. allInHome(board, player) is true only when all 15 of that side's pieces are in its home board or already borne off — false with any piece outside it or on the bar."
     },
+    "G40.opponent": {
+      "first": "Their checks of your engine: {measured}. opponent(p) returns the other player.",
+      "repeat": "Their checks again: {measured}. opponent still answers in the wrong shape. opponent(p) returns the other player."
+    },
+    "G40.startingpoints": {
+      "first": "Their checks of your engine: {measured}. startingPoints() returns the standard opening arrangement as a fresh points array.",
+      "repeat": "Their checks again: {measured}. startingPoints still answers in the wrong shape. startingPoints() returns the standard opening arrangement as a fresh points array."
+    },
+    "G40.creategame": {
+      "first": "Their checks of your engine: {measured}. createGame(difficulty) returns a fresh GameState for a new game at the given difficulty.",
+      "repeat": "Their checks again: {measured}. createGame still answers in the wrong shape. createGame(difficulty) returns a fresh GameState for a new game at the given difficulty."
+    },
+    "G40.cloneboard": {
+      "first": "Their checks of your engine: {measured}. cloneBoard(b) deep-copies a board, its points, its bar and its off, so callers can explore without mutating.",
+      "repeat": "Their checks again: {measured}. cloneBoard still answers in the wrong shape. cloneBoard(b) deep-copies a board, its points, its bar and its off, so callers can explore without mutating."
+    },
+    "G40.singlemoves": {
+      "first": "Their checks of your engine: {measured}. singleMoves(b, player, die) returns every legal single-checker move player could make using one die, each move named by its from, its to and its die.",
+      "repeat": "Their checks again: {measured}. singleMoves still answers in the wrong shape. singleMoves(b, player, die) returns every legal single-checker move player could make using one die, each move named by its from, its to and its die."
+    },
+    "G40.applymove": {
+      "first": "Their checks of your engine: {measured}. The spec declares applyMove(b, player, m): boolean — it applies the move to the board in place and returns whether the move hit an opponent blot.",
+      "repeat": "Their checks again: {measured}. applyMove still answers in the wrong shape. The spec declares applyMove(b, player, m): boolean — it applies the move to the board in place and returns whether the move hit an opponent blot."
+    },
+    "G40.maxplies": {
+      "first": "Their checks of your engine: {measured}. maxPlies(b, player, dice) returns the maximum number of dice from dice that player can legally consume from board b.",
+      "repeat": "Their checks again: {measured}. maxPlies still answers in the wrong shape. maxPlies(b, player, dice) returns the maximum number of dice from dice that player can legally consume from board b."
+    },
+    "G40.legalmovesnow": {
+      "first": "Their checks of your engine: {measured}. legalMovesNow(b, player, dice) returns the single moves player may legally choose right now given the remaining dice.",
+      "repeat": "Their checks again: {measured}. legalMovesNow still answers in the wrong shape. legalMovesNow(b, player, dice) returns the single moves player may legally choose right now given the remaining dice."
+    },
+    "G40.allsequences": {
+      "first": "Their checks of your engine: {measured}. allSequences(b, player, dice) returns every distinct position player can reach by playing a full turn, one entry per reachable position, each with its board and its moves.",
+      "repeat": "Their checks again: {measured}. allSequences still answers in the wrong shape. allSequences(b, player, dice) returns every distinct position player can reach by playing a full turn, one entry per reachable position, each with its board and its moves."
+    },
+    "G40.pipcount": {
+      "first": "Their checks of your engine: {measured}. pipCount(b, player) returns the pip count for player on board b.",
+      "repeat": "Their checks again: {measured}. pipCount still answers in the wrong shape. pipCount(b, player) returns the pip count for player on board b."
+    },
+    "G40.checkwin": {
+      "first": "Their checks of your engine: {measured}. checkWin(b, player) returns whether player has borne off all 15 checkers, and if so how the win is classified.",
+      "repeat": "Their checks again: {measured}. checkWin still answers in the wrong shape. checkWin(b, player) returns whether player has borne off all 15 checkers, and if so how the win is classified."
+    },
+    "G40.choosemoves": {
+      "first": "Their checks of your AI: {measured}. chooseMoves(b, player, dice, difficulty) returns the chosen moves and resulting board.",
+      "repeat": "Their checks again: {measured}. chooseMoves still answers in the wrong shape. chooseMoves(b, player, dice, difficulty) returns the chosen moves and resulting board."
+    },
+    "G40.winprobability": {
+      "first": "Their checks of your AI: {measured}. winProbability(b, player) returns an estimate of player's probability of winning from board b, a number from 0 to 1.",
+      "repeat": "Their checks again: {measured}. winProbability still answers in the wrong shape. winProbability(b, player) returns an estimate of player's probability of winning from board b, a number from 0 to 1."
+    },
+    "G40.shouldaidouble": {
+      "first": "Their checks of your AI: {measured}. shouldAiDouble(b, player, cube, difficulty) returns a cube decision with its action \"double\" or \"no-double\" and its reasoning.",
+      "repeat": "Their checks again: {measured}. shouldAiDouble still answers in the wrong shape. shouldAiDouble(b, player, cube, difficulty) returns a cube decision with its action \"double\" or \"no-double\" and its reasoning."
+    },
+    "G40.shouldaiaccept": {
+      "first": "Their checks of your AI: {measured}. shouldAiAccept(b, player, difficulty) returns a cube decision with its action \"double\" or \"no-double\" and its reasoning.",
+      "repeat": "Their checks again: {measured}. shouldAiAccept still answers in the wrong shape. shouldAiAccept(b, player, difficulty) returns a cube decision with its action \"double\" or \"no-double\" and its reasoning."
+    },
     "G38.throws": {
       "first": "Their software asks your computer player for its move on a turn where it has no move to make, and it crashes: {measured}.",
       "repeat": "It still crashes when asked for a move on a turn with none to make: {measured}."

@@ -379,10 +379,11 @@ _HELPER_MARKERS = {
     # the cube parked in the player's hands, told as the cube when the computer
     # doubles anyway and the turn goes unplayed (2026-11-21). Its users: G30, G39.
     ("backend/server-path-integrity.test.ts", "[aspect: cubeheld]"): ("G30", "G39"),
-    ("backend/server-path-integrity.test.ts", "[needs: G25]"): ("G30", "G39"),
+    ("backend/server-path-integrity.test.ts", "[needs: G25 G40]"): ("G30", "G39"),
     # choose (gates-14-30.test.ts): a chooser that throws waits on G38, the
     # check that asks it a turn with no move (2026-11-16).
-    ("backend/gates-14-30.test.ts", "[needs: G38]"): ("G14",),
+    ("backend/gates-14-30.test.ts", "[needs: G38 G40]"): ("G14",),
+    ("backend/gates-14-30.test.ts", "[needs: G40]"): ("G14",),
     ("backend/gates-14-30.test.ts", "[aspect: throws]"): ("G14",),
     ("backend/gates-14-30.test.ts", "[aspect: engine]"): ("G14",),
     # rollAndCheck (fixtures.ts): a press of Roll that made no roll waits on F89.

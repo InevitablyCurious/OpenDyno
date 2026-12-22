@@ -429,6 +429,18 @@ EXCEPTIONS_4 = ExceptionList(
             "[] and -1 fail both",
         ),
         entry(
+            "grader/backend/gates-01-08.test.ts cap: catch (e) { return { value: undefined, threw: (e as Error)?.message ??",
+            "cap records the throw in `threw` and hands back value undefined; its "
+            "consuming assertion is `threw === null && ...`, so a throw can only "
+            "fail the check, never read as a pass.",
+        ),
+        entry(
+            'grader/backend/gates-01-08.test.ts show: catch { return "<unrenderable>";',
+            "show only renders the measured text for the told line; a JSON.stringify "
+            "throw yields a literal '<unrenderable>' placeholder that never appears "
+            "in the shape verdict, which judges `value`, not the rendered string.",
+        ),
+        entry(
             "grader/backend/server-path-integrity.test.ts engineDoubles: catch { return false;",
             "G35: a throw only narrows the candidate ladder and selects the 'never "
             'offered\' wording; the same `.toBe("doubleOffered")` still fails',

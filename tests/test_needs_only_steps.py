@@ -11,8 +11,8 @@ message is normalised by stripping every `[needs: …]` marker and collapsing
 whitespace, so a genuine duplicate of a pinned assertion lands on the same key
 while a brand-new sentence on an already-pinned set does NOT. A step that adds
 a new measurement to a known set therefore still fails, until someone gives it
-its own `[aspect:]` or pins that exact set + message. Today 54 needs-sets, 74
-(set, message) keys and 173 sites are pinned.
+its own `[aspect:]` or pins that exact set + message. Today 57 needs-sets, 107
+(set, message) keys and 212 sites are pinned.
 
 The scan is static, and honest about it: a marker built inside a `${…}`
 interpolation is invisible here (only the literal text around it is read); the
@@ -236,11 +236,19 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
     ),
     frozenset({"G06"}): (
         "a `needs` variable (:165) is interpolated beside [aspect: shutout]; the fragment alone is pinned",
-        ("", "your server lists no way in for the checker on the bar —"),
+        ("your server lists no way in for the checker on the bar —",),
+    ),
+    frozenset({"G06", "G40"}): (
+        "a `needs` variable (:165) is interpolated beside [aspect: shutout]; the G40 wait rides the same step",
+        ("",),
     ),
     frozenset({"G08"}): (
         "the lone bear-off move for a 5 is G08's own exact-distance subject",
-        ("your engine won't take —", "your server lists no way off the board —"),
+        ("your server lists no way off the board —",),
+    ),
+    frozenset({"G08", "G40"}): (
+        "the lone bear-off move for a 5 is G08's own exact-distance subject, waiting on the G40 contract check",
+        ("your engine won't take —",),
     ),
     frozenset({"G10"}): (
         "a finished game's winner being white is G10's own win-class measurement",
@@ -258,12 +266,12 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
         "the phase after a die is spent is G13's own turn-flow subject",
         ("",),
     ),
-    frozenset({"G20"}): (
-        "the computer's answer to a double is G20's own subject; G10 only reads what the passed game was worth",
+    frozenset({"G20", "G40"}): (
+        "the computer's answer to a double is G20's own subject; G10 only reads what the passed game was worth, waiting on the G40 contract check",
         ("the computer's own decision is to pass the double, and the game goes on",),
     ),
-    frozenset({"G22"}): (
-        "the win chance at 350 against 2 pips is G22's own rising-chance measurement",
+    frozenset({"G22", "G40"}): (
+        "the win chance at 350 against 2 pips is G22's own rising-chance measurement, waiting on the G40 contract check",
         (
             "[brief] at 1 pip against 350, your computer's win chance comes out , not over 0.90",
             "[brief] at 350 pips against 2, your computer's win chance comes out , not under 0.24",
@@ -286,6 +294,44 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
     frozenset({"G39"}): (
         "the difficulty aspect is chosen inside `${}` (`level`), so only needs is static; every branch carries its aspect",
         ("the computer played the when only the could be used, on",),
+    ),
+    frozenset({"G40"}): (
+        "a reading check waits on G40 (the stage-1 contract check) so a wrong-shaped answer is told as the contract, never as broken behaviour",
+        (
+            "[brief]",
+            "[brief] at 1 pip against 350 (win chance over 0.90), your computer offers on hard",
+            "[brief] at 350 pips against 2 (win chance under 0.24), your computer takes the player's double on hard",
+            "[brief] black 30 pips, white 61 with 4 off: at its own win chance of , your computer offers on easy",
+            "[brief] black 30 pips, white 61 with 4 off: at its own win chance of , your computer on hard",
+            "[brief] black 30 pips, white with off: at its own win chance of , your computer on hard",
+            "[brief] on the setting,",
+            "[brief] with both sides on 30 pips (win chance 0.5), your computer turns down the player's double on",
+            "[brief] with both sides on 30 pips, your computer's win chance comes out , not 0.5",
+            "after the hit the black checker is on the bar",
+            "after the hit the move is reported as a hit",
+            "after the hit the point white left is empty",
+            "after the hit white is on that point",
+            "on , with at , it answered to a double offered to it the first time and the second time",
+            "on , with at , it answered to a double the first time and the second time",
+            "on , with at , it chose the first time and the second time",
+            "pip count for black on the starting position is 167",
+            "pip count for white on the starting position is 167",
+            "your cloneBoard shares point 10 with the board it copied",
+            "your cloneBoard shares the black off count with the board it copied",
+            "your cloneBoard shares the white bar count with the board it copied",
+            "your computer's win chance goes down as black's pip lead grows",
+            "your engine also offers —",
+            "your engine lists the same position twice",
+            "your engine offers a 6 from points for white",
+            "your engine offers for white's 2 against the lone black checker on 6",
+            "your engine offers for white's 3 with both landing points blocked",
+            "your engine offers for white's 5 with checkers on 5 and 3",
+            "your engine offers for white's 6",
+            "your engine won't take —",
+            "your engine's move list bears a checker off",
+            "your engine's move list bears a checker off while white has a checker on the bar",
+            "your move-chooser's moves are not legal",
+        ),
     ),
     frozenset({"G51"}): (
         "G15's ask helper prepends this only on a refused bar entry (from === 0), the exact move G51 judges; the stop line it rides carries no aspect, so the marker stands alone",

@@ -378,7 +378,6 @@ PINNED_GAPS = frozenset({
     "G06.noentry",
     "G06.ownpoint",
     "G06.white",
-    "G07",
     "G08.black",
     "G08.exact",
     "G08.overshoot",

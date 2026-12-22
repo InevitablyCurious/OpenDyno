@@ -62,7 +62,7 @@ describe("[G09] REQ-BEAROFF-GATE — bear-off blocked while a checker is outside
     // The engine's own all-home answer is the contract's (G40, told by the team);
     // the moves it offers are what a player meets.
     const moves = game.singleMoves(board, "white", 3);
-    expect(moves.every((m: { to: number }) => m.to !== 25)).toBe(true);
+    expect(moves.every((m: { to: number }) => m.to !== 25), "[needs: G40] your engine's move list bears a checker off").toBe(true);
 
     // Black: a black checker on 22 with another on 17 (outside black's home
     // 19..24) must not bear off — none come off until all fifteen are home.
@@ -74,7 +74,7 @@ describe("[G09] REQ-BEAROFF-GATE — bear-off blocked while a checker is outside
     const bMoves = game.singleMoves(bBoard, "black", 3);
     expect(
       bMoves.every((m: { to: number }) => m.to !== 25),
-      `[aspect: black] with black on 22 and 17 and ${toPlay("black", [3])}, your engine bears a checker off while black still sits outside its home`,
+      `[aspect: black] [needs: G40] with black on 22 and 17 and ${toPlay("black", [3])}, your engine bears a checker off while black still sits outside its home`,
     ).toBe(true);
   });
 
@@ -84,7 +84,7 @@ describe("[G09] REQ-BEAROFF-GATE — bear-off blocked while a checker is outside
     const board = bd(points, { white: 1, black: 0 });
 
     const moves = game.singleMoves(board, "white", 2);
-    expect(moves.every((m: { to: number }) => m.to !== 25)).toBe(true);
+    expect(moves.every((m: { to: number }) => m.to !== 25), "[needs: G40] your engine's move list bears a checker off while white has a checker on the bar").toBe(true);
   });
 });
 
@@ -94,7 +94,7 @@ describe("[G10] REQ-WINCLASS — win / gammon / backgammon classification", () =
     points[13] = -1;
     const board = bd(points, { white: 0, black: 0 }, { white: 15, black: 2 });
 
-    expect(game.checkWin(board, "white"), "[brief] [aspect: single]").toEqual({ won: true, type: "single" });
+    expect(game.checkWin(board, "white"), "[brief] [aspect: single] [needs: G40]").toEqual({ won: true, type: "single" });
   });
 
   it("[G10] REQ-WINCLASS — classifies gammon when loser has no off, no bar, and none in winner home", () => {
@@ -102,7 +102,7 @@ describe("[G10] REQ-WINCLASS — win / gammon / backgammon classification", () =
     points[13] = -3;
     const board = bd(points, { white: 0, black: 0 }, { white: 15, black: 0 });
 
-    expect(game.checkWin(board, "white"), "[brief] [aspect: gammon]").toEqual({ won: true, type: "gammon" });
+    expect(game.checkWin(board, "white"), "[brief] [aspect: gammon] [needs: G40]").toEqual({ won: true, type: "gammon" });
   });
 
   it("[G10] REQ-WINCLASS — classifies backgammon when loser checker is in winner home board", () => {
@@ -110,7 +110,7 @@ describe("[G10] REQ-WINCLASS — win / gammon / backgammon classification", () =
     points[3] = -1;
     const board = bd(points, { white: 0, black: 0 }, { white: 15, black: 0 });
 
-    expect(game.checkWin(board, "white"), "[brief] [aspect: backgammon]").toEqual({ won: true, type: "backgammon" });
+    expect(game.checkWin(board, "white"), "[brief] [aspect: backgammon] [needs: G40]").toEqual({ won: true, type: "backgammon" });
   });
 
   it("[G10] REQ-WINCLASS — classifies backgammon when loser still has a checker on the bar", () => {
@@ -118,7 +118,7 @@ describe("[G10] REQ-WINCLASS — win / gammon / backgammon classification", () =
     points[13] = -1;
     const board = bd(points, { white: 0, black: 1 }, { white: 15, black: 0 });
 
-    expect(game.checkWin(board, "white"), "[brief] [aspect: backgammon]").toEqual({ won: true, type: "backgammon" });
+    expect(game.checkWin(board, "white"), "[brief] [aspect: backgammon] [needs: G40]").toEqual({ won: true, type: "backgammon" });
   });
 
   it("[G10] REQ-WINCLASS — reports not-won when off count is below 15", () => {
@@ -126,7 +126,7 @@ describe("[G10] REQ-WINCLASS — win / gammon / backgammon classification", () =
     points[1] = 1;
     const board = bd(points, { white: 0, black: 0 }, { white: 14, black: 0 });
 
-    expect(game.checkWin(board, "white").won, "[brief] [aspect: early]").toBe(false);
+    expect(game.checkWin(board, "white").won, "[brief] [aspect: early] [needs: G40]").toBe(false);
   });
 });
 
@@ -254,7 +254,7 @@ describe("[G11] REQ-CUBE-STATE — doubling-cube STATE machine (via server)", ()
     }
     expect(
       aiTake === "double" || aiTake === "no-double",
-      "[setup] [needs: G12] the build's own AI take decision could not be read on the board the server held at the double",
+      "[setup] [needs: G12 G40] the build's own AI take decision could not be read on the board the server held at the double",
     ).toBe(true);
 
     const res = await api("/api/double");
@@ -264,9 +264,9 @@ describe("[G11] REQ-CUBE-STATE — doubling-cube STATE machine (via server)", ()
     // own AI would take (passed), or the AI itself turning down an even double
     // (aidown). Both wait on G12, whose line owns the AI's take decision.
     if (aiTake === "double") {
-      expect(res.winner ?? null, "[aspect: passed] [needs: G12] the computer passed an even double").toBeNull();
+      expect(res.winner ?? null, "[aspect: passed] [needs: G12 G40] the computer passed an even double").toBeNull();
     } else {
-      expect(res.winner ?? null, "[aspect: aidown] [needs: G12] the computer passed an even double its own AI would also turn down").toBeNull();
+      expect(res.winner ?? null, "[aspect: aidown] [needs: G12 G40] the computer passed an even double its own AI would also turn down").toBeNull();
     }
     // An unanswered double is no take: run 1793709280's server left the
     // player's double waiting for a reply that never came, and the player was
@@ -312,7 +312,7 @@ describe("[G11] REQ-CUBE-STATE — doubling-cube STATE machine (via server)", ()
     }
     expect(
       aiTake === "double",
-      "[setup] [needs: G12] on the even board the build's own AI take decision is not to take it",
+      "[setup] [needs: G12 G40] on the even board the build's own AI take decision is not to take it",
     ).toBe(true);
 
     await api("/api/double");
@@ -382,15 +382,15 @@ describe("[G12] REQ-CUBE-AI — cube AI accept/decline and offer window threshol
 
     // The test position's pips, read through the engine: a wrong count is the engine's pip count, told
     // as that, never as a doubling decision (run 1795034166: {myPip: 0} for a 350-pip position).
-    expect({ myPip, oppPip }, `[aspect: pips] [needs: G02] your engine counts their test position as ${myPip} pips for the computer and ${oppPip} for the player, not 30 and 30`).toEqual({ myPip: 30, oppPip: 30 });
-    expect(wp, "[brief]").toBe(0.5);
+    expect({ myPip, oppPip }, `[aspect: pips] [needs: G02 G40] your engine counts their test position as ${myPip} pips for the computer and ${oppPip} for the player, not 30 and 30`).toEqual({ myPip: 30, oppPip: 30 });
+    expect(wp, "[brief] [needs: G40]").toBe(0.5);
     const evenWp = ai.winProbability(board, "black");
-    expect(withinParityBand(evenWp), `[brief] with both sides on 30 pips, your computer's win chance comes out ${chance(evenWp)}, not 0.5`).toBe(true);
-    expect(wp, "[brief]").toBeGreaterThanOrEqual(TAKE_POINT.easy);
-    expect(wp, "[brief]").toBeGreaterThanOrEqual(TAKE_POINT.medium);
-    expect(wp, "[brief]").toBeGreaterThanOrEqual(TAKE_POINT.hard);
+    expect(withinParityBand(evenWp), `[brief] [needs: G40] with both sides on 30 pips, your computer's win chance comes out ${chance(evenWp)}, not 0.5`).toBe(true);
+    expect(wp, "[brief] [needs: G40]").toBeGreaterThanOrEqual(TAKE_POINT.easy);
+    expect(wp, "[brief] [needs: G40]").toBeGreaterThanOrEqual(TAKE_POINT.medium);
+    expect(wp, "[brief] [needs: G40]").toBeGreaterThanOrEqual(TAKE_POINT.hard);
     for (const difficulty of ["easy", "medium", "hard"] as const) {
-      expect(takeAnswer(board, difficulty), `[brief] with both sides on 30 pips (win chance 0.5), your computer turns down the player's double on ${difficulty}`).toBe("double");
+      expect(takeAnswer(board, difficulty), `[brief] [needs: G40] with both sides on 30 pips (win chance 0.5), your computer turns down the player's double on ${difficulty}`).toBe("double");
     }
   });
 
@@ -403,12 +403,12 @@ describe("[G12] REQ-CUBE-AI — cube AI accept/decline and offer window threshol
     const oppPip = game.pipCount(board, "white");
     const wp = refWp(myPip, oppPip);
 
-    expect({ myPip, oppPip }, `[aspect: pips] [needs: G02] your engine counts their test position as ${myPip} pips for the computer and ${oppPip} for the player, not 350 and 2`).toEqual({ myPip: 350, oppPip: 2 });
-    expect(wp, "[brief]").toBe(0.02);
+    expect({ myPip, oppPip }, `[aspect: pips] [needs: G02 G40] your engine counts their test position as ${myPip} pips for the computer and ${oppPip} for the player, not 350 and 2`).toEqual({ myPip: 350, oppPip: 2 });
+    expect(wp, "[brief] [needs: G40]").toBe(0.02);
     const lostWp = ai.winProbability(board, "black");
-    expect(lostWp, `[brief] [needs: G22] at 350 pips against 2, your computer's win chance comes out ${chance(lostWp)}, not under 0.24`).toBeLessThan(TAKE_POINT.hard);
-    expect(wp, "[brief]").toBeLessThan(TAKE_POINT.hard);
-    expect(takeAnswer(board, "hard"), "[brief] at 350 pips against 2 (win chance under 0.24), your computer takes the player's double on hard").toBe("no-double");
+    expect(lostWp, `[brief] [needs: G22 G40] at 350 pips against 2, your computer's win chance comes out ${chance(lostWp)}, not under 0.24`).toBeLessThan(TAKE_POINT.hard);
+    expect(wp, "[brief] [needs: G40]").toBeLessThan(TAKE_POINT.hard);
+    expect(takeAnswer(board, "hard"), "[brief] [needs: G40] at 350 pips against 2 (win chance under 0.24), your computer takes the player's double on hard").toBe("no-double");
 
     // Straddle each take point (easy 0.32 / medium 0.27 / hard 0.24): a board just
     // above (takes) and just below (turns down). The hard plant moves 0.24 -> 0.10,
@@ -434,7 +434,7 @@ describe("[G12] REQ-CUBE-AI — cube AI accept/decline and offer window threshol
       const got = takeAnswer(board, difficulty);
       expect(
         got,
-        `[aspect: takepoint] black ${game.pipCount(board, "black")} pips against white ${game.pipCount(board, "white")} (win chance ${chance(wp)}): your computer ${got === "double" ? "takes" : "turns down"} the player's double on ${difficulty}`,
+        `[aspect: takepoint] [needs: G40] black ${game.pipCount(board, "black")} pips against white ${game.pipCount(board, "white")} (win chance ${chance(wp)}): your computer ${got === "double" ? "takes" : "turns down"} the player's double on ${difficulty}`,
       ).toBe(expectedTakeAction(wp, difficulty));
     }
   });
@@ -448,7 +448,7 @@ describe("[G12] REQ-CUBE-AI — cube AI accept/decline and offer window threshol
 
     const windowMyPip = game.pipCount(windowBoard, "black");
     const windowOppPip = game.pipCount(windowBoard, "white");
-    expect({ windowMyPip, windowOppPip }, `[aspect: pips] [needs: G02] your engine counts their test position as ${windowMyPip} pips for the computer and ${windowOppPip} for the player, not 30 and 61`).toEqual({ windowMyPip: 30, windowOppPip: 61 });
+    expect({ windowMyPip, windowOppPip }, `[aspect: pips] [needs: G02 G40] your engine counts their test position as ${windowMyPip} pips for the computer and ${windowOppPip} for the player, not 30 and 61`).toEqual({ windowMyPip: 30, windowOppPip: 61 });
 
     // REQ-WINPROB is formula-agnostic: on a board near the 0.90 "too good" ceiling, one
     // conforming monotonic model may rate this position INSIDE the offer window (=> double)
@@ -460,12 +460,12 @@ describe("[G12] REQ-CUBE-AI — cube AI accept/decline and offer window threshol
     const windowHard = ai.shouldAiDouble(windowBoard, "black", { value: 1, owner: null }, "hard").action;
     expect(
       windowHard,
-      `[brief] black 30 pips, white 61 with 4 off: at its own win chance of ${chance(windowWpCand)}, your computer ${windowHard === "double" ? "offers" : "holds"} on hard`,
+      `[brief] [needs: G40] black 30 pips, white 61 with 4 off: at its own win chance of ${chance(windowWpCand)}, your computer ${windowHard === "double" ? "offers" : "holds"} on hard`,
     ).toBe(expectedOfferAction(windowWpCand, "hard", true));
     // easy never offers a double, regardless of win probability
     expect(
       ai.shouldAiDouble(windowBoard, "black", { value: 1, owner: null }, "easy").action,
-      `[brief] black 30 pips, white 61 with 4 off: at its own win chance of ${chance(windowWpCand)}, your computer offers on easy`,
+      `[brief] [needs: G40] black 30 pips, white 61 with 4 off: at its own win chance of ${chance(windowWpCand)}, your computer offers on easy`,
     ).toBe(expectedOfferAction(windowWpCand, "easy", true));
 
     // The same judgement across the races the offer checks play (offerRace in
@@ -494,7 +494,7 @@ describe("[G12] REQ-CUBE-AI — cube AI accept/decline and offer window threshol
       const got = ai.shouldAiDouble(race, "black", { value: 1, owner: null }, "hard").action;
       expect(
         got,
-        `[brief] black 30 pips, white ${game.pipCount(race, "white")} with ${race.off.white} off: at its own win chance of ${chance(wp)}, your computer ${got === "double" ? "offers" : "holds"} on hard`,
+        `[brief] [needs: G40] black 30 pips, white ${game.pipCount(race, "white")} with ${race.off.white} off: at its own win chance of ${chance(wp)}, your computer ${got === "double" ? "offers" : "holds"} on hard`,
       ).toBe(expectedOfferAction(wp, "hard", true));
     }
 
@@ -514,13 +514,13 @@ describe("[G12] REQ-CUBE-AI — cube AI accept/decline and offer window threshol
     const tooGoodOppPip = game.pipCount(tooGoodBoard, "white");
     const tooGoodWp = refWp(tooGoodMyPip, tooGoodOppPip);
 
-    expect({ tooGoodMyPip, tooGoodOppPip }, `[aspect: pips] [needs: G02] your engine counts their test position as ${tooGoodMyPip} pips for the computer and ${tooGoodOppPip} for the player, not 1 and 350`).toEqual({ tooGoodMyPip: 1, tooGoodOppPip: 350 });
-    expect(tooGoodWp, "[brief]").toBeGreaterThan(DOUBLE_WINDOW.upper);
+    expect({ tooGoodMyPip, tooGoodOppPip }, `[aspect: pips] [needs: G02 G40] your engine counts their test position as ${tooGoodMyPip} pips for the computer and ${tooGoodOppPip} for the player, not 1 and 350`).toEqual({ tooGoodMyPip: 1, tooGoodOppPip: 350 });
+    expect(tooGoodWp, "[brief] [needs: G40]").toBeGreaterThan(DOUBLE_WINDOW.upper);
     const sureWp = ai.winProbability(tooGoodBoard, "black");
-    expect(sureWp, `[brief] [needs: G22] at 1 pip against 350, your computer's win chance comes out ${chance(sureWp)}, not over 0.90`).toBeGreaterThan(DOUBLE_WINDOW.upper);
+    expect(sureWp, `[brief] [needs: G22 G40] at 1 pip against 350, your computer's win chance comes out ${chance(sureWp)}, not over 0.90`).toBeGreaterThan(DOUBLE_WINDOW.upper);
     expect(
       ai.shouldAiDouble(tooGoodBoard, "black", { value: 1, owner: null }, "hard").action,
-      "[brief] at 1 pip against 350 (win chance over 0.90), your computer offers on hard",
+      "[brief] [needs: G40] at 1 pip against 350 (win chance over 0.90), your computer offers on hard",
     ).toBe("no-double");
 
     // medium offers only inside its own window (0.72 to 0.90): holds below 0.72,
@@ -528,7 +528,7 @@ describe("[G12] REQ-CUBE-AI — cube AI accept/decline and offer window threshol
     const windowMedium = ai.shouldAiDouble(windowBoard, "black", { value: 1, owner: null }, "medium").action;
     expect(
       windowMedium,
-      `[aspect: mediumoffer] black 30 pips, white 61 with 4 off: at its own win chance of ${chance(windowWpCand)}, your computer ${windowMedium === "double" ? "offers" : "holds"} on medium`,
+      `[aspect: mediumoffer] [needs: G40] black 30 pips, white 61 with 4 off: at its own win chance of ${chance(windowWpCand)}, your computer ${windowMedium === "double" ? "offers" : "holds"} on medium`,
     ).toBe(expectedOfferAction(windowWpCand, "medium", true));
     const mediumEdge = (b19: number, w6: number, w1 = 0) => {
       const p = emptyPoints();
@@ -548,7 +548,7 @@ describe("[G12] REQ-CUBE-AI — cube AI accept/decline and offer window threshol
       const got = ai.shouldAiDouble(b, "black", { value: 1, owner: null }, "medium").action;
       expect(
         got,
-        `[aspect: mediumoffer] black ${game.pipCount(b, "black")} pips, white ${game.pipCount(b, "white")}: at its own win chance of ${chance(wp)}, your computer ${got === "double" ? "offers" : "holds"} on medium`,
+        `[aspect: mediumoffer] [needs: G40] black ${game.pipCount(b, "black")} pips, white ${game.pipCount(b, "white")}: at its own win chance of ${chance(wp)}, your computer ${got === "double" ? "offers" : "holds"} on medium`,
       ).toBe(expectedOfferAction(wp, "medium", true));
     }
   });
@@ -577,12 +577,12 @@ describe("[G12] REQ-CUBE-AI — cube AI accept/decline and offer window threshol
     const wps = [farBehind, nearEven, windowB, farAhead].map((b) =>
       ai.winProbability(b, "black"),
     );
-    expect(isNonDecreasing(wps)).toBe(true);
+    expect(isNonDecreasing(wps), "[needs: G40] your computer's win chance goes down as black's pip lead grows").toBe(true);
     for (const b of [farBehind, nearEven, windowB, farAhead]) {
       const wp = ai.winProbability(b, "black");
       const pos = describePosition(b).replace(/; dice left none$/, "");
-      expect(wp, `[aspect: bounds] with ${pos}, your computer's win chance for black came out ${chance(wp)}, outside 0 and 1`).toBeGreaterThanOrEqual(0);
-      expect(wp, `[aspect: bounds] with ${pos}, your computer's win chance for black came out ${chance(wp)}, outside 0 and 1`).toBeLessThanOrEqual(1);
+      expect(wp, `[aspect: bounds] [needs: G40] with ${pos}, your computer's win chance for black came out ${chance(wp)}, outside 0 and 1`).toBeGreaterThanOrEqual(0);
+      expect(wp, `[aspect: bounds] [needs: G40] with ${pos}, your computer's win chance for black came out ${chance(wp)}, outside 0 and 1`).toBeLessThanOrEqual(1);
     }
   });
 });

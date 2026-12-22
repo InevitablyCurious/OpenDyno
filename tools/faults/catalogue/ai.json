@@ -356,5 +356,85 @@
       "told": {"check": "G14", "aspect": "engine", "stage": 12},
       "text": {"must": ["to play a", "white", "black"], "first": {"must_not": ["still"]}}
     }
+  },
+  {
+    "id": "AI-CHOOSEMOVES-SHAPE",
+    "phase": "ai",
+    "rule": "chooseMoves returns an object with the chosen moves and the resulting board (wrong shape: no board).",
+    "side": "n-a",
+    "spec": "grader/backend/gates-01-08.test.ts:601-607 ([aspect: choosemoves]); golden/src/ai.ts:179",
+    "plant": {
+      "replace": [
+        {"file": "src/ai.ts", "old": "  if (seqs.length === 1) return { moves: seqs[0].moves, board: seqs[0].board };", "new": "  if (seqs.length === 1) return ({ moves: seqs[0].moves } as any);"}
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {"check": "G40", "aspect": "choosemoves", "stage": 1},
+      "text": {
+        "must": ["chooseMoves", "moves and resulting board"],
+        "must_not": ["winProbability", "shouldAiDouble", "shouldAiAccept"]
+      }
+    }
+  },
+  {
+    "id": "AI-WINPROBABILITY-SHAPE",
+    "phase": "ai",
+    "rule": "winProbability returns a number from 0 to 1 (wrong shape: a string).",
+    "side": "n-a",
+    "spec": "grader/backend/gates-01-08.test.ts:609-613 ([aspect: winprobability]); golden/src/ai.ts:229",
+    "plant": {
+      "replace": [
+        {"file": "src/ai.ts", "old": "  return Math.max(0.02, Math.min(0.98, prob));", "new": "  return (String(Math.max(0.02, Math.min(0.98, prob))) as any);"}
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {"check": "G40", "aspect": "winprobability", "stage": 1},
+      "text": {
+        "must": ["winProbability", "probability of winning"],
+        "must_not": ["chooseMoves", "shouldAiDouble", "shouldAiAccept"]
+      }
+    }
+  },
+  {
+    "id": "AI-SHOULDAIDOUBLE-SHAPE",
+    "phase": "ai",
+    "rule": "shouldAiDouble returns a cube decision object carrying its reasoning (wrong shape: no reasoning, action intact).",
+    "side": "n-a",
+    "spec": "grader/backend/gates-01-08.test.ts:615-621 ([aspect: shouldaidouble]); golden/src/ai.ts:267-270",
+    "plant": {
+      "replace": [
+        {"file": "src/ai.ts", "old": "  return {\n    action: \"no-double\",\n    reasoning: \"AI holds off doubling.\",\n  };", "new": "  return ({ action: \"no-double\" } as any);"}
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {"check": "G40", "aspect": "shouldaidouble", "stage": 1},
+      "text": {
+        "must": ["shouldAiDouble", "cube decision", "reasoning"],
+        "must_not": ["winProbability", "chooseMoves", "shouldAiAccept"]
+      }
+    }
+  },
+  {
+    "id": "AI-SHOULDAIACCEPT-SHAPE",
+    "phase": "ai",
+    "rule": "shouldAiAccept returns a cube decision object carrying its reasoning (wrong shape: no reasoning, action intact).",
+    "side": "n-a",
+    "spec": "grader/backend/gates-01-08.test.ts:623-629 ([aspect: shouldaiaccept]); golden/src/ai.ts:283-286",
+    "plant": {
+      "replace": [
+        {"file": "src/ai.ts", "old": "    return {\n      action: \"double\", // reuse field: \"double\" == accept\n      reasoning: \"AI accepts the double.\",\n    };", "new": "    return ({ action: \"double\" } as any);"}
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {"check": "G40", "aspect": "shouldaiaccept", "stage": 1},
+      "text": {
+        "must": ["shouldAiAccept", "cube decision", "reasoning"],
+        "must_not": ["winProbability", "chooseMoves", "shouldAiDouble"]
+      }
+    }
   }
 ]

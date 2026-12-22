@@ -1079,5 +1079,426 @@
         ]
       }
     }
+  },
+  {
+    "id": "ENGINE-OPPONENT-SHAPE",
+    "phase": "engine",
+    "rule": "opponent(p) returns the other player as a name string, not an object.",
+    "side": "n-a",
+    "spec": "golden/src/game.ts:48-50; G40.opponent",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "return p === \"white\" ? \"black\" : \"white\";",
+          "new": "return { other: p === \"white\" ? \"black\" : \"white\" } as any;"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G40",
+        "aspect": "opponent",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "opponent",
+          "other player"
+        ],
+        "must_not": [
+          "startingPoints",
+          "pipCount",
+          "winProbability"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ENGINE-STARTINGPOINTS-SHAPE",
+    "phase": "engine",
+    "rule": "startingPoints() returns the opening arrangement as a fresh points array.",
+    "side": "n-a",
+    "spec": "golden/src/game.ts:52-65; G40.startingpoints",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "  return pts;",
+          "new": "  return (pts.join(\",\") as any);"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G40",
+        "aspect": "startingpoints",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "startingPoints",
+          "points array"
+        ],
+        "must_not": [
+          "opponent",
+          "pipCount",
+          "checkWin"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ENGINE-CREATEGAME-SHAPE",
+    "phase": "engine",
+    "rule": "createGame(difficulty) returns a fresh GameState with a points array.",
+    "side": "n-a",
+    "spec": "golden/src/game.ts:67-89; G40.creategame",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "    points: startingPoints(),",
+          "new": "    points: (\"planted\" as any),"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G40",
+        "aspect": "creategame",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "createGame",
+          "GameState"
+        ],
+        "must_not": [
+          "opponent",
+          "pipCount",
+          "cloneBoard"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ENGINE-CLONEBOARD-SHAPE",
+    "phase": "engine",
+    "rule": "cloneBoard(b) deep-copies a board with a points array.",
+    "side": "n-a",
+    "spec": "golden/src/game.ts:99-105; G40.cloneboard",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "    points: b.points.slice(),",
+          "new": "    points: (b.points.slice().join(\",\") as any),"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G40",
+        "aspect": "cloneboard",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "cloneBoard",
+          "deep-copies"
+        ],
+        "must_not": [
+          "startingPoints",
+          "pipCount",
+          "checkWin"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ENGINE-SINGLEMOVES-SHAPE",
+    "phase": "engine",
+    "rule": "singleMoves(b, player, die) returns moves each carrying from, to and die.",
+    "side": "n-a",
+    "spec": "golden/src/game.ts:153-185; G40.singlemoves",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "  return moves;\n}\n\n// Apply a single move to a board (mutates). Returns whether it hit a blot.",
+          "new": "  return ({ moves } as any);\n}\n\n// Apply a single move to a board (mutates). Returns whether it hit a blot."
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G40",
+        "aspect": "singlemoves",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "singleMoves",
+          "single-checker move"
+        ],
+        "must_not": [
+          "opponent",
+          "pipCount",
+          "winProbability"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ENGINE-APPLYMOVE-SHAPE",
+    "phase": "engine",
+    "rule": "applyMove(b, player, m) returns a boolean, not an object.",
+    "side": "n-a",
+    "spec": "golden/src/game.ts:188-212; G40.applymove",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "  return hit;",
+          "new": "  return ({ hit, hitPlayer: hit ? (player === \"white\" ? \"black\" : \"white\") : null } as any);"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G40",
+        "aspect": "applymove",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "applyMove",
+          "boolean",
+          "board in place"
+        ],
+        "must_not": [
+          "startingPoints",
+          "pipCount",
+          "winProbability"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ENGINE-MAXPLIES-SHAPE",
+    "phase": "engine",
+    "rule": "maxPlies(b, player, dice) returns a number, not a string.",
+    "side": "n-a",
+    "spec": "golden/src/game.ts:215-234; G40.maxplies",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "      if (best === dice.length) return best; // can't do better\n    }\n  }\n  return best;",
+          "new": "      if (best === dice.length) return (String(best) as any); // can't do better\n    }\n  }\n  return (String(best) as any);"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G40",
+        "aspect": "maxplies",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "maxPlies",
+          "number of dice"
+        ],
+        "must_not": [
+          "opponent",
+          "pipCount",
+          "singleMoves"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ENGINE-LEGALMOVESNOW-SHAPE",
+    "phase": "engine",
+    "rule": "legalMovesNow(b, player, dice) returns moves each carrying from, to and die.",
+    "side": "n-a",
+    "spec": "golden/src/game.ts:238-269; G40.legalmovesnow",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "  return result;\n}\n\n// All maximal full-turn sequences from this position. Returns distinct resulting",
+          "new": "  return (result.map((m: any) => ({ from: m.from, to: m.to })) as any);\n}\n\n// All maximal full-turn sequences from this position. Returns distinct resulting"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G40",
+        "aspect": "legalmovesnow",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "legalMovesNow",
+          "single moves"
+        ],
+        "must_not": [
+          "opponent",
+          "pipCount",
+          "maxPlies"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ENGINE-ALLSEQUENCES-SHAPE",
+    "phase": "engine",
+    "rule": "allSequences(b, player, dice) returns entries each carrying a board and its moves.",
+    "side": "n-a",
+    "spec": "golden/src/game.ts:273-308; G40.allsequences",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "  return out;",
+          "new": "  return (out.map((s: any) => ({ board: s.board })) as any);"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G40",
+        "aspect": "allsequences",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "allSequences",
+          "distinct position"
+        ],
+        "must_not": [
+          "opponent",
+          "pipCount",
+          "maxPlies"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ENGINE-PIPCOUNT-SHAPE",
+    "phase": "engine",
+    "rule": "pipCount(b, player) returns a number, not a string.",
+    "side": "n-a",
+    "spec": "golden/src/game.ts:346-354; G40.pipcount",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "  return pip;",
+          "new": "  return (String(pip) as any);"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G40",
+        "aspect": "pipcount",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "pipCount",
+          "pip count"
+        ],
+        "must_not": [
+          "opponent",
+          "checkWin",
+          "winProbability"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ENGINE-CHECKWIN-SHAPE",
+    "phase": "engine",
+    "rule": "checkWin(b, player) returns an object with won and type, not a string.",
+    "side": "n-a",
+    "spec": "golden/src/game.ts:357-374; G40.checkwin",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "  return { won: true, type: \"gammon\" };",
+          "new": "  return (\"not-a-win\" as any);"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G40",
+        "aspect": "checkwin",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "checkWin",
+          "how the win is classified"
+        ],
+        "must_not": [
+          "pipCount",
+          "startingPoints",
+          "winProbability"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ENGINE-APPLYMOVE-FALSE",
+    "phase": "engine",
+    "rule": "applyMove reports a hit correctly: returning false for a real hit fails G07, while the boolean shape still satisfies G40.",
+    "side": "n-a",
+    "spec": "golden/src/game.ts:188-212; G07",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "  return hit;",
+          "new": "  return false;"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G07",
+        "stage": 13
+      },
+      "text": {
+        "must": [
+          "hit",
+          "bar",
+          "the point white left empty"
+        ],
+        "must_not": [
+          "G40",
+          "applyMove",
+          "wrong shape"
+        ]
+      }
+    }
   }
 ]

@@ -189,13 +189,13 @@ describe("Backgammon backend gates 14-30 (the computer's engine)", () => {
             // chooser picked it. Never told as AI illegality.
             expect(
               false,
-              `[aspect: engine] with ${describePosition(startBoard).replace(/; dice left none$/, "")}, and ${toPlay(player, dice)}, your engine offered ${moveText(move)} as a legal move, and the move-chooser picked it`,
+              `[aspect: engine] [needs: G40] with ${describePosition(startBoard).replace(/; dice left none$/, "")}, and ${toPlay(player, dice)}, your engine offered ${moveText(move)} as a legal move, and the move-chooser picked it`,
             ).toBe(true);
             return { board: buildBoard, indeterminate: false };
           }
           // Truly illegal per the golden oracle, and not offered by the build's
           // engine either — the AI's own fault (falls to G14's general line).
-          expect(legal).toBe(true);
+          expect(legal, "[needs: G40] your move-chooser's moves are not legal").toBe(true);
           return { board: buildBoard, indeterminate: false };
         }
 
@@ -228,7 +228,7 @@ describe("Backgammon backend gates 14-30 (the computer's engine)", () => {
           board: Board;
         };
       } catch (err) {
-        throw new Error(`[aspect: throws] [needs: G38] chooseMoves threw at ${difficulty}: ${(err as Error).message}`);
+        throw new Error(`[aspect: throws] [needs: G38 G40] chooseMoves threw at ${difficulty}: ${(err as Error).message}`);
       }
     }
 
@@ -248,9 +248,9 @@ describe("Backgammon backend gates 14-30 (the computer's engine)", () => {
         } catch (err) {
           threw = (err as Error).message;
         }
-        expect(threw, `[brief] [aspect: throws] chooseMoves threw at ${difficulty} with no legal move: ${threw}`).toBeNull();
-        expect(result?.moves ?? null, `[brief] ${Array.isArray(result?.moves) ? "[aspect: moves] " : ""}on the ${difficulty} setting, ${movesInWords(Array.isArray(result?.moves) ? result.moves : [])}`).toEqual([]);
-        expect(JSON.stringify(result?.board), `[brief] [aspect: board] on the ${difficulty} setting`).toBe(before);
+        expect(threw, `[brief] [aspect: throws] [needs: G40] chooseMoves threw at ${difficulty} with no legal move: ${threw}`).toBeNull();
+        expect(result?.moves ?? null, `[brief] [needs: G40] ${Array.isArray(result?.moves) ? "[aspect: moves] " : ""}on the ${difficulty} setting, ${movesInWords(Array.isArray(result?.moves) ? result.moves : [])}`).toEqual([]);
+        expect(JSON.stringify(result?.board), `[brief] [aspect: board] [needs: G40] on the ${difficulty} setting`).toBe(before);
       }
     });
 
@@ -274,7 +274,7 @@ describe("Backgammon backend gates 14-30 (the computer's engine)", () => {
             positionIndeterminate = true;
             break;
           }
-          expect(result.board, "[aspect: board]").toEqual(replayed.board);
+          expect(result.board, "[aspect: board] [needs: G40]").toEqual(replayed.board);
 
           // The brief: the board handed in is unchanged afterward. Asked on a copy
           // of its own, so a chooser that writes on it spoils no other judgement.
@@ -283,14 +283,14 @@ describe("Backgammon backend gates 14-30 (the computer's engine)", () => {
           ai.chooseMoves(given, player, [...dice], difficulty);
           expect(
             JSON.stringify(given) === before,
-            `[aspect: given] with ${describePosition(start).replace(/; dice left none$/, "")}, and ${toPlay(player, dice)} at ${difficulty}, the board handed to the move-chooser was changed by it`,
+            `[aspect: given] [needs: G40] with ${describePosition(start).replace(/; dice left none$/, "")}, and ${toPlay(player, dice)} at ${difficulty}, the board handed to the move-chooser was changed by it`,
           ).toBe(true);
         }
         if (positionIndeterminate) indeterminate++;
       }
       expect(
         indeterminate,
-        `[aspect: indeterminate] ${indeterminate} of ${samples} positions returned a move that could not be read as a from-point, a to-point and a die, so those games were not judged`,
+        `[aspect: indeterminate] [needs: G40] ${indeterminate} of ${samples} positions returned a move that could not be read as a from-point, a to-point and a die, so those games were not judged`,
       ).toBe(0);
     });
 
@@ -348,13 +348,13 @@ describe("Backgammon backend gates 14-30 (the computer's engine)", () => {
       // the measured fault was games that never end). Told with the counts, so it is true for any number.
       expect(
         noResult * 2 <= games,
-        `[aspect: unfinished] ${hardWins + easyWins} of ${games} games came to an end; ${noResult} were still going after 200 turns a side${
+        `[aspect: unfinished] [needs: G40] ${hardWins + easyWins} of ${games} games came to an end; ${noResult} were still going after 200 turns a side${
           uncounted.length
             ? `, and in ${uncounted.length} of those the checkers no longer added up to 15 a side on the points, the bar and borne off (one stopped with white ${uncounted[0].white} and black ${uncounted[0].black})`
             : ""
         }`,
       ).toBe(true);
-      expect(hardWins, `[aspect: strength] hard won ${hardWins} of ${games} games against easy's ${easyWins} (${noResult} unfinished)`).toBeGreaterThan(
+      expect(hardWins, `[aspect: strength] [needs: G40] hard won ${hardWins} of ${games} games against easy's ${easyWins} (${noResult} unfinished)`).toBeGreaterThan(
         easyWins,
       );
       // Bounded by the runner's deadline for this file (report.mjs

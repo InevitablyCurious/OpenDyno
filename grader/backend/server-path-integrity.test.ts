@@ -97,7 +97,7 @@ describe("Backgammon backend server-path integrity", () => {
     const unplayed = crash !== null || state?.turn !== "white" || blackAt(state) === blackAt(board);
     expect(
       unplayed && (doubled || (crash !== null && decides)),
-      "[aspect: cubeheld] [needs: G25] with the cube in the player's hands the computer decided to double, and its turn went unplayed",
+      "[aspect: cubeheld] [needs: G25 G40] with the cube in the player's hands the computer decided to double, and its turn went unplayed",
     ).toBe(false);
     if (crash !== null) throw crash;
     return state;
@@ -137,7 +137,7 @@ describe("Backgammon backend server-path integrity", () => {
     const board: Board = { points: state.points, bar: state.bar, off: state.off };
     expect(
       game.maxPlies(board, "white", state.remainingDice),
-      "[aspect: doublemoves]",
+      "[aspect: doublemoves] [needs: G40]",
     ).toBeGreaterThanOrEqual(3);
   });
 
@@ -288,12 +288,12 @@ describe("Backgammon backend server-path integrity", () => {
     } catch {
       passes = false;
     }
-    expect(passes, "[setup] [needs: G12] the computer's own decision on a race it is 354 pips to 3 behind in is not to pass").toBe(true);
+    expect(passes, "[setup] [needs: G12 G40] the computer's own decision on a race it is 354 pips to 3 behind in is not to pass").toBe(true);
     await api("/api/new", {});
     await debugSetState(makeState({ ...race, turn: "white", phase: "roll", dice: [], remainingDice: [], cube: { value: 2, owner: "white" }, difficulty: "hard", winner: null, winType: null, pointsWon: 0, message: "" }));
     await api("/api/double");
     const dropped = await getState();
-    expect(dropped.winner, "[needs: G20] the computer's own decision is to pass the double, and the game goes on").toBe("white");
+    expect(dropped.winner, "[needs: G20 G40] the computer's own decision is to pass the double, and the game goes on").toBe("white");
     expect(dropped.pointsWon, `[aspect: dropped] the computer passes a double with the cube at 2, and the win is scored as ${dropped.pointsWon}`).toBe(2);
   });
 
@@ -572,8 +572,8 @@ describe("Backgammon backend server-path integrity", () => {
     const { play, valueBeforeOffer } = await offeredRace();
     const noOffer =
       engineDoubles().length > 0
-        ? "[aspect: lost] [needs: G12 G35] the computer's own cube function said double, and its turn never offered it"
-        : "[aspect: never] [needs: G12 G35] the computer never offered a double";
+        ? "[aspect: lost] [needs: G12 G35 G40] the computer's own cube function said double, and its turn never offered it"
+        : "[aspect: never] [needs: G12 G35 G40] the computer never offered a double";
     expect(play.phase, noOffer).toBe("doubleOffered");
     // A leftover doubleOfferedBy is not a fault — the spec never says the field
     // is emptied on an answer — so "ignored" means NOTHING moved. Read the state
@@ -633,8 +633,8 @@ describe("Backgammon backend server-path integrity", () => {
     const { play, valueBeforeOffer } = await offeredRace();
     const noOffer =
       engineDoubles().length > 0
-        ? "[aspect: lost] [needs: G12 G35] the computer's own cube function said double, and its turn never offered it"
-        : "[aspect: never] [needs: G12 G35] the computer never offered a double";
+        ? "[aspect: lost] [needs: G12 G35 G40] the computer's own cube function said double, and its turn never offered it"
+        : "[aspect: never] [needs: G12 G35 G40] the computer never offered a double";
     expect(play.phase, noOffer).toBe("doubleOffered");
     const beforeBlack = play.score?.black ?? 0;
     const beforeGames = play.gamesPlayed ?? 0;
@@ -688,7 +688,7 @@ describe("Backgammon backend server-path integrity", () => {
     // finding (run 1793736621 round 2 let the computer double only in a phase
     // its turn never has, and the player heard only "it doubles at the wrong
     // moments").
-    expect(wouldDouble, "[aspect: lost] [needs: G35] the computer's own cube function said double, and its turn never offered it").toEqual([]);
+    expect(wouldDouble, "[aspect: lost] [needs: G35 G40] the computer's own cube function said double, and its turn never offered it").toEqual([]);
   });
 
   // A finished game is not the end of the count: /api/new carries gamesPlayed forward.

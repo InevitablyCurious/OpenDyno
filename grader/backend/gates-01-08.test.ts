@@ -69,8 +69,8 @@ describe("Backgammon backend gates 01-08", () => {
     // Each assertion names its aspect, so the model hears which part of a new
     // game is wrong (harness/adapters/challenge/feedback.py _ASPECT_RE), not a
     // list of everything this gate happens to check.
-    const PIECES = "[aspect: pieces]";
-    const SETUP = "[aspect: setup]";
+    const PIECES = "[aspect: pieces] [needs: G40]";
+    const SETUP = "[aspect: setup] [needs: G40]";
     const points = game.startingPoints();
 
     expect(points, PIECES).toEqual(STARTING_POINTS_EXPECTED);
@@ -86,8 +86,8 @@ describe("Backgammon backend gates 01-08", () => {
     expect(state.points, PIECES).toEqual(game.startingPoints());
     expect(state.points, PIECES).toEqual(STARTING_POINTS_EXPECTED);
 
-    expect(game.opponent("white"), "[aspect: opponent]").toBe("black");
-    expect(game.opponent("black"), "[aspect: opponent]").toBe("white");
+    expect(game.opponent("white"), "[aspect: opponent] [needs: G40]").toBe("black");
+    expect(game.opponent("black"), "[aspect: opponent] [needs: G40]").toBe("white");
   });
 
   it("[G02] REQ-PIP — pip count", () => {
@@ -103,8 +103,8 @@ describe("Backgammon backend gates 01-08", () => {
     // one here (run 1790349319: 139/178 on a wrong opening, told as "doesn't
     // add up").
     const start = bd([...STARTING_POINTS_EXPECTED], { white: 0, black: 0 }, { white: 0, black: 0 });
-    expect(game.pipCount(start, "white")).toBe(167);
-    expect(game.pipCount(start, "black")).toBe(167);
+    expect(game.pipCount(start, "white"), "[needs: G40] pip count for white on the starting position is 167").toBe(167);
+    expect(game.pipCount(start, "black"), "[needs: G40] pip count for black on the starting position is 167").toBe(167);
   });
 
   it("[G03] REQ-DICE — dice → moves", () => {
@@ -112,9 +112,9 @@ describe("Backgammon backend gates 01-08", () => {
 
     // One complaint per fault (the operator, 2026-09-24): a broken double must not be
     // told as a broken plain roll too, nor the other way round.
-    expect(game.maxPlies(start, "white", [3, 3, 3, 3]), "[aspect: doublemoves]").toBe(4);
-    expect(game.maxPlies(start, "white", [3, 1]), "[aspect: plainmoves]").toBe(2);
-    expect(game.maxPlies(start, "black", [6, 6, 6, 6]), "[aspect: doublemoves]").toBe(4);
+    expect(game.maxPlies(start, "white", [3, 3, 3, 3]), "[aspect: doublemoves] [needs: G40]").toBe(4);
+    expect(game.maxPlies(start, "white", [3, 1]), "[aspect: plainmoves] [needs: G40]").toBe(2);
+    expect(game.maxPlies(start, "black", [6, 6, 6, 6]), "[aspect: doublemoves] [needs: G40]").toBe(4);
   });
 
   it("[G04] REQ-MOVES — legal-move generation (blocked points)", () => {
@@ -125,7 +125,7 @@ describe("Backgammon backend gates 01-08", () => {
     const board = bd(pts);
 
     const blocked = game.singleMoves(board, "white", 3) as Move[];
-    expect(norm(blocked)).toEqual(norm([]));
+    expect(norm(blocked), `[needs: G40] your engine offers ${movesInWords(blocked)} for white's 3 with both landing points blocked`).toEqual(norm([]));
 
     // Black: a checker on 15 with a 3 must not land on 18 when white holds it with two.
     const safe = <T,>(f: () => T, fallback: T): T => {
@@ -143,7 +143,7 @@ describe("Backgammon backend gates 01-08", () => {
     const blackPos = describePosition(blackBoard).replace(/; dice left none$/, "");
     expect(
       blackBlocked.some((m) => m.from === 15 && m.to === 18),
-      `[aspect: black] with ${blackPos}, and ${toPlay("black", [3])}, your engine offers the move 15 to 18`,
+      `[aspect: black] [needs: G40] with ${blackPos}, and ${toPlay("black", [3])}, your engine offers the move 15 to 18`,
     ).toBe(false);
   });
 
@@ -154,7 +154,7 @@ describe("Backgammon backend gates 01-08", () => {
     const board = bd(pts);
 
     const hit = game.singleMoves(board, "white", 2) as Move[];
-    expect(norm(hit)).toEqual(norm([{ from: 8, to: 6, die: 2 }]));
+    expect(norm(hit), `[needs: G40] your engine offers ${movesInWords(hit)} for white's 2 against the lone black checker on 6`).toEqual(norm([{ from: 8, to: 6, die: 2 }]));
 
     // Black: a checker on 15 with a 3 hits a lone white on 18 — the move is offered,
     // applyMove returns true, and the white checker ends on the bar.
@@ -173,18 +173,18 @@ describe("Backgammon backend gates 01-08", () => {
     const blackPos = describePosition(blackBoard).replace(/; dice left none$/, "");
     expect(
       blackHits.some((m) => m.from === 15 && m.to === 18 && m.die === 3),
-      `[aspect: black] with ${blackPos}, and ${toPlay("black", [3])}, your engine offers no move 15 to 18`,
+      `[aspect: black] [needs: G40] with ${blackPos}, and ${toPlay("black", [3])}, your engine offers no move 15 to 18`,
     ).toBe(true);
 
     const hitBoard = safe(() => game.cloneBoard(blackBoard), blackBoard);
     const hitResult = safe(() => game.applyMove(hitBoard, "black", { from: 15, to: 18, die: 3 }), false);
     expect(
       hitResult === true,
-      `[aspect: black] with ${blackPos}, and ${toPlay("black", [3])}, your engine plays 15 to 18 and does not hit`,
+      `[aspect: black] [needs: G40] with ${blackPos}, and ${toPlay("black", [3])}, your engine plays 15 to 18 and does not hit`,
     ).toBe(true);
     expect(
       hitBoard.bar.white === 1,
-      `[aspect: black] with ${blackPos}, and ${toPlay("black", [3])}, your engine plays 15 to 18 and the white checker does not reach the bar`,
+      `[aspect: black] [needs: G40] with ${blackPos}, and ${toPlay("black", [3])}, your engine plays 15 to 18 and the white checker does not reach the bar`,
     ).toBe(true);
   });
 
@@ -203,10 +203,10 @@ describe("Backgammon backend gates 01-08", () => {
     const dieSixMoves = game.singleMoves(board, "white", 6) as Move[];
     const fromValues = [...new Set(dieSixMoves.map((m) => m.from))].sort((a, b) => a - b);
 
-    expect(fromValues).toEqual([8, 13, 24]);
+    expect(fromValues, `[needs: G40] your engine offers a 6 from points ${fromValues.join(", ") || "none"} for white`).toEqual([8, 13, 24]);
     // Every 6 lands on the board — lost by accident in 62b6bbe (2026-09-24) while
     // checks.json and G18's line still promised it (2026-11-21 audit; the operator 11-23).
-    expect(dieSixMoves.every((m) => m.to >= 1 && m.to <= 24)).toBe(true);
+    expect(dieSixMoves.every((m) => m.to >= 1 && m.to <= 24), `[needs: G40] your engine offers ${movesInWords(dieSixMoves)} for white's 6`).toBe(true);
   });
 
   it("[G45] REQ-MOVES — each side travels its own way round", () => {
@@ -226,11 +226,11 @@ describe("Backgammon backend gates 01-08", () => {
     const whitePos = describePosition(whiteBoard).replace(/; dice left none$/, "");
     expect(
       !whiteMoves.some((m) => m.from === 15 && m.to === 18),
-      `[aspect: white] with ${whitePos}, and ${toPlay("white", [3])}, your engine offers the move 15 to 18`,
+      `[aspect: white] [needs: G40] with ${whitePos}, and ${toPlay("white", [3])}, your engine offers the move 15 to 18`,
     ).toBe(true);
     expect(
       whiteMoves.some((m) => m.from === 15 && m.to === 12 && m.die === 3),
-      `[aspect: white] with ${whitePos}, and ${toPlay("white", [3])}, your engine offers no move 15 to 12`,
+      `[aspect: white] [needs: G40] with ${whitePos}, and ${toPlay("white", [3])}, your engine offers no move 15 to 12`,
     ).toBe(true);
 
     // Black: a checker on 15 with a 3 must offer 15→18 and never 15→12.
@@ -241,11 +241,11 @@ describe("Backgammon backend gates 01-08", () => {
     const blackPos = describePosition(blackBoard).replace(/; dice left none$/, "");
     expect(
       !blackMoves.some((m) => m.from === 15 && m.to === 12),
-      `[aspect: black] with ${blackPos}, and ${toPlay("black", [3])}, your engine offers the move 15 to 12`,
+      `[aspect: black] [needs: G40] with ${blackPos}, and ${toPlay("black", [3])}, your engine offers the move 15 to 12`,
     ).toBe(true);
     expect(
       blackMoves.some((m) => m.from === 15 && m.to === 18 && m.die === 3),
-      `[aspect: black] with ${blackPos}, and ${toPlay("black", [3])}, your engine offers no move 15 to 18`,
+      `[aspect: black] [needs: G40] with ${blackPos}, and ${toPlay("black", [3])}, your engine offers no move 15 to 18`,
     ).toBe(true);
   });
 
@@ -271,7 +271,7 @@ describe("Backgammon backend gates 01-08", () => {
     const whitePos = describePosition(whiteBoard).replace(/; dice left none$/, "");
     expect(
       whiteMoves.some((m) => m.from === 15 && m.die === 3 && (m.to === 12 || m.to === 18)),
-      `[aspect: white] with ${whitePos}, and ${toPlay("white", [3])}, your engine offers no move 15 to 12 or 18`,
+      `[aspect: white] [needs: G40] with ${whitePos}, and ${toPlay("white", [3])}, your engine offers no move 15 to 12 or 18`,
     ).toBe(true);
 
     // Black: a checker on 15 with a 3 must land on a point black holds. 12 and 18 each
@@ -287,7 +287,7 @@ describe("Backgammon backend gates 01-08", () => {
     const blackPos = describePosition(blackBoard).replace(/; dice left none$/, "");
     expect(
       blackMoves.some((m) => m.from === 15 && m.die === 3 && (m.to === 12 || m.to === 18)),
-      `[aspect: black] with ${blackPos}, and ${toPlay("black", [3])}, your engine offers no move 15 to 12 or 18`,
+      `[aspect: black] [needs: G40] with ${blackPos}, and ${toPlay("black", [3])}, your engine offers no move 15 to 12 or 18`,
     ).toBe(true);
   });
 
@@ -306,8 +306,8 @@ describe("Backgammon backend gates 01-08", () => {
     // and the "other pieces" line, asserted first here, hid the wrong point a
     // player could see.
     const barMoves = (game.singleMoves(entryBoard, "white", 2) as Move[]).filter((m) => m.from === 0);
-    expect(barMoves.length, `[aspect: noentry] your engine offers no way in off the bar — ${sceneInWords(entryBoard, "white", [2])}`).toBeGreaterThan(0);
-    expect(norm(barMoves), `[aspect: white] your engine offers ${movesInWords(barMoves)} — ${sceneInWords(entryBoard, "white", [2])}`).toEqual(
+    expect(barMoves.length, `[aspect: noentry] [needs: G40] your engine offers no way in off the bar — ${sceneInWords(entryBoard, "white", [2])}`).toBeGreaterThan(0);
+    expect(norm(barMoves), `[aspect: white] [needs: G40] your engine offers ${movesInWords(barMoves)} — ${sceneInWords(entryBoard, "white", [2])}`).toEqual(
       norm([{ from: 0, to: 23, die: 2 }]),
     );
 
@@ -318,7 +318,7 @@ describe("Backgammon backend gates 01-08", () => {
 
     // The bar piece's own moves only, as above: other pieces moving is E05's.
     const barredIn = (game.legalMovesNow(blockedBoard, "white", [2, 4]) as Move[]).filter((m) => m.from === 0);
-    expect(barredIn, `[aspect: blocked] your engine offers ${movesInWords(barredIn)} — ${sceneInWords(blockedBoard, "white", [2, 4])}`).toEqual([]);
+    expect(barredIn, `[aspect: blocked] [needs: G40] your engine offers ${movesInWords(barredIn)} — ${sceneInWords(blockedBoard, "white", [2, 4])}`).toEqual([]);
 
     // Black and white entry points: a checker on the bar comes back in on the
     // die's own point for black (1..6), and 25 minus the die for white (19..24).
@@ -339,7 +339,7 @@ describe("Backgammon backend gates 01-08", () => {
       );
       expect(
         norm(bMoves),
-        `[aspect: black] your engine offers ${movesInWords(bMoves)} — with ${bPos}, and ${toPlay("black", [d])}`,
+        `[aspect: black] [needs: G40] your engine offers ${movesInWords(bMoves)} — with ${bPos}, and ${toPlay("black", [d])}`,
       ).toEqual(norm([{ from: 0, to: d, die: d }]));
     }
     for (const d of [1, 5, 6]) {
@@ -352,7 +352,7 @@ describe("Backgammon backend gates 01-08", () => {
       );
       expect(
         norm(wMoves),
-        `[aspect: white] your engine offers ${movesInWords(wMoves)} — with ${wPos}, and ${toPlay("white", [d])}`,
+        `[aspect: white] [needs: G40] your engine offers ${movesInWords(wMoves)} — with ${wPos}, and ${toPlay("white", [d])}`,
       ).toEqual(norm([{ from: 0, to: 25 - d, die: d }]));
     }
 
@@ -367,7 +367,7 @@ describe("Backgammon backend gates 01-08", () => {
     );
     expect(
       ownWMoves.some((m) => m.to === 23),
-      `[aspect: ownpoint] with ${ownWPos}, and ${toPlay("white", [2])}, your engine offers no way in onto its own point 23`,
+      `[aspect: ownpoint] [needs: G40] with ${ownWPos}, and ${toPlay("white", [2])}, your engine offers no way in onto its own point 23`,
     ).toBe(true);
     const ownB = emptyPoints();
     ownB[2] = -1;
@@ -379,7 +379,7 @@ describe("Backgammon backend gates 01-08", () => {
     );
     expect(
       ownBMoves.some((m) => m.to === 2),
-      `[aspect: ownpoint] with ${ownBPos}, and ${toPlay("black", [2])}, your engine offers no way in onto its own point 2`,
+      `[aspect: ownpoint] [needs: G40] with ${ownBPos}, and ${toPlay("black", [2])}, your engine offers no way in onto its own point 2`,
     ).toBe(true);
 
     // Entering onto a lone opposing checker hits it, for both sides.
@@ -393,17 +393,17 @@ describe("Backgammon backend gates 01-08", () => {
     );
     expect(
       hitWMoves.some((m) => m.to === 23),
-      `[aspect: hit] with ${hitWPos}, and ${toPlay("white", [2])}, your engine offers no way in onto the lone checker on 23`,
+      `[aspect: hit] [needs: G40] with ${hitWPos}, and ${toPlay("white", [2])}, your engine offers no way in onto the lone checker on 23`,
     ).toBe(true);
     const hitWClone = safe(() => game.cloneBoard(hitWBoard), hitWBoard);
     const hitWResult = safe(() => game.applyMove(hitWClone, "white", { from: 0, to: 23, die: 2 }), false);
     expect(
       hitWResult === true,
-      `[aspect: hit] with ${hitWPos}, and ${toPlay("white", [2])}, your engine enters on 23 and does not hit`,
+      `[aspect: hit] [needs: G40] with ${hitWPos}, and ${toPlay("white", [2])}, your engine enters on 23 and does not hit`,
     ).toBe(true);
     expect(
       hitWClone.bar.black === 1,
-      `[aspect: hit] with ${hitWPos}, and ${toPlay("white", [2])}, your engine enters on 23 and the black checker does not reach the bar`,
+      `[aspect: hit] [needs: G40] with ${hitWPos}, and ${toPlay("white", [2])}, your engine enters on 23 and the black checker does not reach the bar`,
     ).toBe(true);
     const hitB = emptyPoints();
     hitB[2] = 1;
@@ -415,17 +415,17 @@ describe("Backgammon backend gates 01-08", () => {
     );
     expect(
       hitBMoves.some((m) => m.to === 2),
-      `[aspect: hit] with ${hitBPos}, and ${toPlay("black", [2])}, your engine offers no way in onto the lone checker on 2`,
+      `[aspect: hit] [needs: G40] with ${hitBPos}, and ${toPlay("black", [2])}, your engine offers no way in onto the lone checker on 2`,
     ).toBe(true);
     const hitBClone = safe(() => game.cloneBoard(hitBBoard), hitBBoard);
     const hitBResult = safe(() => game.applyMove(hitBClone, "black", { from: 0, to: 2, die: 2 }), false);
     expect(
       hitBResult === true,
-      `[aspect: hit] with ${hitBPos}, and ${toPlay("black", [2])}, your engine enters on 2 and does not hit`,
+      `[aspect: hit] [needs: G40] with ${hitBPos}, and ${toPlay("black", [2])}, your engine enters on 2 and does not hit`,
     ).toBe(true);
     expect(
       hitBClone.bar.white === 1,
-      `[aspect: hit] with ${hitBPos}, and ${toPlay("black", [2])}, your engine enters on 2 and the white checker does not reach the bar`,
+      `[aspect: hit] [needs: G40] with ${hitBPos}, and ${toPlay("black", [2])}, your engine enters on 2 and the white checker does not reach the bar`,
     ).toBe(true);
 
     // Boundary: five of six entry points blocked and the sixth holding a single
@@ -441,7 +441,7 @@ describe("Backgammon backend gates 01-08", () => {
     );
     expect(
       edgeWMoves.some((m) => m.to === 23),
-      `[aspect: hit] with ${edgeWPos}, and ${toPlay("white", [2])}, your engine offers no way in onto the lone checker on 23`,
+      `[aspect: hit] [needs: G40] with ${edgeWPos}, and ${toPlay("white", [2])}, your engine offers no way in onto the lone checker on 23`,
     ).toBe(true);
     const edgeB = emptyPoints();
     for (let p = 1; p <= 6; p += 1) edgeB[p] = 2;
@@ -454,7 +454,7 @@ describe("Backgammon backend gates 01-08", () => {
     );
     expect(
       edgeBMoves.some((m) => m.to === 2),
-      `[aspect: hit] with ${edgeBPos}, and ${toPlay("black", [2])}, your engine offers no way in onto the lone checker on 2`,
+      `[aspect: hit] [needs: G40] with ${edgeBPos}, and ${toPlay("black", [2])}, your engine offers no way in onto the lone checker on 2`,
     ).toBe(true);
   });
 
@@ -465,10 +465,10 @@ describe("Backgammon backend gates 01-08", () => {
     const board = bd(pts);
 
     const hit = game.applyMove(board, "white", { from: 8, to: 5, die: 3 });
-    expect(hit).toBe(true);
-    expect(board.points[5]).toBe(1);
-    expect(board.bar.black).toBe(1);
-    expect(board.points[8]).toBe(0);
+    expect(hit, "[needs: G40] after the hit the move is reported as a hit").toBe(true);
+    expect(board.points[5], "[needs: G40] after the hit white is on that point").toBe(1);
+    expect(board.bar.black, "[needs: G40] after the hit the black checker is on the bar").toBe(1);
+    expect(board.points[8], "[needs: G40] after the hit the point white left is empty").toBe(0);
   });
 
   // [G40] THE CONTRACT'S NAMED FUNCTIONS, judged first (stage 1) and told by the
@@ -512,6 +512,121 @@ describe("Backgammon backend gates 01-08", () => {
       const offer = String(ai.shouldAiDouble(even, "black", { value: 1, owner: null }, difficulty)?.action);
       expect(words, `[aspect: words] shouldAiDouble answered "${offer}" on ${difficulty}`).toContain(offer);
     }
+
+    // Each named function answers in the shape the brief writes it — judged by the
+    // call's return (never a throw), with the measured answer in the message.
+    const show = (x: unknown): string => {
+      try {
+        if (x === undefined) return "undefined";
+        if (x === null) return "null";
+        if (typeof x === "string") return JSON.stringify(x);
+        if (typeof x === "number" || typeof x === "boolean") return String(x);
+        return JSON.stringify(x);
+      } catch {
+        return "<unrenderable>";
+      }
+    };
+    const cap = <T,>(f: () => T): { value: T | undefined; threw: string | null } => {
+      try {
+        return { value: f(), threw: null };
+      } catch (e) {
+        return { value: undefined, threw: (e as Error)?.message ?? String(e) };
+      }
+    };
+
+    const o = cap(() => game.opponent("white"));
+    expect(o.threw === null && o.value === "black", `[aspect: opponent] ${o.threw ? `opponent threw: ${o.threw}` : `opponent("white") returned ${show(o.value)}`}`).toBe(true);
+
+    const sp = cap(() => game.startingPoints());
+    expect(sp.threw === null && Array.isArray(sp.value) && (sp.value as any[]).length === 26, `[aspect: startingpoints] ${sp.threw ? `startingPoints threw: ${sp.threw}` : `startingPoints() returned ${show(sp.value)}`}`).toBe(true);
+
+    const cg = cap(() => game.createGame("medium"));
+    const cgv: any = cg.value;
+    expect(cg.threw === null && cgv && typeof cgv === "object" && Array.isArray(cgv.points) && typeof cgv.bar === "object" && typeof cgv.off === "object" && typeof cgv.turn === "string" && typeof cgv.cube === "object", `[aspect: creategame] ${cg.threw ? `createGame threw: ${cg.threw}` : `createGame("medium") returned ${show(cg.value)}`}`).toBe(true);
+
+    const cbPts = emptyPoints();
+    cbPts[8] = 1;
+    const cb = bd(cbPts);
+    const cl = cap(() => game.cloneBoard(cb));
+    const clv: any = cl.value;
+    expect(cl.threw === null && clv && typeof clv === "object" && Array.isArray(clv.points) && typeof clv.bar === "object" && typeof clv.off === "object", `[aspect: cloneboard] ${cl.threw ? `cloneBoard threw: ${cl.threw}` : `cloneBoard(board) returned ${show(cl.value)}`}`).toBe(true);
+
+    const smPts = emptyPoints();
+    smPts[8] = 1;
+    smPts[5] = -1;
+    const smB = bd(smPts);
+    const sm = cap(() => game.singleMoves(smB, "white", 3));
+    const isMoveArray = (v: any) => Array.isArray(v) && v.every((m: any) => m && typeof m === "object" && Number.isFinite(m.from) && Number.isFinite(m.to) && Number.isFinite(m.die));
+    expect(sm.threw === null && isMoveArray(sm.value), `[aspect: singlemoves] ${sm.threw ? `singleMoves threw: ${sm.threw}` : `singleMoves(board, "white", 3) returned ${show(sm.value)}`}`).toBe(true);
+
+    const amPts = emptyPoints();
+    amPts[8] = 1;
+    amPts[5] = -1;
+    const amB = bd(amPts);
+    const amc = cap(() => game.cloneBoard(amB));
+    const am = cap(() => game.applyMove(amc.value as any, "white", { from: 8, to: 5, die: 3 }));
+    expect(am.threw === null && typeof am.value === "boolean", `[aspect: applymove] ${am.threw ? `applyMove threw: ${am.threw}` : `applyMove returned ${show(am.value)} for a hit`}`).toBe(true);
+
+    const mpPts = emptyPoints();
+    mpPts[8] = 1;
+    const mpB = bd(mpPts);
+    const mp = cap(() => game.maxPlies(mpB, "white", [3, 1]));
+    expect(mp.threw === null && typeof mp.value === "number", `[aspect: maxplies] ${mp.threw ? `maxPlies threw: ${mp.threw}` : `maxPlies(board, "white", [3, 1]) returned ${show(mp.value)}`}`).toBe(true);
+
+    const lnPts = emptyPoints();
+    lnPts[8] = 1;
+    const lnB = bd(lnPts);
+    const ln = cap(() => game.legalMovesNow(lnB, "white", [3, 1]));
+    expect(ln.threw === null && isMoveArray(ln.value), `[aspect: legalmovesnow] ${ln.threw ? `legalMovesNow threw: ${ln.threw}` : `legalMovesNow(board, "white", [3, 1]) returned ${show(ln.value)}`}`).toBe(true);
+
+    const asPts = emptyPoints();
+    asPts[8] = 1;
+    const asB = bd(asPts);
+    const as = cap(() => game.allSequences(asB, "white", [3, 1]));
+    const isSeqArray = (v: any) => Array.isArray(v) && v.every((s: any) => s && typeof s === "object" && typeof s.board === "object" && Array.isArray(s.moves));
+    expect(as.threw === null && isSeqArray(as.value), `[aspect: allsequences] ${as.threw ? `allSequences threw: ${as.threw}` : `allSequences(board, "white", [3, 1]) returned ${show(as.value)}`}`).toBe(true);
+
+    const pcPts = emptyPoints();
+    pcPts[8] = 1;
+    const pcB = bd(pcPts);
+    const pc = cap(() => game.pipCount(pcB, "white"));
+    expect(pc.threw === null && typeof pc.value === "number", `[aspect: pipcount] ${pc.threw ? `pipCount threw: ${pc.threw}` : `pipCount(board, "white") returned ${show(pc.value)}`}`).toBe(true);
+
+    const cwPts = emptyPoints();
+    const cwB = bd(cwPts, { white: 0, black: 0 }, { white: 15, black: 0 });
+    const cw = cap(() => game.checkWin(cwB, "white"));
+    const cwv: any = cw.value;
+    expect(cw.threw === null && cwv && typeof cwv === "object" && typeof cwv.won === "boolean" && (cwv.type === null || typeof cwv.type === "string"), `[aspect: checkwin] ${cw.threw ? `checkWin threw: ${cw.threw}` : `checkWin(board, "white") returned ${show(cw.value)}`}`).toBe(true);
+
+    const cmPts = emptyPoints();
+    cmPts[8] = 1;
+    cmPts[5] = -1;
+    const cmB = bd(cmPts);
+    const cm = cap(() => ai.chooseMoves(cmB, "white", [3], "medium"));
+    const cmv: any = cm.value;
+    expect(cm.threw === null && cmv && typeof cmv === "object" && Array.isArray(cmv.moves) && typeof cmv.board === "object", `[aspect: choosemoves] ${cm.threw ? `chooseMoves threw: ${cm.threw}` : `chooseMoves(board, "white", [3], "medium") returned ${show(cm.value)}`}`).toBe(true);
+
+    const wpPts = emptyPoints();
+    wpPts[8] = 1;
+    const wpB = bd(wpPts);
+    const wp = cap(() => ai.winProbability(wpB, "white"));
+    expect(wp.threw === null && typeof wp.value === "number", `[aspect: winprobability] ${wp.threw ? `winProbability threw: ${wp.threw}` : `winProbability(board, "white") returned ${show(wp.value)}`}`).toBe(true);
+
+    const sdPts = emptyPoints();
+    sdPts[6] = 5;
+    sdPts[19] = -5;
+    const sdB = bd(sdPts, { white: 0, black: 0 }, { white: 10, black: 10 });
+    const sd = cap(() => ai.shouldAiDouble(sdB, "black", { value: 1, owner: null }, "medium"));
+    const sdv: any = sd.value;
+    expect(sd.threw === null && sdv && typeof sdv === "object" && typeof sdv.action === "string" && typeof sdv.reasoning === "string", `[aspect: shouldaidouble] ${sd.threw ? `shouldAiDouble threw: ${sd.threw}` : `shouldAiDouble(board, "black", ...) returned ${show(sd.value)}`}`).toBe(true);
+
+    const saPts = emptyPoints();
+    saPts[6] = 5;
+    saPts[19] = -5;
+    const saB = bd(saPts, { white: 0, black: 0 }, { white: 10, black: 10 });
+    const sa = cap(() => ai.shouldAiAccept(saB, "black", "medium"));
+    const sav: any = sa.value;
+    expect(sa.threw === null && sav && typeof sav === "object" && typeof sav.action === "string" && typeof sav.reasoning === "string", `[aspect: shouldaiaccept] ${sa.threw ? `shouldAiAccept threw: ${sa.threw}` : `shouldAiAccept(board, "black", "medium") returned ${show(sa.value)}`}`).toBe(true);
   });
 
   it("[G08] REQ-BEAROFF — bear-off incl overshoot", () => {
@@ -526,7 +641,7 @@ describe("Backgammon backend gates 01-08", () => {
     // furthest-back piece needs (run 1790650821: pieces only on 3, a 5, no move
     // at all) was told "the game still lets me bear off from a point closer to
     // the edge" — the opposite.
-    const OVERSHOOT = "[aspect: overshoot]";
+    const OVERSHOOT = "[aspect: overshoot] [needs: G40]";
     // The engine's own all-home answer is the contract's (G40, told by the team);
     // the moves it offers (below) are what a player meets.
     // The moves on offer, each once: a list naming 3 -> off once per checker on
@@ -543,9 +658,9 @@ describe("Backgammon backend gates 01-08", () => {
     const overshootRejectedBoard = bd(overshootRejectedPts, { white: 0, black: 0 }, { white: 13, black: 14 });
 
     const dieFiveMoves = game.singleMoves(overshootRejectedBoard, "white", 5) as Move[];
-    expect(norm(dieFiveMoves)).not.toContain("3-25-5");
+    expect(norm(dieFiveMoves), `[needs: G40] your engine offers ${movesInWords(dieFiveMoves)} for white's 5 with checkers on 5 and 3`).not.toContain("3-25-5");
     // The exact 5 not bearing off is the exact-die gate's finding (E03).
-    expect(norm(dieFiveMoves), `[aspect: exact] [needs: E03] your engine offers ${movesInWords(dieFiveMoves)} — ${sceneInWords(overshootRejectedBoard, "white", [5])}`).toEqual(norm([{ from: 5, to: 25, die: 5 }]));
+    expect(norm(dieFiveMoves), `[aspect: exact] [needs: E03 G40] your engine offers ${movesInWords(dieFiveMoves)} — ${sceneInWords(overshootRejectedBoard, "white", [5])}`).toEqual(norm([{ from: 5, to: 25, die: 5 }]));
 
     // Black: with black on 22 only, a 5 is a legal overshoot bear-off (25-22=3,
     // and no black checker sits further back than 22).
@@ -555,7 +670,7 @@ describe("Backgammon backend gates 01-08", () => {
     const bOvershootAllowedBoard = bd(bOvershootAllowedPts, { white: 0, black: 0 }, { white: 14, black: 13 });
     expect(
       [...new Set(norm(game.singleMoves(bOvershootAllowedBoard, "black", 5) as Move[]))],
-      `[aspect: black] with black on 22 and ${toPlay("black", [5])}, your engine offers no move 22 to off`,
+      `[aspect: black] [needs: G40] with black on 22 and ${toPlay("black", [5])}, your engine offers no move 22 to off`,
     ).toEqual(norm([{ from: 22, to: 25, die: 5 }]));
 
     // Black: with black on 20 and 22, a 5 must bear off the 20 exactly, never the 22.
@@ -567,11 +682,11 @@ describe("Backgammon backend gates 01-08", () => {
     const bDieFiveMoves = game.singleMoves(bOvershootRejectedBoard, "black", 5) as Move[];
     expect(
       norm(bDieFiveMoves),
-      `[aspect: black] with black on 20 and 22 and ${toPlay("black", [5])}, your engine offers the move 22 to off`,
+      `[aspect: black] [needs: G40] with black on 20 and 22 and ${toPlay("black", [5])}, your engine offers the move 22 to off`,
     ).not.toContain("22-25-5");
     expect(
       norm(bDieFiveMoves),
-      `[aspect: black] [needs: E03] with black on 20 and 22 and ${toPlay("black", [5])}, your engine offers no move 20 to off`,
+      `[aspect: black] [needs: E03 G40] with black on 20 and 22 and ${toPlay("black", [5])}, your engine offers no move 20 to off`,
     ).toEqual(norm([{ from: 20, to: 25, die: 5 }]));
   });
 
@@ -667,19 +782,19 @@ describe("Backgammon backend gates 01-08", () => {
         }
         return `your engine's allSequences — its list of every position a full turn can reach — lists ${clause}`;
       })();
-      expect(allBiggerOnly, `[aspect: bigger] ${prefix}, ${seqClause}`).toBe(true);
+      expect(allBiggerOnly, `[aspect: bigger] [needs: G40] ${prefix}, ${seqClause}`).toBe(true);
 
       // 2. The move offered to pick right now: the bigger number's alone.
       const listed = Array.isArray(lm) ? lm : [];
       const offeredSmaller = listed.find((m) => m.die === smaller) ?? smallerMove;
       const offeredBigger = listed.find((m) => m.die === higher) ?? biggerMove;
       const lmClause = `your engine offers the ${smaller} (${moveText(offeredSmaller)}) as a move to pick right now, beside the ${higher} (${moveText(offeredBigger)})`;
-      expect(Array.isArray(lm) && lm.every((m) => m.die === higher), `[aspect: bigger] ${prefix}, ${lmClause}`).toBe(
+      expect(Array.isArray(lm) && lm.every((m) => m.die === higher), `[aspect: bigger] [needs: G40] ${prefix}, ${lmClause}`).toBe(
         true,
       );
 
       // 3. The playable-number count: exactly one of the two numbers can be played.
-      expect(mp, `[aspect: bigger] ${prefix}, ${countClause(mp)}`).toBe(1);
+      expect(mp, `[aspect: bigger] [needs: G40] ${prefix}, ${countClause(mp)}`).toBe(1);
     }
 
     // The bigger number is blocked, so only the smaller number can be played —
@@ -711,7 +826,7 @@ describe("Backgammon backend gates 01-08", () => {
         Array.isArray(seqs) &&
         seqs.some((s) => (s.moves ?? []).length >= 1 && (s.moves ?? []).every((m) => m.die === smaller));
       const seqClause = `your engine's allSequences — its list of every position a full turn can reach — doesn't list the ${smaller} alone (${moveText(smallerMove)})`;
-      expect(listsSmaller, `[aspect: smaller] ${prefix}, ${seqClause}`).toBe(true);
+      expect(listsSmaller, `[aspect: smaller] [needs: G40] ${prefix}, ${seqClause}`).toBe(true);
 
       // 2. The move offered to pick right now must be the smaller number's.
       const listed = Array.isArray(lm) ? lm : [];
@@ -719,12 +834,12 @@ describe("Backgammon backend gates 01-08", () => {
         listed.length === 0
           ? `your engine offers no move for the ${smaller} at all, though ${moveText(smallerMove)} is open`
           : `your engine offers the ${listed[0].die} (${moveText(listed[0])}) instead of the ${smaller} (${moveText(smallerMove)})`;
-      expect(Array.isArray(lm) && lm.some((m) => m.die === smaller), `[aspect: smaller] ${prefix}, ${lmClause}`).toBe(
+      expect(Array.isArray(lm) && lm.some((m) => m.die === smaller), `[aspect: smaller] [needs: G40] ${prefix}, ${lmClause}`).toBe(
         true,
       );
 
       // 3. The playable-number count: exactly one of the two numbers can be played.
-      expect(mp, `[aspect: smaller] ${prefix}, ${countClause(mp)}`).toBe(1);
+      expect(mp, `[aspect: smaller] [needs: G40] ${prefix}, ${countClause(mp)}`).toBe(1);
     }
   });
 
@@ -746,14 +861,14 @@ describe("Backgammon backend gates 01-08", () => {
       const lm = safe(() => game.legalMovesNow(start, side, [5, 3]), [] as Move[]);
       const pos = describePosition(start).replace(/; dice left none$/, "");
       const prefix = `with ${pos}, and ${toPlay(side, [5, 3])}`;
-      expect(mp, `[aspect: bothdice] ${prefix}, your engine says ${mp} of the two numbers can be played`).toBe(2);
+      expect(mp, `[aspect: bothdice] [needs: G40] ${prefix}, your engine says ${mp} of the two numbers can be played`).toBe(2);
       expect(
         Array.isArray(lm) && lm.some((m: Move) => m.die === 5),
-        `[aspect: bothdice] ${prefix}, your engine offers no move for the 5`,
+        `[aspect: bothdice] [needs: G40] ${prefix}, your engine offers no move for the 5`,
       ).toBe(true);
       expect(
         Array.isArray(lm) && lm.some((m: Move) => m.die === 3),
-        `[aspect: bothdice] ${prefix}, your engine offers no move for the 3`,
+        `[aspect: bothdice] [needs: G40] ${prefix}, your engine offers no move for the 3`,
       ).toBe(true);
     }
 
@@ -771,10 +886,10 @@ describe("Backgammon backend gates 01-08", () => {
       const prefix = `with ${pos}, and ${toPlay("white", scene.dice)}`;
       const mp = safe(() => game.maxPlies(board, "white", scene.dice), -1);
       const seqs = safe(() => game.allSequences(board, "white", scene.dice), [] as { board: any; moves: Move[] }[]);
-      expect(mp, `[aspect: order] ${prefix}, your engine says ${mp} of the two numbers can be played`).toBe(2);
+      expect(mp, `[aspect: order] [needs: G40] ${prefix}, your engine says ${mp} of the two numbers can be played`).toBe(2);
       expect(
         Array.isArray(seqs) && seqs.some((s) => (s.moves ?? []).length === 2),
-        `[aspect: order] ${prefix}, your engine finds no way to play both numbers`,
+        `[aspect: order] [needs: G40] ${prefix}, your engine finds no way to play both numbers`,
       ).toBe(true);
     }
   });
@@ -850,7 +965,7 @@ describe("Backgammon backend gates 01-08", () => {
       // bookkeeping to judge, so this case asserts nothing. Whether it should
       // have offered the move is another check's finding.
       if (clone === null) return;
-      const msg = `[aspect: plain] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
+      const msg = `[aspect: plain] [needs: G40] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
       expect(total(clone, side), msg).toBe(15);
       expect(total(clone, other(side)), msg).toBe(15);
       expect(own(clone, 10, side), msg).toBe(own(board, 10, side) + 1);
@@ -869,7 +984,7 @@ describe("Backgammon backend gates 01-08", () => {
       // bookkeeping to judge, so this case asserts nothing. Whether it should
       // have offered the move is another check's finding.
       if (clone === null) return;
-      const msg = `[aspect: plain] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
+      const msg = `[aspect: plain] [needs: G40] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
       expect(total(clone, side), msg).toBe(15);
       expect(total(clone, other(side)), msg).toBe(15);
       expect(own(clone, 8, side), msg).toBe(own(board, 8, side) + 1);
@@ -890,7 +1005,7 @@ describe("Backgammon backend gates 01-08", () => {
       // bookkeeping to judge, so this case asserts nothing. Whether it should
       // have offered the move (the hit) is G17's and G07's finding.
       if (clone === null) return;
-      const msg = `[aspect: hit] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
+      const msg = `[aspect: hit] [needs: G40] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
       expect(total(clone, side), msg).toBe(15);
       expect(total(clone, other(side)), msg).toBe(15);
       expect(clone.bar[other(side)], msg).toBe(board.bar[other(side)] + 1);
@@ -906,7 +1021,7 @@ describe("Backgammon backend gates 01-08", () => {
       // bookkeeping to judge, so this case asserts nothing. Whether it should
       // have offered the move (the hit) is G17's and G07's finding.
       if (clone === null) return;
-      const msg = `[aspect: hit] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
+      const msg = `[aspect: hit] [needs: G40] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
       expect(total(clone, side), msg).toBe(15);
       expect(total(clone, other(side)), msg).toBe(15);
       expect(clone.bar[other(side)], msg).toBe(board.bar[other(side)] + 1);
@@ -924,7 +1039,7 @@ describe("Backgammon backend gates 01-08", () => {
       // bookkeeping to judge, so this case asserts nothing. Whether it should
       // have offered the move (the entry) is G06's finding.
       if (clone === null) return;
-      const msg = `[aspect: bar] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
+      const msg = `[aspect: bar] [needs: G40] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
       expect(total(clone, side), msg).toBe(15);
       expect(total(clone, other(side)), msg).toBe(15);
       expect(clone.bar[side], msg).toBe(board.bar[side] - 1);
@@ -939,7 +1054,7 @@ describe("Backgammon backend gates 01-08", () => {
       // bookkeeping to judge, so this case asserts nothing. Whether it should
       // have offered the move (the entry) is G06's finding.
       if (clone === null) return;
-      const msg = `[aspect: bar] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
+      const msg = `[aspect: bar] [needs: G40] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
       expect(total(clone, side), msg).toBe(15);
       expect(total(clone, other(side)), msg).toBe(15);
       expect(clone.bar[side], msg).toBe(board.bar[side] - 1);
@@ -956,7 +1071,7 @@ describe("Backgammon backend gates 01-08", () => {
       // bookkeeping to judge, so this case asserts nothing. Whether it should
       // have offered the move (the bear-off) is E03's finding.
       if (clone === null) return;
-      const msg = `[aspect: bearoff] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
+      const msg = `[aspect: bearoff] [needs: G40] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
       expect(total(clone, side), msg).toBe(15);
       expect(total(clone, other(side)), msg).toBe(15);
       expect(clone.off[side], msg).toBe(board.off[side] + 1);
@@ -971,7 +1086,7 @@ describe("Backgammon backend gates 01-08", () => {
       // bookkeeping to judge, so this case asserts nothing. Whether it should
       // have offered the move (the bear-off) is E03's finding.
       if (clone === null) return;
-      const msg = `[aspect: bearoff] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
+      const msg = `[aspect: bearoff] [needs: G40] after ${side} plays ${moveText(move)}, ${pos(clone)}`;
       expect(total(clone, side), msg).toBe(15);
       expect(total(clone, other(side)), msg).toBe(15);
       expect(clone.off[side], msg).toBe(board.off[side] + 1);
@@ -1016,12 +1131,12 @@ describe("Backgammon backend gates 01-08", () => {
       const mp = safe(() => game.maxPlies(board, scene.side, scene.dice), -1);
       expect(
         Array.isArray(lm) && lm.length > 0,
-        `[aspect: frozen] ${prefix}, your engine leaves the turn frozen and offers no move at all`,
+        `[aspect: frozen] [needs: G40] ${prefix}, your engine leaves the turn frozen and offers no move at all`,
       ).toBe(true);
       const offered = (lm as Move[]).map((m) => `${where(m.from)} to ${where(m.to)}`).join(" and ");
       expect(
         mp > 0,
-        `[aspect: frozen] ${prefix}, your engine offers ${offered} to pick right now but says ${mp} of the numbers can be played`,
+        `[aspect: frozen] [needs: G40] ${prefix}, your engine offers ${offered} to pick right now but says ${mp} of the numbers can be played`,
       ).toBe(true);
     }
   });
@@ -1087,12 +1202,12 @@ describe("Backgammon backend gates 01-08", () => {
           : `your engine offers ${entryText(entries)}`;
       expect(
         norm(entries),
-        `[aspect: entries] ${prefix}, ${entryClause}`,
+        `[aspect: entries] [needs: G40] ${prefix}, ${entryClause}`,
       ).toEqual(norm(scene.entries));
 
       expect(
         mp,
-        `[aspect: plies] ${prefix}, your engine says ${mp} of the ${scene.dice.length} numbers can be played`,
+        `[aspect: plies] [needs: G40] ${prefix}, your engine says ${mp} of the ${scene.dice.length} numbers can be played`,
       ).toBe(scene.plies);
     }
   });

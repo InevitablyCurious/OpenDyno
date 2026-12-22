@@ -545,6 +545,8 @@ def _late_waits(src: str) -> list[tuple[str, str, str]]:
             continue
         for match in _NEEDS_RE.finditer(literal):
             for token in match.group(1).split():
+                if token == "G40":
+                    continue  # G40 is the stage-1 contract check; any check may wait on it regardless of phase
                 graded = _phase_of(token)
                 if graded is None or graded[0] > own[1]:
                     out.append((gate, token, literal[:100]))

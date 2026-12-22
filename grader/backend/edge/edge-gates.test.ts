@@ -66,9 +66,9 @@ describe("Backgammon edge gates", () => {
     const b = emptyBoard();
     b.points = game.startingPoints();
 
-    expect(game.maxPlies(b, "white", [3, 3, 3, 3]), "[aspect: doubles]").toBe(4);
+    expect(game.maxPlies(b, "white", [3, 3, 3, 3]), "[aspect: doubles] [needs: G40]").toBe(4);
     // And the same dice as a non-double pair consume only two.
-    expect(game.maxPlies(b, "white", [3, 5]), "[aspect: nondouble]").toBe(2);
+    expect(game.maxPlies(b, "white", [3, 5]), "[aspect: nondouble] [needs: G40]").toBe(2);
   });
 
   // ── bear-off ──────────────────────────────────────────────────────────────
@@ -99,11 +99,11 @@ describe("Backgammon edge gates", () => {
     // lines said where the pieces were and what the number does.
     expect(
       withHigher.some((m: any) => m.from === 3 && m.to === 25),
-      `[aspect: behind] your engine takes ${moveInWords({ from: 3, to: 25, die: 5 })} — ${sceneInWords(b, "white", [5])}`,
+      `[aspect: behind] [needs: G40] your engine takes ${moveInWords({ from: 3, to: 25, die: 5 })} — ${sceneInWords(b, "white", [5])}`,
     ).toBe(false);
     expect(
       withHigher.some((m: any) => m.from === 6 && m.to === 25),
-      `[aspect: short] your engine takes ${moveInWords({ from: 6, to: 25, die: 5 })} — ${sceneInWords(b, "white", [5])}`,
+      `[aspect: short] [needs: G40] your engine takes ${moveInWords({ from: 6, to: 25, die: 5 })} — ${sceneInWords(b, "white", [5])}`,
     ).toBe(false);
 
     // Remove the higher checker and the SAME die now legitimately bears off —
@@ -111,7 +111,7 @@ describe("Backgammon edge gates", () => {
     b.points[6] = 0;
     b.off.white = 14;
     const alone = game.singleMoves(b, "white", 5);
-    expect(alone.some((m: any) => m.from === 3 && m.to === 25), `[needs: G08] your engine won't take ${moveInWords({ from: 3, to: 25, die: 5 })} — ${sceneInWords(b, "white", [5])}`).toBe(true);
+    expect(alone.some((m: any) => m.from === 3 && m.to === 25), `[needs: G08 G40] your engine won't take ${moveInWords({ from: 3, to: 25, die: 5 })} — ${sceneInWords(b, "white", [5])}`).toBe(true);
 
     // Black: with black on 19 and 22, a 5 must not bear off the 22 (the 19 sits
     // further back), and a 5 cannot bear off the 19 (25-19=6, the 5 is short).
@@ -124,11 +124,11 @@ describe("Backgammon edge gates", () => {
     const withHigherB = game.singleMoves(bb, "black", 5);
     expect(
       withHigherB.some((m: any) => m.from === 22 && m.to === 25),
-      `[aspect: black] your engine takes ${moveInWords({ from: 22, to: 25, die: 5 })} — ${sceneInWords(bb, "black", [5])}`,
+      `[aspect: black] [needs: G40] your engine takes ${moveInWords({ from: 22, to: 25, die: 5 })} — ${sceneInWords(bb, "black", [5])}`,
     ).toBe(false);
     expect(
       withHigherB.some((m: any) => m.from === 19 && m.to === 25),
-      `[aspect: short] your engine takes ${moveInWords({ from: 19, to: 25, die: 5 })} — ${sceneInWords(bb, "black", [5])}`,
+      `[aspect: short] [needs: G40] your engine takes ${moveInWords({ from: 19, to: 25, die: 5 })} — ${sceneInWords(bb, "black", [5])}`,
     ).toBe(false);
   });
 
@@ -144,7 +144,7 @@ describe("Backgammon edge gates", () => {
     // Exact distance is legal even with a higher checker present.
     expect(
       game.singleMoves(b, "white", 3).some((m: any) => m.from === 3 && m.to === 25),
-      `your engine won't take ${moveInWords({ from: 3, to: 25, die: 3 })} — ${sceneInWords(b, "white", [3])}`,
+      `[needs: G40] your engine won't take ${moveInWords({ from: 3, to: 25, die: 3 })} — ${sceneInWords(b, "white", [3])}`,
     ).toBe(true);
 
     // Black: a 4 exactly matches black on 21 (25-21=4), so it bears off even with
@@ -157,7 +157,7 @@ describe("Backgammon edge gates", () => {
     bb.off.white = 14;
     expect(
       game.singleMoves(bb, "black", 4).some((m: any) => m.from === 21 && m.to === 25),
-      `[aspect: black] your engine won't take ${moveInWords({ from: 21, to: 25, die: 4 })} — ${sceneInWords(bb, "black", [4])}`,
+      `[aspect: black] [needs: G40] your engine won't take ${moveInWords({ from: 21, to: 25, die: 4 })} — ${sceneInWords(bb, "black", [4])}`,
     ).toBe(true);
   });
 
@@ -173,10 +173,10 @@ describe("Backgammon edge gates", () => {
     b.off.white = 13;
     b.off.black = 14;
     const moves = game.legalMovesNow(b, "white", [4]);
-    expect(moves.some((m: any) => m.from === 4 && m.to === 25), `your engine won't take ${moveInWords({ from: 4, to: 25, die: 4 })} — ${sceneInWords(b, "white", [4])}`).toBe(true);
+    expect(moves.some((m: any) => m.from === 4 && m.to === 25), `[needs: G40] your engine won't take ${moveInWords({ from: 4, to: 25, die: 4 })} — ${sceneInWords(b, "white", [4])}`).toBe(true);
     expect(
       moves.some((m: any) => m.from === 6 && m.to === 2),
-      `[aspect: optional] your engine offers ${movesInWords(moves)} and leaves out ${moveInWords({ from: 6, to: 2, die: 4 })} — ${sceneInWords(b, "white", [4])}`,
+      `[aspect: optional] [needs: G40] your engine offers ${movesInWords(moves)} and leaves out ${moveInWords({ from: 6, to: 2, die: 4 })} — ${sceneInWords(b, "white", [4])}`,
     ).toBe(true);
   });
 
@@ -197,7 +197,7 @@ describe("Backgammon edge gates", () => {
     // Told only once pieces come in off the bar where they should (G06): run
     // 1790633807's came in at the wrong end, so a "shut" home was no shut-out
     // and the moves on offer were the bar piece's, not other pieces'.
-    const needs = "[needs: G06]";
+    const needs = "[needs: G06 G40]";
     // Told with the position and what came back (2026-12-01: proof run 1796190808 heard
     // the bare line, and its next fix broke move generation elsewhere). A throw keeps
     // the general line ("… or it fails outright").
@@ -236,10 +236,10 @@ describe("Backgammon edge gates", () => {
 
     const moves = game.singleMoves(b, "white", 3);
     // No move at all is not "moves for the other pieces too": its own finding.
-    expect(moves.length, `[aspect: noentry] your engine offers no move at all, not even ${moveInWords({ from: 0, to: 22, die: 3 })} — ${sceneInWords(b, "white", [3])}`).toBeGreaterThan(0);
+    expect(moves.length, `[aspect: noentry] [needs: G40] your engine offers no move at all, not even ${moveInWords({ from: 0, to: 22, die: 3 })} — ${sceneInWords(b, "white", [3])}`).toBeGreaterThan(0);
     expect(
       moves.every((m: any) => m.from === 0),
-      `your engine also offers ${movesInWords(moves.filter((m: any) => m.from !== 0))} — ${sceneInWords(b, "white", [3])}`,
+      `[needs: G40] your engine also offers ${movesInWords(moves.filter((m: any) => m.from !== 0))} — ${sceneInWords(b, "white", [3])}`,
     ).toBe(true);
 
     // Black: a black checker on the bar freezes the other black checkers — the
@@ -250,7 +250,7 @@ describe("Backgammon edge gates", () => {
     const bmoves = game.singleMoves(bb, "black", 3);
     expect(
       bmoves.every((m: any) => m.from === 0),
-      `[aspect: black] your engine also offers ${movesInWords(bmoves.filter((m: any) => m.from !== 0))} — ${sceneInWords(bb, "black", [3])}`,
+      `[aspect: black] [needs: G40] your engine also offers ${movesInWords(bmoves.filter((m: any) => m.from !== 0))} — ${sceneInWords(bb, "black", [3])}`,
     ).toBe(true);
   });
 
@@ -263,14 +263,14 @@ describe("Backgammon edge gates", () => {
     b.bar.white = 1;
     // A player meets this only once hit, after playing moves (the operator,
     // 2026-10-17: "these are the problems that i would get through").
-    expect(game.pipCount(b, "white"), "[aspect: barpips] [needs: G02]").toBe(25);
+    expect(game.pipCount(b, "white"), "[aspect: barpips] [needs: G02 G40]").toBe(25);
 
     b.points[6] = 1;
-    expect(game.pipCount(b, "white"), "[aspect: barpips] [needs: G02]").toBe(31);
+    expect(game.pipCount(b, "white"), "[aspect: barpips] [needs: G02 G40]").toBe(31);
 
     // Borne-off checkers contribute nothing.
     b.off.white = 3;
-    expect(game.pipCount(b, "white"), "[aspect: barpips] [needs: G02]").toBe(31);
+    expect(game.pipCount(b, "white"), "[aspect: barpips] [needs: G02 G40]").toBe(31);
 
     // Moved here from [G02] (stage 2 → stage 4, where bar positions belong):
     // white on the bar and on point 4, and black with two on the bar and one
@@ -278,12 +278,12 @@ describe("Backgammon edge gates", () => {
     const w = emptyBoard();
     w.bar.white = 1;
     w.points[4] = 1;
-    expect(game.pipCount(w, "white"), "[aspect: barpips] [needs: G02]").toBe(29);
+    expect(game.pipCount(w, "white"), "[aspect: barpips] [needs: G02 G40]").toBe(29);
 
     const k = emptyBoard();
     k.bar.black = 2;
     k.points[20] = -1;
-    expect(game.pipCount(k, "black"), "[aspect: barpips] [needs: G02]").toBe(55);
+    expect(game.pipCount(k, "black"), "[aspect: barpips] [needs: G02 G40]").toBe(55);
   });
 
   // E07 (allInHome with a checker on the bar) was cut 2026-11-23: its two
@@ -301,10 +301,10 @@ describe("Backgammon edge gates", () => {
 
     const seqs = game.allSequences(b, "white", [1, 2]);
     const keys = new Set(seqs.map((s: any) => boardKey(s.board)));
-    expect(keys.size).toBe(seqs.length);
+    expect(keys.size, "[needs: G40] your engine lists the same position twice").toBe(seqs.length);
     // Four move-paths exist here; they reach exactly two distinct positions.
     // No repeats, but the wrong number of plays, is a play missing — not "the same position twice".
-    expect(seqs.length, `[aspect: missing] two white pieces on 10 with ${toPlay("white", [1, 2])} can finish two different ways (both moved, or one moved three), and your engine lists ${seqs.length}`).toBe(2);
+    expect(seqs.length, `[aspect: missing] [needs: G40] two white pieces on 10 with ${toPlay("white", [1, 2])} can finish two different ways (both moved, or one moved three), and your engine lists ${seqs.length}`).toBe(2);
   });
 
   it("[E09] REQ-BOARD-ISOLATION — cloneBoard is a deep copy", () => {
@@ -321,9 +321,9 @@ describe("Backgammon edge gates", () => {
     clone.bar.white = 99;
     clone.off.black = 99;
 
-    expect(b.points[10]).toBe(2);
-    expect(b.bar.white).toBe(1);
-    expect(b.off.black).toBe(2);
+    expect(b.points[10], "[needs: G40] your cloneBoard shares point 10 with the board it copied").toBe(2);
+    expect(b.bar.white, "[needs: G40] your cloneBoard shares the white bar count with the board it copied").toBe(1);
+    expect(b.off.black, "[needs: G40] your cloneBoard shares the black off count with the board it copied").toBe(2);
   });
 
   // E10 owns the moves offered to pick right now in ORDINARY positions, where no rule
@@ -366,11 +366,11 @@ describe("Backgammon edge gates", () => {
       const missing = want.filter((w) => !got.some((m) => key(m) === key(w)));
       expect(
         extra.length,
-        `[aspect: disagree] ${prefix}, your engine offers ${list(extra)} to pick right now, but after it the other number can't be played, though the whole turn can play both`,
+        `[aspect: disagree] [needs: G40] ${prefix}, your engine offers ${list(extra)} to pick right now, but after it the other number can't be played, though the whole turn can play both`,
       ).toBe(0);
       expect(
         missing.length,
-        `[aspect: disagree] ${prefix}, your engine doesn't offer ${list(missing)} to pick right now, though it starts a turn that plays both numbers`,
+        `[aspect: disagree] [needs: G40] ${prefix}, your engine doesn't offer ${list(missing)} to pick right now, though it starts a turn that plays both numbers`,
       ).toBe(0);
     }
   });
