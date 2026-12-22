@@ -578,13 +578,23 @@ def test_proof_b_broken_copy_fails_l1_and_never_builds_layer_two(
     assert report["conformed"] is True
     # SCOPED PROBLEMS, NOT THE SUITE: only gates the model was asked for at
     # piece 2 can be reported as its failures.
-    assert [_check_token(problem) for problem in report["problems"]] == ["P207"], (
-        f"one mistake, one complaint: the bar's width, got {report['problems']}"
+    # The half-width bar sits at one side of its slot, so the halves really differ
+    # (P204 fails too). The halves are measured to the bar's edges, so P204 waits
+    # on the bar's width: one mistake, one complaint told (12-22; the old reading
+    # hid it by choosing whichever outline made the halves look even).
+    tokens = sorted(_check_token(problem) for problem in report["problems"])
+    assert tokens == ["P204", "P207"], (
+        f"the bar's width, and the halves waiting on it: {report['problems']}"
+    )
+    halves = next(p for p in report["problems"] if _check_token(p) == "P204")
+    assert "P207" in str(halves["observed"]).split("\n")[0], (
+        "the halves wait on the bar's width"
     )
 
     # ── THE MODEL WAS TOLD, WITH WHAT WAS MEASURED ─────────────────────────
     prompt = told["feedback-5"]
-    assert "The spec has the bar about as wide as a piece" in prompt, prompt
+    assert "The spec has the bar at least as wide as a piece" in prompt, prompt
+    assert "halves" not in prompt, f"only the bar's width is told: {prompt!r}"
     assert "the bar is " in prompt and " px wide; a piece here is about " in prompt, (
         f"the measurement never reached the model: {prompt!r}"
     )
@@ -593,8 +603,8 @@ def test_proof_b_broken_copy_fails_l1_and_never_builds_layer_two(
     assert all(row["verdict"] == "PASS" for row in ends[:4])
     assert ends[-1]["phase_index"] == 5 and ends[-1]["verdict"] == "FAIL"
     assert "phase_layer" not in ends[-1]
-    assert (ends[-1]["told"], ends[-1]["unevaluated"]) == (1, 0), (
-        "one complaint told, and nothing held back behind it"
+    assert (ends[-1]["told"], ends[-1]["unevaluated"]) == (1, 1), (
+        "one complaint told, and the halves held back behind it"
     )
 
     # ── IT STAYED AT PIECE 2 ───────────────────────────────────────────────
