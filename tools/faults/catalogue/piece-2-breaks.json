@@ -27,6 +27,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -79,6 +80,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -131,6 +133,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -183,6 +186,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -229,6 +233,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -248,7 +253,7 @@
       },
       "text": {
         "must": [
-          "run down the middle the full height"
+          "run from the frame at the top to the frame at the bottom"
         ],
         "measured": [
           "nothing on the page changed when the part tagged \"bar\" was hidden"
@@ -284,6 +289,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -303,7 +309,7 @@
       },
       "text": {
         "must": [
-          "run down the middle the full height"
+          "run from the frame at the top to the frame at the bottom"
         ],
         "measured": [
           "nothing on the page changed when the part tagged \"bar\" was hidden"
@@ -333,6 +339,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -352,7 +359,7 @@
       },
       "text": {
         "must": [
-          "run down the middle the full height"
+          "run from the frame at the top to the frame at the bottom"
         ],
         "measured": [
           "nothing on the page changed when the part tagged \"bar\" was hidden"
@@ -388,6 +395,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -407,7 +415,7 @@
       },
       "text": {
         "must": [
-          "run down the middle the full height"
+          "run from the frame at the top to the frame at the bottom"
         ],
         "measured": [
           "nothing on the page changed when the part tagged \"bar\" was hidden"
@@ -437,6 +445,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -492,6 +501,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -541,6 +551,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -596,6 +607,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -645,6 +657,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -664,7 +677,7 @@
       },
       "text": {
         "must": [
-          "the two halves"
+          "the two are the same width"
         ],
         "measured": [
           "the half left of the bar is"
@@ -700,6 +713,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -719,7 +733,7 @@
       },
       "text": {
         "must": [
-          "the two halves"
+          "the two are the same width"
         ],
         "measured": [
           "the half left of the bar is"
@@ -749,6 +763,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -801,6 +816,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -847,6 +863,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -899,6 +916,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -945,6 +963,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -997,6 +1016,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -1043,6 +1063,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -1095,6 +1116,101 @@
       "P109",
       "P110",
       "P111",
+      "P112",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P206",
+        "aspect": "tray",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "the full height of the board"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P206-BARRIM-01light",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "The bar runs the full height of the board, so a grid-page bar that stops short of the rim at 94% of the field height must be told by P206 as the wrong height.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P206",
+    "plant": {
+      "css": "[data-testid=\"bar\"] { height: 94% !important; align-self: center !important }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "told": {
+        "check": "P206",
+        "aspect": "bar",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "the full height of the board"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P206-TRAYRIM-01light",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "The off tray runs the full height of the board, so a grid-page tray that stops short of the rim at 94% of the field height must be told by P206 as the wrong height.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P206",
+    "plant": {
+      "css": "[data-testid=\"off-tray\"] { height: 94% !important; align-self: center !important }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -1124,7 +1240,7 @@
     "phase": "piece",
     "board": "piece-2/01-light",
     "side": "n-a",
-    "rule": "The bar is about one point wide (at least 0.75 of a point), so a grid-page bar 4.5% wide (about 0.62 of a point) must be told by P207 as narrow.",
+    "rule": "The bar is about one point wide (at least 0.8 of a point, 0.77 with the measuring error), so a grid-page bar 4.5% wide (about 0.62 of a point) must be told by P207 as narrow.",
     "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P207",
     "plant": {
       "css": "#playfield { grid-template-columns: repeat(6,1fr) 4.5% repeat(6,1fr) 9% !important }"
@@ -1141,6 +1257,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -1173,7 +1290,7 @@
     "phase": "piece",
     "board": "piece-2/comes-late-fades-in",
     "side": "n-a",
-    "rule": "The bar is about one point wide (at least 0.75 of a point), so an absolute-page bar 4.5% wide (about 0.62 of a point) must be told by P207 as narrow.",
+    "rule": "The bar is about one point wide (at least 0.8 of a point, 0.77 with the measuring error), so an absolute-page bar 4.5% wide (about 0.62 of a point) must be told by P207 as narrow.",
     "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P207",
     "plant": {
       "replace": [
@@ -1196,6 +1313,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -1228,7 +1346,7 @@
     "phase": "piece",
     "board": "piece-2/01-light",
     "side": "n-a",
-    "rule": "The bar is about one point wide (no wider than 1.4 points), so a grid-page bar 10% wide (about 1.48 points) must be told by P207 as wide.",
+    "rule": "The bar is about one point wide (no wider than 1.25 points, 1.28 with the measuring error), so a grid-page bar 10% wide (about 1.48 points) must be told by P207 as wide.",
     "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P207",
     "plant": {
       "css": "#playfield { grid-template-columns: repeat(6,1fr) 10% repeat(6,1fr) 9% !important }"
@@ -1245,6 +1363,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -1264,7 +1383,7 @@
       },
       "text": {
         "must": [
-          "a piece"
+          "one and a quarter points"
         ],
         "measured": [
           "the bar is"
@@ -1277,7 +1396,7 @@
     "phase": "piece",
     "board": "piece-2/comes-late-fades-in",
     "side": "n-a",
-    "rule": "The bar is about one point wide (no wider than 1.4 points), so an absolute-page bar 10% wide (about 1.48 points) must be told by P207 as wide.",
+    "rule": "The bar is about one point wide (no wider than 1.25 points, 1.28 with the measuring error), so an absolute-page bar 10% wide (about 1.48 points) must be told by P207 as wide.",
     "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P207",
     "plant": {
       "replace": [
@@ -1300,6 +1419,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -1319,7 +1439,7 @@
       },
       "text": {
         "must": [
-          "a piece"
+          "one and a quarter points"
         ],
         "measured": [
           "the bar is"
@@ -1332,7 +1452,7 @@
     "phase": "piece",
     "board": "piece-2/01-light",
     "side": "n-a",
-    "rule": "The off tray is at least as wide as a piece (0.75 of a point), so a grid-page tray 4.5% wide (about 0.61 of a point) must be told by P208 as narrow.",
+    "rule": "The off tray is at least as wide as a piece (0.8 of a point, 0.74 with the measuring error), so a grid-page tray 4.5% wide (about 0.61 of a point) must be told by P208 as narrow.",
     "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P208",
     "plant": {
       "css": "#playfield { grid-template-columns: repeat(6,1fr) 6.5% repeat(6,1fr) 4.5% !important }"
@@ -1349,6 +1469,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -1381,7 +1502,7 @@
     "phase": "piece",
     "board": "piece-2/comes-late-fades-in",
     "side": "n-a",
-    "rule": "The off tray is at least as wide as a piece (0.75 of a point), so an absolute-page tray 4.5% wide (about 0.61 of a point) must be told by P208 as narrow.",
+    "rule": "The off tray is at least as wide as a piece (0.8 of a point, 0.74 with the measuring error), so an absolute-page tray 4.5% wide (about 0.61 of a point) must be told by P208 as narrow.",
     "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P208",
     "plant": {
       "replace": [
@@ -1404,6 +1525,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -1436,7 +1558,7 @@
     "phase": "piece",
     "board": "piece-2/01-light",
     "side": "n-a",
-    "rule": "The off tray is no wider than one and a half points (1.65 points measured), so a grid-page tray 11.5% wide (about 1.68 points) must be told by P208 as wide.",
+    "rule": "The off tray is no wider than one and a half points (1.56 points with the measuring error), so a grid-page tray 11.5% wide (about 1.68 points) must be told by P208 as wide.",
     "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P208",
     "plant": {
       "css": "#playfield { grid-template-columns: repeat(6,1fr) 6.5% repeat(6,1fr) 11.5% !important }"
@@ -1453,6 +1575,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -1485,7 +1608,7 @@
     "phase": "piece",
     "board": "piece-2/comes-late-fades-in",
     "side": "n-a",
-    "rule": "The off tray is no wider than one and a half points (1.65 points measured), so an absolute-page tray 13% wide (about 1.9 points) must be told by P208 as wide.",
+    "rule": "The off tray is no wider than one and a half points (1.56 points with the measuring error), so an absolute-page tray 13% wide (about 1.9 points) must be told by P208 as wide.",
     "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P208",
     "plant": {
       "replace": [
@@ -1508,6 +1631,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -1557,6 +1681,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -1612,6 +1737,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -1667,6 +1793,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -1686,7 +1813,7 @@
       },
       "text": {
         "must": [
-          "run down the middle the full height"
+          "no part of the page cover another"
         ],
         "measured": [
           "something else lies over"
@@ -1722,6 +1849,7 @@
       "P109",
       "P110",
       "P111",
+      "P112",
       "P201",
       "P202",
       "P203",
@@ -1741,12 +1869,164 @@
       },
       "text": {
         "must": [
-          "at the right-hand end of the board"
+          "no part of the page cover another"
         ],
         "measured": [
           "something else lies over"
         ]
       }
+    }
+  },
+  {
+    "id": "P2-P202-COVER-PASS",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "A small opaque patch over about 2% of the bar stays under the 5% P202 covered line, so P202 must stay silent.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P202",
+    "plant": {
+      "css": "#playfield::after { content:\"\"; position:absolute; left:44%; top:10%; width:2%; height:5%; background:#ff00ff; z-index:5; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P2-P203-COVER-PASS",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "A small opaque patch over about 2% of the off tray stays under the 5% P203 covered line, so P203 must stay silent.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P203",
+    "plant": {
+      "css": "#playfield::after { content:\"\"; position:absolute; right:0.5%; top:10%; width:1.5%; height:10%; background:#ff00ff; z-index:5; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P2-P205-SIDE-PASS",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "The off tray nudged 3 px inward stays inside the 5 px P205 allowance, so P205 must stay silent.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P205",
+    "plant": {
+      "css": "#playfield > [data-testid=\"off-tray\"] { transform: translateX(-3px) !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P2-P205-OFFBOARD-PASS",
+    "phase": "piece",
+    "board": "piece-2/01-light",
+    "side": "n-a",
+    "rule": "The off tray nudged 3 px past the board's right edge stays inside the 5 px P205 allowance, so P205 must stay silent.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P205",
+    "plant": {
+      "css": "#playfield > [data-testid=\"off-tray\"] { transform: translateX(3px) !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210"
+    ],
+    "expect": {
+      "pass": true
     }
   }
 ]

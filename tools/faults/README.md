@@ -79,7 +79,7 @@ would report a lingering zombie as alive.
 
 The board phase is the fourth phase, and it is OPT-IN.
 `python3 -m tools.faults --phase board` runs the board catalogue; `--phase all`
-does NOT include it. Part A's engine + AI + server contract (80 rows) is
+does NOT include it. Part A's engine + AI + server contract (109 rows) is
 deliberately unchanged, so a default run stays exactly what it was.
 
 Board rows carry `layer` (an int `1`..`3`) and grade with BOTH the grader's
@@ -139,7 +139,7 @@ it. A piece row:
 - runs in the board tier (capped by `--board-jobs`), with a 300 s per-row
   timeout (`PIECE_ROW_TIMEOUT_S`), and is NOT retried (only a server-phase
   timeout is retried);
-- uses `expect` `pass` / `told` / `cannot_tell` (see below); a `told` row
+- uses `expect` `pass` / `told` / `unmeasured` (see below); a `told` row
   asserts `text.measured` — phrases matched word-boundary against the runtime
   first line, i.e. what the check measured — rather than `must`.
 
@@ -173,12 +173,13 @@ page-colour, two page-fade, two frame-colour breaks + a no-frame PASS row), and
 P110 is wired into every piece row's `checks`. Two partly-covered rows (aspect
 `covered`, measured "something else lies over") live in `piece-2-breaks.json`;
 the pre-existing fully-covered rows stay aspect `none` (buried → "nothing
-changed"). The full piece catalogue is 314 rows — the piece-1/piece-2 page and
+changed"). The full piece catalogue is 410 rows — the piece-1/piece-2 page and
 colour rows (split across `piece-pages/place/presence/shape.json`,
 `piece-2-boundary/breaks/pages.json`, `piece-colour.json`), the P110 and
-P2-golden rows (`piece-p110.json`, `piece-2-golden.json`), and one
-golden-planted row per P3–P9 told key plus one good row each
-(`piece-3.json`..`piece-9.json`, 113 told keys + 7 good rows).
+P2-golden rows (`piece-p110.json`, `piece-2-golden.json`), one golden-planted
+row per P3–P9 told key plus one good row each
+(`piece-3.json`..`piece-9.json`), and the just-inside/just-outside boundary
+rows for every `limits.ts` entry.
 
 ## The conformance trigger and the state-row wedge
 
@@ -304,11 +305,12 @@ rule, or a line-completeness finding) sets `axis: "none"` and omits both.
    every xfail cites `class` + `finding`. `should_own` says in words what check
    should own the rule (e.g. `"G22 (or a G22.bounds aspect) asserts each
    board's winProbability is in [0, 1]"`).
-4. `{"cannot_tell": {"check": "<id>"}}` — a piece-phase boundary row: the check
-   is expected to report "can't tell" (the picture sits in the just-acceptable
-   band) and not a plain fault. PASS when `<id>` is in the report's
-   `cannot_tell` and nothing is told; FAIL if a fault was also told, or the
-   check did not report can't-tell.
+4. `{"unmeasured": {"check": "<id>", "aspect": "<aspect>"}}` (aspect optional)
+   — a piece-phase boundary row: the check is expected to leave that look
+   unmeasured (the picture sits in the just-acceptable band) and report no
+   plain fault. PASS when the report's `unmeasured` lists that check (and the
+   named aspect, when one is given) and nothing is told; FAIL if a plain fault
+   was also told, or the look was not unmeasured.
 
 ## Matching semantics
 

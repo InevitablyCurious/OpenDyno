@@ -34,7 +34,8 @@ Row schema (`fault-plant-row-v2.2`):
                  {"told": {...}, "text": {...}?}
                  {"told": {...}, "text": {...}?, "xfail": {...}}
                  {"told": null, "should_own": "...", "text": {...}, "xfail": {...}}
-                 {"cannot_tell": {"check": "<id>"}}
+                 {"unmeasured": {"check": "<id>", "aspect": "<aspect>"}}
+                   (aspect is optional)
 """
 
 import json
@@ -323,18 +324,18 @@ def _validate_expect(expect: object, where: str) -> None:
     has_pass = "pass" in expect
     has_told = "told" in expect
     has_xfail = "xfail" in expect
-    has_cannot_tell = "cannot_tell" in expect
-    if not (has_pass or has_told or has_cannot_tell):
+    has_unmeasured = "unmeasured" in expect
+    if not (has_pass or has_told or has_unmeasured):
         raise ValueError(
-            f"{where}: `expect` must carry `pass`, `told`, or `cannot_tell` "
+            f"{where}: `expect` must carry `pass`, `told`, or `unmeasured` "
             "(and optionally `xfail`)"
         )
-    if has_cannot_tell:
+    if has_unmeasured:
         if has_pass or has_told or has_xfail:
             raise ValueError(
-                f"{where}: `expect.cannot_tell` cannot combine with pass/told/xfail"
+                f"{where}: `expect.unmeasured` cannot combine with pass/told/xfail"
             )
-        _validate_cannot_tell(expect["cannot_tell"], where)
+        _validate_unmeasured(expect["unmeasured"], where)
         return
     if has_pass:
         if has_told or has_xfail:
@@ -361,13 +362,18 @@ def _validate_expect(expect: object, where: str) -> None:
             )
 
 
-def _validate_cannot_tell(cannot_tell: object, where: str) -> None:
-    if not isinstance(cannot_tell, dict):
-        raise TypeError(f"{where}: `expect.cannot_tell` must be an object")
-    check = cannot_tell.get("check")
+def _validate_unmeasured(unmeasured: object, where: str) -> None:
+    if not isinstance(unmeasured, dict):
+        raise ValueError(f"{where}: `expect.unmeasured` must be an object")
+    check = unmeasured.get("check")
     if not isinstance(check, str) or not check.strip():
         raise ValueError(
-            f"{where}: `expect.cannot_tell.check` must be a nonempty string"
+            f"{where}: `expect.unmeasured.check` must be a nonempty string"
+        )
+    aspect = unmeasured.get("aspect")
+    if aspect is not None and (not isinstance(aspect, str) or not aspect.strip()):
+        raise ValueError(
+            f"{where}: `expect.unmeasured.aspect` must be a nonempty string or null"
         )
 
 

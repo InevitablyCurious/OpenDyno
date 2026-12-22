@@ -2,8 +2,9 @@
 // What each check is for, and where its lines lie: checks.json. How they are looked at: controls.ts.
 
 import type { ControlSeen } from "./controls.ts";
-import { fail, unsure, type Rect } from "./look.ts";
+import { fail, type Rect } from "./look.ts";
 import { right } from "./layout.ts";
+import { EXACT_PX, RANGE_PX, FRAME_PX, LIMITS } from "./limits.ts";
 import { nothing, sameColour, seen } from "./rules.ts";
 import { BUTTONS, CHANGED, onEachScreen, size, test, type Shot } from "./sight.ts";
 
@@ -31,10 +32,8 @@ test("[P501] REQ-SHOWS — every button and the difficulty box show", ({ sight }
       const c = shot.controls?.[name];
       if (!c) fail(`${ASPECT[name]} [needs: P102] no element is tagged "${name}"`);
       if (hidden(c)) fail(`${ASPECT[name]} at ${at} ${nothing(name)}`);
-      if (c.covered > 0.6) fail(`${ASPECT[name]} at ${at} something else lies over ${called(name)}`);
+      if (c.covered > Number(LIMITS["P501.covered"].n)) fail(`${ASPECT[name]} at ${at} something else lies over ${called(name)}`);
     }
-    const part = controls(shot).find((c) => c.covered > 0.3);
-    if (part) unsure(`at ${at} something lies over part of ${called(part.name)}`);
   });
 });
 
@@ -44,7 +43,7 @@ test("[P502] REQ-PLACE — the buttons are inside the window and off the board",
     const all = controls(shot), win = { w: Number(at.split("×")[0]), h: Number(at.split("×")[1]) };
     const past = all.find((c) => c.box.x < -1 || c.box.y < -1 || right(c.box) > win.w + 1 || c.box.y + c.box.h > win.h + 1);
     if (past) fail(`[aspect: cutoff] ${W} [seen: part of ${called(past.name)} is past it] at ${at} ${called(past.name)} reaches past the window`);
-    const on = board && all.find((c) => into(c.box, board.drawn) > 2);
+    const on = board && all.find((c) => into(c.box, board.drawn) > Number(LIMITS["P502.onboard"].n));
     if (on) fail(`[aspect: onboard] ${W} [seen: ${called(on.name)} is on it] at ${at} ${called(on.name)} lies on the board`);
   });
 });
@@ -78,7 +77,8 @@ test("[P505] REQ-FIT — the words fit on the buttons", ({ sight }) => {
 
 test("[P506] REQ-BIG — each button is at least 60 by 24 px", ({ sight }) => {
   onEachScreen(sight, (shot, at) => {
-    const small = buttons(shot).find((c) => c.box.w < 59.5 || c.box.h < 23.5);
+    const [minW, minH] = LIMITS["P506.small"].n as [number, number];
+    const small = buttons(shot).find((c) => c.box.w < minW - RANGE_PX || c.box.h < minH - RANGE_PX);
     if (small) fail(`[aspect: small] [needs: P102 P501] at ${at} ${called(small.name)} is ${Math.floor(small.box.w)}×${Math.floor(small.box.h)} px`);
   });
 });
@@ -88,7 +88,7 @@ test("[P507] REQ-SAME — the five buttons are the same size", ({ sight }) => {
     const all = buttons(shot);
     for (const [word, of] of [["wide", (c: Named) => c.box.w], ["tall", (c: Named) => c.box.h]] as const) {
       const by = [...all].sort((a, b) => of(a) - of(b)), small = by[0], big = by[by.length - 1];
-      if (big && of(big) > 1.05 * of(small) && of(big) - of(small) > 2)
+      if (big && of(big) - of(small) > Number(LIMITS["P507.size"].n))
         fail(`[aspect: size] [needs: P102 P501 P506] at ${at} ${called(big.name)} is ${Math.round(of(big))} px ${word} and ${called(small.name)} ${Math.round(of(small))} px`);
     }
   });
@@ -98,7 +98,7 @@ test("[P508] REQ-APART — no two buttons lie over each other", ({ sight }) => {
   onEachScreen(sight, (shot, at) => {
     const all = controls(shot);
     for (const [i, a] of all.entries()) for (const b of all.slice(i + 1)) {
-      if (into(a.box, b.box) > 2) fail(`[aspect: overlap] [needs: P102 P501] [seen: ${called(a.name)} and ${called(b.name)}] at ${at} ${called(a.name)} and ${called(b.name)} lie over each other`);
+      if (into(a.box, b.box) > Number(LIMITS["P508.overlap"].n)) fail(`[aspect: overlap] [needs: P102 P501] [seen: ${called(a.name)} and ${called(b.name)}] at ${at} ${called(a.name)} and ${called(b.name)} lie over each other`);
     }
   });
 });
@@ -117,18 +117,17 @@ test("[P509] REQ-COLOUR — the buttons are the spec's colours, and others when 
 });
 
 test("[P510] REQ-WINDOW — the buttons stay as the window changes", ({ sight }) => {
-  const doubts: string[] = [], W = "[needs: P102 P501 P502 P505]";
+  if (sight.still) fail("[needs: P112] the board never held still");
+  const W = "[needs: P102 P501 P502 P505]";
   for (const now of CHANGED) {
     const at = `with the window at ${size(now)}`, shot = sight.changed[size(now)];
-    if (shot.doubt) { doubts.push(`${at} ${shot.doubt}`); continue; }
     for (const c of controls(shot)) {
       const inside = c.box.x >= -1 && c.box.y >= -1 && right(c.box) <= now.width + 1 && c.box.y + c.box.h <= now.height + 1;
       if (c.somewhere && !inside) fail(`[aspect: cutoff] ${W} [seen: part of ${called(c.name)} is past it] ${at} ${called(c.name)} reaches past the window`);
-      if (!c.somewhere || (inside && (hidden(c) || c.covered > 0.6))) fail(`[aspect: gone] ${W} [seen: ${called(c.name)} is gone] ${at} ${called(c.name)} doesn't show`);
+      if (!c.somewhere || (inside && (hidden(c) || c.covered > Number(LIMITS["P510.covered"].n)))) fail(`[aspect: gone] ${W} [seen: ${called(c.name)} is gone] ${at} ${called(c.name)} doesn't show`);
       if (LABEL[c.name] && (c.out.x > 2 || c.out.y > 2)) fail(`[aspect: squashed] ${W} [seen: ${called(c.name)}'s words don't fit] ${at} the words on ${called(c.name)} don't fit on it`);
     }
   }
-  if (doubts.length) unsure(doubts[0]);
 });
 
 test("[P511] REQ-PANEL — the panel is the spec's colour", ({ sight }) => {

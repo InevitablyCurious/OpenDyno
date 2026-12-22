@@ -1,8 +1,10 @@
 // Piece 3: the 24 points.
 // What each check is for, and where its lines lie: checks.json. How the points are told apart: points.ts.
 
-import { fail, percent, unsure } from "./look.ts";
+import { fail, percent } from "./look.ts";
+import { EXACT_PX, RANGE_PX, FRAME_PX, LIMITS } from "./limits.ts";
 import { middle, points, pointsOf, right, type Point, type Points } from "./layout.ts";
+import { sameColour, wrongColour } from "./rules.ts";
 import { CHANGED, SCREENS, onEachScreen, size, test } from "./sight.ts";
 
 /** Its widths from the board's edge inward, whichever row it is in. */
@@ -13,7 +15,7 @@ const row = (top: boolean): string => (top ? "top" : "bottom");
 
 test("[P301] REQ-NAMES — 24 points, numbered 1 to 24", ({ sight }) => {
   const shot = sight.screens[size(SCREENS[0])];
-  if (shot.doubt) unsure(shot.doubt);
+  if (shot.doubt) fail(`[needs: P112] the board never held still at ${size(SCREENS[0])}: ${shot.doubt}`);
   const found = shot.points ?? [], numbers = found.map((p) => p.number);
   const missing = Array.from({ length: 24 }, (_, i) => i + 1).filter((n) => !numbers.includes(String(n)));
   const twice = [...new Set(numbers.filter((n, i) => numbers.indexOf(n) !== i))];
@@ -32,10 +34,8 @@ test("[P302] REQ-SHOWS — every point shows", ({ sight }) => {
     if (none.length) fail(`[aspect: none] nothing on the page changed when the ${tagged(none)} hidden`);
     const lost = all.filter((p) => p.stands < 0.05).map((p) => p.n);
     if (lost.length) fail(`[aspect: none] nothing on the page changed when the ${tagged(lost)} hidden`);
-    const over = all.filter((p) => p.covered > 0.25);
-    if (over.length) fail(`[aspect: covered] something else lies over ${points(over.map((p) => p.n))}`);
-    const faint = all.filter((p) => p.stands < 0.6).map((p) => p.n);
-    if (faint.length) unsure(`${points(faint)} can hardly be told from the board`);
+    const over = all.filter((p) => p.covered > Number(LIMITS["P302.covered"].n));
+    if (over.length) fail(`[aspect: covered] [needs: P502 P602 P702] something else lies over ${points(over.map((p) => p.n))}`);
   });
 });
 
@@ -67,8 +67,9 @@ test("[P304] REQ-TRIANGLE — each point is a triangle with its wide end on the 
     if (bottoms.length === 12 && !tops.length) fail(`[aspect: outwardbottom] ${W} [seen: the wide ends are on the inside] the bottom row's points are widest toward the middle`);
     const stripe = bad((_, w) => w[9] > 0.6 * w[0] && w[9] <= 1.5 * w[0] && w[5] > 0.6 * w[0]);
     if (stripe.length === 24) fail(`[aspect: stripe] ${W} at ${at} every point is as wide near the middle as at the edge`);
-    const off = s.all.filter((p) => (p.top ? p.drawn.y - s.b.field.y : s.b.field.y + s.b.field.h - (p.drawn.y + p.drawn.h)) > 0.06 * s.half);
-    if (off.length) fail(`[aspect: float] ${W} [seen: ${one(off.map((p) => p.n), "starts", "start")} away from the edge] at ${at} ${one(off.map((p) => p.n), "starts", "start")} away from the edge`);
+    const edge = (p: Point) => p.top ? p.drawn.y - s.b.field.y : s.b.field.y + s.b.field.h - (p.drawn.y + p.drawn.h);
+    const off = s.all.filter((p) => edge(p) > Number(LIMITS["P304.float"].n));
+    if (off.length) fail(`[aspect: float] ${W} [needs: P111] [seen: ${one(off.map((p) => p.n), "starts", "start")} away from the edge] at ${at} ${one(off.map((p) => p.n), "starts", "start")} away from the edge`);
     const not = bad((_, w) => !(w[0] >= 0.8 * most(w) && w[5] > 0.2 * w[0] && w[5] < 0.75 * w[0] && w[9] < 0.35 * w[0]));
     if (not.length) {
       const p = not[0], w = inward(p);
@@ -82,10 +83,8 @@ test("[P305] REQ-SIZE — all 24 points are the same size", ({ sight }) => {
     const s = pointsOf(shot), W = "[needs: P302 P303 P304]";
     for (const [aspect, word, of] of [["width", "wide", (p: Point) => p.drawn.w], ["length", "long", (p: Point) => p.drawn.h]] as const) {
       const by = [...s.all].sort((a, b) => of(a) - of(b)), small = by[0], big = by[23];
-      const more = of(big) / of(small) - 1, spare = of(big) - of(small) <= 2;
       const text = `at ${at} point ${big.n} is ${Math.round(of(big))} px ${word} and point ${small.n} ${Math.round(of(small))} px`;
-      if (more > 0.08 && !spare) fail(aspect === "width" ? `[aspect: width] ${W} ${text}` : `[aspect: length] ${W} ${text}`);
-      if (more > 0.05 && !spare) unsure(text);
+      if (of(big) - of(small) > Number(LIMITS[`P305.${aspect}`].n)) fail(aspect === "width" ? `[aspect: width] ${W} ${text}` : `[aspect: length] ${W} ${text}`);
     }
   });
 });
@@ -93,17 +92,18 @@ test("[P305] REQ-SIZE — all 24 points are the same size", ({ sight }) => {
 test("[P306] REQ-GAP — the tips leave about a quarter of half the board's height", ({ sight }) => {
   onEachScreen(sight, (shot, at) => {
     const s = pointsOf(shot), W = "[needs: P302 P303 P304 P305]";
-    const gaps = Array.from({ length: 12 }, (_, i) => {
+    const raw = Array.from({ length: 12 }, (_, i) => {
       const a = s.by.get(13 + i)!.drawn, b = s.by.get(12 - i)!.drawn;
-      return (b.y - (a.y + a.h)) / s.half;
+      return b.y - (a.y + a.h);
     });
-    const low = Math.min(...gaps), high = Math.max(...gaps);
-    if (low <= 0.01) fail(`[aspect: touching] ${W} [seen: at least one pair of tips meets] at ${at} they touch`);
-    const say = (g: number) => `at ${at} the gap between the tips is ${percent(g)} of half the board's height`;
-    if (low < 0.14) fail(`[aspect: tooclose] ${W} ${say(low)}`);
-    if (high > 0.36) fail(`[aspect: toowide] ${W} ${say(high)}`);
-    if (low < 0.18) unsure(say(low));
-    if (high > 0.3) unsure(say(high));
+    // "Half the board's height" may be read with the frame (the drawn board) or without it (the felt):
+    // take the reading kinder to the page — the smaller half for the lower end, the larger for the upper.
+    const feltHalf = s.half, boardHalf = s.b.board.drawn.h / 2;
+    const [lo, hi] = LIMITS["P306.gap"].n as [number, number];
+    const near = Math.min(...raw), far = Math.max(...raw);
+    if (near / feltHalf <= 0.01) fail(`[aspect: touching] ${W} [seen: at least one pair of tips meets] at ${at} they touch`);
+    if (near < lo * feltHalf - RANGE_PX) fail(`[aspect: tooclose] ${W} at ${at} the gap between the tips is ${percent(near / feltHalf)} of half the board's height`);
+    if (far > hi * boardHalf + RANGE_PX) fail(`[aspect: toowide] ${W} at ${at} the gap between the tips is ${percent(far / boardHalf)} of half the board's height`);
   });
 });
 
@@ -111,19 +111,22 @@ test("[P307] REQ-FILL — six points fill each half from side to side", ({ sight
   onEachScreen(sight, (shot, at) => {
     // Room left beside a bar or a tray of the wrong width is their mistake, not the points'.
     const s = pointsOf(shot), W = "[needs: P204 P205 P207 P208 P302 P305]", { field, bar, tray } = s.b;
+    const per = Number(LIMITS["P307.column"].n), [narrowest, widest] = LIMITS["P307.wide"].n as [number, number];
+    const middleOff = Number(LIMITS["P307.middle"].n);
     for (const top of [true, false]) {
       const inRow = s.all.filter((p) => p.top === top);
       for (const [name, from, to] of [["left", field.x, bar.x], ["right", right(bar), tray.x]] as const) {
         const six = inRow.filter((p) => middle(p.drawn) > from - 2 && middle(p.drawn) < to + 2).sort((a, b) => a.drawn.x - b.drawn.x);
         const where = `the ${row(top)} row's ${name} half`;
         if (six.length !== 6) fail(`[aspect: six] ${W} [needs: P303] at ${at} ${where} holds ${six.length} points`);
-        const edges = [from, ...six.flatMap((p) => [p.drawn.x, right(p.drawn)]), to];
-        const empty = [0, 1, 2, 3, 4, 5, 6].map((i) => edges[2 * i + 1] - edges[2 * i]);
-        const widest = Math.max(...empty), least = Math.min(...empty), i = empty.indexOf(widest), j = empty.indexOf(least);
-        const beside = (k: number) => k === 0 ? `left of point ${six[0].n}` : k === 6 ? `right of point ${six[5].n}` : `between points ${six[k - 1].n} and ${six[k].n}`;
-        if (least < -0.06 * s.unit && j > 0 && j < 6) fail(`[aspect: overlap] ${W} at ${at} points ${six[j - 1].n} and ${six[j].n} lie ${Math.round(-least)} px over each other`);
-        if (widest > 0.4 * s.unit) fail(`[aspect: empty] ${W} at ${at} there are ${Math.round(widest)} px of empty board ${beside(i)}; a point there is ${Math.round(six[0].drawn.w)} px wide`);
-        if (widest > 0.33 * s.unit) unsure(`at ${at} there are ${Math.round(widest)} px of empty board ${beside(i)}`);
+        // A point's column is the geometric half split into six, from the frame to the bar or tray — never its tagged box.
+        const colW = (to - from) * per;
+        six.forEach((p, k) => {
+          const off = middle(p.drawn) - (from + (k + 0.5) * colW), text = `point ${p.n} is ${Math.round(p.drawn.w)} px wide and its column ${Math.round(colW)} px`;
+          if (p.drawn.w < narrowest * colW - RANGE_PX) fail(`[aspect: empty] ${W} at ${at} ${text} in ${where}`);
+          if (p.drawn.w > widest * colW + RANGE_PX) fail(`[aspect: overlap] ${W} at ${at} ${text} in ${where}`);
+          if (Math.abs(off) > middleOff) fail(`[aspect: empty] ${W} at ${at} point ${p.n} is ${Math.round(Math.abs(off))} px off the middle of its column in ${where}`);
+        });
       }
     }
   });
@@ -137,12 +140,11 @@ test("[P308] REQ-CLEAN — nothing is written on a point", ({ sight }) => {
 });
 
 test("[P309] REQ-WINDOW — the points keep their place and their share as the window changes", ({ sight }) => {
+  if (sight.still) fail("[needs: P112] the board never held still");
   const W = "[needs: P108 P209 P302 P303 P304 P305 P306 P307]";
   const first = size(SCREENS[SCREENS.length - 1]), was = pointsOf(sight.screens[first]);
-  const doubts: string[] = [];
   for (const now of CHANGED) {
     const at = `with the window at ${size(now)}`, shot = sight.changed[size(now)];
-    if (shot.doubt) { doubts.push(`${at} ${shot.doubt}`); continue; }
     const there = (shot.points ?? []).filter((p) => p.drawn && p.stands >= 0.05).length;
     if (there !== 24) fail(`[aspect: gone] ${W} ${at} only ${there} of the 24 points show`);
     const is = pointsOf(shot), px = 1.5 / is.b.field.w;
@@ -154,17 +156,37 @@ test("[P309] REQ-WINDOW — the points keep their place and their share as the w
       if (Math.abs(b.h - a.h) > 0.1 * a.h + 2 * px) fail(`[aspect: share] ${W} ${at} point ${p.n} is ${(100 * b.h).toFixed(1)}% of the board's height, and it was ${(100 * a.h).toFixed(1)}% at ${first}`);
     }
   }
-  if (doubts.length) unsure(doubts[0]);
 });
 
 test("[P310] REQ-COLUMN — each point's tag is on its column", ({ sight }) => {
   onEachScreen(sight, (shot, at) => {
     const s = pointsOf(shot), W = "[needs: P302 P303 P304 P305 P307]";
     for (const p of s.all) {
-      const inside = p.drawn.x >= p.box.x - 3 && right(p.drawn) <= right(p.box) + 3 && p.drawn.y >= p.box.y - 3 && p.drawn.y + p.drawn.h <= p.box.y + p.box.h + 3;
+      const slack = Number(LIMITS["P310.column"].n);
+      const inside = p.drawn.x >= p.box.x - slack && right(p.drawn) <= right(p.box) + slack && p.drawn.y >= p.box.y - slack && p.drawn.y + p.drawn.h <= p.box.y + p.box.h + slack;
       if (!inside) fail(`[aspect: column] ${W} at ${at} the element tagged as point ${p.n} doesn't hold all of its triangle`);
       if (p.box.w > 1.3 * s.unit) fail(`[aspect: column] ${W} at ${at} the element tagged as point ${p.n} is ${Math.round(p.box.w)} px wide and a point there ${Math.round(s.unit)} px`);
       if (p.box.h > 1.25 * s.half) fail(`[aspect: column] ${W} at ${at} the element tagged as point ${p.n} is ${Math.round(p.box.h)} px tall and half the board ${Math.round(s.half)} px`);
     }
+  });
+});
+
+const LIGHT = String(LIMITS["P311.colour"].n), DARK = "#8A4B2A";
+
+/** The one of the two colours that more of the point is (as P401 judges it). */
+function nearer(p: Point): string {
+  const share = (hex: string) => p.colours.filter((c) => sameColour(c.hex, hex)).reduce((sum, c) => sum + c.share, 0);
+  return share(LIGHT) >= share(DARK) ? LIGHT : DARK;
+}
+
+test("[P311] REQ-POINT-COLOUR — the points are the one colour for now", ({ sight }) => {
+  // From piece 4 on, P401 owns the point colours; BENCH_PIECE is the highest piece in scope.
+  if (Number(process.env.BENCH_PIECE ?? "9") >= 4) return;
+  onEachScreen(sight, (shot) => {
+    const wrong = pointsOf(shot).all.flatMap((p) => {
+      return wrongColour(`point ${p.n}`, p, nearer(p)) ?? [];
+    }), rest = wrong.length - 1;
+    if (!wrong.length) return;
+    fail(`[aspect: colour] [needs: P302] ${wrong[0]}${rest ? `, and ${rest} more ${rest === 1 ? "point is" : "points are"} wrong too` : ""}`);
   });
 });

@@ -149,6 +149,7 @@ from .transport import (
     _is_instrument_anomaly,
     _is_unrecovered_anomaly,
 )
+from .unmeasured import UnmeasuredFlowMixin
 from .utils import UtilsMixin
 from .worker_config import bench_session_title
 
@@ -390,6 +391,7 @@ class ChallengeRunner(
     TransportMixin,
     BootstrapMixin,
     GradingMixin,
+    UnmeasuredFlowMixin,
     PieceLoopMixin,
     ServeMixin,
     VariantRecordMixin,
@@ -1275,6 +1277,12 @@ class ChallengeRunner(
                     "cannot run without it"
                 ) from exc
             self._cell_session_id = cell_session_id
+            # The unmeasured flow's operator pause reads the cell context from
+            # the runner instance (`self._active_cell`, `self._run_label`, and
+            # `self._cell_session_id` above). Set once, before every graded
+            # loop, so each pause names the same cell and serve session.
+            self._active_cell = managed_cell
+            self._run_label = run_label
             self._cell_context_peak = None
             # ── LIVE: THE JOIN KEY, PUBLISHED AT THE MOMENT IT EXISTS ───
             # Every consumer keys on session_id. Until this record existed
@@ -1808,18 +1816,17 @@ class ChallengeRunner(
                             cell_terminal = True
                             break
                         except InstrumentFaultError as exc:
-                            # A GRADING PASS THAT MEASURED NOTHING, TWICE (operator,
-                            # 2026-09-23). _grade_measured already regraded once:
-                            # an unreadable report or a pass the grader itself
-                            # marked not gradable. Twice on the same code is the
-                            # instrument's failure, never the model's — the cell
-                            # ends VOID (run_artifacts), counts toward no median,
-                            # and says why. It must never abort the campaign.
-                            verdict = "FAIL"
-                            attempts_to_green = "INSTRUMENT_FAULT"
-                            termination_reason = "instrument_fault"
-                            if phase.rollback is not None:
-                                self._piece_cannot_tell(
+                            # A GRADING PASS THAT MEASURED NOTHING, TWICE. _grade_measured
+                            # already regraded once: an unreadable report or a pass the
+                            # grader itself marked not gradable. On a piece phase the
+                            # operator is asked (the model is told nothing); releasing
+                            # that pause grades again and never voids the cell — only
+                            # stopping the run ends it. A non-piece phase has no pause,
+                            # so twice-unmeasured on the same code stays the
+                            # instrument's failure (void) and says why.
+                            piece_fault = phase.rollback is not None
+                            if piece_fault:
+                                self._piece_instrument_fault_pause(
                                     f"the grader could not grade this code: {exc}",
                                     run_label=run_label,
                                     run_dir=run_dir,
@@ -1831,18 +1838,28 @@ class ChallengeRunner(
                                     grade_kind="troubleshooting",
                                     attempt_reports=attempt_reports,
                                 )
+                            else:
+                                verdict = "FAIL"
+                                attempts_to_green = "INSTRUMENT_FAULT"
+                                termination_reason = "instrument_fault"
                             self._progress(
                                 f"PROGRESS run_label={run_label} step=instrument-fault-recorded "
-                                f"attempt={attempt} termination_reason=instrument_fault detail={exc}"
+                                f"attempt={attempt} "
+                                + (
+                                    "action=regrade "
+                                    if piece_fault
+                                    else "termination_reason=instrument_fault "
+                                )
+                                + f"detail={exc}"
                             )
                             # Computed once for both consumers: the attempt
                             # record and the check-point.
                             attempt_state_hash = _snapshot_state_hash(worktree)
                             attempt_reports.append(
                                 {
-                                    # A terminal row names its phase too: this
-                                    # attempt is still an attempt in a phase,
-                                    # and a row without one cannot be placed.
+                                    # A row names its phase too: this attempt is
+                                    # still an attempt in a phase, and a row
+                                    # without one cannot be placed.
                                     **phase_label(
                                         phase,
                                         "build"
@@ -1882,8 +1899,42 @@ class ChallengeRunner(
                                 state_hash=attempt_state_hash,
                                 run_label=run_label,
                             )
+                            if piece_fault:
+                                # Releasing the pause grades again; the model is
+                                # told nothing and the cell never voids.
+                                continue
                             cell_terminal = True
                             break
+                        # ── AN UNMEASURED PIECE GRADE IS SETTLED BEFORE TELLING ────
+                        # A piece grade that came back with `unmeasured` entries and
+                        # nothing plainly wrong to tell is neither a pass nor a
+                        # failure of the model's. The flow asks our own golden game
+                        # whose fault it is, then returns a tellable report; releasing
+                        # an operator pause grades again. Only a tellable grade or the
+                        # run being stopped leaves it — never a void. Its own grades
+                        # write under <run_dir>/instrument/ with attempt=None, so none
+                        # counts as a model attempt and none is shown to the model.
+                        # A check that only waits on an unmeasured one is no finding.
+                        report = self._drop_unmeasured_waiters(report)
+                        if phase.rollback is not None and self._is_unmeasured_only(
+                            report
+                        ):
+                            decision, resolved = self._resolve_unmeasured_grade(
+                                report,
+                                phase=phase,
+                                attempt=attempt,
+                                checks=checks,
+                                layer=phase.layer,
+                                run_identity=run_identity,
+                                report_json=report_json,
+                            )
+                            if decision == "stopped":
+                                # The operator stopped the run during the pause:
+                                # propagate the interrupt so the existing
+                                # operator-stop path ends the cell as stopped.
+                                raise KeyboardInterrupt
+                            assert resolved is not None
+                            report = resolved
                         final_report = report
 
                         # ── THE WATERMARK IS RESET AT EVERY GRADE ───────────────────
@@ -1913,9 +1964,9 @@ class ChallengeRunner(
                             if isinstance(report.get("problems"), list)
                             else []
                         )
-                        cannot_tell = (
-                            report.get("cannot_tell")
-                            if isinstance(report.get("cannot_tell"), list)
+                        unmeasured = (
+                            report.get("unmeasured")
+                            if isinstance(report.get("unmeasured"), list)
                             else []
                         )
                         failed_gates_raw = report.get("failed_gates")
@@ -1979,14 +2030,16 @@ class ChallengeRunner(
                                 f"gate={gate!r} aspect={aspect!r} key={key!r} check={check!r} — the "
                                 "step is withheld from the model (never the general line); the grade continues"
                             )
-                        # A GRADER ALARM STOPS THE CELL (operator, 2026-11-23: no
-                        # untold checks). A `[setup]` step failed while every check
-                        # it names passed: the grader's setup is wrong, and no line
-                        # about it is true for the model. One way only — dev or
-                        # measurement, the cell aborts loudly with the findings.
+                        # A GRADER ALARM ON A NON-PIECE PHASE STOPS THE CELL
+                        # (operator, 2026-11-23: no untold checks). A `[setup]` step
+                        # failed while every check it names passed: the grader's
+                        # setup is wrong, and no line about it is true for the model.
+                        # On a piece phase the operator is asked instead and the
+                        # model is told nothing; releasing the pause grades again —
+                        # never void, only stopping the run ends it.
                         if stage_view.alarms:
                             if phase.rollback is not None:
-                                self._piece_cannot_tell(
+                                self._piece_instrument_fault_pause(
                                     "a step of the grader's own failed while the "
                                     "checks it needs passed: "
                                     + ", ".join(stage_view.alarms),
@@ -2001,11 +2054,9 @@ class ChallengeRunner(
                                     attempt_reports=attempt_reports,
                                     grade=_pause_grade(report, report_json),
                                 )
-                                verdict = "FAIL"
-                                attempts_to_green = "INSTRUMENT_FAULT"
-                                termination_reason = "instrument_fault"
-                                cell_terminal = True
-                                break
+                                # Releasing the pause grades again; the model is
+                                # told nothing and the cell never voids.
+                                continue
                             raise RuntimeError(
                                 "GRADER ALARM: a setup step failed while the checks it "
                                 "needs passed — fix the grader, nothing was told: "
@@ -2177,7 +2228,8 @@ class ChallengeRunner(
                         )
                         self._progress(
                             f"PROGRESS gate attempt={attempt} verdict={attempt_verdict} "
-                            f"conformed={conformed} problems={len(problems)}"
+                            f"conformed={conformed} problems={len(problems)} "
+                            f"unmeasured={len(unmeasured)}"
                         )
 
                         if attempt_verdict == "PASS":
@@ -2299,39 +2351,6 @@ class ChallengeRunner(
 
                         # Never pass tool_choice="required" via worker config/CLI for these
                         # runs; provider path rejects it and the harness guard test enforces this.
-
-                        # ── A CAN'T-TELL GOES TO THE OPERATOR, NEVER THE MODEL ──
-                        # A piece rule that came back "can't tell" is not a pass and
-                        # not a fault the model can fix. When nothing else is plainly
-                        # wrong to tell first, the operator is asked and the model is
-                        # told nothing; the cell ends as an instrument fault (void).
-                        if (
-                            cannot_tell
-                            and not stage_view.visible
-                            and phase.rollback is not None
-                        ):
-                            self._piece_cannot_tell(
-                                "the grader could not tell: "
-                                + "; ".join(
-                                    f"{c.get('check')}: {c.get('observed')}"
-                                    for c in cannot_tell
-                                ),
-                                run_label=run_label,
-                                run_dir=run_dir,
-                                worktree=worktree,
-                                active_cell=active_cell,
-                                session_id=session_id,
-                                attempt=attempt,
-                                phase=phase,
-                                grade_kind=grade_kind,
-                                attempt_reports=attempt_reports,
-                                grade=_pause_grade(report, report_json),
-                            )
-                            verdict = "FAIL"
-                            attempts_to_green = "INSTRUMENT_FAULT"
-                            termination_reason = "instrument_fault"
-                            cell_terminal = True
-                            break
 
                         # NOTHING TRUE TO TELL IS A GRADER ALARM (operator, 2026-11-23:
                         # no untold checks). A failing grade whose every finding is
@@ -2547,7 +2566,7 @@ class ChallengeRunner(
                                     break
                             if why is None:
                                 continue
-                            self._piece_cannot_tell(
+                            self._piece_instrument_fault_pause(
                                 why,
                                 run_label=run_label,
                                 run_dir=run_dir,
@@ -2560,11 +2579,9 @@ class ChallengeRunner(
                                 attempt_reports=attempt_reports,
                                 grade=_pause_grade(report, report_json),
                             )
-                            verdict = "FAIL"
-                            attempts_to_green = "INSTRUMENT_FAULT"
-                            termination_reason = "instrument_fault"
-                            cell_terminal = True
-                            break
+                            # Releasing the pause grades again; the model is
+                            # told nothing and the cell never voids.
+                            continue
 
                         # PLAYER ORDER: only what the player reported last round can be
                         # reported fixed — a check the model never heard about passing
@@ -3230,10 +3247,12 @@ class ChallengeRunner(
         pause took — the artifact boot included — so the caller can exclude
         them from wall time. `kind` is "round" (a graded pass, feedback not yet
         sent), "final" (run end), or a piece's question: "rollback" (may this be
-        sent?) and "instrument-fault" (we can't tell), each with its `why`. `phase_label` is the canonical phase identity
-        (:func:`harness.prompt_pack.phase_label`) of the phase the cell is on, so
-        both pause records name it in the same spelling as every other record —
-        absent, never null, when no phase was reached.
+        sent?) and "instrument-fault" (the grader could not measure the piece;
+        the operator is asked, the model is told nothing, and releasing the
+        pause grades again), each with its `why`. `phase_label` is the canonical
+        phase identity (:func:`harness.prompt_pack.phase_label`) of the phase
+        the cell is on, so both pause records name it in the same spelling as
+        every other record — absent, never null, when no phase was reached.
         """
         live = getattr(self, "_live", None)
         cell_seq = getattr(self, "_cell_seq", None)

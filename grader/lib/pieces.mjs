@@ -1,6 +1,7 @@
 // The pieces phase: the checks that judge the board while it is built one piece at a time (grader/pieces/).
-// They never wait for a part a later piece brings, so they can judge a page that isn't finished; the frontend
-// phase's can't. Read like the frontend phase, with one thing more: a check may answer "we can't tell".
+// They never wait for a part a later piece brings, so they can judge a page that isn't finished, which the
+// frontend phase's checks cannot. Read like the frontend phase, with one thing more: a check may leave a look
+// unmeasured.
 import { MATCHER, announceGateSet, spawnPhase } from "../report.mjs";
 import { playwrightGateResults, runnerFailureObserved } from "../gate-results.mjs";
 import { frontendFailureMessages, specFailed } from "./frontend.mjs";
@@ -30,7 +31,7 @@ export async function runPiecesPhase() {
 
   const problems = [];
   const failedGates = [];
-  const cannotTell = [];
+  const unmeasured = [];
   const report = parseJsonObject(run.stdout);
 
   if (report) {
@@ -44,10 +45,10 @@ export async function runPiecesPhase() {
       const found = frontendFailureMessages(spec);
       const messages = found.length ? found : [extractPlaywrightRunError(report) || "pieces gate failed"];
       for (const message of messages) {
-        // "We can't tell" is for the operator: never a problem, so never told.
-        const doubt = /\[cannot-tell\]\s*(.*)/.exec(stripAnsi(message).split("\n")[0]);
+        // An unmeasured look is for the operator: never a problem, so never told.
+        const doubt = /\[unmeasured:\s*([A-Z]+\d+)\.([a-z]+)\]\s*(.*)/.exec(stripAnsi(message).split("\n")[0]);
         if (doubt) {
-          cannotTell.push({ check: /^\[(\w+)\]/.exec(check)?.[1] ?? check, observed: doubt[1].trim() });
+          unmeasured.push({ check: doubt[1], aspect: doubt[2], observed: doubt[3].trim() });
           continue;
         }
         problems.push(safeProblem(check, "gate passes", truncate(stripAnsi(message), 400)));
@@ -56,9 +57,9 @@ export async function runPiecesPhase() {
     }
   }
 
-  // Same shape as the frontend abort: nonzero exit, no failing test and no cannot-tell, so the phase did
+  // Same shape as the frontend abort: nonzero exit, no failing test and no unmeasured look, so the phase did
   // not finish and its unreached gates are unmeasured, not failed.
-  const aborted = !run.ok && problems.length === 0 && cannotTell.length === 0;
+  const aborted = !run.ok && problems.length === 0 && unmeasured.length === 0;
   if (aborted) {
     const runError = stripAnsi(String(extractPlaywrightRunError(report) ?? "")).trim();
     const observed = runError
@@ -86,6 +87,6 @@ export async function runPiecesPhase() {
     aborted,
     timedOut: run.timedOut === true,
     skipped: run.skipped === true,
-    cannotTell,
+    unmeasured,
   };
 }

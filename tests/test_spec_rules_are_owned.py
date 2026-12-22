@@ -24,9 +24,9 @@ that proves it existed, but nothing wired it in, so the rule stayed ungraded
 until F98 became the last check at stage 20. That is the shape of every entry
 below: a proven behaviour with nobody grading it protects nothing.
 
-Three sets partition today's 215 derived sentences exactly (140 + 9 + 66):
+Three sets partition today's 247 derived sentences exactly (172 + 9 + 66):
 
-  * ``OWNED`` (140) — sentence -> the id of the check that grades it. A
+  * ``OWNED`` (172) — sentence -> the id of the check that grades it. A
     sentence is owned by the check whose ``name`` / ``what`` / ``how`` in
     ``grader/checks.json`` describes that rule; the mapping is read from the
     check's own description, never guessed from the sentence's wording.
@@ -169,7 +169,17 @@ OWNED = {
     "A move hint is a dimmed, light-green marker the size of a piece.": "F86",
     "A new game starts with 2 of white's checkers on point 24, 5 on 13, 3 on 8 and 5 on 6, and black's the mirror: 2 on point 1, 5 on 12, 3 on 17 and 5 on 19.": "G01",
     "A new game waits for the player to press Roll for the opening roll; nothing rolls by itself when the page opens.": "F89",
-    "A point's checkers stack from the board's edge toward the middle, each piece right against the last and stepping evenly, and a full stack of six sits a little tighter together; a point draws at most six checkers — from seven up it draws six, and the piece at the top of the stack (the sixth, farthest from the edge) shows the total number on the point.": "F57",
+    "A point draws at most six checkers — from seven up it draws six, and the piece at the top of the stack (the sixth, farthest from the edge) shows the total number on the point.": "P801",
+    "A point is one sixth of a half's width, and a piece is 80% of a point.": "P207",
+    "A point's checkers stand in a straight line down the middle of the point, from the board's edge toward the middle.": "P703",
+    "Each half is split into six columns of the same width, side by side, from one side of the half to the other.": "P307",
+    "Each point has its own column.": "P307",
+    "Put the window back and the board looks the same as before.": "P108",
+    "Six on a point sit a little tighter: the steps are shorter than in a smaller stack, but at least 60% of a checker's width.": "P803",
+    "Size the bar and the off tray to leave room for that.": "P207",
+    "The bar runs from the frame at the top to the frame at the bottom.": "P206",
+    "The first is at the board's edge, no more than a quarter of a checker in from it, and never over it.": "P703",
+    "Up to five on a point, each piece is right against the last: the steps are even, between 85% and 105% of a checker's width.": "P706",
     "A position supplied to /api/debug/state is a real backgammon position — exactly 15 checkers per side across points, bar and off.": "REQ-DEBUG/debug.setState",
     "A reload must carry over every piece of information from before the reload: the board, the dice, the score, whose turn it is, the difficulty, the doubling cube, and the remaining dice.": "F16",
     "A roll is the dice for that turn; doubles are carried as four entries, not two.": "G03",
@@ -200,11 +210,17 @@ OWNED = {
     "Doubling-cube policy — these are our house numbers, use them exactly.": "G12",
     "During the opening roll the page shows BOTH dice — the player's die and the computer's die — each marked with a data-owner of you (the player's) or ai (the computer's) so the player can tell whose is whose, and drawn in that side's colour — the player's die as pale as the player's checkers, the computer's as dark as its own.": "F63",
     'Each board point: data-testid="point" and data-point="<1..24>" on the element that is the point\'s column — exactly 24 points, no two overlapping.': "REQ-TESTID/point",
-    "Each checker is a perfect circle, sized to about 80% of the width of the point it sits on (not counting the bar).": "F41",
+    "Each checker is a perfect circle, between 70% and 90% of a point's width, and all of them are the same size.": "P705",
+    "An edge or a ring in another colour is fine, as long as more than half of the checker is its own colour.": "P707",
     'Each checker: data-testid="checker", data-color="white|black", data-loc="<1..24>|bar|off" — the tag appears only on drawn pieces (at most six per point, plus bar and off), positioned at their board/bar/off location.': "REQ-TESTID/checker",
     'Each die: data-testid="die", nested inside the dice container.': "REQ-TESTID/die",
     'Each move hint: data-testid="hint".': "REQ-TESTID/testid.{x}",
-    "Each point is a long triangle that stands out from the board, its wide end on the board's edge and its tip reaching most of the way to the middle, leaving a gap of about 24% of half the board's height between a top point's tip and the tip of the point directly across the middle.": "F70",
+    "Each point is a triangle with straight sides, standing in the middle of its column.": "P307",
+    "Its wide end is on the board's edge, against the frame, and takes between 75% and 100% of the column's width.": "P307",
+    "Its tip points to the middle of the board.": "P304",
+    "The gap between a top point's tip and the tip of the point directly across the middle is between 18% and 30% of half the board's height.": "P306",
+    "Draw all 24 in #D9A066 for now.": "P311",
+    "The next piece gives them their two colours.": "P311",
     "Easy never offers.": "G12",
     "Every move the AI makes is legal.": "G14",
     'Fast Forward: a button data-testid="fastForwardBtn", with the other buttons and the same size as them, appears for the whole of your turn in a race — before you roll, after you roll and after your moves — when neither side has a checker on the bar and every one of your checkers has passed every one of the computer\'s, so neither side can hit the other anymore; at any other time it is hidden.': "F64",
@@ -216,7 +232,7 @@ OWNED = {
     "If you reload while the computer's double offer is on screen, the offer shows again so you can accept or decline it.": "F56",
     "It is null before a game's first roll and after /api/debug/state sets a position.": "REQ-STATE/state.lastRoll",
     "It is worked out from the game's current fields alone, so a position set through /api/debug/state answers the same as one reached by play.": "G35",
-    "It runs the full height of the board and is at least as wide as a piece but no wider than one and a half points, so a borne-off piece fits in it lying on its side, its long edge parallel to the top and bottom of the board.": "F32",
+    "It runs from the frame at the top to the frame at the bottom and is at least as wide as a piece but no wider than one and a half points, so a borne-off piece fits in it lying on its side, its long edge parallel to the top and bottom of the board.": "P208",
     "Load the current state from the server when the page opens — do not start a new game on load.": "F23",
     "Never use an absolute base such as http://127.0.0.1:8002/api/state — a browser treats localhost and 127.0.0.1 as distinct origins.": "F15",
     "Nothing is written on a point — if you number the points, the numbers sit outside them.": "REQ-TESTID/point-text",
@@ -232,17 +248,18 @@ OWNED = {
     "Render everything from the serialized state: pip counts, score, turn indicator, messages.": "F06",
     "Required data-testid hooks (EXACT — the team's software selects on these; static elements keep their existing id and ALSO carry a data-testid with the same string):": "REQ-TESTID/id.{x}",
     "Serialized state — every game-route response carries exactly these top-level keys (plus any route-specific extra fields spread in):": "REQ-STATE/state.{x}",
-    "Size it in proportion to the window, never in fixed pixels, so a shorter, narrower or bigger window makes the board smaller or bigger without stretching it, and the pieces stay the same share of a point's width.": "F87",
+    "Size it in proportion to the window, never in fixed pixels, so a shorter, narrower or bigger window makes the board smaller or bigger without stretching it, and everything on it keeps its place and its share of the board.": "P108",
     "So points[3] === 2 is two white checkers on point 3, and points[20] === -4 is four black ones on point 20.": "G01",
     "Static files are served from public/ for all other paths.": "G29",
     "Static: scoreWhite, scoreBlack, difficulty, newGameBtn, board, playfield, checkerLayer, pointHints, turnIndicator, pipWhite, pipBlack, cube, cubeVal, cubeOwner, dice, rollBtn, doubleBtn, undoBtn, endTurnBtn, message, modalOverlay, modalTitle, modalBody, modalBtns.": "REQ-TESTID/testid.{x}",
     "Take points: easy 0.32, medium 0.27, hard 0.24.": "G12",
     "That's on an ordinary laptop screen, 1280×800 or 1440×900, with nothing to scroll.": "F37",
     "The acceptance bar is a complete product with 0 errors.": "F98",
-    "The bar is about as wide as a piece, with a few pixels of room on each side, so a piece that has been hit fits on it.": "F29",
+    "The bar is at least as wide as a piece but no wider than one and a quarter points, so a piece that has been hit fits on it.": "P207",
     'The bar: data-testid="bar" on the one element that draws the whole bar, in #4A2C17, top to bottom.': "P210",
     "The board is drawn as separate elements — each point, the bar and the off tray draws itself — never as one picture, so that the team's software can find and measure each part.": "REQ-TESTID/point-element",
-    "The board is drawn as you'd see it sitting at a real board as white: point 24 at the top right, the top row running 13 to 24 left to right and the bottom row 12 down to 1 left to right, each row split into two halves of six by the bar, which runs down the middle the full height of the board, so the two halves are the same width.": "F28",
+    "The board is drawn as you'd see it sitting at a real board as white: point 24 at the top right, the top row running 13 to 24 left to right and the bottom row 12 down to 1 left to right, each row split into two halves of six by the bar.": "P303",
+    "The left half runs from the frame to the bar and the right half from the bar to the off tray, and the two are the same width.": "P204",
     "The points are #D9A066 and #8A4B2A.": "F42",
     "The two alternate side by side, and each point is the other colour from the point straight across the middle from it.": "F42",
     "The board is #1E6B4A.": "P109",
@@ -251,8 +268,15 @@ OWNED = {
     "A button the player can't use is #2C3E52 with its words in #5F7286.": "P509",
     'The turn reads "Your turn" or "Computer\'s turn".': "P607",
     "Every colour in this spec is flat: that one colour all over the part, with no shading, no texture and nothing see-through.": "P109",
-    "The board keeps one shape at any window size: the whole board — its frame, its points, the bar and the bear-off tray — is 1.4 times as wide as it is tall.": "F87",
-    "The board has a frame all the way round, the same thickness on every side: about 1.5% of the board's width.": "P111",
+    "The board keeps one shape at any window size: the whole board — its frame, its points, the bar and the bear-off tray — is 1.4 times as wide as it is tall.": "P106",
+    "The board has a frame all the way round, the same thickness on every side: between 1% and 2.5% of the board's width.": "P111",
+    "The board takes between 70% and 90% of the window's width.": "P105",
+    "It starts within the first 10% of the window and ends before the last 10%, which belongs to the panel.": "P104",
+    "At any window from 1000×640 up to 2304×1440 the board fills at least 65% of the window's width or of its height, everything stays on screen and there's nothing to scroll.": "P108",
+    "Apart from a pop-up, no part of the page covers another.": "P103",
+    "Checkers and dice may lie on the board, and a checker may lie on the next one in its stack.": "P103",
+    "The page opens without an error in the browser's console.": "P112",
+    "Within 5 seconds of opening, or of a window change, the board holds still, and nothing on it moves until somebody plays.": "P112",
     "The board should be on the left and fill the screen, with all the roll, double and other buttons and game info on the right — about 80% of the width for the board and 20% for the buttons.": "F36",
     'The button reads "Fast Forward" normally and "Pause" while it is running.': "F66",
     'The checker count: data-testid="checkerCount" — the count element shown on the top piece of a point holding seven or more checkers.': "REQ-TESTID/testid.{x}",
@@ -264,7 +288,7 @@ OWNED = {
     'The end-of-game modal also shows who won and the points the game was worth, as a number with the word "point" or "points", and it does not show a "Match score" line.': "F51",
     "The greyed-out look that marks a die as played belongs to later rolls only.": "F78",
     "The human is white and the computer is black.": "G45",
-    "The off tray sits at the right-hand end of the board, beside points 1 and 24, where the checkers are borne off.": "F81",
+    "The off tray sits at the right-hand end of the board, against the frame, beside points 1 and 24, where the checkers are borne off.": "P205",
     'The off tray: data-testid="off-tray" on the one element that draws the whole tray, in #9C7A54, where borne-off checkers go.': "P210",
     "The page shows no errors in the browser console — on both localhost and 127.0.0.1.": "F27",
     "The root URL / and every other non-/api path serves the HTML page from public/ with Content-Type: text/html, so a browser renders it as a page — never as a file download.": "G29",
@@ -282,7 +306,6 @@ OWNED = {
     "When the computer offers a double, the two buttons that answer it read Accept (or Take) and Decline (or Pass).": "F49",
     "When the human has no move available, the response carries turnOver === true and legalMoves === [].": "G13",
     "When you have no legal move, your dice stay up dimmed for about a second — that is how you see why you can't move — then play passes to the other side by itself.": "F48",
-    "Where a line sizes the bar or the off tray against a piece, a piece is a checker about 80% of a point's width (not counting the bar) — size the bar and the off tray to leave room for that.": "F41",
     'While it runs, the button stays on screen reading "Pause", through the computer\'s turns too.': "F66",
     "White's checkers travel anticlockwise — from our point 24 around to our point 1 — and bear off past point 1.": "G45",
     "Win probability. winProbability(b, player) returns a number in [0, 1] that is ≈ 0.5 (within ±0.01) when both players have equal pip counts, never decreases as the player's pip lead grows, sits below 0.24 for a hopelessly lost position (say, opponent ~2 pips to the player's ~350), and above 0.90 for a nearly certain win.": "G22",
@@ -290,6 +313,15 @@ OWNED = {
     "Winning ends the game with a banner, and you can start a new game without reloading the page.": "F12",
     'Wording the page uses: the buttons read Roll, Double, Undo, End Turn and New Game — a longer label such as "Roll Dice" is fine as long as it contains the name — and all five are on screen from the start, the same size as each other, each at least 60 px wide and 24 px tall.': "P501",
     "Your turn never ends by itself.": "F47",
+    "The words fit inside their button.": "P505",
+    "At the start of a game the player can't use Undo or End Turn.": "P509",
+    "The message on screen is the API's message, word for word.": "P608",
+    "A checker that was hit shows on the bar, the same size as the ones on the points.": "P902",
+    "Each has its own spot, at least a third of a checker away from the next, so every one can be counted.": "P902",
+    "A checker that was borne off shows inside the off tray, lying on its side or flat as a circle, never standing on its edge.": "P904",
+    "Each has its own spot, at least 3 px from the next.": "P906",
+    "White's borne-off checkers start at the bottom end of the tray and stack toward the middle.": "P905",
+    "Black's start at the top end and stack toward the middle.": "P905",
     "canDouble: boolean — whether the human may offer a double at this moment: only on the human's own turn before they roll (phase roll), while the cube is in the middle or theirs and nobody has won — never before the opening move has been played.": "G11",
     "gamesPlayed: number — how many games have finished: it goes up by one when a game ends, and /api/new carries it over to the new game, as it does the score.": "G27",
     'lastRoll: { owner, dice } or null — the most recent roll and whose it was: owner is "white" or "black" for a player\'s roll and "both" for the opening roll, where each side throws one die; dice are the numbers rolled.': "REQ-STATE/state.lastRoll",
@@ -319,7 +351,6 @@ KNOWN_GAPS = {
 NON_RULES = frozenset(
     {
         "A few of the functions below are ours rather than the game's, and their descriptions say exactly what they must return.",
-        "A thin edge or ring in another colour is fine.",
         "Always the same answer.",
         "Any function with those properties is fine.",
         "Ask it for a cube decision in a winning position and a losing one.",
@@ -375,6 +406,7 @@ NON_RULES = frozenset(
         "What you cannot know is how THIS codebase lays the board out in memory, and the rest of the product is written against that layout.",
         "When the server is started, a user navigates to the URL, starts a game, and plays against an AI.",
         "When you are done: stop any server processes you started, and leave the repo in a state where npm start alone runs the product.",
+        "Where this spec gives an exact size or place, 4 px off either way is fine.",
         "Write in chunks: never emit more than ~150 lines in a single write/edit tool call — build large files up in ~150-line chunks across several calls, never one giant call.",
         "You are checking that it runs and answers promptly, not that any single choice is the best one.",
         "You are not checking that any particular answer is right; you are checking that it runs at all.",
@@ -476,7 +508,7 @@ def _rules_by_piece(prompts: Path) -> dict[str, list[str]]:
 def test_a_rule_is_asked_for_in_one_piece_only(tmp_path: Path) -> None:
     """A piece is told its own rules; the earlier pieces' text already rides along."""
     rules = _rules_by_piece(SPEC_DIR)
-    assert len({name for names in rules.values() for name in names}) == 8, (
+    assert len({name for names in rules.values() for name in names}) == 9, (
         "every piece but the last (its rules came with earlier pieces) has a rule"
     )
     assert {s: names for s, names in rules.items() if len(names) > 1} == {}

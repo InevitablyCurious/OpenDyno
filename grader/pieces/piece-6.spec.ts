@@ -2,9 +2,10 @@
 // What each check is for, and where its lines lie: checks.json. How it is looked at: controls.ts and games.ts.
 
 import type { ControlSeen } from "./controls.ts";
-import { NUMBERS, type GameSeen } from "./games.ts";
-import { fail, unsure, type Rect } from "./look.ts";
+import { NUMBERS, timedOut, type GameSeen } from "./games.ts";
+import { fail, unmeasured, type Rect } from "./look.ts";
 import { right } from "./layout.ts";
+import { EXACT_PX, RANGE_PX, FRAME_PX, LIMITS } from "./limits.ts";
 import { nothing, sameColour, seen } from "./rules.ts";
 import { CHANGED, INFO, onEachScreen, size, test, type Shot, type Sight } from "./sight.ts";
 
@@ -30,7 +31,7 @@ test("[P601] REQ-SHOWS — the pip counts, the score, the cube and whose turn it
       const c = shot.controls?.[name];
       if (!c) fail(`${ASPECT[name]} [needs: P102] no element is tagged "${name}"`);
       if (hidden(c)) fail(`${ASPECT[name]} at ${at} ${nothing(name)}`);
-      if (c.covered > 0.6) fail(`${ASPECT[name]} at ${at} something else lies over ${CALLED[name]}`);
+      if (c.covered > Number(LIMITS["P601.covered"].n)) fail(`${ASPECT[name]} at ${at} something else lies over ${CALLED[name]}`);
     }
   });
 });
@@ -42,7 +43,7 @@ test("[P602] REQ-PLACE — the game info is inside the window, off the board and
     const [w, h] = at.split("×").map(Number);
     const past = all.find((c) => c.box.x < -1 || c.box.y < -1 || right(c.box) > w + 1 || c.box.y + c.box.h > h + 1);
     if (past) fail(`[aspect: cutoff] ${W} [seen: part of ${CALLED[past.name]} is past it] at ${at} ${CALLED[past.name]} reaches past the window`);
-    const on = board && all.find((c) => into(c.box, board.drawn) > 2);
+    const on = board && all.find((c) => into(c.box, board.drawn) > Number(LIMITS["P602.onboard"].n));
     if (on) fail(`[aspect: onboard] ${W} [seen: ${CALLED[on.name]} is on it] at ${at} ${CALLED[on.name]} lies on the board`);
     // The score may stand over the board, as on a scoreboard.
     const off = board && all.find((c) => !c.name.startsWith("score") && c.box.x < right(board.drawn) - 2);
@@ -52,9 +53,13 @@ test("[P602] REQ-PLACE — the game info is inside the window, off the board and
 
 /** Judge what the page says of each game we set up. */
 function onEachGame(sight: Sight, judge: (game: GameSeen) => void): void {
-  const games = sight.games.slice(0, NUMBERS), doubt = games.find((g) => g.doubt)?.doubt;
-  if (doubt || !games.length) unsure(doubt ?? "no game was looked at");
-  games.forEach(judge);
+  if (sight.still) fail("[needs: P112] the board never held still, so no game was looked at");
+  const games = sight.games.slice(0, NUMBERS);
+  if (!games.length) fail("[needs: P611] no game was looked at");
+  for (const game of games) {
+    if (game.doubt) fail("[needs: P611] " + game.doubt);
+    judge(game);
+  }
 }
 const numbers = (text: string): number[] => (text.match(/\d+/g) ?? []).map(Number);
 const reads = (g: GameSeen, name: string): string => (g.says[name] ? `reads "${g.says[name].slice(0, 60)}"` : "is empty");
@@ -110,17 +115,16 @@ test("[P608] REQ-MESSAGE — the game's message shows", ({ sight }) => {
 });
 
 test("[P609] REQ-WINDOW — the game info stays as the window changes", ({ sight }) => {
-  const doubts: string[] = [], W = "[needs: P102 P601 P602]";
+  if (sight.still) fail("[needs: P112] the board never held still");
+  const W = "[needs: P102 P601 P602]";
   for (const now of CHANGED) {
     const at = `with the window at ${size(now)}`, shot = sight.changed[size(now)];
-    if (shot.doubt) { doubts.push(`${at} ${shot.doubt}`); continue; }
     for (const c of parts(shot)) {
       const inside = c.box.x >= -1 && c.box.y >= -1 && right(c.box) <= now.width + 1 && c.box.y + c.box.h <= now.height + 1;
       if (c.somewhere && !inside) fail(`[aspect: cutoff] ${W} [seen: part of ${CALLED[c.name]} is past it] ${at} ${CALLED[c.name]} reaches past the window`);
-      if (!c.somewhere || (inside && (hidden(c) || c.covered > 0.6))) fail(`[aspect: gone] ${W} [seen: ${CALLED[c.name]} is gone] ${at} ${CALLED[c.name]} doesn't show`);
+      if (!c.somewhere || (inside && (hidden(c) || c.covered > Number(LIMITS["P609.covered"].n)))) fail(`[aspect: gone] ${W} [seen: ${CALLED[c.name]} is gone] ${at} ${CALLED[c.name]} doesn't show`);
     }
   }
-  if (doubts.length) unsure(doubts[0]);
 });
 
 test("[P610] REQ-TEXT — the panel's text is the spec's colour", ({ sight }) => {
@@ -128,4 +132,12 @@ test("[P610] REQ-TEXT — the panel's text is the spec's colour", ({ sight }) =>
     const off = parts(shot).find((c) => ["pipWhite", "pipBlack", "turnIndicator"].includes(c.name) && c.words && !sameColour(c.ink, "#E8EEF5"));
     if (off) fail(`[aspect: text] [needs: P102 P601] ${CALLED[off.name]} is written in ${off.ink}`);
   });
+});
+
+test("[P611] REQ-SETUP — the server takes a game we set up and says how the game starts", ({ sight }) => {
+  if (!sight.start) unmeasured("P611", "setup", "the server didn't say how the game starts");
+  for (const game of sight.games) {
+    // Out of time is this machine, never the server: the harness grades again and never tells it.
+    if (game.doubt) unmeasured("P611", timedOut(game.doubt) ? "time" : "setup", game.doubt);
+  }
 });

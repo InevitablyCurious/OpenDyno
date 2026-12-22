@@ -14,7 +14,7 @@
         }
       ]
     },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
     "expect": {
       "told": { "check": "P301", "aspect": "count", "stage": 1 },
       "text": {
@@ -32,11 +32,11 @@
     "plant": {
       "css": "#playfield::after { content:\"\"; position:absolute; left:1%; top:0; width:4%; height:8%; background:#ff00ff; z-index:5; }"
     },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
     "expect": {
       "told": { "check": "P302", "aspect": "covered", "stage": 1 },
       "text": {
-        "must": ["long triangle that stands out from the board"],
+        "must": ["no part of the page cover another"],
         "measured": ["something else lies over"]
       }
     }
@@ -50,12 +50,60 @@
     "plant": {
       "css": ".point[data-point=\"13\"]::before { background: transparent; }"
     },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
     "expect": {
       "told": { "check": "P302", "aspect": "none", "stage": 1 },
       "text": {
-        "must": ["long triangle that stands out from the board"],
+        "must": ["each point a triangle on the board"],
         "measured": ["the element tagged as point 13 was hidden"]
+      }
+    }
+  },
+  {
+    "id": "P3-P302-COVER-PASS",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Every point shows and nothing lies over it, so an overlay covering about 2% of point 13 stays within the measuring error and nothing is told.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P302",
+    "plant": {
+      "css": "#playfield::after { content:\"\"; position:absolute; left:1%; top:0; width:1%; height:3%; background:#ff00ff; z-index:5; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
+    "expect": { "pass": true }
+  },
+  {
+    "id": "P3-P302-COVER-FAIL",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Every point shows and nothing lies over it, so an overlay covering about 12% of point 13 must be told by P302 as something lying over it.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P302",
+    "plant": {
+      "css": "#playfield::after { content:\"\"; position:absolute; left:1%; top:0; width:3%; height:6%; background:#ff00ff; z-index:5; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
+    "expect": {
+      "told": { "check": "P302", "aspect": "covered", "stage": 1 },
+      "text": {
+        "must": ["no part of the page cover another"],
+        "measured": ["something else lies over"]
+      }
+    }
+  },
+  {
+    "id": "P3-P302-TRAY-OVER-POINTS",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The off tray stays clear of the points, so the tray covering the outer ends of points 24 and 1 (about 19% of each) must be told by P302 as something lying over them.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P302",
+    "plant": {
+      "css": "#playfield::after { content:\"\"; position:absolute; right:9%; top:0; bottom:0; width:2.16%; background:var(--tray); z-index:5; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
+    "expect": {
+      "told": { "check": "P302", "aspect": "covered", "stage": 1 },
+      "text": {
+        "must": ["no part of the page cover another"],
+        "measured": ["something else lies over"]
       }
     }
   },
@@ -74,7 +122,7 @@
         }
       ]
     },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
     "expect": {
       "told": { "check": "P303", "aspect": "order", "stage": 1 },
       "text": {
@@ -92,7 +140,7 @@
     "plant": {
       "css": ".point.top::before { top: 8%; } .point.bottom::before { bottom: 8%; }"
     },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
     "expect": {
       "told": { "check": "P304", "aspect": "float", "stage": 1 },
       "text": {
@@ -110,7 +158,7 @@
     "plant": {
       "css": ".point.bottom::before { clip-path: polygon(0 0, 100% 0, 50% 100%); }"
     },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
     "expect": {
       "told": { "check": "P304", "aspect": "outwardbottom", "stage": 1 },
       "text": {
@@ -128,7 +176,7 @@
     "plant": {
       "css": ".point.top::before { clip-path: polygon(50% 0, 0 100%, 100% 100%); }"
     },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
     "expect": {
       "told": { "check": "P304", "aspect": "outwardtop", "stage": 1 },
       "text": {
@@ -146,11 +194,11 @@
     "plant": {
       "css": ".point[data-point=\"13\"]::before { clip-path: none; }"
     },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
     "expect": {
       "told": { "check": "P304", "aspect": "shape", "stage": 1 },
       "text": {
-        "must": ["its wide end on the board's edge and its tip most of the way to the middle"],
+        "must": ["its tip pointing to the middle of the board"],
         "measured": ["doesn't narrow from the edge to a tip"]
       }
     }
@@ -164,12 +212,42 @@
     "plant": {
       "css": ".point.top::before, .point.bottom::before { clip-path: polygon(0 0, 100% 0, 92% 100%, 8% 100%); }"
     },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
     "expect": {
       "told": { "check": "P304", "aspect": "stripe", "stage": 1 },
       "text": {
         "must": ["wide at the board's edge", "standing out from the board"],
         "measured": ["solid stripe of colour"]
+      }
+    }
+  },
+  {
+    "id": "P3-P304-FLOAT-PASS",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Each triangle's wide end sits on the board's edge, so moving every triangle inward from the edge by 0.3% of half the board's height stays within the measuring error and nothing is told.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P304",
+    "plant": {
+      "css": ".point.top::before { top: 0.3%; } .point.bottom::before { bottom: 0.3%; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
+    "expect": { "pass": true }
+  },
+  {
+    "id": "P3-P304-FLOAT-FAIL",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Each triangle's wide end sits on the board's edge, so moving every triangle inward from the edge by 2% must be told by P304 as floating.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P304",
+    "plant": {
+      "css": ".point.top::before { top: 2%; } .point.bottom::before { bottom: 2%; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
+    "expect": {
+      "told": { "check": "P304", "aspect": "float", "stage": 1 },
+      "text": {
+        "must": ["wide end right at the edge"],
+        "measured": ["sit at the edge of the board"]
       }
     }
   },
@@ -182,7 +260,7 @@
     "plant": {
       "css": ".point[data-point=\"13\"]::before { height: 70%; }"
     },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
     "expect": {
       "told": { "check": "P305", "aspect": "length", "stage": 1 },
       "text": {
@@ -200,12 +278,72 @@
     "plant": {
       "css": ".point[data-point=\"13\"]::before { left: 16%; right: 16%; }"
     },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
     "expect": {
       "told": { "check": "P305", "aspect": "width", "stage": 1 },
       "text": {
         "must": ["the same width"],
         "measured": ["at 1280×800", "px wide and point"]
+      }
+    }
+  },
+  {
+    "id": "P3-P305-WIDTH-PASS",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "All 24 points are the same width, so narrowing point 13 by another 0.5% on each side (8% to 8.5%) stays within the measuring error and nothing is told.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P305",
+    "plant": {
+      "css": ".point[data-point=\"13\"]::before { left: 8.5%; right: 8.5%; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
+    "expect": { "pass": true }
+  },
+  {
+    "id": "P3-P305-WIDTH-FAIL",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "All 24 points are the same width, so narrowing point 13 by another 5% on each side (8% to 13%) must be told by P305 as a width difference.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P305",
+    "plant": {
+      "css": ".point[data-point=\"13\"]::before { left: 13%; right: 13%; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
+    "expect": {
+      "told": { "check": "P305", "aspect": "width", "stage": 1 },
+      "text": {
+        "must": ["the same width"],
+        "measured": ["at 1280×800", "px wide and point"]
+      }
+    }
+  },
+  {
+    "id": "P3-P305-LENGTH-PASS",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "All 24 points are the same length, so lengthening point 13 from 88% to 88.2% stays within the measuring error and nothing is told.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P305",
+    "plant": {
+      "css": ".point[data-point=\"13\"]::before { height: 88.2%; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
+    "expect": { "pass": true }
+  },
+  {
+    "id": "P3-P305-LENGTH-FAIL",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "All 24 points are the same length, so lengthening point 13 from 88% to 96% must be told by P305 as a length difference.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P305",
+    "plant": {
+      "css": ".point[data-point=\"13\"]::before { height: 96%; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
+    "expect": {
+      "told": { "check": "P305", "aspect": "length", "stage": 1 },
+      "text": {
+        "must": ["the same length"],
+        "measured": ["at 1280×800", "px long and point"]
       }
     }
   },
@@ -218,11 +356,11 @@
     "plant": {
       "css": ".point::before { height: 95%; }"
     },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
     "expect": {
       "told": { "check": "P306", "aspect": "tooclose", "stage": 1 },
       "text": {
-        "must": ["about a quarter of half the board's height"],
+        "must": ["between 18% and 30% of half the board's height"],
         "measured": ["at 1280×800", "the gap between the tips is"]
       }
     }
@@ -236,11 +374,11 @@
     "plant": {
       "css": ".point::before { height: 70%; }"
     },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
     "expect": {
       "told": { "check": "P306", "aspect": "toowide", "stage": 1 },
       "text": {
-        "must": ["about a quarter of half the board's height"],
+        "must": ["between 18% and 30% of half the board's height"],
         "measured": ["at 1280×800", "the gap between the tips is"]
       }
     }
@@ -254,12 +392,66 @@
     "plant": {
       "css": ".point::before { height: 100%; }"
     },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
     "expect": {
       "told": { "check": "P306", "aspect": "touching", "stage": 1 },
       "text": {
         "must": ["a gap about an eighth of the board's height"],
         "measured": ["touch or overlap"]
+      }
+    }
+  },
+  {
+    "id": "P3-P306-TOOCLOSE-FAIL",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The facing tips leave about a quarter of half the board's height between them, so lengthening every triangle to 96% must be told by P306 as too close.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P306",
+    "plant": {
+      "css": ".point::before { height: 96%; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
+    "expect": {
+      "told": { "check": "P306", "aspect": "tooclose", "stage": 1 },
+      "text": {
+        "must": ["between 18% and 30% of half the board's height"],
+        "measured": ["at 1280×800", "the gap between the tips is"]
+      }
+    }
+  },
+  {
+    "id": "P3-P306-TOOWIDE-FAIL",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The facing tips leave about a quarter of half the board's height between them, so shortening every triangle to 64% must be told by P306 as too far apart.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P306",
+    "plant": {
+      "css": ".point::before { height: 64%; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
+    "expect": {
+      "told": { "check": "P306", "aspect": "toowide", "stage": 1 },
+      "text": {
+        "must": ["between 18% and 30% of half the board's height"],
+        "measured": ["at 1280×800", "the gap between the tips is"]
+      }
+    }
+  },
+  {
+    "id": "P3-P306-TOOWIDE-GAP-35",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The facing tips leave about a quarter of half the board's height between them, so shortening every triangle to 82.5% leaving a 35% gap must be told by P306 as too far apart.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P306",
+    "plant": {
+      "css": ".point::before { height: 82.5%; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
+    "expect": {
+      "told": { "check": "P306", "aspect": "toowide", "stage": 1 },
+      "text": {
+        "must": ["between 18% and 30% of half the board's height"],
+        "measured": ["at 1280×800", "the gap between the tips is"]
       }
     }
   },
@@ -272,12 +464,12 @@
     "plant": {
       "css": ".point::before { left: 30%; right: 30%; }"
     },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
     "expect": {
       "told": { "check": "P307", "aspect": "empty", "stage": 1 },
       "text": {
-        "must": ["sit side by side from the board's outer edge right up to the bar"],
-        "measured": ["at 1280×800", "px of empty board between points 13 and 14"]
+        "must": ["six columns of a half side by side"],
+        "measured": ["px wide and its column"]
       }
     }
   },
@@ -288,14 +480,14 @@
     "rule": "Six points stand side by side in each half with no two overlapping, so painted strips reaching into the next column must be told by P307 as an overlap.",
     "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P307",
     "plant": {
-      "css": ".point::after{content:\"\";position:absolute;height:6%;left:50%;right:-4%;} .point.a::after{background:var(--tri-a)} .point.b::after{background:var(--tri-b)} .point.top::after{top:18%} .point.bottom::after{bottom:60%} .point[data-point=\"18\"]::after,.point[data-point=\"24\"]::after,.point[data-point=\"7\"]::after,.point[data-point=\"1\"]::after{left:-4%;right:50%} .point.top[data-point=\"18\"]::after,.point.top[data-point=\"24\"]::after{top:70%} .point.bottom[data-point=\"7\"]::after,.point.bottom[data-point=\"1\"]::after{bottom:20%}"
+      "css": ".point::before { left: -3%; right: -5%; } .point[data-point=\"18\"]::before, .point[data-point=\"24\"]::before, .point[data-point=\"7\"]::before, .point[data-point=\"1\"]::before { right: -1%; }"
     },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
     "expect": {
       "told": { "check": "P307", "aspect": "overlap", "stage": 1 },
       "text": {
         "must": ["six points on each side of the bar in each row, with no two overlapping"],
-        "measured": ["at 1280×800", "px over each other"]
+        "measured": ["at 1280×800", "px wide and its column"]
       }
     }
   },
@@ -308,7 +500,7 @@
     "plant": {
       "css": ".point[data-point=\"18\"] { transform: translateX(56%); }"
     },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
     "expect": {
       "told": { "check": "P307", "aspect": "six", "stage": 1 },
       "text": {
@@ -316,6 +508,66 @@
         "measured": ["at 1280×800", "holds 5 points"]
       }
     }
+  },
+  {
+    "id": "P3-P307-OVERLAP-FAIL",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Six points stand side by side in each half with no two overlapping, so painted strips reaching into the next column must be told by P307 as an overlap.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P307",
+    "plant": {
+      "css": ".point::before { left: -3%; right: -5%; } .point[data-point=\"18\"]::before, .point[data-point=\"24\"]::before, .point[data-point=\"7\"]::before, .point[data-point=\"1\"]::before { right: -1%; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
+    "expect": {
+      "told": { "check": "P307", "aspect": "overlap", "stage": 1 },
+      "text": {
+        "must": ["six points on each side of the bar in each row, with no two overlapping"],
+        "measured": ["at 1280×800", "px wide and its column"]
+      }
+    }
+  },
+  {
+    "id": "P3-P307-OVERLAP-PASS",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Six points stand side by side in each half with no two overlapping, so widening every triangle by 0.5% on each side (about a 1 px overlap) stays within the measuring error and nothing is told.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P307",
+    "plant": {
+      "css": ".point::before { left: -0.5%; right: -0.5%; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
+    "expect": { "pass": true }
+  },
+  {
+    "id": "P3-P307-EMPTY-FAIL",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Six points fill each half from the outer edge to the bar, so narrowing every triangle to 40% must be told by P307 as empty board between points.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P307",
+    "plant": {
+      "css": ".point::before { left: 30%; right: 30%; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
+    "expect": {
+      "told": { "check": "P307", "aspect": "empty", "stage": 1 },
+      "text": {
+        "must": ["six columns of a half side by side"],
+        "measured": ["px wide and its column"]
+      }
+    }
+  },
+  {
+    "id": "P3-P307-EMPTY-PASS",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Six points fill each half from the outer edge to the bar, so narrowing every triangle by 0.5% on each side (a 1 to 2 px gap) stays within the measuring error and nothing is told.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P307",
+    "plant": {
+      "css": ".point::before { left: 0.5%; right: 0.5%; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
+    "expect": { "pass": true }
   },
   {
     "id": "P3-P308-TEXT",
@@ -332,7 +584,7 @@
         }
       ]
     },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
     "expect": {
       "told": { "check": "P308", "aspect": "text", "stage": 1 },
       "text": {
@@ -350,7 +602,7 @@
     "plant": {
       "css": "@media (max-height: 700px) { .point { display: none; } }"
     },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
     "expect": {
       "told": { "check": "P309", "aspect": "gone", "stage": 1 },
       "text": {
@@ -368,7 +620,7 @@
     "plant": {
       "css": "@media (max-height: 700px) { .point[data-point=\"13\"] { transform: translateX(50%); } }"
     },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
     "expect": {
       "told": { "check": "P309", "aspect": "moved", "stage": 1 },
       "text": {
@@ -386,7 +638,7 @@
     "plant": {
       "css": "@media (max-height: 700px) { .point::before { height: 70%; } }"
     },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
     "expect": {
       "told": { "check": "P309", "aspect": "share", "stage": 1 },
       "text": {
@@ -399,12 +651,12 @@
     "id": "P3-P310-COLUMN",
     "phase": "piece",
     "side": "n-a",
-    "rule": "Each point's tagged element is the column its triangle stands in, so a triangle sticking out past its element must be told by P310 as not held by its column.",
+    "rule": "Each point's tagged element is the column its triangle stands in, so a triangle painted past a shrunken element box must be told by P310 as not held by its column.",
     "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P310",
     "plant": {
-      "css": ".point::before { left: 26%; right: -10%; }"
+      "css": ".point[data-point=\"13\"] { height: 50%; } .point[data-point=\"13\"]::before { height: 176%; } #topbar { background: #123456; }"
     },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
     "expect": {
       "told": { "check": "P310", "aspect": "column", "stage": 1 },
       "text": {
@@ -424,7 +676,7 @@
     "plant": {
       "css": ""
     },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
     "expect": { "pass": true }
   },
   {
@@ -442,7 +694,94 @@
         }
       ]
     },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
+    "expect": { "pass": true }
+  },
+  {
+    "id": "P3-P307-OFFMIDDLE",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Each point stands in the middle of its column, so shifting point 1's triangle 8 px off the middle of its column must be told by P307 as empty.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P307",
+    "plant": {
+      "css": ".point[data-point=\"1\"]::before { transform: translateX(8px); }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
+    "expect": {
+      "told": { "check": "P307", "aspect": "empty", "stage": 1 },
+      "text": {
+        "must": ["off the middle of its column"]
+      }
+    }
+  },
+  {
+    "id": "P3-P307-NARROW70",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Each point's wide end takes between 75% and 100% of its column's width, so narrowing every triangle's wide end to 70% of its column must be told by P307 as empty.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P307",
+    "plant": {
+      "css": ".point::before { left: 15%; right: 15%; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
+    "expect": {
+      "told": { "check": "P307", "aspect": "empty", "stage": 1 },
+      "text": {
+        "must": ["px wide"]
+      }
+    }
+  },
+  {
+    "id": "P3-P311-COLOUR",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "At piece 3 all 24 points are painted #D9A066, so painting point 1 in #123456 (neither #D9A066 nor #8A4B2A) must be told by P311 as colour.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P311",
+    "plant": {
+      "css": ".point[data-point=\"1\"]::before { background: #123456 !important; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
+    "expect": {
+      "told": { "check": "P311", "aspect": "colour", "stage": 1 },
+      "text": {
+        "must": ["#D9A066"]
+      }
+    }
+  },
+  {
+    "id": "P3-P306-GAP-PASS",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Shortening every triangle to 86% of the row leaves a 28% gap between facing tips, inside the 18%-30% P306 band, so P306 must stay silent.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P306",
+    "plant": {
+      "css": ".point::before { height: 86%; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
+    "expect": { "pass": true }
+  },
+  {
+    "id": "P3-P310-COLUMN-PASS",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "A triangle poking exactly 3 px past its tagged element's box stays inside the 5 px P310 column allowance, so P310 must stay silent.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P310",
+    "plant": {
+      "css": ".point[data-point=\"13\"] { height: calc(88% - 3px); } .point[data-point=\"13\"]::before { height: calc(100% + 3px); } #topbar { background: #123456; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
+    "expect": { "pass": true }
+  },
+  {
+    "id": "P3-P311-COLOUR-PASS",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "A point painted #DBA268 stays within the +-2 per-channel tolerance of #D9A066, so P311 must stay silent.",
+    "spec": "task/backgammon/prompts/pieces/03-the-24-points.md P311",
+    "plant": {
+      "css": ".point[data-point=\"1\"]::before { background: #DBA268 !important; }"
+    },
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311"],
     "expect": { "pass": true }
   }
 ]

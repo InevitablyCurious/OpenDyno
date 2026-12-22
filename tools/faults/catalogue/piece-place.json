@@ -4,7 +4,7 @@
     "phase": "piece",
     "board": "piece-1/01-light",
     "side": "n-a",
-    "rule": "The board starts within a tenth of the window width, so a good board shifted to start at about 15% (past the 10% line) must be told by P104.",
+    "rule": "The board starts within a tenth of the window width, so a good board shifted to start at about 11% (past the 10.2% fail line) must be told by P104.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P104",
     "plant": {
       "css": ".frame { transform: translateX(9vw) !important; }"
@@ -20,7 +20,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -30,7 +31,7 @@
       },
       "text": {
         "must": [
-          "at the left of the window"
+          "start within the first 10% of the window"
         ],
         "measured": [
           "of the way across the window"
@@ -43,7 +44,7 @@
     "phase": "piece",
     "board": "piece-1/02-dark",
     "side": "n-a",
-    "rule": "The board starts within a tenth of the window width, so a good board shifted to start at about 15% (past the 10% line) must be told by P104.",
+    "rule": "The board starts within a tenth of the window width, so a good board shifted to start at about 11% (past the 10.2% fail line) must be told by P104.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P104",
     "plant": {
       "css": ".frame { transform: translateX(9vw) !important; }"
@@ -59,7 +60,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -69,7 +71,7 @@
       },
       "text": {
         "must": [
-          "at the left of the window"
+          "start within the first 10% of the window"
         ],
         "measured": [
           "of the way across the window"
@@ -82,7 +84,7 @@
     "phase": "piece",
     "board": "piece-1/05-noframe",
     "side": "n-a",
-    "rule": "A board starting at 8% of the window width stays under the 10% line and outside the 9-11% cannot-tell band, so P104 must stay silent (just-pass pair under the start line).",
+    "rule": "A board starting at 8% of the window width stays under the 10% line, so P104 must stay silent (just-pass pair under the start line).",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P104",
     "plant": {
       "css": ".frame { transform: translateX(6vw) !important; }"
@@ -98,7 +100,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "pass": true
@@ -109,7 +112,7 @@
     "phase": "piece",
     "board": "piece-1/06-rounded",
     "side": "n-a",
-    "rule": "A board starting at 10.5% of the window width is just over the line, so P104 can't tell and the model isn't told.",
+    "rule": "A board starting at 10.5% of the window width is past the 10.2% fail line, so P104 must tell.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P104",
     "plant": {
       "css": ".frame { transform: translateX(8.5vw) !important; }"
@@ -125,11 +128,22 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
-      "cannot_tell": {
-        "check": "P104"
+      "told": {
+        "check": "P104",
+        "aspect": "leftedge",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "start within the first 10% of the window"
+        ],
+        "measured": [
+          "of the way across the window"
+        ]
       }
     }
   },
@@ -138,7 +152,7 @@
     "phase": "piece",
     "board": "piece-1/01-light",
     "side": "n-a",
-    "rule": "The board takes 70% or more of the window width, so a good board shrunk to 64% (under the 66% fail line) must be told by P105.",
+    "rule": "The board takes 69.5% or more of the window width, so a good board shrunk to 64% (under the 69.3% fail line) must be told by P105.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P105",
     "plant": {
       "css": ".frame { width: min(64cqw, 134cqh) !important; aspect-ratio: 7/5 !important; max-width: none !important; }"
@@ -154,7 +168,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -164,7 +179,7 @@
       },
       "text": {
         "must": [
-          "about 80% of the width"
+          "between 70% and 90% of the window's width"
         ],
         "measured": [
           "of the window's width"
@@ -177,7 +192,7 @@
     "phase": "piece",
     "board": "piece-1/05-noframe",
     "side": "n-a",
-    "rule": "The board takes 70% or more of the window width, so a good board shrunk to 64% (under the 66% fail line) must be told by P105.",
+    "rule": "The board takes 69.5% or more of the window width, so a good board shrunk to 64% (under the 69.3% fail line) must be told by P105.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P105",
     "plant": {
       "css": ".frame { width: min(64vw, 140vh) !important; aspect-ratio: 7/5 !important; max-width: none !important; }"
@@ -193,7 +208,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -203,7 +219,7 @@
       },
       "text": {
         "must": [
-          "about 80% of the width"
+          "between 70% and 90% of the window's width"
         ],
         "measured": [
           "of the window's width"
@@ -216,7 +232,7 @@
     "phase": "piece",
     "board": "piece-1/03-thick",
     "side": "n-a",
-    "rule": "At the 66% fail line a board 65.9% of the window width is just under 66%, so P105 must tell.",
+    "rule": "At the 69.3% fail line a board 65.9% of the window width is under 69.3%, so P105 must tell.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P105",
     "plant": {
       "css": ".frame { width: min(65.9cqw, 128cqh) !important; aspect-ratio: 7/5 !important; max-width: none !important; box-shadow: none !important; }"
@@ -232,7 +248,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -242,7 +259,7 @@
       },
       "text": {
         "must": [
-          "about 80% of the width"
+          "between 70% and 90% of the window's width"
         ],
         "measured": [
           "of the window's width"
@@ -255,7 +272,7 @@
     "phase": "piece",
     "board": "piece-1/04-thin",
     "side": "n-a",
-    "rule": "A board 66.5% of the window width is just over 66% and sits in the 66-70% can't-tell band, so P105 must never tell the model.",
+    "rule": "A board 66.5% of the window width is under the 69.3% fail line, so P105 must tell.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P105",
     "plant": {
       "css": ".frame { width: min(66.5vw, calc((100vh - 44px) * 1.4)) !important; aspect-ratio: 7/5 !important; max-width: none !important; }"
@@ -271,11 +288,22 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
-      "cannot_tell": {
-        "check": "P105"
+      "told": {
+        "check": "P105",
+        "aspect": "narrow",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "between 70% and 90% of the window's width"
+        ],
+        "measured": [
+          "of the window's width"
+        ]
       }
     }
   },
@@ -284,7 +312,7 @@
     "phase": "piece",
     "board": "piece-1/01-light",
     "side": "n-a",
-    "rule": "A board 70.0% of the window width is exactly on the 70% pass line, so P105 must stay silent.",
+    "rule": "A board 70.0% of the window width is above the 69.5% pass line, so P105 must stay silent.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P105",
     "plant": {
       "css": ".frame { width: min(70cqw, 134cqh) !important; aspect-ratio: 7/5 !important; max-width: none !important; }"
@@ -300,7 +328,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "pass": true
@@ -311,10 +340,10 @@
     "phase": "piece",
     "board": "piece-1/02-dark",
     "side": "n-a",
-    "rule": "A board 69.5% of the window width is just under 70% and sits in the 66-70% can't-tell band, so P105 must never tell the model.",
+    "rule": "A board 70% of the window width is inside the pass band (at or above the 69.5% pass line), so P105 must stay silent.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P105",
     "plant": {
-      "css": ".frame { width: min(69.5cqw, 128cqh) !important; aspect-ratio: 7/5 !important; max-width: none !important; }"
+      "css": ".frame { width: min(70cqw, 128cqh) !important; aspect-ratio: 7/5 !important; max-width: none !important; }"
     },
     "checks": [
       "P101",
@@ -327,12 +356,11 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
-      "cannot_tell": {
-        "check": "P105"
-      }
+      "pass": true
     }
   },
   {
@@ -356,7 +384,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -366,7 +395,7 @@
       },
       "text": {
         "must": [
-          "at the left of the window"
+          "start within the first 10% of the window"
         ],
         "measured": [
           "of the way across the window"
@@ -395,7 +424,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -405,7 +435,7 @@
       },
       "text": {
         "must": [
-          "at the left of the window"
+          "start within the first 10% of the window"
         ],
         "measured": [
           "of the way across the window"
@@ -418,7 +448,7 @@
     "phase": "piece",
     "board": "piece-1/01-light",
     "side": "n-a",
-    "rule": "The board sits on the left with the right side free for the panel, so a panel stacked under the board (widening the board until it ends past 90% of the window) must be told by P104.",
+    "rule": "The board sits on the left with the right side free for the panel, so a panel stacked under the board (widening the board until it ends past the 90.2% fail line) must be told by P104.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P104",
     "plant": {
       "css": "#tablewrap { flex-direction: column !important; align-items: flex-start !important; } #board { margin-left: 8.5cqw !important; width: min(82.5cqw, 140cqh) !important; max-width: none !important; }"
@@ -434,7 +464,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -444,7 +475,7 @@
       },
       "text": {
         "must": [
-          "at the left of the window"
+          "end before the last 10% of the window"
         ],
         "measured": [
           "of the way across the window"
@@ -457,7 +488,7 @@
     "phase": "piece",
     "board": "piece-1/04-thin",
     "side": "n-a",
-    "rule": "The board sits on the left with the right side free for the panel, so a panel stacked under the board (widening the board until it ends past 90% of the window) must be told by P104.",
+    "rule": "The board sits on the left with the right side free for the panel, so a panel stacked under the board (widening the board until it ends past the 90.2% fail line) must be told by P104.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P104",
     "plant": {
       "css": "#tablewrap { flex-direction: column !important; align-items: flex-start !important; } #board { margin-left: 8.5vw !important; width: min(82.5vw, calc(140vh - 62px)) !important; max-width: none !important; }"
@@ -473,7 +504,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -483,7 +515,7 @@
       },
       "text": {
         "must": [
-          "at the left of the window"
+          "end before the last 10% of the window"
         ],
         "measured": [
           "of the way across the window"
@@ -512,7 +544,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -522,7 +555,7 @@
       },
       "text": {
         "must": [
-          "with all the buttons and game info on its right"
+          "no part of the page cover another"
         ],
         "measured": [
           "something else lies over"
@@ -551,7 +584,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -561,7 +595,7 @@
       },
       "text": {
         "must": [
-          "with all the buttons and game info on its right"
+          "no part of the page cover another"
         ],
         "measured": [
           "something else lies over"
@@ -590,7 +624,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -600,7 +635,7 @@
       },
       "text": {
         "must": [
-          "with all the buttons and game info on its right"
+          "no part of the page cover another"
         ],
         "measured": [
           "something else lies over"
@@ -629,7 +664,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -639,7 +675,7 @@
       },
       "text": {
         "must": [
-          "with all the buttons and game info on its right"
+          "no part of the page cover another"
         ],
         "measured": [
           "something else lies over"
@@ -668,7 +704,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -707,7 +744,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -746,7 +784,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -785,7 +824,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -824,7 +864,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -834,7 +875,7 @@
       },
       "text": {
         "must": [
-          "the room the window gives it"
+          "at least 65% of the window's width"
         ],
         "measured": [
           "of its width and"
@@ -863,7 +904,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -873,7 +915,7 @@
       },
       "text": {
         "must": [
-          "the room the window gives it"
+          "at least 65% of the window's width"
         ],
         "measured": [
           "of its width and"
@@ -908,7 +950,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -917,9 +960,16 @@
         "stage": 1
       },
       "text": {
-        "must": [
-          "back at full size"
-        ],
+        "first": {
+          "must": [
+            "look the same as before"
+          ]
+        },
+        "repeat": {
+          "must": [
+            "back at full size"
+          ]
+        },
         "measured": [
           "back at 1440×900"
         ]
@@ -953,7 +1003,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -962,9 +1013,16 @@
         "stage": 1
       },
       "text": {
-        "must": [
-          "back at full size"
-        ],
+        "first": {
+          "must": [
+            "look the same as before"
+          ]
+        },
+        "repeat": {
+          "must": [
+            "back at full size"
+          ]
+        },
         "measured": [
           "back at 1440×900"
         ]
@@ -998,7 +1056,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -1043,7 +1102,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -1094,7 +1154,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -1145,7 +1206,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -1196,7 +1258,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "pass": true
@@ -1235,7 +1298,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "pass": true
@@ -1262,7 +1326,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -1301,7 +1366,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -1317,6 +1383,198 @@
           "with the window at 1000×900 nothing of the board shows"
         ]
       }
+    }
+  },
+  {
+    "id": "P1-P104-LEFT-PASS",
+    "phase": "piece",
+    "board": "piece-1/01-light",
+    "side": "n-a",
+    "rule": "A board starting at about 3% of the window width stays under the 10% line, so P104 must stay silent (just-pass pair under the start line).",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P104",
+    "plant": {
+      "css": ".frame { transform: translateX(1vw) !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P1-P104-LEFT-FAIL",
+    "phase": "piece",
+    "board": "piece-1/01-light",
+    "side": "n-a",
+    "rule": "A board starting at about 12.5% of the window width is past the 10.2% fail line, so P104 must tell.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P104",
+    "plant": {
+      "css": ".frame { transform: translateX(10.5vw) !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112"
+    ],
+    "expect": {
+      "told": {
+        "check": "P104",
+        "aspect": "leftedge",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "start within the first 10% of the window"
+        ],
+        "measured": [
+          "of the way across the window"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P105-NARROW-PASS",
+    "phase": "piece",
+    "board": "piece-1/01-light",
+    "side": "n-a",
+    "rule": "A board 70.0% of the window width is above the 69.5% pass line, so P105 must stay silent (just-pass pair above the width line).",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P105",
+    "plant": {
+      "css": ".frame { width: min(70cqw, 134cqh) !important; aspect-ratio: 7/5 !important; max-width: none !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P1-P105-NARROW-FAIL",
+    "phase": "piece",
+    "board": "piece-1/01-light",
+    "side": "n-a",
+    "rule": "At the 69.3% fail line a board 69.0% of the window width is under 69.3%, so P105 must tell.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P105",
+    "plant": {
+      "css": ".frame { width: min(69cqw, 134cqh) !important; aspect-ratio: 7/5 !important; max-width: none !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112"
+    ],
+    "expect": {
+      "told": {
+        "check": "P105",
+        "aspect": "narrow",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "between 70% and 90% of the window's width"
+        ],
+        "measured": [
+          "of the window's width"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P103-COVER-PASS",
+    "phase": "piece",
+    "board": "piece-1/01-light",
+    "side": "n-a",
+    "rule": "A small opaque patch over about 3% of the board stays under the 5% P103 covered line, so P103 must stay silent (just-inside pair).",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P103",
+    "plant": {
+      "css": "#playfield::after { content:\"\"; position:absolute; left:2%; top:2%; width:26%; height:12%; background:#ff00ff; z-index:5; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P1-P104-RIGHT-PASS",
+    "phase": "piece",
+    "board": "piece-1/01-light",
+    "side": "n-a",
+    "rule": "A board shifted right so its right edge ends near 88% of the window stays under the 90% P104 line, so P104 must stay silent (just-inside pair under the end line).",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P104",
+    "plant": {
+      "css": ".frame { transform: translateX(5vw) !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112"
+    ],
+    "expect": {
+      "pass": true
     }
   }
 ]

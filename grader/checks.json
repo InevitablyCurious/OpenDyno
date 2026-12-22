@@ -756,25 +756,25 @@
     "P103": {
       "name": "The board shows",
       "what": "The board is drawn on the page as one solid block of the picture.",
-      "how": "Waits until two screenshots match, hides the part tagged board with no transition, compares the pictures, and fails when nothing changes or a good part of the block does not; cannot tell when the change is too faint to be sure.",
+      "how": "Hides the part tagged board and compares the pictures of the page; fails when nothing changes or a good part of the block does not, or when something else lies over more than 5% of it.",
       "looks": "page"
     },
     "P104": {
       "name": "The board is on the left",
       "what": "The board sits on the left with the right side free for the side panel.",
-      "how": "Measures the drawn board's box as a share of the window width at 1280×800 and 1440×900 and fails when it starts past a tenth of the width or ends past 90%; cannot tell just over either line.",
+      "how": "Measures the drawn board's box as a share of the window width at 1280×800 and 1440×900 and fails when it starts more than 2 px past 10% of the width or ends more than 2 px past 90%.",
       "looks": "page"
     },
     "P105": {
       "name": "The board takes about 80% of the width",
       "what": "The board takes at least 70% of the window width.",
-      "how": "Measures the drawn board's width share at 1280×800 and 1440×900 and fails under 66%; cannot tell in the 66–70% band.",
+      "how": "Measures the drawn board's width share at 1280×800 and 1440×900 and fails when it is under 70% of the window's width, 2 px allowed.",
       "looks": "page"
     },
     "P106": {
       "name": "The board is 1.4 times as wide as tall",
       "what": "The board is 1.4 times as wide as it is tall, with its frame or without.",
-      "how": "Measures the ratio of the drawn board's changed block at 1280×800 and 1440×900 and fails when it is more than 0.07 off 1.4; cannot tell between 0.03 and 0.07 off.",
+      "how": "Measures the drawn board's changed block at 1280×800 and 1440×900 and fails when its width differs from 1.4 times its height by more than 5 px × 1.4, with its frame or without, whichever is closer.",
       "looks": "page"
     },
     "P107": {
@@ -786,7 +786,7 @@
     "P108": {
       "name": "The board keeps up across window sizes",
       "what": "In every changed window the board still fits, keeps its 1.4 shape and fills at least 65% of the window one way; back at 1440×900 it is as it was.",
-      "how": "Measures the drawn board at 1440×648, 1152×720, 1000×900 and 2304×1440 on one open page, compares the final 1440×900 shot with the first, and fails when the board no longer fits, loses its shape, fills under 65% or fails to return; cannot tell when a ratio reading is in the 0.03–0.07 band.",
+      "how": "Measures the drawn board at 1440×648, 1152×720, 1000×900 and 2304×1440 on one open page, compares the final 1440×900 shot with the first, and fails when the board no longer fits, loses its 1.4 shape, fills under 65% of both its width and its height, or comes back at the old size more than 5 px narrower or wider or with more than 5% of its picture changed.",
       "looks": "page"
     },
     "P109": {
@@ -804,43 +804,43 @@
     "P202": {
       "name": "The bar shows",
       "what": "A player can see the bar, and nothing lies over it.",
-      "how": "Hides the part tagged bar and compares the pictures of the page; fails when nothing changes, or when something else lies over more than a tenth of it; can't tell when the change is faint.",
+      "how": "Hides the part tagged bar and compares the pictures of the page; fails when nothing changes, or when something else lies over more than 5% of it.",
       "looks": "page"
     },
     "P203": {
       "name": "The off tray shows",
       "what": "A player can see the off tray, by its own fill or by a clear edge, and nothing lies over it.",
-      "how": "Hides the part tagged off-tray and compares the pictures of the page; fails when nothing changes, or when something else lies over more than a tenth of it; can't tell when the change is faint.",
+      "how": "Hides the part tagged off-tray and compares the pictures of the page; fails when nothing changes, or when something else lies over more than 5% of it.",
       "looks": "page"
     },
     "P204": {
       "name": "The bar is in the middle",
       "what": "The bar splits the board into two halves the same width.",
-      "how": "Measures what is left of the bar and what lies between the bar and the off tray, with the frame counted or not, whichever is evener; fails when the wider half is over 8% wider than the other; can't tell from 5%.",
+      "how": "Measures what is left of the bar and what lies between the bar and the off tray, on the board inside its frame; fails when the two halves differ by more than 5 px.",
       "looks": "page"
     },
     "P205": {
       "name": "The off tray is at the right-hand end",
       "what": "The off tray is the last thing on the right of the board.",
-      "how": "Fails when the off tray is left of the bar, when more than half a point of board lies past it, or when it starts past the board's end; can't tell when it is drawn right against the end.",
+      "how": "Fails when the off tray is left of the bar, when more than 5 px of board lies past it, or when it starts more than 5 px past the board's end.",
       "looks": "page"
     },
     "P206": {
       "name": "Both run the full height",
       "what": "The bar and the off tray run from the top of the board to the bottom.",
-      "how": "Compares their drawn height with the board's, with its frame or without; fails under 90%; can't tell under 94%.",
+      "how": "Compares the bar's and the off tray's drawn height with the board's inner field; fails when either stops more than 5 px short of the frame.",
       "looks": "page"
     },
     "P207": {
       "name": "The bar's width",
       "what": "The bar is as wide as a piece with a few pixels of room.",
-      "how": "A point is a twelfth of what the bar and the tray leave of the board, and a piece 80% of it; fails when the bar is under 0.75 or over 1.4 of a point; can't tell under 0.8 and over 1.25.",
+      "how": "A point is a twelfth of what the bar and the tray leave of the board, and a piece 80% of it; fails when the bar is under 0.8 or over 1.25 of a point, 2 px allowed either side.",
       "looks": "page"
     },
     "P208": {
       "name": "The off tray's width",
       "what": "The off tray is at least as wide as a piece and at most one and a half points.",
-      "how": "Measured like the bar; fails under 0.75 or over 1.65 of a point; can't tell under 0.8 and over 1.53.",
+      "how": "Measured like the bar; fails when the off tray is under 0.8 or over 1.5 of a point, 2 px allowed either side.",
       "looks": "page"
     },
     "P209": {
@@ -864,7 +864,7 @@
     "P302": {
       "name": "Every point shows",
       "what": "A player can see each of the 24 points.",
-      "how": "Photographs the points alone, then with five different halves of them hidden, so each pixel tells which point painted it; fails when a point painted nothing, when hiding it changes nothing on the page, or when something else lies over a quarter of it; can't tell when most of it can hardly be told from the board.",
+      "how": "Photographs the points alone, then with five different halves of them hidden, so each pixel tells which point painted it; fails when a point painted nothing, when hiding it changes nothing on the page, or when something else lies over more than 5% of it.",
       "looks": "page"
     },
     "P303": {
@@ -876,25 +876,25 @@
     "P304": {
       "name": "The points are triangles",
       "what": "Each point is widest on the board's edge and narrows to a tip toward the middle.",
-      "how": "Measures each point's paint at ten heights; fails when it is half again as wide at the inner end as at the edge, as wide near the middle as at the edge, starts over 6% of half the board away from the edge, or doesn't narrow (half way in, 20 to 75% of its width at the edge; at the end, under 35%).",
+      "how": "Measures each point's paint at ten heights; fails when it is half again as wide at the inner end as at the edge, as wide near the middle as at the edge, starts more than 5 px from the frame, or doesn't narrow (half way in, 20 to 75% of its width at the edge; at the end, under 35%).",
       "looks": "page"
     },
     "P305": {
       "name": "All points are one size",
       "what": "The 24 points are equally wide and equally long.",
-      "how": "Compares the widest with the narrowest and the longest with the shortest; fails over 8% and 2 px; can't tell from 5%.",
+      "how": "Compares the widest point with the narrowest and the longest with the shortest; fails when they differ by more than 5 px.",
       "looks": "page"
     },
     "P306": {
       "name": "The gap across the middle",
       "what": "The tips leave about 24% of half the board's height between them.",
-      "how": "Measures the gap between each pair of facing tips; fails when they touch, under 14% or over 36%; can't tell under 18% and over 30%.",
+      "how": "Measures the gap between each pair of facing tips; fails when they touch, under 18% or over 30% of half the board's height.",
       "looks": "page"
     },
     "P307": {
       "name": "Six points fill each half",
       "what": "Six points stand side by side in each half of each row, and none lies over another.",
-      "how": "Measures the empty board beside and between the points of each half; fails when a strip is over 0.4 of a point wide or two points lie over each other; can't tell from 0.33.",
+      "how": "Measures each point's painted wide end and middle against its column (worked out from the bar, the tray and the frame); fails when the wide end is under 75% or over 100% of the column's width, or when the point's middle is more than 5 px from the column's middle.",
       "looks": "page"
     },
     "P308": {
@@ -913,6 +913,12 @@
       "name": "A point's tag is on its column",
       "what": "The element tagged point is the column its triangle stands in.",
       "how": "Compares each tagged element's box with its point's own paint; fails when the paint sticks out of it, or when it is much wider than a point or taller than half the board.",
+      "looks": "page"
+    },
+    "P311": {
+      "name": "The points are the one colour for now",
+      "what": "All 24 points are drawn in #D9A066 for now; the next piece gives them their two colours.",
+      "how": "Measures each point's paint colour and fails when a point is painted in neither #D9A066 nor #8A4B2A; from piece 4 on it passes and P401 owns the colours.",
       "looks": "page"
     },
     "P401": {
@@ -936,13 +942,13 @@
     "P501": {
       "name": "The buttons show",
       "what": "Roll, Double, Undo, End Turn, New Game and the difficulty box are on screen from the start.",
-      "how": "Photographs the page with and without each one; fails when hiding it changes nothing, or when something else lies over more than 60% of it.",
+      "how": "Fails when a button or the difficulty box doesn't show, or when something else lies over more than 10% of it.",
       "looks": "page"
     },
     "P502": {
       "name": "The buttons are inside the window and off the board",
       "what": "Each button is whole, and none lies on the board.",
-      "how": "Compares each button's box with the window's edge and with the drawn board, at 1280×800 and 1440×900.",
+      "how": "Compares each button's box with the window's edge and with the drawn board, at 1280×800 and 1440×900; fails when one reaches past the window or lies more than 5 px on the board.",
       "looks": "page"
     },
     "P503": {
@@ -966,19 +972,19 @@
     "P506": {
       "name": "The buttons are big enough",
       "what": "Each button is at least 60 px wide and 24 px tall.",
-      "how": "Reads each button's box, to half a px.",
+      "how": "Reads each button's box and fails when it is under 60 px wide or under 24 px tall.",
       "looks": "page"
     },
     "P507": {
       "name": "The buttons are the same size",
       "what": "All five buttons are the same size as each other.",
-      "how": "Fails when the widest is over 5% and 2 px wider than the narrowest, and the same for their height.",
+      "how": "Fails when the widest button is over 5 px wider than the narrowest, and the same for their height.",
       "looks": "page"
     },
     "P508": {
       "name": "No two buttons lie over each other",
       "what": "Every button has its own place.",
-      "how": "Fails when two boxes share more than 2 px both ways.",
+      "how": "Fails when two boxes lie more than 5 px into each other.",
       "looks": "page"
     },
     "P509": {
@@ -1002,7 +1008,7 @@
     "P602": {
       "name": "The game info is in the panel on the right",
       "what": "Each part of the game info, and the game's message where it shows, is whole, off the board and on its right; the score may stand over the board.",
-      "how": "Compares each part's box with the window's edge and with the drawn board, at 1280×800 and 1440×900. The message is judged only for where it is: it may be empty.",
+      "how": "Compares each part's box with the window's edge and with the drawn board, at 1280×800 and 1440×900; fails when one reaches past the window, lies more than 5 px on the board, or isn't on the board's right. The score may stand over the board, and the message is judged only for where it is: it may be empty.",
       "looks": "page"
     },
     "P603": {
@@ -1056,7 +1062,13 @@
     "P111": {
       "name": "The board's frame",
       "what": "The board has a frame all the way round: on all four sides, about 1% to 2.5% of the board's width, and the same thickness on every side.",
-      "how": "Reads the frame between the board's outer line and its inner one: fails when the board has no frame, when a side is under 0.9% or over 2.5% of the board's width, or when one side is more than half again the thinnest; a frame cut off by the window waits for that to be told.",
+      "how": "Reads the frame between the board's outer line and its inner one: fails when the board has no frame, when a side is under 1% or over 2.5% of the board's width, or when two sides differ by more than 5 px; a frame cut off by the window waits for that to be told.",
+      "looks": "page"
+    },
+    "P112": {
+      "name": "The board holds still",
+      "what": "The board holds still within 5 seconds of opening, and of a window change, and nothing on it moves until somebody plays.",
+      "how": "Watches the page come to rest; when it never holds still, records the look as unmeasured (P112.still) and skips the later windows and games.",
       "looks": "page"
     },
     "P511": {
@@ -1071,6 +1083,12 @@
       "how": "Reads the colour of their words.",
       "looks": "page"
     },
+    "P611": {
+      "name": "The server takes a game we set up",
+      "what": "The server takes a game the grader sets up and says how the game starts.",
+      "how": "Sets a game up through the debug route and reads the state; when the server did not take the game or did not say how it starts, records the look as unmeasured (P611.setup).",
+      "looks": "page"
+    },
     "P701": {
       "name": "The checkers carry their names",
       "what": "30 checkers at the start of a game, 15 of each colour, each tagged with its colour and the point it is on.",
@@ -1080,37 +1098,37 @@
     "P702": {
       "name": "Every checker shows, whole",
       "what": "Each checker can be seen as a whole piece, on a spot of its own.",
-      "how": "Photographs the checkers alone on a plain colour with half of them hidden at a time, so every pixel has one owner; fails when one paints nothing on the page, over a quarter of it lies under something, part of it is cut off, or two of one point lie on one spot.",
+      "how": "Photographs the checkers alone on a plain colour with half of them hidden at a time, so every pixel has one owner; fails when one paints nothing on the page, when more than 10% of it lies under something, when part of it is cut off, or when two of one point lie on one spot.",
       "looks": "page"
     },
     "P703": {
       "name": "The checkers stand on their own points",
       "what": "Each checker is on the middle of its point, and each stack starts at the board's edge.",
-      "how": "Compares each checker's middle with its point's own paint; fails over a quarter of a point to the side, past the middle of the board, half a piece in from the edge, or a quarter of a piece past it.",
+      "how": "Compares each checker's middle with its point's own paint; fails when a piece is nearer another point, more than 5 px off its point's middle, past the middle of the board, its stack's first piece more than a quarter of a checker in from the edge or more than 5 px past it, or off the board.",
       "looks": "page"
     },
     "P704": {
       "name": "The checkers are circles",
       "what": "Every checker is a perfect circle.",
-      "how": "Reads the piece that shows the most on each point: as wide as it is tall to 6%, and filling 72 to 84.5% of its square (a circle fills 78.5%).",
+      "how": "Reads the piece that shows the most on each point: fails when it is not as wide as it is tall to 5 px, or fills under 72% or over 84.5% of its square (a circle fills 78.5%).",
       "looks": "page"
     },
     "P705": {
       "name": "The checkers are the right size",
       "what": "A checker is about 80% of a point's width, and all are the same size.",
-      "how": "Fails under 70% or over 90% of both the point's column and its triangle's wide end, or when the biggest is over 8% bigger than the smallest.",
+      "how": "Fails when a checker is under 70% or over 90% of both the point's column and its triangle's wide end, 2 px allowed either side, or when the biggest is more than 5 px bigger than the smallest.",
       "looks": "page"
     },
     "P706": {
       "name": "The stacks stand straight and close",
       "what": "In a stack of two to five each piece is right against the last, in a straight line.",
-      "how": "Measures the steps between the pieces' middles: between 85 and 105% of a piece, even to a fifth of a step, and no more than a tenth of a piece to the side.",
+      "how": "Measures the steps between the pieces' middles; fails when the steps are under 85% or over 105% of a piece (2 px over allowed), uneven by more than 5 px, or the stack drifts more than 5 px to the side.",
       "looks": "page"
     },
     "P707": {
       "name": "The checkers' colours",
       "what": "White's and black's checkers are the two colours the spec gives.",
-      "how": "Fails when under 55% of a checker's paint is its colour, to two steps in each of red, green and blue: the rest may be an edge or a ring.",
+      "how": "Fails when half or less of a checker's paint is its own colour, to two steps in each of red, green and blue: the rest may be an edge or a ring.",
       "looks": "page"
     },
     "P708": {
@@ -1140,7 +1158,7 @@
     "P803": {
       "name": "Six sit a little tighter",
       "what": "A stack of six is closer together than a shorter one.",
-      "how": "Compares its step with the one the page keeps in its stacks of two to five: at least 1.5% less, and no less than 60% of a piece.",
+      "how": "Compares its step with the one the page keeps in its stacks of two to five: at least 0.5 px less, and no less than 60% of a piece.",
       "looks": "page"
     },
     "P804": {
@@ -1158,31 +1176,31 @@
     "P902": {
       "name": "The bar's checkers are ordinary ones",
       "what": "A checker on the bar is as big as any other, on a spot of its own.",
-      "how": "Compares its width with the checkers' on the points, to an eighth, and the distance between any two.",
+      "how": "Compares each checker on the bar with those on the points: at most 5 px bigger or smaller, and at least a third of a checker away from the next.",
       "looks": "page"
     },
     "P903": {
       "name": "Borne-off checkers are in the tray",
       "what": "Every checker the game has borne off is drawn inside the tray.",
-      "how": "The same game, with three white and four black off: counts them, and compares each with the tray's own paint.",
+      "how": "The same game, with three white and four black off: counts them, and fails when the count differs from the API's or a checker reaches more than 5 px past the off tray.",
       "looks": "page"
     },
     "P904": {
       "name": "Borne-off checkers don't stand on their edge",
       "what": "A checker in the tray lies flat, or is drawn as the circle it is.",
-      "how": "Fails when one is over a tenth (and 2 px) taller than it is wide.",
+      "how": "Fails when a checker in the tray is more than 5 px taller than it is wide.",
       "looks": "page"
     },
     "P905": {
       "name": "Your checkers are at your end of the tray",
       "what": "White's checkers lie in the bottom half of the tray, beside point 1.",
-      "how": "Compares each one's middle with the middle of the tray.",
+      "how": "Compares each checker's middle with the middle of the tray; fails when white's lies at the computer's end or black's at the player's end.",
       "looks": "page"
     },
     "P906": {
       "name": "The tray's checkers can be told apart",
       "what": "No two lie on one spot.",
-      "how": "Compares the middles of each side's checkers.",
+      "how": "Fails when two of one side's checkers lie less than 3 px apart.",
       "looks": "page"
     }
   },
@@ -1462,6 +1480,7 @@
         "P308",
         "P309",
         "P310",
+        "P311",
         "P401",
         "P402",
         "P403",
@@ -1486,8 +1505,10 @@
         "P609",
         "P110",
         "P111",
+        "P112",
         "P511",
         "P610",
+        "P611",
         "P701",
         "P702",
         "P703",

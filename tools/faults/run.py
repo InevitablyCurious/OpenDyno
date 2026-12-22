@@ -119,28 +119,33 @@ def evaluate(row, report, rendered) -> tuple[str, str]:
     stage = rendered["stage"]
     expect = row["expect"]
 
-    cannot_tell = expect.get("cannot_tell")
-    if cannot_tell is not None:
-        wanted = cannot_tell["check"]
-        got = [
-            c.get("check")
-            for c in (report.get("cannot_tell") or [])
-            if isinstance(c, dict)
-        ]
-        if wanted in got and not visible:
-            return "PASS", f"can't tell on {wanted}, nothing told"
-        if wanted in got and visible:
+    unmeasured = expect.get("unmeasured")
+    if unmeasured is not None:
+        wanted = unmeasured["check"]
+        wanted_aspect = unmeasured.get("aspect")
+        entries = [c for c in (report.get("unmeasured") or []) if isinstance(c, dict)]
+        got = [c.get("check") for c in entries]
+        present = any(
+            c.get("check") == wanted
+            and (wanted_aspect is None or c.get("aspect") == wanted_aspect)
+            for c in entries
+        )
+        if present and not visible:
+            return "PASS", f"unmeasured on {wanted}, nothing told"
+        if present and visible:
             return "FAIL", (
-                f"can't tell on {wanted} but a plain fault was also told: "
+                f"unmeasured on {wanted} but a plain fault was also told: "
                 f"{describe(visible)}"
             )
-        return "FAIL", f"expected can't-tell on {wanted}; cannot_tell={got}"
+        return "FAIL", f"expected unmeasured on {wanted}; unmeasured={got}"
 
     if expect.get("pass") is True:
-        doubts = report.get("cannot_tell") or []
+        doubts = report.get("unmeasured") or []
         if doubts:
             # The run stops and asks the operator about a page with nothing wrong.
-            return "FAIL", f"a good page, but the grader can't tell: {doubts}"
+            return "FAIL", (
+                f"a good page, but the grader left a look unmeasured: {doubts}"
+            )
         if verdict == "PASS" and not visible:
             return "PASS", "graded PASS, nothing told"
         return "FAIL", f"correct-but-different plant was told: {describe(visible)}"
@@ -268,7 +273,7 @@ def _judge(row, result, *, retried=False, first_failure=None, wall=None) -> dict
 
     checks = get_adapter(row).select_checks(row)
     problems = result["report"].get("problems") or []
-    rendered = render_told(problems, checks)
+    rendered = render_told(problems, checks, result["report"].get("unmeasured"))
     status, detail = evaluate(row, result["report"], rendered)
     return {
         "id": row["id"],

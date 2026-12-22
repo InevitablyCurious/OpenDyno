@@ -376,10 +376,19 @@ _LEANS_ON_MEMORY = re.compile(
 )
 
 
+#: Lines the operator approved word for word although "as before" is temporal
+#: here — the board looks the same as before the window change, NOT "as I told
+#: you before". P108.changed quotes the frozen spec "Put the window back and the
+#: board looks the same as before." (his wording stands over this guard).
+_APPROVED_LEANS = frozenset({"P108.changed"})
+
+
 @pytest.mark.parametrize("key,kind,text", _lines(), ids=_line_ids())
 def test_no_line_leans_on_what_the_model_was_told_before(
     key: str, kind: str, text: str
 ) -> None:
+    if key in _APPROVED_LEANS:
+        return
     found = _LEANS_ON_MEMORY.search(text)
     assert not found, (
         f"{key}/{kind}: says {found.group(0)!r}. A model that has been compacted no "

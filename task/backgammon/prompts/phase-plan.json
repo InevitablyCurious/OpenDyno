@@ -98,7 +98,7 @@
       "REQ-DEBUG/debug.roll",
       "REQ-DEBUG/debug.roll.error"
     ] },
-    { "index": 4, "name": "Board and side panel", "layer": null, "file": "pieces/01-board-and-side-panel.md", "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111"], "rollback": "ask" },
+    { "index": 4, "name": "Board and side panel", "layer": null, "file": "pieces/01-board-and-side-panel.md", "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112"], "rollback": "ask" },
     { "index": 5, "name": "Bar and off tray", "layer": null, "file": "pieces/02-bar-and-off-tray.md", "checks": [
       "P201",
       "P202",
@@ -121,11 +121,12 @@
       "P307",
       "P308",
       "P309",
-      "P310"
+      "P310",
+      "P311"
     ], "rollback": "ask" },
     { "index": 7, "name": "The points' colours", "layer": null, "file": "pieces/04-the-points-colours.md", "checks": ["P401", "P402", "P403"], "rollback": "ask" },
     { "index": 8, "name": "The buttons", "layer": null, "file": "pieces/05-the-buttons.md", "checks": ["P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"], "rollback": "ask" },
-    { "index": 9, "name": "The game info", "layer": null, "file": "pieces/06-the-game-info.md", "checks": ["P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610"], "rollback": "ask" },
+    { "index": 9, "name": "The game info", "layer": null, "file": "pieces/06-the-game-info.md", "checks": ["P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610", "P611"], "rollback": "ask" },
     { "index": 10, "name": "Checkers in place", "layer": null, "file": "pieces/07-checkers-in-place.md", "checks": ["P701", "P702", "P703", "P704", "P705", "P706", "P707", "P708", "P709"], "rollback": "ask" },
     { "index": 11, "name": "Tall stacks", "layer": null, "file": "pieces/08-tall-stacks.md", "checks": ["P801", "P802", "P803", "P804"], "rollback": "ask" },
     { "index": 12, "name": "Checkers on the bar and off", "layer": null, "file": "pieces/09-checkers-on-the-bar-and-off.md", "checks": ["P901", "P902", "P903", "P904", "P905", "P906"], "rollback": "ask" },

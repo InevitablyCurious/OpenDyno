@@ -97,9 +97,10 @@ end.
 > `"rollback": "ask"` pause — it fires even when the run does not pause after
 > every grade, and releasing it sends the roll-back line and continues.
 > `instrument-fault` fires when the harness cannot tell whose fault a failure is:
-> the model is told nothing and the cell ends as an instrument fault. Both the
-> `rollback` and `instrument-fault` pauses carry `why` in the operator-pause hold
-> record (hold-ui.json), not in the live record itself.
+> the model is told nothing and the operator is asked. Releasing the pause grades
+> again — it never ends the run and never voids it; only stopping the run ends
+> it. Both the `rollback` and `instrument-fault` pauses carry `why` in the
+> operator-pause hold record (hold-ui.json), not in the live record itself.
 
 ## Liveness comes from `heartbeat`, and from nothing else
 

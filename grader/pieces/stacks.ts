@@ -2,6 +2,7 @@
 
 import type { CheckerSeen } from "./checkers.ts";
 import { middle, pointsOf, type Point, type Points } from "./layout.ts";
+import { EXACT_PX, RANGE_PX, FRAME_PX, LIMITS } from "./limits.ts";
 import type { Rect } from "./look.ts";
 import type { Shot } from "./sight.ts";
 
@@ -48,12 +49,13 @@ export function misplaced(s: Set, n: number): { aspect: string; seen: string } |
     if (off > 0.6 * s.unit) return { aspect: "[aspect: place]", seen: `a piece of point ${n} is nearer another point` };
     if (p.top && c.y > centre) return { aspect: "[aspect: down]", seen: `a piece of point ${n} is below the middle` };
     if (!p.top && c.y < centre) return { aspect: "[aspect: up]", seen: `a piece of point ${n} is above the middle` };
-    if (off > 0.25 * s.unit) return { aspect: "[aspect: side]", seen: `point ${n}'s are ${Math.round(off)} px off its middle` };
+    // The first piece, at the edge, says where the stack stands. One that leans after it is P706's cascade, not a side.
+    if (c === stack[0] && off > Number(LIMITS["P703.side"].n)) return { aspect: "[aspect: side]", seen: `point ${n}'s are ${Math.round(off)} px off its middle` };
   }
   if (!stack.length) return null;
   const gap = p.top ? stack[0].at.y - p.drawn.y : p.drawn.y + p.drawn.h - (stack[0].at.y + stack[0].at.h);
-  if (gap < -0.25 * s.d) return { aspect: "[aspect: past]", seen: `point ${n}'s first piece is ${Math.round(-gap)} px past its end` };
-  if (gap > 0.5 * s.d) return { aspect: "[aspect: rim]", seen: `point ${n}'s start ${Math.round(gap)} px in from it` };
+  if (gap < -Number(LIMITS["P703.past"].n)) return { aspect: "[aspect: past]", seen: `point ${n}'s first piece is ${Math.round(-gap)} px past its end` };
+  if (gap > Number(LIMITS["P703.rim"].n) * s.d + RANGE_PX) return { aspect: "[aspect: rim]", seen: `point ${n}'s start ${Math.round(gap)} px in from it` };
   return null;
 }
 
@@ -66,12 +68,12 @@ export function crooked(s: Set, n: number): { aspect: string; text: string } | n
   const stack = s.on(n), by = steps(stack, s.d), top = s.point(n).top, step = mean(by);
   if (stack.length < 2) return null;
   const lean = Math.max(...stack.map((c) => c.x)) - Math.min(...stack.map((c) => c.x));
-  if (lean > 0.1 * s.d + 1) return { aspect: "[aspect: cascade]", text: `point ${n}'s checkers drift ${Math.round(lean)} px to the side` };
+  if (lean > Number(LIMITS["P706.cascade"].n)) return { aspect: "[aspect: cascade]", text: `point ${n}'s checkers drift ${Math.round(lean)} px to the side` };
   if (stack.length > 5) return null;
   const say = `point ${n}'s ${stack.length} checkers stand`;
-  if (Math.max(...by) - Math.min(...by) > 0.2 * step) return { aspect: "[aspect: uneven]", text: `${say} ${by.map((b) => Math.round(b * s.d)).join(", ")} px apart` };
+  if ((Math.max(...by) - Math.min(...by)) * s.d > Number(LIMITS["P706.uneven"].n)) return { aspect: "[aspect: uneven]", text: `${say} ${by.map((b) => Math.round(b * s.d)).join(", ")} px apart` };
   const told = `${say} ${Math.round(step * s.d)} px apart and are ${Math.round(s.d)} px wide`;
-  if (step <= 0.85) return { aspect: top ? "[aspect: crowdedtop]" : "[aspect: crowdedbottom]", text: told };
-  if (step > 1.05 && (step - 1) * s.d > 1.5) return { aspect: top ? "[aspect: spreadtop]" : "[aspect: spreadbottom]", text: told };
+  if (step * s.d < Number((LIMITS["P706.crowded"].n as number[])[0]) * s.d - RANGE_PX) return { aspect: top ? "[aspect: crowdedtop]" : "[aspect: crowdedbottom]", text: told };
+  if (step * s.d > Number((LIMITS["P706.spread"].n as number[])[1]) * s.d + RANGE_PX) return { aspect: top ? "[aspect: spreadtop]" : "[aspect: spreadbottom]", text: told };
   return null;
 }

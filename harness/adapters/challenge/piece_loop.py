@@ -4,8 +4,9 @@ A piece is one small thing a player can see (``pieces/NN-name.md``), built and
 graded on its own. After each turn there is a commit. A piece that passes is
 marked: a tag, a snapshot of its files and a line in the good ledger. A piece
 that breaks an earlier one is rolled back to the last mark and built again. When
-we can't tell whose fault a failure is, the operator is asked and the model is
-told nothing.
+a piece grade comes back unmeasured, the operator is asked and the model is
+told nothing; releasing the pause grades again — never void, only stopping the
+run ends it.
 
 THE SNAPSHOT IS THE TRUTH; THE HISTORY IS NOT. The repository belongs to the
 model, who may rewrite or delete it. Whenever it can't be used, the good commits
@@ -287,7 +288,7 @@ class PieceLoopMixin:
 
     # ── WHAT BROKE, AND GOING BACK ───────────────────────────────────────────
 
-    def _piece_cannot_tell(
+    def _piece_instrument_fault_pause(
         self,
         why: str,
         *,
@@ -302,10 +303,10 @@ class PieceLoopMixin:
         attempt_reports: list[dict[str, Any]],
         grade: dict[str, Any] | None = None,
     ) -> None:
-        """Ask the operator. The model is told nothing, and the cell then ends as
-        an instrument fault: void, never a failure of the model's."""
+        """Ask the operator. The model is told nothing; releasing the pause
+        grades again — never void, and the run ends only when it is stopped."""
         self._progress(
-            f"PROGRESS run_label={run_label} step=piece-cannot-tell "
+            f"PROGRESS run_label={run_label} step=piece-instrument-fault-pause "
             f"phase={phase.index} piece={phase.piece_ordinal} attempt={attempt} "
             f"why={json.dumps(why)}"
         )
@@ -327,7 +328,7 @@ class PieceLoopMixin:
             )
         except Exception as exc:
             self._progress(
-                f"PROGRESS run_label={run_label} step=piece-cannot-tell "
+                f"PROGRESS run_label={run_label} step=piece-instrument-fault-pause "
                 f"attempt={attempt} status=pause-failed detail={exc}"
             )
 

@@ -1,11 +1,12 @@
 // Piece 1: the board on the left, the right shape, with room for the panel and nothing to scroll.
 // What each check is for, and where its lines lie: checks.json. How the page is seen: look.ts and sight.ts.
 
-import { fail, percent, shape, unsure, type Look } from "./look.ts";
+import { EXACT_PX, FRAME_PX, LIMITS, RANGE_PX } from "./limits.ts";
+import { fail, percent, shape, unmeasured, type Look } from "./look.ts";
 import { namedOnce, nothing, sameColour, seen, wrongColour } from "./rules.ts";
 import { CHANGED, SCREENS, STARTER, onEachScreen, size, test, type Shot, type Sight } from "./sight.ts";
+import { timedOut } from "./games.ts";
 
-const SHAPE = 1.4;
 /** One mistake, one complaint: what the changed windows show waits on the first two screens being right. */
 const WAITS = "[needs: P103 P105 P106 P107]";
 
@@ -18,9 +19,9 @@ function boardOnEachScreen(sight: Sight, judge: (board: Look, at: string, shot: 
   });
 }
 
-/** The outline nearest the right shape: with its frame or without, whichever is closer. */
-function nearestShape(board: Look): { off: number; text: string } {
-  const off = Math.min(...board.outlines.map((o) => Math.abs(shape(o) - SHAPE)));
+/** The outline nearest the right shape: with its frame or without, whichever is closer (px off the shape's width). */
+function nearestShape(board: Look, ratio: number): { off: number; text: string } {
+  const off = Math.min(...board.outlines.map((o) => Math.abs(o.w - ratio * o.h)));
   return { off, text: `${shape(board.drawn).toFixed(2)} times as wide as it is tall` };
 }
 
@@ -37,8 +38,7 @@ test("[P103] REQ-SHOWS — the board shows", ({ sight }) => {
     const board = seen(shot, "board");
     // Without its tag there is nothing to hide: that is P102's to tell.
     if (!board) fail(sight.names.board.tags ? `[aspect: none] ${nothing("board")}` : `[aspect: none] [needs: P102] ${nothing("board")}`);
-    if (board.covered > 0.04) fail(`[aspect: covered] something else lies over ${percent(board.covered)} of the board`);
-    if (board.seen === "faint") unsure("the board can hardly be told from the page around it");
+    if (board.covered > (LIMITS["P103.covered"].n as number)) fail(`[aspect: covered] something else lies over ${percent(board.covered)} of the board`);
   });
 });
 
@@ -66,46 +66,57 @@ test("[P110] REQ-AROUND — the page and the frame are the spec's colours", ({ s
 test("[P111] REQ-FRAME — the board's frame goes all the way round, at the right width and even", ({ sight }) => {
   boardOnEachScreen(sight, (board, at) => {
     if (board.frame === null || board.frameSides === null)
-      fail(`[aspect: presence] [needs: P103 P107] at ${at} the board has no frame all the way around it`);
+      fail(`[aspect: presence] [needs: P103 P107 P311 P401] at ${at} the board has no frame all the way around it`);
     const sides = board.frameSides;
     const width = board.drawn.w;
     const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
+    const [thin, thick] = LIMITS["P111.thickness"].n as number[];
     const across: [string, number][] = [["left", sides.left], ["right", sides.right], ["top", sides.top], ["bottom", sides.bottom]];
     for (const [side, px] of across) {
-      const share = px / width;
-      if (share < 0.01 || share > 0.025)
-        fail(`[aspect: thickness] [needs: P103 P107] at ${at} the frame is ${pct(share)} of the board's width on the ${side}`);
+      if (px < thin * width - FRAME_PX || px > thick * width + FRAME_PX)
+        fail(`[aspect: thickness] [needs: P103 P107 P109 P110 P311 P401] at ${at} the frame is ${pct(px / width)} of the board's width on the ${side}`);
     }
-    const shares = across.map(([, px]) => px / width);
-    const lo = Math.min(...shares), hi = Math.max(...shares);
-    if (hi > 1.34 * lo)
-      fail(`[aspect: even] [needs: P103 P107] at ${at} the frame is ${pct(hi)} of the board's width on one side and ${pct(lo)} on another`);
+    const px = across.map(([, p]) => p);
+    const lo = Math.min(...px), hi = Math.max(...px);
+    if (hi - lo > (LIMITS["P111.even"].n as number))
+      fail(`[aspect: even] [needs: P103 P107 P109 P110 P311 P401] at ${at} the frame is ${pct(hi / width)} of the board's width on one side and ${pct(lo / width)} on another`);
   });
+});
+
+test("[P112] REQ-STILL — the board holds still until somebody plays", ({ sight }) => {
+  for (const screen of SCREENS) {
+    const shot = sight.screens[size(screen)];
+    // Out of time is this machine, never the page: the harness grades again and never tells it.
+    if (shot.doubt) unmeasured("P112", timedOut(shot.doubt) ? "time" : "still", `${shot.doubt} at ${size(screen)}`);
+  }
+  for (const now of CHANGED) {
+    const shot = sight.changed[size(now)];
+    if (shot?.doubt) unmeasured("P112", timedOut(shot.doubt) ? "time" : "still", `${shot.doubt} at ${size(now)}`);
+  }
 });
 
 test("[P104] REQ-PLACE — the board is on the left, with room on its right", ({ sight }) => {
   boardOnEachScreen(sight, (board, at) => {
-    const left = board.drawn.x / board.window.w, right = (board.drawn.x + board.drawn.w) / board.window.w;
-    if (left > 0.11) fail(`[aspect: leftedge] [needs: P103] at ${at} the board starts ${percent(left)} of the way across the window`);
-    if (right > 0.91) fail(`[aspect: rightedge] [needs: P103 P107] at ${at} the board runs to ${percent(right)} of the way across the window`);
-    if (left > 0.1) unsure(`at ${at} the board starts ${(left * 100).toFixed(1)}% of the way across`);
-    if (right > 0.9) unsure(`at ${at} the board runs to ${(right * 100).toFixed(1)}% of the way across`);
+    const w = board.window.w, x = board.drawn.x, right = x + board.drawn.w;
+    const start = LIMITS["P104.leftedge"].n as number, end = LIMITS["P104.rightedge"].n as number;
+    if (x > start * w + RANGE_PX) fail(`[aspect: leftedge] [needs: P103] at ${at} the board starts ${percent(x / w)} of the way across the window`);
+    if (right > end * w + RANGE_PX) fail(`[aspect: rightedge] [needs: P103 P107] at ${at} the board runs to ${percent(right / w)} of the way across the window`);
   });
 });
 
 test("[P105] REQ-WIDTH — the board takes about 80% of the width", ({ sight }) => {
   boardOnEachScreen(sight, (board, at) => {
     const share = board.drawn.w / board.window.w;
-    if (share < 0.66) fail(`[aspect: narrow] [needs: P103 P106 P107] at ${at} the board is ${percent(share)} of the window's width`);
-    if (share < 0.695) unsure(`at ${at} the board is ${(share * 100).toFixed(1)}% of the window's width`);
+    const [narrow] = LIMITS["P105.narrow"].n as number[];
+    if (board.drawn.w < narrow * board.window.w - RANGE_PX) fail(`[aspect: narrow] [needs: P103 P106 P107] at ${at} the board is ${percent(share)} of the window's width`);
   });
 });
 
 test("[P106] REQ-SHAPE — the board is 1.4 times as wide as it is tall", ({ sight }) => {
   boardOnEachScreen(sight, (board, at) => {
-    const { off, text } = nearestShape(board);
-    if (off > 0.07) fail(`[aspect: shape] [needs: P103 P107] at ${at} the board is ${text}`);
-    if (off > 0.032) unsure(`at ${at} the board is ${text}, with its frame or without`);
+    const ratio = LIMITS["P106.shape"].n as number;
+    const { off, text } = nearestShape(board, ratio);
+    if (off > EXACT_PX * ratio) fail(`[aspect: shape] [needs: P103 P107] at ${at} the board is ${text}`);
   });
 });
 
@@ -120,26 +131,23 @@ test("[P108] REQ-WINDOW — the board keeps up as the window changes", ({ sight 
   const first = size(SCREENS[SCREENS.length - 1]);
   const before = seen(sight.screens[first], "board");
   if (!before) fail(`[aspect: none] [needs: P103] ${nothing("board")}`);
-  const doubts: string[] = [];
   for (const now of CHANGED) {
+    if (sight.still) fail("[needs: P112] the board never held still");
     const at = `with the window at ${size(now)}`, shot = sight.changed[size(now)];
-    if (shot.doubt) { doubts.push(`${at} ${shot.doubt}`); continue; }
     const board = seen(shot, "board");
     if (!board) fail(`[aspect: gone] ${WAITS} ${at} nothing of the board shows`);
     if (board.cut.length || shot.scrolls.length) fail(`[aspect: fit] ${WAITS} [seen: it doesn't fit ${at}] ${at} the board doesn't fit`);
-    const { off, text } = nearestShape(board);
-    if (off > 0.07) fail(`[aspect: shape] ${WAITS} ${at} the board is ${text}`);
-    if (off > 0.032) doubts.push(`${at} the board is ${text}`);
-    const fills = Math.max(board.drawn.w / now.width, board.drawn.h / now.height);
-    if (fills < 0.62) fail(`[aspect: fill] ${WAITS} ${at} the board is ${percent(board.drawn.w / now.width)} of its width and ${percent(board.drawn.h / now.height)} of its height`);
-    if (fills < 0.645) doubts.push(`${at} the board is ${(fills * 100).toFixed(1)}% of it at most`);
+    const ratio = LIMITS["P108.shape"].n as number;
+    const { off, text } = nearestShape(board, ratio);
+    if (off > EXACT_PX * ratio) fail(`[aspect: shape] ${WAITS} ${at} the board is ${text}`);
+    // A range: the board may fall short of the stated share by the 2 px a painted edge can cost.
+    const fills = Math.max((board.drawn.w + RANGE_PX) / now.width, (board.drawn.h + RANGE_PX) / now.height);
+    if (fills < (LIMITS["P108.fill"].n as number)) fail(`[aspect: fill] ${WAITS} ${at} the board is ${percent(board.drawn.w / now.width)} of its width and ${percent(board.drawn.h / now.height)} of its height`);
   }
-  const after = seen(sight.back, "board"), back = after ? after.drawn.w / before.drawn.w : 0;
-  if (sight.back.doubt) doubts.push(`back at ${first} ${sight.back.doubt}`);
-  else if (Math.abs(back - 1) > 0.03) {
-    fail(`[aspect: changed] ${WAITS} back at ${first} the board is ${percent(back)} as wide as it was there before`);
-  } else if (sight.differs > 0.05) {
+  const after = seen(sight.back, "board");
+  if (Math.abs((after?.drawn.w ?? 0) - before.drawn.w) > EXACT_PX) {
+    fail(`[aspect: changed] ${WAITS} back at ${first} the board is ${percent(after ? after.drawn.w / before.drawn.w : 0)} as wide as it was there before`);
+  } else if (sight.differs > (LIMITS["P108.changed"].n as number)) {
     fail(`[aspect: changed] ${WAITS} back at ${first}, ${percent(sight.differs)} of the board looks different from before`);
   }
-  if (doubts.length) unsure(doubts[0]);
 });

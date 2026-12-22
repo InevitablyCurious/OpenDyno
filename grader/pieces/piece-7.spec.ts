@@ -2,7 +2,8 @@
 // What each check is for, and where its lines lie: checks.json. How they are told apart: each.ts; how they stand: stacks.ts.
 
 import type { CheckerSeen } from "./checkers.ts";
-import { fail, unsure } from "./look.ts";
+import { fail } from "./look.ts";
+import { EXACT_PX, RANGE_PX, FRAME_PX, LIMITS } from "./limits.ts";
 import { sameColour, wrongColour } from "./rules.ts";
 import { CHANGED, SCREENS, onEachScreen, size, test, type Shot, type Sight } from "./sight.ts";
 import { crooked, median, misplaced, pieces, stacksOf } from "./stacks.ts";
@@ -14,7 +15,7 @@ const held = (points: number[], n: number): { color: string; count: number } => 
 
 test("[P701] REQ-NAMES — each checker has its tag, its colour and its place", ({ sight }) => {
   const all = sight.screens[size(SCREENS[0])].checkers ?? [], of = (color: string) => all.filter((c) => c.color === color).length;
-  if (!sight.start) unsure("the server didn't say how the game starts");
+  if (!sight.start) fail("[needs: P611] the server didn't say how the game starts");
   if (all.length !== 30 || of("white") !== 15) fail(`[aspect: count] at the start of a game it found ${all.length} elements tagged "checker", ${of("white")} of them white and ${of("black")} black`);
   for (const n of ALL) {
     const { color, count } = held(sight.start.points, n), found = all.filter((c) => c.loc === String(n) && c.color === color).length;
@@ -30,7 +31,7 @@ test("[P702] REQ-SHOWS — every checker shows, whole", ({ sight }) => {
       const apart = Math.hypot(a.box.x + a.box.w / 2 - b.box.x - b.box.w / 2, a.box.y + a.box.h / 2 - b.box.y - b.box.h / 2);
       if (a.loc === b.loc && a.box.w > 3 && apart < a.box.w / 3) fail(`[aspect: stacked] ${W} [seen: point ${a.loc}'s stack shows as fewer pieces] at ${at} two checkers of point ${a.loc} are drawn on one spot`);
     }
-    const none = all.filter((c) => !c.drawn || c.stands < 0.05 || c.covered > 0.25);
+    const none = all.filter((c) => !c.drawn || c.stands < 0.05 || c.covered > Number(LIMITS["P702.covered"].n));
     // Where the setup check of drawn checkers runs (the gameplay phases), a checker not drawn is its to tell.
     if (none.length) fail(`[aspect: hidden] [needs: P701 REQ-RENDER/checker] at ${at} ${none.length} of the checkers don't show, or only partly; the first is on point ${none[0].loc}`);
     // One partly under another isn't cut off: how they stand and how big they are is P705's and P706's to tell.
@@ -58,7 +59,7 @@ function tops(shot: Shot) {
 
 test("[P704] REQ-ROUND — the checkers are circles", ({ sight }) => {
   onEachScreen(sight, (shot, at) => {
-    const not = tops(shot).tops.find((c) => c.drawn && (Math.abs(c.drawn.w / c.drawn.h - 1) > 0.06 + 1.5 / c.drawn.w || c.fill < 0.72 || c.fill > 0.845));
+    const not = tops(shot).tops.find((c) => c.drawn && (Math.abs(c.drawn.w - c.drawn.h) > Number(LIMITS["P704.round"].n) || c.fill < 0.72 || c.fill > 0.845));
     if (not) fail(`[aspect: round] [needs: P701 P702 P703] [seen: one on point ${not.loc} isn't] at ${at} a checker on point ${not.loc} is ${Math.round(not.drawn!.w)}×${Math.round(not.drawn!.h)} px and fills ${Math.round(100 * not.fill)}% of that`);
   });
 });
@@ -68,10 +69,10 @@ test("[P705] REQ-SIZE — a checker is about 80% of a point's width", ({ sight }
     const s = stacksOf(shot), W = "[needs: P303 P305 P307 P701 P702 P704]";
     // A point is its column; a page that counts the triangle's own wide end isn't wrong.
     const base = median(s.all.map((p) => p.drawn.w)), say = (of: number) => `at ${at} a checker is ${Math.round(s.d)} px across, ${Math.round((100 * s.d) / of)}% of a point's ${Math.round(of)} px`;
-    if (s.d > 0.9 * Math.max(base, s.unit)) fail(`[aspect: big] ${W} ${say(s.unit)}`);
-    if (s.d < 0.7 * Math.min(base, s.unit)) fail(`[aspect: small] ${W} ${say(s.unit)}`);
+    if (s.d > Number((LIMITS["P705.big"].n as number[])[1]) * Math.max(base, s.unit) + RANGE_PX) fail(`[aspect: big] ${W} ${say(s.unit)}`);
+    if (s.d < Number((LIMITS["P705.small"].n as number[])[0]) * Math.min(base, s.unit) - RANGE_PX) fail(`[aspect: small] ${W} ${say(s.unit)}`);
     const by = s.pieces.map((p) => p.d).sort((a, b) => a - b);
-    if (by[by.length - 1] > 1.08 * by[0] + 1.5) fail(`[aspect: mixed] ${W} at ${at} one checker is ${Math.round(by[by.length - 1])} px across and another ${Math.round(by[0])} px`);
+    if (by[by.length - 1] - by[0] > Number(LIMITS["P705.mixed"].n)) fail(`[aspect: mixed] ${W} at ${at} one checker is ${Math.round(by[by.length - 1])} px across and another ${Math.round(by[0])} px`);
   });
 });
 
@@ -91,19 +92,19 @@ test("[P707] REQ-COLOUR — white's and black's checkers are the spec's colours"
       // The piece of each stack that nothing lies over.
       for (const c of tops(shot).tops.filter((p) => p.color === color)) {
         const right = c.colours.filter((k) => sameColour(k.hex, COLOUR[color])).reduce((sum, k) => sum + k.share, 0);
-        // An edge or a ring may be another colour.
-        if (right < 0.55 || c.through > 0.3) fail(`[aspect: colour] [needs: P701 P702 P703 P705] ${wrongColour(`a ${color} checker`, c, COLOUR[color])}`);
+        // The spec: more than half of the checker is its own colour, so half or less fails.
+        if (right <= Number(LIMITS["P707.colour"].n)) fail(`[aspect: colour] [needs: P701 P702 P703 P705] ${wrongColour(`a ${color} checker`, c, COLOUR[color])}`);
       }
     }
   });
 });
 
 test("[P708] REQ-WINDOW — the checkers stay on their points as the window changes", ({ sight }) => {
+  if (sight.still) fail("[needs: P112] the board never held still");
   const W = "[needs: P309 P702 P703 P705 P706]", first = size(SCREENS[SCREENS.length - 1]);
-  const was = stacksOf(sight.screens[first]), doubts: string[] = [];
+  const was = stacksOf(sight.screens[first]);
   for (const now of CHANGED) {
     const at = `with the window at ${size(now)}`, shot = sight.changed[size(now)];
-    if (shot.doubt) { doubts.push(`${at} ${shot.doubt}`); continue; }
     const there = pieces(shot.checkers).filter((c) => c.stands >= 0.05).length;
     if (there < was.pieces.length) fail(`[aspect: missing] ${W} [seen: I count ${there}] ${at} ${there} of the ${was.pieces.length} checkers show`);
     const is = stacksOf(shot);
@@ -112,14 +113,15 @@ test("[P708] REQ-WINDOW — the checkers stay on their points as the window chan
     const a = was.d / was.unit, b = is.d / is.unit;
     if (Math.abs(b - a) > 0.1 * a + 1.5 / is.unit) fail(`[aspect: uneven] ${W} ${at} a checker is ${Math.round(100 * b)}% of a point's width, and it was ${Math.round(100 * a)}% at ${first}`);
   }
-  if (doubts.length) unsure(doubts[0]);
 });
 
 /** Where the checkers of our own games stand, the stacks on one point at a time. */
 export function inGames(sight: Sight, which: number[], judge: (points: number[], n: number, found: number, color: string, want: number) => void): void {
+  if (sight.still) fail("[needs: P112] the board never held still");
   for (const i of which) {
     const game = sight.games[i];
-    if (!game || game.doubt) unsure(game?.doubt ?? "no game was looked at");
+    if (!game) fail("[needs: P611] no game was looked at");
+    else if (game.doubt) fail("[needs: P611] " + game.doubt);
     const shown = pieces(game.checkers);
     for (const n of ALL) {
       const { color, count } = held(game.api.points, n);

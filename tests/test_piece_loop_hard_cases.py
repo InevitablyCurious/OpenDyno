@@ -156,16 +156,26 @@ def test_the_roll_back_sentence_has_one_full_stop(
 def test_an_old_check_that_fails_on_unchanged_code_is_never_blamed_on_the_model(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """The same code passed this check when the last piece was marked good."""
+    """The same code passed this check when the last piece was marked good: the
+    operator is asked, nothing is told, and releasing the pause re-grades
+    (never void)."""
     agent = _agent(p3=None)
     pauses: list[dict[str, Any]] = []
     cell, result = _run(
-        tmp_path, monkeypatch, agent, _pass(), _pass(), _fail(CONSOLE), pauses=pauses
+        tmp_path, monkeypatch, agent,
+        _pass(), _pass(), _fail(CONSOLE),
+        _pass(), _pass(), _pass(),
+        pauses=pauses,
     )  # fmt: skip
-    assert agent.phases()[-1] == "initial-chunk-3", "nothing is told to the model"
-    assert cell.pauses and cell.pauses[0][1] is None
+    assert agent.phases() == [f"initial-chunk-{k}" for k in range(1, 6)], (
+        "nothing is told to the model"
+    )
+    assert cell.pauses == [("instrument-fault", None)]
+    assert pauses and pauses[0]["kind"] == "instrument-fault"
     assert "F15" in str(pauses[0].get("why")), "the operator sees why"
-    assert cell_void({"terminal_reason": result.termination_reason})["is_void"]
+    assert cell_void({"terminal_reason": result.termination_reason})["is_void"] is False
+    assert result.termination_reason == "gates_green"
+    assert result.verdict == "PASS"
 
 
 def test_the_same_broken_code_again_is_told_again(
@@ -204,14 +214,19 @@ def test_an_old_check_that_could_not_be_judged_is_not_a_break(
     assert "rollback-4" not in agent.phases() and result.verdict == "PASS"
 
 
-def test_a_cell_we_could_not_grade_is_void_not_a_failure_of_the_model(
+def test_a_piece_cell_we_could_not_grade_pauses_and_regrades_never_void(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     agent = _agent()
-    _cell, result = _run(
-        tmp_path, monkeypatch, agent, _pass(), _pass(), _ungradable(), _ungradable()
+    cell, result = _run(
+        tmp_path, monkeypatch, agent,
+        _pass(), _pass(), _ungradable(), _ungradable(),
+        _pass(), _pass(), _pass(),
     )  # fmt: skip
-    assert cell_void({"terminal_reason": result.termination_reason})["is_void"]
+    assert cell.pauses == [("instrument-fault", None)]
+    assert cell_void({"terminal_reason": result.termination_reason})["is_void"] is False
+    assert result.termination_reason == "gates_green"
+    assert result.verdict == "PASS"
 
 
 # ── A GIT FOLDER THE MODEL HAS BEEN IN ──────────────────────────────────────

@@ -836,45 +836,62 @@ def test_piece_adapter_select_checks_and_layer():
     assert adapter.layer_for(row) is None
 
 
-def test_cannot_tell_evaluation():
+def test_unmeasured_evaluation():
     row = {
-        "id": "P2-P204-CANT",
+        "id": "P2-P204-UNMEASURED",
         "phase": "piece",
-        "expect": {"cannot_tell": {"check": "P204"}},
+        "expect": {"unmeasured": {"check": "P204"}},
     }
 
-    # cannot_tell carries P204 and nothing is visible: PASS.
+    # unmeasured carries P204 and nothing is visible: PASS.
     status, detail = evaluate(
         row,
-        {"verdict": "FAIL", "cannot_tell": [{"check": "P204"}]},
+        {"verdict": "FAIL", "unmeasured": [{"check": "P204", "aspect": "halves"}]},
         _rendered(None),
     )
     assert status == "PASS"
-    assert "P204" in detail and "can't tell" in detail
+    assert "P204" in detail and "unmeasured" in detail
 
     # A good page must leave no doubt either: the run would stop on it.
     good = {"id": "P2-GOOD", "phase": "piece", "expect": {"pass": True}}
-    doubtful = {"verdict": "PASS", "cannot_tell": [{"check": "P603"}]}
+    doubtful = {
+        "verdict": "PASS",
+        "unmeasured": [{"check": "P603", "aspect": "format"}],
+    }
     assert evaluate(good, doubtful, _rendered(None))[0] == "FAIL"
     assert evaluate(good, {"verdict": "PASS"}, _rendered(None))[0] == "PASS"
 
-    # cannot_tell carries P204 but a visible line is also told: FAIL.
+    # unmeasured carries P204 but a visible line is also told: FAIL.
     status, detail = evaluate(
         row,
-        {"verdict": "FAIL", "cannot_tell": [{"check": "P204"}]},
+        {"verdict": "FAIL", "unmeasured": [{"check": "P204", "aspect": "halves"}]},
         _rendered(2, "P201", "missing", "line one", "line one"),
     )
     assert status == "FAIL"
     assert "plain fault was also told" in detail
 
-    # cannot_tell does not carry P204: FAIL.
+    # unmeasured does not carry P204: FAIL.
     status, detail = evaluate(
         row,
-        {"verdict": "FAIL", "cannot_tell": [{"check": "P206"}]},
+        {"verdict": "FAIL", "unmeasured": [{"check": "P206", "aspect": "tray"}]},
         _rendered(None),
     )
     assert status == "FAIL"
-    assert "expected can't-tell on P204" in detail
+    assert "expected unmeasured on P204" in detail
+
+    # An aspect named on the row must match the report's entry: FAIL otherwise.
+    aspect_row = {
+        "id": "P2-P204-UNMEASURED-ASPECT",
+        "phase": "piece",
+        "expect": {"unmeasured": {"check": "P204", "aspect": "halves"}},
+    }
+    status, detail = evaluate(
+        aspect_row,
+        {"verdict": "FAIL", "unmeasured": [{"check": "P204", "aspect": "none"}]},
+        _rendered(None),
+    )
+    assert status == "FAIL"
+    assert "expected unmeasured on P204" in detail
 
 
 def test_load_catalogue_piece_includes_piece2_files():

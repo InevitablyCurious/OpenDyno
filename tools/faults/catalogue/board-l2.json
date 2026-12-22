@@ -89,7 +89,7 @@
       ]
     },
     "checks": 5,
-    "expect": { "told": { "check": "P705", "aspect": "small", "stage": 1}, "text": { "first": { "must": ["The spec makes a checker about 80% of a point's width"] }, "repeat": { "must": ["The spec makes a checker about 80% of a point's width"] } }}
+    "expect": { "told": { "check": "P705", "aspect": "small", "stage": 1}, "text": { "first": { "must": ["The spec has a checker between 70% and 90% of a point's width"] }, "repeat": { "must": ["The spec has a checker between 70% and 90% of a point's width"] } }}
   },
   {
     "id": "BOARD-L2-CHECKER-BIG",
@@ -104,7 +104,7 @@
       ]
     },
     "checks": 5,
-    "expect": { "told": { "check": "P705", "aspect": "big", "stage": 1}, "text": { "first": { "must": ["The spec makes a checker about 80% of a point's width"] }, "repeat": { "must": ["The spec makes a checker about 80% of a point's width"] } }}
+    "expect": { "told": { "check": "P705", "aspect": "big", "stage": 1}, "text": { "first": { "must": ["The spec has a checker between 70% and 90% of a point's width"] }, "repeat": { "must": ["The spec has a checker between 70% and 90% of a point's width"] } }}
   },
   {
     "id": "BOARD-L2-STACK-ONE-SPOT",
@@ -149,7 +149,7 @@
       ]
     },
     "checks": 5,
-    "expect": { "told": { "check": "P803", "aspect": "six", "stage": 1}, "text": { "first": { "must": ["— starting right at the edge, each piece touching the next"] }, "repeat": { "must": ["a stack of six is still drawn at the shorter stacks' spacing"] } }}
+    "expect": { "told": { "check": "P803", "aspect": "six", "stage": 1}, "text": { "first": { "must": ["six on a point sit a little tighter: the steps are shorter than in a smaller stack, but at least 60% of a checker's width"] }, "repeat": { "must": ["six on a point sit a little tighter: the steps are shorter than in a smaller stack, but at least 60% of a checker's width"] } }}
   },
   {
     "id": "BOARD-L2-SEVEN-CAP",

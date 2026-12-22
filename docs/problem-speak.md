@@ -144,7 +144,8 @@ ambiguous phrase misread it as "blocked" and rewrote the wrong half of its engin
 - A check that didn't finish (a timeout says nothing about its subject).
 - An aspect that names its situation (`[aspect: x]`) but has no `<gate>.x` line of its own is a grader alarm the
   run survives: the step is withheld, never falls to the check's general line, and the other findings still tell.
-  Only a gate with no line at all (or a `[setup]` failure whose owner passed) stops the run.
+  Only a gate with no line at all stops the run. A `[setup]` failure whose owner passed pauses for the operator,
+  and releasing the pause grades again — it never ends the run and never voids it; only stopping the run ends it.
 - A vague line. There is no catch-all: a check with no line of its own is a build error. A failing grade with
   nothing true to tell stops the run with a grader alarm.
 

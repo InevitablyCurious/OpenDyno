@@ -30,6 +30,7 @@ import harness.adapters.challenge as challenge_mod
 import harness.adapters.challenge.piece_loop as piece_loop_mod
 import harness.adapters.challenge.runner as runner_mod
 from harness.adapters.challenge import ChallengeRunner, _OpencodeRunStats
+from harness.cumulative.run_artifacts import cell_void
 from harness.live_stream import LiveStream
 from harness.prompt_pack import Phase
 from tests._serve_drive_fakes import TASK_DIR
@@ -817,7 +818,7 @@ def test_new_piece_wrong_only_repairs_in_place_with_no_rollback(
 # ── 8. INSTRUMENT FAULT: PAUSE, NOTHING TOLD ────────────────────────────────
 
 
-def test_instrument_fault_pauses_operator_tells_nothing_and_stops_the_cell(
+def test_instrument_fault_pauses_operator_tells_nothing_and_regrades_on_release(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     agent = ScriptedAgent()
@@ -825,8 +826,9 @@ def test_instrument_fault_pauses_operator_tells_nothing_and_stops_the_cell(
     agent.phase(
         "initial-chunk-2", _write_and_commit("public/board.txt", "v1", "build piece 1")
     )
-    # _grade_measured regrades once on an ungradable report before raising.
-    grades = ScriptedGrades().queue(_pass(), _ungradable(), _ungradable())
+    # _grade_measured regrades once on an ungradable report before raising; after
+    # the operator pause is released the piece grade runs again and passes.
+    grades = ScriptedGrades().queue(_pass(), _ungradable(), _ungradable(), _pass())
     h = _wire_cell(
         tmp_path, monkeypatch, agent=agent, grades=grades, record_pauses=True
     )
@@ -838,10 +840,13 @@ def test_instrument_fault_pauses_operator_tells_nothing_and_stops_the_cell(
     assert h.pauses == [("instrument-fault", None)], (
         f"one instrument-fault pause with told_text None expected: {h.pauses}"
     )
-    assert result.termination_reason == "instrument_fault"
-    assert result.attempts_to_green == "INSTRUMENT_FAULT"
-    assert result.verdict == "FAIL"
-    assert result.attempt_reports[-1]["instrument_fault"] is True
+    # The fault attempt is recorded as such; releasing the pause re-grades and
+    # the cell finishes — never void, never instrument_fault.
+    assert result.attempt_reports[1]["instrument_fault"] is True
+    assert result.attempt_reports[-1]["verdict"] == "PASS"
+    assert cell_void({"terminal_reason": result.termination_reason})["is_void"] is False
+    assert result.termination_reason == "gates_green"
+    assert result.verdict == "PASS"
     assert not [e for e in result.piece_events if e["type"] in {"rollback", "restore"}]
 
 

@@ -8,7 +8,7 @@
     "plant": {
       "css": ".offtray{position:fixed!important;top:2px!important;right:0!important;width:9vw!important;height:30px!important}.offtray .offlabel{display:none!important}"
     },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210"],
     "expect": {
       "told": { "check": "P205", "aspect": "offboard", "stage": 1 },
       "text": {
@@ -25,7 +25,7 @@
     "plant": {
       "css": "@media (max-height: 700px){ .bar{display:none!important} }"
     },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210"],
     "expect": {
       "told": { "check": "P209", "aspect": "gone", "stage": 1 },
       "text": {
@@ -43,7 +43,7 @@
     "plant": {
       "css": "@media (max-height: 700px){ .bar{transform:translateX(6cqw)!important} }"
     },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210"],
     "expect": {
       "told": { "check": "P209", "aspect": "moved", "stage": 1 },
       "text": {

@@ -1150,7 +1150,7 @@ function skippedPhase(phase) {
     abortedFiles: [],
     timedOutFiles: [],
     skippedFiles: [],
-    cannotTell: [],
+    unmeasured: [],
   };
 }
 
@@ -1397,8 +1397,8 @@ async function main() {
         }),
     // ── IS THIS ATTEMPT A MEASUREMENT AT ALL? ────────────────────────────
     ...gradability({ backend, frontend, conformance, pieces, folded }),
-    // Of the checks this pass asked for only: a later piece's check can't tell anything yet, and that is nobody's business.
-    cannot_tell: (pieces.cannotTell ?? []).filter((c) => checkInScope(`[${c.check}]`)),
+    // Of the checks this pass asked for only: a look that could not be measured, and whose fault it is is nobody's business here.
+    unmeasured: (pieces.unmeasured ?? []).filter((c) => checkInScope(`[${c.check}]`)),
     // AFTER both spreads, deliberately: nothing may shadow this field.
     render_blocked: renderBlocked,
   };
@@ -1472,7 +1472,7 @@ main().catch((error) => {
     // The runner threw: nothing was measured, so no render-blocked cause can
     // be claimed.
     render_blocked: null,
-    cannot_tell: [],
+    unmeasured: [],
   };
 
   try {

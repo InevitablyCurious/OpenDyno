@@ -20,7 +20,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -59,7 +60,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -98,7 +100,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -137,7 +140,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -176,7 +180,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -215,7 +220,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -254,7 +260,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "pass": true
@@ -280,7 +287,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -315,7 +323,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -325,7 +334,7 @@
       },
       "text": {
         "must": [
-          "about 1.5% of the board's width"
+          "between 1% and 2.5% of the board's width"
         ],
         "measured": [
           "0.5% of the board's width"
@@ -353,7 +362,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -363,7 +373,7 @@
       },
       "text": {
         "must": [
-          "about 1.5% of the board's width"
+          "between 1% and 2.5% of the board's width"
         ],
         "measured": [
           "4.0% of the board's width"
@@ -391,7 +401,74 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
+    ],
+    "expect": {
+      "told": {
+        "check": "P111",
+        "aspect": "even",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "the same thickness on every side"
+        ],
+        "measured": [
+          "of the board's width on one side"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P111-EVEN-PASS",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The board's frame is 1.5% of the board's width on the left and right, about 1.49% on the top and 1.51% on the bottom, within the measuring error of the same thickness on every side, so a nearly even frame must pass P111.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P111",
+    "plant": {
+      "css": ".playfield { inset: 2.08% 1.5% 2.12% 1.5% !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P1-P111-EVEN-FAIL",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The board's frame is 1.2% of the board's width on the left and right, 1.4% on the top and 2.2% on the bottom, a difference of 1.0% of the board's width more than the measuring error allows, so an uneven frame must be told by P111 as uneven.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P111",
+    "plant": {
+      "css": ".playfield { inset: 1.96% 1.2% 3.08% 1.2% !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -429,7 +506,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -467,7 +545,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "pass": true

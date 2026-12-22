@@ -65,10 +65,16 @@ def _row_key(row: dict) -> str | None:
 
     ``expect.told.check`` is a bare token (``G44``) or a conformance key
     (``REQ-TESTID/checker``); an optional ``expect.told.aspect`` appends
-    (``G44.bigger``). A row whose ``expect.told`` is null, and a row that only
-    asserts ``expect.pass``, names nothing and speaks nothing.
+    (``G44.bigger``). An ``expect.unmeasured`` row names the same key
+    (``check`` plus its optional ``aspect``) because it makes that key's
+    guarded region speak in the harness. A row whose ``expect.told`` is null,
+    and a row that only asserts ``expect.pass``, names nothing and speaks
+    nothing.
     """
-    told = (row.get("expect") or {}).get("told")
+    expect = row.get("expect") or {}
+    told = expect.get("told")
+    if not isinstance(told, dict):
+        told = expect.get("unmeasured")
     if not isinstance(told, dict):
         return None
     check = told.get("check")

@@ -15,31 +15,39 @@ GRADER = ROOT / "grader"
 _RUNNER = None
 _PLAYER_VIEW = None
 _CHECK_ID = None
+_NEEDS_OF = None
 
 
 def _harness():
-    """Import the harness once; hand back the three names the recipe calls."""
-    global _RUNNER, _PLAYER_VIEW, _CHECK_ID
+    """Import the harness once; hand back the names the recipe calls."""
+    global _RUNNER, _PLAYER_VIEW, _CHECK_ID, _NEEDS_OF
     if _RUNNER is None:
         if str(ROOT) not in sys.path:
             sys.path.insert(0, str(ROOT))
         from harness.adapters.challenge.runner import ChallengeRunner as R
-        from harness.adapters.challenge.stages import check_id, player_view
+        from harness.adapters.challenge.stages import check_id, needs_of, player_view
 
-        _RUNNER, _PLAYER_VIEW, _CHECK_ID = R, player_view, check_id
-    return _RUNNER, _PLAYER_VIEW, _CHECK_ID
+        _RUNNER, _PLAYER_VIEW, _CHECK_ID, _NEEDS_OF = R, player_view, check_id, needs_of
+    return _RUNNER, _PLAYER_VIEW, _CHECK_ID, _NEEDS_OF
 
 
-def render_told(problems, checks) -> dict:
+def render_told(problems, checks, unmeasured=None) -> dict:
     """The first failing stage's told lines, plus what was withheld.
 
     `problems` is a report's `problems` list (None/empty is fine); `checks` is
-    the cumulative check-id scope the row was graded by. Each returned line is
-    the bracketed check title, its gate token, the aspect it names (if any),
-    whose voice says it, and the sentence as first seen and as repeated.
+    the cumulative check-id scope the row was graded by; `unmeasured` is the
+    report's `unmeasured` list (None/empty is fine) — a `[needs: X]` waiter whose
+    needed check X only went unmeasured is withheld, never told. Each returned
+    line is the bracketed check title, its gate token, the aspect it names (if
+    any), whose voice says it, and the sentence as first seen and as repeated.
     """
-    R, player_view, check_id = _harness()
+    R, player_view, check_id, _needs_of = _harness()
     records = [p for p in (problems or []) if isinstance(p, dict)]
+    # The run's own rule: a check that only waits on an unmeasured one, down the
+    # chain, is no finding (ChallengeRunner._drop_unmeasured_waiters).
+    records = R._drop_unmeasured_waiters(
+        R.__new__(R), {"problems": records, "unmeasured": list(unmeasured or [])}
+    )["problems"]
     stages = R._player_stages()
     layer_map = R._player_layers()
     view = player_view(

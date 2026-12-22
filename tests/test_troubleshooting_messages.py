@@ -152,7 +152,10 @@ def test_phase_spec_is_only_that_phase() -> None:
     assert pack.phase(5).text not in spec
     assert pack.phase(7).text not in spec
     assert "off-tray" not in spec
-    assert "colour" not in spec
+    # Phase 6 now names its one temporary colour ("Draw all 24 in #D9A066 for
+    # now. The next piece gives them their two colours."), so "colour" is no
+    # longer phase-7-only. Guard the phase-7 colour content specifically.
+    assert "#8A4B2A" not in spec
     label = f"## Phase {phase_six.index}: {phase_six.name}"
     assert spec.startswith(label + "\n\n")
     assert label in pack.spec_through(6)

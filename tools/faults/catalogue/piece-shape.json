@@ -20,7 +20,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -59,7 +60,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -82,7 +84,7 @@
     "phase": "piece",
     "board": "piece-1/02-dark",
     "side": "n-a",
-    "rule": "At the 0.07 line a board at 1.32:1 (0.08 off) is just past 0.07, so P106 must tell.",
+    "rule": "At the 0.014 fail line a board at 1.32:1 (0.08 off) is past 0.014, so P106 must tell.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P106",
     "plant": {
       "css": ".frame { width: calc(100% * 33 / 35) !important; height: 100% !important; aspect-ratio: 33/25 !important; } #playfield { margin: 1.65% 2.1% !important; }"
@@ -98,7 +100,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -121,7 +124,7 @@
     "phase": "piece",
     "board": "piece-1/04-thin",
     "side": "n-a",
-    "rule": "A board at 1.35:1 (0.05 off) sits in the 0.03-0.07 can't-tell band, so P106 must not tell the model (just-pass pair at the 0.07 line).",
+    "rule": "A board at 1.35:1 (0.05 off) is past the 0.014 fail line, so P106 must tell the model.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P106",
     "plant": {
       "css": ".frame { width: calc(100% * 27 / 28) !important; height: 100% !important; aspect-ratio: 27/20 !important; }"
@@ -137,11 +140,22 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
-      "cannot_tell": {
-        "check": "P106"
+      "told": {
+        "check": "P106",
+        "aspect": "shape",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "1.4 times as wide"
+        ],
+        "measured": [
+          "times as wide as it is tall"
+        ]
       }
     }
   },
@@ -150,10 +164,10 @@
     "phase": "piece",
     "board": "piece-1/04-thin",
     "side": "n-a",
-    "rule": "A board at 1.375:1 (0.025 off, inside the 0.03 cannot-tell line) passes, so P106 must stay silent (just-pass pair inside the 0.03 line).",
+    "rule": "The frame is 1.375:1 wide, but its inner felt outline reads 1.390:1 (0.010 off) — the nearest outline to 1.4 — inside the 5 px P106 allowance, so P106 passes.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P106",
     "plant": {
-      "css": ".frame { width: calc(100% * 137.5 / 140) !important; height: 100% !important; aspect-ratio: 137.5/100 !important; }"
+      "css": ".frame { width: calc(100% * 1398 / 1400) !important; height: 100% !important; aspect-ratio: 1398/1000 !important; }"
     },
     "checks": [
       "P101",
@@ -166,7 +180,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "pass": true
@@ -177,10 +192,10 @@
     "phase": "piece",
     "board": "piece-1/05-noframe",
     "side": "n-a",
-    "rule": "A board at 1.36:1 (0.04 off) is just past the 0.03 line and sits in the 0.03-0.07 can't-tell band, so P106 must not tell the model (just-fail pair at the 0.03 line).",
+    "rule": "A board at 1.36:1 (0.04 off) with an even 1.4% frame is past the 0.014 fail line, so P106 must tell the model.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P106",
     "plant": {
-      "css": ".frame { width: calc(100% * 34 / 35) !important; height: 100% !important; aspect-ratio: 34/25 !important; } #playfield { margin: 1.75% 2.25% !important; }"
+      "css": ".frame { width: calc(100% * 34 / 35) !important; height: 100% !important; aspect-ratio: 34/25 !important; } #playfield { margin: 1.4% !important; }"
     },
     "checks": [
       "P101",
@@ -193,11 +208,22 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
-      "cannot_tell": {
-        "check": "P106"
+      "told": {
+        "check": "P106",
+        "aspect": "shape",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "1.4 times as wide"
+        ],
+        "measured": [
+          "times as wide as it is tall"
+        ]
       }
     }
   },
@@ -222,7 +248,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -259,7 +286,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -296,7 +324,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -306,7 +335,7 @@
       },
       "text": {
         "must": [
-          "the room the window gives it"
+          "at least 65% of the window's width"
         ],
         "measured": [
           "of its width and"
@@ -322,7 +351,7 @@
     "rule": "A board filling exactly 65% of the window height at 1440x648 sits on the 65% pass line, so P108 must stay silent (just-pass pair at the 65% fill line).",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P108",
     "plant": {
-      "css": "@media (max-height: 700px) { .frame { inset: auto !important; height: 65vh !important; width: auto !important; aspect-ratio: 7/5 !important; max-width: none !important; } }"
+      "css": "@media (max-height: 700px) { .frame { inset: auto !important; height: 70vh !important; width: auto !important; aspect-ratio: 7/5 !important; max-width: none !important; } }"
     },
     "checks": [
       "P101",
@@ -335,7 +364,172 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P1-P106-SHAPE-PASS",
+    "phase": "piece",
+    "board": "piece-1/01-light",
+    "side": "n-a",
+    "rule": "A board at about 1.398:1 (0.002 off, well under the 0.007 can't-tell line) passes, so P106 must stay silent (just-pass pair under the shape line).",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P106",
+    "plant": {
+      "css": ".frame { width: calc(100% * 1398 / 1400) !important; height: 100% !important; aspect-ratio: 1398/1000 !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P1-P106-SHAPE-FAIL",
+    "phase": "piece",
+    "board": "piece-1/01-light",
+    "side": "n-a",
+    "rule": "A board at about 1.42:1 (0.02 off, past the 0.014 fail line) must be told by P106.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P106",
+    "plant": {
+      "css": ".frame { width: 100% !important; height: calc(100% * 70 / 71) !important; aspect-ratio: 71/50 !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112"
+    ],
+    "expect": {
+      "told": {
+        "check": "P106",
+        "aspect": "shape",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "1.4 times as wide"
+        ],
+        "measured": [
+          "times as wide as it is tall"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P108-SHAPE-PASS",
+    "phase": "piece",
+    "board": "piece-1/01-light",
+    "side": "n-a",
+    "rule": "In every changed window the board keeps its 1.4 shape, so a board at about 1.398:1 (0.002 off, well under the 0.007 can't-tell line) at every window size must leave P108 silent.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P108",
+    "plant": {
+      "css": ".frame { width: calc(100% * 1398 / 1400) !important; height: 100% !important; aspect-ratio: 1398/1000 !important; }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P1-P108-SHAPE-FAIL",
+    "phase": "piece",
+    "board": "piece-1/01-light",
+    "side": "n-a",
+    "rule": "In every changed window the board keeps its 1.4 shape, so a board at about 1.42:1 (0.02 off, past the 0.014 fail line) in a changed window must be told by P108.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P108",
+    "plant": {
+      "css": "@media (max-height: 700px) { .frame { width: 100% !important; height: calc(100% * 70 / 71) !important; aspect-ratio: 71/50 !important; } }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112"
+    ],
+    "expect": {
+      "told": {
+        "check": "P108",
+        "aspect": "shape",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "1.4 times as wide"
+        ],
+        "measured": [
+          "times as wide as it is tall"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P1-P108-CHANGED-PASS",
+    "phase": "piece",
+    "board": "piece-1/01-light",
+    "side": "n-a",
+    "rule": "A tiny 2% patch that appears in the changed windows makes the board differ by about 2% when it returns, under the 5% P108.changed line, so P108 must stay silent (just-inside pair).",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P108",
+    "plant": {
+      "css": "@media (max-width:1100px){ #playfield::after { content:\"\"; position:absolute; left:2%; top:2%; width:14%; height:14%; background:#ff00ff; z-index:5; } }"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112"
     ],
     "expect": {
       "pass": true

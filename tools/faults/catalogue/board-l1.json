@@ -43,7 +43,7 @@
       "css": "#tablewrap { flex-direction: row-reverse !important; }\n.controls { justify-content: flex-start !important; }"
     },
     "checks": 4,
-    "expect": { "told": { "check": "P104", "aspect": "leftedge", "stage": 1}, "text": { "first": { "must": ["the window, with all the buttons and game info on its right"] }, "repeat": { "must": ["the window, with all the buttons and game info on its right"] } }}
+    "expect": { "told": { "check": "P104", "aspect": "leftedge", "stage": 1}, "text": { "first": { "must": ["the board start within the first 10% of the window"] }, "repeat": { "must": ["the board start within the first 10% of the window"] } }}
   },
   {
     "id": "BOARD-L1-LAYOUT-MESSAGE-ONE",
@@ -150,7 +150,7 @@
       "css": ".playfield { grid-template-columns: repeat(6, 1fr) 5% repeat(6, 1fr) 9% !important; }"
     },
     "checks": 4,
-    "expect": { "told": { "check": "P207", "aspect": "narrow", "stage": 1}, "text": { "first": { "must": ["spare on each side, so a piece that has been hit fits on it"] }, "repeat": { "must": ["the bar is still narrower than a piece"] } }}
+    "expect": { "told": { "check": "P207", "aspect": "narrow", "stage": 1}, "text": { "first": { "must": ["at least as wide as a piece, so a piece that has been hit fits on it"] }, "repeat": { "must": ["the bar is still narrower than a piece"] } }}
   },
   {
     "id": "BOARD-L1-BOARD-MULTICOLOUR",
@@ -178,6 +178,6 @@
       "css": ".point::before { display: none; }\n.point[data-point=\"1\"]::before, .point[data-point=\"6\"]::before, .point[data-point=\"7\"]::before, .point[data-point=\"12\"]::before, .point[data-point=\"13\"]::before, .point[data-point=\"14\"]::before, .point[data-point=\"19\"]::before, .point[data-point=\"20\"]::before { display: block; }"
     },
     "checks": 4,
-    "expect": { "told": { "check": "P302", "aspect": "none", "stage": 1}, "text": { "first": { "must": ["that stands out from the board, drawn by its own element"] }, "repeat": { "must": ["that stands out from the board, drawn by its own element"] } }}
+    "expect": { "told": { "check": "P302", "aspect": "none", "stage": 1}, "text": { "first": { "must": ["each point a triangle on the board, drawn by its own element"] }, "repeat": { "must": ["each point a triangle on the board, drawn by its own element"] } }}
   }
 ]

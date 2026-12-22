@@ -201,7 +201,7 @@ def _population_keys(rows: list[dict]) -> set[str]:
     }
 
 
-#: Today's 36 mismatches. Every one is structural; none is a true defect. The
+#: Today's 40 mismatches. Every one is structural; none is a true defect. The
 #: groups below are the three seams described in the module docstring.
 EXCEPTIONS = ExceptionList(
     "C12 suite rows quote their own line",
@@ -401,6 +401,18 @@ EXCEPTIONS = ExceptionList(
             "ENGINE-XFUNC-ALLSEQUENCES",
             "{measured} slot: the allSequences whole-turn list rides G44's "
             "finding, not the G-44.bigger.md template.",
+        ),
+        entry(
+            "P3-P307-NARROW70",
+            "{measured} slot: 'px wide' is P307's runtime measured finding "
+            "('point N is X px wide and its column Y px', piece-3.spec.ts:125-126), "
+            "not P-307.empty.md's text.",
+        ),
+        entry(
+            "P3-P307-OFFMIDDLE",
+            "{measured} slot: 'off the middle of its column' is P307's runtime "
+            "measured finding ('point N is K px off the middle of its column', "
+            "piece-3.spec.ts:128), not P-307.empty.md's text.",
         ),
     ],
 )

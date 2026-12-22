@@ -16,7 +16,8 @@
 // from one pixel to the next, and a shadow fades.
 //
 // THREE ANSWERS. `fail` is told to the model, so it says what was measured and
-// never why. `unsure` goes to the operator and is never told.
+// never why. `unmeasured` goes to the operator for the harness to decide whose
+// fault it is.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { Page } from "@playwright/test";
@@ -61,9 +62,9 @@ export function fail(message: string): never {
   throw new Error(message);
 }
 
-/** We can't tell: for the operator, never for the model. */
-export function unsure(measured: string): never {
-  throw new Error(`[cannot-tell] ${measured}`);
+/** Nothing can be measured from this look: the harness decides whose fault it is. */
+export function unmeasured(owner: string, aspect: string, observed: string): never {
+  throw new Error(`[unmeasured: ${owner}.${aspect}] ${observed}`);
 }
 
 const part = (tag: string): string => `[data-testid="${tag}"]`;

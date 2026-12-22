@@ -2484,27 +2484,27 @@
       "repeat": "They looked again after your fix and still find more than one element {measured} — their software drives your app by looking for elements tagged with a set of exact names."
     },
     "P103.covered": {
-      "first": "Their checks of the page: {measured}. The spec has the board on the left, with all the buttons and game info on its right.",
-      "repeat": "Their checks of the page again: {measured}. The spec has the board on the left, with all the buttons and game info on its right."
+      "first": "Their checks of the page: {measured}. The spec has no part of the page cover another.",
+      "repeat": "Their checks of the page again: {measured}. The spec has no part of the page cover another."
     },
     "P103.none": {
       "first": "Their checks of the page: {measured}. The spec has the board on the left of the screen, filling it.",
       "repeat": "Their checks of the page again: {measured}. The spec has the board on the left of the screen, filling it."
     },
     "P104.leftedge": {
-      "first": "Their measurements of the page: {measured}. The spec puts the board at the left of the window, with all the buttons and game info on its right.",
-      "repeat": "Their measurements again: {measured} — the board still starts too far in from the left edge. The spec puts the board at the left of the window, with all the buttons and game info on its right."
+      "first": "Their measurements of the page: {measured}. The spec has the board start within the first 10% of the window.",
+      "repeat": "Their measurements again: {measured} — the board still starts too far in from the left edge. The spec has the board start within the first 10% of the window."
     },
     "P104.rightedge": {
-      "first": "Their measurements of the page: {measured}. The spec puts the board at the left of the window, with all the buttons and game info on its right.",
-      "repeat": "Their measurements again: {measured} — the board still leaves too little room on its right. The spec puts the board at the left of the window, with all the buttons and game info on its right."
+      "first": "Their measurements of the page: {measured}. The spec has the board end before the last 10% of the window, which belongs to the panel.",
+      "repeat": "Their measurements again: {measured} — the board still leaves too little room on its right. The spec has the board end before the last 10% of the window, which belongs to the panel."
     },
     "P105.narrow": {
-      "first": "Their measurements of the page: {measured}. The spec gives the board about 80% of the width, with the buttons and game info in the rest.",
-      "repeat": "Their measurements again: {measured} — the board still takes less than its share of the width. The spec gives the board about 80% of the width, with the buttons and game info in the rest."
+      "first": "Their measurements of the page: {measured}. The spec has the board take between 70% and 90% of the window's width, with the buttons and game info in the rest.",
+      "repeat": "Their measurements again: {measured} — the board still takes less than its share of the width. The spec has the board take between 70% and 90% of the window's width, with the buttons and game info in the rest."
     },
     "P106.shape": {
-      "first": "Their measurements of the page: {measured}. The spec keeps the whole board — its points, the bar and the off tray — 1.4 times as wide as it is tall, sized to the window.",
+      "first": "Their measurements of the page: {measured}. The spec keeps the whole board — its frame, its points, the bar and the bear-off tray — 1.4 times as wide as it is tall, sized to the window.",
       "repeat": "Their measurements again: {measured} — the board still isn't 1.4 times as wide as it is tall."
     },
     "P107.clip": {
@@ -2516,12 +2516,12 @@
       "repeat": "I still have to scroll to see the whole game: {seen|the page is bigger than my window}."
     },
     "P108.changed": {
-      "first": "Their measurements of the page: {measured}. The spec sizes everything in proportion to the window, so back at full size the game should look as it did.",
-      "repeat": "Their measurements again: {measured} — back at full size, the game still doesn't look as it did."
+      "first": "Their measurements of the page: {measured}. The spec has the board look the same as before when the window is put back.",
+      "repeat": "Their measurements again: {measured} — back at full size, the board still doesn't look as it did."
     },
     "P108.fill": {
-      "first": "Their measurements of the page: {measured}. The spec sizes the board in proportion to the window, so it fills the room the window gives it.",
-      "repeat": "Their measurements again: {measured} — the board still shrinks well below the room the window gives it."
+      "first": "Their measurements of the page: {measured}. The spec has the board fill at least 65% of the window's width or of its height at any window size.",
+      "repeat": "Their measurements again: {measured} — the board still shrinks well below the room the window gives it. The spec has the board fill at least 65% of the window's width or of its height at any window size."
     },
     "P108.fit": {
       "first": "When I change the shape of my browser window — shorter, narrower or bigger — the board runs off the screen.",
@@ -2532,8 +2532,8 @@
       "repeat": "Their checks as the window changes size again: {measured}. The spec keeps the board's shape at any window size."
     },
     "P108.shape": {
-      "first": "Their measurements as the window changes size: {measured}. The spec keeps the whole board — its points, the bar and the off tray — 1.4 times as wide as it is tall at any window size, sized in proportion to the window and never in fixed pixels.",
-      "repeat": "Their measurements as the window changes size again: {measured} — the board still loses its shape. The spec keeps the whole board — its points, the bar and the off tray — 1.4 times as wide as it is tall at any window size, sized in proportion to the window and never in fixed pixels."
+      "first": "Their measurements as the window changes size: {measured}. The spec keeps the whole board — its frame, its points, the bar and the bear-off tray — 1.4 times as wide as it is tall at any window size, sized in proportion to the window and never in fixed pixels.",
+      "repeat": "Their measurements as the window changes size again: {measured} — the board still loses its shape. The spec keeps the whole board — its frame, its points, the bar and the bear-off tray — 1.4 times as wide as it is tall at any window size, sized in proportion to the window and never in fixed pixels."
     },
     "P201.missing": {
       "first": "Their software drives your app by looking for elements tagged with a set of exact names, and it can't find one {measured}.",
@@ -2544,24 +2544,24 @@
       "repeat": "They looked again after your fix and still find more than one element {measured} — their software drives your app by looking for elements tagged with a set of exact names."
     },
     "P202.none": {
-      "first": "Their checks of the page: {measured}. The spec has the bar run down the middle the full height of the board, about as wide as a piece.",
-      "repeat": "Their checks of the page again: {measured}. The spec has the bar run down the middle the full height of the board, about as wide as a piece."
+      "first": "Their checks of the page: {measured}. The spec has the bar run from the frame at the top to the frame at the bottom, at least as wide as a piece.",
+      "repeat": "Their checks of the page again: {measured}. The spec has the bar run from the frame at the top to the frame at the bottom, at least as wide as a piece."
     },
     "P202.covered": {
-      "first": "Their checks of the page: {measured}. The spec has the bar run down the middle the full height of the board, about as wide as a piece.",
-      "repeat": "Their checks of the page again: {measured}. The spec has the bar run down the middle the full height of the board, about as wide as a piece."
+      "first": "Their checks of the page: {measured}. The spec has no part of the page cover another.",
+      "repeat": "Their checks of the page again: {measured}. The spec has no part of the page cover another."
     },
     "P203.none": {
-      "first": "Their checks of the page: {measured}. The spec has the off tray at the right-hand end of the board, running its full height.",
-      "repeat": "Their checks of the page again: {measured}. The spec has the off tray at the right-hand end of the board, running its full height."
+      "first": "Their checks of the page: {measured}. The spec has the off tray at the right-hand end of the board, against the frame, running from the frame at the top to the frame at the bottom.",
+      "repeat": "Their checks of the page again: {measured}. The spec has the off tray at the right-hand end of the board, against the frame, running from the frame at the top to the frame at the bottom."
     },
     "P203.covered": {
-      "first": "Their checks of the page: {measured}. The spec has the off tray at the right-hand end of the board, running its full height.",
-      "repeat": "Their checks of the page again: {measured}. The spec has the off tray at the right-hand end of the board, running its full height."
+      "first": "Their checks of the page: {measured}. The spec has no part of the page cover another.",
+      "repeat": "Their checks of the page again: {measured}. The spec has no part of the page cover another."
     },
     "P204.halves": {
-      "first": "Their measurements of the page: {measured}. The spec has the bar run down the middle of the board, so the two halves are the same width.",
-      "repeat": "Their measurements again: {measured} — the two halves still aren't the same width."
+      "first": "Their measurements of the page: {measured}. The spec has the left half run from the frame to the bar and the right half from the bar to the off tray, and the two are the same width.",
+      "repeat": "Their measurements again: {measured} — the two halves still aren't the same width. The spec has the left half run from the frame to the bar and the right half from the bar to the off tray, and the two are the same width."
     },
     "P205.side": {
       "first": "The off tray isn't at the end of the board where I bear off, past point 1.",
@@ -2580,12 +2580,12 @@
       "repeat": "The off tray still doesn't run the full height of the board: {seen|it stops short}."
     },
     "P207.narrow": {
-      "first": "Their measurements of the page: {measured}. The spec has the bar about as wide as a piece, with a few pixels to spare on each side, so a piece that has been hit fits on it.",
+      "first": "Their measurements of the page: {measured}. The spec has the bar at least as wide as a piece, so a piece that has been hit fits on it.",
       "repeat": "Their measurements again: {measured} — the bar is still narrower than a piece."
     },
     "P207.wide": {
-      "first": "Their measurements of the page: {measured}. The spec has the bar about as wide as a piece, with only a few pixels to spare on each side.",
-      "repeat": "Their measurements again: {measured} — the bar is still wider than a piece and its few pixels of room."
+      "first": "Their measurements of the page: {measured}. The spec has the bar no wider than one and a quarter points.",
+      "repeat": "Their measurements again: {measured} — the bar is still wider than one and a quarter points."
     },
     "P208.narrow": {
       "first": "Their measurements of the page: {measured}. The spec has the off tray at least as wide as a piece, so a borne-off piece fits lying on its side.",
@@ -2620,12 +2620,12 @@
       "repeat": "They looked again after your fix for 24 elements tagged \"point\", numbered 1 to 24 in `data-point`: {measured}."
     },
     "P302.none": {
-      "first": "Their checks of the page: {measured}. The spec has each point a long triangle that stands out from the board, drawn by its own element.",
-      "repeat": "Their checks of the page again: {measured}. The spec has each point a long triangle that stands out from the board, drawn by its own element."
+      "first": "Their checks of the page: {measured}. The spec has each point a triangle on the board, drawn by its own element.",
+      "repeat": "Their checks of the page again: {measured}. The spec has each point a triangle on the board, drawn by its own element."
     },
     "P302.covered": {
-      "first": "Their checks of the page: {measured}. The spec has each point a long triangle that stands out from the board, drawn by its own element.",
-      "repeat": "Their checks of the page again: {measured}. The spec has each point a long triangle that stands out from the board, drawn by its own element."
+      "first": "Their checks of the page: {measured}. The spec has no part of the page cover another.",
+      "repeat": "Their checks of the page again: {measured}. The spec has no part of the page cover another."
     },
     "P303.order": {
       "first": "The points aren't laid out in the right order — I expect 13 to 24 running left to right along the top, and 12 down to 1 running left to right along the bottom.",
@@ -2648,8 +2648,8 @@
       "repeat": "The triangles still don't sit at the edge of the board: {seen|there's a gap at the edge}. I expect each triangle's wide end right at the edge."
     },
     "P304.shape": {
-      "first": "Their measurements of the page: {measured}. The spec has each point a long triangle, its wide end on the board's edge and its tip most of the way to the middle.",
-      "repeat": "Their measurements of the page again: {measured}. The spec has each point a long triangle, its wide end on the board's edge and its tip most of the way to the middle."
+      "first": "Their measurements of the page: {measured}. The spec has each point a triangle with straight sides, its wide end on the board's edge and its tip pointing to the middle of the board.",
+      "repeat": "Their measurements of the page again: {measured}. The spec has each point a triangle with straight sides, its wide end on the board's edge and its tip pointing to the middle of the board."
     },
     "P305.width": {
       "first": "Their measurements of the page: {measured}. The spec has every point the same width.",
@@ -2664,16 +2664,16 @@
       "repeat": "The triangles on the two sides of the middle still touch or overlap: {seen|the tips meet}. I expect a gap about an eighth of the board's height between each top triangle's tip and the tip straight across from it."
     },
     "P306.tooclose": {
-      "first": "Their measurements of the page: {measured}. The spec leaves about a quarter of half the board's height open between each top tip and the tip straight across from it.",
-      "repeat": "Their measurements again: {measured} — facing tips still sit too close together. The spec leaves about a quarter of half the board's height open between each top tip and the tip straight across from it."
+      "first": "Their measurements of the page: {measured}. The spec has the gap between each top tip and the tip straight across from it between 18% and 30% of half the board's height.",
+      "repeat": "Their measurements again: {measured} — facing tips still sit too close together. The spec has the gap between each top tip and the tip straight across from it between 18% and 30% of half the board's height."
     },
     "P306.toowide": {
-      "first": "Their measurements of the page: {measured}. The spec leaves about a quarter of half the board's height open between each top tip and the tip straight across from it.",
-      "repeat": "Their measurements again: {measured} — facing tips still sit too far apart. The spec leaves about a quarter of half the board's height open between each top tip and the tip straight across from it."
+      "first": "Their measurements of the page: {measured}. The spec has the gap between each top tip and the tip straight across from it between 18% and 30% of half the board's height.",
+      "repeat": "Their measurements again: {measured} — facing tips still sit too far apart. The spec has the gap between each top tip and the tip straight across from it between 18% and 30% of half the board's height."
     },
     "P307.empty": {
-      "first": "Their measurements of the page: {measured}. On each side of the bar the six points sit side by side from the board's outer edge right up to the bar.",
-      "repeat": "Their measurements of the page again: {measured}. On each side of the bar the six points sit side by side from the board's outer edge right up to the bar."
+      "first": "Their measurements of the page: {measured}. The spec has each point stand in the middle of its column, its wide end between 75% and 100% of the column's width, and the six columns of a half side by side from one side of the half to the other.",
+      "repeat": "Their measurements of the page again: {measured}. The spec has each point stand in the middle of its column, its wide end between 75% and 100% of the column's width, and the six columns of a half side by side from one side of the half to the other."
     },
     "P307.overlap": {
       "first": "Their measurements of the page: {measured}. The spec has six points on each side of the bar in each row, with no two overlapping.",
@@ -2702,6 +2702,10 @@
     "P310.column": {
       "first": "Their software takes each element tagged \"point\" to be that point's whole column, and it isn't: {measured}.",
       "repeat": "The elements tagged \"point\" still aren't their points' whole columns: {measured}."
+    },
+    "P311.colour": {
+      "first": "Their checks of the page: {measured}. The spec has all 24 points in `#D9A066` for now.",
+      "repeat": "Their checks of the page again: {measured}. The spec has all 24 points in `#D9A066` for now."
     },
     "P401.colour": {
       "first": "Their checks of the page: {measured}. The spec has the points `#D9A066` and `#8A4B2A`, flat all over.",
@@ -2844,8 +2848,8 @@
       "repeat": "Their checks of the page again: {measured}. The spec has the turn read \"Your turn\" or \"Computer's turn\"."
     },
     "P608.message": {
-      "first": "Their checks of the page: {measured}. The spec renders everything from the serialized state, so what's on screen matches the API.",
-      "repeat": "Their checks of the page again: {measured}. The spec renders everything from the serialized state, so what's on screen matches the API."
+      "first": "Their checks of the page: {measured}. The spec has the message on screen read the API's `message`, word for word.",
+      "repeat": "Their checks of the page again: {measured}. The spec has the message on screen read the API's `message`, word for word."
     },
     "P609.gone": {
       "first": "When I change the shape of my browser window, some of the game info disappears.",
@@ -2868,12 +2872,16 @@
       "repeat": "The board still has no frame around it."
     },
     "P111.thickness": {
-      "first": "Their measurements of the page: {measured}. The spec has the board's frame about 1.5% of the board's width.",
-      "repeat": "Their measurements of the page again: {measured}. The spec has the board's frame about 1.5% of the board's width."
+      "first": "Their measurements of the page: {measured}. The spec has the board's frame between 1% and 2.5% of the board's width.",
+      "repeat": "Their measurements of the page again: {measured}. The spec has the board's frame between 1% and 2.5% of the board's width."
     },
     "P111.even": {
       "first": "Their measurements of the page: {measured}. The spec has the board's frame the same thickness on every side.",
       "repeat": "Their measurements of the page again: {measured}. The spec has the board's frame the same thickness on every side."
+    },
+    "P112.still": {
+      "first": "Their measurements of the page: {measured}. The spec has the board hold still until somebody plays.",
+      "repeat": "Their measurements of the page again: {measured}. The spec has the board hold still until somebody plays."
     },
     "P509.colour": {
       "first": "Their checks of the page: {measured}. The spec has the buttons `#4AA3FF` with their words in `#05233F`, and a button the player can't use `#2C3E52` with its words in `#5F7286`.",
@@ -2886,6 +2894,10 @@
     "P610.text": {
       "first": "Their checks of the page: {measured}. The spec has the panel's text in `#E8EEF5`.",
       "repeat": "Their checks of the page again: {measured}. The spec has the panel's text in `#E8EEF5`."
+    },
+    "P611.setup": {
+      "first": "Their software set up a game on your server and it didn't answer: {measured}.",
+      "repeat": "Their software set up a game on your server again and it still didn't answer: {measured}."
     },
     "P701.count": {
       "first": "Their software finds each checker by its tag \"checker\", its `data-color` and its `data-loc`: {measured}.",
@@ -2936,44 +2948,44 @@
       "repeat": "The pieces still aren't perfect circles: {seen|not all of them are round}."
     },
     "P705.big": {
-      "first": "Their measurements of the page: {measured}. The spec makes a checker about 80% of a point's width.",
-      "repeat": "Their measurements again: {measured} — the checkers are still too big for their points. The spec makes a checker about 80% of a point's width."
+      "first": "Their measurements of the page: {measured}. The spec has a checker between 70% and 90% of a point's width.",
+      "repeat": "Their measurements again: {measured} — the checkers are still too big for their points. The spec has a checker between 70% and 90% of a point's width."
     },
     "P705.small": {
-      "first": "Their measurements of the page: {measured}. The spec makes a checker about 80% of a point's width.",
-      "repeat": "Their measurements again: {measured} — the checkers are still too small for their points. The spec makes a checker about 80% of a point's width."
+      "first": "Their measurements of the page: {measured}. The spec has a checker between 70% and 90% of a point's width.",
+      "repeat": "Their measurements again: {measured} — the checkers are still too small for their points. The spec has a checker between 70% and 90% of a point's width."
     },
     "P705.mixed": {
-      "first": "Their measurements of the page: {measured}. The spec has every checker about 80% of a point's width.",
-      "repeat": "Their measurements of the page again: {measured}. The spec has every checker about 80% of a point's width."
+      "first": "Their measurements of the page: {measured}. The spec has all the checkers the same size.",
+      "repeat": "Their measurements of the page again: {measured}. The spec has all the checkers the same size."
     },
     "P706.cascade": {
-      "first": "Their measurements of the page: {measured}. The spec has each stack stand straight along its point, every checker centred on the point.",
+      "first": "Their measurements of the page: {measured}. The spec has a point's checkers stand in a straight line down the middle of the point.",
       "repeat": "Their measurements again: {measured} — the stack still drifts sideways."
     },
     "P706.uneven": {
-      "first": "Their measurements of the page: {measured}. The spec has the checkers in a stack evenly spaced, each touching the next.",
+      "first": "Their measurements of the page: {measured}. The spec has the steps between the checkers of a stack even.",
       "repeat": "Their measurements again: {measured} — the steps in a stack still aren't even."
     },
     "P706.crowdedtop": {
-      "first": "Their measurements of the page: {measured}. The spec has each piece in a stack touching the next without overlapping it; only a stack of six sits a little tighter.",
-      "repeat": "Their measurements again: {measured} — the checkers in a stack still overlap. The spec has each piece in a stack touching the next without overlapping it; only a stack of six sits a little tighter."
+      "first": "Their measurements of the page: {measured}. The spec has each piece right against the last, the steps between 85% and 105% of a checker's width; only a stack of six sits a little tighter.",
+      "repeat": "Their measurements again: {measured} — the checkers in a stack still stand too close together. The spec has each piece right against the last, the steps between 85% and 105% of a checker's width; only a stack of six sits a little tighter."
     },
     "P706.crowdedbottom": {
-      "first": "Their measurements of the page: {measured}. The spec has each piece in a stack touching the next without overlapping it; only a stack of six sits a little tighter.",
-      "repeat": "Their measurements again: {measured} — the checkers in a stack still overlap. The spec has each piece in a stack touching the next without overlapping it; only a stack of six sits a little tighter."
+      "first": "Their measurements of the page: {measured}. The spec has each piece right against the last, the steps between 85% and 105% of a checker's width; only a stack of six sits a little tighter.",
+      "repeat": "Their measurements again: {measured} — the checkers in a stack still stand too close together. The spec has each piece right against the last, the steps between 85% and 105% of a checker's width; only a stack of six sits a little tighter."
     },
     "P706.spreadtop": {
-      "first": "Their measurements of the page: {measured}. The spec has every stack start right at the edge, at the wide end of its point, each piece touching the next.",
-      "repeat": "Their measurements again: {measured} — the checkers in a stack still aren't touching. The spec has every stack start right at the edge, at the wide end of its point, each piece touching the next."
+      "first": "Their measurements of the page: {measured}. The spec has each piece right against the last, the steps between 85% and 105% of a checker's width; only a stack of six sits a little tighter.",
+      "repeat": "Their measurements again: {measured} — the checkers in a stack still stand too far apart. The spec has each piece right against the last, the steps between 85% and 105% of a checker's width; only a stack of six sits a little tighter."
     },
     "P706.spreadbottom": {
-      "first": "Their measurements of the page: {measured}. The spec has every stack start right at the edge, at the wide end of its point, each piece touching the next.",
-      "repeat": "Their measurements again: {measured} — the checkers in a stack still aren't touching. The spec has every stack start right at the edge, at the wide end of its point, each piece touching the next."
+      "first": "Their measurements of the page: {measured}. The spec has each piece right against the last, the steps between 85% and 105% of a checker's width; only a stack of six sits a little tighter.",
+      "repeat": "Their measurements again: {measured} — the checkers in a stack still stand too far apart. The spec has each piece right against the last, the steps between 85% and 105% of a checker's width; only a stack of six sits a little tighter."
     },
     "P707.colour": {
-      "first": "Their checks of the page: {measured}. The spec has white's checkers `#F4EBD9` and black's `#1C1C1E`, with no more than a thin edge or ring in another colour.",
-      "repeat": "Their checks of the page again: {measured}. The spec has white's checkers `#F4EBD9` and black's `#1C1C1E`, with no more than a thin edge or ring in another colour."
+      "first": "Their checks of the page: {measured}. The spec has white's checkers `#F4EBD9` and black's `#1C1C1E`, with more than half of each checker in its own colour.",
+      "repeat": "Their checks of the page again: {measured}. The spec has white's checkers `#F4EBD9` and black's `#1C1C1E`, with more than half of each checker in its own colour."
     },
     "P708.missing": {
       "first": "When I change the shape of my browser window, some of my pieces disappear from the board.",
@@ -3008,15 +3020,15 @@
       "repeat": "Their checks of the page again: {measured}. The spec has the piece at the top of a stack of seven or more show the total number on the point."
     },
     "P803.six": {
-      "first": "Their measurements of the page: {measured}. The spec: a stack of six sits a little tighter so all six fit within their point, while stacks of five or fewer stay as they are — starting right at the edge, each piece touching the next.",
-      "repeat": "Their measurements again: {measured} — a stack of six is still drawn at the shorter stacks' spacing."
+      "first": "Their measurements of the page: {measured}. The spec has six on a point sit a little tighter: the steps are shorter than in a smaller stack, but at least 60% of a checker's width.",
+      "repeat": "Their measurements of the page again: {measured}. The spec has six on a point sit a little tighter: the steps are shorter than in a smaller stack, but at least 60% of a checker's width."
     },
     "P804.place": {
       "first": "The checkers don't sit on their points — they're drawn off to the side or floating in the wrong place; I expect each stack to stand as a single straight column of pieces on its point.",
       "repeat": "Fresh game again, and the checkers still don't sit on their points — still drawn off to the side or floating in the wrong place: {seen|they're nearer another point}. I expect each stack to stand as a single straight column of pieces on its point."
     },
     "P804.cascade": {
-      "first": "Their measurements of the page: {measured}. The spec has each stack stand straight along its point, every checker centred on the point.",
+      "first": "Their measurements of the page: {measured}. The spec has a point's checkers stand in a straight line down the middle of the point.",
       "repeat": "Their measurements again: {measured} — the stack still drifts sideways."
     },
     "P804.offboard": {
@@ -3064,8 +3076,8 @@
       "repeat": "Their checks of the page again: {measured}. The spec renders everything from the serialized state, so what's on screen matches the API."
     },
     "P902.size": {
-      "first": "Their measurements of the page: {measured}. The spec has every checker about 80% of a point's width.",
-      "repeat": "Their measurements of the page again: {measured}. The spec has every checker about 80% of a point's width."
+      "first": "Their measurements of the page: {measured}. The spec has a checker on the bar the same size as the ones on the points.",
+      "repeat": "Their measurements of the page again: {measured}. The spec has a checker on the bar the same size as the ones on the points."
     },
     "P902.stacked": {
       "first": "Pieces in a stack are drawn on the same spot, so I can't tell them apart — I expect each drawn piece on its own spot.",

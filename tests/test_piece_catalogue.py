@@ -26,6 +26,7 @@ PIECE1_CHECKS = [
     "P109",
     "P110",
     "P111",
+    "P112",
 ]
 PIECE2_CHECKS = PIECE1_CHECKS + [
     "P201",
@@ -149,8 +150,8 @@ def test_piece2_boundary_pairs_cover_every_line():
         quiet = [
             row
             for row in rows
-            if (row["expect"].get("cannot_tell") or {}).get("check") == check
+            if (row["expect"].get("unmeasured") or {}).get("check") == check
             or (row["expect"].get("pass") is True and check in row["id"].split("-"))
         ]
         assert told, f"{check}: no told/fail boundary row"
-        assert quiet, f"{check}: no pass/cannot_tell boundary row"
+        assert quiet, f"{check}: no pass/unmeasured boundary row"

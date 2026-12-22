@@ -17,6 +17,10 @@ import { rest } from "./look.ts";
 /** The parts that say something about the game. */
 export const SAYS = ["pipWhite", "pipBlack", "scoreWhite", "scoreBlack", "cubeVal", "cubeOwner", "turnIndicator", "message"];
 
+/** A look that ran out of time is this machine being slow — never told, never an unmeasured setup item. */
+/** A look that ran out of time: this machine being slow. It is never told; the harness grades again. */
+export const timedOut = (doubt: string | null): boolean => /^(there was no time left|the page was still changing after)/.test(doubt ?? "");
+
 export interface GameSeen {
   api: { points: number[]; bar: Record<string, number>; off: Record<string, number>; pip: { white: number; black: number }; score: { white: number; black: number }; cube: { value: number; owner: string | null }; turn: string; message: string };
   says: Record<string, string | null>;

@@ -26,7 +26,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -71,7 +72,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -116,7 +118,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -161,7 +164,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -206,7 +210,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -251,7 +256,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -296,7 +302,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -341,7 +348,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -380,7 +388,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -419,7 +428,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -458,7 +468,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -468,7 +479,7 @@
       },
       "text": {
         "must": [
-          "with all the buttons and game info on its right"
+          "no part of the page cover another"
         ],
         "measured": [
           "something else lies over"
@@ -497,7 +508,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -507,7 +519,7 @@
       },
       "text": {
         "must": [
-          "with all the buttons and game info on its right"
+          "no part of the page cover another"
         ],
         "measured": [
           "something else lies over"
@@ -536,7 +548,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -572,7 +585,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -608,7 +622,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -644,7 +659,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -680,7 +696,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -719,7 +736,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "told": {
@@ -758,7 +776,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "pass": true
@@ -785,7 +804,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "pass": true
@@ -812,7 +832,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "pass": true
@@ -839,7 +860,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "pass": true
@@ -866,7 +888,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "pass": true
@@ -893,7 +916,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "pass": true
@@ -920,7 +944,8 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "pass": true
@@ -947,10 +972,45 @@
       "P108",
       "P109",
       "P110",
-      "P111"
+      "P111",
+      "P112"
     ],
     "expect": {
       "pass": true
+    }
+  },
+  {
+    "id": "P1-P112-STILL",
+    "phase": "piece",
+    "board": "piece-1/01-light",
+    "side": "n-a",
+    "rule": "The board holds still until somebody plays, so a board that keeps changing every moment must be reported unmeasured (P112.still), never told as a fault.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P112",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "</body>",
+          "new": "  <script>\n    (function () {\n      var n = 0;\n      setInterval(function () {\n        var b = document.getElementById(\"board\");\n        if (!b) return;\n        var o = document.getElementById(\"p112-tick\");\n        if (!o) {\n          o = document.createElement(\"div\");\n          o.id = \"p112-tick\";\n          o.style.cssText = \"position:absolute;left:0;top:0;width:640px;height:340px;overflow:hidden;background:#000;color:#fff;font:200px/340px monospace;z-index:99;pointer-events:none;\";\n          b.appendChild(o);\n        }\n        n += 1;\n        o.textContent = String(n * 7919);\n        o.style.background = \"hsl(\" + ((n * 137) % 360) + \",100%,50%)\";\n      }, 100);\n    })();\n  </script>\n</body>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112"
+    ],
+    "expect": {
+      "unmeasured": { "check": "P112", "aspect": "still" }
     }
   }
 ]

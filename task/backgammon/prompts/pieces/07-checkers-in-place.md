@@ -4,9 +4,11 @@ Render everything from the serialized state: checkers on points, bar and off.
 
 What the game should feel like to play:
 
-- Each checker is a perfect circle, sized to about 80% of the width of the point it sits on (not counting the bar).
-- White's checkers are `#F4EBD9` and black's are `#1C1C1E`. A thin edge or ring in another colour is fine.
-- A point's checkers stack from the board's edge toward the middle, each piece right against the last and stepping evenly, and a full stack of six sits a little tighter together; a point draws at most six checkers — from seven up it draws six, and the piece at the top of the stack (the sixth, farthest from the edge) shows the total number on the point.
+- Each checker is a perfect circle, between 70% and 90% of a point's width, and all of them are the same size.
+- White's checkers are `#F4EBD9` and black's are `#1C1C1E`. An edge or a ring in another colour is fine, as long as more than half of the checker is its own colour.
+- A point's checkers stand in a straight line down the middle of the point, from the board's edge toward the middle. The first is at the board's edge, no more than a quarter of a checker in from it, and never over it.
+- Up to five on a point, each piece is right against the last: the steps are even, between 85% and 105% of a checker's width. Six on a point sit a little tighter: the steps are shorter than in a smaller stack, but at least 60% of a checker's width.
+- A point draws at most six checkers — from seven up it draws six, and the piece at the top of the stack (the sixth, farthest from the edge) shows the total number on the point.
 
 Required `data-testid` hooks (EXACT — the team's software selects on these; static elements keep their existing `id` and ALSO carry a `data-testid` with the same string):
 

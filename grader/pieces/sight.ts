@@ -17,7 +17,7 @@ import { BASE_URL, PORT, startServer, stopServer } from "../lib/harness.ts";
 import { lookAtCheckers, type CheckerSeen } from "./checkers.ts";
 import { coloursAround, lookAtControls, type ControlSeen } from "./controls.ts";
 import { lookAtGames, type GameSeen } from "./games.ts";
-import { differs, look, pageColours, rest, scrolls, unsure, type Look } from "./look.ts";
+import { differs, fail, look, pageColours, rest, scrolls, unmeasured, type Look } from "./look.ts";
 import { lookAtPoints, type PointSeen } from "./points.ts";
 
 export interface Size { width: number; height: number }
@@ -52,7 +52,7 @@ const beside = (): string[] => [...(PIECE >= BUTTONS_FROM ? BUTTONS : []), ...(P
 /** How far the board is built: the grade's scope says it (lib/pieces.mjs). A later part is never waited for. */
 const PIECE = Math.min(PARTS.length, Number(process.env.BENCH_PIECE ?? PARTS.length));
 
-/** The page in one window, at rest. `doubt`: why we can't tell anything from it. */
+/** The page in one window, at rest. `doubt`: why nothing can be measured from it. */
 export interface Shot {
   parts: Record<string, Look | null>;
   /** The points, in the page's order; absent before the piece that brings them. */
@@ -80,6 +80,8 @@ export interface Sight {
   /** That page back at its first size, and how much of the board looks different there. */
   back: Shot;
   differs: number;
+  /** Why the first screen's board never held still, or null when it did. */
+  still: string | null;
   /** Three games of ours, each on a page of its own; none before the piece that shows them. */
   games: GameSeen[];
 }
@@ -126,11 +128,14 @@ async function watch(browser: Browser): Promise<Sight> {
     page.on("pageerror", (e) => errors.push(`[aspect: page] ${first(e.message)}`));
   };
   const start = (await fetch(`${BASE_URL}/api/state`, { method: "POST" }).then((r) => r.json()).catch(() => null)) as { points?: number[] } | null;
-  const sight: Sight = { errors, start: start?.points?.length ? { points: start.points } : null, names: {}, screens: {}, changed: {}, back: { parts: {}, scrolls: [], doubt: null }, differs: 0, games: [] };
+  const sight: Sight = { errors, start: start?.points?.length ? { points: start.points } : null, names: {}, screens: {}, changed: {}, back: { parts: {}, scrolls: [], doubt: null }, differs: 0, still: null, games: [] };
   const last = SCREENS.length - 1;
+  const pages: (Page | null)[] = new Array(SCREENS.length).fill(null);
+  const desks: (Page | null)[] = new Array(SCREENS.length).fill(null);
   await Promise.all([
     ...SCREENS.map(async (screen, i) => {
       const { page, desk } = await open(screen);
+      pages[i] = page; desks[i] = desk;
       listen(page);
       await page.goto("/");
       const shot = await shoot(page, desk, true, until);
@@ -140,16 +145,7 @@ async function watch(browser: Browser): Promise<Sight> {
           tags: document.querySelectorAll(`[data-testid="${n}"]`).length,
           ids: document.querySelectorAll(`[id="${n}"]`).length,
         }])), [...STARTER, ...PARTS.flat()]);
-        return;
       }
-      for (const now of CHANGED) {
-        await page.setViewportSize(now);
-        sight.changed[size(now)] = await shoot(page, desk, false, until);
-      }
-      await page.setViewportSize(screen);
-      sight.back = await shoot(page, desk, false, until);
-      const [was, is] = [shot.parts.board, sight.back.parts.board];
-      sight.differs = was && is ? await differs(desk, was.picture, is.picture, was.drawn) : 1;
     }),
     // The page's other address: it has to open there without an error too.
     (async () => {
@@ -159,8 +155,21 @@ async function watch(browser: Browser): Promise<Sight> {
       await page.waitForTimeout(3_000);
     })(),
   ]);
+  // The board must hold still on the first look; if it never did, the later windows and games are skipped.
+  sight.still = sight.screens[size(SCREENS[0])].doubt;
+  if (!sight.still) {
+    const page = pages[last]!, desk = desks[last]!;
+    for (const now of CHANGED) {
+      await page.setViewportSize(now);
+      sight.changed[size(now)] = await shoot(page, desk, false, until);
+    }
+    await page.setViewportSize(SCREENS[last]);
+    sight.back = await shoot(page, desk, false, until);
+    const [was, is] = [sight.screens[size(SCREENS[last])].parts.board, sight.back.parts.board];
+    sight.differs = was && is ? await differs(desk, was.picture, is.picture, was.drawn) : 1;
+  }
   // Last, because they change the game the server holds.
-  if (PIECE >= INFO_FROM) {
+  if (PIECE >= INFO_FROM && !sight.still) {
     const { page: desk } = await open(SCREENS[0]);
     sight.games = await lookAtGames(async () => (await open(SCREENS[0])).page, desk, PIECE >= CHECKERS_FROM, began + GAMES_S * 1000);
   }
@@ -192,10 +201,10 @@ export function onEachScreen(sight: Sight, judge: (shot: Shot, at: string) => vo
   for (const screen of SCREENS) {
     const at = size(screen), shot = sight.screens[at];
     try {
-      if (shot.doubt) unsure(`at ${at} ${shot.doubt}`);
+      if (shot.doubt) fail(`[needs: P112] the board never held still at ${at}: ${shot.doubt}`);
       judge(shot, at);
     } catch (e) {
-      if (!String((e as Error).message).includes("[cannot-tell]")) throw e;
+      if (!String((e as Error).message).includes("[needs: P112]")) throw e;
       doubts.push(e as Error);
     }
   }

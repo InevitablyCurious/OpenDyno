@@ -657,9 +657,13 @@ def _hold_for_operator(
             state_path.unlink(missing_ok=True)
         except OSError:
             pass
-        # A round or rollback pause continues; only the final pause (or an
-        # interrupt) leads to teardown.
-        after = "next-round" if kind in ("round", "rollback") else "teardown"
+        # A round, rollback or instrument-fault pause continues; only the final
+        # pause (or an interrupt) leads to teardown.
+        after = (
+            "next-round"
+            if kind in ("round", "rollback", "instrument-fault")
+            else "teardown"
+        )
         progress(
             f"PROGRESS run_label={run_label} step=hold-ui released "
             f"kind={kind} attempt={attempt} "

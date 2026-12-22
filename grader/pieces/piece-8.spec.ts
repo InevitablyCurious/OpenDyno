@@ -2,7 +2,8 @@
 // What each check is for, and where its lines lie: checks.json. They are looked at in games of ours (games.ts).
 
 import { TALL, type GameSeen } from "./games.ts";
-import { fail, unsure, type Rect } from "./look.ts";
+import { EXACT_PX, RANGE_PX, FRAME_PX, LIMITS } from "./limits.ts";
+import { fail, type Rect } from "./look.ts";
 import { SCREENS, size, test, type Sight } from "./sight.ts";
 import { crooked, mean, misplaced, pieces, stacksOf, steps, type Set } from "./stacks.ts";
 
@@ -10,7 +11,9 @@ import { crooked, mean, misplaced, pieces, stacksOf, steps, type Set } from "./s
 function onEachTall(sight: Sight, judge: (s: Set, n: number, holds: number, game: GameSeen) => void): void {
   for (const i of TALL) {
     const game = sight.games[i];
-    if (!game || game.doubt) unsure(game?.doubt ?? "no game was looked at");
+    if (sight.still) fail("[needs: P112] the board never held still");
+    else if (!game) fail("[needs: P611] no game was looked at");
+    else if (game.doubt) fail("[needs: P611] " + game.doubt);
     const s = stacksOf(sight.screens[size(SCREENS[0])], game.checkers);
     for (let n = 1; n <= 24; n += 1) if (Math.abs(game.api.points[n]) >= 6) judge(s, n, Math.abs(game.api.points[n]), game);
   }
@@ -43,12 +46,15 @@ test("[P803] REQ-TIGHTER — a stack of six sits a little tighter", ({ sight }) 
   const loose = stacksOf(sight.screens[size(SCREENS[0])]);
   // The steps the page keeps in its stacks of two to five.
   const usual = mean([1, 6, 8, 12, 13, 17, 19, 24].flatMap((n) => (loose.on(n).length > 1 ? [mean(steps(loose.on(n), loose.d))] : [])));
+  const floor = (LIMITS["P803.six"].n as number[])[1];
   onEachTall(sight, (s, n, holds) => {
     const stack = s.on(n), W = "[needs: P701 P702 P705 P706 P801]";
     if (stack.length !== 6) return;
-    const step = mean(steps(stack, s.d)), say = `the six checkers of point ${n} stand ${(step * s.d).toFixed(1)} px apart`;
-    if (step > 0.985 * usual) fail(`[aspect: six] ${W} ${say}, and those of a shorter stack ${(usual * s.d).toFixed(1)} px`);
-    if (step < 0.6) fail(`[aspect: six] ${W} ${say} and are ${Math.round(s.d)} px wide`);
+    // In the page's own pixels: the six-stack's step must be at least 0.5 px shorter than the usual step, and no less than its LIMITS floor of a checker's width.
+    const step = mean(steps(stack, s.d)), stepPx = step * s.d, usualPx = usual * s.d;
+    const say = `the six checkers of point ${n} stand ${stepPx.toFixed(1)} px apart`;
+    if (stepPx > usualPx - 0.5) fail(`[aspect: six] ${W} ${say}, and those of a shorter stack ${usualPx.toFixed(1)} px`);
+    if (step < floor) fail(`[aspect: six] ${W} ${say} and are ${Math.round(s.d)} px wide`);
     void holds;
   });
 });
