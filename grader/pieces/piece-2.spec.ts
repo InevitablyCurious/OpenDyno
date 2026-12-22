@@ -57,7 +57,8 @@ test("[P204] REQ-PLACE — the bar splits the board into two equal halves", ({ s
   onEachScreen(sight, (shot, at) => {
     const b = laid(shot);
     const text = `at ${at} the half left of the bar is ${Math.round(b.left)} px wide and the half right of it ${Math.round(b.right)} px`;
-    if (Math.abs(b.left - b.right) > Number(LIMITS["P204.halves"].n)) fail(`[aspect: halves] [needs: P111 P202 P203 P205] ${text}`);
+    // A bar or a tray of the wrong width moves the halves' edges: its width is the one mistake, told first.
+    if (Math.abs(b.left - b.right) > Number(LIMITS["P204.halves"].n)) fail(`[aspect: halves] [needs: P111 P202 P203 P205 P207 P208] ${text}`);
   });
 });
 
@@ -92,8 +93,8 @@ test("[P207] REQ-WIDTH — the bar is as wide as a piece and a little more", ({ 
   onEachScreen(sight, (shot, at) => {
     const b = laid(shot), wide = b.bar.w / b.point, text = `at ${at} the bar is ${beside(b.bar, b.point)}`;
     const [lo, hi] = range("P207.wide"), e = RANGE_PX / b.point;
-    if (wide < lo - e) fail(`[aspect: narrow] [needs: P202 P204 P205] ${text}`);
-    if (wide > hi + e) fail(`[aspect: wide] [needs: P202 P204 P205] ${text}`);
+    if (wide < lo - e) fail(`[aspect: narrow] [needs: P111 P202 P205] ${text}`);
+    if (wide > hi + e) fail(`[aspect: wide] [needs: P111 P202 P205] ${text}`);
   });
 });
 
@@ -101,8 +102,8 @@ test("[P208] REQ-WIDTH — the off tray is one piece to one and a half points wi
   onEachScreen(sight, (shot, at) => {
     const b = laid(shot), wide = b.tray.w / b.point, text = `at ${at} the off tray is ${beside(b.tray, b.point)}`;
     const [lo, hi] = range("P208.wide"), e = RANGE_PX / b.point;
-    if (wide < lo - e) fail(`[aspect: narrow] [needs: P203 P204 P205] ${text}`);
-    if (wide > hi + e) fail(`[aspect: wide] [needs: P203 P204 P205] ${text}`);
+    if (wide < lo - e) fail(`[aspect: narrow] [needs: P111 P203 P205] ${text}`);
+    if (wide > hi + e) fail(`[aspect: wide] [needs: P111 P203 P205] ${text}`);
   });
 });
 
