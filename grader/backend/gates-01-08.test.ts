@@ -1347,7 +1347,8 @@ describe("Backgammon backend gates 01-08", () => {
       const entryClause =
         entries.length === 0
           ? `your engine offers no way in off the bar at all, though ${entryText(scene.entries)} ${scene.entries.length === 1 ? "is" : "are"} open`
-          : `your engine offers ${entryText(entries)}`;
+          : // Name the ways in as well as what it offers: a checker coming in on the wrong side is told where it should come in (12-22).
+            `your engine offers ${entryText(entries)}, ${scene.entries.length ? `and the ${scene.entries.length === 1 ? "way in is" : "ways in are"} ${entryText(scene.entries)}` : "and there is no way in"}`;
       expect(
         norm(entries),
         `[aspect: entries] [needs: G40] ${prefix}, ${entryClause}`,

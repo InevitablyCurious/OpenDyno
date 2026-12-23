@@ -318,11 +318,11 @@
       "text": {
         "must": [
           "black to play a 4 and 5",
-          "bar to 21 and bar to 20"
+          "bar to 21 and bar to 20",
+          "and the ways in are bar to 4 and bar to 5"
         ],
         "must_not": [
-          "white to play",
-          "bar to 4 and bar to 5"
+          "white to play"
         ]
       }
     }
@@ -352,11 +352,11 @@
       "text": {
         "must": [
           "white to play a 2 and 1",
-          "bar to 2 and bar to 1"
+          "bar to 2 and bar to 1",
+          "and the ways in are bar to 23 and bar to 24"
         ],
         "must_not": [
-          "black to play",
-          "bar to 23 and bar to 24"
+          "black to play"
         ]
       }
     }
@@ -386,10 +386,9 @@
       "text": {
         "must": [
           "black to play a 4 and 5",
-          "offers bar to 4"
+          "offers bar to 4, and the ways in are bar to 4 and bar to 5"
         ],
         "must_not": [
-          "bar to 5",
           "bar to 21"
         ]
       }
