@@ -430,6 +430,18 @@ _ROLL_MOMENT_PHRASES = {
 }
 
 
+# THE WHOLE RULE AT THE MOMENT IT SWINGS (12-23, run 1798000481): the model
+# alternated three times between the opening throw ignoring the queue and the
+# computer's opening turn using it. Each line now carries the other half.
+_ROLL_MOMENT_RULES = {
+    "opening": (
+        " The opening throw takes a queued roll as the player's die then the computer's;"
+        " the computer's opening turn that follows plays those two numbers and throws"
+        " nothing, so a later queued roll waits for the next throw."
+    ),
+}
+
+
 def _roll_moment_phrase(moment: str | None) -> str:
     """The refused roll's moment in words, or 'the roll that followed' when unknown."""
     return _ROLL_MOMENT_PHRASES.get(moment, "the roll that followed")
@@ -689,7 +701,7 @@ def setup_refusal_line(observed: str, *, pass_kind: str) -> str | None:
             sent=_dice_words(r.group("sent")),
             rolled=_dice_words(r.group("rolled")),
             moment=_roll_moment_phrase(r.group("moment")),
-        )
+        ) + _ROLL_MOMENT_RULES.get(r.group("moment") or "", "")
     if h := _SETUP_HTTP_RE.search(first):
         if pass_kind == "repeat":
             return f"They sent your debug endpoint the same setup again and it still answers HTTP {h.group('code')}."
