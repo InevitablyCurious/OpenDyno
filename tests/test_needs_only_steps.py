@@ -11,8 +11,8 @@ message is normalised by stripping every `[needs: …]` marker and collapsing
 whitespace, so a genuine duplicate of a pinned assertion lands on the same key
 while a brand-new sentence on an already-pinned set does NOT. A step that adds
 a new measurement to a known set therefore still fails, until someone gives it
-its own `[aspect:]` or pins that exact set + message. Today 57 needs-sets, 107
-(set, message) keys and 212 sites are pinned.
+its own `[aspect:]` or pins that exact set + message. Today 58 needs-sets, 108
+(set, message) keys and 213 sites are pinned.
 
 The scan is static, and honest about it: a marker built inside a `${…}`
 interpolation is invisible here (only the literal text around it is read); the
@@ -340,6 +340,42 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
     frozenset({"G52"}): (
         "G15's ask helper prepends this only on a refused bear-off (to === 25), the exact move G52 judges; the stop line it rides carries no aspect, so the marker stands alone",
         ("",),
+    ),
+    frozenset(
+        {
+            "E01",
+            "E02",
+            "E03",
+            "E04",
+            "E05",
+            "E06",
+            "E08",
+            "E09",
+            "E10",
+            "G01",
+            "G02",
+            "G03",
+            "G04",
+            "G06",
+            "G07",
+            "G08",
+            "G09",
+            "G10",
+            "G17",
+            "G18",
+            "G19",
+            "G40",
+            "G44",
+            "G45",
+            "G46",
+            "G47",
+            "G48",
+            "G49",
+            "G50",
+        }
+    ): (
+        "G53's reference-corpus first-difference line waits on every engine check it subsumes",
+        ("with , and , your engine's gave where the rules give",),
     ),
     frozenset({"P501", "P601"}): (
         "a button that is not on screen measures what P501/P601 judge (buttons and info showing)",

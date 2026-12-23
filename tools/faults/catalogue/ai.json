@@ -329,16 +329,16 @@
   {
     "id": "AI-CBD-OWNER-IGNORE",
     "phase": "ai",
-    "rule": "The AI's cube function may ignore cube ownership at the function level — ownership is server state, judged by G24, never the function.",
+    "rule": "The AI's cube function must not offer a double when it does not hold the cube — removing the owner guard is caught by G12.cubeheld.",
     "side": "n-a",
-    "spec": "grader/backend/gates-09-12.test.ts:423-429 (deliberate non-check); golden/src/ai.ts:244-246",
+    "spec": "chunk-02.md:21,37; golden/src/ai.ts:244-246; grader/backend/gates-09-12.test.ts (G12 cubeheld)",
     "plant": {
       "replace": [
-        {"file": "src/ai.ts", "old": "  if (cube.owner !== null && cube.owner !== player) {\n    return { action: \"no-double\", reasoning: \"AI does not hold the cube.\" };\n  }\n", "new": "  // cube ownership is server state (G24); the function's contract does not pin it\n"}
+        {"file": "src/ai.ts", "old": "  if (cube.owner !== null && cube.owner !== player) {\n    return { action: \"no-double\", reasoning: \"AI does not hold the cube.\" };\n  }\n", "new": "  // owner guard removed — the cube function now offers on a cube it does not hold\n"}
       ]
     },
     "checks": 2,
-    "expect": {"pass": true}
+    "expect": {"told": {"check": "G12", "aspect": "cubeheld", "stage": 17}, "text": {"must": ["in its hands"]}}
   },
   {
     "id": "AI-G14-ENGINE-NAMES-SIDE",
@@ -436,5 +436,87 @@
         "must_not": ["winProbability", "chooseMoves", "shouldAiDouble"]
       }
     }
+  },
+  {
+    "id": "AI-G40-EVALUATE",
+    "phase": "ai",
+    "rule": "evaluate(b, player) returns a scalar quality score as a number.",
+    "side": "both",
+    "spec": "chunk-02.md:10; golden/src/ai.ts:73",
+    "plant": {
+      "replace": [
+        {"file": "src/ai.ts", "old": "  return score;", "new": "  return String(score);"}
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {"check": "G40", "aspect": "evaluate", "stage": 1},
+      "text": {
+        "must": ["a number"],
+        "first": {"must": ["scalar quality score"]}
+      }
+    }
+  },
+  {
+    "id": "AI-WINPROB-NUMBER",
+    "phase": "ai",
+    "rule": "winProbability returns a number.",
+    "side": "n-a",
+    "spec": "chunk-02.md:34; golden/src/ai.ts:222",
+    "plant": {
+      "replace": [
+        {"file": "src/ai.ts", "old": "  if (total === 0) return 0.5;", "new": "  if (total === 0) return \"0.5\";"}
+      ]
+    },
+    "checks": ["G22"],
+    "expect": {
+      "told": {"check": "G22", "aspect": "number", "stage": 17},
+      "text": {"must": ["a number"]}
+    }
+  },
+  {
+    "id": "AI-WINPROB-BOUNDARY-PASS",
+    "phase": "ai",
+    "rule": "winProbability still returns a number in [0, 1] (exactly 0) (just-inside control).",
+    "side": "n-a",
+    "spec": "chunk-02.md:34",
+    "plant": {
+      "replace": [
+        {"file": "src/ai.ts", "old": "  return Math.max(0.02, Math.min(0.98, prob));", "new": "  return 0;"}
+      ]
+    },
+    "checks": ["G22", "G40"],
+    "expect": {"pass": true}
+  },
+  {
+    "id": "AI-CUBE-CUBEHELD",
+    "phase": "ai",
+    "rule": "shouldAiDouble holds (no-double) when the AI does not hold the cube.",
+    "side": "black",
+    "spec": "chunk-02.md:21,37; golden/src/ai.ts:245",
+    "plant": {
+      "replace": [
+        {"file": "src/ai.ts", "old": "  if (cube.owner !== null && cube.owner !== player) {", "new": "  if (cube.owner === null && cube.owner === player) {"}
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {"check": "G12", "aspect": "cubeheld", "stage": 17},
+      "text": {"must": ["in its hands"]}
+    }
+  },
+  {
+    "id": "AI-CUBE-THRESHOLD-PASS",
+    "phase": "ai",
+    "rule": "shouldAiAccept still accepts at the take point with a strict greater-than (boundary-equivalent control).",
+    "side": "n-a",
+    "spec": "chunk-02.md:36",
+    "plant": {
+      "replace": [
+        {"file": "src/ai.ts", "old": "  if (wp >= takePoint) {", "new": "  if (wp > takePoint) {"}
+      ]
+    },
+    "checks": 2,
+    "expect": {"pass": true}
   }
 ]

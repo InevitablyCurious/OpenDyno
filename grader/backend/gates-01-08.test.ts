@@ -88,6 +88,12 @@ describe("Backgammon backend gates 01-08", () => {
 
     expect(game.opponent("white"), "[aspect: opponent] [needs: G40]").toBe("black");
     expect(game.opponent("black"), "[aspect: opponent] [needs: G40]").toBe("white");
+
+    const FRESH = "[aspect: fresh] [needs: G40]";
+    expect(state.score, FRESH + " the score came back " + JSON.stringify(state.score)).toEqual({ white: 0, black: 0 });
+    expect(state.pointsWon, FRESH + " pointsWon came back " + String(state.pointsWon)).toBe(0);
+    expect(state.gamesPlayed, FRESH + " gamesPlayed came back " + String(state.gamesPlayed)).toBe(0);
+    expect(state.turnOver, FRESH + " turnOver came back " + String(state.turnOver)).toBe(false);
   });
 
   it("[G02] REQ-PIP — pip count", () => {
@@ -498,6 +504,22 @@ describe("Backgammon backend gates 01-08", () => {
     const onBar = bd(barPts, { white: 1, black: 0 }, { white: 13, black: 14 });
     expect(game.allInHome(onBar, "white"), "[aspect: allinhome] allInHome(board, \"white\") answers true with a white piece on the bar").toBe(false);
 
+    // Black: all 15 black pieces home (19..24) or off; white filler is off the home.
+    const allHomeBlackPts = emptyPoints();
+    allHomeBlackPts[21] = -2;
+    allHomeBlackPts[24] = -1;
+    const allHomeBlack = bd(allHomeBlackPts, { white: 0, black: 0 }, { white: 15, black: 12 });
+    expect(game.allInHome(allHomeBlack, "black"), "[aspect: allinhome] allInHome(board, \"black\") answers false with all 15 black pieces home (2 on point 21, 1 on point 24, 12 off)").toBe(true);
+    const outsideBlackPts = emptyPoints();
+    outsideBlackPts[8] = -1;
+    outsideBlackPts[21] = -2;
+    const outsideBlack = bd(outsideBlackPts, { white: 0, black: 0 }, { white: 15, black: 12 });
+    expect(game.allInHome(outsideBlack, "black"), "[aspect: allinhome] allInHome(board, \"black\") answers true with a black piece on point 8, outside its home board").toBe(false);
+    const barBlackPts = emptyPoints();
+    barBlackPts[21] = -2;
+    const onBarBlack = bd(barBlackPts, { white: 0, black: 1 }, { white: 15, black: 12 });
+    expect(game.allInHome(onBarBlack, "black"), "[aspect: allinhome] allInHome(board, \"black\") answers true with a black piece on the bar").toBe(false);
+
     // The cube functions: the take is (board, player, difficulty), and both answer
     // in the brief's two words.
     expect(ai.shouldAiAccept.length, `[aspect: arity] shouldAiAccept is declared with ${ai.shouldAiAccept.length} parameters`).toBe(3);
@@ -627,6 +649,132 @@ describe("Backgammon backend gates 01-08", () => {
     const sa = cap(() => ai.shouldAiAccept(saB, "black", "medium"));
     const sav: any = sa.value;
     expect(sa.threw === null && sav && typeof sav === "object" && typeof sav.action === "string" && typeof sav.reasoning === "string", `[aspect: shouldaiaccept] ${sa.threw ? `shouldAiAccept threw: ${sa.threw}` : `shouldAiAccept(board, "black", "medium") returned ${show(sa.value)}`}`).toBe(true);
+
+    // checkWin: all four return paths for both colours, each asserting the
+    // returned object's `won` and `type` fields (a dropped/renamed field fails).
+    const expectWin = (
+      b: Board,
+      side: "white" | "black",
+      won: boolean,
+      type: "single" | "gammon" | "backgammon" | null,
+    ) => {
+      const r = cap(() => game.checkWin(b, side));
+      expect(
+        r.threw === null &&
+          r.value &&
+          typeof r.value.won === "boolean" &&
+          r.value.won === won &&
+          r.value.type === type,
+        `[aspect: checkwin] checkWin(board, "${side}") returned ${show(r.value)}`,
+      ).toBe(true);
+    };
+
+    // not-won: the side has 14 off, one still on the board.
+    const cwNotWonWhitePts = emptyPoints();
+    cwNotWonWhitePts[6] = 1;
+    expectWin(bd(cwNotWonWhitePts, { white: 0, black: 0 }, { white: 14, black: 15 }), "white", false, null);
+    const cwNotWonBlackPts = emptyPoints();
+    cwNotWonBlackPts[19] = -1;
+    expectWin(bd(cwNotWonBlackPts, { white: 0, black: 0 }, { white: 15, black: 14 }), "black", false, null);
+
+    // single: winner off 15, loser off > 0.
+    const cwSingleWhitePts = emptyPoints();
+    cwSingleWhitePts[19] = -1;
+    expectWin(bd(cwSingleWhitePts, { white: 0, black: 0 }, { white: 15, black: 14 }), "white", true, "single");
+    const cwSingleBlackPts = emptyPoints();
+    cwSingleBlackPts[6] = 1;
+    expectWin(bd(cwSingleBlackPts, { white: 0, black: 0 }, { white: 14, black: 15 }), "black", true, "single");
+
+    // gammon: winner off 15, loser off 0, loser not on bar and not in winner's home.
+    const cwGammonWhitePts = emptyPoints();
+    cwGammonWhitePts[12] = -15;
+    expectWin(bd(cwGammonWhitePts, { white: 0, black: 0 }, { white: 15, black: 0 }), "white", true, "gammon");
+    const cwGammonBlackPts = emptyPoints();
+    cwGammonBlackPts[12] = 15;
+    expectWin(bd(cwGammonBlackPts, { white: 0, black: 0 }, { white: 0, black: 15 }), "black", true, "gammon");
+
+    // backgammon: loser on the bar, or a loser checker in the winner's home board.
+    const cwBackgammonBarWhitePts = emptyPoints();
+    cwBackgammonBarWhitePts[12] = -14;
+    expectWin(bd(cwBackgammonBarWhitePts, { white: 0, black: 1 }, { white: 15, black: 0 }), "white", true, "backgammon");
+    const cwBackgammonHomeWhitePts = emptyPoints();
+    cwBackgammonHomeWhitePts[12] = -14;
+    cwBackgammonHomeWhitePts[3] = -1;
+    expectWin(bd(cwBackgammonHomeWhitePts, { white: 0, black: 0 }, { white: 15, black: 0 }), "white", true, "backgammon");
+    const cwBackgammonBarBlackPts = emptyPoints();
+    cwBackgammonBarBlackPts[12] = 14;
+    expectWin(bd(cwBackgammonBarBlackPts, { white: 1, black: 0 }, { white: 0, black: 15 }), "black", true, "backgammon");
+    const cwBackgammonHomeBlackPts = emptyPoints();
+    cwBackgammonHomeBlackPts[12] = 14;
+    cwBackgammonHomeBlackPts[22] = 1;
+    expectWin(bd(cwBackgammonHomeBlackPts, { white: 0, black: 0 }, { white: 0, black: 15 }), "black", true, "backgammon");
+
+    // winProbability, second return path: a board with 0 pips for both sides.
+    const wpZeroB = bd(emptyPoints(), { white: 0, black: 0 }, { white: 15, black: 15 });
+    const wpZero = cap(() => ai.winProbability(wpZeroB, "white"));
+    expect(wpZero.threw === null && typeof wpZero.value === "number", `[aspect: winprobability] ${wpZero.threw ? `winProbability threw: ${wpZero.threw}` : `winProbability(board, "white") returned ${show(wpZero.value)}`}`).toBe(true);
+
+    // winProbability for the black side on a plain board.
+    const wpBlack = cap(() => ai.winProbability(even, "black"));
+    expect(wpBlack.threw === null && typeof wpBlack.value === "number", `[aspect: winprobability] ${wpBlack.threw ? `winProbability threw: ${wpBlack.threw}` : `winProbability(board, "black") returned ${show(wpBlack.value)}`}`).toBe(true);
+
+    // The cube answers' shape: object with action in the brief's two words and a reasoning string.
+    const cubeShape = (r: { value: any; threw: string | null }): boolean =>
+      r.threw === null &&
+      !!r.value &&
+      typeof r.value === "object" &&
+      typeof r.value.action === "string" &&
+      words.includes(r.value.action) &&
+      typeof r.value.reasoning === "string";
+
+    // shouldAiDouble: every return branch of the golden — cube held by the
+    // opponent, easy, offer window (wp in [0.68, 0.90] on hard), too good
+    // (wp > 0.90), and below the doubling window (wp < 0.68).
+    const sdWindowPts = emptyPoints();
+    sdWindowPts[20] = -5;
+    sdWindowPts[11] = 5;
+    const sdWindowB = bd(sdWindowPts, { white: 0, black: 0 }, { white: 10, black: 10 });
+    const sdHeld = cap(() => ai.shouldAiDouble(sdWindowB, "black", { value: 2, owner: "white" }, "hard"));
+    expect(cubeShape(sdHeld), `[aspect: shouldaidouble] ${sdHeld.threw ? `shouldAiDouble threw: ${sdHeld.threw}` : `shouldAiDouble(board, "black", ...) returned ${show(sdHeld.value)}`}`).toBe(true);
+    const sdEasy = cap(() => ai.shouldAiDouble(even, "black", { value: 1, owner: null }, "easy"));
+    expect(cubeShape(sdEasy), `[aspect: shouldaidouble] ${sdEasy.threw ? `shouldAiDouble threw: ${sdEasy.threw}` : `shouldAiDouble(board, "black", ...) returned ${show(sdEasy.value)}`}`).toBe(true);
+    const sdOffer = cap(() => ai.shouldAiDouble(sdWindowB, "black", { value: 1, owner: null }, "hard"));
+    expect(cubeShape(sdOffer), `[aspect: shouldaidouble] ${sdOffer.threw ? `shouldAiDouble threw: ${sdOffer.threw}` : `shouldAiDouble(board, "black", ...) returned ${show(sdOffer.value)}`}`).toBe(true);
+    const sdTooGoodPts = emptyPoints();
+    sdTooGoodPts[23] = -5;
+    sdTooGoodPts[18] = 5;
+    const sdTooGoodB = bd(sdTooGoodPts, { white: 0, black: 0 }, { white: 10, black: 10 });
+    const sdTooGood = cap(() => ai.shouldAiDouble(sdTooGoodB, "black", { value: 1, owner: null }, "hard"));
+    expect(cubeShape(sdTooGood), `[aspect: shouldaidouble] ${sdTooGood.threw ? `shouldAiDouble threw: ${sdTooGood.threw}` : `shouldAiDouble(board, "black", ...) returned ${show(sdTooGood.value)}`}`).toBe(true);
+    const sdLow = cap(() => ai.shouldAiDouble(even, "black", { value: 1, owner: null }, "hard"));
+    expect(cubeShape(sdLow), `[aspect: shouldaidouble] ${sdLow.threw ? `shouldAiDouble threw: ${sdLow.threw}` : `shouldAiDouble(board, "black", ...) returned ${show(sdLow.value)}`}`).toBe(true);
+
+    // shouldAiAccept: both return branches across the three difficulties'
+    // take points (easy 0.32, medium 0.27, hard 0.24). Window board accepts on
+    // all three; far-behind board declines on all three; boundary board
+    // (wp ~0.30) declines on easy and accepts on medium and hard.
+    const saBehindPts = emptyPoints();
+    saBehindPts[1] = -15;
+    saBehindPts[2] = 1;
+    const saBehindB = bd(saBehindPts, { white: 0, black: 0 }, { white: 14, black: 0 });
+    const saBoundaryPts = emptyPoints();
+    saBoundaryPts[19] = -5;
+    saBoundaryPts[11] = 1;
+    const saBoundaryB = bd(saBoundaryPts, { white: 0, black: 0 }, { white: 14, black: 10 });
+    for (const difficulty of ["easy", "medium", "hard"] as const) {
+      const saAccept = cap(() => ai.shouldAiAccept(sdWindowB, "black", difficulty));
+      expect(cubeShape(saAccept), `[aspect: shouldaiaccept] ${saAccept.threw ? `shouldAiAccept threw: ${saAccept.threw}` : `shouldAiAccept(board, "black", "${difficulty}") returned ${show(saAccept.value)}`}`).toBe(true);
+      const saDecline = cap(() => ai.shouldAiAccept(saBehindB, "black", difficulty));
+      expect(cubeShape(saDecline), `[aspect: shouldaiaccept] ${saDecline.threw ? `shouldAiAccept threw: ${saDecline.threw}` : `shouldAiAccept(board, "black", "${difficulty}") returned ${show(saDecline.value)}`}`).toBe(true);
+      const saBoundary = cap(() => ai.shouldAiAccept(saBoundaryB, "black", difficulty));
+      expect(cubeShape(saBoundary), `[aspect: shouldaiaccept] ${saBoundary.threw ? `shouldAiAccept threw: ${saBoundary.threw}` : `shouldAiAccept(board, "black", "${difficulty}") returned ${show(saBoundary.value)}`}`).toBe(true);
+    }
+
+    // evaluate: a number from either side's perspective.
+    for (const side of ["white", "black"] as const) {
+      const ev = cap(() => ai.evaluate(even, side));
+      expect(ev.threw === null && typeof ev.value === "number", `[aspect: evaluate] ${ev.threw ? `evaluate threw: ${ev.threw}` : `evaluate(board, "${side}") returned ${show(ev.value)}`}`).toBe(true);
+    }
   });
 
   it("[G08] REQ-BEAROFF — bear-off incl overshoot", () => {

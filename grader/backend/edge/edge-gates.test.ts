@@ -374,4 +374,192 @@ describe("Backgammon edge gates", () => {
       ).toBe(0);
     }
   });
+
+  // G53 pins every engine rule function against the reference (golden) over a
+  // deterministic, seeded corpus: curated rule scenes plus a seeded golden walk.
+  // It speaks only in [needs:] tokens (no [aspect:]) so its line is a needs-only base.
+  it("[G53] REQ-XFUNC — every engine function agrees with the reference over a seeded corpus", () => {
+    type Scene = { board: Board; side: "white" | "black"; dice: number[] };
+
+    const safe = <T,>(f: () => T, fallback: T): T => {
+      try {
+        return f();
+      } catch {
+        return fallback;
+      }
+    };
+    const show = (x: unknown): string => {
+      try {
+        if (x === undefined) return "undefined";
+        if (x === null) return "null";
+        if (typeof x === "string") return JSON.stringify(x);
+        if (typeof x === "number" || typeof x === "boolean") return String(x);
+        return JSON.stringify(x);
+      } catch {
+        return "<unrenderable>";
+      }
+    };
+    const fresh = (b: Board): Board => golden.cloneBoard(b);
+    const moveSet = (v: unknown): string[] => {
+      if (!Array.isArray(v)) return [];
+      const keys = new Set<string>();
+      for (const m of v) {
+        const mv = m as { from?: unknown; to?: unknown; die?: unknown };
+        keys.add(`${mv.from}|${mv.to}|${mv.die}`);
+      }
+      return [...keys].sort();
+    };
+    const boardSet = (v: unknown): string[] => {
+      if (!Array.isArray(v)) return [];
+      const keys = new Set<string>();
+      for (const s of v) keys.add(boardKey((s as { board: Board }).board));
+      return [...keys].sort();
+    };
+    const winKey = (v: any): string => JSON.stringify({ won: v?.won, type: v?.type });
+    const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+    const mkBoard = (
+      points: Record<number, number>,
+      opts: { bar?: { white: number; black: number }; off?: { white: number; black: number } } = {},
+    ): Board => {
+      const b = emptyBoard();
+      for (const [p, n] of Object.entries(points)) b.points[Number(p)] = n;
+      if (opts.bar) b.bar = { ...opts.bar };
+      if (opts.off) b.off = { ...opts.off };
+      return b;
+    };
+
+    // Curated legal scenes (15 checkers per side, black negative): both sides'
+    // exact bear-off, overshoot (highest point only), bar entry (open and shut
+    // out), blocked points, own-point landings, doubles, higher-die-only rolls,
+    // and every checkWin classification.
+    const curated: Scene[] = [
+      { board: mkBoard({ 4: 1, 6: 1, 24: -1 }, { off: { white: 13, black: 14 } }), side: "white", dice: [4, 6] },
+      { board: mkBoard({ 3: 1, 6: 1, 22: -1 }, { off: { white: 13, black: 14 } }), side: "white", dice: [5, 3] },
+      { board: mkBoard({ 1: 1, 21: -1, 19: -1 }, { off: { white: 14, black: 13 } }), side: "black", dice: [4, 6] },
+      { board: mkBoard({ 3: 1, 22: -1, 19: -1 }, { off: { white: 14, black: 13 } }), side: "black", dice: [5, 3] },
+      { board: mkBoard({ 13: 5, 8: 3, 6: 5, 1: -2, 12: -5, 17: -3, 19: -5 }, { bar: { white: 1, black: 0 }, off: { white: 1, black: 0 } }), side: "white", dice: [3, 5] },
+      { board: mkBoard({ 24: 2, 13: 5, 8: 3, 6: 5 }, { bar: { white: 0, black: 1 }, off: { white: 0, black: 14 } }), side: "black", dice: [4, 2] },
+      { board: mkBoard({ 1: -3, 19: -2, 20: -2, 21: -2, 22: -2, 23: -2, 24: -2 }, { bar: { white: 1, black: 0 }, off: { white: 14, black: 0 } }), side: "white", dice: [2, 5] },
+      { board: mkBoard({ 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 24: 3 }, { bar: { white: 0, black: 1 }, off: { white: 0, black: 14 } }), side: "black", dice: [2, 5] },
+      { board: mkBoard({ 10: 2, 13: 5, 6: 5, 8: -2, 1: -2, 12: -5, 17: -3, 19: -3 }, { off: { white: 3, black: 0 } }), side: "white", dice: [4, 2] },
+      { board: mkBoard({ 15: -2, 12: -5, 19: -5, 17: 2, 24: 2, 13: 5, 8: 3, 6: 3 }, { off: { white: 0, black: 3 } }), side: "black", dice: [4, 2] },
+      { board: mkBoard({ 10: 2, 8: 2, 6: 5, 1: -2, 12: -5, 17: -3, 19: -3 }, { off: { white: 6, black: 2 } }), side: "white", dice: [2, 6] },
+      { board: mkBoard({ 15: -2, 17: -2, 19: -5, 24: 2, 13: 5, 8: 3, 6: 3 }, { off: { white: 2, black: 6 } }), side: "black", dice: [2, 6] },
+      { board: mkBoard({ 6: 1, 5: 1, 24: -1 }, { off: { white: 13, black: 14 } }), side: "white", dice: [2, 2, 2, 2] },
+      { board: mkBoard({ 19: -1, 20: -1, 1: 1 }, { off: { white: 14, black: 13 } }), side: "black", dice: [2, 2, 2, 2] },
+      { board: mkBoard({ 7: 1, 4: -2, 1: -2, 12: -5, 17: -3, 19: -3 }, { off: { white: 14, black: 0 } }), side: "white", dice: [1, 2] },
+      { board: mkBoard({ 18: -1, 21: 2, 24: 2, 13: 5, 8: 3, 6: 3 }, { off: { white: 0, black: 14 } }), side: "black", dice: [1, 2] },
+      { board: mkBoard({ 24: -2 }, { off: { white: 15, black: 13 } }), side: "white", dice: [3, 5] },
+      { board: mkBoard({ 1: 1 }, { off: { white: 14, black: 15 } }), side: "black", dice: [3, 5] },
+      { board: mkBoard({ 12: -5, 13: -5, 14: -5 }, { off: { white: 15, black: 0 } }), side: "white", dice: [3, 5] },
+      { board: mkBoard({ 1: 5, 2: 5, 3: 5 }, { off: { white: 0, black: 15 } }), side: "black", dice: [3, 5] },
+      { board: mkBoard({ 1: -1, 19: -5, 20: -5, 21: -4 }, { off: { white: 15, black: 0 } }), side: "white", dice: [3, 5] },
+      { board: mkBoard({ 24: 1, 8: 3, 13: 5, 6: 6 }, { off: { white: 0, black: 15 } }), side: "black", dice: [3, 5] },
+    ];
+
+    const mulberry32 = (seed: number): (() => number) => {
+      let t = seed >>> 0;
+      return () => {
+        t += 0x6d2b79f5;
+        let r = Math.imul(t ^ (t >>> 15), 1 | t);
+        r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
+        return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+      };
+    };
+    const rollDice = (rng: () => number): number[] => {
+      const d1 = 1 + Math.floor(rng() * 6);
+      const d2 = 1 + Math.floor(rng() * 6);
+      return d1 === d2 ? [d1, d1, d1, d1] : [d1, d2];
+    };
+    const startBoard = (): Board => ({
+      points: golden.startingPoints(),
+      bar: { white: 0, black: 0 },
+      off: { white: 0, black: 0 },
+    });
+
+    // A deterministic walk from the starting position for a fixed number of
+    // half-turns, built with golden functions only; reset on a win and alternate
+    // sides. Positions whose allSequences (either side) would exceed 400 boards
+    // are skipped to keep golden runtime small.
+    const rng = mulberry32(0x53c0ffee);
+    let walkBoard: Board = startBoard();
+    let walkSide: "white" | "black" = "white";
+    const walkScenes: Scene[] = [];
+    for (let halfTurn = 0; halfTurn < 120; halfTurn += 1) {
+      if (golden.checkWin(walkBoard, "white").won || golden.checkWin(walkBoard, "black").won) {
+        walkBoard = startBoard();
+        walkSide = "white";
+      }
+      const side = walkSide;
+      const dice = rollDice(rng);
+      const ownSize = golden.allSequences(golden.cloneBoard(walkBoard), side, dice).length;
+      const oppSize = golden.allSequences(golden.cloneBoard(walkBoard), golden.opponent(side), dice).length;
+      if (ownSize <= 400 && oppSize <= 400) {
+        walkScenes.push({ board: golden.cloneBoard(walkBoard), side, dice });
+      }
+      const next = golden.cloneBoard(walkBoard);
+      let remaining = dice.slice();
+      while (remaining.length > 0) {
+        const moves = golden.legalMovesNow(golden.cloneBoard(next), side, remaining);
+        if (moves.length === 0) break;
+        const picked = moves[Math.floor(rng() * moves.length)];
+        golden.applyMove(next, side, picked);
+        const at = remaining.indexOf(picked.die);
+        if (at < 0) break;
+        remaining = remaining.slice(0, at).concat(remaining.slice(at + 1));
+      }
+      walkBoard = next;
+      if (golden.checkWin(walkBoard, side).won) {
+        walkBoard = startBoard();
+        walkSide = "white";
+      } else {
+        walkSide = golden.opponent(side);
+      }
+    }
+
+    const scenes = curated.concat(walkScenes);
+
+    for (const scene of scenes) {
+      const { board, side, dice } = scene;
+      const pos = describePosition(board).replace(/; dice left none$/, "");
+      const play = toPlay(side, dice);
+      const report = (fn: string, gotRaw: unknown, wantRaw: unknown): void => {
+        const got = show(gotRaw);
+        const want = show(wantRaw);
+        const message = `[needs: G01 G02 G03 G04 G06 G07 G08 G09 G10 G17 G18 G19 G44 G45 G46 G47 G48 G49 G50 E01 E02 E03 E04 E05 E06 E08 E09 E10 G40] with ${pos}, and ${play}, your engine's ${fn} gave ${got} where the rules give ${want}`;
+        expect(false, message).toBeTruthy();
+      };
+
+      const wantLM = moveSet(golden.legalMovesNow(fresh(board), side, dice));
+      const gotLM = safe(() => moveSet(game.legalMovesNow(fresh(board), side, dice)), [] as string[]);
+      if (!same(gotLM, wantLM)) report("legalMovesNow", gotLM, wantLM);
+
+      const wantMP = golden.maxPlies(fresh(board), side, dice);
+      const gotMP = safe(() => game.maxPlies(fresh(board), side, dice), null as unknown);
+      if (gotMP !== wantMP) report("maxPlies", gotMP, wantMP);
+
+      for (const die of dice) {
+        const wantSM = moveSet(golden.singleMoves(fresh(board), side, die));
+        const gotSM = safe(() => moveSet(game.singleMoves(fresh(board), side, die)), [] as string[]);
+        if (!same(gotSM, wantSM)) report("singleMoves", gotSM, wantSM);
+      }
+
+      const wantSeq = boardSet(golden.allSequences(fresh(board), side, dice));
+      const gotSeq = safe(() => boardSet(game.allSequences(fresh(board), side, dice)), [] as string[]);
+      if (!same(gotSeq, wantSeq)) report("allSequences", gotSeq, wantSeq);
+
+      const wantPip = golden.pipCount(fresh(board), side);
+      const gotPip = safe(() => game.pipCount(fresh(board), side), null as unknown);
+      if (gotPip !== wantPip) report("pipCount", gotPip, wantPip);
+
+      const wantWin = golden.checkWin(fresh(board), side);
+      const gotWin = safe(() => game.checkWin(fresh(board), side), null as unknown);
+      if (winKey(gotWin) !== winKey(wantWin)) report("checkWin", gotWin, wantWin);
+
+      const wantHome = golden.allInHome(fresh(board), side);
+      const gotHome = safe(() => game.allInHome(fresh(board), side), null as unknown);
+      if (gotHome !== wantHome) report("allInHome", gotHome, wantHome);
+    }
+  });
 });

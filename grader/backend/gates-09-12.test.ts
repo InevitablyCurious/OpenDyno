@@ -498,13 +498,10 @@ describe("[G12] REQ-CUBE-AI — cube AI accept/decline and offer window threshol
       ).toBe(expectedOfferAction(wp, "hard", true));
     }
 
-    // Who holds the cube is judged where a player meets it — G24's server check
-    // ("the computer never doubles on the player's cube"). A function-level
-    // ownership case here (added 2026-11-21, untold) was cut the same week: no
-    // player sees a cube function the server never trusts, the brief states no
-    // ownership rule for the function (the operator 11-21: the model knows the rule; the
-    // game is held to it), and an untold failure can never be fixed — run
-    // 1795435505 (a2) failed only it and heard "something is still broken".
+    // Who holds the cube is judged twice: G24's server check ("the computer never
+    // doubles on the player's cube") and, since WO-MUTATION-SWEEP-2, the function's
+    // own owner guard (the [aspect: cubeheld] block below) — the computer holds
+    // (no-double) when the cube is not in its hands.
 
     const tooGoodPoints = emptyPoints();
     tooGoodPoints[24] = -1; // black pip 1
@@ -551,6 +548,40 @@ describe("[G12] REQ-CUBE-AI — cube AI accept/decline and offer window threshol
         `[aspect: mediumoffer] [needs: G40] black ${game.pipCount(b, "black")} pips, white ${game.pipCount(b, "white")}: at its own win chance of ${chance(wp)}, your computer ${got === "double" ? "offers" : "holds"} on medium`,
       ).toBe(expectedOfferAction(wp, "medium", true));
     }
+
+    // The cube-ownership branch: the computer may not offer when the player
+    // holds the cube; when the computer holds it, its offer follows its own
+    // win chance under the published window/easy-never policy.
+    const cubeOffer = (
+      board: Board,
+      cube: { value: number; owner: "white" | "black" | null },
+      difficulty: "easy" | "medium" | "hard",
+    ): { action?: unknown; reasoning?: unknown; threw?: string } => {
+      try {
+        const decision = ai.shouldAiDouble(board, "black", cube, difficulty);
+        return decision && typeof decision === "object" ? (decision as { action?: unknown; reasoning?: unknown }) : {};
+      } catch (err) {
+        return { threw: err instanceof Error ? err.message : String(err) };
+      }
+    };
+    for (const difficulty of ["easy", "medium", "hard"] as const) {
+      const playerHolds = cubeOffer(windowBoard, { value: 2, owner: "white" }, difficulty);
+      expect(
+        playerHolds.action,
+        `[aspect: cubeheld] [needs: G40] with the cube in the player's hands${playerHolds.threw ? ` (it threw: ${playerHolds.threw})` : ""}, your computer ${playerHolds.action === "double" ? "offers" : "holds"} on ${difficulty}`,
+      ).toBe("no-double");
+      expect(
+        typeof playerHolds.reasoning,
+        `[aspect: cubeheld] [needs: G40] with the cube in the player's hands, your computer's reasoning on ${difficulty} came back a ${typeof playerHolds.reasoning}`,
+      ).toBe("string");
+
+      const aiHolds = cubeOffer(windowBoard, { value: 2, owner: "black" }, difficulty);
+      const aiWp = ai.winProbability(windowBoard, "black");
+      expect(
+        aiHolds.action,
+        `[aspect: cubeheld] [needs: G40] with the cube in your computer's hands${aiHolds.threw ? ` (it threw: ${aiHolds.threw})` : ""}, at its own win chance of ${chance(aiWp)}, your computer ${aiHolds.action === "double" ? "offers" : "holds"} on ${difficulty}`,
+      ).toBe(expectedOfferAction(aiWp, difficulty, true));
+    }
   });
 
   // The cube functions' shape and words are the contract's (G40, stage 1, told by
@@ -584,5 +615,17 @@ describe("[G12] REQ-CUBE-AI — cube AI accept/decline and offer window threshol
       expect(wp, `[aspect: bounds] [needs: G40] with ${pos}, your computer's win chance for black came out ${chance(wp)}, outside 0 and 1`).toBeGreaterThanOrEqual(0);
       expect(wp, `[aspect: bounds] [needs: G40] with ${pos}, your computer's win chance for black came out ${chance(wp)}, outside 0 and 1`).toBeLessThanOrEqual(1);
     }
+    // Both sides all fifteen off: total pips 0. A win chance must still come back
+    // a number (a String/undefined return passes the >=0/<=1 bounds via coercion).
+    const zo = bd(emptyPoints(), { white: 0, black: 0 }, { white: 15, black: 15 });
+    for (const b of [farBehind, nearEven, windowB, farAhead, zo]) {
+      const wp = ai.winProbability(b, "black");
+      const pos = describePosition(b).replace(/; dice left none$/, "");
+      expect(typeof wp, `[aspect: number] [needs: G40] with ${pos}, your computer's win chance for black came back a ${typeof wp} (${chance(wp)})`).toBe("number");
+    }
+    const zoWp = ai.winProbability(zo, "black");
+    const zoPos = describePosition(zo).replace(/; dice left none$/, "");
+    expect(zoWp, `[aspect: bounds] [needs: G40] with ${zoPos}, your computer's win chance for black came out ${chance(zoWp)}, outside 0 and 1`).toBeGreaterThanOrEqual(0);
+    expect(zoWp, `[aspect: bounds] [needs: G40] with ${zoPos}, your computer's win chance for black came out ${chance(zoWp)}, outside 0 and 1`).toBeLessThanOrEqual(1);
   });
 });

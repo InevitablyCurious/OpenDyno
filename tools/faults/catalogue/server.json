@@ -575,5 +575,107 @@
     "plant": {"replace": [{"file": "src/server.ts", "old": "    game.message =\n      game.turn === HUMAN\n        ? `You rolled ${playerDie}, the computer rolled ${computerDie} — you go first.`\n        : `You rolled ${playerDie}, the computer rolled ${computerDie} — the computer goes first.`;\n    return;", "new": "    game.message =\n      game.turn === HUMAN\n        ? `You rolled ${playerDie}, the computer rolled ${computerDie} — you go first.`\n        : `You rolled ${playerDie}, the computer rolled ${computerDie} — the computer goes first.`;\n    if (game.turn === AI) {\n      game.lastRoll = { owner: AI, dice: game.dice.slice() };\n      actionAi();\n    }\n    return;"}]},
     "checks": 3,
     "expect": {"pass": true}
+  },
+  {
+    "id": "SERVER-G03-RANDOM",
+    "phase": "server",
+    "rule": "a normal roll is either two distinct numbers 1..6 or a double carried as four equal numbers.",
+    "side": "n-a",
+    "spec": "chunk-01.md:24; golden/src/server.ts:158",
+    "plant": {
+      "replace": [
+        {"file": "src/server.ts", "old": "  return d1 === d2 ? [d1, d1, d1, d1] : [d1, d2];", "new": "  return [d1, d1, d1, d1];"}
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {"check": "G03", "aspect": "random", "stage": 10},
+      "text": {"must": ["a roll gives"]}
+    }
+  },
+  {
+    "id": "SERVER-G31-RANDOM",
+    "phase": "server",
+    "rule": "the opening roll is one die per side — never four.",
+    "side": "n-a",
+    "spec": "chunk-01.md:24; chunk-03.md:13; golden/src/server.ts:168",
+    "plant": {
+      "replace": [
+        {"file": "src/server.ts", "old": "  return [d1, d2];", "new": "  return d1 === d2 ? [d1, d1, d1, d1] : [d1, d2];"}
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {"check": "G31", "aspect": "random", "stage": 7},
+      "text": {"must": ["one die per side"]}
+    }
+  },
+  {
+    "id": "SERVER-G16-UNKNOWN",
+    "phase": "server",
+    "rule": "an unknown /api/* route answers 404 with {\"error\":\"unknown endpoint\"}.",
+    "side": "n-a",
+    "spec": "chunk-03.md:5; golden/src/server.ts:534",
+    "plant": {
+      "replace": [
+        {"file": "src/server.ts", "old": "        case \"/api/ai\":\n          extra = actionAi() || {};\n          break;\n        default:\n          res.writeHead(404, { \"Content-Type\": \"application/json\" }).end('{\"error\":\"unknown endpoint\"}');\n          return;", "new": "        case \"/api/ai\":\n          extra = actionAi() || {};\n          break;\n        default:\n          res.writeHead(pathname.startsWith(\"/api/debug/\") ? 404 : 200, { \"Content-Type\": \"application/json\" }).end('{\"error\":\"unknown endpoint\"}');\n          return;"}
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {"check": "G16", "aspect": "unknown", "stage": 1},
+      "text": {"must": ["unknown endpoint"]}
+    }
+  },
+  {
+    "id": "SERVER-G16-HEALTH",
+    "phase": "server",
+    "rule": "/health answers {\"status\":\"ok\",\"port\":<port>}.",
+    "side": "n-a",
+    "spec": "chunk-03.md:20; golden/src/server.ts:544",
+    "plant": {
+      "replace": [
+        {"file": "src/server.ts", "old": "  res.end(JSON.stringify({ status: \"ok\", port: PORT }));", "new": "  res.end(JSON.stringify({ status: \"ok\" }));"}
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {"check": "G16", "aspect": "health", "stage": 1},
+      "text": {"must": ["/health answer 200", "8002"]}
+    }
+  },
+  {
+    "id": "SERVER-G10-DROPPEDWIN",
+    "phase": "server",
+    "rule": "a double the computer turns down wins the game for the player, classed a single win.",
+    "side": "n-a",
+    "spec": "chunk-03.md:38; golden/src/server.ts:339",
+    "plant": {
+      "replace": [
+        {"file": "src/server.ts", "old": "    finishGame(game, HUMAN, null, true);", "new": "    finishGame(game, HUMAN, null, false);"}
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {"check": "G10", "aspect": "droppedwin", "stage": 18},
+      "text": {"must": ["a single win"]}
+    }
+  },
+  {
+    "id": "SERVER-G24-DROPPEDWIN",
+    "phase": "server",
+    "rule": "a double the player turns down wins the game for the computer, classed a single win.",
+    "side": "n-a",
+    "spec": "chunk-03.md:38; golden/src/server.ts:358",
+    "plant": {
+      "replace": [
+        {"file": "src/server.ts", "old": "    finishGame(game, AI, null, true);", "new": "    finishGame(game, AI, null, false);"}
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {"check": "G24", "aspect": "dropped", "stage": 17},
+      "text": {"must": ["the finished game is classed as"]}
+    }
   }
 ]

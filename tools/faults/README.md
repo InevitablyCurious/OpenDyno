@@ -79,7 +79,7 @@ would report a lingering zombie as alive.
 
 The board phase is the fourth phase, and it is OPT-IN.
 `python3 -m tools.faults --phase board` runs the board catalogue; `--phase all`
-does NOT include it. Part A's engine + AI + server contract (132 rows) is
+does NOT include it. Part A's engine + AI + server contract (145 rows) is
 deliberately unchanged, so a default run stays exactly what it was.
 
 Board rows carry `layer` (an int `1`..`3`) and grade with BOTH the grader's

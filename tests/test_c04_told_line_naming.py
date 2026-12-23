@@ -71,6 +71,7 @@ EXPECTED_TOKENS = frozenset(
         "G48",
         "G49",
         "G50",
+        "G53",
         "E01",
         "E02",
         "E03",
@@ -91,6 +92,11 @@ PINNED: dict[tuple[str, str], str] = {
         "server-phase aspect — declared only by the phase-3 G03 slug "
         "(server-path-integrity.test.ts:122,125), rolls /api/roll; never told "
         "at phase 1/2."
+    ),
+    ("G03.random", "first"): (
+        "server-phase aspect — declared only by the phase-3 G03 slug "
+        "(server-path-integrity.test.ts:191,195,199), rolls /api/roll; never "
+        "told at phase 1/2."
     ),
     ("G03.nomove", "first"): (
         "server-phase aspect — declared only by the phase-3 G03 slug "
@@ -304,9 +310,9 @@ def _mirror_items():
 # ── tests ────────────────────────────────────────────────────────────────────
 
 
-def test_phase12_token_set_is_the_expected_34() -> None:
+def test_phase12_token_set_is_the_expected_35() -> None:
     assert _phase12_tokens() == EXPECTED_TOKENS
-    assert len(EXPECTED_TOKENS) == 34
+    assert len(EXPECTED_TOKENS) == 35
 
 
 def test_no_forbidden_words_in_phase12_told_lines() -> None:

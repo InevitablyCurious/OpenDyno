@@ -1500,5 +1500,62 @@
         ]
       }
     }
+  },
+  {
+    "id": "ENGINE-G01-FRESH",
+    "phase": "engine",
+    "rule": "createGame returns fresh-game counts (score 0-0, 0 points won, 0 games played, turn not over).",
+    "side": "n-a",
+    "spec": "chunk-01.md:37; golden/src/game.ts createGame",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "    score: { white: 0, black: 0 },",
+          "new": "    score: { white: 1, black: 0 },"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "told": {
+        "check": "G01",
+        "aspect": "fresh",
+        "stage": 6
+      },
+      "text": {
+        "must": [
+          "A new game begins with the score white 0 and black 0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ENGINE-G53",
+    "phase": "engine",
+    "rule": "the engine agrees with the reference on a corpus of reachable positions.",
+    "side": "both",
+    "spec": "golden/src/game.ts:368; G53",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "    for (let p = 1; p <= 6; p++) if (b.points[p] < 0) inWinnerHome = true;",
+          "new": "    for (let p = 2; p <= 6; p++) if (b.points[p] < 0) inWinnerHome = true;"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "told": {
+        "check": "G53",
+        "stage": 20
+      },
+      "text": {
+        "must": [
+          "how the game is played"
+        ]
+      }
+    }
   }
 ]

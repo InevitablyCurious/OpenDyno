@@ -484,7 +484,7 @@
     "spec": "grader/backend/gates-14-30.test.ts G14.unfinished",
     "plant": {
       "replace": [
-        { "file": "src/game.ts", "old": "if (off < 15) return { won: false, type: null };", "new": "if (off < 16) return { won: false, type: null };" }
+        { "file": "src/ai.ts", "old": "const seqs = allSequences(b, player, dice);", "new": "const seqs = allSequences(b, player, dice).filter((s) => s.moves.every((m) => m.to !== 25));" }
       ]
     },
     "checks": 6,

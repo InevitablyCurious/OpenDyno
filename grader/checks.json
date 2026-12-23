@@ -237,6 +237,12 @@
       "how": "For both colours, a mover off the bar with an opponent checker on the bar still generates its ordinary moves and counts its turn.",
       "looks": "code"
     },
+    "G53": {
+      "name": "The engine agrees with the reference game",
+      "what": "On a corpus of reachable positions, the engine's moves, move counts, full-turn sequences, pip counts, win classification and home-board answers all match the reference game.",
+      "how": "Builds a deterministic corpus of legal positions and dice (curated scenes plus a seeded reference walk) and compares the candidate engine against the reference for legalMovesNow, maxPlies, singleMoves, allSequences (compared as the set of resulting boards), pipCount, checkWin and allInHome, for both white and black.",
+      "looks": "code"
+    },
     "G51": {
       "name": "Entering from the bar through the server",
       "what": "The server lists the way in for a checker on the bar, plays it when it is sent, uses up its number, and takes it back on Undo.",
@@ -1750,7 +1756,8 @@
       "stage": 20,
       "name": "Playing: the whole game",
       "checks": [
-        "F98"
+        "F98",
+        "G53"
       ]
     }
   ],

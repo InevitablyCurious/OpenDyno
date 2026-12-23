@@ -139,6 +139,65 @@ describe("Backgammon backend server-path integrity", () => {
       game.maxPlies(board, "white", state.remainingDice),
       "[aspect: doublemoves] [needs: G40]",
     ).toBeGreaterThanOrEqual(3);
+
+    // G03 random: many UNFORCED normal /api/roll answers, with no debug queue.
+    // Every roll is either two distinct numbers 1..6 or four equal numbers 1..6
+    // (a double), and remainingDice mirrors dice. Over a bounded sample both
+    // shapes occur and every face 1..6 appears as a double — a fair die misses
+    // one face in 1200 rolls with probability ~1e-14, so a miss is a real fault.
+    let badRoll: any = null;
+    let twoDiceRolls = 0;
+    let doubleRolls = 0;
+    const doubleFaces = new Set<number>();
+    for (let attempt = 0; attempt < 1200; attempt++) {
+      await debugSetState(
+        makeState({
+          turn: "white",
+          phase: "roll",
+          dice: [],
+          remainingDice: [],
+          points: game.startingPoints(),
+          bar: { white: 0, black: 0 },
+          off: { white: 0, black: 0 },
+        }),
+      );
+      const roll = await api("/api/roll", {});
+      const dice = roll.dice as number[];
+      const remainingDice = roll.remainingDice as number[];
+      const faceOk = (d: unknown): boolean =>
+        typeof d === "number" && Number.isInteger(d) && d >= 1 && d <= 6;
+      const isTwo =
+        Array.isArray(dice) && dice.length === 2 && dice[0] !== dice[1] && dice.every(faceOk);
+      const isFour =
+        Array.isArray(dice) &&
+        dice.length === 4 &&
+        dice.every((d: number) => faceOk(d) && d === dice[0]);
+      const mirrors =
+        Array.isArray(remainingDice) && JSON.stringify(remainingDice) === JSON.stringify(dice);
+      if ((!isTwo && !isFour) || !mirrors) {
+        badRoll = { attempt: attempt + 1, dice, remainingDice };
+        break;
+      }
+      if (isTwo) {
+        twoDiceRolls++;
+      } else {
+        doubleRolls++;
+        doubleFaces.add(dice[0]);
+      }
+      if (twoDiceRolls > 0 && doubleRolls > 0 && doubleFaces.size === 6) break;
+    }
+    expect(
+      badRoll,
+      `[aspect: random] unforced /api/roll answered dice ${JSON.stringify(badRoll?.dice)} and remainingDice ${JSON.stringify(badRoll?.remainingDice)} (roll ${badRoll?.attempt}) — expected either two distinct numbers 1..6 or four equal numbers 1..6, with remainingDice the same`,
+    ).toBeNull();
+    expect(
+      twoDiceRolls > 0 && doubleRolls > 0,
+      `[aspect: random] over ${twoDiceRolls + doubleRolls} unforced /api/roll answers, ${twoDiceRolls} were two-dice rolls and ${doubleRolls} were four-dice doubles — both shapes should appear`,
+    ).toBe(true);
+    expect(
+      [...doubleFaces].sort((a, b) => a - b),
+      `[aspect: random] over ${twoDiceRolls + doubleRolls} unforced /api/roll answers, the doubles rolled were ${[...doubleFaces].sort((a, b) => a - b).join(", ") || "none"} — every face 1..6 should appear as a double`,
+    ).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
   // M21: a gammon win scores double points (pointsWon === 2), not single.
@@ -295,6 +354,7 @@ describe("Backgammon backend server-path integrity", () => {
     const dropped = await getState();
     expect(dropped.winner, "[needs: G20 G40] the computer's own decision is to pass the double, and the game goes on").toBe("white");
     expect(dropped.pointsWon, `[aspect: dropped] the computer passes a double with the cube at 2, and the win is scored as ${dropped.pointsWon}`).toBe(2);
+    expect(dropped.winType, "[aspect: droppedwin] the computer passes the double, and the finished game is classed as " + JSON.stringify(dropped.winType)).toBe("single");
   });
 
   // M25: undo restores the board exactly — no checker lost.
@@ -640,10 +700,11 @@ describe("Backgammon backend server-path integrity", () => {
     const beforeGames = play.gamesPlayed ?? 0;
     await api("/api/double/respond", { accept: false }).catch(() => null);
     const state = await getState();
-    // Only what came out wrong, each once: who won, what it was worth, the score, the count.
+    // Only what came out wrong, each once: who won, what it was worth, the win type, the score, the count.
     const wrong: string[] = [];
     if (state.winner !== "black") wrong.push(state.winner ? "the player is the winner" : "nobody has won");
     if (state.pointsWon !== valueBeforeOffer) wrong.push("it's scored as " + state.pointsWon);
+    if (state.winType !== "single") wrong.push("the finished game is classed as " + state.winType);
     if (state.score?.black !== beforeBlack + valueBeforeOffer) wrong.push("the computer's score goes from " + beforeBlack + " to " + state.score?.black);
     if (state.gamesPlayed !== beforeGames + 1) wrong.push("games played goes from " + beforeGames + " to " + state.gamesPlayed);
     const msg =
@@ -842,6 +903,119 @@ describe("Backgammon backend server-path integrity", () => {
       expect(state.turn, "[aspect: handback]").toBe("white");
       await api("/api/roll", {});
     }
+
+    // G31 random: many UNFORCED opening rolls through /api/new and /api/roll,
+    // with no debug queue. Every opening roll is exactly two dice 1..6 (never
+    // four): a tie stays in openingRoll and says "Tie — roll again"; an unequal
+    // pair moves to the higher side's turn with the player's die first and both
+    // numbers still to play. Over 200 rolls both outcomes and all six faces occur.
+    const seenFaces = new Set<number>();
+    let tieRolls = 0;
+    let unequalRolls = 0;
+    let badOpening: any = null;
+    for (let trial = 0; trial < 200; trial++) {
+      await api("/api/new", { difficulty: "easy" });
+      const rolled = await api("/api/roll", {});
+      const faceOk = (d: unknown): boolean =>
+        typeof d === "number" && Number.isInteger(d) && d >= 1 && d <= 6;
+      const dice = rolled.dice as number[];
+      const validPair = Array.isArray(dice) && dice.length === 2 && dice.every(faceOk);
+      // A build may play the computer's whole opening turn inside /api/roll and
+      // hand back (the same tolerance the fixed-roll loop above keeps): the
+      // hand-back is turn "white", phase "roll", with the opening pair cleared
+      // from dice and preserved in lastRoll. Recover it there, count the black
+      // side's win as unequal, and judge the pair — never the move-phase shape.
+      if (rolled.turn === "white" && rolled.phase === "roll") {
+        const lastRoll = rolled.lastRoll as any;
+        const lastDice =
+          lastRoll &&
+          (lastRoll.owner === "both" || lastRoll.owner === "black") &&
+          Array.isArray(lastRoll.dice)
+            ? (lastRoll.dice as unknown[])
+            : null;
+        const recovered = validPair ? dice : lastDice;
+        const recoveredOk =
+          Array.isArray(recovered) &&
+          recovered.length === 2 &&
+          recovered.every(faceOk);
+        if (!recoveredOk) {
+          badOpening = {
+            trial: trial + 1,
+            dice: recovered,
+            phase: rolled.phase,
+            turn: rolled.turn,
+            message: rolled.message,
+          };
+          break;
+        }
+        const [playerDie, computerDie] = recovered as number[];
+        seenFaces.add(playerDie);
+        seenFaces.add(computerDie);
+        unequalRolls++;
+        continue;
+      }
+      if (!validPair) {
+        badOpening = {
+          trial: trial + 1,
+          dice,
+          phase: rolled.phase,
+          turn: rolled.turn,
+          message: rolled.message,
+        };
+        break;
+      }
+      const [playerDie, computerDie] = dice;
+      seenFaces.add(playerDie);
+      seenFaces.add(computerDie);
+      if (playerDie === computerDie) {
+        tieRolls++;
+        if (
+          rolled.phase !== "openingRoll" ||
+          !String(rolled.message ?? "").includes("Tie — roll again")
+        ) {
+          badOpening = {
+            trial: trial + 1,
+            dice,
+            phase: rolled.phase,
+            turn: rolled.turn,
+            message: rolled.message,
+          };
+          break;
+        }
+      } else {
+        unequalRolls++;
+        const expectedTurn = playerDie > computerDie ? "white" : "black";
+        const remaining = rolled.remainingDice as number[];
+        const carriesBoth =
+          Array.isArray(remaining) &&
+          remaining.length === 2 &&
+          remaining.includes(playerDie) &&
+          remaining.includes(computerDie);
+        if (rolled.phase !== "move" || rolled.turn !== expectedTurn || !carriesBoth) {
+          badOpening = {
+            trial: trial + 1,
+            dice,
+            phase: rolled.phase,
+            turn: rolled.turn,
+            remainingDice: rolled.remainingDice,
+            expectedTurn,
+          };
+          break;
+        }
+      }
+    }
+    expect(
+      badOpening,
+      `[aspect: random] unforced opening roll ${badOpening?.trial} answered dice ${JSON.stringify(badOpening?.dice)}, phase "${badOpening?.phase}", turn "${badOpening?.turn}"${badOpening?.remainingDice !== undefined ? `, remainingDice ${JSON.stringify(badOpening.remainingDice)}` : ""}${badOpening?.message !== undefined ? `, message ${JSON.stringify(badOpening.message)}` : ""}${badOpening?.expectedTurn ? ` (expected turn "${badOpening.expectedTurn}")` : ""} — an opening roll is two dice 1..6, a tie stays in openingRoll with "Tie — roll again", and otherwise the higher side is to move with both numbers in remainingDice`,
+    ).toBeNull();
+    expect(
+      tieRolls > 0 && unequalRolls > 0,
+      `[aspect: random] over ${tieRolls + unequalRolls} unforced opening rolls, ${tieRolls} were ties and ${unequalRolls} were unequal — both outcomes should appear`,
+    ).toBe(true);
+    expect(
+      [...seenFaces].sort((a, b) => a - b),
+      `[aspect: random] over ${tieRolls + unequalRolls} unforced opening rolls, the faces rolled were ${[...seenFaces].sort((a, b) => a - b).join(", ") || "none"} — every face 1..6 should appear as a die`,
+    ).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
   // [G36] One roll per turn, through the API (the operator, 2026-11-12: a build that

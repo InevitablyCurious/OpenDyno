@@ -380,6 +380,12 @@ REFERENCE = ExceptionList(
             "the server's exact and bigger bear-offs are each compared to "
             "golden.applyMove of the same move (playsIt).",
         ),
+        entry(
+            "G53",
+            "every engine rule function (legalMovesNow, maxPlies, singleMoves, "
+            "allSequences, pipCount, checkWin, allInHome) is compared to golden.* "
+            "over a seeded corpus.",
+        ),
     ],
 )
 

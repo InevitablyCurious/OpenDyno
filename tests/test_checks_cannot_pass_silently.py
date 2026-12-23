@@ -309,14 +309,16 @@ EXCEPTIONS_2 = ExceptionList(
             "the catch cannot hide it",
         ),
         entry(
-            "grader/backend/gates-13-16.test.ts G16: catch { } #2",
+            "grader/backend/gates-13-16.test.ts postUnknown: catch { }",
             "best-effort SIGKILL of the debug-off server in a `finally`; the "
-            "assertions above already ran",
+            "assertions above already ran (owner label is postUnknown because the "
+            "helper's `const ... = async (` opener sits above the finally)",
         ),
         entry(
-            "grader/backend/gates-13-16.test.ts G16: catch { } #3",
+            "grader/backend/gates-13-16.test.ts postUnknown: catch { } #2",
             "best-effort SIGKILL of the second server in a `finally`; the "
-            "assertions above already ran",
+            "assertions above already ran (owner label is postUnknown because the "
+            "helper's `const ... = async (` opener sits above the finally)",
         ),
         entry(
             "grader/backend/gates-14-30.test.ts waitForExitWithTimeout: catch { }",
@@ -376,6 +378,24 @@ EXCEPTIONS_4 = ExceptionList(
             "E10: a throw yields [] and `extra` is `.toBe(0)` on it, a vacuous "
             "line; the sibling `missing` line then names every reference move and "
             "fails the check",
+        ),
+        entry(
+            "grader/backend/edge/edge-gates.test.ts safe: catch { return fallback; #2",
+            "G53: a throwing/wrong-shape candidate answer is compared to the "
+            "reference (same / !==), so the fallback ([] or null) fails the "
+            "comparison, never silently passes",
+        ),
+        entry(
+            'grader/backend/edge/edge-gates.test.ts show: catch { return "<unrenderable>";',
+            "G53: show only renders the measured text for the told line; a "
+            "JSON.stringify throw yields a literal '<unrenderable>' placeholder "
+            "that never appears in the comparison verdict.",
+        ),
+        entry(
+            "grader/backend/gates-09-12.test.ts cubeOffer: catch (err) { return { threw: err instanceof Error ? err.message : Str",
+            "G12: a throw is recorded as {threw}, whose `action` and `reasoning` "
+            "fail the `.toBe`/typeof assertions, and the failure message names the "
+            "throw.",
         ),
         entry(
             "grader/backend/gates-01-08.test.ts safe: catch { return fallback;",

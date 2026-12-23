@@ -713,6 +713,61 @@ describe("Backgammon backend gates 13-16", () => {
               rollRes.status +
               " instead of 404",
           ).toBe(404);
+
+          // A route that does not exist answers 404 with the JSON error body.
+          // Dynamic paths keep the bogus route out of the route-literal scan.
+          const unknownPath = "/api/" + "no-such-route";
+          const unknownDebugPath = "/api/" + "debug/no-such-route";
+          const postUnknown = async (path: string) => {
+            const res = await fetch(debugBase + path, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "Connection": "close" },
+              body: "{}",
+              signal: AbortSignal.timeout(5000),
+            });
+            const text = await res.text();
+            let body: unknown = null;
+            try {
+              body = JSON.parse(text);
+            } catch {
+              body = text;
+            }
+            return { status: res.status, body, text };
+          };
+          for (const path of [unknownPath, unknownDebugPath]) {
+            const answer = await postUnknown(path);
+            expect(
+              answer.status,
+              `[aspect: unknown] POST ${path} on the DEBUG_API-off server answered status ${answer.status} with body ${JSON.stringify(answer.text)} — an unknown route should answer 404`,
+            ).toBe(404);
+            expect(
+              answer.body,
+              `[aspect: unknown] POST ${path} on the DEBUG_API-off server answered status ${answer.status} with body ${JSON.stringify(answer.text)} — an unknown route should answer {"error":"unknown endpoint"}`,
+            ).toEqual({ error: "unknown endpoint" });
+          }
+
+          // /health reports the port this server is actually listening on.
+          const healthCheck = await fetch(debugBase + "/health", {
+            headers: { "Connection": "close" },
+            signal: AbortSignal.timeout(5000),
+          });
+          const healthText = await healthCheck.text();
+          let healthBody: any = null;
+          try {
+            healthBody = JSON.parse(healthText);
+          } catch {
+            healthBody = null;
+          }
+          expect(
+            healthCheck.status,
+            `[aspect: health] it answered status ${healthCheck.status} with body ${JSON.stringify(healthText)}`,
+          ).toBe(200);
+          // The spec writes the answer with its default port, 8002: a server that reports that, or the port it
+          // serves on, keeps to the spec's words.
+          expect(
+            [port3, 8002],
+            `[aspect: health] it answered ${JSON.stringify(healthText)}, on port ${port3}`,
+          ).toContain(healthBody?.port);
         } finally {
           if (p3 && p3.exitCode === null) {
             try {

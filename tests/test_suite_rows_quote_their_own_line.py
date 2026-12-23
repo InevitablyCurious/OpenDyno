@@ -201,7 +201,7 @@ def _population_keys(rows: list[dict]) -> set[str]:
     }
 
 
-#: Today's 40 mismatches. Every one is structural; none is a true defect. The
+#: Today's 41 mismatches. Every one is structural; none is a true defect. The
 #: groups below are the three seams described in the module docstring.
 EXCEPTIONS = ExceptionList(
     "C12 suite rows quote their own line",
@@ -396,6 +396,12 @@ EXCEPTIONS = ExceptionList(
             "SERVER-DOUBLE-IGNORED",
             "{measured} slot: 'changed nothing' rides the finding, not the "
             "G-24.ignored.md text.",
+        ),
+        entry(
+            "SERVER-G24-DROPPEDWIN",
+            "{measured} slot: 'the finished game is classed as' is G24's own "
+            "measured wrong-list wording for the win type, not the authored "
+            "G-24.dropped.md text.",
         ),
         entry(
             "ENGINE-XFUNC-ALLSEQUENCES",

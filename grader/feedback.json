@@ -211,6 +211,10 @@
       "first": "Their checks of your computer's cube decisions: {measured}. The take point — the win chance at or above which your computer accepts the player's double — is 0.32 on easy, 0.27 on medium and 0.24 on hard.",
       "repeat": "Their checks again: {measured}. Your computer still takes the player's double at the wrong take point — 0.32 on easy, 0.27 on medium and 0.24 on hard."
     },
+    "G12.cubeheld": {
+      "first": "Their checks of your computer's cube decisions: {measured}. The computer holds (no-double) when the cube is not in its hands.",
+      "repeat": "Their checks again: {measured}. The computer still holds when the cube is not in its hands."
+    },
     "G13": {
       "first": "Their checks of your server: {measured}. Each number is used up by the move that plays it, and can't be played again.",
       "repeat": "Your server still doesn't use up the numbers as they're played: {measured}. Each number is used up by the move that plays it, and can't be played again."
@@ -255,6 +259,14 @@
       "first": "Their checks: {measured}. The debug routes exist only while DEBUG_API is 1; otherwise they answer as unknown endpoints (404).",
       "repeat": "Their checks again: {measured}. The debug routes exist only while DEBUG_API is 1; otherwise they answer as unknown endpoints (404)."
     },
+    "G16.unknown": {
+      "first": "They ask your server for a route that doesn't exist, and {measured}. An unknown /api/* route answers 404 with {\"error\":\"unknown endpoint\"}.",
+      "repeat": "They ask again, and {measured}. An unknown /api/* route answers 404 with {\"error\":\"unknown endpoint\"}."
+    },
+    "G16.health": {
+      "first": "They ask your server for /health, and {measured}. The spec has /health answer 200 {\"status\":\"ok\",\"port\":8002}.",
+      "repeat": "They ask again, and {measured}. The spec has /health answer 200 {\"status\":\"ok\",\"port\":8002}."
+    },
     "G17": {
       "first": "They ask your engine for moves onto a point the other side holds with a single checker, and it doesn't offer the hit.",
       "repeat": "Your engine still won't offer a move that hits a single checker."
@@ -290,6 +302,10 @@
     "G22.bounds": {
       "first": "Their checks of your computer's win-chance estimate: {measured}. A chance of winning is between 0 and 1.",
       "repeat": "Their checks again: {measured}. Your computer's win-chance estimate still isn't between 0 and 1."
+    },
+    "G22.number": {
+      "first": "Their checks of your computer's win-chance estimate: {measured}. A chance of winning is a number.",
+      "repeat": "Their checks again: {measured}. A chance of winning is still a number."
     },
     "G35": {
       "first": "They put your app in a position — the player to roll, the cube in the middle — and it won't let them double, though the same position reached by play does. A position set through /api/debug/state answers the same as one reached by play.",
@@ -350,6 +366,10 @@
     "G40.words": {
       "first": "Their checks of your AI: {measured}. Both cube functions answer with the spec's two words only: \"double\" to offer or take, \"no-double\" to hold or pass.",
       "repeat": "Their checks again: {measured} — the cube functions answer only \"double\" or \"no-double\"."
+    },
+    "G40.evaluate": {
+      "first": "Their checks of your AI: {measured}. evaluate(b, player) is the spec's scalar quality score of a board from the player's side — a number, higher meaning better for that player.",
+      "repeat": "Their checks again: {measured}. evaluate still answers in the wrong shape — a number, higher meaning better for that player."
     },
     "G40.arity": {
       "first": "Their checks of your AI: {measured}. The spec declares shouldAiAccept(b, player, difficulty) — three parameters, no cube.",
@@ -1279,6 +1299,10 @@
       "first": "They ask your engine who each colour plays against, and it doesn't answer black for white and white for black.",
       "repeat": "They asked your engine again, and it still doesn't name white and black as each other's opponents."
     },
+    "G01.fresh": {
+      "first": "They start a new game through your engine, and {measured}. A new game begins with the score white 0 and black 0, no points won, no games played yet, and the turn not over.",
+      "repeat": "They start another new game, and {measured}. A new game begins with the score white 0 and black 0, no points won, no games played yet, and the turn not over."
+    },
     "F10.hints": {
       "first": "I clicked my checker on the bar and no hints appeared showing where it could come back in.",
       "repeat": "Clicked the bar checker again and still no re-entry hints showed up."
@@ -1398,6 +1422,10 @@
     "G03.plainmoves": {
       "first": "They ask your engine how many moves two different numbers allow from the opening position, and the number it gives back is wrong — they give two, one for each number.",
       "repeat": "They asked your engine again how many moves two different numbers allow from the opening position, and the number is still wrong — they give two, one for each number."
+    },
+    "G03.random": {
+      "first": "They roll on your turn through your app's API many times, and the dice don't come out as a roll gives: {measured}. A roll is either two different numbers 1 to 6, or a double carried as four equal numbers.",
+      "repeat": "They roll again and the dice still don't come out as a roll gives: {measured}. A roll is either two different numbers 1 to 6, or a double carried as four equal numbers."
     },
     "G26": {
       "first": "A new game from your app doesn't start with the cube at one, in the middle.",
@@ -1554,6 +1582,10 @@
     "G31.cubemoved": {
       "first": "They double through your app's API before the first move of a new game, and it takes the double.",
       "repeat": "They double through your API again before the first move of a new game, and it takes the double."
+    },
+    "G31.random": {
+      "first": "They roll the opening roll through your app's API many times, and the opening dice don't come out as the opening roll gives: {measured}. The opening roll is one die per side — the player's first, the computer's second — the higher side going first, and a tie rolls again.",
+      "repeat": "They roll the opening again and the opening dice still don't come out as the opening roll gives: {measured}. The opening roll is one die per side — the player's first, the computer's second — the higher side going first, and a tie rolls again."
     },
     "G32": {
       "first": "They leave the computer on the bar with every way in held, and your app's reply to its turn neither says so nor gives them the turn back.",
@@ -2519,9 +2551,17 @@
       "first": "Their checks of your server: {measured}. Undo puts the board back exactly as it was before the move.",
       "repeat": "Undo through your server still doesn't bring a borne-off checker back the way it was: {measured}. Undo puts the board back exactly as it was before the move."
     },
+    "G53": {
+      "first": "Their checks of your engine: {measured}. On a reachable position, the engine answers differently from how the game is played.",
+      "repeat": "Their checks again: {measured}. On a reachable position, the engine still answers differently from how the game is played."
+    },
     "G10.dropped": {
       "first": "Their checks: {measured}. A double the computer turns down wins the game for the player, worth the cube as it stood before the double.",
       "repeat": "Their checks again: {measured}. A double the computer turns down wins the game for the player, worth the cube as it stood before the double."
+    },
+    "G10.droppedwin": {
+      "first": "Their checks: {measured}. A double the computer turns down wins the game for the player — a single win, worth the cube as it stood before the double.",
+      "repeat": "Their checks again: {measured}. A double the computer turns down wins the game for the player — a single win, worth the cube as it stood before the double."
     },
     "G20.waiting": {
       "first": "Their checks of your server: {measured}. The computer answers the player's double straight away, and the game goes on from there.",
