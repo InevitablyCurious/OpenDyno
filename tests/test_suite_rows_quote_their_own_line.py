@@ -39,6 +39,10 @@ a structural seam where the must words legitimately travel by another route:
     (``When they called {method} {path} … answered HTTP {code} …``,
     ``harness/adapters/challenge/feedback.py``), filled from the plant's method
     / path / 404 — not the named check's own failures line.
+  * setup-refusal runtime template (2 rows). The row plants a roll that ignores
+    the queued dice, so the told line is the team's ``setup_refusal_line``
+    template (a SETUP REFUSED line built from the route's moment), not a
+    ``failures/*.md`` line — the ``refusedroll`` aspect has no ``.md`` file.
   * general part line (3 rows). The check is a big part finding of the board, so
     the told line is ``task/backgammon/prompts/general/<part>.md``
     (``pieces.md`` for F02/F43, ``fastforward.md`` for F64), not the check's own
@@ -201,8 +205,8 @@ def _population_keys(rows: list[dict]) -> set[str]:
     }
 
 
-#: Today's 41 mismatches. Every one is structural; none is a true defect. The
-#: groups below are the three seams described in the module docstring.
+#: Today's 43 mismatches. Every one is structural; none is a true defect. The
+#: groups below are the seams described in the module docstring.
 EXCEPTIONS = ExceptionList(
     "C12 suite rows quote their own line",
     [
@@ -237,6 +241,19 @@ EXCEPTIONS = ExceptionList(
             "SERVER-DEBUG-ROLL",
             "route plant told by the http_error template; the debug roll route "
             "and its 404 arrive from the plant, not the authored line.",
+        ),
+        # ── setup-refusal runtime template: the told line is the
+        #    setup_refusal_line template (a SETUP REFUSED line), built at run
+        #    time from the refused route's moment, never a failures/*.md line ─
+        entry(
+            "SERVER-OPENING-IGNORES-QUEUE",
+            "refusal told by the setup_refusal_line template (a SETUP REFUSED "
+            "line), not a failures/*.md line.",
+        ),
+        entry(
+            "SERVER-COMPUTER-ROLL-IGNORES-QUEUE",
+            "refusal told by the setup_refusal_line template (a SETUP REFUSED "
+            "line), not a failures/*.md line.",
         ),
         # ── general part line: a big board-part finding is told the part's
         #    general line (general/pieces.md, general/fastforward.md) ────────

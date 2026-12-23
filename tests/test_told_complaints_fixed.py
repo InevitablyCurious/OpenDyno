@@ -101,3 +101,23 @@ def test_a_sibling_check_of_the_same_gate_keeps_its_line_open() -> None:
     assert told_complaints_fixed([(accepts, None)], [(F66, None)], ORDER) == [
         (accepts, None)
     ]
+
+
+def test_a_refused_route_met_by_another_check_is_not_fixed() -> None:
+    # WO-SETUP-REFUSED-IDENTITY: one refused route is one complaint whatever
+    # check met it. G20's refusal is not fixed while G11 still refuses the route.
+    told = [
+        (
+            "[G20] REQ-CUBE-STATE — accepted human double doubles cube and transfers ownership to the taker",
+            "refusedroll",
+        )
+    ]
+    other = [
+        (
+            "[G11] REQ-CUBE-STATE — doubling-cube STATE machine (via server)",
+            "refusedroll",
+        )
+    ]
+    assert told_complaints_fixed(told, other, ORDER) == []
+    # Once no check refuses the route any more, it is fixed.
+    assert told_complaints_fixed(told, [], ORDER) == told

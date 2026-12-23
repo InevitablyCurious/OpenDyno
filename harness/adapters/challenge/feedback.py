@@ -55,9 +55,12 @@ from .constants import (
 )
 from .exceptions import MissingFeedbackOverrideError
 from .stages import (
+    _REFUSAL_ASPECTS,
     check_id,
     finding_message,
     is_brief,
+    refusal_aspect,
+    refusal_route,
 )
 
 
@@ -393,10 +396,10 @@ _SETUP_HTTP_RE = re.compile(r"answered HTTP (?P<code>\d{3})")
 # (grader lib/harness.ts assertRollTook). A roll has no fields to read back, so
 # it gets its own sentence: what was queued, and what came up.
 _SETUP_ROLL_RE = re.compile(
-    r"/api/debug/roll did not take dice \(sent (?P<sent>[^)]*)\) \[rolled (?P<rolled>.*)\]"
+    r"/api/debug/roll did not take dice \(sent (?P<sent>[^)]*)\) \[rolled (?P<rolled>.*?)\](?: \[moment: (?P<moment>[a-z]+)\])?"
 )
-_ROLL_LINE_FIRST = "They queued a roll of {sent} through your app's debug endpoint, and the roll that followed came up {rolled}."
-_ROLL_LINE_REPEAT = "They queued {sent} through your debug endpoint again, and the roll that followed still came up {rolled}."
+_ROLL_LINE_FIRST = "They queued a roll of {sent} through your app's debug endpoint, and {moment} came up {rolled}."
+_ROLL_LINE_REPEAT = "They queued {sent} through your debug endpoint again, and {moment} still came up {rolled}."
 
 
 def _dice_words(text: str) -> str:
@@ -418,6 +421,18 @@ def _dice_words(text: str) -> str:
         return str(text).strip()
     nums = [n.strip() for n in str(text).split(",") if n.strip()]
     return nums[0] if len(nums) == 1 else ", ".join(nums[:-1]) + " and " + nums[-1]
+
+
+_ROLL_MOMENT_PHRASES = {
+    "opening": "the opening throw",
+    "computer": "the computer's roll",
+    "white": "your roll",
+}
+
+
+def _roll_moment_phrase(moment: str | None) -> str:
+    """The refused roll's moment in words, or 'the roll that followed' when unknown."""
+    return _ROLL_MOMENT_PHRASES.get(moment, "the roll that followed")
 
 
 # Names what they SENT, because the request is the finding: a whole position
@@ -671,7 +686,9 @@ def setup_refusal_line(observed: str, *, pass_kind: str) -> str | None:
     if r := _SETUP_ROLL_RE.search(first):
         template = _ROLL_LINE_REPEAT if pass_kind == "repeat" else _ROLL_LINE_FIRST
         return template.format(
-            sent=_dice_words(r.group("sent")), rolled=_dice_words(r.group("rolled"))
+            sent=_dice_words(r.group("sent")),
+            rolled=_dice_words(r.group("rolled")),
+            moment=_roll_moment_phrase(r.group("moment")),
         )
     if h := _SETUP_HTTP_RE.search(first):
         if pass_kind == "repeat":
@@ -1111,6 +1128,8 @@ class FeedbackMixin:
             return "boot"
         if MOVE_REFUSED in observed:
             return "moverefused"
+        if SETUP_REFUSED in observed:
+            return refusal_aspect(observed)
         m = _ASPECT_RE.search(observed)
         return m.group(1) if m else None
 
@@ -1126,6 +1145,10 @@ class FeedbackMixin:
         """
         raw = str(record.get("check", "")).strip()
         aspect = cls._complaint_aspect(record)
+        if aspect in _REFUSAL_ASPECTS:
+            # A refused setup is one complaint per ROUTE, never per check: the
+            # second sighting of the same route is a repeat whichever check met it.
+            return refusal_route(finding_message(record.get("observed", ""))) or aspect
         return f"{raw} [aspect: {aspect}]" if aspect else raw
 
     @classmethod
@@ -1418,7 +1441,14 @@ class FeedbackMixin:
             # One Roll-dead, restless, unclickable or boot line however many
             # checks met them: they share one pass kind, so they render as one
             # sentence.
-            if aspect in ("rolldead", "restless", "unclickable", "boot"):
+            if aspect in (
+                "rolldead",
+                "restless",
+                "unclickable",
+                "boot",
+                "refusedroll",
+                "refusedstate",
+            ):
                 return (aspect, None)
             return (check_id(raw) or raw, aspect)
 

@@ -209,6 +209,18 @@ function sortedDice(value: unknown): number[] | null {
   return [...value].sort((a, b) => a - b);
 }
 
+/** A roll's shape when its values are unknown: two dice 1..6, or four equal dice 1..6. */
+function validRollDice(dice: number[] | null): boolean {
+  if (dice === null) return false;
+  if (dice.length === 2) {
+    return dice.every((d) => Number.isInteger(d) && d >= 1 && d <= 6);
+  }
+  if (dice.length === 4) {
+    return dice.every((d) => Number.isInteger(d) && d >= 1 && d <= 6 && d === dice[0]);
+  }
+  return false;
+}
+
 /**
  * Prove the PAGE's own roll came up the dice queued for it.
  *
@@ -802,23 +814,27 @@ export async function runPreGate(): Promise<PreGateResult> {
         (aiDice !== null && aiDice.length >= 2) || (after as any)?.turn === "white";
       if (computerRolled) {
         const afterRoll = (after as any)?.lastRoll;
-        // Compare against the dice THAT ROLL returned, never the queue: a queue
-        // that keeps only its last roll is debug.roll's finding. `/api/ai`'s
-        // answer carries `aiDice`; fall back to the sorted queued pair when a
-        // build does not report them.
-        const expectedDice = aiDice !== null && aiDice.length >= 2 ? aiDice : [5, 6];
+        const knowsDice = aiDice !== null && aiDice.length >= 2;
+        // Judge against the dice THAT ROLL returned when the build reports them
+        // (`aiDice`). When it does not, judge only dice-independent facts: owner
+        // "black", and two dice 1..6 or four equal. A mismatch with the queue is
+        // debug.roll's finding, never lastRoll's.
         const afterRollDice = isRecord(afterRoll) ? sortedDice(afterRoll.dice) : null;
         const afterOk =
           isRecord(afterRoll) &&
           !Array.isArray(afterRoll) &&
           afterRoll.owner === "black" &&
           afterRollDice !== null &&
-          JSON.stringify(afterRollDice.slice(0, 2)) === JSON.stringify(expectedDice.slice(0, 2));
+          (knowsDice
+            ? JSON.stringify(afterRollDice.slice(0, 2)) === JSON.stringify(aiDice.slice(0, 2))
+            : validRollDice(afterRollDice));
         if (!afterOk) {
           add(
             "REQ-STATE/state.lastRoll — state carries lastRoll as null before the first roll and the last roll's owner and its dice after a roll",
             "null before the first roll, or the last roll's owner and its dice after a roll",
-            `${asObserved(afterRoll)} after the computer rolled ${expectedDice.slice(0, 2).join(" and ")}`,
+            knowsDice
+              ? `${asObserved(afterRoll)} after the computer rolled ${aiDice.slice(0, 2).join(" and ")}`
+              : `${asObserved(afterRoll)} after the computer's roll`,
           );
         }
       }

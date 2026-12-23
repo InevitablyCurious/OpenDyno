@@ -133,16 +133,37 @@ def is_refused(problem: dict[str, Any]) -> bool:
     return _SETUP_REFUSED in finding_message(problem.get("observed", ""))
 
 
-_REFUSAL_KIND_RE = re.compile(r"SETUP REFUSED:\s*(.*?)(?:\s+\(sent\b|\s+\[rolled\b|$)")
+# A REFUSED SETUP IS ONE FAULT PER ROUTE (WO-SETUP-REFUSED-IDENTITY). Route
+# identity is /api/debug/roll or /api/debug/state — never the route+field list,
+# never the check that met it: the second sighting of the same refused route is
+# a repeat whichever check hit it, and it is fixed only when no check meets that
+# route's refusal any more.
+_REFUSAL_ROUTE_RE = re.compile(r"/api/(debug/roll|debug/state)\b")
+_REFUSAL_ROUTES = ("/api/debug/roll", "/api/debug/state")
+_REFUSAL_ASPECTS = ("refusedroll", "refusedstate")
+
+
+def refusal_route(observed: Any) -> str | None:
+    """The route a refused setup names, or None: /api/debug/roll or /api/debug/state."""
+    m = _REFUSAL_ROUTE_RE.search(finding_message(observed))
+    return f"/api/{m.group(1)}" if m else None
+
+
+def refusal_aspect(observed: Any) -> str | None:
+    """The complaint aspect a refused setup carries: refusedroll or refusedstate."""
+    route = refusal_route(observed)
+    if route == "/api/debug/roll":
+        return "refusedroll"
+    if route == "/api/debug/state":
+        return "refusedstate"
+    return None
 
 
 def refusal_kind(problem: dict[str, Any]) -> str:
-    """What the route refused, without the values: "/api/debug/roll did not take
-    dice", "/api/debug/state did not take difficulty". One cause, told once a
-    round: a dice queue the route ignores refused 23 rolls in one build, and the
-    model read 23 lines saying so (WO-LI-SEAM-PROOF, 2026-11-24)."""
-    m = _REFUSAL_KIND_RE.search(finding_message(problem.get("observed", "")))
-    return m.group(1).strip() if m else ""
+    """The route a refused setup names — one complaint per route. One cause, told
+    once a round: a dice queue the route ignores refused 23 rolls in one build,
+    and the model read 23 lines saying so (WO-LI-SEAM-PROOF, 2026-11-24)."""
+    return refusal_route(problem.get("observed", "")) or ""
 
 
 # A BRIEF EXCERPT IS HANDED BACK ONLY FOR WHAT IT EXPLAINS (2026-11-19). An
@@ -445,6 +466,8 @@ def player_order(check: str, stages: Iterable[Stage]) -> tuple[int, int]:
     reads its problems in that order — never in the grader's file order, which
     put conformance before backend before frontend whatever the player saw first
     (WO-LI-GRADER-ORIENTATION: 769 inversions in stage 1)."""
+    if check in _REFUSAL_ROUTES:
+        return (min(s.number for s in stages), 0)
     stage, index = _match(check, stages)
     return stage.number, index
 
@@ -665,11 +688,21 @@ def told_complaints_fixed(
     # 1793662415 round 3: one G12 check passed, the other still told the G12
     # line, and the model heard it fixed and still broken in one message).
     open_lines: set[tuple[str, str | None]] = set()
+    # A refused route is one complaint whatever check met it (WO-SETUP-REFUSED-
+    # IDENTITY): open while ANY check still refuses that route.
+    open_routes: set[str] = set()
     for check, aspect in now:
         failing.setdefault(check, set()).add(aspect)
-        open_lines.add((check_id(check) or check, aspect))
+        if aspect in _REFUSAL_ASPECTS:
+            open_routes.add(aspect)
+        else:
+            open_lines.add((check_id(check) or check, aspect))
     fixed = []
     for check, aspect in told:
+        if aspect in _REFUSAL_ASPECTS:
+            if aspect not in open_routes:
+                fixed.append((check, aspect))
+            continue
         if check not in failing:
             if (check_id(check) or check, aspect) not in open_lines:
                 fixed.append((check, aspect))

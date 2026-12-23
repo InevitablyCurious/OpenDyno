@@ -614,6 +614,12 @@ PINNED_GAPS = frozenset({
 GUARD = ShrinkOnlyList("told keys have a planted row", PINNED_GAPS, SHARED_REASON)
 
 
+#: Aspects a told line carries that a runtime template produces (the refused-
+#: setup lines for /api/debug/roll and /api/debug/state), never a failures/*.md
+#: line: a row may speak them though the feedback table does not carry them.
+_SYNTHETIC_ASPECTS = frozenset({"refusedroll", "refusedstate"})
+
+
 def verify(missing: set[str]) -> None:
     """Fail unless the still-missing told keys are exactly the pinned ones.
 
@@ -631,7 +637,11 @@ def verify(missing: set[str]) -> None:
             "told keys have a planted row: the told-key population is empty, so "
             "this guard would pass vacuously — check grader/feedback.json"
         )
-    outside = sorted(spoken_keys() - table)
+    outside = sorted(
+        key
+        for key in spoken_keys() - table
+        if key.rsplit(".", 1)[-1] not in _SYNTHETIC_ASPECTS
+    )
     if outside:
         raise GuardError(
             "told keys have a planted row: catalogue row(s) speak key(s) the "

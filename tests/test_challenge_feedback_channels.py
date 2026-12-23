@@ -633,7 +633,7 @@ def test_a_refused_setup_is_told_as_the_team_saw_it_never_as_the_gates_player_st
     team = msg.split("software team", 1)[1]
     assert "debug endpoint" in team, "a refused setup is the team's finding"
     again = ChallengeRunner._build_feedback_prompt(
-        problems=problems[:1], repeat_complaints={problems[0]["check"]}
+        problems=problems[:1], repeat_complaints={"/api/debug/state"}
     )
     assert "still didn't take" in again
 
@@ -662,9 +662,40 @@ def test_a_roll_that_ignored_the_queued_dice_is_told_as_what_came_up() -> None:
     assert msg.count("queued a roll") == 1, "same finding twice is one line"
     assert "read back" not in msg
     again = ChallengeRunner._build_feedback_prompt(
-        problems=problems[:1], repeat_complaints={problems[0]["check"]}
+        problems=problems[:1], repeat_complaints={"/api/debug/roll"}
     )
     assert "still came up 2 and 3" in again
+
+
+def test_a_refused_route_met_by_a_different_check_is_a_repeat_and_never_fixed() -> None:
+    # WO-SETUP-REFUSED-IDENTITY: one refused route is one complaint whatever
+    # check met it. Round 1 met by check X, round 2 by check Y — same route —
+    # so nothing is reported fixed and the line is told as a repeat.
+    from harness.adapters.challenge import ChallengeRunner
+    from harness.adapters.challenge.constants import _GRADER_DIR
+    from harness.adapters.challenge.stages import aspect_order, told_complaints_fixed
+
+    round1 = {
+        "check": "[G20] REQ-CUBE-STATE — accepted human double doubles cube and transfers ownership to the taker",
+        "observed": "Error: SETUP REFUSED: /api/debug/roll did not take dice (sent 3, 5) [rolled 1, 2] [moment: opening]",
+    }
+    round2 = {
+        "check": "[G11] REQ-CUBE-STATE — doubling-cube STATE machine (via server)",
+        "observed": "Error: SETUP REFUSED: /api/debug/roll did not take dice (sent 2, 2) [rolled 2, 2] [moment: opening]",
+    }
+    # Same route -> same complaint id, whichever check met it.
+    assert ChallengeRunner._complaint_id(round1) == "/api/debug/roll"
+    assert ChallengeRunner._complaint_id(round2) == "/api/debug/roll"
+    # Nothing is reported fixed while the route is still refused by another check.
+    told = [(round1["check"], ChallengeRunner._complaint_aspect(round1))]
+    now = [(round2["check"], ChallengeRunner._complaint_aspect(round2))]
+    assert told_complaints_fixed(told, now, aspect_order(_GRADER_DIR)) == []
+    # And the line is told as a repeat, naming the moment.
+    again = ChallengeRunner._build_feedback_prompt(
+        problems=[round2], repeat_complaints={"/api/debug/roll"}
+    )
+    assert "still came up" in again
+    assert "the opening throw" in again
 
 
 def test_a_failed_api_call_is_told_as_the_status_and_error_the_app_returned() -> None:

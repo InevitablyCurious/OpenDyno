@@ -1117,7 +1117,7 @@ describe("Backgammon backend server-path integrity", () => {
     const rolledDice = rolled === null ? null : [...rolled].sort((a, b) => a - b);
     if (rolledDice !== null && JSON.stringify(rolledDice) !== JSON.stringify([5, 6])) {
       throw new Error(
-        `${SETUP_REFUSED}: /api/debug/roll did not take dice (sent 6, 5) [rolled ${rolledDice.join(", ")}]`,
+        `${SETUP_REFUSED}: /api/debug/roll did not take dice (sent 6, 5) [rolled ${rolledDice.join(", ")}] [moment: computer]`,
       );
     }
   });

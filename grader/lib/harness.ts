@@ -742,6 +742,16 @@ function sortedNumbers(xs: unknown): number[] | null {
 // them fails with the SETUP REFUSED marker, which feedback.py tells in the team's
 // voice. Compared as sorted lists: normal rolls come back sorted, opening rolls as
 // [player, computer]; who won is the check's own question.
+/** Which moment a refused roll was for, from the pre-roll state. */
+function rollMoment(before?: unknown): string | null {
+  const b = before as { phase?: unknown; turn?: unknown } | null | undefined;
+  if (!b) return null;
+  if (b.phase === "openingRoll") return "opening";
+  if (b.turn === "black" && b.phase === "roll") return "computer";
+  if (b.turn === "white" && b.phase === "roll") return "white";
+  return null;
+}
+
 /** Where black's checkers stand — points, bar, off — as one comparable string. */
 function blackCheckers(state: unknown): string | null {
   const s = state as { points?: unknown; bar?: { black?: unknown }; off?: { black?: unknown } } | null | undefined;
@@ -750,6 +760,8 @@ function blackCheckers(state: unknown): string | null {
 }
 
 export function assertRollTook(sent: number[], answer: unknown, before?: unknown): void {
+  const moment = rollMoment(before);
+  const momentSuffix = moment ? ` [moment: ${moment}]` : "";
   // Once the computer has played any part of a turn inside the roll's own call,
   // the answer's dice are the computer's, not the roll's: no evidence about the
   // queue either way, like an answer that carries none (below). What the roll
@@ -778,7 +790,7 @@ export function assertRollTook(sent: number[], answer: unknown, before?: unknown
     // them let every check riding on this roll tell the player their pieces showed
     // no moves, when the roll the check set up never gave them the dice (run
     // 1791304274: F03, F04, F45, F58, F60 and the pre-gate's hint check).
-    throw new Error(`${SETUP_REFUSED}: /api/debug/roll did not take dice (sent ${sent.join(", ")}) [rolled ${JSON.stringify(rolled)}]`);
+    throw new Error(`${SETUP_REFUSED}: /api/debug/roll did not take dice (sent ${sent.join(", ")}) [rolled ${JSON.stringify(rolled)}]${momentSuffix}`);
   }
   if (got === null || got.length === 0) return;
   const double = want !== null && want.length === 2 && want[0] === want[1];
@@ -788,7 +800,7 @@ export function assertRollTook(sent: number[], answer: unknown, before?: unknown
     ((want.length === got.length && want.every((v, i) => v === got[i])) ||
       (double && got.length === 4 && got.every((v) => v === want[0])));
   if (!same) {
-    throw new Error(`${SETUP_REFUSED}: /api/debug/roll did not take dice (sent ${sent.join(", ")}) [rolled ${got.join(", ")}]`);
+    throw new Error(`${SETUP_REFUSED}: /api/debug/roll did not take dice (sent ${sent.join(", ")}) [rolled ${got.join(", ")}]${momentSuffix}`);
   }
 }
 

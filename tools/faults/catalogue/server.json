@@ -677,5 +677,47 @@
       "told": {"check": "G24", "aspect": "dropped", "stage": 17},
       "text": {"must": ["the finished game is classed as"]}
     }
+  },
+  {
+    "id": "SERVER-OPENING-IGNORES-QUEUE",
+    "phase": "server",
+    "rule": "The opening throw ignores the queued dice and rolls its own; the debug route's refusal for the opening throw is told once, no lastRoll line.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:163-168 (rollOpeningDice); chunk-03.md:48 (opening roll forced verbatim as [playerDie, computerDie])",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/server.ts",
+          "old": "function rollOpeningDice(): number[] {\n  if (forcedDiceQueue.length > 0) return forcedDiceQueue.shift()!;\n  const d1 = 1 + Math.floor(Math.random() * 6);\n  const d2 = 1 + Math.floor(Math.random() * 6);\n  return [d1, d2];\n}",
+          "new": "function rollOpeningDice(): number[] {\n  if (forcedDiceQueue.length > 0) forcedDiceQueue.shift(); // planted: the opening throw consumes the queued dice but rolls its own\n  return [6, 1];\n}"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {"check": "G11", "aspect": "refusedroll", "stage": 1},
+      "text": {"must": ["opening throw", "queued"], "must_not": ["lastRoll"]}
+    }
+  },
+  {
+    "id": "SERVER-COMPUTER-ROLL-IGNORES-QUEUE",
+    "phase": "server",
+    "rule": "The computer's roll ignores the queued dice and rolls its own; the debug route's refusal for the computer's roll is told once, no lastRoll line.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts:391-395 (actionAi roll); chunk-03.md:48 (debug.roll sets the next throw)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/server.ts",
+          "old": "  // 2) roll and move\n  const dice = rollDice();",
+          "new": "  // 2) roll and move\n  if (forcedDiceQueue.length > 0) forcedDiceQueue.shift(); // planted: the computer's roll ignores the queued dice\n  const dice = [3, 4];"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {"check": "G32", "aspect": "refusedroll", "stage": 1},
+      "text": {"must": ["the computer's roll", "queued"], "must_not": ["lastRoll"]}
+    }
   }
 ]
