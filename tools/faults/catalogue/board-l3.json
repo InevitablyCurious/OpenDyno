@@ -736,5 +736,77 @@
         ]
       }
     }
+  },
+  {
+    "id": "BOARD-L3-DICE-WITH-THE-MOVE",
+    "phase": "board",
+    "layer": 3,
+    "rule": "Run 1798145471: the computer's dice and its first move were drawn at the same moment. The line says so and carries the whole pace, so the fix for it doesn't undo the player's own dice keeping their colour.",
+    "side": "both",
+    "spec": "chunk-04-l3-gameplay.md:16; grader/frontend/core.spec.ts F62.dice",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "  if (s.aiDice) animateDiceRolling(\"ai\");\n  await sleep(520);\n",
+          "new": ""
+        },
+        {
+          "file": "public/app.js",
+          "old": "  if (s.aiDice) opening ? renderOpeningDice(s.aiDice, null) : renderDice(s.aiDice, [], \"ai\");\n  await sleep(1000);\n  const moves = s.aiMoves || [];\n  for (const m of moves) {\n    applyLocalMove(\"black\", m.from, m.to, m.hit);\n",
+          "new": "  const moves = s.aiMoves || [];\n  for (const m of moves) {\n    applyLocalMove(\"black\", m.from, m.to, m.hit);\n    if (s.aiDice) opening ? renderOpeningDice(s.aiDice, null) : renderDice(s.aiDice, [], \"ai\");\n"
+        }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "told": {
+        "check": "F62",
+        "aspect": "dice",
+        "stage": 12
+      },
+      "text": {
+        "must": [
+          "moved without showing me its dice first",
+          "its own dice come up in black",
+          "keeps its colour"
+        ],
+        "measured": [
+          "its dice and its first move came up at the same moment"
+        ]
+      }
+    }
+  },
+  {
+    "id": "BOARD-L3-FF-PAUSE-GREY",
+    "phase": "board",
+    "layer": 3,
+    "rule": "Run 1798145471: the Fast Forward button read Pause and was greyed out while it ran, so it could never be paused. The click waited out the test and nobody was told.",
+    "side": "n-a",
+    "spec": "chunk-04-l3-gameplay.md:19; grader/frontend/core.spec.ts F66.pauseoff",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "  $(\"fastForwardBtn\").textContent = ffRunning ? \"Pause\" : \"Fast Forward\";\n",
+          "new": "  $(\"fastForwardBtn\").textContent = ffRunning ? \"Pause\" : \"Fast Forward\";\n  $(\"fastForwardBtn\").disabled = ffRunning;\n"
+        }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "told": {
+        "check": "F66",
+        "aspect": "pauseoff",
+        "stage": 16
+      },
+      "text": {
+        "must": [
+          "reads Pause",
+          "can't press it",
+          "click Pause and have the play stop"
+        ]
+      }
+    }
   }
 ]

@@ -256,7 +256,6 @@ PINNED_GAPS = frozenset({
     "F61.self",
     "F61.tie",
     "F62",
-    "F62.dice",
     "F62.drawn",
     "F62.turn",
     "F63",

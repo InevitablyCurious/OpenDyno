@@ -937,5 +937,37 @@
         ]
       }
     }
+  },
+  {
+    "id": "SERVER-DOUBLE-TAKEN-NO-ROLL",
+    "phase": "server",
+    "rule": "Run 1798145471: the computer took the player's double and the server went to phase \"move\" with no dice, so the player never got to roll. Told by the team as well as the player.",
+    "side": "n-a",
+    "spec": "chunk-03.md:17,32 (a double comes before the roll)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/server.ts",
+          "old": "    game.cube.owner = AI;\n    game.phase = \"roll\";\n",
+          "new": "    game.cube.owner = AI;\n    game.phase = \"move\";\n"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {
+        "check": "G20",
+        "aspect": "rollnext",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "it's still the player's turn, in phase \"roll\", and they roll"
+        ],
+        "measured": [
+          "phase \"move\", with no numbers to play"
+        ]
+      }
+    }
   }
 ]

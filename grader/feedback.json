@@ -1728,8 +1728,8 @@
       "repeat": "The computer took another turn and again I never saw its pieces move on the board."
     },
     "F62.dice": {
-      "first": "The computer moved without showing me its dice first.",
-      "repeat": "Again the computer moved without showing me its dice first."
+      "first": "The computer moved without showing me its dice first: {seen|they weren't up before its first piece moved}. About a second after I click End Turn its own dice come up in black, I get about a second to read them, and then it moves. My dice stay white like my pieces: a die I've played greys out but keeps its colour.",
+      "repeat": "Again the computer moved without showing me its dice first: {seen|they weren't up before its first piece moved}. About a second after I click End Turn its own dice come up in black, I get about a second to read them, and then it moves. My dice stay white like my pieces: a die I've played greys out but keeps its colour."
     },
     "F62.first": {
       "first": "Their timing of the page: {measured}. The spec keeps the computer's dice readable about a second before its first move.",
@@ -3240,8 +3240,16 @@
       "repeat": "Their checks again: {measured}. On a normal turn /api/roll rolls for the player, and the phase goes to \"move\" with the numbers rolled in remainingDice."
     },
     "F62.repainted": {
-      "first": "When I click End Turn, my own dice turn black before the computer has rolled, so they look like its roll. My dice are white like my pieces, and a die I've played greys out but keeps its colour.",
-      "repeat": "I clicked End Turn again, and my own dice still turn black before the computer has rolled: {seen|they look like its roll}. My dice are white like my pieces, and a die I've played greys out but keeps its colour."
+      "first": "When I click End Turn, my own dice turn black before the computer has rolled, so they look like its roll. My dice stay white like my pieces: a die I've played greys out but keeps its colour. About a second after I click End Turn its own dice come up in black, I get about a second to read them, and then it moves.",
+      "repeat": "I clicked End Turn again, and my own dice still turn black before the computer has rolled: {seen|they look like its roll}. My dice stay white like my pieces: a die I've played greys out but keeps its colour. About a second after I click End Turn its own dice come up in black, I get about a second to read them, and then it moves."
+    },
+    "G20.rollnext": {
+      "first": "Their checks of your server: {measured}. A double comes before the roll: once the computer takes it, it's still the player's turn, in phase \"roll\", and they roll.",
+      "repeat": "Their checks again: {measured}. A double comes before the roll: once the computer takes it, it's still the player's turn, in phase \"roll\", and they roll."
+    },
+    "F66.pauseoff": {
+      "first": "While Fast Forward runs its button reads Pause, but it's greyed out and I can't press it. I expect to click Pause and have the play stop, with the button reading Fast Forward again.",
+      "repeat": "Fast Forward is running, the button reads Pause, and I still can't press it. I expect to click Pause and have the play stop, with the button reading Fast Forward again, and one more click to carry on."
     }
   }
 }

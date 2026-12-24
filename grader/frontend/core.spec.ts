@@ -1518,7 +1518,15 @@ test("[F62] REQ-PACING — the computer's turn is paced so its dice and moves ca
     `[aspect: repainted] [needs: F03 F45] ${seenMarker(`they stand there black for ${(repainted / 1000).toFixed(1)} seconds`)} the player's own dice stood on screen in the computer's colour for ${repainted.toFixed(0)} ms after End Turn, before it rolled`,
   ).toBeLessThan(250);
   const { shown, readable } = readableDice(frames, clickAt, firstMove, atClick);
-  expect(shown, "[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die F03 F45] the computer's dice never showed before its first move").toBe(true);
+  const diceUp = diceUpAt(frames, clickAt, atClick);
+  const late = diceUp - firstMove;
+  const howLate =
+    diceUp === Infinity
+      ? "no dice of its own came up at all"
+      : late < 100
+        ? "its dice and its first move came up at the same moment"
+        : `its first piece moved ${(late / 1000).toFixed(1)} seconds before its dice came up`;
+  expect(shown, `[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die F03 F45] ${seenMarker(howLate)} the computer's dice never showed before its first move`).toBe(true);
   const upAfter = diceUpAt(frames, clickAt, atClick) - clickAt;
   expect(upAfter, `[aspect: wait] [needs: F03 F45] the computer's dice came up ${upAfter.toFixed(0)} ms after End Turn`).toBeGreaterThanOrEqual(800);
   expect(readable, `[aspect: first] [needs: F03 F45] the computer's roll was up ${readable.toFixed(0)} ms before its first move`).toBeGreaterThanOrEqual(800);
@@ -3619,7 +3627,9 @@ test("[F66] REQ-FASTFORWARD-PAUSE — Pause stops Fast Forward and it carries on
   // general line, then "Again I couldn't pause Fast Forward the way I wanted"
   // three rounds running — never that the button itself was gone.
   await expect(button, "[aspect: gone] the Fast Forward button had gone from the screen while it ran").toBeVisible({ timeout: 5_000 });
-  await button.click();
+  // Pressed with words of its own: run 1798145471's page greyed the button out while it read
+  // Pause, a bare click waited out the whole test, and a step that times out is told to no one.
+  await press(button, "[aspect: pauseoff] the button reads Pause and can't be pressed");
   await expect(button, "[aspect: label] [needs: F64] after Pause the button never read Fast Forward again").toHaveText(FAST_FORWARD);
 
   // Nothing of the player's plays by itself once paused. Where the pause lands

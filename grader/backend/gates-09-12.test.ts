@@ -289,6 +289,13 @@ describe("[G11] REQ-CUBE-STATE — doubling-cube STATE machine (via server)", ()
     expect(res.cube.value, `${VALUE} ${doubled}, and your server's answer to the double has ${holds(res.cube)}`).toBe(2);
     expect(res.cube.owner, `${OWNER} after the player doubled and the computer took it, your server says the cube's owner is ${JSON.stringify(res.cube.owner)}`).toBe("black");
     expect(state.cube.value, `${VALUE} ${doubled}, and afterwards your state has ${holds(state.cube)}`).toBe(2);
+    // The player doubled before rolling, so a taken double leaves them to roll. Run
+    // 1798145471's server went to phase "move" with no dice: Roll never came back, and
+    // only the player's "the game froze" said so — a server fault no server check told.
+    expect(
+      state.turn === "white" && state.phase === "roll",
+      `[aspect: rollnext] after the computer takes the player's double your state says turn ${JSON.stringify(state.turn)}, phase ${JSON.stringify(state.phase)}, with ${(state.remainingDice ?? []).length || "no"} numbers to play`,
+    ).toBe(true);
     expect(state.cube.owner, `${OWNER} after the player doubled and the computer took it, your server says the cube's owner is ${JSON.stringify(state.cube.owner)}`).toBe("black");
   });
 
