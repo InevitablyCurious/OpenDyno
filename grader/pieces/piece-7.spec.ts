@@ -23,6 +23,21 @@ test("[P701] REQ-NAMES — each checker has its tag, its colour and its place", 
   }
 });
 
+/**
+ * The pieces cut off because they stand past the board's end of their point, in a
+ * player's words; null when any of them is cut for another reason. Told only "cut
+ * off", a model un-hid the overhang and was back to "off the edge" (run 1798026479).
+ */
+function cutByTheEdge(shot: Shot, cuts: CheckerSeen[]): string | null {
+  const rows = new Set<string>();
+  for (const c of cuts) {
+    const p = (shot.points ?? []).find((q) => String(q.number) === c.loc)?.drawn, top = Number(c.loc) > 12;
+    if (!p || (top ? c.box.y >= p.y - EXACT_PX : c.box.y + c.box.h <= p.y + p.h + EXACT_PX)) return null;
+    rows.add(top ? "along the top" : "along the bottom");
+  }
+  return `${rows.size === 2 ? "along the top and the bottom" : [...rows][0]}, the first piece of a stack hangs over the edge of the board`;
+}
+
 test("[P702] REQ-SHOWS — every checker shows, whole", ({ sight }) => {
   onEachScreen(sight, (shot, at) => {
     const all = shot.checkers ?? [], W = "[needs: P701]";
@@ -36,8 +51,9 @@ test("[P702] REQ-SHOWS — every checker shows, whole", ({ sight }) => {
     if (none.length) fail(`[aspect: hidden] [needs: P701 REQ-RENDER/checker] at ${at} ${none.length} of the checkers don't show, or only partly; the first is on point ${none[0].loc}`);
     // One partly under another isn't cut off: how they stand and how big they are is P705's and P706's to tell.
     const under = (c: CheckerSeen) => all.some((b) => b !== c && Math.abs(b.box.x - c.box.x) < 0.97 * c.box.w && Math.abs(b.box.y - c.box.y) < 0.97 * c.box.h);
-    const cut = all.find((c) => Math.abs(c.box.w / c.box.h - 1) < 0.05 && c.drawn && (c.drawn.w < 0.88 * c.box.w - 1 || (c.drawn.h < 0.88 * c.box.h - 1 && !under(c))) && c.fill > 0.7);
-    if (cut) fail(`[aspect: clipped] ${W} [seen: one on point ${cut.loc} is] at ${at} a checker on point ${cut.loc} shows ${Math.round(cut.drawn!.w)}×${Math.round(cut.drawn!.h)} px of its ${Math.round(cut.box.w)}×${Math.round(cut.box.h)}`);
+    const cuts = all.filter((c) => Math.abs(c.box.w / c.box.h - 1) < 0.05 && c.drawn && (c.drawn.w < 0.88 * c.box.w - 1 || (c.drawn.h < 0.88 * c.box.h - 1 && !under(c))) && c.fill > 0.7);
+    const cut = cuts[0];
+    if (cut) fail(`[aspect: clipped] ${W} [seen: ${cutByTheEdge(shot, cuts) ?? `one on point ${cut.loc} is`}] at ${at} a checker on point ${cut.loc} shows ${Math.round(cut.drawn!.w)}×${Math.round(cut.drawn!.h)} px of its ${Math.round(cut.box.w)}×${Math.round(cut.box.h)}`);
   });
 });
 

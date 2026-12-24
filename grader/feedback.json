@@ -3012,7 +3012,7 @@
       "repeat": "Pieces in a stack are still drawn on the same spot, so I can't tell them apart: {seen|a stack shows as one piece}. I still expect each drawn piece on its own spot."
     },
     "P702.clipped": {
-      "first": "Some of the pieces are cut off — I expect to see each drawn piece as a whole circle.",
+      "first": "Some of the pieces are cut off: {seen|part of one is missing}. I expect to see each drawn piece as a whole circle.",
       "repeat": "Some of the pieces are still cut off: {seen|part of one is missing}. I still expect to see each drawn piece as a whole circle."
     },
     "P703.place": {
@@ -3020,8 +3020,8 @@
       "repeat": "Fresh game again, and the checkers still don't sit on their points — still drawn off to the side or floating in the wrong place: {seen|they're nearer another point}. I expect each stack to stand as a single straight column of pieces on its point."
     },
     "P703.offboard": {
-      "first": "Some of my pieces are drawn off the edge of the board — I expect the first piece of each stack at the board's edge, no more than a quarter of a piece in from it and never over it, and the rest running from there toward the middle.",
-      "repeat": "Some of my pieces are still drawn off the edge of the board: {seen|they're past it}. I still expect the first piece of each stack at the board's edge, no more than a quarter of a piece in from it and never over it, and the rest running from there toward the middle."
+      "first": "Some of my pieces are drawn off the edge of the board: {seen|they're past it}. I expect each stack to start right at the edge, the whole first piece on the board, and go from there toward the middle.",
+      "repeat": "Some of my pieces are still drawn off the edge of the board: {seen|they're past it}. I expect each stack to start right at the edge, the whole first piece on the board, and go from there toward the middle."
     },
     "P703.side": {
       "first": "The pieces do not sit perfectly on center of their point, they are off to one side.",
@@ -3036,12 +3036,12 @@
       "repeat": "Some pieces for the top points are still drawn too far down the board: {seen|they're away from their points}."
     },
     "P703.rim": {
-      "first": "Some of the stacks don't start at the edge of the board — I expect each stack to start right at the edge, at the wide end of its point.",
-      "repeat": "Some of the stacks still don't start at the edge of the board: {seen|there's a gap before the first piece}. I expect each stack to start right at the edge, at the wide end of its point."
+      "first": "Some of the stacks don't start at the edge of the board: {seen|there's a gap before the first piece}. I expect each stack to start right at the edge, at the wide end of its point, and go from there toward the middle.",
+      "repeat": "Some of the stacks still don't start at the edge of the board: {seen|there's a gap before the first piece}. I expect each stack to start right at the edge, at the wide end of its point, and go from there toward the middle."
     },
     "P703.past": {
-      "first": "Some of my pieces hang over the edge of the board, past the end of their point — I expect the first piece of each stack at the board's edge, no more than a quarter of a piece in from it and never over it, and the rest running from there toward the middle.",
-      "repeat": "Some of my pieces still hang over the edge of the board: {seen|they're past the end of their point}. I still expect the first piece of each stack at the board's edge, no more than a quarter of a piece in from it and never over it, and the rest running from there toward the middle."
+      "first": "Some of my pieces hang over the edge of the board: {seen|they're past the end of their point}. I expect each stack to start right at the edge, the whole first piece on the board, and go from there toward the middle.",
+      "repeat": "Some of my pieces still hang over the edge of the board: {seen|they're past the end of their point}. I expect each stack to start right at the edge, the whole first piece on the board, and go from there toward the middle."
     },
     "P704.round": {
       "first": "The pieces aren't perfect circles.",
@@ -3132,8 +3132,8 @@
       "repeat": "Their measurements again: {measured} — the stack still drifts sideways."
     },
     "P804.offboard": {
-      "first": "Some of my pieces are drawn off the edge of the board.",
-      "repeat": "Some of my pieces are still drawn off the edge of the board: {seen|they're past it}."
+      "first": "Some of my pieces are drawn off the edge of the board: {seen|they're past it}. I expect each stack to start right at the edge, the whole first piece on the board, and go from there toward the middle.",
+      "repeat": "Some of my pieces are still drawn off the edge of the board: {seen|they're past it}. I expect each stack to start right at the edge, the whole first piece on the board, and go from there toward the middle."
     },
     "P804.side": {
       "first": "The pieces do not sit perfectly on center of their point, they are off to one side.",
@@ -3148,12 +3148,12 @@
       "repeat": "Some pieces for the top points are still drawn too far down the board: {seen|they're away from their points}."
     },
     "P804.rim": {
-      "first": "Some of the stacks don't start at the edge of the board — I expect each stack to start right at the edge, at the wide end of its point.",
-      "repeat": "Some of the stacks still don't start at the edge of the board: {seen|there's a gap before the first piece}. I expect each stack to start right at the edge, at the wide end of its point."
+      "first": "Some of the stacks don't start at the edge of the board: {seen|there's a gap before the first piece}. I expect each stack to start right at the edge, at the wide end of its point, and go from there toward the middle.",
+      "repeat": "Some of the stacks still don't start at the edge of the board: {seen|there's a gap before the first piece}. I expect each stack to start right at the edge, at the wide end of its point, and go from there toward the middle."
     },
     "P804.past": {
-      "first": "Some of my pieces hang over the edge of the board, past the end of their point.",
-      "repeat": "Some of my pieces still hang over the edge of the board: {seen|they're past the end of their point}."
+      "first": "Some of my pieces hang over the edge of the board: {seen|they're past the end of their point}. I expect each stack to start right at the edge, the whole first piece on the board, and go from there toward the middle.",
+      "repeat": "Some of my pieces still hang over the edge of the board: {seen|they're past the end of their point}. I expect each stack to start right at the edge, the whole first piece on the board, and go from there toward the middle."
     },
     "P901.mine": {
       "first": "One of my pieces was on the bar and I couldn't see it there.",
@@ -3206,6 +3206,22 @@
     "P906.stacked": {
       "first": "Pieces in a stack are drawn on the same spot, so I can't tell them apart — I expect each drawn piece on its own spot.",
       "repeat": "Pieces in a stack are still drawn on the same spot, so I can't tell them apart: {seen|a stack shows as one piece}. I still expect each drawn piece on its own spot."
+    },
+    "P901.line": {
+      "first": "The pieces on the bar don't stand in a line down its middle: {seen|one is off to the side}. I expect them in a straight line down the middle of the bar, fully inside it.",
+      "repeat": "The pieces on the bar still don't stand in a line down its middle: {seen|one is off to the side}. I expect them in a straight line down the middle of the bar, fully inside it."
+    },
+    "P901.end": {
+      "first": "Some of the pieces on the bar stick out past the end of it — I expect them in a straight line down the middle of the bar, fully inside it.",
+      "repeat": "Some of the pieces on the bar still stick out past the end of it — I expect them in a straight line down the middle of the bar, fully inside it."
+    },
+    "P211.tray": {
+      "first": "The off tray is spilling over {seen|the edge} of the board, and the rim is underneath it. I expect the tray inside the board, up against the rim.",
+      "repeat": "The off tray is still spilling over {seen|the edge} of the board, and the rim is underneath it. I expect the tray inside the board, up against the rim."
+    },
+    "P211.bar": {
+      "first": "The bar is spilling over {seen|the edge} of the board, and the rim is underneath it. I expect the bar inside the board, up against the rim.",
+      "repeat": "The bar is still spilling over {seen|the edge} of the board, and the rim is underneath it. I expect the bar inside the board, up against the rim."
     }
   }
 }

@@ -110,7 +110,8 @@
       "P207",
       "P208",
       "P209",
-      "P210"
+      "P210",
+      "P211"
     ], "rollback": "ask" },
     { "index": 6, "name": "The 24 points", "layer": null, "file": "pieces/03-the-24-points.md", "checks": [
       "P301",

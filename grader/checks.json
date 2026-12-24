@@ -861,6 +861,12 @@
       "how": "Reads the part alone, inside its frame and without the parts that lie on it; fails when under 85% of it is the spec's colour, to two steps in each of red, green and blue.",
       "looks": "page"
     },
+    "P211": {
+      "name": "The bar and the off tray leave the rim showing",
+      "what": "Neither the bar nor the off tray lies on top of the board's rim, on any side.",
+      "how": "Sets the painted edge of each against where the rim starts; fails when one reaches more than 4 px onto it. Where a part sticks out past the rim and hides it whole, the rim is taken to be as thick as on the other sides.",
+      "looks": "page"
+    },
     "P301": {
       "name": "24 points, numbered",
       "what": "24 parts are tagged point, numbered 1 to 24, each once.",
@@ -1476,6 +1482,7 @@
         "P208",
         "P209",
         "P210",
+        "P211",
         "P301",
         "P302",
         "P303",

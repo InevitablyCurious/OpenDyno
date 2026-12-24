@@ -34,6 +34,34 @@ export function laid(shot: Shot): Laid {
   return b;
 }
 
+/** The sides on which a part lies on top of the board's rim, in a player's words; empty when it leaves the rim showing. */
+export type Side = "the left side" | "the right side" | "the top" | "the bottom";
+
+/**
+ * A PART ON TOP OF THE RIM (Jerry, 2026-12-24: the off tray "is spilling off the board, the rim is
+ * underneath it"). The rim is measured with the bar and the tray hidden, so one lying under them reads as
+ * a good rim: our own board passed with the tray over all of it. Here the part's painted edge is set
+ * against where the rim starts. A part that sticks out past the rim takes the board's outer line with it
+ * and that side reads no rim at all (run 1798100311: 0.0% on the right); there the rim is as thick as on
+ * the other sides, which is what the spec asks. Null when there is no rim to lie on: P111 says so.
+ */
+export function overTheRim(board: Look, part: Rect): Side[] | null {
+  const rim = board.frameSides, o = board.drawn;
+  if (board.frame === null || rim === null) return null;
+  const shown = [rim.left, rim.right, rim.top, rim.bottom].filter((n) => n >= 0.005 * o.w).sort((a, b) => a - b);
+  if (!shown.length) return null;
+  const usual = shown[Math.floor((shown.length - 1) / 2)], thick = (n: number) => (n >= 0.005 * o.w ? n : usual);
+  const inner = { left: o.x + thick(rim.left), right: right(o) - thick(rim.right), top: o.y + thick(rim.top), bottom: o.y + o.h - thick(rim.bottom) };
+  // One that starts outside the board isn't on its rim: P205 says where it is.
+  if (part.x >= inner.right || right(part) <= inner.left) return [];
+  const over = Number(LIMITS["P211.over"].n), sides: Side[] = [];
+  if (right(part) > inner.right + over) sides.push("the right side");
+  if (part.x < inner.left - over) sides.push("the left side");
+  if (part.y < inner.top - over) sides.push("the top");
+  if (part.y + part.h > inner.bottom + over) sides.push("the bottom");
+  return sides;
+}
+
 export const middle = (r: Rect): number => r.x + r.w / 2;
 const list = (ns: number[]): string => ns.length > 4 ? `${ns.slice(0, 4).join(", ")} and ${ns.length - 4} more` : ns.join(ns.length === 2 ? " and " : ", ");
 export const points = (ns: number[]): string => `${ns.length === 1 ? "point" : "points"} ${list(ns)}`;

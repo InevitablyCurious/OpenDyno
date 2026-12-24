@@ -1,9 +1,10 @@
 // Piece 2: the bar down the middle and the off tray at the right-hand end.
 // What each check is for, and where its lines lie: checks.json. How the page is seen: look.ts and sight.ts.
 
+import { listInWords } from "../frontend/player-words.ts";
 import { fail, percent, type Rect } from "./look.ts";
 import { EXACT_PX, RANGE_PX, FRAME_PX, LIMITS } from "./limits.ts";
-import { laid, right, type Laid } from "./layout.ts";
+import { laid, overTheRim, right, type Laid } from "./layout.ts";
 import { namedOnce, nothing, seen, wrongColour } from "./rules.ts";
 import { CHANGED, SCREENS, onEachScreen, size, test, type Sight } from "./sight.ts";
 
@@ -74,6 +75,14 @@ test("[P205] REQ-PLACE — the off tray is at the right-hand end of the board", 
   });
 });
 
+test("[P211] REQ-RIM — the bar and the off tray leave the board's rim showing", ({ sight }) => {
+  onEachScreen(sight, (shot, at) => {
+    const board = seen(shot, "board"), tray = seen(shot, "off-tray"), bar = seen(shot, "bar"), W = "[needs: P103 P202 P203]";
+    const trayOver = listInWords((board && tray && overTheRim(board, tray.drawn)) || []), barOver = listInWords((board && bar && overTheRim(board, bar.drawn)) || []);
+    if (trayOver) fail(`[aspect: tray] ${W} [seen: ${trayOver}] at ${at} the off tray lies over the board's rim at ${trayOver}`);
+    if (barOver) fail(`[aspect: bar] ${W} [seen: ${barOver}] at ${at} the bar lies over the board's rim at ${barOver}`);
+  });
+});
 test("[P206] REQ-HEIGHT — the bar and the off tray run the full height of the board", ({ sight }) => {
   onEachScreen(sight, (shot, at) => {
     const b = laid(shot);

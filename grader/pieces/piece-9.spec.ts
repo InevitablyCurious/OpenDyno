@@ -6,7 +6,7 @@ import { EXACT_PX, RANGE_PX, FRAME_PX, LIMITS } from "./limits.ts";
 import { fail, type Rect } from "./look.ts";
 import { right } from "./layout.ts";
 import { SCREENS, size, test, type Sight } from "./sight.ts";
-import { pieces, stacksOf, type Piece, type Set } from "./stacks.ts";
+import { inPieces, pieces, stacksOf, type Piece, type Set } from "./stacks.ts";
 
 interface Away { s: Set; tagged: (loc: "bar" | "off", color: string) => Rect[]; of: (loc: "bar" | "off", color: string) => Piece[]; holds: (loc: "bar" | "off", color: string) => number }
 function away(sight: Sight): Away {
@@ -33,6 +33,12 @@ test("[P901] REQ-BAR — a checker that was hit shows on the bar", ({ sight }) =
     const where = off && `it's drawn ${Math.round(Math.abs(off.x - s.b.bar.x - s.b.bar.w / 2))} px from the middle of the bar`;
     if (off) fail(color === "white" ? `[aspect: mineoff] ${W} [seen: ${where}] ${where}` : `[aspect: theirsoff] ${W} [seen: ${where}] ${where}`);
   }
+  // In a line down its middle and inside it (Jerry, 12-24): run 1798026479 hung its second piece 20 px over the board and passed.
+  const on = [...of("bar", "white"), ...of("bar", "black")], bar = s.b.bar, aside = (c: Piece) => c.x - bar.x - bar.w / 2;
+  const worst = on.reduce<Piece | null>((a, c) => (!a || Math.abs(aside(c)) > Math.abs(aside(a)) ? c : a), null);
+  if (worst && Math.abs(aside(worst)) > Number(LIMITS["P901.line"].n)) fail(`[aspect: line] ${W} [seen: one of ${worst.color === "white" ? "mine" : "the computer's"} is ${inPieces(Math.abs(aside(worst)), s.d)} to the ${aside(worst) > 0 ? "right" : "left"}] a ${worst.color} checker on the bar is ${Math.round(Math.abs(aside(worst)))} px off its middle`);
+  const past = on.find((c) => c.at.y < bar.y - Number(LIMITS["P901.end"].n) || c.at.y + c.at.h > bar.y + bar.h + Number(LIMITS["P901.end"].n));
+  if (past) fail(`[aspect: end] ${W} a ${past.color} checker reaches past the ${past.y < bar.y + bar.h / 2 ? "top" : "bottom"} end of the bar`);
 });
 
 test("[P902] REQ-BARPIECE — a checker on the bar looks like the others, each on its own spot", ({ sight }) => {

@@ -8,11 +8,41 @@
     "plant": {
       "css": ".offtray{position:fixed!important;top:2px!important;right:0!important;width:9vw!important;height:30px!important}.offtray .offlabel{display:none!important}"
     },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210"],
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210",
+      "P211"
+    ],
     "expect": {
-      "told": { "check": "P205", "aspect": "offboard", "stage": 1 },
+      "told": {
+        "check": "P205",
+        "aspect": "offboard",
+        "stage": 1
+      },
       "text": {
-        "must": ["sitting outside the board, not on it"]
+        "must": [
+          "sitting outside the board, not on it"
+        ]
       }
     }
   },
@@ -25,12 +55,45 @@
     "plant": {
       "css": "@media (max-height: 700px){ .bar{display:none!important} }"
     },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210"],
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210",
+      "P211"
+    ],
     "expect": {
-      "told": { "check": "P209", "aspect": "gone", "stage": 1 },
+      "told": {
+        "check": "P209",
+        "aspect": "gone",
+        "stage": 1
+      },
       "text": {
-        "must": ["the spec sizes the board in proportion to the window", "every part of it keeps its place"],
-        "measured": ["with the window at 1440×648 nothing of the bar shows"]
+        "must": [
+          "the spec sizes the board in proportion to the window",
+          "every part of it keeps its place"
+        ],
+        "measured": [
+          "with the window at 1440×648 nothing of the bar shows"
+        ]
       }
     }
   },
@@ -43,13 +106,383 @@
     "plant": {
       "css": "@media (max-height: 700px){ .bar{transform:translateX(6cqw)!important} }"
     },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210"],
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210",
+      "P211"
+    ],
     "expect": {
-      "told": { "check": "P209", "aspect": "moved", "stage": 1 },
+      "told": {
+        "check": "P209",
+        "aspect": "moved",
+        "stage": 1
+      },
       "text": {
-        "must": ["the spec sizes the board in proportion to the window", "every part of it keeps its place"],
-        "measured": ["the middle of the bar is", "of the way across the board"]
+        "must": [
+          "the spec sizes the board in proportion to the window",
+          "every part of it keeps its place"
+        ],
+        "measured": [
+          "the middle of the bar is",
+          "of the way across the board"
+        ]
       }
+    }
+  },
+  {
+    "id": "P2-P211-TRAY-OVER",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The off tray lies on top of the whole right-hand rim; the rim is measured with the tray hidden, so only P211 can say it (Jerry, 12-24).",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P211",
+    "plant": {
+      "css": ".playfield{overflow:visible}[data-testid=off-tray]{position:relative;z-index:5;margin-right:-14px}"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210",
+      "P211"
+    ],
+    "expect": {
+      "told": {
+        "check": "P211",
+        "aspect": "tray",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "spilling over",
+          "the rim is underneath it",
+          "I expect the tray inside the board, up against the rim"
+        ],
+        "measured": [
+          "the right side"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P211-TRAY-HALF",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The off tray lies 8 px onto a 14 px rim, past the 4 px the spec allows.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P211",
+    "plant": {
+      "css": ".playfield{overflow:visible}[data-testid=off-tray]{position:relative;z-index:5;margin-right:-8px}"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210",
+      "P211"
+    ],
+    "expect": {
+      "told": {
+        "check": "P211",
+        "aspect": "tray",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "spilling over",
+          "the rim is underneath it",
+          "I expect the tray inside the board, up against the rim"
+        ],
+        "measured": [
+          "the right side"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P211-TRAY-PAST",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The off tray covers the right-hand rim and sticks out 12 px past it, so that side reads no rim and the board reads too wide (run 1798100311): one line, the tray's.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P211",
+    "plant": {
+      "css": ".playfield{overflow:visible}[data-testid=off-tray]{position:relative;z-index:5;margin-right:-26px}"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210",
+      "P211"
+    ],
+    "expect": {
+      "told": {
+        "check": "P211",
+        "aspect": "tray",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "spilling over",
+          "the rim is underneath it",
+          "I expect the tray inside the board, up against the rim"
+        ],
+        "measured": [
+          "the right side"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P211-TRAY-TOP",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The off tray is painted over the rim at the top.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P211",
+    "plant": {
+      "css": ".playfield{overflow:visible}[data-testid=off-tray]{position:relative;z-index:5;box-shadow:0 -13px 0 0 #9C7A54}"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210",
+      "P211"
+    ],
+    "expect": {
+      "told": {
+        "check": "P211",
+        "aspect": "tray",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "spilling over",
+          "the rim is underneath it",
+          "I expect the tray inside the board, up against the rim"
+        ],
+        "measured": [
+          "the top"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P211-BAR",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The bar lies on top of the rim at both ends.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P211",
+    "plant": {
+      "css": ".playfield{overflow:visible}.bar.barcol{position:relative;z-index:5;margin-top:-14px;margin-bottom:-14px}"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210",
+      "P211"
+    ],
+    "expect": {
+      "told": {
+        "check": "P211",
+        "aspect": "bar",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "spilling over",
+          "the rim is underneath it",
+          "I expect the bar inside the board, up against the rim"
+        ],
+        "measured": [
+          "the top and the bottom"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P2-P211-ROUNDING-PASS",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Three pixels onto the rim is inside the 4 px the spec allows, so P211 stays silent.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P211",
+    "plant": {
+      "css": ".playfield{overflow:visible}[data-testid=off-tray]{position:relative;z-index:5;margin-right:-3px}.bar.barcol{position:relative;z-index:5;margin-top:-3px}"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210",
+      "P211"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P2-P211-SHADOW-PASS",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "A soft shadow falling on the rim is not the part lying on it (R-0308), so P211 stays silent.",
+    "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P211",
+    "plant": {
+      "css": ".playfield{overflow:visible}[data-testid=off-tray]{position:relative;z-index:5;box-shadow:0 0 12px rgba(0,0,0,.35)}.bar.barcol{position:relative;z-index:5;box-shadow:0 0 12px rgba(0,0,0,.35)}"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210",
+      "P211"
+    ],
+    "expect": {
+      "pass": true
     }
   }
 ]

@@ -42,6 +42,7 @@ export const LIMITS: Record<string, Limit> = {
 
   // ---- Piece 2: bar and off tray (02-bar-and-off-tray.md) ----
   "P202.covered": { n: 0.05, spec: "01-board-and-side-panel.md", sentence: "Apart from a pop-up, no part of the page covers another. Checkers and dice may lie on the board, and a checker may lie on the next one in its stack." },
+  "P211.over": { n: EXACT_PX, spec: "01-board-and-side-panel.md", sentence: "Apart from a pop-up, no part of the page covers another. Checkers and dice may lie on the board, and a checker may lie on the next one in its stack." },
   "P203.covered": { n: 0.05, spec: "01-board-and-side-panel.md", sentence: "Apart from a pop-up, no part of the page covers another. Checkers and dice may lie on the board, and a checker may lie on the next one in its stack." },
   "P204.halves": { n: EXACT_PX, spec: "02-bar-and-off-tray.md", sentence: "The left half runs from the frame to the bar and the right half from the bar to the off tray, and the two are the same width." },
   "P205.side": { n: EXACT_PX, spec: "02-bar-and-off-tray.md", sentence: "The off tray sits at the right-hand end of the board, against the frame, beside points 1 and 24, where the checkers are borne off." },
@@ -92,6 +93,8 @@ export const LIMITS: Record<string, Limit> = {
   "P803.six": { n: [0.985, 0.60], spec: "07-checkers-in-place.md", sentence: "Six on a point sit a little tighter: the steps are shorter than in a smaller stack, but at least 60% of a checker's width." },
 
   // ---- Piece 9: checkers on the bar and off (09-checkers-on-the-bar-and-off.md) ----
+  "P901.line": { n: EXACT_PX, spec: "09-checkers-on-the-bar-and-off.md", sentence: "The checkers on the bar stand in a straight line down the middle of the bar, fully inside it." },
+  "P901.end": { n: EXACT_PX, spec: "09-checkers-on-the-bar-and-off.md", sentence: "The checkers on the bar stand in a straight line down the middle of the bar, fully inside it." },
   "P902.size": { n: EXACT_PX, spec: "09-checkers-on-the-bar-and-off.md", sentence: "A checker that was hit shows on the bar, the same size as the ones on the points." },
   "P902.stacked": { n: 1 / 3, spec: "09-checkers-on-the-bar-and-off.md", sentence: "Each has its own spot, at least a third of a checker away from the next, so every one can be counted." },
   "P903.outside": { n: EXACT_PX, spec: "09-checkers-on-the-bar-and-off.md", sentence: "A checker that was borne off shows inside the off tray, lying on its side or flat as a circle, never standing on its edge. Each has its own spot, at least 3 px from the next." },

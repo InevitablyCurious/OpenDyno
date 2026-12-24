@@ -38,13 +38,53 @@ export function stacksOf(shot: Shot, checkers = shot.checkers): Set {
   };
 }
 
+/** A length in pieces, as a player would say it. */
+export function inPieces(px: number, d: number): string {
+  const q = Math.round((4 * px) / d) / 4;
+  if (q < 0.25) return "a little";
+  if (q < 1) return `about ${q === 0.25 ? "a quarter of a piece" : q === 0.5 ? "half a piece" : "three quarters of a piece"}`;
+  const halves = Math.round(2 * q) / 2;
+  return halves === 1 ? "about a whole piece" : `about ${Number.isInteger(halves) ? halves : `${Math.floor(halves)} and a half`} pieces`;
+}
+
+/** How far in from the board's edge a stack's first piece starts, in px; below 0 it hangs over. */
+const start = (p: Point, first: Piece): number => (p.top ? first.at.y - p.drawn.y : p.drawn.y + p.drawn.h - (first.at.y + first.at.h));
+
+/**
+ * WHICH ROW, WHICH WAY, HOW FAR. A stack fault that didn't name its row left the
+ * model to guess, and it guessed the row that was right (R-0070: it reversed
+ * itself 48 times; run 1798026479: "off the edge" → hidden → "cut off" → shown
+ * again, when only the bottom row stood a piece too low). `wrong` picks the
+ * stacks the line is about, by how far in they start; null when none is.
+ */
+export function atTheEdge(s: Set, wrong: (inFrom: number) => boolean): string | null {
+  const rows = [true, false].flatMap((top) => {
+    const all = Array.from({ length: 24 }, (_, i) => i + 1).filter((n) => s.point(n)?.top === top && s.on(n).length);
+    const bad = all.filter((n) => wrong(start(s.point(n), s.on(n)[0])));
+    return bad.length ? [{ where: top ? "along the top" : "along the bottom", all, bad }] : [];
+  });
+  if (!rows.length) return null;
+  const where = rows.length === 2 ? "along the top and the bottom" : rows[0].where;
+  const bad = rows.flatMap((r) => r.bad), which = rows.every((r) => r.bad.length === r.all.length) ? "every stack" : "some stacks";
+  const starts = bad.map((n) => start(s.point(n), s.on(n)[0])), far = inPieces(Math.abs(median(starts)), s.d);
+  if (median(starts) < 0) return `${where}, the first piece of ${which} is ${far} over the edge`;
+  // Stacks of different heights that line up at their inner ends were built from the middle outward.
+  const outward = rows.every(({ all }) => {
+    const ends = (pick: (stack: Piece[]) => Piece) => { const ys = all.map((n) => pick(s.on(n)).y); return Math.max(...ys) - Math.min(...ys); };
+    return ends((k) => k[k.length - 1]) < 0.15 * s.d && ends((k) => k[0]) > 0.5 * s.d;
+  });
+  if (outward) return `${where}, the stacks start in the middle of the board and run out toward the edge`;
+  return `${where}, ${which} ${which === "every stack" ? "starts" : "start"} ${far} in from the edge`;
+}
+
 /** What is wrong with where a point's checkers stand, as one of the lines' own names and what was seen. */
 export function misplaced(s: Set, n: number): { aspect: string; seen: string } | null {
   const p = s.point(n), stack = s.on(n), inner = s.b.field, centre = inner.y + s.half;
   const outer = s.b.board.drawn;
+  const over = (from: number) => from < -Number(LIMITS["P703.past"].n), short = (from: number) => from > Number(LIMITS["P703.rim"].n) * s.d + RANGE_PX;
   for (const c of stack) {
     if (c.at.x < outer.x - 0.25 * c.d || c.at.x + c.d > outer.x + outer.w + 0.25 * c.d || c.at.y < outer.y - 0.25 * c.d || c.at.y + c.at.h > outer.y + outer.h + 0.25 * c.d)
-      return { aspect: "[aspect: offboard]", seen: `a piece of point ${n} is past it` };
+      return { aspect: "[aspect: offboard]", seen: atTheEdge(s, over) ?? `a piece of point ${n} is past it` };
     const off = Math.abs(c.x - middle(p.drawn));
     if (off > 0.6 * s.unit) return { aspect: "[aspect: place]", seen: `a piece of point ${n} is nearer another point` };
     if (p.top && c.y > centre) return { aspect: "[aspect: down]", seen: `a piece of point ${n} is below the middle` };
@@ -53,9 +93,9 @@ export function misplaced(s: Set, n: number): { aspect: string; seen: string } |
     if (c === stack[0] && off > Number(LIMITS["P703.side"].n)) return { aspect: "[aspect: side]", seen: `point ${n}'s are ${Math.round(off)} px off its middle` };
   }
   if (!stack.length) return null;
-  const gap = p.top ? stack[0].at.y - p.drawn.y : p.drawn.y + p.drawn.h - (stack[0].at.y + stack[0].at.h);
-  if (gap < -Number(LIMITS["P703.past"].n)) return { aspect: "[aspect: past]", seen: `point ${n}'s first piece is ${Math.round(-gap)} px past its end` };
-  if (gap > Number(LIMITS["P703.rim"].n) * s.d + RANGE_PX) return { aspect: "[aspect: rim]", seen: `point ${n}'s start ${Math.round(gap)} px in from it` };
+  const from = start(p, stack[0]);
+  if (over(from)) return { aspect: "[aspect: past]", seen: atTheEdge(s, over)! };
+  if (short(from)) return { aspect: "[aspect: rim]", seen: atTheEdge(s, short)! };
   return null;
 }
 

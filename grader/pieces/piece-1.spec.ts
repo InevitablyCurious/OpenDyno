@@ -66,7 +66,7 @@ test("[P110] REQ-AROUND — the page and the frame are the spec's colours", ({ s
 test("[P111] REQ-FRAME — the board's frame goes all the way round, at the right width and even", ({ sight }) => {
   boardOnEachScreen(sight, (board, at) => {
     if (board.frame === null || board.frameSides === null)
-      fail(`[aspect: presence] [needs: P103 P107 P311 P401] at ${at} the board has no frame all the way around it`);
+      fail(`[aspect: presence] [needs: P103 P107 P211 P311 P401] at ${at} the board has no frame all the way around it`);
     const sides = board.frameSides;
     const width = board.drawn.w;
     const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
@@ -74,12 +74,12 @@ test("[P111] REQ-FRAME — the board's frame goes all the way round, at the righ
     const across: [string, number][] = [["left", sides.left], ["right", sides.right], ["top", sides.top], ["bottom", sides.bottom]];
     for (const [side, px] of across) {
       if (px < thin * width - FRAME_PX || px > thick * width + FRAME_PX)
-        fail(`[aspect: thickness] [needs: P103 P107 P109 P110 P311 P401] at ${at} the frame is ${pct(px / width)} of the board's width on the ${side}`);
+        fail(`[aspect: thickness] [needs: P103 P107 P109 P110 P211 P311 P401] at ${at} the frame is ${pct(px / width)} of the board's width on the ${side}`);
     }
     const px = across.map(([, p]) => p);
     const lo = Math.min(...px), hi = Math.max(...px);
     if (hi - lo > (LIMITS["P111.even"].n as number))
-      fail(`[aspect: even] [needs: P103 P107 P109 P110 P311 P401] at ${at} the frame is ${pct(hi / width)} of the board's width on one side and ${pct(lo / width)} on another`);
+      fail(`[aspect: even] [needs: P103 P107 P109 P110 P211 P311 P401] at ${at} the frame is ${pct(hi / width)} of the board's width on one side and ${pct(lo / width)} on another`);
   });
 });
 
@@ -116,7 +116,7 @@ test("[P106] REQ-SHAPE — the board is 1.4 times as wide as it is tall", ({ sig
   boardOnEachScreen(sight, (board, at) => {
     const ratio = LIMITS["P106.shape"].n as number;
     const { off, text } = nearestShape(board, ratio);
-    if (off > EXACT_PX * ratio) fail(`[aspect: shape] [needs: P103 P107] at ${at} the board is ${text}`);
+    if (off > EXACT_PX * ratio) fail(`[aspect: shape] [needs: P103 P107 P211] at ${at} the board is ${text}`);
   });
 });
 

@@ -318,6 +318,7 @@ OWNED = {
     "The message on screen is the API's message, word for word.": "P608",
     "A checker that was hit shows on the bar, the same size as the ones on the points.": "P902",
     "Each has its own spot, at least a third of a checker away from the next, so every one can be counted.": "P902",
+    "The checkers on the bar stand in a straight line down the middle of the bar, fully inside it.": "P901",
     "A checker that was borne off shows inside the off tray, lying on its side or flat as a circle, never standing on its edge.": "P904",
     "Each has its own spot, at least 3 px from the next.": "P906",
     "White's borne-off checkers start at the bottom end of the tray and stack toward the middle.": "P905",

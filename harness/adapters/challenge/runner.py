@@ -1412,6 +1412,13 @@ class ChallengeRunner(
                 cell_terminal = False
 
                 for phase in phases:
+                    # "THAT FIXED IT" STAYS IN ITS OWN PHASE (Jerry, 2026-12-24:
+                    # "drop it"). The round that fixed a phase's last complaint
+                    # passed, so nothing was told; carried over, the note opened
+                    # the next phase that failed, however many phases later (run
+                    # 1798026479: a cube rule fixed in phase 3 was reported fixed
+                    # in phase 10, under the checkers).
+                    told_last_round = {}
                     last_phase = phase
                     if phase.rollback is not None:
                         self._piece_rollback_count = 0

@@ -59,7 +59,8 @@ def test_load_layers_reads_the_map() -> None:
     # P111 added (the board's frame, 2026-12-19): 227->228.
     # P112, P311 and P611 added (piece checks, 2026-12-21): 228->231.
     # G53 added (the cross-function reference check, 2026-12-22): 231->232.
-    assert len(LAYERS.checks) == 232
+    # P211 added (the bar and the off tray leave the rim showing, 2026-12-24): 232->233.
+    assert len(LAYERS.checks) == 233
     assert len(LAYERS.stages) == 17
     assert LAYERS.stages[1] == 1  # first look, the board surface
     assert LAYERS.stages[6] == 1  # first look's last stage, the pieces

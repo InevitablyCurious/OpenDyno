@@ -6,7 +6,7 @@
     "rule": "The Roll button is on screen from the start, so hiding it with display:none must be told by P501 as the Roll button not being found.",
     "spec": "task/backgammon/prompts/pieces/05-the-buttons.md P501",
     "plant": { "css": "#rollBtn { display: none !important; }" },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
     "expect": {
       "told": { "check": "P501", "aspect": "roll", "stage": 1 },
       "text": {
@@ -22,7 +22,7 @@
     "rule": "The Double button is on screen from the start, so hiding it with display:none must be told by P501 as the Double button not being found.",
     "spec": "task/backgammon/prompts/pieces/05-the-buttons.md P501",
     "plant": { "css": "#doubleBtn { display: none !important; }" },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
     "expect": {
       "told": { "check": "P501", "aspect": "double", "stage": 1 },
       "text": {
@@ -38,7 +38,7 @@
     "rule": "The Undo button is on screen from the start, so hiding it with display:none must be told by P501 as the Undo button not being found.",
     "spec": "task/backgammon/prompts/pieces/05-the-buttons.md P501",
     "plant": { "css": "#undoBtn { display: none !important; }" },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
     "expect": {
       "told": { "check": "P501", "aspect": "undo", "stage": 1 },
       "text": {
@@ -54,7 +54,7 @@
     "rule": "The End Turn button is on screen from the start, so hiding it with display:none must be told by P501 as the End Turn button not being found.",
     "spec": "task/backgammon/prompts/pieces/05-the-buttons.md P501",
     "plant": { "css": "#endTurnBtn { display: none !important; }" },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
     "expect": {
       "told": { "check": "P501", "aspect": "endturn", "stage": 1 },
       "text": {
@@ -70,7 +70,7 @@
     "rule": "The New Game button is on screen from the start, so hiding it with display:none must be told by P501 as the New Game button not being found.",
     "spec": "task/backgammon/prompts/pieces/05-the-buttons.md P501",
     "plant": { "css": "#newGameBtn { display: none !important; }" },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
     "expect": {
       "told": { "check": "P501", "aspect": "newgame", "stage": 1 },
       "text": {
@@ -86,7 +86,7 @@
     "rule": "The difficulty box is on screen from the start, so hiding it with display:none must be told by P501 as where to choose the difficulty not being found.",
     "spec": "task/backgammon/prompts/pieces/05-the-buttons.md P501",
     "plant": { "css": "#difficulty { display: none !important; }" },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
     "expect": {
       "told": { "check": "P501", "aspect": "difficulty", "stage": 1 },
       "text": {
@@ -102,7 +102,7 @@
     "rule": "The buttons and difficulty box sit inside the window, so pushing the difficulty box past the right edge must be told by P502 as cut off by the edge of the window.",
     "spec": "task/backgammon/prompts/pieces/05-the-buttons.md P502",
     "plant": { "css": "@media (min-width:1200px) and (max-width:1600px) and (min-height:760px) { #difficulty { position: fixed !important; left: calc(100vw - 30px) !important; top: 400px !important; } }" },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
     "expect": {
       "told": { "check": "P502", "aspect": "cutoff", "stage": 1 },
       "text": {
@@ -118,7 +118,7 @@
     "rule": "The buttons and difficulty box stay off the board, so moving the difficulty box over the board must be told by P502 as sitting on top of the board.",
     "spec": "task/backgammon/prompts/pieces/05-the-buttons.md P502",
     "plant": { "css": "#difficulty { position: fixed !important; left: 400px !important; top: 400px !important; }" },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
     "expect": {
       "told": { "check": "P502", "aspect": "onboard", "stage": 1 },
       "text": {
@@ -133,7 +133,7 @@
     "rule": "The buttons and difficulty box stand on the board's right, so moving the difficulty box above and left of that must be told by P503 as somewhere else on the page.",
     "spec": "task/backgammon/prompts/pieces/05-the-buttons.md P503",
     "plant": { "css": "#difficulty { position: fixed !important; left: 300px !important; top: 12px !important; }" },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
     "expect": {
       "told": { "check": "P503", "aspect": "side", "stage": 1 },
       "text": {
@@ -157,7 +157,7 @@
         }
       ]
     },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
     "expect": {
       "told": { "check": "P504", "aspect": "names", "stage": 1 },
       "text": {
@@ -172,7 +172,7 @@
     "rule": "The buttons' labels fit on the buttons, so padding the New Game button until its words stick out must be told by P505 as the label cut off.",
     "spec": "task/backgammon/prompts/pieces/05-the-buttons.md P505",
     "plant": { "css": "#newGameBtn { padding-left: 75px !important; padding-right: 0 !important; }" },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
     "expect": {
       "told": { "check": "P505", "aspect": "squished", "stage": 1 },
       "text": {
@@ -188,7 +188,7 @@
     "rule": "Every button is at least 60 by 24 px, so shrinking the Roll button to 40×20 px must be told by P506 as too small.",
     "spec": "task/backgammon/prompts/pieces/05-the-buttons.md P506",
     "plant": { "css": "#rollBtn { width: 40px !important; height: 20px !important; padding: 0 !important; font-size: 0 !important; }" },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
     "expect": {
       "told": { "check": "P506", "aspect": "small", "stage": 1 },
       "text": {
@@ -204,7 +204,7 @@
     "rule": "Every button is at least 60 by 24 px, allowing 2 px of measuring error, so setting every button to 58×22 px, just short of the 60 by 24 spec but inside the 2 px error, must pass every check with nothing told.",
     "spec": "task/backgammon/prompts/pieces/05-the-buttons.md P506",
     "plant": { "css": ".actionbox .btn { width: 62px !important; height: 26px !important; padding: 0 !important; font-size: 0 !important; }" },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
     "expect": { "pass": true }
   },
   {
@@ -214,7 +214,7 @@
     "rule": "Every button is at least 60 by 24 px, allowing 2 px of measuring error, so shrinking the Roll button to 55×19 px, under the 56 by 20 px fail limit, must be told by P506 as too small.",
     "spec": "task/backgammon/prompts/pieces/05-the-buttons.md P506",
     "plant": { "css": "#rollBtn { width: 55px !important; height: 19px !important; padding: 0 !important; font-size: 0 !important; }" },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
     "expect": {
       "told": { "check": "P506", "aspect": "small", "stage": 1 },
       "text": {
@@ -230,7 +230,7 @@
     "rule": "The five buttons are the same size, so widening the Double button to 120% must be told by P507 as not the same size.",
     "spec": "task/backgammon/prompts/pieces/05-the-buttons.md P507",
     "plant": { "css": "#doubleBtn { width: 120% !important; }" },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
     "expect": {
       "told": { "check": "P507", "aspect": "size", "stage": 1 },
       "text": {
@@ -246,7 +246,7 @@
     "rule": "The five buttons are the same size, allowing 4 px of measuring error, so widening the Double button to 102% (2 px wider than the rest, inside the 2 px doubt band), must pass every check with nothing told.",
     "spec": "task/backgammon/prompts/pieces/05-the-buttons.md P507",
     "plant": { "css": "#doubleBtn { width: 102% !important; }" },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
     "expect": { "pass": true }
   },
   {
@@ -256,7 +256,7 @@
     "rule": "The five buttons are the same size, allowing 4 px of measuring error, so widening the Double button to 106% (6 px wider than the rest, past the 4 px fail limit), must be told by P507 as not the same size.",
     "spec": "task/backgammon/prompts/pieces/05-the-buttons.md P507",
     "plant": { "css": "#doubleBtn { width: 106% !important; }" },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
     "expect": {
       "told": { "check": "P507", "aspect": "size", "stage": 1 },
       "text": {
@@ -272,7 +272,7 @@
     "rule": "No two buttons lie over each other, so shifting the Double button 25 px left over the Roll button must be told by P508 as overlapping.",
     "spec": "task/backgammon/prompts/pieces/05-the-buttons.md P508",
     "plant": { "css": "#doubleBtn { transform: translateX(-25px); }" },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
     "expect": {
       "told": { "check": "P508", "aspect": "overlap", "stage": 1 },
       "text": {
@@ -288,7 +288,7 @@
     "rule": "The buttons are the spec's #4AA3FF, so repainting them #FF4D4D must be told by P509 as the wrong colour.",
     "spec": "task/backgammon/prompts/pieces/05-the-buttons.md P509",
     "plant": { "css": ":root { --btn: #FF4D4D !important; }" },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
     "expect": {
       "told": { "check": "P509", "aspect": "colour", "stage": 1 },
       "text": {
@@ -304,7 +304,7 @@
     "rule": "The buttons stay on screen when the window changes, so hiding the New Game button in a short window must be told by P510 as disappearing.",
     "spec": "task/backgammon/prompts/pieces/05-the-buttons.md P510",
     "plant": { "css": "@media (max-height: 700px) { #newGameBtn { display: none !important; } }" },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
     "expect": {
       "told": { "check": "P510", "aspect": "gone", "stage": 1 },
       "text": {
@@ -320,7 +320,7 @@
     "rule": "The buttons keep their labels fitting when the window changes, so padding the New Game button in a short window must be told by P510 as squashed and cut off.",
     "spec": "task/backgammon/prompts/pieces/05-the-buttons.md P510",
     "plant": { "css": "@media (max-height: 700px) { #newGameBtn { padding-left: 75px !important; padding-right: 0 !important; } }" },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
     "expect": {
       "told": { "check": "P510", "aspect": "squashed", "stage": 1 },
       "text": {
@@ -336,7 +336,7 @@
     "rule": "The buttons and the difficulty box stay inside the window as it changes, so pushing the panel past the right edge in a narrow window must be told by P510 as cut off by the edge of the window.",
     "spec": "task/backgammon/prompts/pieces/05-the-buttons.md P510",
     "plant": { "css": "@media (max-width:1100px) { #sidepanel { transform: translateX(180px) !important; } }" },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
     "expect": {
       "told": { "check": "P510", "aspect": "cutoff", "stage": 1 },
       "text": {
@@ -352,7 +352,7 @@
     "rule": "The panel behind the buttons is the spec's #1B2735, so repainting it #3A1B4D must be told by P511 as the wrong panel colour.",
     "spec": "task/backgammon/prompts/pieces/05-the-buttons.md P511",
     "plant": { "css": ":root { --panel: #3A1B4D !important; }" },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
     "expect": {
       "told": { "check": "P511", "aspect": "panel", "stage": 1 },
       "text": {
@@ -368,7 +368,7 @@
     "rule": "The golden page already has every button and the difficulty box right, so an unplanted page must pass every piece-1 to piece-5 check with nothing told.",
     "spec": "task/backgammon/prompts/pieces/05-the-buttons.md P501 P502 P503 P504 P505 P506 P507 P508 P509 P510 P511",
     "plant": { "css": "" },
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
     "expect": { "pass": true }
   },
   {
@@ -378,7 +378,7 @@
     "rule": "A small opaque patch over about 2% of the Roll button stays under the 10% P501 covered line, so P501 must stay silent (just-inside pair).",
     "spec": "task/backgammon/prompts/pieces/05-the-buttons.md P501",
     "plant": {"css": ".actionbox { position: relative; } .actionbox::after { content:\"\"; position:absolute; left:16px; top:16px; width:8px; height:8px; background:#ff00ff; z-index:5; }"},
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
     "expect": { "pass": true }
   },
   {
@@ -388,7 +388,7 @@
     "rule": "A control overlapping the board by only 2 px stays inside the 5 px P502 allowance, so P502 must stay silent (just-inside pair).",
     "spec": "task/backgammon/prompts/pieces/05-the-buttons.md P502",
     "plant": {"css": ".actionbox { transform: translateX(-28px) !important; }"},
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
     "expect": { "pass": true }
   },
   {
@@ -398,7 +398,7 @@
     "rule": "Two buttons overlapping by about 3 px stays inside the 5 px P508 allowance, so P508 must stay silent (just-inside pair).",
     "spec": "task/backgammon/prompts/pieces/05-the-buttons.md P508",
     "plant": {"css": "#doubleBtn { transform: translateX(-11px); }"},
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
     "expect": { "pass": true }
   },
   {
@@ -408,7 +408,7 @@
     "rule": "A small opaque patch over about 2% of a control in a changed window stays under the 10% P510 covered line, so P510 must stay silent (just-inside pair).",
     "spec": "task/backgammon/prompts/pieces/05-the-buttons.md P510",
     "plant": {"css": "@media (max-height:700px){ .actionbox { position: relative; } .actionbox::after { content:\"\"; position:absolute; left:16px; top:16px; width:8px; height:8px; background:#ff00ff; z-index:5; } }"},
-    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
+    "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511"],
     "expect": { "pass": true }
   }
 ]

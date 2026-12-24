@@ -102,7 +102,8 @@ function xyFor(color, loc, index, count) {
   if (loc === "bar") {
     const bx = barDiv.offsetLeft + barDiv.offsetWidth / 2 - csize / 2;
     const bh = barDiv.offsetHeight;
-    const step = csize * 0.9;
+    // Seven or more of a colour step closer, so the line never leaves the bar.
+    const step = Math.min(csize * 0.9, (bh / 2 - 4 - csize) / Math.max(1, count - 1));
     if (color === "white") return { x: bx, y: bh / 2 + 4 + index * step };
     return { x: bx, y: bh / 2 - csize - 4 - index * step };
   }
