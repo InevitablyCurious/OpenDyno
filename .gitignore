@@ -94,3 +94,6 @@ INFO.md
 
 # Fault-plant suite scratch (planted copies + cached roster) — never committed.
 tools/faults/.work/
+
+# Docs tooling scratch (check map + gap report) — never committed.
+tools/docs/.work/
