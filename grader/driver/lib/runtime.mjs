@@ -229,18 +229,29 @@ export async function inspectClickPoint(page, x, y) {
 export async function clickSource(page, from) {
   let inspection = null;
   if (from === 0) {
-    // The bar's click target is the checker the page itself marked selectable:
-    // `applySelectable()` gives exactly the topmost legal source checker the
-    // `.selectable` class AND the onclick that calls selectSource(0). DOM order
-    // is NOT that order: `applyLocalMove()` re-packs its per-checker element
-    // array with splice (element identity moves in the array while the DOM
-    // children keep creation order), so `.last()` by DOM can land on an inert
-    // checker whose onclick is null. Wait for the marker instead.
-    const bar = page
-      .locator('[data-testid="checker"][data-color="white"][data-loc="bar"].selectable')
-      .last();
-    await bar.waitFor({ state: "visible", timeout: 3000 });
-    await clickCentre(page, bar);
+    // The bar's white piece a player's mouse would land on: the last one whose middle no other
+    // piece covers. The click may be taken by the piece or by the bar under it: a page can let
+    // clicks through its pieces, as run 1798150386's does. Never a class of the page's own
+    // (`selectable` was our page's, and in no spec), though where it is given it says which.
+    const spot = await page.evaluate(() =>
+      [...document.querySelectorAll('[data-testid="checker"][data-color="white"][data-loc="bar"]')]
+        .filter((el) => el.checkVisibility())
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          const x = r.x + r.width / 2, y = r.y + r.height / 2;
+          const over = document.elementFromPoint(x, y)?.closest('[data-testid="checker"]');
+          return { x, y, clear: !over || over === el, marked: el.classList.contains("selectable") };
+        }),
+    );
+    if (!spot.length) throw new Error("runtime: no white piece on the bar could be clicked");
+    // With several on the bar a page may lift only the top one, and which that is, is the
+    // page's to draw: a player whose click does nothing tries the next.
+    const order = [...spot].reverse().sort((a, b) => Number(b.marked) - Number(a.marked) || Number(b.clear) - Number(a.clear));
+    const hint = page.locator('[data-testid="hint"]').first();
+    for (const at of order) {
+      await page.mouse.click(at.x, at.y);
+      if (await hint.waitFor({ state: "visible", timeout: 700 }).then(() => true, () => false)) break;
+    }
   } else {
     const column = page.locator(`[data-testid="point"][data-point="${from}"]`);
     await column.waitFor({ state: "visible", timeout: 3000 });
@@ -284,34 +295,36 @@ export async function clickUndo(page) {
 
 // ── modals ──────────────────────────────────────────────────────────────────
 
-/** Dismiss the open modal with its primary (last) button. */
+/** Close a pop-up the page may show after a taken double. The spec asks for the answer to be said, not for a pop-up. */
 export async function dismissModal(page) {
-  await page
-    .locator("#modalOverlay")
-    .waitFor({ state: "visible", timeout: 8000 });
-  const primary = page.locator("#modalBtns button").last();
-  await primary.waitFor({ state: "visible", timeout: 8000 });
+  const overlay = page.locator('[data-testid="modalOverlay"]');
+  const shown = await overlay.waitFor({ state: "visible", timeout: 1500 }).then(() => true, () => false);
+  if (!shown) return;
+  const primary = overlay.getByRole("button").filter({ visible: true }).last();
+  if ((await primary.count()) === 0) return;
   await clickCentre(page, primary);
 }
 
-/** Accept the AI's double offer. */
+/** Take the computer's double: the spec's button reads Accept or Take, wherever the page puts it. */
 export async function clickAcceptDouble(page) {
-  const accept = page
-    .locator("#modalBtns button")
-    .filter({ hasText: "Accept" })
-    .first();
+  const accept = page.getByRole("button", { name: /\baccept|\btake\b(?!\s*back)/i }).filter({ visible: true }).first();
   await accept.waitFor({ state: "visible", timeout: 10000 });
   await clickCentre(page, accept);
 }
 
-/** Start a new game from the win popup. */
+/** Start a new game once it is won: from the pop-up if it offers one, else the page's own button. */
 export async function clickNewGameModal(page) {
-  const btn = page
-    .locator("#modalBtns button")
-    .filter({ hasText: /^New Game$/ })
-    .first();
-  await btn.waitFor({ state: "visible", timeout: 8000 });
-  await clickCentre(page, btn);
+  const overlay = page.locator('[data-testid="modalOverlay"]');
+  const inside = overlay.getByRole("button", { name: /new game|play again/i }).filter({ visible: true }).first();
+  if (await inside.waitFor({ state: "visible", timeout: 2000 }).then(() => true, () => false)) {
+    await clickCentre(page, inside);
+    return;
+  }
+  const close = overlay.getByRole("button").filter({ visible: true }).last();
+  if ((await close.count()) > 0) await clickCentre(page, close);
+  const own = page.locator('[data-testid="newGameBtn"]');
+  await own.waitFor({ state: "visible", timeout: 8000 });
+  await clickCentre(page, own);
 }
 
 // ── reading the drawn board ─────────────────────────────────────────────────
@@ -395,7 +408,13 @@ export async function findColumnClickPoint(page, num, kind) {
       return Math.abs(x - triCx) <= triHalf * (1 - depth);
     };
     const inColumn = (x, y) => x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height;
-    const hitsPoint = (x, y) => document.elementFromPoint(x, y) === point;
+    // The point or anything drawn inside it, never a piece or a hint lying on it. A page may
+    // draw the triangle as an element of its own: run 1798150386's does, no spot ever "hit the
+    // point", and a board that plays was about to be told its click did nothing.
+    const hitsPoint = (x, y) => {
+      const el = document.elementFromPoint(x, y);
+      return !!el && point.contains(el) && !el.closest('[data-testid="hint"], [data-testid="checker"]');
+    };
     const candidates = [];
     if (kind === "triangle") {
       for (const f of [0.20, 0.35, 0.50, 0.65, 0.80]) candidates.push({ x: triCx, y: triTop + f * triH });

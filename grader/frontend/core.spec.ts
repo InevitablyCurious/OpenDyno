@@ -2034,6 +2034,35 @@ test("[F47] REQ-TURN — the turn waits for End Turn", async ({ page }) => {
       { message: "[aspect: endturn] [needs: F45] the turn did not hand over to the computer after End Turn", timeout: 6000 },
     )
     .toBe(true);
+
+  // A turn of one move: the 6 plays, then the 5 has nowhere to go. "After you've played every
+  // die you can, the game waits for you to click End Turn" (chunk-04): only a roll with no move
+  // at all passes by itself. A page that passes on "numbers left and no move" ends this turn too.
+  const oneMove = emptyPoints();
+  oneMove[12] = 15;
+  oneMove[7] = -2;
+  oneMove[1] = -2;
+  oneMove[24] = -11;
+  await setupState(page, { points: oneMove, bar: { white: 0, black: 0 }, off: { white: 0, black: 0 }, turn: "white", phase: "roll", dice: [], remainingDice: [], message: "" });
+  await page.reload();
+  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await postJson<ApiState>(page, "/api/debug/roll", { dice: [6, 5] });
+  await rollAndCheck(page, [6, 5], () => page.getByTestId("rollBtn").click());
+  await waitForBoardSettled(page).catch(() => undefined);
+  const only = await readState(page);
+  expect(only.legalMoves.some((m) => m.from === 12 && m.to === 6), `[aspect: nomove] [needs: F03] [needs: F45] ${leavesOut(only, "12 to 6 with the 6")}`).toBe(true);
+  await playerClickUntilShown(page.locator('[data-testid="checker"][data-color="white"][data-loc="12"]').last(), hints);
+  await expect(hints.first(), "[needs: REQ-HINT/hint F03 F60 F59]").toBeVisible();
+  await playerClick(hints.first());
+  await expect
+    .poll(async () => (await readState(page)).points[6], { message: "[setup] [needs: F92 F45 F59] the 6 was clicked from 12 and did not play", timeout: 3_000 })
+    .toBeGreaterThan(0);
+  await page.waitForTimeout(4000);
+  const waiting = await readState(page);
+  expect(
+    waiting.turn === "white" && waiting.phase === "move",
+    `[brief] [aspect: endshalf] ${seenMarker("I'd rolled 6 and 5, played the 6, and the 5 had no move")} with the 6 played and no move for the 5, the turn went on by itself: turn ${waiting.turn}, phase ${waiting.phase}`,
+  ).toBe(true);
 });
 
 test("[F48] REQ-TURN — a no-move roll passes by itself", async ({ page }) => {
@@ -3858,6 +3887,22 @@ test("[F73] REQ-DIE-ORDER — the smaller number can be played first", async ({ 
       timeout: 3_000,
     })
     .toBeGreaterThan(0);
+
+  // The move is played, nothing is picked up, so no hint is left (chunk-04: a hint appears
+  // "only after a piece is selected"). Run 1798150386 kept the picked POINT: with the 3 played
+  // from 13, the 5's move of another piece on 13 stayed up, and a click meant to pick a piece
+  // up on its point played that move instead. The whole-game check met it as "I clicked a
+  // piece to move it and it never moved". A page that keeps the MOVED piece picked up, and
+  // shows where it can go on to (10 to 5), is not this fault.
+  await waitForBoardSettled(page).catch(() => undefined);
+  const settled = await settledHintPositions(page);
+  const still = settled
+    .map((h) => boxes.find((pt) => h.x >= pt.x && h.x <= pt.x + pt.width && h.y >= pt.y && h.y <= pt.y + pt.height)?.num)
+    .filter((n) => n !== 5);
+  expect(
+    still.length,
+    `[aspect: leftover] [needs: F84] ${seenMarker(`I'd played a piece from 13 to 10, and a hint was still up${still[0] ? ` on ${still[0]}` : ""}`)} after the 3 was played from 13 to 10 with nothing picked up, ${still.length} hints are still on the board`,
+  ).toBe(0);
 });
 
 test("[F78] REQ-DICE-USED — a played die stays on screen, greyed", async ({ page }) => {

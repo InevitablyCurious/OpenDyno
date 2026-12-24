@@ -763,7 +763,7 @@
       },
       "text": {
         "must": [
-          "/api/ai is what advances the computer's turn"
+          "/api/ai advances the computer's turn one step at a time"
         ],
         "measured": [
           "12 calls to POST /api/ai don't move any of its pieces",

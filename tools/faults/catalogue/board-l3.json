@@ -808,5 +808,136 @@
         ]
       }
     }
+  },
+  {
+    "id": "BOARD-L3-HINTS-STAY-AFTER-A-MOVE",
+    "phase": "board",
+    "layer": 3,
+    "rule": "Run 1798150386: after a move the point it came from stayed picked, so another piece's hint stayed up and a click meant to pick a piece up played it. Told as hints left up, before the whole-game check meets it.",
+    "side": "white",
+    "spec": "chunk-04-l3-gameplay.md:11 (a hint appears only after a piece is selected); grader/frontend/core.spec.ts F73.leftover",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "  state = s;\n  reconcile(s);\n  render();\n  updateUI();\n\n  if (s.winner) {\n    showGameOver(s);\n  }\n}\n\nasync function doUndo() {",
+          "new": "  state = s;\n  reconcile(s);\n  render();\n  updateUI();\n  if (!s.winner && (s.legalMoves || []).some((m) => m.from === from)) selectSource(from);\n\n  if (s.winner) {\n    showGameOver(s);\n  }\n}\n\nasync function doUndo() {"
+        }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "told": {
+        "check": "F73",
+        "aspect": "leftover",
+        "stage": 10
+      },
+      "text": {
+        "must": [
+          "hints",
+          "stay up for a piece I haven't picked",
+          "come back only when I pick up a piece"
+        ],
+        "measured": [
+          "a hint was still up on 8"
+        ]
+      }
+    }
+  },
+  {
+    "id": "BOARD-L3-HALF-PLAYED-TURN-ENDS",
+    "phase": "board",
+    "layer": 3,
+    "rule": "The turn passes by itself once a number is left with no move, even after a move was played. Only a roll with no move at all passes by itself; a turn that played what it could waits for End Turn.",
+    "side": "white",
+    "spec": "chunk-04-l3-gameplay.md:18; grader/frontend/core.spec.ts F47.endshalf",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "  state = s;\n  reconcile(s);\n  render();\n  updateUI();\n\n  if (s.winner) {\n    showGameOver(s);\n  }\n}\n\nasync function doUndo() {",
+          "new": "  state = s;\n  reconcile(s);\n  render();\n  updateUI();\n  if (s.remainingDice.length) maybeAutoEnd();\n\n  if (s.winner) {\n    showGameOver(s);\n  }\n}\n\nasync function doUndo() {"
+        }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "told": {
+        "check": "F47",
+        "aspect": "endshalf",
+        "stage": 10
+      },
+      "text": {
+        "first": {
+          "must": [
+            "ended by itself",
+            "only pass by itself when I can't move at all",
+            "waits for me to click End Turn"
+          ]
+        },
+        "repeat": {
+          "must": [
+            "still ends by itself",
+            "only pass by itself when I can't move at all"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "id": "BOARD-L3-EQUIV-OWN-MARKUP",
+    "phase": "board",
+    "layer": 3,
+    "rule": "A correct page built its own way: each point's face is an element of its own inside the point, no `selectable` class, a taken double said in the message with no pop-up, and the computer's double answered by a button reading Take. The whole-game player only knew our page's way and would have told such a build its clicks did nothing (run 1798150386).",
+    "side": "n-a",
+    "spec": "chunk-04-l3-gameplay.md:10,23,29",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "    pointDivs[num] = d;\n",
+          "new": "    pointDivs[num] = d;\n    { const face = document.createElement(\"div\"); face.style.cssText = \"position:absolute;inset:0\"; d.appendChild(face); }\n"
+        },
+        {
+          "file": "public/app.js",
+          "old": "      el.classList.add(\"selectable\");\n",
+          "new": "      el.classList.add(\"movable\");\n"
+        },
+        {
+          "file": "public/app.js",
+          "old": "  state = s; updateUI();\n  showModal(\"Double Accepted\", `<p>The AI accepted your double. The cube is now <b>${s.cube.value}</b>.</p>`, [\n    { label: \"Roll the dice\", onClick: () => { hideModal(); } },\n  ]);\n",
+          "new": "  state = s; updateUI();\n"
+        },
+        {
+          "file": "public/app.js",
+          "old": "{ label: `Accept (play for ${s.cube.value * 2})`,",
+          "new": "{ label: `Take (play for ${s.cube.value * 2})`,"
+        },
+        {
+          "file": "public/style.css",
+          "old": ".checker.selectable { cursor: pointer; pointer-events: auto; }",
+          "new": ".checker.movable { cursor: pointer; pointer-events: auto; }"
+        },
+        {
+          "file": "public/style.css",
+          "old": ".checker.selectable:hover { filter: brightness(1.15); }",
+          "new": ".checker.movable:hover { filter: brightness(1.15); }"
+        },
+        {
+          "file": "public/app.js",
+          "old": "  checkerEls.white.forEach((e) => { e.classList.remove(\"selectable\"); e.onclick = null; });\n",
+          "new": "  checkerEls.white.forEach((e) => { e.classList.remove(\"movable\"); e.onclick = null; });\n"
+        },
+        {
+          "file": "public/app.js",
+          "old": "  checkerEls.black.forEach((e) => { e.classList.remove(\"selectable\"); e.onclick = null; });\n",
+          "new": "  checkerEls.black.forEach((e) => { e.classList.remove(\"movable\"); e.onclick = null; });\n"
+        }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "pass": true
+    }
   }
 ]

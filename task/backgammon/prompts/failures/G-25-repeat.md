@@ -1,1 +1,1 @@
-Stepped with POST /api/ai, the computer's turn still never finishes: however many times they call it, the turn doesn't come back to white.
+Stepped with POST /api/ai, the computer's turn still never finishes: however many times they call it, the turn doesn't come back to white. /api/ai advances the computer's turn one step at a time — one call may only throw its dice, and the calls after it play its moves — until the turn is the player's.

@@ -174,10 +174,13 @@ export async function playGame(options) {
   async function waitPageMessage(s, timeoutMs, what) {
     const expected = String(s.message ?? "");
     const deadline = Date.now() + timeoutMs;
+    const patient = Date.now() + 2000;
     let saw = null;
     while (Date.now() < deadline) {
       saw = await page.locator("#message").textContent().catch(() => null);
-      if (saw !== null && saw === expected) return;
+      if (saw !== null && saw.trim() === expected.trim()) return;
+      // A page may word its own message. After two seconds the drawn board speaks for it.
+      if (Date.now() > patient && R.boardMatchesState(await rt.readDomBoard(page), s).ok) return;
       await sleep(50);
     }
     throw new Error(
@@ -296,10 +299,29 @@ export async function playGame(options) {
     } else if (m.to === 25) {
       await rt.clickOffTray(page);
     } else {
+      // Pieces or a hint may cover all of it; then a player clicks the hint. That there was
+      // no clear spot is this player's to work round, never "the click did nothing".
       const p = await rt.findColumnClickPoint(page, m.to, aff);
-      if (!p) throw new Error(`runtime: no clear ${AFF_NAME[aff]} point for ${m.to}`);
-      await page.mouse.click(p.x, p.y);
+      if (p) await page.mouse.click(p.x, p.y);
+      else await rt.clickHintAtDestination(page, m.to);
     }
+  }
+
+  // Two numbers can make the same move (a piece on 4 comes off with the 4 or the 5), and the
+  // spec leaves the page to pick one: any number the server listed for it is right. Judged by
+  // the first one listed, a finished game was failed for using up the 5 (run 1798150386's page).
+  function assertTook(before, after, m) {
+    const same = before.legalMoves.filter((x) => x.from === m.from && x.to === m.to);
+    let first = null;
+    for (const move of same.length ? same : [m]) {
+      try {
+        R.assertMoveTook(before, after, move);
+        return;
+      } catch (e) {
+        first ??= e;
+      }
+    }
+    throw first;
   }
 
   // On a failed move, measure every affordance against the SAME pre-move board:
@@ -347,7 +369,7 @@ export async function playGame(options) {
       }
       if (dispatched) {
         const after = await rt.readState(baseUrl);
-        try { R.assertMoveTook(before, after, m); took = true; } catch { took = false; }
+        try { assertTook(before, after, m); took = true; } catch { took = false; }
         alternatives[aff] = took ? "ok" : "wrong-move";
         // A move the server rejected leaves the board unchanged; "undoing" it
         // would revert an EARLIER move and corrupt the rest of the diagnosis.
@@ -387,6 +409,9 @@ export async function playGame(options) {
     // after the click races the response (which often has already landed) —
     // the same fault would then be reported two different ways run to run.
     // Started first, the watcher catches whichever POST the move produces.
+    // At a player's pace: a click a few milliseconds after the last move lands on a page
+    // still drawing it, which no hand can do.
+    await sleep(250);
     const responded = watchApi("/api/move", HINT_TAKE_MS);
     try {
       sourceInspection = await rt.clickSource(page, m.from);
@@ -440,7 +465,7 @@ export async function playGame(options) {
     let after = null;
     try {
       after = await rt.readState(baseUrl);
-      R.assertMoveTook(before, after, m);
+      assertTook(before, after, m);
       paths[affordance].moves += 1;
       movesPlayed += 1;
       return after;
@@ -700,7 +725,8 @@ export async function playGame(options) {
             await waitPageMessage(after, stepTimeoutMs, `move ${m.from}->${m.to}`);
             await checkBoard(after, `after move ${m.from}->${m.to}`);
             record(`move ${m.from}->${m.to} (${m.die})`, after);
-            if (after.turnOver) {
+            // A won game's turn is over too, and there is no End Turn to press.
+            if (after.turnOver && !after.winner) {
               const bd = diceSource.nextRoll("black");
               await rt.queueDice(baseUrl, expand(bd));
               await rt.clickEndTurn(page);

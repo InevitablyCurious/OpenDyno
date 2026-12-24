@@ -76,6 +76,8 @@ function stoppedMessage(result: DriverResult): string {
     [/\bno hints appeared\b/, "when I picked up a piece, the game showed me no move to make"],
     [/\bno POST \/api\/move\b/, "I clicked a piece to move it and it never moved"],
     [/\bno POST \/api\/roll\b/, "I pressed Roll and the dice never came up"],
+    [/\bRoll button never became enabled\b/, "it was time to roll and I couldn't press Roll"],
+    [/\bEnd Turn button never became enabled\b/, "I'd played my roll and couldn't press End Turn"],
     [/\bscreen disagrees with state\b/, "the board on screen didn't match the game"],
     [/\bstuck: state unchanged\b/, "the game stopped moving"],
     [/\bcomputer turn timed out\b/, "the computer never finished its turn"],
