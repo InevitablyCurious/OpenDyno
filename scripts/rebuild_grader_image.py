@@ -49,6 +49,22 @@ GATES = default_spec().grader_dir
 DOCKERFILE = REPO / "images" / "grader" / "Dockerfile"
 
 
+def failures(report: dict) -> list[tuple[str, str]]:
+    """Each failing check with what it saw, printed last so the job log keeps it.
+
+    2026-12-24: the reference solution failed one check once and passed ever after;
+    only the check's name was printed, and the log's tail had already dropped the
+    reason (register O-070).
+    """
+    return [
+        (
+            str(p.get("check", "?")),
+            " | ".join(str(p.get("observed") or "").split("\n")[:4])[:900],
+        )
+        for p in report.get("problems") or []
+    ]
+
+
 def main() -> int:
     if not GATES.is_dir():
         print(f"gates directory not found: {GATES}", file=sys.stderr)
@@ -130,14 +146,14 @@ def _build_prove_promote() -> int:
                 file=sys.stderr,
             )
             return 1
-    failed = [str(p.get("check", "?")) for p in report.get("problems") or []]
+    failed = failures(report)
     if report.get("verdict") != "PASS" or failed:
         print(
             f"\nthe reference solution FAILS this grader — {IMAGE} was NOT replaced:",
             file=sys.stderr,
         )
-        for check in failed:
-            print(f"  - {check}", file=sys.stderr)
+        for check, observed in failed:
+            print(f"  - {check}\n      {observed}", file=sys.stderr)
         return 1
 
     code = subprocess.run(["docker", "tag", CANDIDATE, IMAGE], check=False).returncode  # noqa: S603, S607
