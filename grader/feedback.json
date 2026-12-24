@@ -3222,6 +3222,14 @@
     "P211.bar": {
       "first": "The bar is spilling over {seen|the edge} of the board, and the rim is underneath it. I expect the bar inside the board, up against the rim.",
       "repeat": "The bar is still spilling over {seen|the edge} of the board, and the rim is underneath it. I expect the bar inside the board, up against the rim."
+    },
+    "F61.bare": {
+      "first": "When we roll to see who goes first, I don't see dice — I see {seen|bare numbers}. I expect two dice with their numbers on them, mine white like my pieces and the computer's black like its pieces.",
+      "repeat": "When we roll to see who goes first, I still don't see dice — I see {seen|bare numbers}. I expect two dice with their numbers on them, mine white like my pieces and the computer's black like its pieces."
+    },
+    "F97.bare": {
+      "first": "After the opening roll, I don't see dice — I see {seen|bare numbers}. I expect two dice with their numbers on them, my two white like my pieces and the computer's two black like its pieces.",
+      "repeat": "After the opening roll, I still don't see dice — I see {seen|bare numbers}. I expect two dice with their numbers on them, my two white like my pieces and the computer's two black like its pieces."
     }
   }
 }

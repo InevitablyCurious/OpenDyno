@@ -1750,6 +1750,71 @@ export async function sampleBoxMedianColour(
   );
 }
 
+/**
+ * Whether each die is DRAWN: a face filled in behind its number, only an outline,
+ * or bare — the number alone on whatever lies behind it. Read from the picture,
+ * against the strip just outside the die's own box, so a build's panel colour
+ * never matters. Run 1798109227 showed a cream "5" and a black "3" on the panel;
+ * the median of their boxes was panel seen between the strokes, and the build was
+ * about to be told its dice were the wrong colours. Meant for dice that are not
+ * faded: a faint face is close to what is behind it.
+ */
+export type DieBody = "drawn" | "outline" | "bare";
+export async function dieBodies(
+  page: Page,
+  boxes: { x: number; y: number; width: number; height: number }[],
+): Promise<{ body: DieBody; behind: number[] }[]> {
+  const buf = await page.screenshot({ type: "png" });
+  const dataUrl = "data:image/png;base64," + buf.toString("base64");
+  return page.evaluate(
+    async ({ dataUrl, boxes }) => {
+      const img = new Image();
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error("screenshot PNG failed to decode in-browser"));
+        img.src = dataUrl;
+      });
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("canvas 2d context unavailable");
+      ctx.drawImage(img, 0, 0);
+      const dpr = img.naturalWidth / window.innerWidth;
+      const at = (x: number, y: number): number[] => [...ctx.getImageData(Math.round(x * dpr), Math.round(y * dpr), 1, 1).data].slice(0, 3);
+      const steps = Array.from({ length: 11 }, (_, i) => i / 10);
+      const inAny = (x: number, y: number) => boxes.some((b) => x > b.x - 2 && x < b.x + b.width + 2 && y > b.y - 2 && y < b.y + b.height + 2);
+      const near = (p: number[], q: number[]) => Math.max(...p.map((v, i) => Math.abs(v - q[i]))) <= 10;
+      return boxes.map((b) => {
+        // Just outside: four strips, 4 px away, never on the other die.
+        const outside = steps.flatMap((t) => [[b.x + t * b.width, b.y - 4], [b.x + t * b.width, b.y + b.height + 4], [b.x - 4, b.y + t * b.height], [b.x + b.width + 4, b.y + t * b.height]]).filter(([x, y]) => !inAny(x, y)).map(([x, y]) => at(x, y));
+        const mid = (c: number) => outside.map((p) => p[c]).sort((p, q) => p - q)[Math.floor(outside.length / 2)] ?? 0;
+        const behind = [mid(0), mid(1), mid(2)];
+        const face = steps.flatMap((i) => steps.map((j) => at(b.x + b.width * (0.1 + 0.8 * i), b.y + b.height * (0.1 + 0.8 * j))));
+        const through = face.filter((p) => near(p, behind)).length / face.length;
+        const rim = steps.slice(2, 9).flatMap((t) => [[b.x + t * b.width, b.y + 1], [b.x + t * b.width, b.y + b.height - 1.5], [b.x + 1, b.y + t * b.height], [b.x + b.width - 1.5, b.y + t * b.height]]).map(([x, y]) => at(x, y));
+        const edged = rim.filter((p) => !near(p, behind)).length / rim.length;
+        return { body: through < 0.45 ? ("drawn" as const) : edged > 0.7 ? ("outline" as const) : ("bare" as const), behind };
+      });
+    },
+    { dataUrl, boxes },
+  );
+}
+
+/**
+ * What a player sees in place of dice, in a player's words; null when both are drawn.
+ * An outlined die on a panel as dark as the black pieces is a dark die to look at.
+ */
+export function noDiceInWords(dice: { body: DieBody; behind: number[]; text: string }[], blackPiece: number[]): string | null {
+  const dark = (c: number[]) => Math.max(...c.map((v, i) => Math.abs(v - blackPiece[i]))) <= 30;
+  const missing = dice.filter((d) => d.body === "bare" || (d.body === "outline" && !dark(d.behind)));
+  if (!missing.length) return null;
+  const numbers = missing.map((d) => d.text).filter((t) => /^[1-6]$/.test(t));
+  if (missing.some((d) => d.body === "outline")) return missing.length === 1 ? "one of them as an empty outline" : "two empty outlines";
+  if (numbers.length !== missing.length) return missing.length === 1 ? "one of them as loose spots" : "loose spots";
+  return numbers.length === 1 ? `a bare ${numbers[0]} for one of them` : `a bare ${numbers.join(" and a bare ")}`;
+}
+
 /** How light a colour is to a player: 0 black .. 1 white (Rec. 709 weights). */
 export function luminance(rgb: number[]): number {
   return (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255;

@@ -1,6 +1,6 @@
 import { type Locator, type Page } from "@playwright/test";
 import { expect, expectPopupShown, hintPositions, pickUpAPiece, pictureChange, playerClick, playerClickUntilShown, playMoveThroughServer, press, rollAndCheck, seedRolled, settledHintPositions, setupState, test } from "./fixtures.ts";
-import { readColumnBox, readDrawnBoard, readPointBoxes, sampleBoxContrast, sampleBoxStandout, sampleBoxMedianColour, waitForBoardSettled, waitForDiceSettled, diceAppearance, diceBackdropBox, luminance, effectiveDieOpacities, recoverFill } from "./board-geometry.ts";
+import { readColumnBox, readDrawnBoard, readPointBoxes, sampleBoxContrast, sampleBoxStandout, sampleBoxMedianColour, waitForBoardSettled, waitForDiceSettled, diceAppearance, diceBackdropBox, luminance, effectiveDieOpacities, recoverFill, dieBodies, noDiceInWords } from "./board-geometry.ts";
 import { clickedInWords, listInWords, noPieceInWords, pointsInWords, seenMarker, timesInWords } from "./player-words.ts";
 import { leavesOut } from "../lib/harness.ts";
 
@@ -888,6 +888,7 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
             height: r.height,
             owner: (el as HTMLElement).dataset.owner ?? "",
             opacity: Number.parseFloat(getComputedStyle(el as HTMLElement).opacity),
+            text: (el.textContent ?? "").trim(),
           };
         }),
     );
@@ -1046,6 +1047,11 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
     dieAFill !== null && dieBFill !== null && whitePaint !== null && blackPaint !== null,
     "[setup] [needs: REQ-RENDER/die REQ-RENDER/checker] a die or piece paint did not read from the picture",
   ).toBe(true);
+  // A die has to be there before its colour can be: a bare number has none of its own.
+  const shownDice = (await diceOnScreen()).slice(0, 2), bodies = await dieBodies(page, shownDice);
+  const noDice = noDiceInWords(bodies.map((b, i) => ({ ...b, text: shownDice[i].text })), blackPaint!);
+  expect(noDice, `[aspect: bare] [needs: REQ-RENDER/die REQ-TESTID/die REQ-RENDER/checker] ${seenMarker(noDice ?? "")} the opening dice are not drawn: ${JSON.stringify(bodies.map((b) => b.body))}`).toBeNull();
+
   // Each die is judged AS DRAWN: the opening pair is never dimmed, so the fill
   // on the picture is the fill a player sees, with nothing un-composited out of
   // it. The pair is read once the dice have settled, before either is played.
@@ -3994,6 +4000,13 @@ test("[F97] REQ-DICE-COLOUR — later rolls show the roller's own dice in the ro
       alphas.every((a) => a >= 0.99) || backdropPaint !== null,
       `[setup] [needs: REQ-RENDER/die REQ-TESTID/die] ${when}: the dice are faded and nothing of the panel behind them could be read to see their own colour`,
     ).toBe(true);
+    // A die has to be there before its colour can be. A faint one is too close to what is behind it to say.
+    if (alphas.every((a) => a >= 0.99)) {
+      const texts = await page.locator('[data-testid="die"]').evaluateAll((els) => els.filter((el) => (el as HTMLElement).checkVisibility()).map((el) => (el.textContent ?? "").trim()));
+      const bodies = await dieBodies(page, dice);
+      const noDice = noDiceInWords(bodies.map((b, i) => ({ ...b, text: texts[i] ?? "" })), blackPaint!);
+      expect(noDice, `[aspect: bare] [needs: REQ-RENDER/die REQ-TESTID/die REQ-RENDER/checker] ${seenMarker(noDice ?? "")} ${when}: the dice are not drawn: ${JSON.stringify(bodies.map((b) => b.body))}`).toBeNull();
+    }
     const likeBlack = (fill: number[]) => dist(fill, blackPaint!) < dist(fill, whitePaint!);
     const fills = [dieAFill, dieBFill].map((fill, i) =>
       fill && backdropPaint ? recoverFill(fill, backdropPaint, alphas[i] ?? 1) : fill,
