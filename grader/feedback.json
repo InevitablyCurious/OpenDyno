@@ -492,8 +492,8 @@
       "repeat": "Through your server, the computer still doesn't take its turn — the turn doesn't come back to white."
     },
     "G25.skipped": {
-      "first": "They end white's turn through your server, and the computer's turn passes without a single move of its checkers.",
-      "repeat": "Through your server, the computer still passes its turn without moving."
+      "first": "They end white's turn through your server, and the computer's turn passes without a single move of its checkers. On its turn the computer rolls its dice, plays every number it can, and then the turn is the player's.",
+      "repeat": "They end white's turn through your server again, and the computer still passes its turn without moving. On its turn the computer rolls its dice, plays every number it can, and then the turn is the player's."
     },
     "G25.offered": {
       "first": "Through your server, the computer moves once and then stops in the middle of its turn to offer a double — it offers a double before it rolls, never partway through a turn.",

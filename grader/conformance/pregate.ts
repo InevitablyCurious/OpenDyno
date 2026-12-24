@@ -801,6 +801,7 @@ export async function runPreGate(): Promise<PreGateResult> {
     try {
       await api("/api/new", {});
       await api("/api/debug/state", { turn: "black", phase: "roll" });
+      const placed = await api("/api/state");
       await debugRoll([6, 5]);
       let ai = await api("/api/ai", {});
       // A build that offers a double first must be answered before it rolls.
@@ -810,8 +811,17 @@ export async function runPreGate(): Promise<PreGateResult> {
       }
       const after = await api("/api/state");
       const aiDice = sortedDice((ai as any)?.aiDice);
+      // A turn that came back is no roll by itself: run 1798118449's computer handed
+      // it straight back, no dice thrown and no checker moved, and was about to be told
+      // "lastRoll is null after the computer's roll". Something has to show the throw:
+      // the dice it reports, a checker of its own that moved, the queued 6 and 5 on the
+      // table, or a lastRoll of its own. With none of them the skipped turn is G25's.
+      const itsCheckers = (st: any) => JSON.stringify([((st?.points ?? []) as unknown[]).map((v) => (typeof v === "number" && v < 0 ? v : 0)), st?.bar?.black ?? null, st?.off?.black ?? null]);
       const computerRolled =
-        (aiDice !== null && aiDice.length >= 2) || (after as any)?.turn === "white";
+        (aiDice !== null && aiDice.length >= 2) ||
+        itsCheckers(after) !== itsCheckers(placed) ||
+        JSON.stringify(sortedDice((after as any)?.dice)) === "[5,6]" ||
+        (isRecord((after as any)?.lastRoll) && (after as any).lastRoll.owner === "black");
       if (computerRolled) {
         const afterRoll = (after as any)?.lastRoll;
         const knowsDice = aiDice !== null && aiDice.length >= 2;

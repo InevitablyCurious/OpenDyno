@@ -413,7 +413,6 @@ PINNED_GAPS = frozenset({
     "G25.afterroll",
     "G25.nomove",
     "G25.offered",
-    "G25.skipped",
     "G25.stuckroll",
     "G26",
     "G27",
