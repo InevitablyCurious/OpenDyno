@@ -54,6 +54,7 @@ export function windowInWords(size: string): string {
 
 /** How big one thing is against another: "half as wide", "1.6 times as wide". */
 export function timesInWords(ratio: number, asWhat: string): string {
+  if (ratio >= 0.95 && ratio <= 1.05) return `about as ${asWhat}`;
   return ratio < 0.95 ? `about ${shareInWords(ratio)} as ${asWhat}` : `about ${ratio.toFixed(1)} times as ${asWhat}`;
 }
 

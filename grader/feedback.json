@@ -2664,20 +2664,20 @@
       "repeat": "Their measurements again: {measured} — the two halves still aren't the same width. The spec has the left half run from the frame to the bar and the right half from the bar to the off tray, and the two are the same width."
     },
     "P205.side": {
-      "first": "The off tray isn't at the end of the board where I bear off, past point 1.",
-      "repeat": "The off tray still isn't at the end of the board where I bear off, past point 1: {seen|it's somewhere else}."
+      "first": "The off tray isn't at the end of the board: {seen|it's somewhere else}. I expect it past point 1, where I bear off, right up against the rim.",
+      "repeat": "The off tray still isn't at the end of the board: {seen|it's somewhere else}. I expect it past point 1, where I bear off, right up against the rim."
     },
     "P205.offboard": {
-      "first": "The off tray is sitting outside the board, not on it.",
-      "repeat": "The off tray is still sitting outside the board, not on it: {seen|it isn't lined up with the board's end}."
+      "first": "The off tray is sitting outside the board, not on it: {seen|it isn't lined up with the board's end}. I expect it inside the board, right up against the rim.",
+      "repeat": "The off tray is still sitting outside the board, not on it: {seen|it isn't lined up with the board's end}. I expect it inside the board, right up against the rim."
     },
     "P206.bar": {
-      "first": "The bar doesn't run the full height of the board.",
-      "repeat": "The bar still doesn't run the full height of the board: {seen|it stops short}."
+      "first": "The bar doesn't run the full height of the board: {seen|it stops short}. I expect it to run from the rim at the top to the rim at the bottom.",
+      "repeat": "The bar still doesn't run the full height of the board: {seen|it stops short}. I expect it to run from the rim at the top to the rim at the bottom."
     },
     "P206.tray": {
-      "first": "The off tray doesn't run the full height of the board.",
-      "repeat": "The off tray still doesn't run the full height of the board: {seen|it stops short}."
+      "first": "The off tray doesn't run the full height of the board: {seen|it stops short}. I expect it to run from the rim at the top to the rim at the bottom.",
+      "repeat": "The off tray still doesn't run the full height of the board: {seen|it stops short}. I expect it to run from the rim at the top to the rim at the bottom."
     },
     "P207.narrow": {
       "first": "Their measurements of the page: {measured}. The spec has the bar at least as wide as a piece, so a piece that has been hit fits on it.",

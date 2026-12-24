@@ -484,5 +484,56 @@
     "expect": {
       "pass": true
     }
+  },
+  {
+    "id": "P2-P205-STRIP",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Run 1798107942 pulled the off tray in too far: a strip of board shows between it and the rim, and the line says so.",
+    "spec": "task/backgammon/prompts/pieces/02-bar-and-off-tray.md P205",
+    "plant": {
+      "css": "[data-testid=off-tray]{position:relative;margin-left:-44px;margin-right:44px}"
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210",
+      "P211"
+    ],
+    "expect": {
+      "told": {
+        "check": "P205",
+        "aspect": "side",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "at the end of the board",
+          "right up against the rim"
+        ],
+        "measured": [
+          "there's a strip of board between it and the rim, about half as wide as the tray"
+        ]
+      }
+    }
   }
 ]

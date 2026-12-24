@@ -1,7 +1,7 @@
 // Piece 2: the bar down the middle and the off tray at the right-hand end.
 // What each check is for, and where its lines lie: checks.json. How the page is seen: look.ts and sight.ts.
 
-import { listInWords } from "../frontend/player-words.ts";
+import { listInWords, timesInWords } from "../frontend/player-words.ts";
 import { fail, percent, type Rect } from "./look.ts";
 import { EXACT_PX, RANGE_PX, FRAME_PX, LIMITS } from "./limits.ts";
 import { laid, overTheRim, right, type Laid } from "./layout.ts";
@@ -71,7 +71,7 @@ test("[P205] REQ-PLACE — the off tray is at the right-hand end of the board", 
     if (b.tray.x > end + Number(LIMITS["P205.offboard"].n)) {
       fail(`[aspect: offboard] [needs: P203] [seen: there's a gap between it and the board] at ${at} it starts ${Math.round(b.tray.x - end)} px past the board`);
     }
-    if (past > Number(LIMITS["P205.side"].n)) fail(`[aspect: side] [needs: P111 P203] [seen: there are ${Math.round(past)} px of board past it] at ${at} there are ${Math.round(past)} px of board past it`);
+    if (past > Number(LIMITS["P205.side"].n)) fail(`[aspect: side] [needs: P111 P203] [seen: there's a strip of board between it and the rim, ${timesInWords(past / b.tray.w, "wide as the tray")}] at ${at} there are ${Math.round(past)} px of board past it`);
   });
 });
 
@@ -87,11 +87,13 @@ test("[P206] REQ-HEIGHT — the bar and the off tray run the full height of the 
   onEachScreen(sight, (shot, at) => {
     const b = laid(shot);
     const tall = (r: Rect): number => r.h / b.field.h;
-    const short = (r: Rect): number =>
-      Math.max(0, r.y - b.field.y) + Math.max(0, b.field.y + b.field.h - r.y - r.h);
+    // Which end stops short of the frame, and by how much.
+    const top = (r: Rect): number => Math.max(0, r.y - b.field.y), bottom = (r: Rect): number => Math.max(0, b.field.y + b.field.h - r.y - r.h);
+    const short = (r: Rect): number => top(r) + bottom(r);
+    const ends = (r: Rect): string => listInWords([...(top(r) > EXACT_PX / 2 ? ["the top"] : []), ...(bottom(r) > EXACT_PX / 2 ? ["the bottom"] : [])]);
     const bar = short(b.bar), tray = short(b.tray);
-    if (bar > Number(LIMITS["P206.bar"].n)) fail(`[aspect: bar] [needs: P111 P202 P204] [seen: it covers ${percent(tall(b.bar))} of it] at ${at} the bar stops ${Math.round(bar)} px short of the frame`);
-    if (tray > Number(LIMITS["P206.tray"].n)) fail(`[aspect: tray] [needs: P111 P203 P205] [seen: it covers ${percent(tall(b.tray))} of it] at ${at} the off tray stops ${Math.round(tray)} px short of the frame`);
+    if (bar > Number(LIMITS["P206.bar"].n)) fail(`[aspect: bar] [needs: P111 P202 P204] [seen: it stops short of the rim at ${ends(b.bar) || "one end"}] at ${at} the bar covers ${percent(tall(b.bar))} of it and stops ${Math.round(bar)} px short of the frame`);
+    if (tray > Number(LIMITS["P206.tray"].n)) fail(`[aspect: tray] [needs: P111 P203 P205] [seen: it stops short of the rim at ${ends(b.tray) || "one end"}] at ${at} the off tray covers ${percent(tall(b.tray))} of it and stops ${Math.round(tray)} px short of the frame`);
   });
 });
 
