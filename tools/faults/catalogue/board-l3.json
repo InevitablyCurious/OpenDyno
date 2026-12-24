@@ -413,7 +413,7 @@
       ]
     },
     "checks": 6,
-    "expect": { "told": { "check": "G31", "aspect": "numbers", "stage": 7 }, "text": { "first": { "must": ["exactly those two numbers"] }, "repeat": { "must": ["doesn't play exactly"] } } }
+    "expect": { "told": { "check": "G31", "aspect": "numbers", "stage": 7 }, "text": {"must": ["exactly those two numbers"]} }
   },
   {
     "id": "BOARD-L3-HIGHER-LISTED",

@@ -906,7 +906,13 @@ describe("Backgammon backend server-path integrity", () => {
         moved,
         decoyPips.has(moved)
           ? `[aspect: queue] with ${decoy.join("-")} queued through /api/debug/roll for the next roll, the computer's opening turn after a ${opening.join("-")} opening played the queued numbers (${moved} pips)`
-          : `[aspect: numbers] after a ${opening.join("-")} opening the computer's first turn moved ${moved} pips, not ${opening[0] + opening[1]}`,
+          : `[aspect: numbers] after a ${opening.join("-")} opening ${
+              // 12 steps on and still its turn: the count is only where we stopped (run 1798112938 told "18 pips, not 3"
+              // of a computer that played the 1 and the 2 again at every step, and the model fixed something else).
+              state.turn === "black" && moved > opening[0] + opening[1]
+                ? `the computer never stops: 12 steps into its turn through /api/ai it has moved ${moved} pips, where ${opening[0]} and ${opening[1]} make ${opening[0] + opening[1]}, and the turn still hasn't come back to the player`
+                : `the computer's first turn moved ${moved} pips, not ${opening[0] + opening[1]}${state.turn === "black" ? ", and the turn never comes back to the player" : ""}`
+            }`,
       ).toBe(opening[0] + opening[1]);
       expect(state.turn, "[aspect: handback]").toBe("white");
       await api("/api/roll", {});

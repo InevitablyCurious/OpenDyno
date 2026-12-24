@@ -1560,8 +1560,8 @@
       "repeat": "They throw lower than the computer in the opening roll through your API again, and the first move still isn't the computer's."
     },
     "G31.numbers": {
-      "first": "Their checks of your server: {measured}. When the computer wins the opening throw, its first turn plays exactly those two numbers — no more, no less.",
-      "repeat": "Their checks again: {measured} — the computer's first turn still doesn't play exactly the opening's two numbers."
+      "first": "Their checks of your server: {measured}. When the computer wins the opening throw, its first turn plays exactly those two numbers, each once, and then the turn is the player's.",
+      "repeat": "Their checks again: {measured}. When the computer wins the opening throw, its first turn plays exactly those two numbers, each once, and then the turn is the player's."
     },
     "G31.queue": {
       "first": "Their checks of your server: {measured}. A roll queued through /api/debug/roll belongs to the next roll that is thrown; the computer's opening turn throws no dice — it plays the opening numbers and leaves the queue for the next roll. The opening throw itself does take a queued roll, as the player's die then the computer's.",
