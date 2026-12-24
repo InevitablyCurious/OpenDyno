@@ -1116,7 +1116,7 @@
     "P703": {
       "name": "The checkers stand on their own points",
       "what": "Each checker is on the middle of its point, and each stack starts at the board's edge.",
-      "how": "Compares each checker's middle with its point's own paint; fails when a piece is nearer another point, more than 5 px off its point's middle, past the middle of the board, its stack's first piece more than a quarter of a checker in from the edge or more than 5 px past it, or off the board.",
+      "how": "Compares each checker's middle with its point's own paint; fails when a piece is nearer another point, more than 5 px off its point's middle, past the middle of the board, its stack's first piece more than 3 px in from the edge or more than 5 px past it, or off the board.",
       "looks": "page"
     },
     "P704": {

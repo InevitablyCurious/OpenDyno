@@ -81,7 +81,7 @@ export function atTheEdge(s: Set, wrong: (inFrom: number) => boolean): string | 
 export function misplaced(s: Set, n: number): { aspect: string; seen: string } | null {
   const p = s.point(n), stack = s.on(n), inner = s.b.field, centre = inner.y + s.half;
   const outer = s.b.board.drawn;
-  const over = (from: number) => from < -Number(LIMITS["P703.past"].n), short = (from: number) => from > Number(LIMITS["P703.rim"].n) * s.d + RANGE_PX;
+  const over = (from: number) => from < -Number(LIMITS["P703.past"].n), short = (from: number) => from > Number(LIMITS["P703.rim"].n) + RANGE_PX;
   for (const c of stack) {
     if (c.at.x < outer.x - 0.25 * c.d || c.at.x + c.d > outer.x + outer.w + 0.25 * c.d || c.at.y < outer.y - 0.25 * c.d || c.at.y + c.at.h > outer.y + outer.h + 0.25 * c.d)
       return { aspect: "[aspect: offboard]", seen: atTheEdge(s, over) ?? `a piece of point ${n} is past it` };

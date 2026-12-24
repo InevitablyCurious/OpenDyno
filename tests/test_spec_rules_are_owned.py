@@ -178,7 +178,7 @@ OWNED = {
     "Six on a point sit a little tighter: the steps are shorter than in a smaller stack, but at least 60% of a checker's width.": "P803",
     "Size the bar and the off tray to leave room for that.": "P207",
     "The bar runs from the frame at the top to the frame at the bottom.": "P206",
-    "The first is at the board's edge, no more than a quarter of a checker in from it, and never over it.": "P703",
+    "The first stands against the board's edge, touching it or no more than 3 px in from it, and never over it.": "P703",
     "Up to five on a point, each piece is right against the last: the steps are even, between 85% and 105% of a checker's width.": "P706",
     "A position supplied to /api/debug/state is a real backgammon position — exactly 15 checkers per side across points, bar and off.": "REQ-DEBUG/debug.setState",
     "A reload must carry over every piece of information from before the reload: the board, the dice, the score, whose turn it is, the difficulty, the doubling cube, and the remaining dice.": "F16",

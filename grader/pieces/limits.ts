@@ -79,8 +79,8 @@ export const LIMITS: Record<string, Limit> = {
   // ---- Piece 7/8: checkers on points and tall stacks (07-checkers-in-place.md) ----
   "P702.covered": { n: 0.10, spec: "01-board-and-side-panel.md", sentence: "Apart from a pop-up, no part of the page covers another. Checkers and dice may lie on the board, and a checker may lie on the next one in its stack." },
   "P703.side": { n: EXACT_PX, spec: "07-checkers-in-place.md", sentence: "A point's checkers stand in a straight line down the middle of the point, from the board's edge toward the middle." },
-  "P703.past": { n: EXACT_PX, spec: "07-checkers-in-place.md", sentence: "The first is at the board's edge, no more than a quarter of a checker in from it, and never over it." },
-  "P703.rim": { n: 0.25, spec: "07-checkers-in-place.md", sentence: "The first is at the board's edge, no more than a quarter of a checker in from it, and never over it." },
+  "P703.past": { n: EXACT_PX, spec: "07-checkers-in-place.md", sentence: "The first stands against the board's edge, touching it or no more than 3 px in from it, and never over it." },
+  "P703.rim": { n: 3, spec: "07-checkers-in-place.md", sentence: "The first stands against the board's edge, touching it or no more than 3 px in from it, and never over it." },
   "P704.round": { n: EXACT_PX, spec: "07-checkers-in-place.md", sentence: "Each checker is a perfect circle, between 70% and 90% of a point's width, and all of them are the same size." },
   "P705.big": { n: [0.70, 0.90], spec: "07-checkers-in-place.md", sentence: "Each checker is a perfect circle, between 70% and 90% of a point's width, and all of them are the same size." },
   "P705.small": { n: [0.70, 0.90], spec: "07-checkers-in-place.md", sentence: "Each checker is a perfect circle, between 70% and 90% of a point's width, and all of them are the same size." },

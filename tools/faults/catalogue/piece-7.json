@@ -1398,10 +1398,10 @@
     "id": "P7-P705-MIXED",
     "phase": "piece",
     "side": "n-a",
-    "rule": "Every checker is the same size, so shrinking the black checkers to 60% must be told by P705 as two different sizes.",
+    "rule": "Every checker is the same size, so shrinking the black checkers to 60%, still against the board's edge, must be told by P705 as two different sizes.",
     "spec": "task/backgammon/prompts/pieces/07-checkers-in-place.md P705",
     "plant": {
-      "css": ".checker.black{width:calc(var(--csize)*0.6)!important;height:calc(var(--csize)*0.6)!important;translate:calc(var(--csize)*0.2) calc(var(--csize)*0.2)}"
+      "css": ".checker.black{width:calc(var(--csize)*0.6)!important;height:calc(var(--csize)*0.6)!important;translate:calc(var(--csize)*0.2) 0}.checker.black:is([data-loc=\"1\"],[data-loc=\"2\"],[data-loc=\"3\"],[data-loc=\"4\"],[data-loc=\"5\"],[data-loc=\"6\"],[data-loc=\"7\"],[data-loc=\"8\"],[data-loc=\"9\"],[data-loc=\"10\"],[data-loc=\"11\"],[data-loc=\"12\"]){translate:calc(var(--csize)*0.2) calc(var(--csize)*0.4)}"
     },
     "expect": {
       "told": {
@@ -2982,10 +2982,10 @@
     "id": "P7-P703-RIM-PASS",
     "phase": "piece",
     "side": "n-a",
-    "rule": "All stacks inset about 0.15 of a checker from the board edge stay inside the 0.25 P703 rim allowance, so P703 must stay silent.",
+    "rule": "Every stack 3 px in from the board's edge is as far in as the spec allows, so P703 must stay silent.",
     "spec": "task/backgammon/prompts/pieces/07-checkers-in-place.md P703",
     "plant": {
-      "css": ".checker { translate: 0 calc(var(--csize) * -0.15) !important; } .checker:is([data-loc=\"13\"],[data-loc=\"14\"],[data-loc=\"15\"],[data-loc=\"16\"],[data-loc=\"17\"],[data-loc=\"18\"],[data-loc=\"19\"],[data-loc=\"20\"],[data-loc=\"21\"],[data-loc=\"22\"],[data-loc=\"23\"],[data-loc=\"24\"]) { translate: 0 calc(var(--csize) * 0.15) !important; }"
+      "css": ".checker { translate: 0 -3px !important; } .checker:is([data-loc=\"13\"],[data-loc=\"14\"],[data-loc=\"15\"],[data-loc=\"16\"],[data-loc=\"17\"],[data-loc=\"18\"],[data-loc=\"19\"],[data-loc=\"20\"],[data-loc=\"21\"],[data-loc=\"22\"],[data-loc=\"23\"],[data-loc=\"24\"]) { translate: 0 3px !important; }"
     },
     "expect": {
       "pass": true
@@ -4055,6 +4055,113 @@
         ],
         "measured": [
           "along the bottom, the first piece of a stack hangs over the edge of the board"
+        ]
+      }
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210",
+      "P211",
+      "P301",
+      "P302",
+      "P303",
+      "P304",
+      "P305",
+      "P306",
+      "P307",
+      "P308",
+      "P309",
+      "P310",
+      "P311",
+      "P401",
+      "P402",
+      "P403",
+      "P501",
+      "P502",
+      "P503",
+      "P504",
+      "P505",
+      "P506",
+      "P507",
+      "P508",
+      "P509",
+      "P510",
+      "P511",
+      "P601",
+      "P602",
+      "P603",
+      "P604",
+      "P605",
+      "P606",
+      "P607",
+      "P608",
+      "P609",
+      "P610",
+      "P611",
+      "P701",
+      "P702",
+      "P703",
+      "P704",
+      "P705",
+      "P706",
+      "P707",
+      "P708",
+      "P709"
+    ]
+  },
+  {
+    "id": "P7-P703-RIM-QUARTER",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The operator, 12-24, on run 1798137755's board: the space between the start of each stack and the board's edge is much too far for backgammon. Every stack a quarter of a checker in, which the spec used to allow, is told as a gap at the edge.",
+    "spec": "task/backgammon/prompts/pieces/07-checkers-in-place.md P703",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "return { x, y: d.offsetTop + index * step };",
+          "new": "return { x, y: d.offsetTop + index * step + 0.25 * csize };"
+        },
+        {
+          "file": "public/app.js",
+          "old": "return { x, y: d.offsetTop + d.offsetHeight - csize - index * step };",
+          "new": "return { x, y: d.offsetTop + d.offsetHeight - csize - index * step - 0.25 * csize };"
+        }
+      ]
+    },
+    "expect": {
+      "told": {
+        "check": "P703",
+        "aspect": "rim",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "start at the edge of the board",
+          "each stack to start right at the edge"
+        ],
+        "measured": [
+          "about a quarter of a piece in from the edge"
         ]
       }
     },
