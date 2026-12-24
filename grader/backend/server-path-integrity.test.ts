@@ -898,7 +898,8 @@ describe("Backgammon backend server-path integrity", () => {
       // in one call or one move per call. Step it until the turn comes back, as
       // G33 does (run 1793568361 round 5: shown dice, move 1, move 2 — 3 and 11
       // pips — and a single call was told "doesn't use the two numbers").
-      for (let guard = 0; guard < 12 && state.turn === "black"; guard++) {
+      let calls = 0;
+      for (; calls < 12 && state.turn === "black"; calls++) {
         state = await api("/api/ai", {});
       }
       state = await getState();
@@ -907,6 +908,9 @@ describe("Backgammon backend server-path integrity", () => {
       // opening's dice) and was told only "doesn't move by the two numbers" —
       // true here, never in play (no queue), and its page passed F88.
       const moved = pipsBefore - blackPips(state);
+      // Which address was called is half of what was measured: the page of run 1798123474 plays the opening turn
+      // right, through an address of its own, while /api/ai rolls and moves nothing. A bare "moved 0 pips" was
+      // untrue of the page the model could see.
       // A decoy double played as four or as two dice is the decoy either way.
       const decoyPips = new Set([decoy[0] + decoy[1], (decoy[0] + decoy[1]) * (decoy[0] === decoy[1] ? 2 : 1)]);
       expect(
@@ -918,7 +922,9 @@ describe("Backgammon backend server-path integrity", () => {
               // of a computer that played the 1 and the 2 again at every step, and the model fixed something else).
               state.turn === "black" && moved > opening[0] + opening[1]
                 ? `the computer never stops: 12 steps into its turn through /api/ai it has moved ${moved} pips, where ${opening[0]} and ${opening[1]} make ${opening[0] + opening[1]}, and the turn still hasn't come back to the player`
-                : `the computer's first turn moved ${moved} pips, not ${opening[0] + opening[1]}${state.turn === "black" ? ", and the turn never comes back to the player" : ""}`
+                : state.turn === "black"
+                  ? `it's the computer's turn, and ${calls} calls to POST /api/ai ${moved === 0 ? "don't move any of its pieces" : `move it ${moved} pips, not ${opening[0] + opening[1]}`} — the turn never comes back to the player`
+                  : `the computer's first turn${calls > 0 ? ", played through POST /api/ai," : ""} moved ${moved} pips, not ${opening[0] + opening[1]}`
             }`,
       ).toBe(opening[0] + opening[1]);
       expect(state.turn, "[aspect: handback]").toBe("white");

@@ -433,7 +433,6 @@ PINNED_GAPS = frozenset({
     "G31.cubemoved",
     "G31.dice",
     "G31.first",
-    "G31.handback",
     "G31.won",
     "G32",
     "G32.pass",

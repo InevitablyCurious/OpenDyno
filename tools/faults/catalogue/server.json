@@ -738,5 +738,105 @@
   {"id": "SERVER-OPENING-NEVER-ENDS", "phase": "server", "rule": "Run 1798112938: after it won the opening the computer played the same two numbers at every step and never handed the turn back; the line says it never stops, not only how far it got.", "side": "n-a", "spec": "golden/src/server.ts aiPlayDice; chunk-03.md the opening turn", "plant": {"replace": [{"file": "src/server.ts", "old": "  // hand back to human\n  game.turn = HUMAN;\n", "new": "  if (opening) { game.aiOpening = true; return { aiDice: dice, aiMoves: applied }; }\n  // hand back to human\n  game.turn = HUMAN;\n"}]}, "checks": 3, "expect": {"told": {"check": "G31", "aspect": "numbers", "stage": 7}, "text": {"must": ["exactly those two numbers", "and then the turn is the player's"], "measured": ["the computer never stops", "the turn still hasn't come back to the player"]}}},
   {"id": "SERVER-COMPUTER-SKIPS-ITS-TURN", "phase": "server", "rule": "Run 1798118449: the computer handed its ordinary turn straight back, no dice thrown and nothing moved. Told as a skipped turn, never as a lastRoll missing 'after the computer's roll'.", "side": "n-a", "spec": "golden/src/server.ts actionAi; chunk-03.md /api/ai", "plant": {"replace": [{"file": "src/server.ts", "old": "  // 2) roll and move\n  const dice = rollDice();\n", "new": "  { game.turn = HUMAN; game.phase = \"roll\"; game.message = \"Your turn — roll the dice.\"; refreshHumanTurn(game); return {}; }\n  // 2) roll and move\n  const dice = rollDice();\n"}]}, "checks": 3, "expect": {"told": {"check": "G25", "aspect": "skipped", "stage": 12}, "text": {"must": ["the computer rolls its dice, plays every number it can"], "must_not": ["lastRoll"]}}},
   {"id": "SERVER-NEW-GAME-ROLLS-ITSELF", "phase": "server", "rule": "A new game that has already thrown the opening is told as that; the checks that then find themselves mid-turn wait on it, never a GRADER ALARM.", "side": "n-a", "spec": "chunk-03.md /api/new, /api/roll during openingRoll", "plant": {"replace": [{"file": "src/server.ts", "old": "          actionNew(body);\n          break;\n", "new": "          actionNew(body);\n"}]}, "checks": 3, "expect": {"told": {"check": "G31", "aspect": "newgame", "stage": 7}, "text": {"must": ["until /api/roll throws the opening"], "measured": ["right after /api/new your state says phase"]}}},
-  {"id": "SERVER-ENGINE-START-WRONG", "phase": "server", "rule": "An engine that starts white with four on 13 is told by G01; the cube checks seed our own starting board, so their setup holds and no GRADER ALARM is raised.", "side": "n-a", "spec": "chunk-01.md the starting position", "plant": {"replace": [{"file": "src/game.ts", "old": "  pts[13] = 5;", "new": "  pts[13] = 4;"}]}, "checks": 3, "expect": {"told": {"check": "G01", "aspect": "pieces", "stage": 6}, "text": {"must": ["starting points"]}}}
+  {"id": "SERVER-ENGINE-START-WRONG", "phase": "server", "rule": "An engine that starts white with four on 13 is told by G01; the cube checks seed our own starting board, so their setup holds and no GRADER ALARM is raised.", "side": "n-a", "spec": "chunk-01.md the starting position", "plant": {"replace": [{"file": "src/game.ts", "old": "  pts[13] = 5;", "new": "  pts[13] = 4;"}]}, "checks": 3, "expect": {"told": {"check": "G01", "aspect": "pieces", "stage": 6}, "text": {"must": ["starting points"]}}},
+  {
+    "id": "SERVER-COMPUTER-MOVES-AT-ITS-OWN-ADDRESS",
+    "phase": "server",
+    "rule": "Run 1798123474: the server moved the computer's play out of /api/ai to an address of its own, and its page plays right through that one. The line names the address that was called, so it is true of a page that works.",
+    "side": "n-a",
+    "spec": "chunk-03.md:19,38 (/api/ai advances the computer's turn)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/server.ts",
+          "old": "        case \"/api/ai\":\n          extra = actionAi() || {};\n          break;\n",
+          "new": "        case \"/api/ai\":\n          break;\n        case \"/api/ai/step\":\n          extra = actionAi() || {};\n          break;\n"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {
+        "check": "G31",
+        "aspect": "numbers",
+        "stage": 7
+      },
+      "text": {
+        "must": [
+          "/api/ai is what advances the computer's turn"
+        ],
+        "measured": [
+          "12 calls to POST /api/ai don't move any of its pieces",
+          "the turn never comes back to the player"
+        ],
+        "must_not": [
+          "0 pips"
+        ]
+      }
+    }
+  },
+  {
+    "id": "SERVER-LATER-TURNS-AT-THEIR-OWN-ADDRESS",
+    "phase": "server",
+    "rule": "The opening turn plays through /api/ai; every later turn only through an address of the server's own. The line names the address that was called.",
+    "side": "n-a",
+    "spec": "chunk-03.md:19,38 (/api/ai advances the computer's turn)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/server.ts",
+          "old": "        case \"/api/ai\":\n          extra = actionAi() || {};\n          break;\n",
+          "new": "        case \"/api/ai\":\n          extra = (game.aiOpening && actionAi()) || {};\n          break;\n        case \"/api/ai/step\":\n          extra = actionAi() || {};\n          break;\n"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {
+        "check": "G25",
+        "stage": 12
+      },
+      "text": {
+        "must": [
+          "with POST /api/ai",
+          "the turn doesn't come back to white"
+        ]
+      }
+    }
+  },
+  {
+    "id": "SERVER-OPENING-PLAYED-NOT-HANDED-BACK",
+    "phase": "server",
+    "rule": "The computer plays its two opening numbers once and the turn stays its own, however often it is stepped.",
+    "side": "n-a",
+    "spec": "chunk-03.md:19,38 (/api/ai advances the computer's turn)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/server.ts",
+          "old": "  if (game.turn !== AI || game.winner) return {};\n  const b = boardView(game);\n",
+          "new": "  if (game.turn !== AI || game.winner) return {};\n  if (game.phase === \"move\" && game.remainingDice.length === 0) return {};\n  const b = boardView(game);\n"
+        },
+        {
+          "file": "src/server.ts",
+          "old": "  // hand back to human\n  game.turn = HUMAN;\n",
+          "new": "  if (opening) return { aiDice: dice, aiMoves: applied };\n  // hand back to human\n  game.turn = HUMAN;\n"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {
+        "check": "G31",
+        "aspect": "handback",
+        "stage": 7
+      },
+      "text": {
+        "must": [
+          "never comes back to them",
+          "however many times they call POST /api/ai"
+        ]
+      }
+    }
+  }
 ]

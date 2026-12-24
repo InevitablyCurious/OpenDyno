@@ -452,8 +452,8 @@
       "repeat": "They asked your computer player again for its move on a turn with no move to make, and it still changes the board it was handed: {measured}."
     },
     "G24.plays": {
-      "first": "After the player takes your computer's double, your computer doesn't play the turn it doubled on — none of its pieces move.",
-      "repeat": "After the player takes your computer's double, your computer still doesn't play its turn. The take hands the turn back to the computer: it rolls and plays its moves, and then it's the player's turn."
+      "first": "After the player takes your computer's double, your computer doesn't play the turn it doubled on — none of its pieces move. The take hands the turn back to the computer, and /api/ai is what advances it: it rolls and plays its moves, and then it's the player's turn.",
+      "repeat": "After the player takes your computer's double, your computer still doesn't play its turn. The take hands the turn back to the computer, and /api/ai is what advances it: it rolls and plays its moves, and then it's the player's turn."
     },
     "G24.never": {
       "first": "They play races where your computer is far ahead, and it never offers a double.",
@@ -488,12 +488,12 @@
       "repeat": "Their checks again: {measured}. A new game keeps the score: both totals carry over."
     },
     "G25": {
-      "first": "They end white's turn through your server and step the computer's turn, and the computer never takes it — the turn doesn't come back to white.",
-      "repeat": "Through your server, the computer still doesn't take its turn — the turn doesn't come back to white."
+      "first": "They end white's turn through your server and step the computer's turn with POST /api/ai, and it never finishes: however many times they call it, the turn doesn't come back to white.",
+      "repeat": "Stepped with POST /api/ai, the computer's turn still never finishes: however many times they call it, the turn doesn't come back to white."
     },
     "G25.skipped": {
-      "first": "They end white's turn through your server, and the computer's turn passes without a single move of its checkers. On its turn the computer rolls its dice, plays every number it can, and then the turn is the player's.",
-      "repeat": "They end white's turn through your server again, and the computer still passes its turn without moving. On its turn the computer rolls its dice, plays every number it can, and then the turn is the player's."
+      "first": "They end white's turn through your server, and the computer's turn passes without a single move of its checkers. /api/ai is what advances the computer's turn: the computer rolls its dice, plays every number it can, and then the turn is the player's.",
+      "repeat": "They end white's turn through your server again, and the computer still passes its turn without moving. /api/ai is what advances the computer's turn: the computer rolls its dice, plays every number it can, and then the turn is the player's."
     },
     "G25.offered": {
       "first": "Through your server, the computer moves once and then stops in the middle of its turn to offer a double — it offers a double before it rolls, never partway through a turn.",
@@ -1560,16 +1560,16 @@
       "repeat": "They throw lower than the computer in the opening roll through your API again, and the first move still isn't the computer's."
     },
     "G31.numbers": {
-      "first": "Their checks of your server: {measured}. When the computer wins the opening throw, its first turn plays exactly those two numbers, each once, and then the turn is the player's.",
-      "repeat": "Their checks again: {measured}. When the computer wins the opening throw, its first turn plays exactly those two numbers, each once, and then the turn is the player's."
+      "first": "Their checks of your server: {measured}. /api/ai is what advances the computer's turn: when the computer wins the opening throw, its first turn plays exactly those two numbers, each once, and then the turn is the player's.",
+      "repeat": "Their checks again: {measured}. /api/ai is what advances the computer's turn: when the computer wins the opening throw, its first turn plays exactly those two numbers, each once, and then the turn is the player's."
     },
     "G31.queue": {
       "first": "Their checks of your server: {measured}. A roll queued through /api/debug/roll belongs to the next roll that is thrown; the computer's opening turn throws no dice — it plays the opening numbers and leaves the queue for the next roll. The opening throw itself does take a queued roll, as the player's die then the computer's.",
       "repeat": "Their checks again: {measured} — a turn that throws no dice still takes the queued roll. A roll queued through /api/debug/roll belongs to the next roll that is thrown; the opening turn plays the opening numbers and leaves the queue for the next roll. The opening throw itself does take a queued roll, as the player's die then the computer's."
     },
     "G31.handback": {
-      "first": "The computer makes its first move after winning the opening throw through your app's API, and the turn never comes back to them.",
-      "repeat": "The computer makes its first move through your API again, and the turn still never comes back to them."
+      "first": "The computer wins the opening throw and plays its two numbers, and the turn never comes back to them, however many times they call POST /api/ai.",
+      "repeat": "The computer plays its two opening numbers again, and the turn still never comes back to them, however many times they call POST /api/ai."
     },
     "G31.tie": {
       "first": "They throw the same number in the opening roll through your app's API, and the game carries on as if one side had won.",
@@ -1592,8 +1592,8 @@
       "repeat": "They leave the computer on the bar with every way in held again, and your app's reply still neither says so nor gives them the turn back."
     },
     "G32.pass": {
-      "first": "They leave the computer on the bar with every way in held, and your app never gives them the turn back.",
-      "repeat": "They leave the computer on the bar with every way in held again, and your app still never gives them the turn back."
+      "first": "They leave the computer on the bar with every way in held, and your app never gives them the turn back, however many times they call POST /api/ai.",
+      "repeat": "They leave the computer on the bar with every way in held again, and your app still never gives them the turn back, however many times they call POST /api/ai."
     },
     "G32.wording": {
       "first": "They leave the computer on the bar with every way in held, and your app's message for it doesn't contain the words \"No moves available\".",
@@ -2376,12 +2376,12 @@
       "repeat": "Their checks again: {measured} — the board they handed it still changes. The move-chooser works the moves out on its own copy, leaving the board they handed it exactly as it was."
     },
     "G39.turn": {
-      "first": "Their checks: in a race with the cube already in the player's hands, your computer's turn never finished — the turn never came back to the player.",
-      "repeat": "Their checks again: in a race with the cube already in the player's hands, your computer's turn still never finished — the turn never came back to the player."
+      "first": "Their checks: in a race with the cube already in the player's hands, your computer's turn never finished — however many times they called POST /api/ai, the turn never came back to the player.",
+      "repeat": "Their checks again: in a race with the cube already in the player's hands, your computer's turn still never finished — however many times they called POST /api/ai, the turn never came back to the player."
     },
     "G30.turn": {
-      "first": "Their checks: in a race with the cube already in the player's hands, your computer's turn never finished — the turn never came back to the player.",
-      "repeat": "Their checks again: in a race with the cube already in the player's hands, your computer's turn still never finished — the turn never came back to the player."
+      "first": "Their checks: in a race with the cube already in the player's hands, your computer's turn never finished — however many times they called POST /api/ai, the turn never came back to the player.",
+      "repeat": "Their checks again: in a race with the cube already in the player's hands, your computer's turn still never finished — however many times they called POST /api/ai, the turn never came back to the player."
     },
     "G37.missinghit": {
       "first": "Their checks of your server: {measured}. Your server lists every move the player can make.",
