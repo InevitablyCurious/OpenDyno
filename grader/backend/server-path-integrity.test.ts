@@ -849,9 +849,11 @@ describe("Backgammon backend server-path integrity", () => {
     ).toBe(true);
     let state = await debugRollVerified([6, 5]);
     expect(state.turn, "[aspect: won]").toBe("white");
-    expect(state.phase, "[aspect: dice]").toBe("move");
-    expect(state.remainingDice, "[aspect: dice]").toContain(6);
-    expect(state.remainingDice, "[aspect: dice]").toContain(5);
+    const left = JSON.stringify(state.remainingDice ?? null);
+    const HOLDS = `[aspect: dice] after a 6-5 opening the player wins, your state says phase ${JSON.stringify(state.phase)} with remainingDice ${left}, not the 6 and the 5`;
+    expect(state.phase, HOLDS).toBe("move");
+    expect(state.remainingDice, HOLDS).toContain(6);
+    expect(state.remainingDice, HOLDS).toContain(5);
 
     // Equal dice: still the opening roll.
     await api("/api/new", { difficulty: "easy" });

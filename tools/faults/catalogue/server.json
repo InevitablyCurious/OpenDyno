@@ -838,5 +838,38 @@
         ]
       }
     }
+  },
+  {
+    "id": "SERVER-OPENING-WINNER-HAS-NO-DICE",
+    "phase": "server",
+    "rule": "Run 1798131091: the player won the opening throw and remainingDice came back empty, the server waiting for another roll. The line gives what came back and the whole rule: the opening throw is the first turn's roll.",
+    "side": "n-a",
+    "spec": "chunk-03.md:13 (remainingDice = the two numbers)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/server.ts",
+          "old": "game.remainingDice = [playerDie, computerDie];",
+          "new": "game.remainingDice = game.turn === HUMAN ? [] : [playerDie, computerDie];"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {
+        "check": "G31",
+        "aspect": "dice",
+        "stage": 7
+      },
+      "text": {
+        "must": [
+          "The opening throw is the first turn's roll",
+          "nobody rolls again before that turn is played"
+        ],
+        "measured": [
+          "with remainingDice []"
+        ]
+      }
+    }
   }
 ]

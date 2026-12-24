@@ -1552,8 +1552,8 @@
       "repeat": "They throw higher than the computer in the opening roll through your API again, and the first move still isn't theirs."
     },
     "G31.dice": {
-      "first": "They win the opening throw through your app's API, but what comes back doesn't give them both numbers to move with.",
-      "repeat": "They win the opening throw through your API again, and what comes back still doesn't give them both numbers to move with."
+      "first": "Their checks of your server: {measured}. The opening throw is the first turn's roll: after it remainingDice holds the two numbers just thrown, one from each side, and the side that won plays those two — nobody rolls again before that turn is played.",
+      "repeat": "Their checks again: {measured}. The opening throw is the first turn's roll: after it remainingDice holds the two numbers just thrown, one from each side, and the side that won plays those two — nobody rolls again before that turn is played."
     },
     "G31.first": {
       "first": "They throw lower than the computer in the opening roll through your app's API, and the first move isn't the computer's.",
@@ -2097,7 +2097,7 @@
     },
     "F88.numbers": {
       "first": "When the computer won the opening roll, its first turn didn't move by exactly the two numbers thrown — no more, no less.",
-      "repeat": "When the computer won the opening roll, its first turn still didn't move by exactly the two numbers thrown — no more, no less: {seen|it moved a different number}."
+      "repeat": "When the computer won the opening roll, its first turn still didn't move by exactly the two numbers thrown — no more, no less: {seen|it moved a different number}. The opening roll is its roll for that turn: it plays those two numbers and doesn't throw again."
     },
     "F92": {
       "first": "After I played my roll, the Roll button was still there and let me roll and play again before the computer had its turn — I expect one roll per turn, then End Turn.",
