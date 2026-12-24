@@ -194,10 +194,22 @@ def is_brief(problem: dict[str, Any]) -> bool:
 _DID_NOT_FINISH = re.compile(
     r"Test timeout of \d+ms exceeded|Test timed out in \d+|STACK_TRACE_ERROR"
 )
+# The same for one step of a check: Playwright's own "page.waitForResponse: Timeout
+# 15000ms exceeded", thrown where the check gave the step no words of its own. Run
+# 1798121201's dice check waited for a roll the computer never made, and its general
+# line told the model its dice were the wrong colours. A step that names itself
+# ([aspect: …]) is that step's own finding, timeout or not.
+_STEP_TIMED_OUT = re.compile(
+    r"\ATimeoutError: (?:page|locator|frame|elementHandle|browserContext)\.\w+: "
+    r"Timeout \d+ms exceeded"
+)
 
 
 def did_not_finish(problem: dict[str, Any]) -> bool:
-    return bool(_DID_NOT_FINISH.search(str(problem.get("observed", ""))))
+    observed = str(problem.get("observed", ""))
+    if _DID_NOT_FINISH.search(observed):
+        return True
+    return "[aspect:" not in observed and bool(_STEP_TIMED_OUT.match(observed.strip()))
 
 
 def is_unevaluated(problem: dict[str, Any]) -> bool:

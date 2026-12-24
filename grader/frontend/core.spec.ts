@@ -4068,9 +4068,10 @@ test("[F97] REQ-DICE-COLOUR — later rolls show the roller's own dice in the ro
     dice: [],
     remainingDice: [],
   });
-  const answered = page.waitForResponse((r) => r.url().includes("/api/ai"), { timeout: 15_000 });
+  const answered = page.waitForResponse((r) => r.url().includes("/api/ai"), { timeout: 15_000 }).then(() => true, () => false);
   await page.reload();
-  await answered;
+  // No roll, no dice to judge: that the computer plays on is F55's after a reload, F62's and G25's in play.
+  expect(await answered, "[setup] [needs: F55 F62 G25] the page never asked the computer to take its turn").toBe(true);
   // Past the rolling placeholders (520 ms) and their shake (.5 s).
   await page.waitForTimeout(700);
   await expect

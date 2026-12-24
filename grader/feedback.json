@@ -1476,8 +1476,8 @@
       "repeat": "Rolled again and there were still more than two dice on the screen."
     },
     "F39.double": {
-      "first": "When I rolled a double, there were more than two dice on the screen.",
-      "repeat": "Rolled a double again and there were still more than two dice on the screen."
+      "first": "When I rolled a double, there were more than two dice on the screen. I expect two dice for a double too — it just gives me four moves.",
+      "repeat": "I rolled another double, and there are still more than two dice on the screen. I expect two dice for a double too — it just gives me four moves."
     },
     "F39.moves": {
       "first": "I rolled two different numbers and got the wrong number of moves.",
