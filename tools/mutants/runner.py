@@ -159,20 +159,38 @@ def _free_temp_port():
         return sock.getsockname()[1]
 
 
+# A BUILD SHAPED UNLIKE OURS (12-23). Every copy is our game plus one change, so
+# grader code that only runs when a build leaves out what ours always sends (the
+# server's extra answer fields: aiDice, aiMoves, cubeReasoning, aiDoubled,
+# accepted) was never run by a sweep. run 1798000481 met one such path first
+# (lastRoll compared with the queue when aiDice was missing). With --strip-extras
+# every copy drops those fields before its own change is planted.
+STRIP_EXTRAS: list[dict[str, str]] = [
+    {"file": "src/server.ts", "old": old, "new": new}
+    for old, new in (
+        (
+            'return { cubeReasoning: decision.reasoning, accepted: decision.action === "double" };',
+            "return {};",
+        ),
+        ("return { cubeReasoning: dec.reasoning, aiDoubled: true };", "return {};"),
+        (
+            "finishGame(game, AI, win.type, false);\n    return { aiDice: dice, aiMoves: applied };",
+            "finishGame(game, AI, win.type, false);\n    return {};",
+        ),
+        (
+            "game.doubleOfferedBy = null;\n  return { aiDice: dice, aiMoves: applied };\n}",
+            "game.doubleOfferedBy = null;\n  return {};\n}",
+        ),
+    )
+]
+_STRIP = {"on": False}
+
+
 def _plant_row(mutant, dest_id):
     """The minimal row build_copy needs to plant one mutant replacement."""
-    return {
-        "id": dest_id,
-        "plant": {
-            "replace": [
-                {
-                    "file": mutant["file"],
-                    "old": mutant["old"],
-                    "new": mutant["new"],
-                }
-            ]
-        },
-    }
+    replace = list(STRIP_EXTRAS) if _STRIP["on"] else []
+    replace.append({"file": mutant["file"], "old": mutant["old"], "new": mutant["new"]})
+    return {"id": dest_id, "plant": {"replace": replace}}
 
 
 def _preflight_load(dest, mutant):
@@ -386,6 +404,16 @@ def _classify(record, report, row):
     verdict = report.get("verdict")
     if verdict == "FAIL" or failed_gates or visible:
         record["verdict"] = "killed"
+        # Killed, but a run would stop on it: a setup step failed with every
+        # check it waits on passing, or nothing could be told at all. Both are
+        # the runner's GRADER ALARM, and both are gaps in the grader.
+        alarms = rendered.get("alarms") or []
+        if alarms:
+            record["grader_alarm"] = (
+                "setup step failed while its needs passed: " + "; ".join(alarms)
+            )
+        elif not visible:
+            record["grader_alarm"] = "the build failed, but no finding can be told"
     elif verdict == "PASS" and not failed_gates and not visible:
         record["verdict"] = "survived"
     else:
@@ -502,9 +530,11 @@ def _summarize(records):
         if v == "didnt_start":
             r = rec.get("reason") or "unknown"
             reasons[r] = reasons.get(r, 0) + 1
+    alarms = sorted(rec["id"] for rec in records if rec.get("grader_alarm"))
     return {
         "total_grades": len(records),
         "verdicts": verdicts,
+        "grader_alarms": alarms,
         "by_file": by_file,
         "by_scope_phase": by_scope,
         "didnt_start_reasons": reasons,
@@ -530,6 +560,12 @@ def _print_summary(summary, results_dir):
         print(
             f"[summary] scope {s}: killed={c['killed']} survived={c['survived']} "
             f"didnt_start={c['didnt_start']}",
+            flush=True,
+        )
+    if summary.get("grader_alarms"):
+        print(
+            f"[summary] grader_alarms={len(summary['grader_alarms'])} "
+            f"(killed, but a run would stop on them): {summary['grader_alarms'][:20]}",
             flush=True,
         )
     if summary["didnt_start_reasons"]:
@@ -617,6 +653,12 @@ def _parse_args(argv=None):
         help="per-grade timeout seconds passed to grade_row (default: 180)",
     )
     parser.add_argument(
+        "--strip-extras",
+        action="store_true",
+        help="drop our server's extra answer fields (aiDice, aiMoves, cubeReasoning, "
+        "aiDoubled, accepted) from every copy first: a build shaped unlike ours",
+    )
+    parser.add_argument(
         "--keep",
         action="store_true",
         help="keep the temp work_root (copies + grader logs) instead of deleting it",
@@ -629,6 +671,7 @@ def _parse_args(argv=None):
 # --------------------------------------------------------------------------
 def main(argv=None) -> int:
     args = _parse_args(argv)
+    _STRIP["on"] = bool(args.strip_extras)
     workers = max(1, min(MAX_WORKERS, args.workers))
     if workers != args.workers:
         print(

@@ -42,9 +42,16 @@ def main(argv=None) -> int:
         if not rows:
             print(f"error: no row with id {args.id!r}", file=sys.stderr)
             return 2
+    # FASTER ITERATION (12-23): run only the rows a change touches.
+    if args.id_prefix:
+        rows = [row for row in rows if row["id"].startswith(args.id_prefix)]
+    if args.check:
+        rows = [row for row in rows if args.check in _expected_checks(row)]
     if not rows:
         print("no rows to run")
         return 0
+    if args.from_reports:
+        return _rejudge_from_reports(rows, Path(args.from_reports), args)
 
     work_root = _work_root(args.keep)
     try:
@@ -87,6 +94,51 @@ def main(argv=None) -> int:
             shutil.rmtree(work_root, ignore_errors=True)
 
 
+def _expected_checks(row) -> set[str]:
+    """The check tokens a row expects to hear from (told or unmeasured)."""
+    expect = row.get("expect") or {}
+    found = set()
+    for key in ("told", "unmeasured"):
+        part = expect.get(key)
+        if isinstance(part, dict) and part.get("check"):
+            found.add(str(part["check"]))
+    return found
+
+
+def _rejudge_from_reports(rows, reports_dir: Path, args) -> int:
+    """Judge rows against reports kept by an earlier `--keep` run, without grading.
+
+    When only wording or the telling changed (failures/*.md, feedback.json, the
+    harness's feedback code), the grades are the same and only the rendering
+    moved: re-rendering the kept reports takes seconds instead of a re-grade.
+    A row with no kept report is reported as such, never as a pass.
+    """
+    results = []
+    for row in rows:
+        path = reports_dir / f"{row['id']}-report.json"
+        if not path.is_file():
+            record = {
+                "id": row["id"],
+                "status": "FAIL",
+                "detail": f"no kept report at {path}",
+                "wall": 0.0,
+                "stage": None,
+                "rendered": {},
+                "retried": False,
+                "first_failure": None,
+                "last_lines": [],
+            }
+        else:
+            report = json.loads(path.read_text(encoding="utf-8"))
+            record = _judge(row, {"report": report, "wall": 0.0, "timed_out": False})
+        _print_row(record)
+        results.append(record)
+    _print_summary(results, 0)
+    if args.json_out:
+        _write_json(args.json_out, results)
+    return _exit_code(results, args.strict)
+
+
 @dataclass
 class _TextResult:
     ok: bool
@@ -118,6 +170,14 @@ def evaluate(row, report, rendered) -> tuple[str, str]:
     visible = rendered["visible"]
     stage = rendered["stage"]
     expect = row["expect"]
+
+    # The runner stops a run on a failed [setup] step whose needs all passed:
+    # whatever else is told, such a row is a grader gap.
+    if alarms := rendered.get("alarms"):
+        return (
+            "FAIL",
+            f"a run would stop with a GRADER ALARM on the setup of: {'; '.join(alarms)}",
+        )
 
     unmeasured = expect.get("unmeasured")
     if unmeasured is not None:
@@ -471,6 +531,22 @@ def _parse_args(argv) -> argparse.Namespace:
         prog="python3 -m tools.faults",
         description="Plant a catalogue fault into the golden, grade it with the "
         "real grader, and assert the told line.",
+    )
+    parser.add_argument(
+        "--id-prefix",
+        default=None,
+        help="run only the rows whose id starts with this (e.g. P2- or SERVER-G31)",
+    )
+    parser.add_argument(
+        "--check",
+        default=None,
+        help="run only the rows that expect to hear from this check (e.g. G49)",
+    )
+    parser.add_argument(
+        "--from-reports",
+        default=None,
+        help="judge against reports kept by an earlier --keep run instead of grading "
+        "(for wording or telling changes; takes seconds)",
     )
     parser.add_argument(
         "--phase",

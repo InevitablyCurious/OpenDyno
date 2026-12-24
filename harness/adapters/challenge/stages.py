@@ -518,6 +518,19 @@ def player_view(
     aspect_alarms: list[tuple[str, str]] = []
     dropped_by_layer: list[str] = []
     checks_set = frozenset(checks) if checks else frozenset()
+    # A setup step is the grader's own fault only on a build whose contract held.
+    # While the entry checks (conformance) or the debug route (a refused setup)
+    # fail, the build's state is not what the setup was written against — no
+    # board in it, a queue it ignores — and the stage-1 finding stands for the
+    # step: told first, and once it passes a setup that still fails alarms then
+    # (two-round pairs test, 12-23: a state with no points, and a debug roll
+    # queue the build ignored, each raised a GRADER ALARM over a told pregate).
+    contract_broken = any(
+        (str(p.get("check", "")).strip().startswith("conformance:") or is_refused(p))
+        and not is_infra(str(p.get("check", "")).strip())
+        and not is_unevaluated(p)
+        for p in records
+    )
     for problem in records:
         check = str(problem.get("check", "")).strip()
         if not check or is_infra(check):
@@ -534,7 +547,7 @@ def player_view(
             unevaluated.append(check)
             continue
         if is_setup(problem):
-            alarms.append(check)
+            (unevaluated if contract_broken else alarms).append(check)
             continue
         if aspect_alarm is not None and (key := aspect_alarm(problem)):
             aspect_alarms.append((check, key))

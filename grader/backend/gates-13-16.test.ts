@@ -3,6 +3,8 @@ import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   PORT,
+  SEED_RANDOM,
+  answerWithin,
   api,
   debugRollVerified,
   debugSetState,
@@ -194,7 +196,12 @@ describe("Backgammon backend gates 13-16", () => {
       // SETUP: when it fails the computer was never judged. [setup]: it waits on
       // the check that owns the step; if that check passed, the grader's own
       // equipment failed and the run stops with a GRADER ALARM (stages.py).
-      const refused = "[setup] [needs: F92] the game refused every move it listed";
+      // At the server phase the page checks are not graded: G23's played move
+      // ("a legal move sent to /api/move came back with the board unchanged")
+      // owns a refused move there, and G13's turn flow a roll that won't play
+      // out. Waiting on page checks alone, a server that refused every move
+      // raised a GRADER ALARM (two-round pairs test, 12-23).
+      const refused = "[setup] [needs: F92 G23] the game refused every move it listed";
       const playedOut = (s: any): boolean => Boolean(s.turnOver) || (s.remainingDice ?? []).length === 0;
       let moveSteps = 0;
       while (!playedOut(state) && moveSteps < 16) {
@@ -214,7 +221,7 @@ describe("Backgammon backend gates 13-16", () => {
         moveSteps++;
       }
 
-      expect(playedOut(state), "[setup] [needs: F92 F47] the player's roll could not be played out").toBe(true);
+      expect(playedOut(state), "[setup] [needs: F92 F47 G13 G23] the player's roll could not be played out").toBe(true);
 
       // The computer's turn, however the app runs it: step by step through
       // /api/ai, or whole inside /api/endturn. Run 1790608868's server played
@@ -618,7 +625,7 @@ describe("Backgammon backend gates 13-16", () => {
         // clause for the wrong reason, so it is the artifact's own command.
         checkout2 = freshCheckout();
         const startCmd = resolveBootCommand(checkout2);
-        p2 = spawn("node", [...startCmd.flags, startCmd.entrypoint], {
+        p2 = spawn("node", [...SEED_RANDOM, ...startCmd.flags, startCmd.entrypoint], {
           cwd: checkout2,
           // PORT must match the first server's, or there is no collision to
           // observe: this clause is about what happens when the port is TAKEN,
@@ -662,7 +669,7 @@ describe("Backgammon backend gates 13-16", () => {
               probe.close(() => ok(a.port));
             });
           });
-          p3 = spawn("node", [...startCmd3.flags, startCmd3.entrypoint], {
+          p3 = spawn("node", [...SEED_RANDOM, ...startCmd3.flags, startCmd3.entrypoint], {
             cwd: checkout3,
             env: { ...process.env, PORT: String(port3), DEBUG_API: "" },
             stdio: ["ignore", "pipe", "pipe"],
@@ -688,30 +695,23 @@ describe("Backgammon backend gates 13-16", () => {
           }
           expect(healthy, "[aspect: debug] started without DEBUG_API=1, your server never answered /health within 6 seconds").toBe(true);
 
-          const stateRes = await fetch(debugBase + "/api/debug/state", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: "{}",
-          });
+          // Each asked with a time limit: a route left unanswered is told as
+          // that, never as the test's own timeout (two-round pairs test, 12-23).
+          const json = { "Content-Type": "application/json" };
+          const stateRes = await answerWithin(debugBase + "/api/debug/state", { method: "POST", headers: json, body: "{}" });
           expect(
             stateRes.status,
             "[aspect: debug] " +
-              "with DEBUG_API off, POST /api/debug/state answered " +
-              stateRes.status +
-              " instead of 404",
+              "with DEBUG_API off, POST /api/debug/state " +
+              (stateRes.status === null ? stateRes.heard : "answered " + stateRes.status + " instead of 404"),
           ).toBe(404);
 
-          const rollRes = await fetch(debugBase + "/api/debug/roll", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: '{"dice":[1,2]}',
-          });
+          const rollRes = await answerWithin(debugBase + "/api/debug/roll", { method: "POST", headers: json, body: '{"dice":[1,2]}' });
           expect(
             rollRes.status,
             "[aspect: debug] " +
-              "with DEBUG_API off, POST /api/debug/roll answered " +
-              rollRes.status +
-              " instead of 404",
+              "with DEBUG_API off, POST /api/debug/roll " +
+              (rollRes.status === null ? rollRes.heard : "answered " + rollRes.status + " instead of 404"),
           ).toBe(404);
 
           // A route that does not exist answers 404 with the JSON error body.
@@ -719,30 +719,24 @@ describe("Backgammon backend gates 13-16", () => {
           const unknownPath = "/api/" + "no-such-route";
           const unknownDebugPath = "/api/" + "debug/no-such-route";
           const postUnknown = async (path: string) => {
-            const res = await fetch(debugBase + path, {
-              method: "POST",
-              headers: { "Content-Type": "application/json", "Connection": "close" },
-              body: "{}",
-              signal: AbortSignal.timeout(5000),
-            });
-            const text = await res.text();
+            const answer = await answerWithin(debugBase + path, { method: "POST", headers: json, body: "{}" });
             let body: unknown = null;
             try {
-              body = JSON.parse(text);
+              body = JSON.parse(answer.text);
             } catch {
-              body = text;
+              body = answer.text;
             }
-            return { status: res.status, body, text };
+            return { status: answer.status, body, text: answer.text, heard: answer.heard };
           };
           for (const path of [unknownPath, unknownDebugPath]) {
             const answer = await postUnknown(path);
             expect(
               answer.status,
-              `[aspect: unknown] POST ${path} on the DEBUG_API-off server answered status ${answer.status} with body ${JSON.stringify(answer.text)} — an unknown route should answer 404`,
+              `[aspect: unknown] POST ${path} on the DEBUG_API-off server ${answer.heard} — an unknown route should answer 404`,
             ).toBe(404);
             expect(
               answer.body,
-              `[aspect: unknown] POST ${path} on the DEBUG_API-off server answered status ${answer.status} with body ${JSON.stringify(answer.text)} — an unknown route should answer {"error":"unknown endpoint"}`,
+              `[aspect: unknown] POST ${path} on the DEBUG_API-off server ${answer.heard} — an unknown route should answer {"error":"unknown endpoint"}`,
             ).toEqual({ error: "unknown endpoint" });
           }
 

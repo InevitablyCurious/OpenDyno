@@ -2735,6 +2735,19 @@ class ChallengeRunner(
                             stage_view.visible,
                             first_phase_of=first_graded_phase,
                         )
+                        # A line told again as "still" has failed every grade since it
+                        # was first told, the last one too, so it was not working last
+                        # time: never both. The grader's own cause lines for a board
+                        # that can't draw (conformance:REQ-STATE/server-not-answering,
+                        # REQ-RENDER/blank-board) are told but never scored, so
+                        # failed_gates never holds them and `_regressed_checks` alone
+                        # read them as passing (two-round pairs test, 12-23: 17 of 684
+                        # same-build pairs heard "broken now" over "still" lines).
+                        regressions -= {
+                            str(p.get("check", "")).strip()
+                            for p in stage_view.visible
+                            if self._complaint_id(p) in repeat_complaints
+                        }
 
                         # BROKE AN EARLIER PHASE (operator, 2026-11-13): a grade
                         # advances only on a scoped PASS, so a told check from a

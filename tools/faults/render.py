@@ -83,4 +83,9 @@ def render_told(problems, checks, unmeasured=None) -> dict:
         "visible": lines,
         "withheld": len(view.withheld),
         "aspect_alarms": view.aspect_alarms,
+        # A failed [setup] step whose needs all passed: the runner stops the run
+        # with a GRADER ALARM on it, so a row or broken copy that shows one is a
+        # grader gap, never a told finding (two-round pairs test, 12-23: sweep 2
+        # called nine such copies "killed").
+        "alarms": list(view.alarms),
     }

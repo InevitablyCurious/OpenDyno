@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
+  answerWithin,
   api,
   debugRoll,
   debugRollVerified,
@@ -809,11 +810,18 @@ describe("Backgammon backend server-path integrity", () => {
 
   // Deep links must not 404: every non-/api path serves the page.
   it("[G29] REQ-SPA-FALLBACK — any non-/api path serves the game page", async () => {
-    const res = await fetch(`${server.baseUrl}/game`);
-    expect(res.status).toBe(200);
-    expect(res.headers.get("content-type") || "").toContain("text/html");
-    const body = await res.text();
-    expect(body.length).toBeGreaterThan(0);
+    // Told by what came back, never by a guess at it: "it comes back 'Not
+    // found'" was the one line for a 404, a wrong Content-Type, an empty page,
+    // and a response that never ended (two-round pairs test, 12-23).
+    const page = await answerWithin(`${server.baseUrl}/game`, {}, 10);
+    const heard =
+      page.status === null
+        ? page.heard
+        : `answered status ${page.status} with Content-Type ${JSON.stringify(page.contentType)} and ${page.text.length} bytes`;
+    const PAGE = `your app at the /game address ${heard}`;
+    expect(page.status, PAGE).toBe(200);
+    expect(page.contentType, PAGE).toContain("text/html");
+    expect(page.text.length, PAGE).toBeGreaterThan(0);
   });
 
   // The opening roll: ONE die per side; the higher side makes the first move

@@ -258,8 +258,8 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
         "canDouble on the player's seeded turn is G11's own subject",
         ("",),
     ),
-    frozenset({"G12"}): (
-        "who the server says owns a taken cube is G12's own subject; F07 reads what the page shows",
+    frozenset({"G12", "G20"}): (
+        "who the server says owns a taken cube is G12's take decision and G20's cube state; F07 reads what the page shows",
         ("the server's cube owner after a taken double",),
     ),
     frozenset({"G13"}): (

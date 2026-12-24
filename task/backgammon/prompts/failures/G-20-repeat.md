@@ -1,1 +1,1 @@
-The player doubles, your computer takes it, and your app's state still doesn't make the cube worth two and owned by the computer.
+Your server still doesn't handle the player's double with the cube in the middle. The player may double while the cube is in the middle or theirs; a taken double makes it worth twice what it was, and the side that took it owns it.

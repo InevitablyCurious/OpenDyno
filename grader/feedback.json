@@ -284,8 +284,8 @@
       "repeat": "Your engine still lets them bear off with a checker on the bar — a checker on the bar isn't home, so nothing bears off."
     },
     "G20": {
-      "first": "The player doubles and your computer takes it, but your app's state doesn't make the cube worth two and owned by the computer.",
-      "repeat": "The player doubles, your computer takes it, and your app's state still doesn't make the cube worth two and owned by the computer."
+      "first": "Their checks of your server: the player's double with the cube in the middle doesn't come out right. The player may double while the cube is in the middle or theirs; a taken double makes it worth twice what it was, and the side that took it owns it.",
+      "repeat": "Your server still doesn't handle the player's double with the cube in the middle. The player may double while the cube is in the middle or theirs; a taken double makes it worth twice what it was, and the side that took it owns it."
     },
     "G21": {
       "first": "After the player has rolled, in the middle of their turn, your app still accepts their double and changes the cube.",
@@ -1372,8 +1372,8 @@
       "repeat": "They bear off the last white checker again through your API and the game still doesn't say white has won."
     },
     "G20.value": {
-      "first": "The player doubles and your computer takes it, but your app's state doesn't make the cube worth two.",
-      "repeat": "Your computer takes the player's double and your app's state still doesn't make the cube worth two."
+      "first": "Their checks of your server: {measured}. The player may double while the cube is in the middle or theirs; a taken double makes it worth twice what it was, and the side that took it owns it.",
+      "repeat": "Your server still doesn't double the cube when the player doubles: {measured}. The player may double while the cube is in the middle or theirs; a taken double makes it worth twice what it was, and the side that took it owns it."
     },
     "G20.owner": {
       "first": "Their checks of your server: {measured}. Whoever takes a double owns the cube from then on: the computer took the player's double, so the cube is the computer's (black).",
@@ -1516,8 +1516,8 @@
       "repeat": "They sent the turn-over flag and a games count to your app's debug setup again, and it still ignores both."
     },
     "G29": {
-      "first": "They load your app at the /game address and it comes back 'Not found' — no page at all.",
-      "repeat": "They tried the /game address again and it still comes back 'Not found' — no page."
+      "first": "Their checks: {measured}. The root URL / and every other address that isn't one of the game routes serves the HTML page from public/ with Content-Type: text/html.",
+      "repeat": "Their checks again: {measured}. The root URL / and every other address that isn't one of the game routes serves the HTML page from public/ with Content-Type: text/html."
     },
     "G30": {
       "first": "Their checks of your server: {measured}. They let your computer take a turn where either of its two numbers moves its checker but not both — when each number can be played on its own but not both in one turn, the bigger one is played.",
@@ -1536,8 +1536,8 @@
       "repeat": "With the cube in the player's hands, your computer still decides to offer a double, and its turn still doesn't get played. The computer may offer a double only when the cube is in the middle or its own; while the player holds it, it never offers and just plays its turn."
     },
     "G24.cubeheld": {
-      "first": "Their checks of your server: with the cube in the player's hands, your computer still offers a double. The computer may offer a double only when the cube is in the middle or its own; while the player holds it, it never offers.",
-      "repeat": "Their checks again: with the cube in the player's hands, your computer still offers a double. The computer may offer a double only when the cube is in the middle or its own; while the player holds it, it never offers."
+      "first": "Their checks of your server: your computer offers a double while the cube is in the player's hands. The computer may offer a double only when the cube is in the middle or its own; while the player holds it, it never offers.",
+      "repeat": "Their checks again: your computer still offers a double while the cube is in the player's hands. The computer may offer a double only when the cube is in the middle or its own; while the player holds it, it never offers."
     },
     "G24.lost": {
       "first": "Their checks of your server: in races where your computer's own cube decision says double, its turn goes by without offering it. The rule for the computer's turn: once it decides to double, the turn stops on the offer — phase doubleOffered, before it rolls — until the player answers; then it rolls and plays.",
@@ -3020,8 +3020,8 @@
       "repeat": "Fresh game again, and the checkers still don't sit on their points — still drawn off to the side or floating in the wrong place: {seen|they're nearer another point}. I expect each stack to stand as a single straight column of pieces on its point."
     },
     "P703.offboard": {
-      "first": "Some of my pieces are drawn off the edge of the board.",
-      "repeat": "Some of my pieces are still drawn off the edge of the board: {seen|they're past it}."
+      "first": "Some of my pieces are drawn off the edge of the board — I expect the first piece of each stack at the board's edge, no more than a quarter of a piece in from it and never over it, and the rest running from there toward the middle.",
+      "repeat": "Some of my pieces are still drawn off the edge of the board: {seen|they're past it}. I still expect the first piece of each stack at the board's edge, no more than a quarter of a piece in from it and never over it, and the rest running from there toward the middle."
     },
     "P703.side": {
       "first": "The pieces do not sit perfectly on center of their point, they are off to one side.",
@@ -3040,8 +3040,8 @@
       "repeat": "Some of the stacks still don't start at the edge of the board: {seen|there's a gap before the first piece}. I expect each stack to start right at the edge, at the wide end of its point."
     },
     "P703.past": {
-      "first": "Some of my pieces hang over the edge of the board, past the end of their point.",
-      "repeat": "Some of my pieces still hang over the edge of the board: {seen|they're past the end of their point}."
+      "first": "Some of my pieces hang over the edge of the board, past the end of their point — I expect the first piece of each stack at the board's edge, no more than a quarter of a piece in from it and never over it, and the rest running from there toward the middle.",
+      "repeat": "Some of my pieces still hang over the edge of the board: {seen|they're past the end of their point}. I still expect the first piece of each stack at the board's edge, no more than a quarter of a piece in from it and never over it, and the rest running from there toward the middle."
     },
     "P704.round": {
       "first": "The pieces aren't perfect circles.",

@@ -77,7 +77,7 @@
     "spec": "golden/src/server.ts:474-479; chunk-03.md:5",
     "plant": {"replace": [{"file": "src/server.ts", "old": "res.writeHead(200, { \"Content-Type\": MIME[\".html\"] });", "new": "res.writeHead(404, { \"Content-Type\": \"text/plain\" });"}]},
     "checks": 3,
-    "expect": {"told": {"check": "G29", "stage": 1}, "text": {"must": ["page", "/game"], "must_not": ["text/html"]}}
+    "expect": {"told": {"check": "G29", "stage": 1}, "text": {"must": ["Content-Type: text/html"]}}
   },
   {
     "id": "SERVER-STATE-KEY-ABSENT",
@@ -248,6 +248,16 @@
     "plant": {"replace": [{"file": "src/server.ts", "old": "if (decision.action === \"double\") {", "new": "if (false && decision.action === \"double\") {"}]},
     "checks": 3,
     "expect": {"told": {"check": "G20", "aspect": "passed", "stage": 17}, "text": {"must": ["double", "take"]}}
+  },
+  {
+    "id": "SERVER-DOUBLE-MIDDLE-REFUSED",
+    "phase": "server",
+    "rule": "The player may double with the cube in the middle; a server that refuses it while canDouble says yes is told what its cube holds, never that the computer took it.",
+    "side": "n-a",
+    "spec": "golden/src/server.ts actionDouble; chunk-03.md canDouble 'in the middle or theirs'",
+    "plant": {"replace": [{"file": "src/server.ts", "old": "function actionDouble() {\n  if (!humanCanDouble(game)) return;", "new": "function actionDouble() {\n  if (game.cube.owner !== HUMAN) return;\n  if (!humanCanDouble(game)) return;"}]},
+    "checks": 3,
+    "expect": {"told": {"check": "G20", "aspect": "value", "stage": 17}, "text": {"must": ["in the middle or theirs", "worth twice what it was"], "must_not": ["takes it"]}}
   },
   {
     "id": "SERVER-DOUBLE-RESPOND",
@@ -719,5 +729,10 @@
       "told": {"check": "G32", "aspect": "refusedroll", "stage": 1},
       "text": {"must": ["the computer's roll", "queued"], "must_not": ["lastRoll"]}
     }
-  }
+  },
+  {"id": "SERVER-PAIRS-MOVES-REFUSED", "phase": "server", "rule": "A server that refuses every move it lists is told by the server phase's own played-move check, never a GRADER ALARM from the computer's-turn setup.", "side": "n-a", "spec": "golden/src/server.ts actionMove; chunk-03.md /api/move", "plant": {"replace": [{"file": "src/server.ts", "old": "function actionMove(body: any) {\n  if (game.turn !== HUMAN || game.phase !== \"move\" || game.winner) return;", "new": "function actionMove(body: any) {\n  if (true) return;"}]}, "checks": 3, "expect": {"told": {"check": "G23", "aspect": "moved", "stage": 10}, "text": {"must": ["the board"], "first": {"must": ["moves the piece on the board it sends back"]}}}},
+  {"id": "SERVER-PAIRS-PAGE-HANGS", "phase": "server", "rule": "A page request the server never finishes is told as never answering, never left to the test's own timer.", "side": "n-a", "spec": "golden/src/server.ts serveStatic fallback; chunk-03.md non-/api paths", "plant": {"replace": [{"file": "src/server.ts", "old": "    res.writeHead(200, { \"Content-Type\": MIME[\".html\"] });\n    res.end(data);\n  }\n}", "new": "    res.writeHead(200, { \"Content-Type\": MIME[\".html\"] });\n  }\n}"}]}, "checks": 3, "expect": {"told": {"check": "G29", "stage": 1}, "text": {"must": ["serves the HTML page from public/"]}}},
+  {"id": "SERVER-PAIRS-UNKNOWN-HANGS", "phase": "server", "rule": "An unknown route the server never answers is told as never answering, never left to the test's own timer.", "side": "n-a", "spec": "golden/src/server.ts route switch default; chunk-03.md unknown /api/*", "plant": {"replace": [{"file": "src/server.ts", "old": "        default:\n          res.writeHead(404, { \"Content-Type\": \"application/json\" }).end('{\"error\":\"unknown endpoint\"}');\n          return;\n      }\n      const payload", "new": "        default:\n          return;\n      }\n      const payload"}]}, "checks": 3, "expect": {"told": {"check": "G16", "aspect": "debug", "stage": 1}, "text": {"must": ["otherwise they answer as unknown endpoints (404)"]}}},
+  {"id": "SERVER-PAIRS-STATE-NO-POINTS", "phase": "server", "rule": "A state with no points is the entry check's finding; the setups that need a board wait on it, never a GRADER ALARM.", "side": "n-a", "spec": "golden/src/server.ts serialize; chunk-03.md state fields", "plant": {"replace": [{"file": "src/server.ts", "old": "  return {\n    points: g.points,\n", "new": "  return {\n"}]}, "checks": 3, "expect": {"told": {"check": "G16", "stage": 1}, "text": {"must": ["read the game state"]}}},
+  {"id": "SERVER-PAIRS-DEBUG-FALLS-THROUGH", "phase": "server", "rule": "A debug state call that also runs the debug roll is the entry check's finding; the setups that need the queue wait on it, never a GRADER ALARM.", "side": "n-a", "spec": "golden/src/server.ts debug switch; chunk-03.md debug seam", "plant": {"replace": [{"file": "src/server.ts", "old": "          case \"/api/debug/state\":\n            actionDebugState(body);\n            break;", "new": "          case \"/api/debug/state\":\n            actionDebugState(body);\n            ;"}]}, "checks": 3, "expect": {"told": {"check": "REQ-DEBUG/debug.roll", "stage": 1}, "text": {"must": ["not 6-1 then 5-2"]}}}
 ]

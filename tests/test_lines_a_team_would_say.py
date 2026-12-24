@@ -565,6 +565,53 @@ def test_no_server_step_waits_on_a_check_graded_later() -> None:
     assert not found, "give the step its own [aspect:]:\n" + "\n".join(found)
 
 
+def _unowned_setups(src: str) -> list[tuple[str, str]]:
+    """``[setup]`` steps none of whose needs is graded by the gate's own first phase.
+
+    A failed ``[setup]`` is never told: it waits on the checks it names, and when
+    every one of them passed the run stops with a GRADER ALARM (stages.py). A
+    need the phase doesn't grade can't fail there, so a step that names only
+    such needs can't be blocked by anything — it alarms on a build the phase's
+    own checks already fault (two-round pairs test, 12-23: G25's "the game
+    refused every move it listed" waited on F92 alone at the server phase)."""
+    src = _strip_comments(src)
+    marks = [(m.start(), m.group(1)) for m in _TITLE.finditer(src)]
+    out = []
+    for start, literal in _literals(src):
+        if "[setup]" not in literal:
+            continue
+        gate = next((g for p, g in reversed(marks) if p < start), None)
+        own = _phase_of(gate) if gate else None
+        if own is None:
+            continue
+        tokens = [t for m in _NEEDS_RE.finditer(literal) for t in m.group(1).split()]
+        if not any(
+            t == "G40" or ((graded := _phase_of(t)) is not None and graded[0] <= own[0])
+            for t in tokens
+        ):
+            out.append((gate, literal[:100]))
+    return out
+
+
+def test_every_setup_step_waits_on_a_check_its_phase_grades() -> None:
+    found = [
+        f"{path.name}: [{gate}] {text}"
+        for path in sorted((_GRADER_DIR / "backend").rglob("*.ts"))
+        for gate, text in _unowned_setups(path.read_text(encoding="utf-8"))
+    ]
+    assert not found, (
+        "name a check graded at the step's own phase in its [needs:]:\n"
+        + "\n".join(found)
+    )
+
+
+def test_the_unowned_setup_scan_bites() -> None:
+    planted = 'it("[G25] x", () => { expect(a, "[setup] [needs: F92] the game refused every move").toBe(1); });'
+    assert [g for g, _ in _unowned_setups(planted)] == ["G25"]
+    owned = planted.replace("[needs: F92]", "[needs: F92 G23]")
+    assert _unowned_setups(owned) == []
+
+
 def test_the_late_wait_scan_bites() -> None:
     planted = 'it("[G20] x", () => { expect(a, "[needs: F50] the computer never answered").toBe(1); });'
     assert [(g, t) for g, t, _ in _late_waits(planted)] == [("G20", "F50")]

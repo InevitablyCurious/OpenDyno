@@ -399,11 +399,6 @@ STRUCTURAL = ExceptionList(
             "second-boot port error -- a bind/protocol probe.",
         ),
         entry(
-            "G29",
-            "an SPA fallback serves the HTML page -- HTTP status and "
-            "content-type only.",
-        ),
-        entry(
             "G40",
             "pins shouldAiAccept's declared arity and the contract words "
             "-- an API-surface probe.",

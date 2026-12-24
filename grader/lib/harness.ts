@@ -276,6 +276,12 @@ export function resolveBootCommand(
   }
 }
 
+/**
+ * `node --import` of the seeded Math.random (lib/seed-random.mjs), put in front
+ * of every start of the build's server: the same code always grades the same.
+ */
+export const SEED_RANDOM = ["--import", new URL("./seed-random.mjs", import.meta.url).href];
+
 export async function startServer(opts?: {
   debug?: boolean;
   env?: Record<string, string>;
@@ -284,7 +290,7 @@ export async function startServer(opts?: {
   // for why discarding them made grading depend on the operator's host Node.
   const checkout = freshCheckout();
   const { entrypoint, flags } = resolveBootCommand(checkout);
-  const proc = spawn("node", [...flags, entrypoint], {
+  const proc = spawn("node", [...SEED_RANDOM, ...flags, entrypoint], {
     cwd: checkout,
     env: {
       ...process.env,
@@ -760,6 +766,18 @@ function blackCheckers(state: unknown): string | null {
 }
 
 export function assertRollTook(sent: number[], answer: unknown, before?: unknown): void {
+  // A roll asked for while dice are still down to play is rightly refused: the
+  // turn before it never ended, and the queue was never reached. That is the
+  // check's own setup, waiting on the checks that own a played move and the turn
+  // ending — never "your debug endpoint didn't take the dice" (planted row
+  // SERVER-PAIRS-MOVES-REFUSED, 12-23: a server refusing every move was told its
+  // queued 3-1 came up as the 4-5 still waiting to be played).
+  const b = before as { phase?: unknown; turn?: unknown; remainingDice?: unknown } | null | undefined;
+  if (b?.phase === "move") {
+    throw new Error(
+      `[setup] [needs: G13 G23 F92] the roll was asked for in the middle of ${b.turn === "black" ? "the computer's" : "the player's"} turn, with ${JSON.stringify(b.remainingDice ?? [])} still to play`,
+    );
+  }
   const moment = rollMoment(before);
   const momentSuffix = moment ? ` [moment: ${moment}]` : "";
   // Once the computer has played any part of a turn inside the roll's own call,
@@ -811,6 +829,34 @@ export async function debugRollVerified(dice: number[]): Promise<any> {
   const state = await api("/api/roll", {});
   assertRollTook(dice, state, before);
   return state;
+}
+
+/**
+ * A request the way a person makes one: it answers, or it is given up on after
+ * `seconds` and said so. Never left to the test's own timer, whose error names
+ * nothing a line can tell: a server that never finished a response killed the
+ * check silently and the run stopped with a GRADER ALARM (two-round pairs test,
+ * 12-23: the page fallback and the unknown-route 404 each left unanswered).
+ * `heard` is what came back, in words a told line can carry.
+ */
+export async function answerWithin(
+  url: string,
+  init: { method?: string; headers?: Record<string, string>; body?: string } = {},
+  seconds = 5,
+): Promise<{ status: number | null; contentType: string; text: string; heard: string }> {
+  try {
+    const res = await fetch(url, {
+      ...init,
+      // Never reuse a pooled connection between boots (see `api()`).
+      headers: { "Connection": "close", ...(init.headers ?? {}) },
+      signal: AbortSignal.timeout(seconds * 1000),
+    });
+    const text = await res.text();
+    const contentType = res.headers.get("content-type") || "";
+    return { status: res.status, contentType, text, heard: `answered status ${res.status} with body ${JSON.stringify(text.slice(0, 120))}` };
+  } catch {
+    return { status: null, contentType: "", text: "", heard: `never answered within ${seconds} seconds` };
+  }
 }
 
 export async function health(): Promise<Response> {

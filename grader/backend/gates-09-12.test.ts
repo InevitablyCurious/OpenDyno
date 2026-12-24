@@ -279,9 +279,16 @@ describe("[G11] REQ-CUBE-STATE — doubling-cube STATE machine (via server)", ()
       `[aspect: waiting] the player doubles, ${answer}, and your state stays in phase "doubleOffered"`,
     ).not.toBe("doubleOffered");
 
-    expect(res.cube.value, VALUE).toBe(2);
+    // The value is told by what the server holds, never by a take it assumed: run
+    // 1798020814 a9's server refused every double from the middle (its guard asked
+    // for the player's own cube) while canDouble said yes, and the player was told
+    // "your computer takes it" of a double nothing answered.
+    const holds = (c: { value?: unknown; owner?: unknown } | undefined) =>
+      `the cube worth ${c?.value} and ${owns(c?.owner)} owning it`;
+    const doubled = "the player doubles on their own turn before rolling, with the cube in the middle and canDouble true";
+    expect(res.cube.value, `${VALUE} ${doubled}, and your server's answer to the double has ${holds(res.cube)}`).toBe(2);
     expect(res.cube.owner, `${OWNER} after the player doubled and the computer took it, your server says the cube's owner is ${JSON.stringify(res.cube.owner)}`).toBe("black");
-    expect(state.cube.value, VALUE).toBe(2);
+    expect(state.cube.value, `${VALUE} ${doubled}, and afterwards your state has ${holds(state.cube)}`).toBe(2);
     expect(state.cube.owner, `${OWNER} after the player doubled and the computer took it, your server says the cube's owner is ${JSON.stringify(state.cube.owner)}`).toBe("black");
   });
 

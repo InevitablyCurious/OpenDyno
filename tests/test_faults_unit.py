@@ -270,6 +270,31 @@ def test_port_allocator_reserves_reserved_block(monkeypatch):
         assert not (set(range(base, base + 20)) & RESERVED)
 
 
+def test_port_claims_keep_live_processes_apart(monkeypatch, tmp_path):
+    """12-23: a sweep and a row run took the same quiet block and killed each
+    other's servers. A block a live process claimed is never handed out again;
+    a dead process's claim is dropped."""
+    import json as _json
+    import os as _os
+
+    from tools.faults.ports import alloc_ports
+
+    monkeypatch.setattr("tools.faults.ports.listening_ports", lambda: set())
+    claims = tmp_path / "claims.json"
+    first = alloc_ports(3, claims=claims)
+    second = alloc_ports(3, claims=claims)
+    assert not set(first) & set(second)
+    # Another live process (pytest's parent) holds the next blocks; a dead pid's don't count.
+    held = _json.loads(claims.read_text())
+    held[str(_os.getppid())] = [8900 + 20 * 10]
+    held["999999"] = [8900 + 20 * 11]
+    claims.write_text(_json.dumps(held))
+    third = alloc_ports(6, claims=claims)
+    assert 8900 + 20 * 10 not in third
+    assert 8900 + 20 * 11 in third
+    assert "999999" not in _json.loads(claims.read_text())
+
+
 # --- xfail evaluation + no-earlier-stage (F6) ---------------------------------
 
 

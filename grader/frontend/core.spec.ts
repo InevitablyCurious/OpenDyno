@@ -2567,9 +2567,11 @@ test("[F07] REQ-CUBEUI — cube UI", async ({ page }) => {
   // the cube, then who it shows owning it. One line for both told a build whose
   // cube read 2 "doesn't show the new value, or doesn't show who owns it".
   const state = await readState(page);
-  expect(state.cube.value, "[aspect: value] [needs: G12] the server's cube after a taken double").toBe(2);
+  // The server's own cube is G20's line: a server that refused the double
+  // (run 1798020814 a9) is not "the computer took it" on screen.
+  expect(state.cube.value, "[aspect: value] [needs: G12 G20] the server's cube after a taken double").toBe(2);
   // White doubled and black took: the cube is black's (the computer's).
-  expect(state.cube.owner, "[needs: G12] the server's cube owner after a taken double").toBe("black");
+  expect(state.cube.owner, "[needs: G12 G20] the server's cube owner after a taken double").toBe("black");
   await expect(page.getByTestId("cubeVal"), "[aspect: value] after a taken double the cube does not read 2").toHaveText(showsNumber(2));
   // The owner is read once it has had the moment the value had to settle (step 4
   // meter audit, 2026-11-24: read once, right after the value, a build that
