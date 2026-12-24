@@ -2440,8 +2440,8 @@
       "repeat": "Your server still leaves out a move the player can make: {measured}. It lists every one of them."
     },
     "F45.arrived": {
-      "first": "I picked up a piece and clicked where it could go, and it didn't move there.",
-      "repeat": "My piece still doesn't move where I click: {seen|it stayed where it was}."
+      "first": "I picked up a piece and clicked the point it could go to, and it didn't move there: {seen|it stayed where it was}. I expect a click anywhere on that point to play the move — on the point itself, on the pieces standing on it, or on its hint.",
+      "repeat": "I picked up a piece and clicked the point it could go to, and it still doesn't move there: {seen|it stayed where it was}. I expect a click anywhere on that point to play the move — on the point itself, on the pieces standing on it, or on its hint."
     },
     "F58.arrived": {
       "first": "I picked up a piece and clicked where it could go, and it didn't move there.",

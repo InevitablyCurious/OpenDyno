@@ -208,7 +208,6 @@ PINNED_GAPS = frozenset({
     "F39.frozen",
     "F39.moves",
     "F45",
-    "F45.arrived",
     "F45.missingmove",
     "F46.playedon",
     "F46.winner",

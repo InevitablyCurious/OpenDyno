@@ -511,12 +511,16 @@ test("[F45] REQ-HINT — clicking where a piece can go plays the move", async ({
     await page.mouse.click(box!.centerX, box!.y + box!.height * f);
 
     // A game whose hints play no move either is told that first (F92).
-    await expect
-      .poll(async () => (await readState(page)).points[11], {
-        message: `[aspect: arrived] [needs: F03] ${clickedInWords(13, 11)} the piece did not go to 11`,
-        timeout: 3_000,
-      })
-      .toBeGreaterThan(0);
+    const arrives = (timeout: number) =>
+      expect.poll(async () => (await readState(page)).points[11], { timeout }).toBeGreaterThan(0).then(() => true, () => false);
+    if (!(await arrives(3_000))) {
+      // Which click does work is the whole of it: run 1798120159 played the move from the hint and from nowhere
+      // else on the point, and "it didn't move there" sends a model to try the hint and find nothing wrong.
+      const hint = await hints.first().boundingBox().catch(() => null);
+      if (hint) await page.mouse.click(hint.x + hint.width / 2, hint.y + hint.height / 2);
+      const byHint = hint !== null && (await arrives(2_000));
+      expect(false, `[aspect: arrived] [needs: F03] ${byHint ? seenMarker("clicking the hint moves it, but clicking the point itself does nothing") : clickedInWords(13, 11)} a click on point 11's column did not play the piece there${byHint ? "; a click on its hint did" : ""}`).toBe(true);
+    }
   }
 });
 
