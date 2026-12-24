@@ -1172,11 +1172,66 @@ test("[F63] REQ-OPENING — the opening dice carry whose they are", async ({ pag
 // page has finished showing it (grader/meta/README.md "gate on the screen"),
 // so the state only ever says that a turn happened; the frames say how it
 // looked.
-type PaceFrame = { t: number; dice: string; pieces: string; locs: string };
+type PaceFrame = { t: number; dice: string; tones: string; pieces: string; locs: string };
+
+// THE FACE OF A DIE IS WHAT IT SHOWS, NEVER ITS COLOUR. "The computer's dice came
+// up" is read as the faces changing after End Turn, and twice a repaint of the
+// player's own dice was read as a roll: a class dropped (R-0209), then run
+// 1798140297's page, which redrew the played 3-1 in the computer's black 78 ms
+// after End Turn and rolled two seconds later — told "the computer's dice came up
+// 78 ms after End Turn". So a face is the marks on it — where each is laid out
+// and what it says — with every colour left out. The colour is its own reading:
+// light or dark, by the paint of the die itself.
+async function readFaces(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const seen = (c: string) => c !== "transparent" && !/,\s*0\)$/.test(c);
+    const plain = (s: string) => s.replace(/rgba?\([^)]*\)|#[0-9a-f]{3,8}\b/gi, "");
+    const pseudo = (el: Element, which: string) => {
+      const c = getComputedStyle(el, which);
+      return c.content === "none" || c.content === "normal" ? "" : plain(`${c.content} ${c.backgroundImage} ${c.boxShadow}`);
+    };
+    const faceOf = (die: HTMLElement): string => {
+      const marks: string[] = [];
+      for (const el of die.querySelectorAll("*")) {
+        const c = getComputedStyle(el);
+        if (c.display === "none" || c.visibility === "hidden" || Number(c.opacity) === 0) continue;
+        if (el instanceof HTMLImageElement) marks.push(`img ${el.getAttribute("src")}`);
+        else if (el instanceof SVGElement) {
+          if (el.tagName !== "svg" && el.tagName !== "g") marks.push(["cx", "cy", "r", "x", "y", "d", "points", "href"].map((a) => el.getAttribute(a) ?? "").join(",") + ` ${c.fill === "none"}`);
+        } else if (el instanceof HTMLElement && (seen(c.backgroundColor) || c.backgroundImage !== "none" || pseudo(el, "::before") || pseudo(el, "::after"))) {
+          // Laid out, not drawn: a die that spins or slides keeps its face.
+          const inside = el.offsetParent === die || (el.offsetParent !== null && die.contains(el.offsetParent));
+          marks.push(`${el.offsetLeft - (inside ? 0 : die.offsetLeft)},${el.offsetTop - (inside ? 0 : die.offsetTop)},${el.offsetWidth} ${pseudo(el, "::before")}${pseudo(el, "::after")}`);
+        }
+      }
+      const text = (die.textContent ?? "").replace(/\s+/g, "");
+      if (marks.length || text) return `${text}[${marks.join(";")}]`;
+      const c = getComputedStyle(die);
+      const own = `${c.backgroundImage === "none" ? "" : plain(c.backgroundImage)}${pseudo(die, "::before")}${pseudo(die, "::after")}`;
+      return own || String(die.getAttribute("class") ?? "");
+    };
+    const toneOf = (die: HTMLElement): string => {
+      // Its plain colour, or the middle of its gradient's colours.
+      const paints = [die, ...die.querySelectorAll<HTMLElement>("*")]
+        .filter((el) => el.clientWidth >= 0.7 * die.clientWidth)
+        .map((el) => {
+          const c = getComputedStyle(el);
+          return (/gradient/.test(c.backgroundImage) ? (c.backgroundImage.match(/rgba?\([^)]*\)/g) ?? []) : [c.backgroundColor]).filter(seen);
+        });
+      const colours = (paints.find((c) => c.length) ?? []).map((c) => (c.match(/[\d.]+/g) ?? []).map(Number));
+      if (!colours.length) return "?";
+      const light = colours.reduce((sum, n) => sum + (0.2126 * n[0] + 0.7152 * n[1] + 0.0722 * n[2]) / 255, 0) / colours.length;
+      return light > 0.6 ? "light" : light < 0.35 ? "dark" : "?";
+    };
+    const shown = () => [...document.querySelectorAll<HTMLElement>('[data-testid="die"]')].filter((el) => el.checkVisibility());
+    (window as any).__dice = () => ({ dice: shown().map(faceOf).join("|"), tones: shown().map(toneOf).join("|") });
+  });
+}
 
 async function recordFrames(page: Page, color: Player): Promise<void> {
+  await readFaces(page);
   await page.evaluate((color) => {
-    type Frame = { t: number; dice: string; pieces: string; locs: string };
+    type Frame = { t: number; dice: string; tones: string; pieces: string; locs: string };
     const frames: Frame[] = [];
     const w = window as unknown as { __pace: { frames: Frame[]; on: boolean } };
     w.__pace = { frames, on: true };
@@ -1185,17 +1240,7 @@ async function recordFrames(page: Page, color: Player): Promise<void> {
       const board = document.querySelector('[data-testid="board"]')?.getBoundingClientRect();
       const ox = board?.x ?? 0;
       const oy = board?.y ?? 0;
-      // A die by its face — what is drawn inside it — never by its class or
-      // style, which a page changes to dim or mark a used die
-      // (diceNow reads the same way). Run 1794900428's page dropped a
-      // "no-moves" class from the player's spent 3-1 102 ms after End Turn,
-      // and that was read as the computer's roll coming up straight away; its
-      // 6-5 came up at 1075 ms. Its class stands in only for a die drawn
-      // with nothing inside it.
-      const dice = [...document.querySelectorAll('[data-testid="die"]')]
-        .filter((el) => (el as HTMLElement).checkVisibility())
-        .map((el) => el.innerHTML || String(el.getAttribute("class") ?? ""))
-        .join("|");
+      const { dice, tones } = (window as any).__dice() as { dice: string; tones: string };
       const drawn = [...document.querySelectorAll(`[data-testid="checker"][data-color="${color}"]`)].filter((el) =>
         (el as HTMLElement).checkVisibility(),
       );
@@ -1210,7 +1255,7 @@ async function recordFrames(page: Page, color: Player): Promise<void> {
         .map((el) => (el as HTMLElement).dataset.loc ?? "")
         .sort()
         .join("|");
-      frames.push({ t: performance.now(), dice, pieces, locs });
+      frames.push({ t: performance.now(), dice, tones, pieces, locs });
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -1220,15 +1265,26 @@ async function recordFrames(page: Page, color: Player): Promise<void> {
 // The page's clock and the dice drawn at this very moment: what was up when a
 // turn began is read at the click itself, never from the last frame recorded
 // before it, which can predate the page drawing it.
-async function diceNow(page: Page): Promise<{ at: number; dice: string }> {
-  return page.evaluate(() => ({
-    at: performance.now(),
-    // By face, as recordFrames reads it.
-    dice: [...document.querySelectorAll('[data-testid="die"]')]
-      .filter((el) => (el as HTMLElement).checkVisibility())
-      .map((el) => el.innerHTML || String(el.getAttribute("class") ?? ""))
-      .join("|"),
-  }));
+async function diceNow(page: Page): Promise<{ at: number; dice: string; tones: string }> {
+  await readFaces(page);
+  return page.evaluate(() => ({ at: performance.now(), ...((window as any).__dice() as { dice: string; tones: string }) }));
+}
+
+/**
+ * How long, after `since`, the player's own dice stood on screen in the other
+ * side's colour: the same faces as at the click, light turned dark. A roll's
+ * tumbling faces can fall on the same numbers for a moment, so the longest one
+ * spell counts, not the first frame.
+ */
+function repaintedFor(frames: PaceFrame[], since: number, before: { dice: string; tones: string }): number {
+  let longest = 0;
+  let from: number | null = null;
+  for (const f of frames) {
+    const turned = f.t > since && f.dice === before.dice && /^light(\|light)*$/.test(before.tones) && /^dark(\|dark)*$/.test(f.tones);
+    if (!turned) from = null;
+    else longest = Math.max(longest, f.t - (from ??= f.t));
+  }
+  return longest;
 }
 
 // "still" until the recorded pieces have moved on screen after `since`, then
@@ -1390,6 +1446,7 @@ async function watchComputerTurn(page: Page, turnNeeds: string): Promise<{
   atClick: string;
   seen: string;
   frames: PaceFrame[];
+  tonesAtClick: string;
 }> {
   await openApp(page);
   await playOwnFinishedTurn(page);
@@ -1408,7 +1465,7 @@ async function watchComputerTurn(page: Page, turnNeeds: string): Promise<{
   // Record every frame: the dice drawn and where the black pieces sit.
   await recordFrames(page, "black");
   await page.waitForTimeout(200);
-  const { at: clickAt, dice: atClick } = await diceNow(page);
+  const { at: clickAt, dice: atClick, tones: tonesAtClick } = await diceNow(page);
   await press(endTurn, `${turnNeeds} End Turn was not available with nothing left to play`);
 
   // The turn happened, as the state records it: the computer's pieces moved
@@ -1430,7 +1487,7 @@ async function watchComputerTurn(page: Page, turnNeeds: string): Promise<{
     await page.waitForTimeout(250);
     seen = await piecesSettled(page, clickAt);
   }
-  return { clickAt, atClick, seen, frames: await stopFrames(page) };
+  return { clickAt, atClick, tonesAtClick, seen, frames: await stopFrames(page) };
 }
 
 // When the computer's dice first come up after `since`: the first frame drawing
@@ -1448,11 +1505,18 @@ test("[F62] REQ-PACING — the computer's turn is paced so its dice and moves ca
   // ai moves one piece." This gate is the dice: they come up, about a second
   // after End Turn, and stay readable about a second before the first move.
   // The spacing of the moves is F77's.
-  const { clickAt, atClick, seen, frames } = await watchComputerTurn(page, "[aspect: turn] [needs: F47 G25]");
+  const { clickAt, atClick, tonesAtClick, seen, frames } = await watchComputerTurn(page, "[aspect: turn] [needs: F47 G25]");
   // Dice before a first move only mean something once a move was drawn.
   expect(seen, "[aspect: drawn] [needs: REQ-RENDER/checker P701 F03 F45] the computer's pieces never moved on screen").not.toBe("still");
 
   const { first: firstMove } = moveStarts(frames, clickAt);
+  // The player's dice stay the player's (chunk-04: a played die "greys out but keeps
+  // its colour"): turned black after End Turn, they read as the computer's roll.
+  const repainted = repaintedFor(frames, clickAt, { dice: atClick, tones: tonesAtClick });
+  expect(
+    repainted,
+    `[aspect: repainted] [needs: F03 F45] ${seenMarker(`they stand there black for ${(repainted / 1000).toFixed(1)} seconds`)} the player's own dice stood on screen in the computer's colour for ${repainted.toFixed(0)} ms after End Turn, before it rolled`,
+  ).toBeLessThan(250);
   const { shown, readable } = readableDice(frames, clickAt, firstMove, atClick);
   expect(shown, "[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die F03 F45] the computer's dice never showed before its first move").toBe(true);
   const upAfter = diceUpAt(frames, clickAt, atClick) - clickAt;

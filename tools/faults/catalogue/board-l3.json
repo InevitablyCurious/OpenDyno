@@ -633,5 +633,108 @@
         "repeat": { "must": ["shows me no spots for it"], "must_not": ["bigger one first", "light-green"] }
       }
     }
+  },
+  {
+    "id": "BOARD-L3-OLD-DICE-TURN-BLACK",
+    "phase": "board",
+    "layer": 3,
+    "rule": "Run 1798140297: after End Turn the page redrew the player's played dice in the computer's colour, and rolled two seconds later. Told as my dice turning black, never as the computer rolling at once.",
+    "side": "both",
+    "spec": "chunk-04-l3-gameplay.md:16,41; grader/frontend/core.spec.ts F62.repainted",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "  const s = await api(\"/api/endturn\");\n  state = s;\n  updateUI();\n  clearHints();\n  await runAi();\n",
+          "new": "  const old = state.dice.slice();\n  const s = await api(\"/api/endturn\");\n  state = s;\n  updateUI();\n  clearHints();\n  const going = runAi();\n  renderDice(old, [], \"ai\");\n  await going;\n"
+        }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "told": {
+        "check": "F62",
+        "aspect": "repainted",
+        "stage": 12
+      },
+      "text": {
+        "must": [
+          "my own dice",
+          "turn black before the computer has rolled",
+          "keeps its colour"
+        ],
+        "must_not": [
+          "came up"
+        ]
+      }
+    }
+  },
+  {
+    "id": "BOARD-L3-COMPUTER-ROLLS-AT-ONCE",
+    "phase": "board",
+    "layer": 3,
+    "rule": "The computer's dice come up the moment End Turn is clicked, with no pause to follow.",
+    "side": "both",
+    "spec": "chunk-04-l3-gameplay.md:16,41; grader/frontend/core.spec.ts F62.wait",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "  await sleep(1000); // a second after End Turn before the computer rolls, so the player can follow\n",
+          "new": ""
+        }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "told": {
+        "check": "F62",
+        "aspect": "wait",
+        "stage": 12
+      },
+      "text": {
+        "must": [
+          "a pause of about a second after End Turn"
+        ],
+        "measured": [
+          "the computer's dice came up",
+          "after End Turn"
+        ]
+      }
+    }
+  },
+  {
+    "id": "BOARD-L3-COMPUTER-MOVES-AT-ONCE",
+    "phase": "board",
+    "layer": 3,
+    "rule": "The computer moves as soon as its dice land, so its roll can't be read.",
+    "side": "both",
+    "spec": "chunk-04-l3-gameplay.md:16,41; grader/frontend/core.spec.ts F62.first",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "  await sleep(1000);\n  const moves = s.aiMoves || [];\n",
+          "new": "  const moves = s.aiMoves || [];\n"
+        }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "told": {
+        "check": "F62",
+        "aspect": "first",
+        "stage": 12
+      },
+      "text": {
+        "must": [
+          "readable about a second before its first move"
+        ],
+        "measured": [
+          "the computer's roll was up",
+          "before its first move"
+        ]
+      }
+    }
   }
 ]

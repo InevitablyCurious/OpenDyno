@@ -3238,6 +3238,10 @@
     "REQ-STATE/state.afterRoll": {
       "first": "Their checks of your server: {measured}. On a normal turn /api/roll rolls for the player, and the phase goes to \"move\" with the numbers rolled in remainingDice.",
       "repeat": "Their checks again: {measured}. On a normal turn /api/roll rolls for the player, and the phase goes to \"move\" with the numbers rolled in remainingDice."
+    },
+    "F62.repainted": {
+      "first": "When I click End Turn, my own dice turn black before the computer has rolled, so they look like its roll. My dice are white like my pieces, and a die I've played greys out but keeps its colour.",
+      "repeat": "I clicked End Turn again, and my own dice still turn black before the computer has rolled: {seen|they look like its roll}. My dice are white like my pieces, and a die I've played greys out but keeps its colour."
     }
   }
 }
