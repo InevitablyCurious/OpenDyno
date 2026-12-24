@@ -338,7 +338,7 @@
       ]
     },
     "checks": 2,
-    "expect": {"told": {"check": "G12", "aspect": "cubeheld", "stage": 17}, "text": {"must": ["in its hands"]}}
+    "expect": {"told": {"check": "G12", "aspect": "cubeheld", "stage": 17}, "text": {"must": ["while the player holds it, it never offers"]}}
   },
   {
     "id": "AI-G14-ENGINE-NAMES-SIDE",
@@ -502,7 +502,7 @@
     "checks": 2,
     "expect": {
       "told": {"check": "G12", "aspect": "cubeheld", "stage": 17},
-      "text": {"must": ["in its hands"]}
+      "text": {"must": ["while the player holds it, it never offers"]}
     }
   },
   {

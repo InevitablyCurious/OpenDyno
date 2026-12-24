@@ -212,8 +212,8 @@
       "repeat": "Their checks again: {measured}. Your computer still takes the player's double at the wrong take point — 0.32 on easy, 0.27 on medium and 0.24 on hard."
     },
     "G12.cubeheld": {
-      "first": "Their checks of your computer's cube decisions: {measured}. The computer holds (no-double) when the cube is not in its hands.",
-      "repeat": "Their checks again: {measured}. The computer still holds when the cube is not in its hands."
+      "first": "Their checks of your computer's cube decisions: {measured}. The computer may offer a double only when the cube is in the middle or its own; while the player holds it, it never offers.",
+      "repeat": "Their checks again: {measured}. The computer may offer a double only when the cube is in the middle or its own; while the player holds it, it never offers."
     },
     "G13": {
       "first": "Their checks of your server: {measured}. Each number is used up by the move that plays it, and can't be played again.",
@@ -305,7 +305,7 @@
     },
     "G22.number": {
       "first": "Their checks of your computer's win-chance estimate: {measured}. A chance of winning is a number.",
-      "repeat": "Their checks again: {measured}. A chance of winning is still a number."
+      "repeat": "Their checks again: {measured}. Your computer's win-chance estimate still doesn't come back as a number."
     },
     "G35": {
       "first": "They put your app in a position — the player to roll, the cube in the middle — and it won't let them double, though the same position reached by play does. A position set through /api/debug/state answers the same as one reached by play.",
