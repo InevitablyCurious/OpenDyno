@@ -714,6 +714,25 @@ export async function runPreGate(): Promise<PreGateResult> {
           asObserved(lastRollSecond),
         );
       }
+      // THE ROLL OPENS THE MOVE (chunk-03: "the human rolls and phase → move"). Both rolls
+      // leave white a move. Run 1798133827's server threw the dice, kept them on the table
+      // and stayed in phase "roll": no move was legal after the opening, 49 checks failed,
+      // and the message told six of them — two false — and never the one cause. Judged on the
+      // roll's own answer while it is still white's turn, its numbers against its own dice.
+      for (const answer of [rolled, again] as any[]) {
+        const thrown = sortedDice(answer?.dice);
+        const left = sortedDice(answer?.remainingDice);
+        if (answer?.turn !== "white" || typeof answer?.phase !== "string" || thrown === null || thrown.length === 0 || left === null) continue;
+        if (answer.phase !== "move" || JSON.stringify(left) !== JSON.stringify(thrown)) {
+          add(
+            "REQ-STATE/state.afterRoll — a player's roll opens the move phase with its numbers to play",
+            'phase "move" with the numbers rolled in remainingDice',
+            `after the player rolls ${thrown.join(" and ")} on a later turn your state says phase ${JSON.stringify(answer.phase)} with remainingDice ${JSON.stringify(answer.remainingDice)}`,
+          );
+          break;
+        }
+      }
+      resolve("REQ-STATE/state.afterRoll");
       if (!firstOk || !secondOk) {
         add(
           "REQ-DEBUG/debug.roll — the debug roll queue is honored by /api/roll",
@@ -724,6 +743,8 @@ export async function runPreGate(): Promise<PreGateResult> {
       resolve("REQ-DEBUG/debug.roll");
     } catch (error) {
       add("REQ-DEBUG/debug.roll.error — the debug roll endpoint answers without error", "debug roll answers without error", errorLine(error));
+      // No roll came back, so what a roll leaves behind was never seen: the refused roll is the finding.
+      if (!resolved.has("REQ-STATE/state.afterRoll")) notGraded.add("REQ-STATE/state.afterRoll");
     }
     resolve("REQ-DEBUG/debug.roll.error");
 

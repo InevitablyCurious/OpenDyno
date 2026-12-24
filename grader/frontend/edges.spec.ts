@@ -359,7 +359,7 @@ test("[F86] REQ-HINT — a move hint looks like a faint green piece", async ({ p
   await postDebugRoll(page, [3, 5]);
   await rollAndCheck(page, [3, 5], () => page.getByTestId("rollBtn").click());
   const pickedUp = await pickUpAPiece(page, page.locator('[data-testid="hint"]'));
-  expect(pickedUp, "[needs: REQ-HINT/hint F03 F60]").toBeTruthy();
+  expect(pickedUp, "[needs: REQ-HINT/hint F03 F60 F59]").toBeTruthy();
   // Measured once the hints hold still, on one a player can see: run 1795223874
   // (a2) redraws its hints after a pick, and the first hint element, visible a
   // moment before, read "a hint is 0 px across" in 1 of 3 grades.

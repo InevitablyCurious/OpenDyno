@@ -2136,7 +2136,7 @@
       "repeat": "With a number left after I bear a piece off, the game still only lets me bear off: {seen|my other pieces showed no move}. I expect to be able to move another piece instead."
     },
     "G36": {
-      "first": "They roll again through your app's API after the dice are already rolled, and it gives them a new roll instead of ignoring it.",
+      "first": "They roll again through your app's API after the dice are already rolled, and it gives them a new roll instead of ignoring it: {measured}.",
       "repeat": "They roll again through your app's API after the dice are already rolled, and it still gives them a new roll instead of ignoring it: {measured}."
     },
     "G36.won": {
@@ -3234,6 +3234,10 @@
     "G31.newgame": {
       "first": "Their checks of your server: {measured}. A new game waits at phase openingRoll with no dice until /api/roll throws the opening.",
       "repeat": "Their checks again: {measured}. A new game waits at phase openingRoll with no dice until /api/roll throws the opening."
+    },
+    "REQ-STATE/state.afterRoll": {
+      "first": "Their checks of your server: {measured}. On a normal turn /api/roll rolls for the player, and the phase goes to \"move\" with the numbers rolled in remainingDice.",
+      "repeat": "Their checks again: {measured}. On a normal turn /api/roll rolls for the player, and the phase goes to \"move\" with the numbers rolled in remainingDice."
     }
   }
 }

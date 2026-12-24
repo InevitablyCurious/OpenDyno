@@ -491,6 +491,10 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
         "a hint after a column click is the hint state F03/F60 and the conformance hint check share",
         ("",),
     ),
+    frozenset({"F03", "F59", "F60", "REQ-HINT/hint"}): (
+        "a hint after a later roll is what F59's own pickup step measures; F03 and F60 pick up on the opening",
+        ("",),
+    ),
     frozenset({"F92", "G23", "F47"}): (
         "the played-out turn finishing and staying put is what F92, F47 and G23 measure",
         (

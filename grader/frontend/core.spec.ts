@@ -1838,8 +1838,8 @@ test("[F47] REQ-TURN — the turn waits for End Turn", async ({ page }) => {
       // (6 of 6, then 16 of 16 passes run alone).
       await waitForBoardSettled(page).catch(() => undefined);
       const picked = await pickUpAPiece(page, hints);
-      expect(picked, `[setup] [needs: F03] [needs: F45] ${told}: no checker could be picked up`).toBe(true);
-      await expect(hints.first(), "[setup] [needs: F03]").toBeVisible();
+      expect(picked, `[setup] [needs: F03] [needs: F45 F59] ${told}: no checker could be picked up`).toBe(true);
+      await expect(hints.first(), "[setup] [needs: F03 F59]").toBeVisible();
       await playerClick(hints.first());
       await expect
         .poll(
@@ -3766,7 +3766,7 @@ test("[F73] REQ-DIE-ORDER — the smaller number can be played first", async ({ 
   const backCount = await back.count();
   expect(backCount, `[aspect: missingpiece] [needs: F03] ${noPieceInWords([13])} no piece on 13 to pick up`).toBeGreaterThan(0);
   await playerClickUntilShown(back.last(), hints);
-  await expect.poll(async () => hints.count(), "[needs: REQ-HINT/hint F03 F60]").toBeGreaterThan(1);
+  await expect.poll(async () => hints.count(), "[needs: REQ-HINT/hint F03 F60 F59]").toBeGreaterThan(1);
 
   // The 3's move is the hint drawn over point 10, read once the hints hold still
   // and judged by the point under its centre (F75's rule), then clicked where a
@@ -3839,7 +3839,7 @@ test("[F78] REQ-DICE-USED — a played die stays on screen, greyed", async ({ pa
   const backCount = await back.count();
   expect(backCount, `[aspect: missingpiece] [needs: F03] ${noPieceInWords([13])} no piece on 13 to pick up`).toBeGreaterThan(0);
   await playerClickUntilShown(back.last(), hints);
-  await expect.poll(async () => hints.count(), "[needs: REQ-HINT/hint F03 F60]").toBeGreaterThan(0);
+  await expect.poll(async () => hints.count(), "[needs: REQ-HINT/hint F03 F60 F59]").toBeGreaterThan(0);
   await playerClick(hints.first());
   await expect
     .poll(async () => (await readState(page)).remainingDice.length, "[needs: F92 F45] the move did not use up a die")

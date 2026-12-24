@@ -871,5 +871,71 @@
         ]
       }
     }
+  },
+  {
+    "id": "SERVER-ROLL-STAYS-IN-ROLL-PHASE",
+    "phase": "server",
+    "rule": "Run 1798133827: a later roll threw the dice and left phase at \"roll\", so no move was legal after the opening. The one cause is told, never its dozens of symptoms.",
+    "side": "n-a",
+    "spec": "chunk-03.md:13 (the human rolls and phase → move)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/server.ts",
+          "old": "  game.remainingDice = game.dice.slice();\n  game.phase = \"move\";\n",
+          "new": "  game.remainingDice = game.dice.slice();\n"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {
+        "check": "REQ-STATE/state.afterRoll",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "the phase goes to \"move\""
+        ],
+        "measured": [
+          "your state says phase \"roll\" with remainingDice"
+        ],
+        "must_not": [
+          "bigger one first",
+          "light-green"
+        ]
+      }
+    }
+  },
+  {
+    "id": "SERVER-ROLL-LEAVES-NO-NUMBERS",
+    "phase": "server",
+    "rule": "A later roll opens the move phase and leaves remainingDice empty, so there is nothing to play.",
+    "side": "n-a",
+    "spec": "chunk-03.md:13",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/server.ts",
+          "old": "  game.remainingDice = game.dice.slice();\n  game.phase = \"move\";\n",
+          "new": "  game.remainingDice = [];\n  game.phase = \"move\";\n"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {
+        "check": "REQ-STATE/state.afterRoll",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "the numbers rolled in remainingDice"
+        ],
+        "measured": [
+          "phase \"move\" with remainingDice []"
+        ]
+      }
+    }
   }
 ]

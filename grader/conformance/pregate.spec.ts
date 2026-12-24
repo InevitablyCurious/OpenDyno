@@ -136,6 +136,7 @@ for (const key of REQUIRED_STATE_KEYS) {
 }
 checkGate("REQ-STATE/state.off.white", "borne-off counts survive a set and read back");
 checkGate("REQ-STATE/state.points.length", "state carries points as a 26-length numeric array");
+checkGate("REQ-STATE/state.afterRoll", "a player's roll opens the move phase with its numbers to play");
 
 // ── debug hooks the suite drives the app with ───────────────────────────────
 checkGate("REQ-DEBUG/debug.setState", "a specific board position can be set and read back");

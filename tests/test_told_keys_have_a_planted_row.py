@@ -246,7 +246,6 @@ PINNED_GAPS = frozenset({
     "F59.arrived",
     "F59.missingmove",
     "F59.missingpiece",
-    "F59.pickup",
     "F60",
     "F60.missingmove",
     "F61",

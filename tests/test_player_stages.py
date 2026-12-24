@@ -798,6 +798,7 @@ _ALLOWLIST: dict[str, str] = {
     "REQ-STATE/state.canDouble": "fires only when present but not boolean, which the general line covers",
     "REQ-STATE/state.lastRoll": "each unmarked point is a lastRoll shape assertion whose message fills the general line's {measured} slot, so the team hears its own measurement",
     "REQ-STATE/state.legalMoves": "fires only when present but not an array, which the general line covers",
+    "REQ-STATE/state.afterRoll": "fires only when a normal roll leaves the wrong phase or numbers, and the line's {measured} slot gives both",
     "REQ-STATE/state.off.white": "fires only when the echoed off count is not 7, exactly the general line",
     "REQ-STATE/state.pip": "fires only when pip is present but malformed, which the general line covers",
     "REQ-STATE/state.points.length": "the wrong-length or wrong-shape fault is named by the general line directly",
