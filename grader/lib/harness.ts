@@ -775,7 +775,7 @@ export function assertRollTook(sent: number[], answer: unknown, before?: unknown
   const b = before as { phase?: unknown; turn?: unknown; remainingDice?: unknown } | null | undefined;
   if (b?.phase === "move") {
     throw new Error(
-      `[setup] [needs: G13 G23 F92] the roll was asked for in the middle of ${b.turn === "black" ? "the computer's" : "the player's"} turn, with ${JSON.stringify(b.remainingDice ?? [])} still to play`,
+      `[setup] [needs: G13 G23 G31 F92] the roll was asked for in the middle of ${b.turn === "black" ? "the computer's" : "the player's"} turn, with ${JSON.stringify(b.remainingDice ?? [])} still to play`,
     );
   }
   const moment = rollMoment(before);

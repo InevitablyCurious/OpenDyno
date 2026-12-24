@@ -180,7 +180,7 @@ describe("[G11] REQ-CUBE-STATE — doubling-cube STATE machine (via server)", ()
         phase: "roll",
         cube: { value: 1, owner: null },
         winner: null,
-        points: game.startingPoints(),
+        points: openingPoints(),
       }),
     );
     const seeded = (await getState()).canDouble;
@@ -304,7 +304,7 @@ describe("[G11] REQ-CUBE-STATE — doubling-cube STATE machine (via server)", ()
         phase: "roll",
         cube: { value: 2, owner: "white" },
         winner: null,
-        points: game.startingPoints(),
+        points: openingPoints(),
       }),
     );
     const before = await getState();

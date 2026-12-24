@@ -117,7 +117,7 @@ describe("Backgammon backend server-path integrity", () => {
           phase: "roll",
           dice: [],
           remainingDice: [],
-          points: game.startingPoints(),
+          points: openingPoints(),
           bar: { white: 0, black: 0 },
           off: { white: 0, black: 0 },
         }),
@@ -157,7 +157,7 @@ describe("Backgammon backend server-path integrity", () => {
           phase: "roll",
           dice: [],
           remainingDice: [],
-          points: game.startingPoints(),
+          points: openingPoints(),
           bar: { white: 0, black: 0 },
           off: { white: 0, black: 0 },
         }),
@@ -839,7 +839,14 @@ describe("Backgammon backend server-path integrity", () => {
 
     // The player's die is higher: the first move is the player's, with both
     // numbers still to play.
-    await api("/api/new", { difficulty: "easy" });
+    // Before anything is rolled: a server that throws the opening inside /api/new left every
+    // other check asking for a roll in the middle of a turn, and nobody saying why (strip
+    // sweep, 12-24: one missing break; the run would have stopped on a GRADER ALARM).
+    const fresh = await api("/api/new", { difficulty: "easy" });
+    expect(
+      fresh.phase === "openingRoll" && (fresh.dice ?? []).length === 0,
+      `[aspect: newgame] right after /api/new your state says phase ${JSON.stringify(fresh.phase)} with the dice ${JSON.stringify(fresh.dice ?? [])}`,
+    ).toBe(true);
     let state = await debugRollVerified([6, 5]);
     expect(state.turn, "[aspect: won]").toBe("white");
     expect(state.phase, "[aspect: dice]").toBe("move");

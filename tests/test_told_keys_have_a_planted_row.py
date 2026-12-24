@@ -361,7 +361,6 @@ PINNED_GAPS = frozenset({
     "F98.unfinished",
     "G01",
     "G01.opponent",
-    "G01.pieces",
     "G01.setup",
     "G03",
     "G03.doubles",

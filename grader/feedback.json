@@ -3230,6 +3230,10 @@
     "F97.bare": {
       "first": "After the opening roll, I don't see dice — I see {seen|bare numbers}. I expect two dice with their numbers on them, my two white like my pieces and the computer's two black like its pieces.",
       "repeat": "After the opening roll, I still don't see dice — I see {seen|bare numbers}. I expect two dice with their numbers on them, my two white like my pieces and the computer's two black like its pieces."
+    },
+    "G31.newgame": {
+      "first": "Their checks of your server: {measured}. A new game waits at phase openingRoll with no dice until /api/roll throws the opening.",
+      "repeat": "Their checks again: {measured}. A new game waits at phase openingRoll with no dice until /api/roll throws the opening."
     }
   }
 }
