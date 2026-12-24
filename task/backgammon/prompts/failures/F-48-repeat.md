@@ -1,1 +1,1 @@
-Rolled with no move again, and the turn still doesn't pass to the computer on its own.
+Rolled with no move again, and the turn still doesn't pass to the computer on its own. I expect my dice to stay up dimmed for about a second, so I can see why I can't move, and then the turn to go over to the computer without me clicking anything.

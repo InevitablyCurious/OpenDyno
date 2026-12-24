@@ -53,7 +53,22 @@
       ]
     },
     "checks": 6,
-    "expect": { "told": { "check": "F48", "aspect": "pause", "stage": 11 }, "text": { "must": ["passes straight away"] } }
+    "expect": { "told": { "check": "F48", "aspect": "pause", "stage": 11 }, "text": { "must": ["passes straight away", "and then the turn to pass to the computer by itself"] } }
+  },
+  {
+    "id": "BOARD-L3-NO-MOVE-NEVER-PASSES",
+    "phase": "board",
+    "layer": 3,
+    "rule": "Run 1798127108: a roll with no move left the player's turn standing until End Turn was clicked. The line carries the whole rule, the pause and the pass, so a fix for one half doesn't undo the other.",
+    "side": "white",
+    "spec": "chunk-04-l3-gameplay.md:14; grader/frontend/core.spec.ts F48.nopass",
+    "plant": {
+      "replace": [
+        { "file": "public/app.js", "old": "    endTimer = setTimeout(() => doEndTurn(), 1000);", "new": "    endTimer = 0;" }
+      ]
+    },
+    "checks": 6,
+    "expect": { "told": { "check": "F48", "aspect": "nopass", "stage": 11 }, "text": { "must": ["never passed to the computer by itself", "stay up dimmed for about a second", "and then the turn to pass"], "must_not": ["straight away"] } }
   },
   {
     "id": "BOARD-L3-DICE-UNPLAYED-FADED",

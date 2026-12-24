@@ -2118,27 +2118,13 @@ test("[F48] REQ-TURN — a no-move roll passes by itself", async ({ page }) => {
     `[aspect: dim] [needs: F03 F45] after a roll with no move the dice still show at ${deadLook.map((_, i) => `${Math.round(100 * Math.min(spreadRatio(i), standoutRatio(i)))}%`).join(" and ") || "no readable"} of their usual strength`,
   ).toBe(true);
 
-  // It holds for about a second: judged on the first moment the watch saw the turn
-  // leave the player, against the press. A pass first seen 0.9 s or more after the
-  // press is not called early — the check cannot say it was. The watch ran its own
-  // 50 ms poll from the press while the settle loop took its screenshots, so a
-  // 0.3 s hold (matrix f48pause, short-hold row) is seen for what it is.
-  const pauseElapsed = await page.evaluate<number | null>(() => {
-    const watch = (window as any).__f48TurnWatch;
-    if (!watch) return null;
-    const elapsed = watch.elapsed();
-    watch.stop();
-    return elapsed;
-  });
-  expect(
-    pauseElapsed === null || pauseElapsed >= 900,
-    "[aspect: pause] [needs: F03 F45] the turn passed before a second had gone by",
-  ).toBe(true);
-
-  // Then it passes by itself: without touching End Turn, the computer's turn
+  // It passes by itself: without touching End Turn, the computer's turn
   // happens — black shows in a poll, or the computer's pieces have moved, or
   // the turn is back to white for a new roll (a server that plays the whole
   // computer turn in one request never shows black; F47, run 1792224699).
+  // Asked BEFORE the pause: a turn that never passes has no pause to measure, and with the
+  // pause asked first it passed that step by default — run 1798127108, told "the turn passes
+  // straight away", stopped passing it at all and would have heard "That fixed it".
   const blackAt = (s: ApiState): string =>
     JSON.stringify([s.points.map((n) => Math.min(n, 0)), s.bar.black, s.off.black]);
   let passed = false;
@@ -2154,6 +2140,23 @@ test("[F48] REQ-TURN — a no-move roll passes by itself", async ({ page }) => {
       { message: "[aspect: nopass] [needs: F03 F45] the no-move turn never passed to the computer by itself", timeout: 6000 },
     )
     .toBe(true);
+
+  // And it held for about a second first: judged on the first moment the watch saw the turn
+  // leave the player, against the press. A pass first seen 0.9 s or more after the
+  // press is not called early — the check cannot say it was. The watch ran its own
+  // 50 ms poll from the press while the settle loop took its screenshots, so a
+  // 0.3 s hold (matrix f48pause, short-hold row) is seen for what it is.
+  const pauseElapsed = await page.evaluate<number | null>(() => {
+    const watch = (window as any).__f48TurnWatch;
+    if (!watch) return null;
+    const elapsed = watch.elapsed();
+    watch.stop();
+    return elapsed;
+  });
+  expect(
+    pauseElapsed === null || pauseElapsed >= 900,
+    "[aspect: pause] [needs: F03 F45] the turn passed before a second had gone by",
+  ).toBe(true);
 
   // And the computer's turn that follows finishes: the turn comes back to white
   // for a new roll, the computer offers a double, or the game ends. "Black shows"

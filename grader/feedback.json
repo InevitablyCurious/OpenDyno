@@ -1624,8 +1624,8 @@
       "repeat": "After a roll I can't move with, the computer's turn still never finishes."
     },
     "F48": {
-      "first": "When I roll and can't move, the turn doesn't pass to the computer on its own.",
-      "repeat": "Rolled with no move again, and the turn still doesn't pass to the computer on its own."
+      "first": "When I roll and can't move, the turn doesn't pass to the computer on its own. I expect my dice to stay up dimmed for about a second, so I can see why I can't move, and then the turn to go over to the computer without me clicking anything.",
+      "repeat": "Rolled with no move again, and the turn still doesn't pass to the computer on its own. I expect my dice to stay up dimmed for about a second, so I can see why I can't move, and then the turn to go over to the computer without me clicking anything."
     },
     "F49": {
       "first": "When the computer offers a double, the message goes into its working — odds, pip counts, its reasoning. I just want to be told it's doubling.",
@@ -1912,8 +1912,8 @@
       "repeat": "Their measurements again: {measured} — the dice of a roll with no move still aren't dimmed. The spec dims the dice of a roll that can't be played, then passes the turn after about a second."
     },
     "F48.pause": {
-      "first": "When I roll and can't move, the turn passes straight away. I want a second's pause with my dice up so I can see why.",
-      "repeat": "Rolled with no move again, and the turn still passes straight away. I want a second's pause with my dice up so I can see why."
+      "first": "When I roll and can't move, the turn passes straight away. I expect my dice to stay up dimmed for about a second, so I can see why I can't move, and then the turn to pass to the computer by itself.",
+      "repeat": "Rolled with no move again, and the turn still passes straight away. I expect my dice to stay up dimmed for about a second, so I can see why I can't move, and then the turn to pass to the computer by itself."
     },
     "F49.shown": {
       "first": "The computer's double offer never shows up on screen — nothing tells me it wants to double.",
@@ -2480,8 +2480,8 @@
       "repeat": "My turn still ended by itself, before I clicked End Turn."
     },
     "F48.nopass": {
-      "first": "After my roll left me no move, the turn never passed to the computer by itself.",
-      "repeat": "After my roll left me no move, the turn still never passed to the computer by itself."
+      "first": "After my roll left me no move, the turn never passed to the computer by itself. I expect my dice to stay up dimmed for about a second, so I can see why I can't move, and then the turn to pass to the computer by itself.",
+      "repeat": "After my roll left me no move, the turn still never passed to the computer by itself. I expect my dice to stay up dimmed for about a second, so I can see why I can't move, and then the turn to pass to the computer by itself."
     },
     "F92.hintmove": {
       "first": "I clicked one of the move hints, and the move never played.",

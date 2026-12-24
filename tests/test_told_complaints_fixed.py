@@ -121,3 +121,15 @@ def test_a_refused_route_met_by_another_check_is_not_fixed() -> None:
     assert told_complaints_fixed(told, other, ORDER) == []
     # Once no check refuses the route any more, it is fixed.
     assert told_complaints_fixed(told, [], ORDER) == told
+
+
+def test_a_turn_that_never_passes_does_not_fix_its_pause() -> None:
+    # Run 1798127108: told "the turn passes straight away", the model stopped the
+    # turn passing at all. A turn that never passes has no pause to measure, so
+    # the pause is asked after the pass and is not called fixed.
+    f48 = "[F48] REQ-TURN — a no-move roll passes by itself"
+    assert told_complaints_fixed([(f48, "pause")], [(f48, "nopass")], ORDER) == []
+    # The other way round the pass was seen: the turn passed, only too soon.
+    assert told_complaints_fixed([(f48, "nopass")], [(f48, "pause")], ORDER) == [
+        (f48, "nopass")
+    ]

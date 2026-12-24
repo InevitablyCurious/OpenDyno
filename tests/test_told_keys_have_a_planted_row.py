@@ -216,7 +216,6 @@ PINNED_GAPS = frozenset({
     "F47.endturn",
     "F47.nomove",
     "F48",
-    "F48.nopass",
     "F48.stuck",
     "F49",
     "F49.answer",
