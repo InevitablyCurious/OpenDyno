@@ -105,13 +105,17 @@ test("[P905] REQ-END — the player's checkers lie at their own end of the tray"
   const { s, tagged } = away(sight), tray = s.b.tray, W = "[needs: P303 P701 P702]";
   const slack = Number(LIMITS["P905.trayend"].n) + s.d / 4;
   const by = (b: Rect) => b.y + b.h / 2 - tray.y - tray.h / 2;
-  // White bears off past point 1, at the bottom; black's at the top.
-  const white = tagged("off", "white").filter((b) => by(b) < -slack).length, black = tagged("off", "black").filter((b) => by(b) > slack).length;
-  const seen = [
-    white && `${white} of mine ${white === 1 ? "is" : "are"} at the top end`,
-    black && `${black} of the computer's ${black === 1 ? "is" : "are"} at the bottom end`,
-  ].filter(Boolean).join(", and ");
-  if (seen) fail(`[aspect: trayend] ${W} [seen: ${seen}] ${white} of white's checkers borne off lie at the computer's end and ${black} of black's at the player's`);
+  // White bears off past point 1, at the bottom; black's at the top. Pieces that start at
+  // their own end and run into the other are told as that: "1 of mine is at the top end" read
+  // like one stray piece, and the model left the tray as it was (tree 1798210262).
+  const ends = (color: "white" | "black") => {
+    const mine = color === "white", all = tagged("off", color), wrong = all.filter((b) => (mine ? -by(b) : by(b)) > slack).length;
+    if (!wrong) return null;
+    const own = mine ? "bottom" : "top", far = mine ? "top" : "bottom", whose = mine ? "mine" : "the computer's";
+    return wrong < all.length ? `${whose} run from the ${own} end of the tray right past the middle to the ${far}` : `all ${wrong} of ${whose} are at the ${far} end`;
+  };
+  const seen = [ends("white"), ends("black")].filter(Boolean).join(", and ");
+  if (seen) fail(`[aspect: trayend] ${W} [seen: ${seen}] ${seen}`);
 });
 
 test("[P906] REQ-OWNSPOT — the checkers in the tray can be told apart", ({ sight }) => {

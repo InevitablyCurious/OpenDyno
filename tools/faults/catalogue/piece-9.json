@@ -1337,8 +1337,7 @@
           "at the wrong end of the off tray"
         ],
         "measured": [
-          "of mine",
-          "at the top end"
+          "all 3 of mine are at the top end"
         ]
       }
     }
@@ -1454,6 +1453,117 @@
         "measured": [
           "I've taken off 3 and I count",
           "the computer's are drawn on top of the other"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P9-MINE-RUN-THE-TRAY",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "My pieces start at the bottom of the tray and run to the top; the computer's are where they belong: told as a run, not as one stray piece.",
+    "spec": "task/backgammon/prompts/pieces/09-checkers-on-the-bar-and-off.md P905",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "    if (color === \"white\") return { x: tx, y: th - csize - 6 - index * step };\n    return { x: tx, y: 6 + index * step };\n",
+          "new": "    const gap = (th - csize) / Math.max(1, count - 1);\n    if (color === \"white\") return { x: tx, y: th - csize - 6 - index * gap * 0.75 };\n    return { x: tx, y: 6 + index * step };\n"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210",
+      "P211",
+      "P301",
+      "P302",
+      "P303",
+      "P304",
+      "P305",
+      "P306",
+      "P307",
+      "P308",
+      "P309",
+      "P310",
+      "P311",
+      "P401",
+      "P402",
+      "P403",
+      "P501",
+      "P502",
+      "P503",
+      "P504",
+      "P505",
+      "P506",
+      "P507",
+      "P508",
+      "P509",
+      "P510",
+      "P511",
+      "P601",
+      "P602",
+      "P603",
+      "P604",
+      "P605",
+      "P606",
+      "P607",
+      "P608",
+      "P609",
+      "P610",
+      "P611",
+      "P701",
+      "P702",
+      "P703",
+      "P704",
+      "P705",
+      "P706",
+      "P707",
+      "P708",
+      "P709",
+      "P801",
+      "P802",
+      "P803",
+      "P804",
+      "P901",
+      "P902",
+      "P903",
+      "P904",
+      "P905",
+      "P906"
+    ],
+    "expect": {
+      "told": {
+        "check": "P905",
+        "aspect": "trayend",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "at the wrong end of the off tray"
+        ],
+        "measured": [
+          "mine run from the bottom end of the tray right past the middle to the top"
         ]
       }
     }
@@ -1770,8 +1880,7 @@
           "at the wrong end of the off tray"
         ],
         "measured": [
-          "of the computer's",
-          "at the bottom end"
+          "of the computer's are at the bottom end"
         ]
       }
     }
