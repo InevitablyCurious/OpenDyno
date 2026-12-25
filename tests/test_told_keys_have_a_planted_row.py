@@ -324,7 +324,6 @@ PINNED_GAPS = frozenset({
     "F88.passed",
     "F88.stuck",
     "F88.tie",
-    "F88.tiemoved",
     "F88.twice",
     "F89",
     "F89.rollbutton",

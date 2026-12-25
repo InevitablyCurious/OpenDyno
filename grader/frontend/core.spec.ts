@@ -1006,6 +1006,15 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
   // it, with any dash; both dice stay up, and the page waits for the player to
   // press Roll (chunk-04; the operator, 2026-10-18: manual). ──
   await rollAndCheck(page, [4, 4], () => page.getByTestId("rollBtn").click());
+  // A tie played as if it were won is no second roll: run 1798231747's server made a 4-4
+  // opening a double for one side, and was about to hear that the game had rolled again by
+  // itself. The dice say which it was: the tied number still, or new ones ([aspect: self]).
+  const atOnce = await readState(page);
+  const tossed = atOnce.lastRoll?.dice ?? atOnce.dice ?? [];
+  expect(
+    atOnce.phase !== "openingRoll" && tossed.length > 0 && tossed.every((n: number) => n === 4),
+    `[aspect: tiemoved] [needs: F85] ${seenMarker("we both threw a 4")} after a 4-4 tie the game left the opening roll: phase ${atOnce.phase}, dice ${JSON.stringify(tossed)}`,
+  ).toBe(false);
   // It waits: three seconds on, still the opening roll, still the tie. Whether
   // a press of Roll then gets past it is F85's. Asked before the words, which
   // are only looks: run 1793021515's final build rolled the tie again by itself

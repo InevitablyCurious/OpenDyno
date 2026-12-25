@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable, Collection, Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -537,7 +537,7 @@ def player_view(
     layer_map: LayerMap | None = None,
     aspect_alarm: Callable[[dict[str, Any]], str | None] | None = None,
     checks: Iterable[str] | None = None,
-    broke: Collection[str] = (),
+    broke: Callable[[dict[str, Any]], bool] = lambda _: False,
 ) -> PlayerView:
     """The problems of the earliest failing stage; the rest are withheld, and
     checks the grader never reached, or that stopped at a step another failing
@@ -655,10 +655,10 @@ def player_view(
     # WHAT WORKED AND THEN BROKE IS TOLD AT ONCE (the operator, 2026-12-25), whatever
     # its stage: run 1798229596 lost the code that rolls for the computer, and in player
     # order the model would have heard of it two stages later, with more built on top.
-    # ``broke`` is the runner's: the checks that passed last round, or were told this way
-    # and aren't fixed yet. Everything else keeps the player's order.
+    # ``broke`` is the runner's: the complaints that weren't there last round, or were told
+    # this way and aren't fixed yet. Everything else keeps the player's order.
     def told_now(s: Stage, p: dict[str, Any]) -> bool:
-        return s.number == first or str(p.get("check", "")).strip() in broke
+        return s.number == first or broke(p)
 
     visible = sorted(
         (p for s, p in staged if told_now(s, p)),

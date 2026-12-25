@@ -99,6 +99,26 @@ def test_a_later_stage_that_broke_is_told_with_the_first(
         assert "no Fast Forward button showed" not in prompt
 
 
+def test_another_fault_of_the_same_check_keeps_its_turn(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # The computer's turn broke and was mended; the same check now finds its dice wrong,
+    # which never worked: that waits for its stage.
+    dice = {
+        **COMPUTER,
+        "observed": "Error: [aspect: dice] [seen: no dice of its own came up at all] x",
+    }
+    _, second, third = _told(
+        monkeypatch,
+        tmp_path,
+        _report(TURN),
+        _report(TURN, COMPUTER),
+        _report(TURN, dice),
+    )
+    assert COMPUTER_LINE in second
+    assert "without showing me its dice first" not in third
+
+
 def test_unchanged_code_broke_nothing(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

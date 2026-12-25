@@ -1,0 +1,1 @@
+When we tied on the opening roll, the game went straight on as if someone had won the roll: {seen|we both threw the same number}. I expect the message to read "Tie — roll again", the two dice to stay up, and the game to wait for me to press Roll.

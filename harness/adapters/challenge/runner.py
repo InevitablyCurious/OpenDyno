@@ -1129,9 +1129,10 @@ class ChallengeRunner(
         # it" quotes what was actually said (feedback.py _build_pass_verdict).
         told_first_label: dict[str, str] = {}
         told_open: set[str] = set()
-        # Checks told ahead of the player's order because they had worked the round
-        # before and broke (stages.player_view ``broke``). They stay told until they
-        # pass: heard of once and then dropped, a fault reads as fixed.
+        # Complaints told ahead of the player's order because what they are about had
+        # worked the round before (stages.player_view ``broke``). They stay told until
+        # they are gone: heard of once and then dropped, a fault reads as fixed. By
+        # complaint, not by check: another fault of the same check keeps its own turn.
         broke_open: set[str] = set()
         # THE ROUND BEFORE A RESTART. A resumed cell starts with no record, so nothing
         # could be said to have been working last time. When the check-point carries the
@@ -2107,12 +2108,12 @@ class ChallengeRunner(
                         # its own words (piece_loop.py); every other phase tells it now.
                         if phase.rollback is None:
                             broke_open &= {
-                                str(p.get("check", "")).strip()
+                                self._complaint_id(p)
                                 for p in problems
                                 if isinstance(p, dict)
                             }
                             waiting = set(stage_view.withheld)
-                            broke_open |= waiting & _regressed_checks(
+                            broke_now = waiting & _regressed_checks(
                                 [
                                     *earlier_rounds,
                                     {
@@ -2133,8 +2134,16 @@ class ChallengeRunner(
                                 first_phase_of=first_graded_phase,
                                 order=self._aspect_order(),
                             )
+                            broke_open |= {
+                                self._complaint_id(p)
+                                for p in problems
+                                if isinstance(p, dict)
+                                and str(p.get("check", "")).strip() in broke_now
+                            }
                             if broke_open:
-                                stage_view = view_of(broke=broke_open)
+                                stage_view = view_of(
+                                    broke=lambda p: self._complaint_id(p) in broke_open
+                                )
                         # A NAMED ASPECT WITH NO LINE IS A GRADER ALARM THAT DOES
                         # NOT STOP THE CELL (operator: "a loud grader alarm, the
                         # way `[setup]` is, never the general line"). The step's

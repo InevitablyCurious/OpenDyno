@@ -327,7 +327,7 @@
     "spec": "golden/src/server.ts:233; chunk-03.md:13",
     "plant": {"replace": [{"file": "src/server.ts", "old": "if (playerDie === computerDie) {", "new": "if (false && playerDie === computerDie) {"}]},
     "checks": 3,
-    "expect": {"told": {"check": "G31", "aspect": "tie", "stage": 7}, "text": {"must": ["opening roll"]}}
+    "expect": {"told": {"check": "G31", "aspect": "tie", "stage": 7}, "text": {"must": ["On a tie the phase stays \"openingRoll\"", "Tie — roll again"], "measured": ["a 4-4 opening took your state to phase"]}}
   },
   {
     "id": "SERVER-GAMEOVER",

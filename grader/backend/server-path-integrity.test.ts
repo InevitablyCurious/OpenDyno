@@ -913,7 +913,10 @@ describe("Backgammon backend server-path integrity", () => {
     // Equal dice: still the opening roll.
     await api("/api/new", { difficulty: "easy" });
     state = await debugRollVerified([4, 4]);
-    expect(state.phase, "[aspect: tie] [needs: G01]").toBe("openingRoll");
+    expect(
+      state.phase,
+      `[aspect: tie] [needs: G01] a 4-4 opening took your state to phase ${JSON.stringify(state.phase)}, turn ${JSON.stringify(state.turn)}, with remainingDice ${JSON.stringify(state.remainingDice ?? null)}`,
+    ).toBe("openingRoll");
 
     // Nobody doubles before the opening move is played: not offered, and a
     // double asked for anyway changes nothing — refused with an error status
