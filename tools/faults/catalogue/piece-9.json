@@ -659,11 +659,12 @@
       },
       "text": {
         "must": [
+          "The pieces on the bar",
           "drawn on the same spot",
-          "each drawn piece on its own spot"
+          "at least a third of a piece from the next"
         ],
         "measured": [
-          "drawn on the same spot"
+          "on it"
         ]
       }
     }
@@ -679,7 +680,7 @@
         {
           "file": "public/app.js",
           "old": "        el.style.width = csize + \"px\";\n        el.style.height = csize + \"px\";",
-          "new": "        const barSize = loc === \"bar\" ? csize * 0.5 : csize;\n        el.style.width = barSize + \"px\";\n        el.style.height = barSize + \"px\";"
+          "new": "        const barSize = loc === \"bar\" ? csize * 0.5 : csize;\n        el.style.marginLeft = (csize - barSize) / 2 + \"px\";\n        el.style.width = barSize + \"px\";\n        el.style.height = barSize + \"px\";"
         }
       ]
     },
@@ -1445,11 +1446,12 @@
       },
       "text": {
         "must": [
+          "The pieces in the off tray",
           "drawn on the same spot",
-          "each drawn piece on its own spot"
+          "at least 3 px from the next"
         ],
         "measured": [
-          "drawn on the same spot"
+          "in"
         ]
       }
     }
@@ -2367,6 +2369,121 @@
             "don't stand in a line"
           ]
         }
+      }
+    }
+  },
+  {
+    "id": "P9-PILED-AND-TO-ONE-SIDE",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Three pieces piled on one spot of the bar, all a quarter of a piece to the right: told both, one doesn't hide the other (tree 1798204931).",
+    "spec": "task/backgammon/prompts/pieces/09-checkers-on-the-bar-and-off.md P901",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "    if (color === \"white\") return { x: bx, y: bh / 2 + 4 + index * step };\n    return { x: bx, y: bh / 2 - csize - 4 - index * step };\n",
+          "new": "    if (color === \"white\") return { x: bx + 15, y: bh / 2 - csize / 2 };\n    return { x: bx + 15, y: bh / 2 - csize / 2 - 9 + index * 18 };\n"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210",
+      "P211",
+      "P301",
+      "P302",
+      "P303",
+      "P304",
+      "P305",
+      "P306",
+      "P307",
+      "P308",
+      "P309",
+      "P310",
+      "P311",
+      "P401",
+      "P402",
+      "P403",
+      "P501",
+      "P502",
+      "P503",
+      "P504",
+      "P505",
+      "P506",
+      "P507",
+      "P508",
+      "P509",
+      "P510",
+      "P511",
+      "P601",
+      "P602",
+      "P603",
+      "P604",
+      "P605",
+      "P606",
+      "P607",
+      "P608",
+      "P609",
+      "P610",
+      "P611",
+      "P701",
+      "P702",
+      "P703",
+      "P704",
+      "P705",
+      "P706",
+      "P707",
+      "P708",
+      "P709",
+      "P801",
+      "P802",
+      "P803",
+      "P804",
+      "P901",
+      "P902",
+      "P903",
+      "P904",
+      "P905",
+      "P906"
+    ],
+    "expect": {
+      "told": {
+        "check": "P901",
+        "aspect": "line",
+        "stage": 1,
+        "also": [
+          "P902.stacked"
+        ]
+      },
+      "text": {
+        "must": [
+          "in a line down its middle",
+          "fully inside it"
+        ],
+        "measured": [
+          "all 3 are about a quarter of a piece to the right"
+        ]
       }
     }
   },

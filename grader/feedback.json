@@ -3180,8 +3180,8 @@
       "repeat": "Their measurements of the page again: {measured}. The spec has a checker on the bar the same size as the ones on the points."
     },
     "P902.stacked": {
-      "first": "Pieces in a stack are drawn on the same spot, so I can't tell them apart: {seen|a stack shows as one piece}. I expect each drawn piece on its own spot.",
-      "repeat": "Pieces in a stack are still drawn on the same spot, so I can't tell them apart: {seen|a stack shows as one piece}. I still expect each drawn piece on its own spot."
+      "first": "The pieces on the bar are drawn on the same spot, so I can't tell them apart: {seen|it shows fewer than are on it}. I expect each on its own spot, at least a third of a piece from the next.",
+      "repeat": "The pieces on the bar are still drawn on the same spot, so I can't tell them apart: {seen|it shows fewer than are on it}. I expect each on its own spot, at least a third of a piece from the next."
     },
     "P903.off": {
       "first": "Pieces taken off the board don't all show in the off tray: {seen|some are missing}. I expect every one of them to show inside the tray.",
@@ -3204,8 +3204,8 @@
       "repeat": "Pieces taken off still land at the wrong end of the off tray: {seen|some are at the other side's end}. I expect mine to start at the bottom end and the computer's at the top end, each stacking toward the middle."
     },
     "P906.stacked": {
-      "first": "Pieces in a stack are drawn on the same spot, so I can't tell them apart: {seen|a stack shows as one piece}. I expect each drawn piece on its own spot.",
-      "repeat": "Pieces in a stack are still drawn on the same spot, so I can't tell them apart: {seen|a stack shows as one piece}. I still expect each drawn piece on its own spot."
+      "first": "The pieces in the off tray are drawn on the same spot, so I can't tell them apart: {seen|it shows fewer than are in it}. I expect each on its own spot, at least 3 px from the next.",
+      "repeat": "The pieces in the off tray are still drawn on the same spot, so I can't tell them apart: {seen|it shows fewer than are in it}. I expect each on its own spot, at least 3 px from the next."
     },
     "P901.line": {
       "first": "The pieces on the bar don't stand in a line down its middle: {seen|one is off to the side}. I expect them in a straight line down the middle of the bar, fully inside it.",

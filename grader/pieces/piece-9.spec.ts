@@ -5,7 +5,7 @@ import { OFF_AND_BAR } from "./games.ts";
 import { EXACT_PX, RANGE_PX, FRAME_PX, LIMITS } from "./limits.ts";
 import { fail, type Rect } from "./look.ts";
 import { right } from "./layout.ts";
-import { SCREENS, size, test, type Sight } from "./sight.ts";
+import { SCREENS, note, size, test, type Sight } from "./sight.ts";
 import { inPieces, pieces, stacksOf, type Piece, type Set } from "./stacks.ts";
 
 interface Away { s: Set; tagged: (loc: "bar" | "off", color: string) => Rect[]; of: (loc: "bar" | "off", color: string) => Piece[]; holds: (loc: "bar" | "off", color: string) => number }
@@ -23,27 +23,47 @@ const drawn = (c: Piece): Rect => c.drawn!;
 const oneSpot = (all: Rect[], apart: number): boolean => all.some((a, i) => all.slice(i + 1).some((b) => a.w > 2 && Math.hypot(a.x + a.w / 2 - b.x - b.w / 2, a.y + a.h / 2 - b.y - b.h / 2) < apart));
 const within = (a: Rect, b: Rect, slack: number): boolean => a.x >= b.x - slack && right(a) <= right(b) + slack && a.y >= b.y - slack && a.y + a.h <= b.y + b.h + slack;
 
+/** What is wrong, all of it that shows in one look: each told, the check ending on the last. */
+function tell(all: (string | false | null | undefined)[]): void {
+  const said = all.filter((m): m is string => Boolean(m));
+  said.slice(0, -1).forEach(note);
+  if (said.length) fail(said[said.length - 1]);
+}
+
 test("[P901] REQ-BAR — a checker that was hit shows on the bar", ({ sight }) => {
-  const { s, of, holds } = away(sight), W = "[needs: P202 P701 P702 P902]";
-  for (const color of ["white", "black"]) {
-    const on = of("bar", color), want = holds("bar", color);
-    if (!on.length) fail(color === "white" ? `[aspect: mine] ${W} [seen: I have ${want} there and count none] white has ${want} on the bar and none shows` : `[aspect: theirs] ${W} [seen: the computer has ${want} there and I count none] black has ${want} on the bar and none shows`);
-    if (on.length !== want) fail(`[aspect: count] ${W} ${color} has ${want} on the bar and ${on.length} show there`);
-    const off = on.find((c) => c.x < s.b.bar.x || c.x > right(s.b.bar) || c.y < s.b.bar.y || c.y > s.b.bar.y + s.b.bar.h);
-    const where = off && `it's drawn ${Math.round(Math.abs(off.x - s.b.bar.x - s.b.bar.w / 2))} px from the middle of the bar`;
-    if (off) fail(color === "white" ? `[aspect: mineoff] ${W} [seen: ${where}] ${where}` : `[aspect: theirsoff] ${W} [seen: ${where}] ${where}`);
-  }
+  const { s, of, holds, tagged } = away(sight), bar = s.b.bar;
+  const W = "[needs: P202 P701 P702 P902]";
+  // Where they stand is seen whether or not they lie on one another: tree 1798204931 piled
+  // three on one spot, a quarter of a piece to the right, and only the pile was told.
+  const place = "[needs: P202 P701 P702]";
+  const boxes = (["white", "black"] as const).flatMap((color) => tagged("bar", color).map((box) => ({ color, box })));
+  const by = (b: Rect) => b.x + b.w / 2 - bar.x - bar.w / 2;
   // In a line down its middle and inside it (Jerry, 12-24): run 1798026479 hung its second piece 20 px over the board and passed.
-  const on = [...of("bar", "white"), ...of("bar", "black")], bar = s.b.bar, aside = (c: Piece) => c.x - bar.x - bar.w / 2;
-  const worst = on.reduce<Piece | null>((a, c) => (!a || Math.abs(aside(c)) > Math.abs(aside(a)) ? c : a), null);
-  if (worst && Math.abs(aside(worst)) > Number(LIMITS["P901.line"].n)) fail(`[aspect: line] ${W} [seen: one of ${worst.color === "white" ? "mine" : "the computer's"} is ${inPieces(Math.abs(aside(worst)), s.d)} to the ${aside(worst) > 0 ? "right" : "left"}] a ${worst.color} checker on the bar is ${Math.round(Math.abs(aside(worst)))} px off its middle`);
-  const past = on.find((c) => c.at.y < bar.y - Number(LIMITS["P901.end"].n) || c.at.y + c.at.h > bar.y + bar.h + Number(LIMITS["P901.end"].n));
-  if (past) fail(`[aspect: end] ${W} [seen: one of ${past.color === "white" ? "mine" : "the computer's"} reaches past the ${past.y < bar.y + bar.h / 2 ? "top" : "bottom"}] a ${past.color} checker reaches past the ${past.y < bar.y + bar.h / 2 ? "top" : "bottom"} end of the bar`);
+  const far = boxes.filter(({ box }) => Math.abs(by(box)) > Number(LIMITS["P901.line"].n));
+  const gone = boxes.some(({ box }) => box.x + box.w / 2 < bar.x || box.x + box.w / 2 > right(bar));
+  const most = Math.max(0, ...far.map(({ box }) => Math.abs(by(box)))), oneWay = far.every(({ box }) => by(box) > 0) ? "right" : far.every(({ box }) => by(box) < 0) ? "left" : null;
+  const who = far.length === 1 ? `one of ${far[0].color === "white" ? "mine" : "the computer's"} is` : far.length === boxes.length ? `all ${far.length} are` : `${far.length} of the ${boxes.length} are`;
+  const line = far.length && !gone && `[aspect: line] ${place} [seen: ${who} ${inPieces(most, s.d)} ${oneWay ? `to the ${oneWay}` : "off to the sides"}] ${far.length} of the ${boxes.length} checkers on the bar are up to ${Math.round(most)} px off its middle`;
+  const over = boxes.find(({ box }) => box.y < bar.y - Number(LIMITS["P901.end"].n) || box.y + box.h > bar.y + bar.h + Number(LIMITS["P901.end"].n));
+  const where = over && (over.box.y < bar.y + bar.h / 2 - over.box.h / 2 ? "top" : "bottom");
+  const end = over && `[aspect: end] ${place} [seen: one of ${over.color === "white" ? "mine" : "the computer's"} reaches past the ${where}] a ${over.color} checker reaches past the ${where} end of the bar`;
+  const shown = (["white", "black"] as const).map((color) => {
+    const on = of("bar", color), want = holds("bar", color);
+    if (!on.length) return color === "white" ? `[aspect: mine] ${W} [seen: I have ${want} there and count none] white has ${want} on the bar and none shows` : `[aspect: theirs] ${W} [seen: the computer has ${want} there and I count none] black has ${want} on the bar and none shows`;
+    if (on.length !== want) return `[aspect: count] ${W} ${color} has ${want} on the bar and ${on.length} show there`;
+    const off = on.find((c) => c.x < bar.x || c.x > right(bar) || c.y < bar.y || c.y > bar.y + bar.h);
+    if (!off) return null;
+    const at = `it's drawn ${Math.round(Math.abs(off.x - bar.x - bar.w / 2))} px from the middle of the bar`;
+    return color === "white" ? `[aspect: mineoff] ${W} [seen: ${at}] ${at}` : `[aspect: theirsoff] ${W} [seen: ${at}] ${at}`;
+  });
+  tell([...shown, line, end]);
 });
 
 test("[P902] REQ-BARPIECE — a checker on the bar looks like the others, each on its own spot", ({ sight }) => {
   const { s, of, tagged } = away(sight), on = [...of("bar", "white"), ...of("bar", "black")];
-  if (oneSpot([...tagged("bar", "white"), ...tagged("bar", "black")], s.d * Number(LIMITS["P902.stacked"].n) - RANGE_PX)) fail("[aspect: stacked] [needs: P701 P702] [seen: the bar shows fewer than are on it] two checkers on the bar are drawn on one spot");
+  const all = [...tagged("bar", "white"), ...tagged("bar", "black")];
+  const seen = on.length < all.length ? `there are ${all.length} on it and I count ${on.length}` : `two of the ${all.length} on it lie almost on top of each other`;
+  if (oneSpot(all, s.d * Number(LIMITS["P902.stacked"].n) - RANGE_PX)) fail(`[aspect: stacked] [needs: P701 P702] [seen: ${seen}] two checkers on the bar are drawn on one spot`);
   for (const c of on) {
     if (Math.abs(c.d - s.d) > Number(LIMITS["P902.size"].n)) fail(`[aspect: size] [needs: P701 P702 P705] a ${c.color} checker on the bar is ${Math.round(c.d)} px across, and one on a point ${Math.round(s.d)} px`);
   }
@@ -82,8 +102,12 @@ test("[P905] REQ-END — the player's checkers lie at their own end of the tray"
 });
 
 test("[P906] REQ-OWNSPOT — the checkers in the tray can be told apart", ({ sight }) => {
-  const { tagged } = away(sight);
+  const { tagged, of } = away(sight);
   for (const color of ["white", "black"]) {
-    if (oneSpot(tagged("off", color), Number(LIMITS["P906.stacked"].n) - RANGE_PX)) fail(`[aspect: stacked] [needs: P701 P702] [seen: the off tray shows fewer than are in it] two ${color} checkers in the off tray are drawn on one spot`);
+    if (oneSpot(tagged("off", color), Number(LIMITS["P906.stacked"].n) - RANGE_PX)) {
+      const all = tagged("off", color).length, shown = of("off", color).length, whose = color === "white" ? "mine" : "the computer's";
+      const seen = shown < all ? `${all} of ${whose} are in it and I count ${shown}` : `two of ${whose} lie almost on top of each other`;
+      fail(`[aspect: stacked] [needs: P701 P702] [seen: ${seen}] two ${color} checkers in the off tray are drawn on one spot`);
+    }
   }
 });
