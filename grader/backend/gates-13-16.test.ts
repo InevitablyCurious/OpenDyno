@@ -196,7 +196,7 @@ describe("Backgammon backend gates 13-16", () => {
       // computer was ever reached). Playing the player's roll is this check's
       // SETUP: when it fails the computer was never judged. [setup]: it waits on
       // the check that owns the step; if that check passed, the grader's own
-      // equipment failed and the run stops with a GRADER ALARM (stages.py).
+      // equipment failed: a GRADER ALARM for the operator (stages.py).
       // At the server phase the page checks are not graded: G23's played move
       // ("a legal move sent to /api/move came back with the board unchanged")
       // owns a refused move there, and G13's turn flow a roll that won't play

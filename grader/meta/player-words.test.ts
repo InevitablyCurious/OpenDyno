@@ -11,7 +11,7 @@
 //   - a `]` inside the words cannot end the marker early.
 import { describe, expect, it } from "vitest";
 
-import { listInWords, reachInBoardWords, seenMarker, shareInWords } from "../frontend/player-words.ts";
+import { listInWords, movedByItselfInWords, reachInBoardWords, seenMarker, shareInWords } from "../frontend/player-words.ts";
 
 describe("shareInWords", () => {
   it("names the nearest common fraction", () => {
@@ -58,5 +58,25 @@ describe("seenMarker and listInWords", () => {
 
   it("keeps the marker whole", () => {
     expect(seenMarker("the [left] half")).toBe("[seen: the [left) half]");
+  });
+});
+
+describe("movedByItselfInWords", () => {
+  const game = (points: Record<number, number>, more: object = {}) => {
+    const all = new Array(26).fill(0);
+    for (const [p, n] of Object.entries(points)) all[Number(p)] = n;
+    return { points: all, bar: { white: 0 }, off: { white: 0 }, legalMoves: [{ from: 17, to: 12 }, { from: 3, to: 25 }, { from: 0, to: 20 }], ...more };
+  };
+  it("names the listed move a click played", () => {
+    expect(movedByItselfInWords(12, game({ 17: 1, 12: 5 }), game({ 12: 6 }))).toBe("I clicked my piece on 12, and a piece went from 17 to 12");
+    expect(movedByItselfInWords(5, game({ 3: 1, 5: 2 }), game({ 5: 2 }, { off: { white: 1 } }))).toBe("I clicked my piece on 5, and a piece went from 3 to the off tray");
+    expect(movedByItselfInWords(5, game({ 5: 2 }, { bar: { white: 1 } }), game({ 5: 2, 20: 1 }))).toBe("I clicked my piece on 5, and a piece went from the bar to 20");
+  });
+  it("says nothing when nothing moved, or when it was no move of the player's", () => {
+    expect(movedByItselfInWords(12, game({ 17: 1, 12: 5 }), game({ 17: 1, 12: 5 }))).toBeNull();
+    // The computer hit two of the player's pieces after the turn went on.
+    expect(movedByItselfInWords(2, game({ 2: 1, 8: 1 }), game({}, { bar: { white: 2 } }))).toBeNull();
+    // The computer hit the piece on 17: it left 17, and it is on the bar.
+    expect(movedByItselfInWords(12, game({ 17: 1, 12: 5 }), game({ 12: 5 }, { bar: { white: 1 } }))).toBeNull();
   });
 });

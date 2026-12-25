@@ -181,6 +181,15 @@ def _describe(entry: tuple[frozenset[str], str]) -> str:
 # normalised sentences that may ride on it). A new sentence on a pinned set is
 # NOT exempt — it must be judged and added here (or given its own [aspect:]).
 PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
+    frozenset({"F45"}): (
+        "the caller's whole marker handed to fixtures.ts playTheHint, as below",
+        ("",),
+    ),
+    frozenset({"F45", "F59"}): (
+        "the caller's whole marker handed to fixtures.ts playTheHint, which puts it "
+        "beside [aspect: noland] or [aspect: notused]; the fragment alone is pinned",
+        ("",),
+    ),
     # ── The board-visible idiom and its one-off same-measure waits ──
     frozenset({"P103"}): (
         "waits on P103 and reads the same drawn board's visibility it waits on (the shared open-the-page wait)",
@@ -354,7 +363,7 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
     ),
     frozenset({"REQ-TESTID/testid.pipBlack", "REQ-TESTID/testid.pipWhite"}): (
         "the two pip tags holding a bare number are what those conformance keys check",
-        ("did not hold a bare number",),
+        ('the element holds ""',),
     ),
     # ── Whole-board idioms: one drawn board read through three or more checks ──
     frozenset({"F49", "G12", "P103"}): (

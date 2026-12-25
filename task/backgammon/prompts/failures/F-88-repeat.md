@@ -1,1 +1,1 @@
-The computer won the opening roll again and still never made its move — the game just sat there and I couldn't do anything.
+The computer won the opening roll again and still never made its move — the game just sat there and I couldn't do anything. I expect the winner of the opening roll to play those two numbers, and then the turn to pass on.

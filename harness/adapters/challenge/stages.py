@@ -58,13 +58,14 @@ class PlayerView:
     # passing; never told to the model, because nobody observed them fail.
     unevaluated: list[str] = field(default_factory=list)
     # GRADER ALARMS: a `[setup]` step that failed while every check it names
-    # passed. The grader's own setup is wrong; never told, and the cell stops.
+    # passed. The grader's own setup is wrong: written down for the operator,
+    # never told, and every other finding still is (runner.py).
     alarms: list[str] = field(default_factory=list)
     # A named `[aspect: x]` whose `<gate>.x` line is missing from the feedback
     # overrides. The measurement is valid but the grader's feedback data is
     # misconfigured: the step is withheld (never told, never the general line)
-    # and surfaced to the operator as a loud alarm; the grade CONTINUES (unlike
-    # a `[setup]` alarm, which stops the cell).
+    # and surfaced to the operator as a loud alarm; the grade CONTINUES, as with
+    # a `[setup]` alarm.
     aspect_alarms: list[tuple[str, str]] = field(default_factory=list)
     # A finding dropped because its check belongs to a LATER layer than this
     # pass and the pass's checks set does not name it. Recorded (never
@@ -88,7 +89,10 @@ _UNEVALUATED = "never evaluated"
 # owners with `[needs: …]`. Its owner failed: the owner's line is the true one,
 # so this check is unevaluated like any other waiting on it. Its owners passed
 # and the step still failed: the grader's setup is wrong, not the build — that is
-# a GRADER ALARM, told to no model, and the cell stops loudly (runner.py). The
+# a GRADER ALARM: written down for the operator, told to no model, and the run
+# goes on with everything else (runner.py; it stopped the cell until 2026-12-25).
+# A PLAYER'S OWN STEP IS NOT ONE: picking a piece up, playing a hint and pressing
+# End Turn are the build's to get right, so they say what they met (STEP lines). The
 # contract items the old `[untold]` marker hid (the brief's named functions and
 # answer words) are conformance now, told by the team (G40).
 _SETUP = "[setup]"

@@ -39,7 +39,7 @@ _SUBJECTS = {
     'the double offer showed internal math: "${offered}"',
     'the accept showed internal math: "${accepted}"',
     'the decline showed internal math: "${declined}"',
-    "${id} did not hold a bare number",
+    'the ${id} element holds "${held}"',
     "no way to take the double after the reload",
     "no way to pass the double after the reload",
     "board never appeared at ${origin}",
@@ -132,3 +132,13 @@ def test_no_gameplay_step_is_left_to_speak_its_checks_line() -> None:
         and m.group(3).strip() not in _SUBJECTS
     ]
     assert not left, "give the step a STEP aspect with what it saw:\n" + "\n".join(left)
+
+
+def test_the_same_step_met_by_two_checks_is_said_once_in_a_message() -> None:
+    # Each saw it on a piece of its own, so the two lines differ: told twice, they read
+    # as two faults (run 1798213932's missing hints, met by F59 and F47).
+    a = _record("F59", "nohints", "I clicked my piece on 13")
+    b = _record("F47", "nohints", "I clicked every piece that could move")
+    told = ChallengeRunner._build_feedback_prompt(problems=[a, b])
+    assert told.count("no hint came for it") == 1
+    assert "I clicked my piece on 13" in told

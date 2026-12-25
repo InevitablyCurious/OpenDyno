@@ -37,7 +37,7 @@
 import { test as base, expect, type Locator, type Page } from "@playwright/test";
 
 import { BASE_URL, CLICK_MISSED, MOVE_REFUSED, PORT, ROLL_DEAD, SETUP_REFUSED, assertRollTook, assertSetupTook, moveTook, startServer, stopServer, type ServerHandle } from "../lib/harness.ts";
-import { seenMarker } from "./player-words.ts";
+import { diceInWords, movedByItselfInWords, seenMarker } from "./player-words.ts";
 import { boardGeometryDrawn, waitForBoardSettled } from "./board-geometry.ts";
 
 export const test = base.extend<{ gameServer: ServerHandle }>({
@@ -460,6 +460,12 @@ export async function pickUpAPiece(page: Page, hints: Locator): Promise<boolean>
  * never does, the caller's own assertion reports it.
  */
 export async function playerClickUntilShown(target: Locator, shown: Locator, tries = 8): Promise<void> {
+  // With nothing shown yet, a click that moves a piece instead is told as that, at once: a
+  // second click would play a second move, and "nothing came up" is not what happened.
+  const page = target.page();
+  const loc = (await shown.count()) === 0 ? await target.getAttribute("data-loc", { timeout: 1_000 }).catch(() => null) : null;
+  const read = await page.request.post("/api/state", { data: {} }).catch(() => null);
+  const before = (read?.ok() ? await read.json().catch(() => ({})) : {}) as object;
   for (let i = 0; i < tries; i++) {
     await playerClick(target);
     try {
@@ -467,6 +473,7 @@ export async function playerClickUntilShown(target: Locator, shown: Locator, tri
       return;
     } catch {
       // not ready yet — a player would click again
+      if (loc !== null) await nothingMovedByItself(page, loc === "bar" ? 0 : Number(loc), before);
     }
   }
 }
@@ -567,4 +574,54 @@ export async function playMoveThroughServer(page: Page, m: { from: number; to: n
   const after = await (await page.request.post("/api/move", { data: m })).json().catch(() => null);
   if (!moveTook(before, after)) throw new Error(`${MOVE_REFUSED}: ${m.from}->${m.to} with the ${m.die}`);
   return after;
+}
+
+/** A click meant to pick a piece up, with no hint showing, moves nothing. Run 1798213932's page
+ * kept the last piece's moves after it was played, so a click on a piece standing where that one
+ * could have gone played the old move; every later click found the roll used up, and the model was
+ * about to hear "no hint came" of a page that had moved a piece by itself. `before` is the game as
+ * it was before the click. */
+export async function nothingMovedByItself(page: Page, clicked: number, before: object): Promise<void> {
+  type Game = { turn?: string; remainingDice?: number[]; legalMoves?: { from: number; to: number }[] };
+  const was = before as Game;
+  const response = await page.request.post("/api/state", { data: {} });
+  const now = (response.ok() ? await response.json().catch(() => ({})) : {}) as Game;
+  const moved = movedByItselfInWords(clicked, was, now);
+  if (moved) throw new Error(`[aspect: pickplays] ${seenMarker(moved)} a click to pick a piece up, with no hint showing, played a move`);
+  // Nor does the turn go on under a player who still has a move to make.
+  if (was.turn === "white" && now.turn === "black" && (was.legalMoves ?? []).length > 0) {
+    throw new Error(`[aspect: turnwent] ${seenMarker(`I still had ${diceInWords(was.remainingDice ?? [])} to play`)} the turn went on by itself with a move left to make`);
+  }
+}
+
+/** Clicks a hint and sees the move through, as a player does: the piece lands and the number
+ * is used up. A step on the way to a check's subject, so it says what it met (STEP lines):
+ * the click moved nothing, or the piece moved and its number is still there to play.
+ * `needs` is the caller's whole needs marker, so the scans can read it where it is written. */
+export async function playTheHint(page: Page, hint: Locator, needs: string): Promise<void> {
+  type Seen = { points?: number[]; bar?: unknown; off?: unknown; turn?: string; remainingDice?: number[] };
+  const read = async (): Promise<Seen> => {
+    const response = await page.request.post("/api/state", { data: {} });
+    return response.ok() ? ((await response.json().catch(() => ({}))) as Seen) : {};
+  };
+  const board = (s: Seen) => JSON.stringify([s.points, s.bar, s.off]);
+  const before = await read();
+  const left = (before.remainingDice ?? []).length;
+  await playerClick(hint);
+  let now = before;
+  const used = await expect
+    .poll(async () => {
+      now = await read();
+      return (now.remainingDice ?? []).length < left || now.turn !== before.turn;
+    })
+    .toBe(true)
+    .then(() => true, () => false);
+  if (used) return;
+  if (board(now) === board(before)) {
+    throw new Error(`[aspect: noland] ${needs} ${seenMarker("it stayed where it was")} the hint was clicked and the board did not change`);
+  }
+  const still = now.remainingDice ?? [];
+  throw new Error(
+    `[aspect: notused] ${needs} ${seenMarker(`there ${still.length === 1 ? "was" : "were"} still ${diceInWords(still)} to play`)} a move did not use up a die`,
+  );
 }

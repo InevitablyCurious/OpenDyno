@@ -4,7 +4,7 @@ The operator, 2026-11-23: "an untold check should never be untold". The contract
 old `[untold]` marker hid are conformance told by the team (G40); what is left are a
 check's setup steps — the game accepting a listed move, a roll played out — which
 other checks judge. Their failure is either the owner's (told by the owner) or the
-grader's own (an alarm that stops the cell), never a line to the model.
+grader's own (an alarm for the operator), never a line to the model.
 """
 
 import re
@@ -76,3 +76,33 @@ def test_no_untold_marker_is_left() -> None:
             assert "[untold]" not in line.split("//", 1)[0], (
                 f"{path.name}: {line.strip()}"
             )
+
+
+#: The only steps of a page check that are the grader's own: reading paint off its picture,
+#: naming the side that rolled, and its two addresses. Everything else on the way is a
+#: PLAYER'S step — a piece picked up, a hint clicked, End Turn pressed, the computer's turn
+#: waited for — which the build can get wrong, so it says what it met (STEP lines).
+_OURS = (
+    "a white and a black piece",
+    "paint did not read from the picture",
+    "nothing of the panel behind them could be read",
+    "the grader looked too late",
+    "[needs: REQ-STATE/state.lastRoll]",
+    "the two origins must differ",
+)
+
+
+def test_a_players_own_step_is_never_a_setup_step() -> None:
+    # Run 1798213932 (2026-12-25): a build that showed no hints after the first move raised
+    # a grader alarm at "no checker could be picked up", and the run stopped.
+    found = [
+        f"{path.name}: {message}"
+        for path in GRADER.glob("frontend/*.ts")
+        for line in path.read_text(encoding="utf-8").splitlines()
+        for message in _ASSERT_WITH_SETUP.findall(line.split("//", 1)[0])
+    ]
+    assert len(found) >= 6, "the scan is broken"
+    wrong = [m for m in found if not any(ours in m for ours in _OURS)]
+    assert not wrong, "give the step a STEP aspect with what it saw:\n" + "\n".join(
+        wrong
+    )

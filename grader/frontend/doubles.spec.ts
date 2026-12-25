@@ -77,7 +77,7 @@ test("[F33] REQ-DOUBLES — a double lets the player make four moves", async ({ 
   // than be handed a mid-move position that no roll ever reached.
   await page.request.post("/api/debug/roll", { data: { dice: [6, 6, 6, 6] } });
   await rollAndCheck(page, [6, 6, 6, 6], () => page.getByTestId("rollBtn").click());
-  await expect(page.locator('[data-testid="board"]'), "[aspect: nomove] [needs: P103]").toBeVisible();
+  await boardUp(page, "after I'd rolled a double");
 
   const firstMove = "[aspect: nomove] [needs: REQ-HINT/hint F03 F92]";
   const movesMade = ["", "[aspect: one]", "[aspect: two]", "[aspect: three]"];
@@ -118,6 +118,8 @@ test("[F33] REQ-DOUBLES — a double lets the player make four moves", async ({ 
         await waitForBoardSettled(page).catch(() => undefined);
       });
     } catch (err) {
+      // A click that played a move instead of picking a piece up is told as that.
+      if (/played a move$|with a move left to make$/m.test(String((err as Error)?.message ?? err))) throw err;
       // Whichever step stopped this move, what the player saw is how many
       // moves the double gave — so every failure inside the move says so.
       throw new Error(`move ${played} ${told}: ${(err as Error).message}`);
@@ -134,7 +136,8 @@ test("[F33] REQ-DOUBLES — a double lets the player make four moves", async ({ 
     if (left < 4 - played && sent > 1) {
       expect.soft(sent, `[aspect: twicewhere] one click on a hint sent ${sent} moves to /api/move`).toBeLessThanOrEqual(1);
     }
-    expect(left, "[aspect: twice] one click played more than one move of the double").toBe(4 - played);
+    const used = 4 - played + 1 - left;
+    expect(left, `[aspect: twice] ${seenMarker(`${used} of my four moves were used up`)} one click played more than one move of the double`).toBe(4 - played);
   }
 
   // All four dice were played through the UI: the server holds nothing left.
@@ -232,6 +235,7 @@ test("[F39] REQ-DICE — a roll shows two dice, and two different numbers give t
     try {
       return await withinSeconds(25, tryMove);
     } catch (err) {
+      if (/played a move$|with a move left to make$/m.test(String((err as Error)?.message ?? err))) throw err;
       throw new Error(`${told}: ${(err as Error).message}`);
     }
   };
@@ -251,6 +255,7 @@ test("[F39] REQ-DICE — a roll shows two dice, and two different numbers give t
   // A click that never comes back is not "no move": the game froze on it, and a
   // frozen page used to pass here (WO-LI-HIDDEN-FREEZE-SWEEP).
   const third = await withinSeconds(25, tryMove).catch((err: Error) => err);
+  if (third instanceof Error && !third.message.startsWith("gave up after")) throw third;
   expect(
     third instanceof Error,
     `[aspect: frozen] [needs: F45] after two moves of a 5-6, clicking a piece again ${third instanceof Error ? third.message : ""}`,
@@ -294,5 +299,5 @@ test("[F39] REQ-DICE — a roll shows two dice, and two different numbers give t
     .toBeGreaterThanOrEqual(2);
   const drawn = await landedDice(page);
   expect(drawn, `[aspect: nodice] [needs: REQ-RENDER/die F61] ${seenMarker("I'd rolled a double and counted fewer than two")} fewer than two dice after rolling a double`).toBeGreaterThanOrEqual(2);
-  expect(drawn, "[aspect: double] [needs: F45] more than two dice on screen after rolling a double").toBeLessThanOrEqual(2);
+  expect(drawn, `[aspect: double] [needs: F45] ${seenMarker(`I count ${drawn}`)} more than two dice on screen after rolling a double`).toBeLessThanOrEqual(2);
 });

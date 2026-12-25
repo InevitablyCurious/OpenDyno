@@ -1,1 +1,1 @@
-We tied on the opening roll again and the game froze again; pressing Roll still did nothing.
+We tied on the opening roll again and the game froze again; pressing Roll still did nothing. I expect the message to read "Tie — roll again", the two dice to stay up, and the game to wait for me to press Roll.

@@ -1,1 +1,1 @@
-The computer turned down my double again and the pop-up's title still doesn't say I won.
+The computer turned down my double again and the pop-up's title still doesn't say I won. I expect the game to end there with me as the winner: a pop-up with the word "win" in its title, and a message saying the computer declined.

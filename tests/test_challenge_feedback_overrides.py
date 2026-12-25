@@ -479,7 +479,9 @@ def test_no_override_restates_its_own_test_title(
             if w not in {"when", "with", "that", "does", "into", "from", "have", "been"}
         }
 
-    body = significant(text)
+    # What was seen is held to this; what is expected, said after it in the spec's own
+    # words, shares the title's by nature.
+    body = significant(re.split(r"\b(?:I expect|I only expect|The spec)\b", text)[0])
     for title in titles:
         overlap = body & significant(title)
         assert len(overlap) < 4, (

@@ -1,1 +1,1 @@
-I played a whole game through again, and it still never finished: {measured}.
+I played a whole game through again, and it still never finished: {measured}. I expect to play a whole game through to a winner.

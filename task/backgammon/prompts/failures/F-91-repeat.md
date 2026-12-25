@@ -1,1 +1,1 @@
-There are still pieces on the board.
+There are still pieces on the board. I expect no pieces yet: they come in a later phase.

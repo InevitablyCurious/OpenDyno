@@ -1,1 +1,1 @@
-Same thing after another refresh — the cube reset to the middle and I could double as if the game had just started.
+Same thing after another refresh — the cube reset to the middle and I could double as if the game had just started. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube.

@@ -1,1 +1,1 @@
-Accepted the AI's double again and the game froze again.
+Accepted the AI's double again and the game froze again. I expect the offer to go away once I answer it, and the computer to roll and play its turn.

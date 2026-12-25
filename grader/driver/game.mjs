@@ -393,6 +393,15 @@ export async function playGame(options) {
     };
   }
 
+  // The click that should have picked a piece up played a move by itself (run 1798213932: the
+  // page kept the last piece's moves): said as that, never as hints that didn't come.
+  async function movedInstead(m, before) {
+    const now = await rt.readState(baseUrl).catch(() => null);
+    if (now && !sameBoard(now, before)) {
+      fail(`a move was played by the click that went to pick up the piece on ${m.from} (move ${m.from}->${m.to}, die ${m.die})`);
+    }
+  }
+
   // Play one white move on exactly ONE affordance, chosen by the rotation —
   // never falling back from one to another. A picked-up source must show hints
   // (its own failure if none appear). A path that issues no POST /api/move
@@ -419,6 +428,7 @@ export async function playGame(options) {
       hintCount = await page.locator('[data-testid="hint"]').count();
     } catch {
       paths[affordance].failures += 1;
+      await movedInstead(m, before);
       fail(
         `no hints appeared when I picked up the piece on ${m.from} ` +
           `(move ${m.from}->${m.to}, die ${m.die})`,
@@ -426,6 +436,7 @@ export async function playGame(options) {
     }
     if (hintCount === 0) {
       paths[affordance].failures += 1;
+      await movedInstead(m, before);
       fail(
         `no hints appeared when I picked up the piece on ${m.from} ` +
           `(move ${m.from}->${m.to}, die ${m.die})`,

@@ -1,1 +1,1 @@
-I pressed Roll again and still nothing happened.
+I pressed Roll again and still nothing happened. I expect Roll to throw my dice when it's my turn to roll.

@@ -1,1 +1,1 @@
-Same thing again: reaching the game by its other address still gives me an empty board.
+Same thing again: reaching the game by its other address still gives me an empty board. I expect the game to work the same at localhost and at 127.0.0.1.

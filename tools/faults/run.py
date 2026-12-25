@@ -260,6 +260,12 @@ def evaluate(row, report, rendered) -> tuple[str, str]:
                 f"told {expected_token}, and also {describe(visible[1:])}; "
                 f"expected also {', '.join(also) or 'nothing'}"
             )
+    elif missing := set(told.get("also", [])) - {_label(line) for line in visible[1:]}:
+        # A page fault is met by several checks: the ones a row names must meet it too.
+        return "FAIL", (
+            f"told {expected_token}, but not {', '.join(sorted(missing))}; "
+            f"also told: {describe(visible[1:]) or 'nothing'}"
+        )
     if not text_result.ok:
         return "FAIL", "text assertion failed: " + "; ".join(text_result.problems)
     untrue = [

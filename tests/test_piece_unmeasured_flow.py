@@ -351,6 +351,7 @@ def test_setup_alarm_on_a_piece_pauses_then_release_regrades_and_never_voids(
         monkeypatch,
         _pass(),
         _setup_alarm_report(),  # [setup] step failed while its needs passed
+        _setup_alarm_report(),  # graded once more by itself: the same again
         _pass(),  # release re-grades and passes
     )
 
@@ -365,7 +366,7 @@ def test_setup_alarm_on_a_piece_pauses_then_release_regrades_and_never_voids(
     assert h.agent.phases() == ["initial-chunk-1", "initial-chunk-2"], (
         "the model is told nothing"
     )
-    assert [c.get("attempt") for c in h.grades.calls] == [1, 2, 3]
+    assert [c.get("attempt") for c in h.grades.calls] == [1, 2, 3, 4]
     assert not [e for e in result.piece_events if e["type"] in {"rollback", "restore"}]
     assert cell_void({"terminal_reason": result.termination_reason})["is_void"] is False
     assert result.termination_reason == "gates_green"

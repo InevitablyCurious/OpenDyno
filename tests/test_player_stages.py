@@ -319,7 +319,7 @@ def test_moves_after_the_first_are_the_doubles_checks_own_finding() -> None:
     label, _ = ChallengeRunner._told_label(
         _doubles("move 3: no hint appeared [aspect: two]"), pass_kind="first"
     )
-    assert label == "I rolled a double and could only make two moves."
+    assert label.startswith("I rolled a double and could only make two moves.")
 
 
 # ── Every marker in the graded suite resolves ────────────────────────────────

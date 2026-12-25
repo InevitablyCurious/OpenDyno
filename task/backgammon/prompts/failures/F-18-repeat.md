@@ -1,1 +1,1 @@
-Rolled again, reloaded, and the dice still didn't come back as what I'd rolled.
+Rolled again, reloaded, and the dice still didn't come back as what I'd rolled. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube.

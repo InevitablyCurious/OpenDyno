@@ -257,7 +257,7 @@ EXCEPTIONS_1 = ExceptionList(
             "is only the type narrowing -- no assertion is abandoned",
         ),
         entry(
-            "grader/frontend/core.spec.ts revealHints: if (shown) return;",
+            "grader/frontend/core.spec.ts empty: if (shown) return;",
             "revealHints: the helper's own loop exit once hints showed; the throw "
             "after the loop is the failure, so nothing is abandoned",
         ),
@@ -330,11 +330,6 @@ EXCEPTIONS_2 = ExceptionList(
             "G24: a throw drops the race from `wouldDouble` and the check ends on "
             "`expect(wouldDouble).toEqual([])` -- a negative assertion that an "
             "empty list passes (OFFENDER: the offer is judged never lost)",
-        ),
-        entry(
-            "grader/frontend/core.spec.ts on13: catch { }",
-            "the helper's throw is swallowed on purpose so the marked "
-            "`[needs: REQ-HINT/hint]` poll below is the assertion that fails",
         ),
         entry(
             "grader/frontend/core.spec.ts F60: catch { }",

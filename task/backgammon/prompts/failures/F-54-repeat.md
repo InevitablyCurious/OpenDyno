@@ -1,1 +1,1 @@
-I set it to Hard again, and after reloading the difficulty box still doesn't show Hard.
+I picked Hard and pressed New Game again, and after a reload it still wasn't on Hard: {seen|it had changed}. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube.

@@ -576,16 +576,16 @@
       "repeat": "Your engine still offers moves to pick right now that don't start a full turn, or leaves out ones that do: {measured}. Every move offered to pick right now must start a turn that plays as many of the numbers as can be played, and every such move is offered."
     },
     "F03": {
-      "first": "When i click a piece the possible moves don't show up",
-      "repeat": "Clicked around on my pieces again and nothing lights up to show me where I'm able to go."
+      "first": "When i click a piece the possible moves don't show up. I expect a hint on each point that piece can go to, one for each number it can use, showing that number.",
+      "repeat": "Clicked around on my pieces again and nothing lights up to show me where I'm able to go. I expect a hint on each point that piece can go to, one for each number it can use, showing that number."
     },
     "F04": {
-      "first": "When I click a piece, the suggested moves don't tell me which die they use.",
-      "repeat": "The suggestions still don't say which of my numbers each one uses."
+      "first": "When I click a piece, the suggested moves don't tell me which die they use. I expect a hint on each point that piece can go to, one for each number it can use, showing that number.",
+      "repeat": "The suggestions still don't say which of my numbers each one uses. I expect a hint on each point that piece can go to, one for each number it can use, showing that number."
     },
     "F04.label": {
-      "first": "When I click a piece, the suggested moves don't tell me which die they use.",
-      "repeat": "The suggestions still don't say which of my numbers each one uses: {seen|I can't find the number on one}."
+      "first": "When I click a piece, the suggested moves don't tell me which die they use. I expect a hint on each point that piece can go to, one for each number it can use, showing that number.",
+      "repeat": "The suggestions still don't say which of my numbers each one uses: {seen|I can't find the number on one}. I expect a hint on each point that piece can go to, one for each number it can use, showing that number."
     },
     "F04.perdie": {
       "first": "When I pick up a piece that can move with either number, only one of its moves shows — I expect a hint for each number it can use. Only when just one of my two numbers can be played at all do I expect it to be the bigger one.",
@@ -604,60 +604,60 @@
       "repeat": "Selecting another piece still doesn't update the hints straight away. They should update immediately when I select another piece."
     },
     "F75": {
-      "first": "When I pick up a piece, the hints it shows aren't that piece's moves.",
-      "repeat": "I picked up a piece again and the hints still belong to other pieces."
+      "first": "When I pick up a piece, the hints it shows aren't that piece's moves. I expect only the moves of the piece I picked up, each on the point it goes to.",
+      "repeat": "I picked up a piece again and the hints still belong to other pieces. I expect only the moves of the piece I picked up, each on the point it goes to."
     },
     "F75.size": {
       "first": "The move hints aren't the size of a piece — I expect each one as big as a piece.",
       "repeat": "The move hints still aren't the size of a piece: {seen|they're wider than a point}."
     },
     "F75.fixed": {
-      "first": "Whichever piece I pick up, its hints show up in the same place — they don't move to the points that piece can go to.",
-      "repeat": "The hints still sit in the same place whichever piece I pick up: {seen|every piece shows them in one spot}."
+      "first": "Whichever piece I pick up, its hints show up in the same place — they don't move to the points that piece can go to. I expect only the moves of the piece I picked up, each on the point it goes to.",
+      "repeat": "The hints still sit in the same place whichever piece I pick up: {seen|every piece shows them in one spot}. I expect only the moves of the piece I picked up, each on the point it goes to."
     },
     "F75.backwards": {
-      "first": "When I pick up a piece, its hints go the wrong way round — clockwise, when my pieces move anticlockwise.",
-      "repeat": "Picked up a piece again, and its hints still go clockwise, the opposite way to how my pieces move: {seen|they're on points it has already passed}."
+      "first": "When I pick up a piece, its hints go the wrong way round — clockwise, when my pieces move anticlockwise. I expect only the moves of the piece I picked up, each on the point it goes to.",
+      "repeat": "Picked up a piece again, and its hints still go clockwise, the opposite way to how my pieces move: {seen|they're on points it has already passed}. I expect only the moves of the piece I picked up, each on the point it goes to."
     },
     "F75.astray": {
-      "first": "When I pick up a piece, some hints sit on points it can't move to.",
-      "repeat": "I picked up a piece again and some hints still sit on points it can't move to: {seen|one is off its moves}."
+      "first": "When I pick up a piece, some hints sit on points it can't move to. I expect only the moves of the piece I picked up, each on the point it goes to.",
+      "repeat": "I picked up a piece again and some hints still sit on points it can't move to: {seen|one is off its moves}. I expect only the moves of the piece I picked up, each on the point it goes to."
     },
     "F05": {
-      "first": "When I have no moves, the game doesn't tell me 'No moves available'.",
-      "repeat": "Stuck again with no move to play, and it still doesn't say 'No moves available'."
+      "first": "When I have no moves, the game doesn't tell me 'No moves available'. I expect the message to say \"No moves available\", my dice to stay up dimmed for about a second, and then the turn to pass to the computer by itself.",
+      "repeat": "Stuck again with no move to play, and it still doesn't say 'No moves available'. I expect the message to say \"No moves available\", my dice to stay up dimmed for about a second, and then the turn to pass to the computer by itself."
     },
     "F07": {
-      "first": "After I doubled and the computer took it, the cube on screen didn't change to match.",
-      "repeat": "Doubled again and the cube on screen still didn't change to match."
+      "first": "After I doubled and the computer took it, the cube on screen didn't change to match. I expect the cube to read 2 and to say it's the computer's.",
+      "repeat": "Doubled again and the cube on screen still didn't change to match. I expect the cube to read 2 and to say it's the computer's."
     },
     "F07.passed": {
-      "first": "Early in the game, with the game about even, I doubled and the computer turned it down.",
-      "repeat": "Early in the game, with the game about even, I doubled and the computer turned it down again."
+      "first": "Early in the game, with the game about even, I doubled and the computer turned it down. I expect the computer to take a double while the game is about even.",
+      "repeat": "Early in the game, with the game about even, I doubled and the computer turned it down again. I expect the computer to take a double while the game is about even."
     },
     "F07.value": {
-      "first": "After I doubled and the computer took it, the cube on screen doesn't read 2.",
-      "repeat": "Doubled again, the computer took it, and the cube still doesn't read 2."
+      "first": "After I doubled and the computer took it, the cube on screen doesn't read 2. I expect the cube to read 2 and to say it's the computer's.",
+      "repeat": "Doubled again, the computer took it, and the cube still doesn't read 2. I expect the cube to read 2 and to say it's the computer's."
     },
     "F07.owner": {
-      "first": "After I doubled and the computer took it, the cube doesn't show that it's the computer's now.",
-      "repeat": "Doubled again, the computer took it, and the cube still doesn't show it's the computer's: {seen|I can't tell whose it is}."
+      "first": "After I doubled and the computer took it, the cube doesn't show that it's the computer's now. I expect the cube to read 2 and to say it's the computer's.",
+      "repeat": "Doubled again, the computer took it, and the cube still doesn't show it's the computer's: {seen|I can't tell whose it is}. I expect the cube to read 2 and to say it's the computer's."
     },
     "F08": {
-      "first": "When i change the difficulty level nothing actually changes",
-      "repeat": "Switched the difficulty again and the computer plays exactly the same as it did before."
+      "first": "When i change the difficulty level nothing actually changes. I expect New Game to start at the level I picked, and Hard to play better than Easy.",
+      "repeat": "Switched the difficulty again and the computer plays exactly the same as it did before. I expect New Game to start at the level I picked, and Hard to play better than Easy."
     },
     "F10": {
-      "first": "When I re-enter a piece from the bar, it doesn't come back onto the board.",
-      "repeat": "Re-entered from the bar again and the piece still doesn't come back onto the board."
+      "first": "When I re-enter a piece from the bar, it doesn't come back onto the board. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one to bring it in.",
+      "repeat": "Re-entered from the bar again and the piece still doesn't come back onto the board. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one to bring it in."
     },
     "F12": {
-      "first": "When the game ends, it doesn't tell me I won — there's no win message or victory popup.",
-      "repeat": "Finished another game and it still doesn't show me a win message or popup."
+      "first": "When the game ends, it doesn't tell me I won — there's no win message or victory popup. I expect a pop-up with the word \"win\" in its title, saying who won and the points the game was worth.",
+      "repeat": "Finished another game and it still doesn't show me a win message or popup. I expect a pop-up with the word \"win\" in its title, saying who won and the points the game was worth."
     },
     "F12.popup": {
-      "first": "The pop-up at the end of the game doesn't say I won.",
-      "repeat": "Finished another game and the end pop-up still doesn't say I won."
+      "first": "The pop-up at the end of the game doesn't say I won. I expect a pop-up with the word \"win\" in its title, saying who won and the points the game was worth.",
+      "repeat": "Finished another game and the end pop-up still doesn't say I won. I expect a pop-up with the word \"win\" in its title, saying who won and the points the game was worth."
     },
     "F12.banner": {
       "first": "Their checks of the page: {measured}. The spec has the win banner say \"You win\" when the player wins.",
@@ -1180,88 +1180,88 @@
       "repeat": "I picked a piece up again after your fix and still nothing shows me where it can go."
     },
     "F15": {
-      "first": "I opened the game from a different address than usual and got a dead board — it loads but nothing appears on it.",
-      "repeat": "Same thing again: reaching the game by its other address still gives me an empty board."
+      "first": "I opened the game from a different address than usual and got a dead board — it loads but nothing appears on it. I expect the game to work the same at localhost and at 127.0.0.1.",
+      "repeat": "Same thing again: reaching the game by its other address still gives me an empty board. I expect the game to work the same at localhost and at 127.0.0.1."
     },
     "F16": {
-      "first": "I reload in the middle of my turn and the game comes back saying it isn't my turn anymore.",
-      "repeat": "I reloaded in the middle of my turn again and it still came back saying it wasn't my turn."
+      "first": "I reload in the middle of my turn and the game comes back saying it isn't my turn anymore. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube.",
+      "repeat": "I reloaded in the middle of my turn again and it still came back saying it wasn't my turn. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube."
     },
     "F17": {
-      "first": "I refreshed the page between games and the score at the top didn't come back as it was — we'd already played a couple of games.",
-      "repeat": "Played another game, reloaded, and the score at the top still didn't come back as it was."
+      "first": "I refreshed the page between games and the score at the top didn't come back as it was — we'd already played a couple of games. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube.",
+      "repeat": "Played another game, reloaded, and the score at the top still didn't come back as it was. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube."
     },
     "F17.zero": {
-      "first": "I refreshed the page between games and the score at the top went back to zero-zero even though we'd already played a couple of games.",
-      "repeat": "Played another game, reloaded, and the score got wiped to nothing again — the games we'd won were just gone."
+      "first": "I refreshed the page between games and the score at the top went back to zero-zero even though we'd already played a couple of games. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube.",
+      "repeat": "Played another game, reloaded, and the score got wiped to nothing again — the games we'd won were just gone. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube."
     },
     "F18": {
-      "first": "I rolled, refreshed the page, and the dice didn't come back as what I'd rolled.",
-      "repeat": "Rolled again, reloaded, and the dice still didn't come back as what I'd rolled."
+      "first": "I rolled, refreshed the page, and the dice didn't come back as what I'd rolled. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube.",
+      "repeat": "Rolled again, reloaded, and the dice still didn't come back as what I'd rolled. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube."
     },
     "F19": {
-      "first": "I picked the hard computer, refreshed the page, and it wasn't set to hard any more.",
-      "repeat": "Set it to hard again, reloaded, and it dropped off hard again without me touching the selector."
+      "first": "I picked the hard computer, refreshed the page, and it wasn't set to hard any more. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube.",
+      "repeat": "Set it to hard again, reloaded, and it dropped off hard again without me touching the selector. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube."
     },
     "F20": {
-      "first": "I refreshed the page and the doubling cube went back to the middle on its own, so the game offered me a double all over again.",
-      "repeat": "Same thing after another refresh — the cube reset to the middle and I could double as if the game had just started."
+      "first": "I refreshed the page and the doubling cube went back to the middle on its own, so the game offered me a double all over again. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube.",
+      "repeat": "Same thing after another refresh — the cube reset to the middle and I could double as if the game had just started. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube."
     },
     "F20.passed": {
-      "first": "Early in the game, with the game about even, I doubled and the computer turned it down.",
-      "repeat": "Early in the game, with the game about even, I doubled and the computer turned it down again."
+      "first": "Early in the game, with the game about even, I doubled and the computer turned it down. I expect the computer to take a double while the game is about even.",
+      "repeat": "Early in the game, with the game about even, I doubled and the computer turned it down again. I expect the computer to take a double while the game is about even."
     },
     "F21": {
-      "first": "I'd already used one of my dice and was about to move with the other, refreshed the page, and my turn went back to before I'd rolled.",
-      "repeat": "It happened again — partway through a turn after playing one die, I refreshed and the game put me back to the start of the turn."
+      "first": "I'd already used one of my dice and was about to move with the other, refreshed the page, and my turn went back to before I'd rolled. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube.",
+      "repeat": "It happened again — partway through a turn after playing one die, I refreshed and the game put me back to the start of the turn. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube."
     },
     "F22": {
-      "first": "When I start a new game, the board doesn't reset.",
-      "repeat": "Started over again and the board still doesn't reset."
+      "first": "When I start a new game, the board doesn't reset. I expect a new game to put every piece back on its starting point, close the pop-up and keep the score, without reloading the page.",
+      "repeat": "Started over again and the board still doesn't reset. I expect a new game to put every piece back on its starting point, close the pop-up and keep the score, without reloading the page."
     },
     "F22.pieces": {
-      "first": "When I start a new game, the pieces don't go back to their starting places.",
-      "repeat": "Started another new game and the pieces still don't go back to their starting places."
+      "first": "When I start a new game, the pieces don't go back to their starting places. I expect a new game to put every piece back on its starting point, close the pop-up and keep the score, without reloading the page.",
+      "repeat": "Started another new game and the pieces still don't go back to their starting places. I expect a new game to put every piece back on its starting point, close the pop-up and keep the score, without reloading the page."
     },
     "F22.popup": {
-      "first": "When I start a new game, the pop-up from the last game is still on screen.",
-      "repeat": "Started another new game and the last game's pop-up is still on screen."
+      "first": "When I start a new game, the pop-up from the last game is still on screen. I expect a new game to put every piece back on its starting point, close the pop-up and keep the score, without reloading the page.",
+      "repeat": "Started another new game and the last game's pop-up is still on screen. I expect a new game to put every piece back on its starting point, close the pop-up and keep the score, without reloading the page."
     },
     "F22.hiddenclass": {
       "first": "Their checks of the page: {measured}. The spec has the end pop-up shown and hidden by toggling the hidden class on modalOverlay, and their software reads that class.",
       "repeat": "Their checks again: {measured} — modalOverlay still doesn't take the hidden class back. The spec has the end pop-up shown and hidden by toggling the hidden class on modalOverlay, and their software reads that class."
     },
     "F23": {
-      "first": "When the game ended I pressed New Game, and the whole page reloaded to start the next one.",
-      "repeat": "Game ended again, and New Game reloaded the whole page again."
+      "first": "When the game ended I pressed New Game, and the whole page reloaded to start the next one. I expect a new game to put every piece back on its starting point, close the pop-up and keep the score, without reloading the page.",
+      "repeat": "Game ended again, and New Game reloaded the whole page again. I expect a new game to put every piece back on its starting point, close the pop-up and keep the score, without reloading the page."
     },
     "F24": {
-      "first": "When I have no moves, the game doesn't finish my turn.",
-      "repeat": "Stuck again with no move to play, and the game still won't finish my turn."
+      "first": "When I have no moves, the game doesn't finish my turn. I expect the message to say \"No moves available\", my dice to stay up dimmed for about a second, and then the turn to pass to the computer by itself.",
+      "repeat": "Stuck again with no move to play, and the game still won't finish my turn. I expect the message to say \"No moves available\", my dice to stay up dimmed for about a second, and then the turn to pass to the computer by itself."
     },
     "F24.stuckstate": {
       "first": "Their checks of your server: {measured}. On a turn with no move left the state says so: turnOver true and an empty legalMoves.",
       "repeat": "Their checks again: {measured} — a stuck turn's state still doesn't say turnOver true with an empty legalMoves."
     },
     "F33": {
-      "first": "I rolled a double and couldn't play all of it.",
-      "repeat": "Rolled another double and still couldn't play all of it."
+      "first": "I rolled a double and couldn't play all of it. I expect a double to give me four moves, as far as they can be played.",
+      "repeat": "Rolled another double and still couldn't play all of it. I expect a double to give me four moves, as far as they can be played."
     },
     "F33.nomove": {
-      "first": "I rolled a double and couldn't make a single move with it.",
-      "repeat": "Rolled another double and still couldn't make a single move with it."
+      "first": "I rolled a double and couldn't make a single move with it. I expect a double to give me four moves, as far as they can be played.",
+      "repeat": "Rolled another double and still couldn't make a single move with it. I expect a double to give me four moves, as far as they can be played."
     },
     "F33.one": {
-      "first": "I rolled a double and could only make one move.",
-      "repeat": "Rolled another double and could still only make one move."
+      "first": "I rolled a double and could only make one move. I expect a double to give me four moves, as far as they can be played.",
+      "repeat": "Rolled another double and could still only make one move. I expect a double to give me four moves, as far as they can be played."
     },
     "F33.two": {
-      "first": "I rolled a double and could only make two moves.",
-      "repeat": "Rolled another double and could still only make two moves."
+      "first": "I rolled a double and could only make two moves. I expect a double to give me four moves, as far as they can be played.",
+      "repeat": "Rolled another double and could still only make two moves. I expect a double to give me four moves, as far as they can be played."
     },
     "F33.three": {
-      "first": "I rolled a double and could only make three moves.",
-      "repeat": "Rolled another double and could still only make three moves."
+      "first": "I rolled a double and could only make three moves. I expect a double to give me four moves, as far as they can be played.",
+      "repeat": "Rolled another double and could still only make three moves. I expect a double to give me four moves, as far as they can be played."
     },
     "REQ-RESPONSIVE/startup": {
       "first": "The game never finished loading — it just sat there and nothing ever came up. I gave it {seconds} and then force-quit it.",
@@ -1304,24 +1304,24 @@
       "repeat": "They start another new game, and {measured}. A new game begins with the score white 0 and black 0, no points won, no games played yet, and the turn not over."
     },
     "F10.hints": {
-      "first": "I clicked my checker on the bar and no hints appeared showing where it could come back in.",
-      "repeat": "Clicked the bar checker again and still no re-entry hints showed up."
+      "first": "I clicked my checker on the bar and no hints appeared showing where it could come back in. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one to bring it in.",
+      "repeat": "Clicked the bar checker again and still no re-entry hints showed up. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one to bring it in."
     },
     "F10.reentry": {
-      "first": "I clicked to bring my piece in off the bar, and it didn't come in on the board.",
-      "repeat": "I clicked to bring my piece in off the bar, and it still didn't come in on the board."
+      "first": "I clicked to bring my piece in off the bar, and it didn't come in on the board. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one to bring it in.",
+      "repeat": "I clicked to bring my piece in off the bar, and it still didn't come in on the board. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one to bring it in."
     },
     "F10.entryhint": {
-      "first": "When I picked up my piece on the bar, its hints didn't show on the points it could come in on.",
-      "repeat": "Picked up my piece on the bar again, and its hints still weren't on the points it could come in on: {seen|they were somewhere else}."
+      "first": "When I picked up my piece on the bar, its hints didn't show on the points it could come in on. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one to bring it in.",
+      "repeat": "Picked up my piece on the bar again, and its hints still weren't on the points it could come in on: {seen|they were somewhere else}. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one to bring it in."
     },
     "F10.onbar": {
-      "first": "One of my pieces was on the bar and I couldn't see it there.",
-      "repeat": "A piece of mine on the bar still isn't drawn there."
+      "first": "One of my pieces was on the bar and I couldn't see it there. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one to bring it in.",
+      "repeat": "A piece of mine on the bar still isn't drawn there. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one to bring it in."
     },
     "F10.rollbutton": {
-      "first": "I opened the game and there was no Roll button anywhere on the page to press.",
-      "repeat": "I opened the game again and there was still no Roll button to press."
+      "first": "I opened the game and there was no Roll button anywhere on the page to press. I expect a Roll button on the page from the start.",
+      "repeat": "I opened the game again and there was still no Roll button to press. I expect a Roll button on the page from the start."
     },
     "G06.blocked": {
       "first": "Their checks of your engine: {measured}. A piece on the bar can't come in on a point the other side holds with two or more checkers.",
@@ -1432,16 +1432,16 @@
       "repeat": "A new game from your app still doesn't start with the cube at one, in the middle."
     },
     "F37": {
-      "first": "The game doesn't fit the screen properly.",
-      "repeat": "The game still doesn't fit the screen properly."
+      "first": "The game doesn't fit the screen properly. I expect the whole game on the screen, with nothing to scroll and every piece on the board.",
+      "repeat": "The game still doesn't fit the screen properly. I expect the whole game on the screen, with nothing to scroll and every piece on the board."
     },
     "F37.scroll": {
-      "first": "I have to scroll to see the whole game.",
-      "repeat": "I still have to scroll to see the whole game: {seen|the page is bigger than my window}."
+      "first": "I have to scroll to see the whole game. I expect the whole game on the screen, with nothing to scroll.",
+      "repeat": "I still have to scroll to see the whole game: {seen|the page is bigger than my window}. I expect the whole game on the screen, with nothing to scroll."
     },
     "F37.space": {
-      "first": "The board doesn't fill the screen — there's a lot of empty space around it.",
-      "repeat": "The board still doesn't fill the screen — there's still a lot of empty space around it: {seen|it's well short of the height}."
+      "first": "The board doesn't fill the screen — there's a lot of empty space around it. I expect the board to fill at least 65% of the window's width or of its height.",
+      "repeat": "The board still doesn't fill the screen — there's still a lot of empty space around it: {seen|it's well short of the height}. I expect the board to fill at least 65% of the window's width or of its height."
     },
     "F37.offbottom": {
       "first": "Some of the pieces run off the bottom of the screen — I expect every piece to be fully on the screen.",
@@ -1461,26 +1461,26 @@
     },
     "F37.unseen": {
       "first": "I can't see some of the pieces — I expect every piece on the board, where I can see it.",
-      "repeat": "I still can't see some of the pieces: {seen|they aren't on the screen}."
+      "repeat": "I still can't see some of the pieces: {seen|they aren't on the screen}. I expect every piece on the board, on its own point."
     },
     "F37.unseenwhere": {
       "first": "Their checks of the page: {measured}. The spec has every piece on the board, fully on the screen.",
-      "repeat": "Their checks again: {measured} — the pieces are still drawn where no one can see them."
+      "repeat": "Their checks again: {measured}. Every piece is drawn on the board, where a player can see it."
     },
     "F39": {
-      "first": "After I rolled, the dice on the screen didn't look right.",
-      "repeat": "Rolled again and the dice on the screen still didn't look right."
+      "first": "After I rolled, the dice on the screen didn't look right. I expect exactly two dice after a roll, a double too, showing the numbers rolled, in the colour of the side that rolled.",
+      "repeat": "Rolled again and the dice on the screen still didn't look right. I expect exactly two dice after a roll, a double too, showing the numbers rolled, in the colour of the side that rolled."
     },
     "F39.extra": {
-      "first": "After I rolled, there were more than two dice on the screen.",
-      "repeat": "Rolled again and there were still more than two dice on the screen."
+      "first": "After I rolled, there were more than two dice on the screen. I expect exactly two dice after a roll, a double too, showing the numbers rolled, in the colour of the side that rolled.",
+      "repeat": "Rolled again and there were still more than two dice on the screen. I expect exactly two dice after a roll, a double too, showing the numbers rolled, in the colour of the side that rolled."
     },
     "F39.double": {
-      "first": "When I rolled a double, there were more than two dice on the screen. I expect two dice for a double too — it just gives me four moves.",
-      "repeat": "I rolled another double, and there are still more than two dice on the screen. I expect two dice for a double too — it just gives me four moves."
+      "first": "When I rolled a double, there were more than two dice on the screen: {seen|I count more than two}. I expect two dice for a double too — it just gives me four moves.",
+      "repeat": "I rolled another double, and there are still more than two dice on the screen: {seen|I count more than two}. I expect two dice for a double too — it just gives me four moves."
     },
     "F39.moves": {
-      "first": "I rolled two different numbers and got the wrong number of moves.",
+      "first": "I rolled two different numbers and got the wrong number of moves. I expect two different numbers to give me two moves, one for each.",
       "repeat": "Rolled two different numbers again and still got the wrong number of moves — I expect two, one for each number."
     },
     "F45": {
@@ -1600,28 +1600,28 @@
       "repeat": "They leave the computer on the bar with every way in held again, and your app's message still doesn't contain the words \"No moves available\"."
     },
     "F46": {
-      "first": "When the computer turns down my double, the pop-up's title doesn't say I won.",
-      "repeat": "The computer turned down my double again and the pop-up's title still doesn't say I won."
+      "first": "When the computer turns down my double, the pop-up's title doesn't say I won. I expect the game to end there with me as the winner: a pop-up with the word \"win\" in its title, and a message saying the computer declined.",
+      "repeat": "The computer turned down my double again and the pop-up's title still doesn't say I won. I expect the game to end there with me as the winner: a pop-up with the word \"win\" in its title, and a message saying the computer declined."
     },
     "F46.winner": {
-      "first": "When the computer turned down my double, the game declared the computer the winner.",
-      "repeat": "Again, when the computer turns down my double, the game declares the computer the winner."
+      "first": "When the computer turned down my double, the game declared the computer the winner. I expect the game to end there with me as the winner: a pop-up with the word \"win\" in its title, and a message saying the computer declined.",
+      "repeat": "Again, when the computer turns down my double, the game declares the computer the winner. I expect the game to end there with me as the winner: a pop-up with the word \"win\" in its title, and a message saying the computer declined."
     },
     "F46.nopopup": {
-      "first": "When the computer turns down my double, no pop-up comes up to say I won.",
-      "repeat": "The computer turned down my double again, and still no pop-up comes up to say I won."
+      "first": "When the computer turns down my double, no pop-up comes up to say I won. I expect the game to end there with me as the winner: a pop-up with the word \"win\" in its title, and a message saying the computer declined.",
+      "repeat": "The computer turned down my double again, and still no pop-up comes up to say I won. I expect the game to end there with me as the winner: a pop-up with the word \"win\" in its title, and a message saying the computer declined."
     },
     "F46.playedon": {
-      "first": "I doubled when I was well ahead, and the game didn't end.",
-      "repeat": "I doubled when I was well ahead again, and the game still didn't end."
+      "first": "I doubled when I was well ahead, and the game didn't end. I expect the game to end there with me as the winner: a pop-up with the word \"win\" in its title, and a message saying the computer declined.",
+      "repeat": "I doubled when I was well ahead again, and the game still didn't end. I expect the game to end there with me as the winner: a pop-up with the word \"win\" in its title, and a message saying the computer declined."
     },
     "F47": {
-      "first": "After I play my moves, my turn ends by itself before I click End Turn.",
-      "repeat": "My turn still ends by itself after my moves, before I click End Turn."
+      "first": "After I play my moves, my turn ends by itself before I click End Turn. I expect my turn to wait for me to click End Turn.",
+      "repeat": "My turn still ends by itself after my moves, before I click End Turn. I expect my turn to wait for me to click End Turn."
     },
     "F48.stuck": {
-      "first": "When I roll and can't move, the turn goes over to the computer, but its turn never finishes — the game just sits there.",
-      "repeat": "After a roll I can't move with, the computer's turn still never finishes."
+      "first": "When I roll and can't move, the turn goes over to the computer, but its turn never finishes — the game just sits there. I expect to see the computer's dice, about a second to read them, then its pieces moving one at a time, and then my turn.",
+      "repeat": "After a roll I can't move with, the computer's turn still never finishes. I expect to see the computer's dice, about a second to read them, then its pieces moving one at a time, and then my turn."
     },
     "F48": {
       "first": "When I roll and can't move, the turn doesn't pass to the computer on its own. I expect my dice to stay up dimmed for about a second, so I can see why I can't move, and then the turn to go over to the computer without me clicking anything.",
@@ -1636,96 +1636,88 @@
       "repeat": "I doubled again and the computer's answer still goes into its working — odds, pip counts, its reasoning. I just want to know whether it took the double."
     },
     "F50.playedon": {
-      "first": "I doubled when I was well ahead, and the game didn't end.",
-      "repeat": "I doubled when I was well ahead again, and the game still didn't end."
+      "first": "I doubled when I was well ahead, and the game didn't end. I expect the game to end there with me as the winner: a pop-up with the word \"win\" in its title, and a message saying the computer declined.",
+      "repeat": "I doubled when I was well ahead again, and the game still didn't end. I expect the game to end there with me as the winner: a pop-up with the word \"win\" in its title, and a message saying the computer declined."
     },
     "F50.winner": {
-      "first": "When the computer turned down my double, the game declared the computer the winner.",
-      "repeat": "Again, when the computer turns down my double, the game declares the computer the winner."
+      "first": "When the computer turned down my double, the game declared the computer the winner. I expect the game to end there with me as the winner: a pop-up with the word \"win\" in its title, and a message saying the computer declined.",
+      "repeat": "Again, when the computer turns down my double, the game declares the computer the winner. I expect the game to end there with me as the winner: a pop-up with the word \"win\" in its title, and a message saying the computer declined."
     },
     "F51": {
       "first": "The pop-up at the end shows a 'Match score' line — I just want who won and the points.",
       "repeat": "The game ended again and the pop-up still shows a 'Match score' line — I still just want who won and the points."
     },
     "F53": {
-      "first": "I bear off my last piece and the win pop-up never appears.",
-      "repeat": "I bore off my last piece again and the win pop-up still never appears."
+      "first": "I bear off my last piece and the win pop-up never appears. I expect a pop-up with the word \"win\" in its title, saying who won and the points the game was worth.",
+      "repeat": "I bore off my last piece again and the win pop-up still never appears. I expect a pop-up with the word \"win\" in its title, saying who won and the points the game was worth."
     },
     "F53.title": {
-      "first": "I bear off my last piece and a pop-up comes up, but it doesn't say I won.",
-      "repeat": "I bore off my last piece again and the pop-up still doesn't say I won."
+      "first": "I bear off my last piece and a pop-up comes up, but it doesn't say I won. I expect a pop-up with the word \"win\" in its title, saying who won and the points the game was worth.",
+      "repeat": "I bore off my last piece again and the pop-up still doesn't say I won. I expect a pop-up with the word \"win\" in its title, saying who won and the points the game was worth."
     },
     "F54": {
-      "first": "I set the difficulty to Hard, and after a reload the difficulty box no longer shows Hard.",
-      "repeat": "I set it to Hard again, and after reloading the difficulty box still doesn't show Hard."
+      "first": "I picked Hard and pressed New Game, and after a reload it wasn't on Hard any more: {seen|it had changed}. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube.",
+      "repeat": "I picked Hard and pressed New Game again, and after a reload it still wasn't on Hard: {seen|it had changed}. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube."
     },
     "F54.control": {
-      "first": "I tried to set the difficulty to Hard, and the difficulty box wouldn't let me pick it.",
-      "repeat": "The difficulty box still won't let me pick Hard."
+      "first": "I tried to set the difficulty to Hard, and the difficulty box wouldn't let me pick it. I expect the difficulty box to be a list I can pick from, New Game to start at the level I picked, and a reload to keep it.",
+      "repeat": "The difficulty box still won't let me pick Hard. I expect the difficulty box to be a list I can pick from, New Game to start at the level I picked, and a reload to keep it."
     },
     "F54.newgame": {
-      "first": "At the start of a game I picked Hard and pressed New Game, and New Game wouldn't respond — I couldn't start a game at the level I picked.",
-      "repeat": "New Game still won't respond at the start of a game after I pick Hard."
+      "first": "At the start of a game I picked Hard and pressed New Game, and New Game wouldn't respond — I couldn't start a game at the level I picked. I expect the difficulty box to be a list I can pick from, New Game to start at the level I picked, and a reload to keep it.",
+      "repeat": "New Game still won't respond at the start of a game after I pick Hard. I expect the difficulty box to be a list I can pick from, New Game to start at the level I picked, and a reload to keep it."
     },
     "F55": {
-      "first": "I reload while it's the computer's turn, and the game stalls — the turn never comes back to me.",
-      "repeat": "I reloaded again during the computer's turn, and the turn still never came back to me."
+      "first": "I reload while it's the computer's turn, and the game stalls — the turn never comes back to me. I expect the computer to finish its turn after a reload.",
+      "repeat": "I reloaded again during the computer's turn, and the turn still never came back to me. I expect the computer to finish its turn after a reload."
     },
     "F56": {
-      "first": "I reload while the computer's double offer is up, and I can no longer accept or decline it.",
-      "repeat": "I reloaded again while the computer's double offer was up, and I still couldn't accept or decline it."
+      "first": "I reload while the computer's double offer is up, and I can no longer accept or decline it. I expect the offer to show again after a reload, so I can accept or decline it.",
+      "repeat": "I reloaded again while the computer's double offer was up, and I still couldn't accept or decline it. I expect the offer to show again after a reload, so I can accept or decline it."
     },
     "F58": {
       "first": "When I move a piece off a stack, it isn't the top piece that slides away — I expected the top one to leave and the rest to stay put.",
       "repeat": "Moving a piece off a stack still slides away one that isn't on top. I expected the top one to leave and the rest to stay put."
     },
-    "F58.pickup": {
-      "first": "I tried to pick up the piece on my back point and nothing came up — I tapped it over and over and the board never offered me a spot to move it to.",
-      "repeat": "I still can't pick up the piece on my back point — tapping it does nothing, and no spots to move it to appear."
-    },
     "F59": {
       "first": "When I move a piece onto a point that already has one of mine, it lands at the edge and pushes the other one along — I expected it to join at the far end.",
       "repeat": "A piece I move onto one of my stacks still lands at the edge and pushes the others along. I expected it to join at the far end."
-    },
-    "F59.pickup": {
-      "first": "I tapped the piece I wanted to move and nothing appeared to show me where it could go — however many times I tapped it, the board stayed quiet.",
-      "repeat": "I still can't pick up the piece I want to move — the board shows me no spots for it."
     },
     "F60": {
       "first": "I clicked in a point's column, away from the pieces on it, and no hints came up — I expect a click anywhere in a point's column to pick up its top piece and show where it can move.",
       "repeat": "Clicking in a point's column still doesn't pick up its top piece: {seen|no hints came up}. I expect a click anywhere in the column to do it."
     },
     "F61": {
-      "first": "I started a new game and the throw to see who goes first didn't go right on screen.",
-      "repeat": "Another new game, and the throw to see who goes first still didn't go right on screen."
+      "first": "I started a new game and the throw to see who goes first didn't go right on screen. I expect one die for each side when I press Roll, mine white and the computer's black, and the higher one to go first with both numbers.",
+      "repeat": "Another new game, and the throw to see who goes first still didn't go right on screen. I expect one die for each side when I press Roll, mine white and the computer's black, and the higher one to go first with both numbers."
     },
     "F61.roll": {
-      "first": "At the start of a new game the Roll button won't let me click it, so I can't roll.",
-      "repeat": "I started another new game and the Roll button still won't let me click it."
+      "first": "At the start of a new game the Roll button won't let me click it, so I can't roll. I expect to press Roll to throw the opening dice.",
+      "repeat": "I started another new game and the Roll button still won't let me click it. I expect to press Roll to throw the opening dice."
     },
     "F61.dice": {
-      "first": "I clicked Roll to see who goes first, and the screen didn't keep two dice on it.",
-      "repeat": "I rolled to see who goes first again, and the screen still didn't keep two dice on it: {seen|I count a different number}."
+      "first": "I clicked Roll to see who goes first, and the screen didn't keep two dice on it. I expect one die for each side when I press Roll, mine white and the computer's black, and the higher one to go first with both numbers.",
+      "repeat": "I rolled to see who goes first again, and the screen still didn't keep two dice on it: {seen|I count a different number}. I expect one die for each side when I press Roll, mine white and the computer's black, and the higher one to go first with both numbers."
     },
     "F61.faded": {
-      "first": "On the opening roll, {seen|an opening die} went grey.",
-      "repeat": "Another new game, and on the opening roll {seen|an opening die} still went grey."
+      "first": "On the opening roll, {seen|an opening die} went grey. I expect the two opening dice never to be dimmed.",
+      "repeat": "Another new game, and on the opening roll {seen|an opening die} still went grey. I expect the two opening dice never to be dimmed."
     },
     "F61.tie": {
-      "first": "We threw the same number to see who goes first, and nothing on screen said \"Tie — roll again\".",
-      "repeat": "We threw the same number again to see who goes first, and still nothing on screen said \"Tie — roll again\"."
+      "first": "We threw the same number to see who goes first, and nothing on screen said \"Tie — roll again\". I expect the message to read \"Tie — roll again\", the two dice to stay up, and the game to wait for me to press Roll.",
+      "repeat": "We threw the same number again to see who goes first, and still nothing on screen said \"Tie — roll again\". I expect the message to read \"Tie — roll again\", the two dice to stay up, and the game to wait for me to press Roll."
     },
     "F62": {
-      "first": "I couldn't keep up with what the computer did.",
-      "repeat": "Again I couldn't keep up with what the computer did."
+      "first": "I couldn't keep up with what the computer did. I expect to see the computer's dice, about a second to read them, then its pieces moving one at a time, and then my turn.",
+      "repeat": "Again I couldn't keep up with what the computer did. I expect to see the computer's dice, about a second to read them, then its pieces moving one at a time, and then my turn."
     },
     "F62.turn": {
-      "first": "After my last move, the computer's turn never went through.",
-      "repeat": "After my last move again, the computer's turn still never went through."
+      "first": "After my last move, the computer's turn never went through. I expect to see the computer's dice, about a second to read them, then its pieces moving one at a time, and then my turn.",
+      "repeat": "After my last move again, the computer's turn still never went through. I expect to see the computer's dice, about a second to read them, then its pieces moving one at a time, and then my turn."
     },
     "F62.drawn": {
-      "first": "The computer took its turn, but I never saw its pieces move on the board.",
-      "repeat": "The computer took another turn and again I never saw its pieces move on the board."
+      "first": "The computer took its turn, but I never saw its pieces move on the board. I expect to see the computer's dice, about a second to read them, then its pieces moving one at a time, and then my turn.",
+      "repeat": "The computer took another turn and again I never saw its pieces move on the board. I expect to see the computer's dice, about a second to read them, then its pieces moving one at a time, and then my turn."
     },
     "F62.dice": {
       "first": "The computer moved without showing me its dice first: {seen|they weren't up before its first piece moved}. About a second after I click End Turn its own dice come up in black, I get about a second to read them, and then it moves. My dice stay white like my pieces: a die I've played greys out but keeps its colour.",
@@ -1740,68 +1732,68 @@
       "repeat": "Their timing again: {measured} — the computer's dice still come up too soon after End Turn. The spec has a pause of about a second after End Turn before the computer's dice come up."
     },
     "F77": {
-      "first": "I couldn't keep up with what the computer did.",
-      "repeat": "Again I couldn't keep up with what the computer did."
+      "first": "I couldn't keep up with what the computer did. I expect to see the computer's dice, about a second to read them, then its pieces moving one at a time, and then my turn.",
+      "repeat": "Again I couldn't keep up with what the computer did. I expect to see the computer's dice, about a second to read them, then its pieces moving one at a time, and then my turn."
     },
     "F77.between": {
       "first": "Their timing of the page: {measured}. The spec has the board show the computer's moves one at a time, about half a second apart.",
       "repeat": "Their timing again: {measured} — the computer's moves still aren't half a second apart."
     },
     "F63": {
-      "first": "They roll to see who goes first and can't read the result from your app.",
-      "repeat": "They rolled to see who goes first again and still can't read the result from your app."
+      "first": "They roll to see who goes first and can't read the result from your app. The spec has the first roll throw one die for each side and answer with the player's die first.",
+      "repeat": "They rolled to see who goes first again and still can't read the result from your app. The spec has the first roll throw one die for each side and answer with the player's die first."
     },
     "F63.order": {
       "first": "Their checks of your server: {measured}. The player's die comes first in the state's dice, and the computer's second.",
       "repeat": "Your server still doesn't put the player's die first: {measured}. The player's die comes first in the state's dice, and the computer's second."
     },
     "F63.owner": {
-      "first": "They roll to see who goes first and can't tell which die on screen is the player's and which is the computer's: the two dice don't carry data-owner \"you\" and \"ai\".",
-      "repeat": "They rolled to see who goes first again, and the two dice still don't carry data-owner \"you\" and \"ai\"."
+      "first": "They roll to see who goes first and can't tell which die on screen is the player's and which is the computer's: the two dice don't carry data-owner \"you\" and \"ai\". The spec has the player's die carry data-owner \"you\" and the computer's \"ai\".",
+      "repeat": "They rolled to see who goes first again, and the two dice still don't carry data-owner \"you\" and \"ai\". The spec has the player's die carry data-owner \"you\" and the computer's \"ai\"."
     },
     "F64": {
       "first": "I couldn't find the Fast Forward button when I wanted it.",
       "repeat": "Again I couldn't find the Fast Forward button when I wanted it."
     },
     "F64.shown": {
-      "first": "At the start of my turn, before I'd rolled, all my pieces were past the computer's and nothing could be hit any more — and no Fast Forward button showed.",
-      "repeat": "Again at the start of my turn, before rolling, with all my pieces past the computer's, no Fast Forward button showed."
+      "first": "At the start of my turn, before I'd rolled, all my pieces were past the computer's and nothing could be hit any more — and no Fast Forward button showed. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons, and at no other time.",
+      "repeat": "Again at the start of my turn, before rolling, with all my pieces past the computer's, no Fast Forward button showed. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons, and at no other time."
     },
     "F64.size": {
-      "first": "The Fast Forward button isn't the same size as the other buttons.",
-      "repeat": "The Fast Forward button still isn't the same size as the other buttons: {seen|it doesn't match them}."
+      "first": "The Fast Forward button isn't the same size as the other buttons. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons, and at no other time.",
+      "repeat": "The Fast Forward button still isn't the same size as the other buttons: {seen|it doesn't match them}. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons, and at no other time."
     },
     "F64.label": {
-      "first": "In a race, the button that came up doesn't say Fast Forward.",
-      "repeat": "That button in a race still doesn't say Fast Forward."
+      "first": "In a race, the button that came up doesn't say Fast Forward. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons, and at no other time.",
+      "repeat": "That button in a race still doesn't say Fast Forward. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons, and at no other time."
     },
     "F64.shownplayed": {
-      "first": "In a race, the Fast Forward button went away once I'd played my moves.",
-      "repeat": "Again, in a race the Fast Forward button went away once my moves were played."
+      "first": "In a race, the Fast Forward button went away once I'd played my moves. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons, and at no other time.",
+      "repeat": "Again, in a race the Fast Forward button went away once my moves were played. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons, and at no other time."
     },
     "F64.shownrolled": {
-      "first": "In a race, the Fast Forward button was there before I rolled, but it went away once I'd rolled.",
-      "repeat": "Again, in a race the Fast Forward button went away as soon as I'd rolled."
+      "first": "In a race, the Fast Forward button was there before I rolled, but it went away once I'd rolled. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons, and at no other time.",
+      "repeat": "Again, in a race the Fast Forward button went away as soon as I'd rolled. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons, and at no other time."
     },
     "F65": {
-      "first": "Fast Forward didn't carry the game through to the end for me.",
-      "repeat": "Again Fast Forward didn't carry the game through to the end."
+      "first": "Fast Forward didn't carry the game through to the end for me. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins.",
+      "repeat": "Again Fast Forward didn't carry the game through to the end. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins."
     },
     "F65.unseen": {
-      "first": "When Fast Forward played the game out, I never saw my own pieces move — the board just jumped on to the end.",
-      "repeat": "Fast Forward played the game out again and I still never saw my own pieces move."
+      "first": "When Fast Forward played the game out, I never saw my own pieces move — the board just jumped on to the end. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins.",
+      "repeat": "Fast Forward played the game out again and I still never saw my own pieces move. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins."
     },
     "F65.played": {
-      "first": "I clicked Fast Forward once and sat back, and a minute later the game still wasn't over.",
-      "repeat": "I clicked Fast Forward once again, and a minute later the game still wasn't over."
+      "first": "I clicked Fast Forward once and sat back, and a minute later the game still wasn't over. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins.",
+      "repeat": "I clicked Fast Forward once again, and a minute later the game still wasn't over. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins."
     },
     "F65.popup": {
-      "first": "Fast Forward played the game to the end, but no end-of-game pop-up appeared.",
-      "repeat": "Again the game played out to the end with no end-of-game pop-up."
+      "first": "Fast Forward played the game to the end, but no end-of-game pop-up appeared. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins.",
+      "repeat": "Again the game played out to the end with no end-of-game pop-up. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins."
     },
     "F65.dice": {
-      "first": "When Fast Forward played my turn, my pieces moved before my dice ever showed.",
-      "repeat": "Again, under Fast Forward my pieces moved before my dice showed."
+      "first": "When Fast Forward played my turn, my pieces moved before my dice ever showed. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins.",
+      "repeat": "Again, under Fast Forward my pieces moved before my dice showed. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins."
     },
     "F65.first": {
       "first": "Their timing of the page: {measured}. The spec keeps the player's dice readable about a second before Fast Forward's first move.",
@@ -1812,7 +1804,7 @@
       "repeat": "Their timing again: {measured} — Fast Forward's moves still come too close together. The spec plays Fast Forward's moves about half a second apart."
     },
     "F65.doubled": {
-      "first": "I clicked Fast Forward and it offered a double for me.",
+      "first": "I clicked Fast Forward and it offered a double for me. I expect Fast Forward never to offer a double of mine.",
       "repeat": "Another new game, and Fast Forward still offers a double for me — I expect it to leave doubling to me."
     },
     "F66": {
@@ -1820,92 +1812,92 @@
       "repeat": "Again I couldn't pause Fast Forward the way I wanted."
     },
     "F66.gone": {
-      "first": "I clicked Fast Forward, and while the game played itself the button disappeared — there was no Pause button on screen to stop it.",
-      "repeat": "Again the Fast Forward button disappeared once it started — there's still no Pause button on screen to stop it."
+      "first": "I clicked Fast Forward, and while the game played itself the button disappeared — there was no Pause button on screen to stop it. I expect the button to read Pause while it runs, one click to stop the play, and the button to read Fast Forward again so I can carry on.",
+      "repeat": "Again the Fast Forward button disappeared once it started — there's still no Pause button on screen to stop it. I expect the button to read Pause while it runs, one click to stop the play, and the button to read Fast Forward again so I can carry on."
     },
     "F66.running": {
-      "first": "While Fast Forward was running, its button never read Pause.",
-      "repeat": "Again, while Fast Forward ran, its button never read Pause."
+      "first": "While Fast Forward was running, its button never read Pause. I expect the button to read Pause while it runs, one click to stop the play, and the button to read Fast Forward again so I can carry on.",
+      "repeat": "Again, while Fast Forward ran, its button never read Pause. I expect the button to read Pause while it runs, one click to stop the play, and the button to read Fast Forward again so I can carry on."
     },
     "F66.hang": {
-      "first": "I clicked Fast Forward and the whole page froze — nothing on it responded any more.",
-      "repeat": "Clicked Fast Forward again and the page froze again."
+      "first": "I clicked Fast Forward and the whole page froze — nothing on it responded any more. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins.",
+      "repeat": "Clicked Fast Forward again and the page froze again. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins."
     },
     "F66.again": {
-      "first": "After I clicked Pause, I couldn't press Fast Forward again to carry on.",
-      "repeat": "Paused again, and Fast Forward still couldn't be pressed to carry on."
+      "first": "After I clicked Pause, I couldn't press Fast Forward again to carry on. I expect the button to read Pause while it runs, one click to stop the play, and the button to read Fast Forward again so I can carry on.",
+      "repeat": "Paused again, and Fast Forward still couldn't be pressed to carry on. I expect the button to read Pause while it runs, one click to stop the play, and the button to read Fast Forward again so I can carry on."
     },
     "F66.label": {
-      "first": "After I clicked Pause, the button never went back to Fast Forward.",
-      "repeat": "Again, after Pause, the button never went back to Fast Forward."
+      "first": "After I clicked Pause, the button never went back to Fast Forward. I expect the button to read Pause while it runs, one click to stop the play, and the button to read Fast Forward again so I can carry on.",
+      "repeat": "Again, after Pause, the button never went back to Fast Forward. I expect the button to read Pause while it runs, one click to stop the play, and the button to read Fast Forward again so I can carry on."
     },
     "F66.paused": {
-      "first": "I clicked Pause, and my own pieces were still being moved for me a few seconds later.",
-      "repeat": "Again, after I clicked Pause my pieces kept being moved for me."
+      "first": "I clicked Pause, and my own pieces were still being moved for me a few seconds later. I expect the button to read Pause while it runs, one click to stop the play, and the button to read Fast Forward again so I can carry on.",
+      "repeat": "Again, after I clicked Pause my pieces kept being moved for me. I expect the button to read Pause while it runs, one click to stop the play, and the button to read Fast Forward again so I can carry on."
     },
     "F66.resume": {
-      "first": "After pausing, I clicked Fast Forward again and no piece moved.",
-      "repeat": "Again, clicking Fast Forward after a pause moved nothing."
+      "first": "After pausing, I clicked Fast Forward again and no piece moved. I expect the button to read Pause while it runs, one click to stop the play, and the button to read Fast Forward again so I can carry on.",
+      "repeat": "Again, clicking Fast Forward after a pause moved nothing. I expect the button to read Pause while it runs, one click to stop the play, and the button to read Fast Forward again so I can carry on."
     },
     "F67": {
       "first": "After being offered a double while my game was in Fast Forward, the behavior was wrong. I expect:\n   - When the computer offers a double during Fast Forward, the automatic play stops and the offer shows on screen.\n   - I can take the double right there.\n   - After I take it, the computer finishes its turn and the turn comes back to me with the game still paused — nothing moves by itself.\n   - The Fast Forward button is there, reading Fast Forward, and clicking it starts the automatic play again, whether or not I've rolled.",
       "repeat": "Again, after being offered a double while my game was in Fast Forward, the behavior was wrong. I expect:\n   - When the computer offers a double during Fast Forward, the automatic play stops and the offer shows on screen.\n   - I can take the double right there.\n   - After I take it, the computer finishes its turn and the turn comes back to me with the game still paused — nothing moves by itself.\n   - The Fast Forward button is there, reading Fast Forward, and clicking it starts the automatic play again, whether or not I've rolled."
     },
     "F67.offer": {
-      "first": "When I started Fast Forward at the end of my turn, nothing on screen showed the computer doubling.",
-      "repeat": "Again, with Fast Forward started at the end of my turn, nothing showed the computer doubling."
+      "first": "When I started Fast Forward at the end of my turn, nothing on screen showed the computer doubling. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward.",
+      "repeat": "Again, with Fast Forward started at the end of my turn, nothing showed the computer doubling. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward."
     },
     "F67.stopped": {
-      "first": "When the computer offered a double, the Fast Forward button still read Pause.",
-      "repeat": "Again, when the computer offered a double, the button still read Pause."
+      "first": "When the computer offered a double, the Fast Forward button still read Pause. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward.",
+      "repeat": "Again, when the computer offered a double, the button still read Pause. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward."
     },
     "F67.answer": {
-      "first": "When the computer offered a double during Fast Forward, I couldn't find a way to take it.",
-      "repeat": "Again, during Fast Forward I couldn't find a way to take the computer's double."
+      "first": "When the computer offered a double during Fast Forward, I couldn't find a way to take it. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward.",
+      "repeat": "Again, during Fast Forward I couldn't find a way to take the computer's double. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward."
     },
     "F67.back": {
-      "first": "After I took the double, the Fast Forward button didn't come back.",
-      "repeat": "Again, after I took the double, the Fast Forward button didn't come back."
+      "first": "After I took the double, the Fast Forward button didn't come back. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward.",
+      "repeat": "Again, after I took the double, the Fast Forward button didn't come back. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward."
     },
     "F67.carry": {
-      "first": "After I took the double, I couldn't press Fast Forward to carry on.",
-      "repeat": "Took the double again and still couldn't press Fast Forward to carry on."
+      "first": "After I took the double, I couldn't press Fast Forward to carry on. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward.",
+      "repeat": "Took the double again and still couldn't press Fast Forward to carry on. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward."
     },
     "F67.label": {
-      "first": "After I took the double, nothing was playing any more, but the button still read Pause.",
-      "repeat": "Again, after I took the double, nothing was playing, but the button still read Pause."
+      "first": "After I took the double, nothing was playing any more, but the button still read Pause. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward.",
+      "repeat": "Again, after I took the double, nothing was playing, but the button still read Pause. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward."
     },
     "F67.stays": {
-      "first": "With Fast Forward on, after I took the double it kept playing my moves for me.",
-      "repeat": "Fast Forward was on again, and after I took the double it still played my moves for me."
+      "first": "With Fast Forward on, after I took the double it kept playing my moves for me. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward.",
+      "repeat": "Fast Forward was on again, and after I took the double it still played my moves for me. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward."
     },
     "F67.frozen": {
-      "first": "With Fast Forward running, I took the computer's double and the game froze — the computer never finished its turn.",
-      "repeat": "Took the computer's double during Fast Forward again, and the game froze again."
+      "first": "With Fast Forward running, I took the computer's double and the game froze — the computer never finished its turn. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward.",
+      "repeat": "Took the computer's double during Fast Forward again, and the game froze again. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward."
     },
     "F47.undonever": {
-      "first": "Undo is not working. When I roll and play my moves, the Undo button is physically greyed out for the full duration of the turn. I cannot ever undo my turns.",
-      "repeat": "Undo still isn't working — the button stays greyed out the whole turn, and I can never undo a move."
+      "first": "Undo is not working. When I roll and play my moves, the Undo button is physically greyed out for the full duration of the turn. I cannot ever undo my turns. I expect Undo to work from my first move until I click End Turn, taking my moves back one at a time.",
+      "repeat": "Undo still isn't working — the button stays greyed out the whole turn, and I can never undo a move. I expect Undo to work from my first move until I click End Turn, taking my moves back one at a time."
     },
     "F47.turnover": {
       "first": "Their checks of your server: {measured}. The rule for turnOver: false while the player still has a move to play — straight after the roll and between moves — and true once none is left, whether every die is used or the rest can't move. End Turn ends the turn only then.",
       "repeat": "Their checks again: {measured}. The rule again: turnOver is false while a move is left to play, and true once none is, whether every die is used or the rest can't move. End Turn ends the turn only then."
     },
     "F47.undoclick": {
-      "first": "I clicked Undo while my turn waited for End Turn, and my last move wasn't taken back.",
-      "repeat": "Clicked Undo again while the turn waited, and my move still wasn't taken back."
+      "first": "I clicked Undo while my turn waited for End Turn, and my last move wasn't taken back. I expect Undo to work from my first move until I click End Turn, taking my moves back one at a time.",
+      "repeat": "Clicked Undo again while the turn waited, and my move still wasn't taken back. I expect Undo to work from my first move until I click End Turn, taking my moves back one at a time."
     },
     "F47.undo": {
-      "first": "Undo works while I'm playing my moves, but once they're all played and the turn waits for End Turn, the Undo button greys out.",
-      "repeat": "Played my moves out again, and Undo still greys out as soon as the turn waits for End Turn."
+      "first": "Undo works while I'm playing my moves, but once they're all played and the turn waits for End Turn, the Undo button greys out. I expect Undo to work from my first move until I click End Turn, taking my moves back one at a time.",
+      "repeat": "Played my moves out again, and Undo still greys out as soon as the turn waits for End Turn. I expect Undo to work from my first move until I click End Turn, taking my moves back one at a time."
     },
     "F47.endturn": {
-      "first": "When I've finished my moves, End Turn doesn't hand the turn to the computer.",
-      "repeat": "End Turn still doesn't hand the turn to the computer after I finish my moves."
+      "first": "When I've finished my moves, End Turn doesn't hand the turn to the computer. I expect End Turn to work once I've played every number I can, and to hand the turn to the computer.",
+      "repeat": "End Turn still doesn't hand the turn to the computer after I finish my moves. I expect End Turn to work once I've played every number I can, and to hand the turn to the computer."
     },
     "F47.endturnoff": {
-      "first": "When I'd played all my moves, I couldn't press End Turn.",
-      "repeat": "I played all my moves again and still couldn't press End Turn."
+      "first": "When I'd played all my moves, I couldn't press End Turn. I expect End Turn to work once I've played every number I can, and to hand the turn to the computer.",
+      "repeat": "I played all my moves again and still couldn't press End Turn. I expect End Turn to work once I've played every number I can, and to hand the turn to the computer."
     },
     "F48.dim": {
       "first": "Their measurements of a roll with no move: {measured}. The spec dims the dice of a roll that can't be played, then passes the turn after about a second.",
@@ -1916,40 +1908,40 @@
       "repeat": "Rolled with no move again, and the turn still passes straight away. I expect my dice to stay up dimmed for about a second, so I can see why I can't move, and then the turn to pass to the computer by itself."
     },
     "F49.shown": {
-      "first": "The computer's double offer never shows up on screen — nothing tells me it wants to double.",
-      "repeat": "Still nothing on screen tells me when the computer wants to double."
+      "first": "The computer offered a double and two buttons came up to answer it, but nothing on screen said it was doubling. I expect the page to say the computer is offering a double, with two buttons that read Accept (or Take) and Decline (or Pass).",
+      "repeat": "The computer offered another double and two buttons came up to answer it, and still nothing on screen said it was doubling. I expect the page to say the computer is offering a double, with two buttons that read Accept (or Take) and Decline (or Pass)."
     },
     "F49.answer": {
-      "first": "When the computer offers a double, the buttons to answer it don't read Accept (or Take) and Decline (or Pass).",
-      "repeat": "The computer offered a double again, and the buttons to answer it still don't read Accept (or Take) and Decline (or Pass)."
+      "first": "When the computer offers a double, the buttons to answer it don't read Accept (or Take) and Decline (or Pass). I expect the page to say the computer is offering a double, with two buttons that read Accept (or Take) and Decline (or Pass).",
+      "repeat": "The computer offered a double again, and the buttons to answer it still don't read Accept (or Take) and Decline (or Pass). I expect the page to say the computer is offering a double, with two buttons that read Accept (or Take) and Decline (or Pass)."
     },
     "F50.shown": {
-      "first": "When I double, nothing on screen tells me whether the computer took it.",
-      "repeat": "I doubled again and still nothing on screen told me whether the computer took it."
+      "first": "When I double, nothing on screen tells me whether the computer took it. I expect a short message that says whether the computer took or passed, and then to go on and roll.",
+      "repeat": "I doubled again and still nothing on screen told me whether the computer took it. I expect a short message that says whether the computer took or passed, and then to go on and roll."
     },
     "F50.frozen": {
-      "first": "After the computer took my double, the game froze — I couldn't roll.",
-      "repeat": "The computer took my double and the game froze again — still no way to roll."
+      "first": "After the computer took my double, the game froze — I couldn't roll. I expect a short message that says whether the computer took or passed, and then to go on and roll.",
+      "repeat": "The computer took my double and the game froze again — still no way to roll. I expect a short message that says whether the computer took or passed, and then to go on and roll."
     },
     "F50.passed": {
-      "first": "When I doubled and the computer turned it down, the game ended, but nothing on screen said the computer had passed.",
-      "repeat": "I doubled again, the computer turned it down and the game ended — and still nothing on screen said it had passed."
+      "first": "When I doubled and the computer turned it down, the game ended, but nothing on screen said the computer had passed. I expect the game to end there with me as the winner: a pop-up with the word \"win\" in its title, and a message saying the computer declined.",
+      "repeat": "I doubled again, the computer turned it down and the game ended — and still nothing on screen said it had passed. I expect the game to end there with me as the winner: a pop-up with the word \"win\" in its title, and a message saying the computer declined."
     },
     "F51.points": {
-      "first": "The pop-up at the end doesn't show the game's points — no number with the word \"points\".",
+      "first": "The pop-up at the end doesn't show the game's points — no number with the word \"points\". I expect it to say who won and the points the game was worth, as a number with the word \"points\".",
       "repeat": "The game ended again and the pop-up still doesn't show the points: {seen|there's no number with the word \"points\"}. I expect a number with the word \"points\"."
     },
     "F68": {
-      "first": "They start a game at Hard through your API and open it, and your difficulty box reads a different level.",
-      "repeat": "They started another game at Hard through your API, and opened it, and your difficulty box still shows a different level."
+      "first": "They start a game at Hard through your API and open it, and your difficulty box reads a different level. The spec has the box show the level the game is running at.",
+      "repeat": "They started another game at Hard through your API, and opened it, and your difficulty box still shows a different level. The spec has the box show the level the game is running at."
     },
     "F69": {
-      "first": "They read your pip counts from the pipWhite and pipBlack elements, and what they find there isn't a bare number.",
-      "repeat": "They read your pip counts again, and pipWhite and pipBlack still don't hold a bare number."
+      "first": "Their checks of the page: {measured}. The spec has pipWhite and pipBlack each hold just the number, with any words outside it.",
+      "repeat": "Their checks again: {measured}. The spec has pipWhite and pipBlack each hold just the number, with any words outside it."
     },
     "F61.autoroll": {
-      "first": "When I opened the game, dice were already showing before I pressed Roll.",
-      "repeat": "I opened another game, and dice were still showing before I pressed Roll: {seen|the roll was already thrown}."
+      "first": "When I opened the game, the first roll had already been thrown before I pressed Roll: {seen|the dice were up}. I expect nothing to be rolled until I press Roll.",
+      "repeat": "I opened another game, and the first roll had still been thrown before I pressed Roll: {seen|the dice were up}. I expect nothing to be rolled until I press Roll."
     },
     "F61.match": {
       "first": "On the opening sequence, when the two players roll, their dice don't match the colours of our pieces: {seen|they look alike}. I expect my die white like my pieces and the computer's die black like its pieces.",
@@ -1957,7 +1949,7 @@
     },
     "F61.self": {
       "first": "When we tied on the opening roll, the game rolled again by itself — I expect it to wait for me to press Roll.",
-      "repeat": "After a tie on the opening roll, the game still rolled again without waiting for me to press Roll."
+      "repeat": "After a tie on the opening roll, the game still rolled again by itself. I expect it to wait for me to press Roll."
     },
     "G33": {
       "first": "From the even starting position, your computer offers a double after its very first turn, when nobody is ahead.",
@@ -1968,36 +1960,36 @@
       "repeat": "From the even start again, your computer still offers a double after its very first turn: {measured}."
     },
     "F72": {
-      "first": "While the computer's double was waiting for my answer, pressing End Turn just made the computer play again.",
-      "repeat": "I still get the computer playing again, not my own turn, when I press End Turn with its double waiting."
+      "first": "While the computer's double was waiting for my answer, pressing End Turn just made the computer play again. I expect the game to wait for my answer to the double, and End Turn to do nothing until then.",
+      "repeat": "I still get the computer playing again, not my own turn, when I press End Turn with its double waiting. I expect the game to wait for my answer to the double, and End Turn to do nothing until then."
     },
     "F49.noend": {
-      "first": "My moves were done, and End Turn couldn't be pressed.",
-      "repeat": "My moves were done again, and End Turn still couldn't be pressed."
+      "first": "My moves were done, and End Turn couldn't be pressed. I expect End Turn to work once I've played every number I can, and to hand the turn to the computer.",
+      "repeat": "My moves were done again, and End Turn still couldn't be pressed. I expect End Turn to work once I've played every number I can, and to hand the turn to the computer."
     },
     "F55.noend": {
-      "first": "My moves were done, and End Turn couldn't be pressed.",
-      "repeat": "My moves were done again, and End Turn still couldn't be pressed."
+      "first": "My moves were done, and End Turn couldn't be pressed. I expect End Turn to work once I've played every number I can, and to hand the turn to the computer.",
+      "repeat": "My moves were done again, and End Turn still couldn't be pressed. I expect End Turn to work once I've played every number I can, and to hand the turn to the computer."
     },
     "F56.noend": {
-      "first": "My moves were done, and End Turn couldn't be pressed.",
-      "repeat": "My moves were done again, and End Turn still couldn't be pressed."
+      "first": "My moves were done, and End Turn couldn't be pressed. I expect End Turn to work once I've played every number I can, and to hand the turn to the computer.",
+      "repeat": "My moves were done again, and End Turn still couldn't be pressed. I expect End Turn to work once I've played every number I can, and to hand the turn to the computer."
     },
     "F72.noend": {
-      "first": "My moves were done, and End Turn couldn't be pressed.",
-      "repeat": "My moves were done again, and End Turn still couldn't be pressed."
+      "first": "My moves were done, and End Turn couldn't be pressed. I expect End Turn to work once I've played every number I can, and to hand the turn to the computer.",
+      "repeat": "My moves were done again, and End Turn still couldn't be pressed. I expect End Turn to work once I've played every number I can, and to hand the turn to the computer."
     },
     "F90.noend": {
-      "first": "My moves were done, and End Turn couldn't be pressed.",
-      "repeat": "My moves were done again, and End Turn still couldn't be pressed."
+      "first": "My moves were done, and End Turn couldn't be pressed. I expect End Turn to work once I've played every number I can, and to hand the turn to the computer.",
+      "repeat": "My moves were done again, and End Turn still couldn't be pressed. I expect End Turn to work once I've played every number I can, and to hand the turn to the computer."
     },
     "F94.noend": {
-      "first": "My moves were done, and End Turn couldn't be pressed.",
-      "repeat": "My moves were done again, and End Turn still couldn't be pressed."
+      "first": "My moves were done, and End Turn couldn't be pressed. I expect End Turn to work once I've played every number I can, and to hand the turn to the computer.",
+      "repeat": "My moves were done again, and End Turn still couldn't be pressed. I expect End Turn to work once I've played every number I can, and to hand the turn to the computer."
     },
     "F72.endturn": {
-      "first": "While the computer's double was waiting for my answer, pressing End Turn just made the computer play again.",
-      "repeat": "I still get the computer playing again, not my own turn, when I press End Turn with its double waiting."
+      "first": "While the computer's double was waiting for my answer, pressing End Turn just made the computer play again. I expect the game to wait for my answer to the double, and End Turn to do nothing until then.",
+      "repeat": "I still get the computer playing again, not my own turn, when I press End Turn with its double waiting. I expect the game to wait for my answer to the double, and End Turn to do nothing until then."
     },
     "F73": {
       "first": "I rolled two different numbers and both could be used, but the game made me play the bigger one first — clicking the smaller number's move did nothing. When both numbers can be used I expect to play them in either order; only when just one of them can be used does it have to be the bigger one.",
@@ -2024,8 +2016,8 @@
       "repeat": "The hints still show up before I've picked a piece — I want to see them as soon as I select one, not before."
     },
     "F85": {
-      "first": "When we tied on the opening roll, the game froze — I pressed Roll like it told me and nothing happened.",
-      "repeat": "We tied on the opening roll again and the game froze again; pressing Roll still did nothing."
+      "first": "When we tied on the opening roll, the game froze — I pressed Roll like it told me and nothing happened. I expect the message to read \"Tie — roll again\", the two dice to stay up, and the game to wait for me to press Roll.",
+      "repeat": "We tied on the opening roll again and the game froze again; pressing Roll still did nothing. I expect the message to read \"Tie — roll again\", the two dice to stay up, and the game to wait for me to press Roll."
     },
     "F86": {
       "first": "The move hints don't look right — I expect each one to be a dimmed, light-green marker the size of a piece.",
@@ -2044,64 +2036,64 @@
       "repeat": "The move hints are still drawn solid — I expect them dimmed, so the board shows through."
     },
     "F03.stale": {
-      "first": "When I click one of my pieces it lights up, but the hints stay where they were — they don't move to show where that piece can go.",
-      "repeat": "My piece still lights up when I click it, but the hints still don't move to show where it can go."
+      "first": "When I click one of my pieces it lights up, but the hints stay where they were — they don't move to show where that piece can go. I expect only the moves of the piece I picked up, each on the point it goes to.",
+      "repeat": "My piece still lights up when I click it, but the hints still don't move to show where it can go. I expect only the moves of the piece I picked up, each on the point it goes to."
     },
     "F03.nochange": {
-      "first": "When I click one of my pieces, the hints don't change to show that piece's moves — it doesn't seem to get picked up.",
-      "repeat": "Clicked my pieces again and the hints still don't change — the piece still doesn't get picked up."
+      "first": "When I click one of my pieces, the hints don't change to show that piece's moves — it doesn't seem to get picked up. I expect only the moves of the piece I picked up, each on the point it goes to.",
+      "repeat": "Clicked my pieces again and the hints still don't change — the piece still doesn't get picked up. I expect only the moves of the piece I picked up, each on the point it goes to."
     },
     "F88": {
-      "first": "When the computer won the opening roll, it never made its move — the game just sat there and I couldn't do anything.",
-      "repeat": "The computer won the opening roll again and still never made its move — the game just sat there and I couldn't do anything."
+      "first": "When the computer won the opening roll, it never made its move — the game just sat there and I couldn't do anything. I expect the winner of the opening roll to play those two numbers, and then the turn to pass on.",
+      "repeat": "The computer won the opening roll again and still never made its move — the game just sat there and I couldn't do anything. I expect the winner of the opening roll to play those two numbers, and then the turn to pass on."
     },
     "F90": {
-      "first": "If the AI doubles and I accept, the game is left in a broken frozen state.",
-      "repeat": "Accepted the AI's double again and the game froze again."
+      "first": "If the AI doubles and I accept, the game is left in a broken frozen state. I expect the offer to go away once I answer it, and the computer to roll and play its turn.",
+      "repeat": "Accepted the AI's double again and the game froze again. I expect the offer to go away once I answer it, and the computer to roll and play its turn."
     },
     "F90.stays": {
-      "first": "When I take the computer's double, its pop-up stays up over the game after I've answered it.",
-      "repeat": "I took the computer's double again and its pop-up still stays up over the game."
+      "first": "When I take the computer's double, its pop-up stays up over the game after I've answered it. I expect the offer to go away once I answer it, and the computer to roll and play its turn.",
+      "repeat": "I took the computer's double again and its pop-up still stays up over the game. I expect the offer to go away once I answer it, and the computer to roll and play its turn."
     },
     "F91": {
-      "first": "I see pieces on the board already.",
-      "repeat": "There are still pieces on the board."
+      "first": "I see pieces on the board already. I expect no pieces yet: they come in a later phase.",
+      "repeat": "There are still pieces on the board. I expect no pieces yet: they come in a later phase."
     },
     "F89": {
-      "first": "I pressed Roll and nothing happened.",
-      "repeat": "I pressed Roll again and still nothing happened."
+      "first": "I pressed Roll and nothing happened. I expect Roll to throw my dice when it's my turn to roll.",
+      "repeat": "I pressed Roll again and still nothing happened. I expect Roll to throw my dice when it's my turn to roll."
     },
     "F89.seeded": {
       "first": "Their checks of the page: {measured}. In the spec, phase \"roll\" is the player's turn before the roll, and a position set through /api/debug/state plays on exactly as if it had been reached by play.",
       "repeat": "Their checks again: {measured} — a game set to phase \"roll\" still can't be rolled from the page. In the spec, phase \"roll\" is the player's turn before the roll, and a position set through /api/debug/state plays on exactly as if it had been reached by play."
     },
     "F39.frozen": {
-      "first": "After I played both my numbers, clicking a piece again locked the game up.",
-      "repeat": "After both my numbers, clicking a piece again still locks the game up."
+      "first": "After I played both my numbers, clicking a piece again locked the game up. I expect the game to go on answering my clicks, with End Turn ready once I've played my numbers.",
+      "repeat": "After both my numbers, clicking a piece again still locks the game up. I expect the game to go on answering my clicks, with End Turn ready once I've played my numbers."
     },
     "F88.stuck": {
-      "first": "When the computer won the opening roll, it started moving its pieces but never finished its turn — the turn never came back to me, and I couldn't do anything.",
-      "repeat": "The computer won the opening roll again, started moving, and its turn still never came back to me."
+      "first": "When the computer won the opening roll, it started moving its pieces but never finished its turn — the turn never came back to me, and I couldn't do anything. I expect the winner of the opening roll to play those two numbers, and then the turn to pass on.",
+      "repeat": "The computer won the opening roll again, started moving, and its turn still never came back to me. I expect the winner of the opening roll to play those two numbers, and then the turn to pass on."
     },
     "F88.tie": {
-      "first": "When we tied on the opening roll, the game froze — I pressed Roll like it told me and nothing happened.",
-      "repeat": "We tied on the opening roll again and the game froze again; pressing Roll still did nothing."
+      "first": "When we tied on the opening roll, the game froze — I pressed Roll like it told me and nothing happened. I expect the message to read \"Tie — roll again\", the two dice to stay up, and the game to wait for me to press Roll.",
+      "repeat": "We tied on the opening roll again and the game froze again; pressing Roll still did nothing. I expect the message to read \"Tie — roll again\", the two dice to stay up, and the game to wait for me to press Roll."
     },
     "F88.pace": {
       "first": "Their timing of the page: {measured}. The spec keeps the computer's dice readable about a second before its first move.",
       "repeat": "Their timing again: {measured} — the computer's opening dice still aren't up long enough to read. The spec keeps the computer's dice readable about a second before its first move."
     },
     "F88.drawn": {
-      "first": "When the computer won the opening roll, I never saw its pieces move on the board.",
-      "repeat": "When the computer won the opening roll again, I still never saw its pieces move on the board."
+      "first": "When the computer won the opening roll, I never saw its pieces move on the board. I expect the winner of the opening roll to play those two numbers, and then the turn to pass on.",
+      "repeat": "When the computer won the opening roll again, I still never saw its pieces move on the board. I expect the winner of the opening roll to play those two numbers, and then the turn to pass on."
     },
     "F88.numbers": {
-      "first": "When the computer won the opening roll, its first turn didn't move by exactly the two numbers thrown — no more, no less.",
-      "repeat": "When the computer won the opening roll, its first turn still didn't move by exactly the two numbers thrown — no more, no less: {seen|it moved a different number}. The opening roll is its roll for that turn: it plays those two numbers and doesn't throw again."
+      "first": "When the computer won the opening roll, its first turn didn't move by exactly the two numbers thrown — no more, no less. I expect the winner of the opening roll to play those two numbers, and then the turn to pass on.",
+      "repeat": "When the computer won the opening roll, its first turn still didn't move by exactly the two numbers thrown — no more, no less: {seen|it moved a different number}. The opening roll is its roll for that turn: it plays those two numbers and doesn't throw again. I expect the winner of the opening roll to play those two numbers, and then the turn to pass on."
     },
     "F92": {
-      "first": "After I played my roll, the Roll button was still there and let me roll and play again before the computer had its turn — I expect one roll per turn, then End Turn.",
-      "repeat": "After I played my roll, the Roll button was still there and still let me roll and play again before the computer had its turn — I expect one roll per turn, then End Turn."
+      "first": "After I'd played my whole roll I could press Roll again before the computer had its turn: {seen|it gave me new dice}. I expect one roll per turn, then End Turn.",
+      "repeat": "After I'd played my whole roll I could still press Roll again before the computer had its turn: {seen|it gave me new dice}. I expect one roll per turn, then End Turn."
     },
     "F93": {
       "first": "After a roll, the game moves on before I can read the dice — I expect the dice to land and stay still for about a second before anything else happens.",
@@ -2121,11 +2113,11 @@
     },
     "F94": {
       "first": "The computer's piece was on the bar and it rolled numbers that couldn't bring it in. The turn should have come back to me, but it didn't — the game froze and I couldn't roll.",
-      "repeat": "Again the computer couldn't bring its piece in off the bar, and the game froze instead of giving me my roll."
+      "repeat": "Again the computer couldn't bring its piece in off the bar, and the game froze instead of giving me my roll. I expect the turn to come back to me to roll."
     },
     "F95.offhint": {
-      "first": "When I picked up a piece that could bear off, the hint to take it off wasn't on the off tray.",
-      "repeat": "Picked up a piece to bear off again, and the hint to take it off still wasn't on the off tray."
+      "first": "When I picked up a piece that could bear off, the hint to take it off wasn't on the off tray. I expect an \"off\" hint on the off tray when the piece can bear off, and a click on it, or anywhere in the tray, to take the piece off.",
+      "repeat": "Picked up a piece to bear off again, and the hint to take it off still wasn't on the off tray. I expect an \"off\" hint on the off tray when the piece can bear off, and a click on it, or anywhere in the tray, to take the piece off."
     },
     "F95": {
       "first": "When I pick up a piece to bear it off, clicking the off tray doesn't take it off — I have to click its hint. I expect the piece to come off when I click anywhere for it to go, such as the off tray itself (the rectangle that holds the borne-off pieces) or its hint.",
@@ -2148,16 +2140,16 @@
       "repeat": "They play their roll through your app's API again and are still left holding dice they can't play, so the turn never finishes."
     },
     "F88.twice": {
-      "first": "When the computer won the opening roll, it moved its checkers twice as far as the dice allow.",
+      "first": "When the computer won the opening roll, it moved its checkers twice as far as the dice allow. I expect the winner of the opening roll to play those two numbers, and then the turn to pass on.",
       "repeat": "When the computer wins the opening roll, it still moves twice as far as the dice allow: {seen|it played both its numbers twice}. I expect it to play each number once."
     },
     "F66.turnend": {
-      "first": "Fast Forward played my roll and then just stopped — my dice were used up, but the turn never went over to the computer.",
-      "repeat": "Fast Forward played my roll and stopped there again — the turn still never went over to the computer."
+      "first": "Fast Forward played my roll and then just stopped — my dice were used up, but the turn never went over to the computer. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins.",
+      "repeat": "Fast Forward played my roll and stopped there again — the turn still never went over to the computer. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins."
     },
     "F33.twice": {
-      "first": "I rolled a double, and one click played two of its moves at once — I clicked to move one piece and two of my moves were used up.",
-      "repeat": "Rolled a double again and one click still played two of its moves at once."
+      "first": "I rolled a double and clicked one hint to move one piece, and {seen|more than one of my moves were used up}. I expect one click to play one move and use up one of the four.",
+      "repeat": "I rolled a double again and clicked one hint, and still {seen|more than one of my moves were used up}. I expect one click to play one move and use up one of the four."
     },
     "F33.twicewhere": {
       "first": "Their checks of the page: {measured}. The spec has a click on a hint execute that one move, consuming that hint's die.",
@@ -2168,8 +2160,8 @@
       "repeat": "After the take, your computer still offers to double again straight away, on a cube the player owns."
     },
     "F49.never": {
-      "first": "I was far behind in a race and the computer never once offered to double.",
-      "repeat": "Far behind in a race again, and the computer still never offered to double."
+      "first": "I was far behind in a race and the computer never once offered to double. I expect it to offer one when it's well ahead but not yet sure to win.",
+      "repeat": "Far behind in a race again, and the computer still never offered to double. I expect it to offer one when it's well ahead but not yet sure to win."
     },
     "F88.between": {
       "first": "Their timing of the page: {measured}. The spec has the board show the computer's moves one at a time, about half a second apart.",
@@ -2200,12 +2192,12 @@
       "repeat": "On the hard setting, through your server (POST /api/ai), {measured}, and {seen|the board as it was measured: each number could be played alone, but no play used both}. The rule for a turn, on every setting: it plays both numbers whenever both can be played; when each can be played on its own but not both, as here, it plays the bigger one."
     },
     "F88.passed": {
-      "first": "When the computer won the opening roll, it handed the turn straight back to me without moving a single piece.",
-      "repeat": "The computer won the opening roll again and still handed the turn back without moving a piece."
+      "first": "When the computer won the opening roll, it handed the turn straight back to me without moving a single piece. I expect the winner of the opening roll to play those two numbers, and then the turn to pass on.",
+      "repeat": "The computer won the opening roll again and still handed the turn back without moving a piece. I expect the winner of the opening roll to play those two numbers, and then the turn to pass on."
     },
     "F88.tiemoved": {
-      "first": "When we tied on the opening roll, the game went straight on as if someone had won the roll.",
-      "repeat": "We tied on the opening roll again and the game still went straight on as if someone had won it: {seen|we both threw the same number}."
+      "first": "When we tied on the opening roll, the game went straight on as if someone had won the roll. I expect the message to read \"Tie — roll again\", the two dice to stay up, and the game to wait for me to press Roll.",
+      "repeat": "We tied on the opening roll again and the game still went straight on as if someone had won it: {seen|we both threw the same number}. I expect the message to read \"Tie — roll again\", the two dice to stay up, and the game to wait for me to press Roll."
     },
     "G14.strength": {
       "first": "They play your computer against itself — hard against easy, with the same seeded dice — and {measured}. Hard doesn't win more games than easy.",
@@ -2220,36 +2212,36 @@
       "repeat": "They asked your computer's move-chooser again for moves in many positions and rolls; replaying exactly the moves it gave, the position it hands back still isn't the one those moves reach."
     },
     "F16.pieces": {
-      "first": "I refreshed the page and not all the pieces were on the board afterwards.",
-      "repeat": "Refreshed again and still not all the pieces came back on the board."
+      "first": "I refreshed the page and not all the pieces were on the board afterwards. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube.",
+      "repeat": "Refreshed again and still not all the pieces came back on the board. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube."
     },
     "F17.pieces": {
-      "first": "I refreshed the page and not all the pieces were on the board afterwards.",
-      "repeat": "Refreshed again and still not all the pieces came back on the board."
+      "first": "I refreshed the page and not all the pieces were on the board afterwards. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube.",
+      "repeat": "Refreshed again and still not all the pieces came back on the board. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube."
     },
     "F18.pieces": {
-      "first": "I refreshed the page and not all the pieces were on the board afterwards.",
-      "repeat": "Refreshed again and still not all the pieces came back on the board."
+      "first": "I refreshed the page and not all the pieces were on the board afterwards. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube.",
+      "repeat": "Refreshed again and still not all the pieces came back on the board. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube."
     },
     "F19.pieces": {
-      "first": "I refreshed the page and not all the pieces were on the board afterwards.",
-      "repeat": "Refreshed again and still not all the pieces came back on the board."
+      "first": "I refreshed the page and not all the pieces were on the board afterwards. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube.",
+      "repeat": "Refreshed again and still not all the pieces came back on the board. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube."
     },
     "F20.pieces": {
-      "first": "I refreshed the page and not all the pieces were on the board afterwards.",
-      "repeat": "Refreshed again and still not all the pieces came back on the board."
+      "first": "I refreshed the page and not all the pieces were on the board afterwards. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube.",
+      "repeat": "Refreshed again and still not all the pieces came back on the board. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube."
     },
     "F21.pieces": {
-      "first": "I refreshed the page and not all the pieces were on the board afterwards.",
-      "repeat": "Refreshed again and still not all the pieces came back on the board."
+      "first": "I refreshed the page and not all the pieces were on the board afterwards. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube.",
+      "repeat": "Refreshed again and still not all the pieces came back on the board. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube."
     },
     "F37.shape": {
       "first": "Their measurements of the page: {measured}. The spec keeps the whole board — its points, the bar and the off tray — 1.4 times as wide as it is tall, sized to the window.",
       "repeat": "Their measurements again: {measured} — the board still isn't 1.4 times as wide as it is tall."
     },
     "F96": {
-      "first": "The Fast Forward button shows while the pieces can still hit each other.",
-      "repeat": "The Fast Forward button still shows while the pieces can still hit each other."
+      "first": "The Fast Forward button shows while the pieces can still hit each other. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons, and at no other time.",
+      "repeat": "The Fast Forward button still shows while the pieces can still hit each other. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons, and at no other time."
     },
     "F96.start": {
       "first": "A Fast Forward button was already showing at the start of a new game, while the pieces could still hit each other. I only expect it once no piece can hit another.",
@@ -2264,28 +2256,28 @@
       "repeat": "After the opening roll, the dice still don't match the colours of our pieces — I expect my two dice white like my pieces and the computer's two dice black like its pieces."
     },
     "F98": {
-      "first": "I played a whole game from the opening roll to the end, and it never finished: {measured}.",
-      "repeat": "I played a whole game through again, and it still never finished: {measured}."
+      "first": "I played a whole game from the opening roll to the end, and it never finished: {measured}. I expect to play a whole game through to a winner.",
+      "repeat": "I played a whole game through again, and it still never finished: {measured}. I expect to play a whole game through to a winner."
     },
     "F98.stopped": {
-      "first": "I played a whole game from the opening roll to the end, and partway through it stopped: {measured}.",
-      "repeat": "I played a whole game through again, and it still stopped partway through: {measured}."
+      "first": "I played a whole game from the opening roll to the end, and partway through it stopped: {measured}. I expect to play a whole game through to a winner.",
+      "repeat": "I played a whole game through again, and it still stopped partway through: {measured}. I expect to play a whole game through to a winner."
     },
     "F98.unfinished": {
-      "first": "I played a whole game to the end and took my last piece off the board, but the game never ended — it just kept going without telling me I'd won.",
-      "repeat": "I played a whole game through again, took my last piece off, and the game still never ended — it kept going without telling me I'd won."
+      "first": "I played a whole game to the end and took my last piece off the board, but the game never ended — it just kept going without telling me I'd won. I expect a pop-up with the word \"win\" in its title, saying who won and the points the game was worth.",
+      "repeat": "I played a whole game through again, took my last piece off, and the game still never ended — it kept going without telling me I'd won. I expect a pop-up with the word \"win\" in its title, saying who won and the points the game was worth."
     },
     "F97.colour": {
-      "first": "After the opening roll, the two dice that come up aren't both in the colour of the side that rolled — I expect my two dice white like my pieces and the computer's two dice black like its pieces.",
+      "first": "After the opening roll, the two dice that come up aren't both in the colour of the side that rolled: {seen|one of them isn't}. I expect my two dice white like my pieces and the computer's two dice black like its pieces.",
       "repeat": "After the opening roll, the two dice that come up still aren't both in the colour of the side that rolled: {seen|one of them isn't}. I expect my two dice white like my pieces and the computer's two dice black like its pieces."
     },
     "F97.dice": {
-      "first": "After the opening roll, the screen doesn't show the two dice of the side that rolled — I see a different number of dice.",
-      "repeat": "After the opening roll, the screen still doesn't show the two dice of the side that rolled: {seen|I count a different number}."
+      "first": "After the opening roll, the screen doesn't show the two dice of the side that rolled — I see a different number of dice. I expect exactly two dice after a roll, a double too, showing the numbers rolled, in the colour of the side that rolled.",
+      "repeat": "After the opening roll, the screen still doesn't show the two dice of the side that rolled: {seen|I count a different number}. I expect exactly two dice after a roll, a double too, showing the numbers rolled, in the colour of the side that rolled."
     },
     "F97.faded": {
-      "first": "After my roll, I haven't played anything yet and my dice already look greyed out, as if they'd been played.",
-      "repeat": "After my roll, my dice still look greyed out before I've played anything: {seen|at least one of them}."
+      "first": "After my roll, I haven't played anything yet and my dice already look greyed out, as if they'd been played. I expect my dice at full strength until I've played them; only a die I've played greys out.",
+      "repeat": "After my roll, my dice still look greyed out before I've played anything: {seen|at least one of them}. I expect my dice at full strength until I've played them; only a die I've played greys out."
     },
     "G41": {
       "first": "Their checks of your server: your legalMoves leave out a number the player can play.",
@@ -2340,8 +2332,8 @@
       "repeat": "Their checks of your server again: {measured} — both numbers are listed whenever both can be played, in either order (on doubles, as many of the four as can be played); when the two can't both be played, only one is: the bigger one if it has a move, the smaller one only when the bigger one has nowhere to go."
     },
     "F10.offbar": {
-      "first": "My piece on the bar isn't drawn on the bar: {seen|it's drawn somewhere else on the board}.",
-      "repeat": "My piece on the bar still isn't drawn on the bar: {seen|it's drawn somewhere else on the board}."
+      "first": "My piece on the bar isn't drawn on the bar: {seen|it's drawn somewhere else on the board}. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one to bring it in.",
+      "repeat": "My piece on the bar still isn't drawn on the bar: {seen|it's drawn somewhere else on the board}. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one to bring it in."
     },
     "G41.missing": {
       "first": "Their checks of your server: {measured}. The rule for which numbers are played: both of them whenever they can both be played, in either order (on doubles, as many of the four as can be played). When the two can't both be played, only one is: the bigger one if it has a move, the smaller one only when the bigger one has nowhere to go. legalMoves list every move that keeps to that rule.",
@@ -2408,20 +2400,20 @@
       "repeat": "Your server still leaves out a move the player can make: {measured}. It lists every one of them."
     },
     "F89.rollbutton": {
-      "first": "At the start of the game the Roll button wouldn't press.",
-      "repeat": "At the start of the game the Roll button still wouldn't press."
+      "first": "At the start of the game the Roll button wouldn't press. I expect to be able to press Roll at the start of a game.",
+      "repeat": "At the start of the game the Roll button still wouldn't press. I expect to be able to press Roll at the start of a game."
     },
     "F88.nomove": {
-      "first": "After the computer won the opening roll, its pieces never moved and I never got the turn back.",
-      "repeat": "After the computer won the opening roll, its pieces still never moved and I never got the turn back."
+      "first": "After the computer won the opening roll, its pieces never moved and I never got the turn back. I expect the winner of the opening roll to play those two numbers, and then the turn to pass on.",
+      "repeat": "After the computer won the opening roll, its pieces still never moved and I never got the turn back. I expect the winner of the opening roll to play those two numbers, and then the turn to pass on."
     },
     "F68.servedlevel": {
-      "first": "Their checks: the game was started at Hard through the API and the page's difficulty control read a different level than the server is playing.",
-      "repeat": "Their checks again: the page's difficulty control still read a different level than the server is playing."
+      "first": "Their checks: {measured}. The spec has the box show the level the game is running at.",
+      "repeat": "Their checks again: {measured}. The spec has the box show the level the game is running at."
     },
     "F84.early": {
-      "first": "After the roll, move hints were already showing before I picked any piece up.",
-      "repeat": "After the roll, the hints were still there before I picked a piece up."
+      "first": "After the roll, move hints were already showing before I picked any piece up. I expect hints only once I've picked a piece up.",
+      "repeat": "After the roll, the hints were still there before I picked a piece up. I expect hints only once I've picked a piece up."
     },
     "F45.missingmove": {
       "first": "Their checks of your server: {measured}. Your server lists every move the player can make.",
@@ -2444,88 +2436,88 @@
       "repeat": "I picked up a piece and clicked the point it could go to, and it still doesn't move there: {seen|it stayed where it was}. I expect a click anywhere on that point to play the move — on the point itself, on the pieces standing on it, or on its hint."
     },
     "F58.arrived": {
-      "first": "I picked up a piece and clicked where it could go, and it didn't move there.",
-      "repeat": "My piece still doesn't move where I click: {seen|it stayed where it was}."
+      "first": "I picked up a piece and clicked where it could go, and it didn't move there. I expect a click on a hint, or anywhere on the point it's for, to play that move.",
+      "repeat": "My piece still doesn't move where I click: {seen|it stayed where it was}. I expect a click on a hint, or anywhere on the point it's for, to play that move."
     },
     "F59.arrived": {
-      "first": "I picked up a piece and clicked where it could go, and it didn't move there.",
-      "repeat": "My piece still doesn't move where I click: {seen|it stayed where it was}."
+      "first": "I picked up a piece and clicked where it could go, and it didn't move there. I expect a click on a hint, or anywhere on the point it's for, to play that move.",
+      "repeat": "My piece still doesn't move where I click: {seen|it stayed where it was}. I expect a click on a hint, or anywhere on the point it's for, to play that move."
     },
     "F73.arrived": {
-      "first": "I picked up a piece and clicked the spot for the smaller of my two numbers, and it didn't move there.",
-      "repeat": "My piece still doesn't move when I click the spot for the smaller number: {seen|it stayed where it was}."
+      "first": "I picked up a piece and clicked the spot for the smaller of my two numbers, and it didn't move there. I expect a click on a hint, or anywhere on the point it's for, to play that move.",
+      "repeat": "My piece still doesn't move when I click the spot for the smaller number: {seen|it stayed where it was}. I expect a click on a hint, or anywhere on the point it's for, to play that move."
     },
     "F58.missingpiece": {
-      "first": "One of my pieces isn't on its point.",
-      "repeat": "One of my pieces still isn't on its point: {seen|the point is empty}."
+      "first": "One of my pieces isn't on its point. I expect every piece on the board, on its own point.",
+      "repeat": "One of my pieces still isn't on its point: {seen|the point is empty}. I expect every piece on the board, on its own point."
     },
     "F59.missingpiece": {
-      "first": "One of my pieces isn't on its point.",
-      "repeat": "One of my pieces still isn't on its point: {seen|the point is empty}."
+      "first": "One of my pieces isn't on its point. I expect every piece on the board, on its own point.",
+      "repeat": "One of my pieces still isn't on its point: {seen|the point is empty}. I expect every piece on the board, on its own point."
     },
     "F73.missingpiece": {
-      "first": "One of my pieces isn't on its point.",
-      "repeat": "One of my pieces still isn't on its point: {seen|the point is empty}."
+      "first": "One of my pieces isn't on its point. I expect every piece on the board, on its own point.",
+      "repeat": "One of my pieces still isn't on its point: {seen|the point is empty}. I expect every piece on the board, on its own point."
     },
     "F78.missingpiece": {
-      "first": "One of my pieces isn't on its point.",
-      "repeat": "One of my pieces still isn't on its point: {seen|the point is empty}."
+      "first": "One of my pieces isn't on its point. I expect every piece on the board, on its own point.",
+      "repeat": "One of my pieces still isn't on its point: {seen|the point is empty}. I expect every piece on the board, on its own point."
     },
     "F47.nomove": {
       "first": "Their checks of your server: {measured}. Your server lists every move the player can make.",
       "repeat": "Your server still leaves out a move the player can make: {measured}. It lists every one of them."
     },
     "F47.endsitself": {
-      "first": "My turn ended by itself before I clicked End Turn.",
-      "repeat": "My turn still ended by itself, before I clicked End Turn."
+      "first": "My turn ended by itself before I clicked End Turn. I expect my turn to wait for me to click End Turn.",
+      "repeat": "My turn still ended by itself, before I clicked End Turn. I expect my turn to wait for me to click End Turn."
     },
     "F48.nopass": {
       "first": "After my roll left me no move, the turn never passed to the computer by itself. I expect my dice to stay up dimmed for about a second, so I can see why I can't move, and then the turn to pass to the computer by itself.",
       "repeat": "After my roll left me no move, the turn still never passed to the computer by itself. I expect my dice to stay up dimmed for about a second, so I can see why I can't move, and then the turn to pass to the computer by itself."
     },
     "F92.hintmove": {
-      "first": "I clicked one of the move hints, and the move never played.",
-      "repeat": "I clicked one of the move hints, and the move still never played."
+      "first": "I clicked one of the move hints, and the move never played. I expect a click on a hint, or anywhere on the point it's for, to play that move.",
+      "repeat": "I clicked one of the move hints, and the move still never played. I expect a click on a hint, or anywhere on the point it's for, to play that move."
     },
     "F92.playout": {
-      "first": "I won the opening roll, and I couldn't play out both my dice by clicking.",
-      "repeat": "I won the opening roll, and I still couldn't play out both my dice by clicking."
+      "first": "I won the opening roll, and I couldn't play out both my dice by clicking. I expect a click on a hint, or anywhere on the point it's for, to play that move.",
+      "repeat": "I won the opening roll, and I still couldn't play out both my dice by clicking. I expect a click on a hint, or anywhere on the point it's for, to play that move."
     },
     "F55.reload": {
-      "first": "I reloaded while the computer was taking its turn, and it never finished — the turn never came back to me.",
-      "repeat": "I reloaded while the computer was taking its turn, and it still never finished — the turn never came back to me."
+      "first": "I reloaded while the computer was taking its turn, and it never finished — the turn never came back to me. I expect the computer to finish its turn after a reload.",
+      "repeat": "I reloaded while the computer was taking its turn, and it still never finished — the turn never came back to me. I expect the computer to finish its turn after a reload."
     },
     "F53.popup": {
-      "first": "After I bore off my last piece, no end-of-game pop-up came up.",
-      "repeat": "After I bore off my last piece, still no end-of-game pop-up came up."
+      "first": "After I bore off my last piece, no end-of-game pop-up came up. I expect a pop-up with the word \"win\" in its title, saying who won and the points the game was worth.",
+      "repeat": "After I bore off my last piece, still no end-of-game pop-up came up. I expect a pop-up with the word \"win\" in its title, saying who won and the points the game was worth."
     },
     "F05.notice": {
-      "first": "When I had no move to make, the page didn't tell me — no \"No moves available\" notice came up.",
-      "repeat": "When I had no move to make, the page still didn't tell me — no \"No moves available\" notice came up."
+      "first": "When I had no move to make, the page didn't tell me — no \"No moves available\" notice came up. I expect the message to say \"No moves available\", my dice to stay up dimmed for about a second, and then the turn to pass to the computer by itself.",
+      "repeat": "When I had no move to make, the page still didn't tell me — no \"No moves available\" notice came up. I expect the message to say \"No moves available\", my dice to stay up dimmed for about a second, and then the turn to pass to the computer by itself."
     },
     "F05.late": {
-      "first": "The \"No moves available\" notice only showed after the game said it wasn't my turn any more.",
-      "repeat": "The \"No moves available\" notice still only showed after the game said it wasn't my turn any more."
+      "first": "The \"No moves available\" notice only showed after the game said it wasn't my turn any more. I expect the message to say \"No moves available\", my dice to stay up dimmed for about a second, and then the turn to pass to the computer by itself.",
+      "repeat": "The \"No moves available\" notice still only showed after the game said it wasn't my turn any more. I expect the message to say \"No moves available\", my dice to stay up dimmed for about a second, and then the turn to pass to the computer by itself."
     },
     "F24.hints": {
-      "first": "When I had no move and was shut out, the game still showed me places I could click.",
-      "repeat": "When I had no move and was shut out, the game again showed me places I could click."
+      "first": "When I had no move and was shut out, the game still showed me places I could click. I expect no hints and nothing to click when I have no move.",
+      "repeat": "When I had no move and was shut out, the game again showed me places I could click. I expect no hints and nothing to click when I have no move."
     },
     "F10.barheld": {
-      "first": "Their checks: after the player clicked to come in off the bar, your server still held the piece on the bar.",
-      "repeat": "Their checks again: after the player clicked to come in off the bar, your server still held the piece on the bar."
+      "first": "Their checks: after the player clicked to come in off the bar, your server still held the piece on the bar. The spec has the entry played: the piece leaves the bar and stands on the point it came in on.",
+      "repeat": "Their checks again: after the player clicked to come in off the bar, your server still held the piece on the bar. The spec has the entry played: the piece leaves the bar and stands on the point it came in on."
     },
     "F94.rollback": {
-      "first": "After the computer rolled and couldn't move, I never got to roll again — Roll never came back to me.",
-      "repeat": "After the computer rolled and couldn't move, I still never got to roll again."
+      "first": "After the computer rolled and couldn't move, I never got to roll again — Roll never came back to me. I expect its dice to stay up for about a second, the message to say \"No moves available\", and the turn to come back to me to roll.",
+      "repeat": "After the computer rolled and couldn't move, I still never got to roll again. I expect its dice to stay up for about a second, the message to say \"No moves available\", and the turn to come back to me to roll."
     },
     "F95.played": {
-      "first": "I clicked to bear my piece off, and the move didn't play — the die was still there to use.",
-      "repeat": "I clicked to bear my piece off, and the move still didn't play — the die was still there to use."
+      "first": "I clicked to bear my piece off, and the move didn't play — the die was still there to use. I expect an \"off\" hint on the off tray when the piece can bear off, and a click on it, or anywhere in the tray, to take the piece off.",
+      "repeat": "I clicked to bear my piece off, and the move still didn't play — the die was still there to use. I expect an \"off\" hint on the off tray when the piece can bear off, and a click on it, or anywhere in the tray, to take the piece off."
     },
     "F61.neverdimmed": {
-      "first": "After the throw to see who goes first is over and I'm playing the dice it gave me, one of them is dimmed — the opening dice are never dimmed.",
-      "repeat": "Another new game, and after the throw to go first, I'm playing the dice it gave me and {seen|an opening die} still goes grey — the opening dice are never dimmed."
+      "first": "After the throw to see who goes first is over and I'm playing the dice it gave me, one of them is dimmed — the opening dice are never dimmed. I expect both to stay at full strength for that whole first turn.",
+      "repeat": "Another new game, and after the throw to go first, I'm playing the dice it gave me and {seen|an opening die} still goes grey — the opening dice are never dimmed. I expect both to stay at full strength for that whole first turn."
     },
     "F47.oneatatime": {
       "first": "I clicked Undo once and more than one move came back: {seen|every move I'd played}. I expect Undo to take my moves back one at a time.",
@@ -3382,6 +3374,34 @@
     "STEP.ffhang": {
       "first": "I clicked Fast Forward and the whole page froze — nothing on it answered. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins.",
       "repeat": "I clicked Fast Forward again and the whole page still froze. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins."
+    },
+    "STEP.noland": {
+      "first": "I clicked a hint and my piece didn't go there: {seen|it stayed where it was}. I expect a click on a hint, or anywhere on that point, to move the piece there.",
+      "repeat": "I clicked a hint and my piece still didn't go there: {seen|it stayed where it was}. I expect a click on a hint, or anywhere on that point, to move the piece there."
+    },
+    "STEP.noend": {
+      "first": "I'd played my whole roll and I couldn't press End Turn. I expect it there to press once I have nothing left to play, and my turn to end only when I press it.",
+      "repeat": "I'd played my whole roll and I still couldn't press End Turn. I expect it there to press once I have nothing left to play, and my turn to end only when I press it."
+    },
+    "STEP.noback": {
+      "first": "I clicked End Turn and my turn never came back. I expect the computer to roll about a second after I click it, play its moves one at a time, and then the turn to be mine again.",
+      "repeat": "I clicked End Turn and my turn still never came back. I expect the computer to roll about a second after I click it, play its moves one at a time, and then the turn to be mine again."
+    },
+    "STEP.noairoll": {
+      "first": "I clicked End Turn and the computer's dice never came up. I expect them about a second after I click it, and to stay readable for about a second before its first move.",
+      "repeat": "I clicked End Turn and the computer's dice still never came up. I expect them about a second after I click it, and to stay readable for about a second before its first move."
+    },
+    "STEP.pickplays": {
+      "first": "I clicked a piece to pick it up, and the game played a move instead: {seen|a piece moved by itself}. I expect a click on a piece to pick it up and show its hints, and a move to play only when I click where the piece I've picked up can go.",
+      "repeat": "I clicked a piece to pick it up, and the game still played a move instead: {seen|a piece moved by itself}. I expect a click on a piece to pick it up and show its hints, and a move to play only when I click where the piece I've picked up can go."
+    },
+    "STEP.turnwent": {
+      "first": "My turn ended by itself before I clicked End Turn: {seen|I wasn't done with it}. I expect my turn to wait for me to click End Turn, and to pass by itself only when I can't move at all.",
+      "repeat": "My turn still ended by itself before I clicked End Turn: {seen|I wasn't done with it}. I expect my turn to wait for me to click End Turn, and to pass by itself only when I can't move at all."
+    },
+    "F61.notadie": {
+      "first": "When I opened the game, before I pressed Roll, there were dice up that read {seen|no number a die has}. A die only ever reads 1 to 6, and nothing is rolled until I press Roll.",
+      "repeat": "I opened another game, and before I pressed Roll there were still dice up that read {seen|no number a die has}. A die only ever reads 1 to 6, and nothing is rolled until I press Roll."
     }
   }
 }

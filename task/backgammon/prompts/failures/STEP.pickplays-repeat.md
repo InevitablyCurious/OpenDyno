@@ -1,0 +1,1 @@
+I clicked a piece to pick it up, and the game still played a move instead: {seen|a piece moved by itself}. I expect a click on a piece to pick it up and show its hints, and a move to play only when I click where the piece I've picked up can go.

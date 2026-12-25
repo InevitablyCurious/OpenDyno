@@ -6,7 +6,7 @@ import { fail, type Rect } from "./look.ts";
 import { right } from "./layout.ts";
 import { EXACT_PX, RANGE_PX, FRAME_PX, LIMITS } from "./limits.ts";
 import { nothing, sameColour, seen } from "./rules.ts";
-import { BUTTONS, CHANGED, onEachScreen, size, test, type Shot } from "./sight.ts";
+import { BUTTONS, CHANGED, note, onEachScreen, size, test, type Shot } from "./sight.ts";
 
 /** The buttons' names, as a player reads them, and the difficulty box beside them. */
 const LABEL: Record<string, string> = { rollBtn: "Roll", doubleBtn: "Double", undoBtn: "Undo", endTurnBtn: "End Turn", newGameBtn: "New Game" };
@@ -27,13 +27,18 @@ const into = (a: Rect, b: Rect): number => Math.min(right(a) - b.x, right(b) - a
 const hidden = (c: ControlSeen): boolean => !c.drawn || c.drawn.w < 4 || c.drawn.h < 4;
 
 test("[P501] REQ-SHOWS — every button and the difficulty box show", ({ sight }) => {
+  // Every one that doesn't show is told in the same look: a page that hid Undo and End Turn
+  // heard of Undo alone, and of End Turn a round later (run 1798213932).
   onEachScreen(sight, (shot, at) => {
-    for (const name of BUTTONS) {
+    const wrong = BUTTONS.flatMap((name) => {
       const c = shot.controls?.[name];
-      if (!c) fail(`${ASPECT[name]} [needs: P102] no element is tagged "${name}"`);
-      if (hidden(c)) fail(`${ASPECT[name]} at ${at} ${nothing(name)}`);
-      if (c.covered > Number(LIMITS["P501.covered"].n)) fail(`${ASPECT[name]} at ${at} something else lies over ${called(name)}`);
-    }
+      if (!c) return [`${ASPECT[name]} [needs: P102] no element is tagged "${name}"`];
+      if (hidden(c)) return [`${ASPECT[name]} at ${at} ${nothing(name)}`];
+      if (c.covered > Number(LIMITS["P501.covered"].n)) return [`${ASPECT[name]} at ${at} something else lies over ${called(name)}`];
+      return [];
+    });
+    wrong.slice(0, -1).forEach((w) => note(w));
+    if (wrong.length) fail(wrong[wrong.length - 1]);
   });
 });
 

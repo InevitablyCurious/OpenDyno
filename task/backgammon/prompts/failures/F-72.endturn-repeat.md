@@ -1,1 +1,1 @@
-I still get the computer playing again, not my own turn, when I press End Turn with its double waiting.
+I still get the computer playing again, not my own turn, when I press End Turn with its double waiting. I expect the game to wait for my answer to the double, and End Turn to do nothing until then.

@@ -1535,6 +1535,15 @@ class FeedbackMixin:
             # went from outward-pointing to plain stripes.
             part = cls._general_part(record, among)
             if part and part not in general_repeat:
+                # WHAT WAS SEEN GOES FIRST (the operator, 2026-12-25: every message
+                # says what happened and what is expected). The list of what a part
+                # should do said neither which of it was wrong nor what the player
+                # met; the big finding's own line says that, and the list follows.
+                if cls._finding_key(record) in cls._general_lines()[part]["big"]:
+                    own, own_channel = cls._told_label(record, pass_kind="first")
+                    if own and own not in seen:
+                        seen.add(own)
+                        by_channel[own_channel].append(own)
                 label, channel = cls._told_label(record, pass_kind="first", among=among)
             else:
                 label, channel = cls._told_label(record, pass_kind=pass_kind)
@@ -1560,6 +1569,14 @@ class FeedbackMixin:
                 label = f"{label[:TOLD_LINE_CAP].rsplit(' ', 1)[0]}…"
             if not label or label in seen:
                 continue
+            # A STEP SEVERAL CHECKS MET IS SAID ONCE, as the first of them met it: two
+            # checks that couldn't get a hint saw it on different pieces, and the same
+            # complaint twice in one message reads as two faults.
+            line_id = cls._complaint_id(record)
+            if str(line_id).startswith("STEP."):
+                if line_id in seen:
+                    continue
+                seen.add(line_id)
             seen.add(label)
             if backend_phase and channel == "tester":
                 # At a backend phase the player never plays, so the team speaks

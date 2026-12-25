@@ -1,1 +1,1 @@
-I picked up a piece again and the hints still belong to other pieces.
+I picked up a piece again and the hints still belong to other pieces. I expect only the moves of the piece I picked up, each on the point it goes to.

@@ -1,1 +1,1 @@
-It happened again — partway through a turn after playing one die, I refreshed and the game put me back to the start of the turn.
+It happened again — partway through a turn after playing one die, I refreshed and the game put me back to the start of the turn. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube.

@@ -1724,6 +1724,8 @@ class ChallengeRunner(
                     # `attempts_to_green` can count this layer's failed grades
                     # (0 when it passes first try) on top of the cell total.
                     layer_first_attempt = attempt + 1
+                    # Failing grades in a row with nothing true to tell.
+                    nothing_to_tell = 0
                     while True:
                         attempt += 1
                         report_json = run_dir / f"attempt-{attempt}-report.json"
@@ -1833,7 +1835,7 @@ class ChallengeRunner(
                             # instrument's failure (void) and says why.
                             piece_fault = phase.rollback is not None
                             if piece_fault:
-                                self._piece_instrument_fault_pause(
+                                self._instrument_fault_pause(
                                     f"the grader could not grade this code: {exc}",
                                     run_label=run_label,
                                     run_dir=run_dir,
@@ -2037,43 +2039,29 @@ class ChallengeRunner(
                                 f"gate={gate!r} aspect={aspect!r} key={key!r} check={check!r} — the "
                                 "step is withheld from the model (never the general line); the grade continues"
                             )
-                        # A GRADER ALARM ON A NON-PIECE PHASE STOPS THE CELL
-                        # (operator, 2026-11-23: no untold checks). A `[setup]` step
-                        # failed while every check it names passed: the grader's
-                        # setup is wrong, and no line about it is true for the model.
-                        # On a piece phase the operator is asked instead and the
-                        # model is told nothing; releasing the pause grades again —
-                        # never void, only stopping the run ends it.
-                        if stage_view.alarms:
-                            if phase.rollback is not None:
-                                self._piece_instrument_fault_pause(
-                                    "a step of the grader's own failed while the "
-                                    "checks it needs passed: "
-                                    + ", ".join(stage_view.alarms),
-                                    run_label=run_label,
-                                    run_dir=run_dir,
-                                    worktree=worktree,
-                                    active_cell=active_cell,
-                                    session_id=session_id,
-                                    attempt=attempt,
-                                    phase=phase,
-                                    grade_kind="troubleshooting",
-                                    attempt_reports=attempt_reports,
-                                    grade=_pause_grade(report, report_json),
-                                )
-                                # Releasing the pause grades again; the model is
-                                # told nothing and the cell never voids.
-                                continue
-                            raise RuntimeError(
-                                "GRADER ALARM: a setup step failed while the checks it "
-                                "needs passed — fix the grader, nothing was told: "
-                                + "; ".join(
-                                    f"{p.get('check')}: {str(p.get('observed', ''))[:300]}"
+                        # A GRADER ALARM IS THE OPERATOR'S, AND THE RUN GOES ON
+                        # (the operator, 2026-12-25; it stopped the cell from
+                        # 2026-11-23 until run 1798213932 lost its first gameplay
+                        # build to one). A `[setup]` step failed while every check
+                        # it names passed: the grader's own setup is wrong and no
+                        # line about it is true for the model. It is said here, for
+                        # the operator, and every other finding is still told. When
+                        # nothing else is left to tell, see NOTHING TRUE TO TELL.
+                        for check in stage_view.alarms:
+                            seen_there = next(
+                                (
+                                    finding_message(p.get("observed"))[:300]
                                     for p in problems
                                     if isinstance(p, dict)
-                                    and str(p.get("check", "")).strip()
-                                    in stage_view.alarms
-                                )
+                                    and str(p.get("check", "")).strip() == check
+                                ),
+                                "",
+                            )
+                            self._progress(
+                                f"GRADER ALARM run_label={run_label} step=setup-step-failed "
+                                f"check={check!r} observed={seen_there!r} — a step of the "
+                                "grader's own failed while the checks it needs passed; "
+                                "the model is not told; the grade continues"
                             )
                         context_peak = (
                             prev_run_stats.context_peak_tokens
@@ -2147,6 +2135,7 @@ class ChallengeRunner(
                                 told=len(stage_view.visible),
                                 withheld=len(stage_view.withheld),
                                 unevaluated=len(stage_view.unevaluated),
+                                grader_alarms=len(stage_view.alarms),
                                 render_blocked=render_blocked,
                                 context_peak=context_peak,
                                 context_window=context_window,
@@ -2214,6 +2203,7 @@ class ChallengeRunner(
                                 "told_checks": len(stage_view.visible),
                                 "withheld_checks": len(stage_view.withheld),
                                 "unevaluated_checks": len(stage_view.unevaluated),
+                                "grader_alarms": list(stage_view.alarms),
                                 "context_peak": context_peak,
                                 "context_window": context_window,
                                 # Scored cell whose metering awaits parity confirmation against the
@@ -2359,18 +2349,50 @@ class ChallengeRunner(
                         # Never pass tool_choice="required" via worker config/CLI for these
                         # runs; provider path rejects it and the harness guard test enforces this.
 
-                        # NOTHING TRUE TO TELL IS A GRADER ALARM (operator, 2026-11-23:
-                        # no untold checks). A failing grade whose every finding is
-                        # unevaluated (never reached, did not finish, waiting on a
-                        # step) or harness infra leaves the player nothing true to
-                        # say. One way only: the cell stops loudly with what failed.
+                        # NOTHING TRUE TO TELL IS THE GRADER'S PROBLEM (operator,
+                        # 2026-11-23: no untold checks). Every finding of a failing
+                        # grade is a grader alarm, unevaluated (never reached, did
+                        # not finish, waiting on a step) or harness infra, so there
+                        # is nothing true to say to the model. The same code is
+                        # graded once more; the same again and the operator is
+                        # asked. Never a crash, which threw away the work the model
+                        # had just done (run 1798213932, 2026-12-25), and never a
+                        # round of the model's: the count of its failed grades
+                        # skips ours.
                         if not stage_view.visible:
-                            raise RuntimeError(
-                                "GRADER ALARM: the build failed, but no finding can be "
-                                f"told — unevaluated={stage_view.unevaluated} "
+                            nothing_to_tell += 1
+                            why = (
+                                "the build failed, but no finding can be told: "
+                                f"alarms={stage_view.alarms} "
+                                f"unevaluated={stage_view.unevaluated} "
                                 f"dropped_by_layer={stage_view.dropped_by_layer} "
                                 f"failed={[str(g) for g in failed_gates]}"
                             )
+                            self._progress(
+                                f"GRADER ALARM run_label={run_label} step=nothing-to-tell "
+                                f"attempt={attempt} time={nothing_to_tell} "
+                                f"action={'regrade' if nothing_to_tell == 1 else 'ask-operator'} "
+                                f"why={json.dumps(why)}"
+                            )
+                            if nothing_to_tell > 1:
+                                self._instrument_fault_pause(
+                                    why,
+                                    run_label=run_label,
+                                    run_dir=run_dir,
+                                    worktree=worktree,
+                                    active_cell=active_cell,
+                                    session_id=session_id,
+                                    attempt=attempt,
+                                    phase=phase,
+                                    grade_kind=grade_kind,
+                                    attempt_reports=attempt_reports,
+                                    grade=_pause_grade(report, report_json),
+                                )
+                            else:
+                                attempt_reports[-1]["instrument_fault"] = True
+                            layer_first_attempt += 1
+                            continue
+                        nothing_to_tell = 0
 
                         # ── A PIECE BROKE SOMETHING OLDER: roll back, build it again ──
                         # Read from everything that failed and could be judged, not
@@ -2573,7 +2595,7 @@ class ChallengeRunner(
                                     break
                             if why is None:
                                 continue
-                            self._piece_instrument_fault_pause(
+                            self._instrument_fault_pause(
                                 why,
                                 run_label=run_label,
                                 run_dir=run_dir,

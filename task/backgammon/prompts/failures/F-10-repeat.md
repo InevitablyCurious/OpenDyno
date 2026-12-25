@@ -1,1 +1,1 @@
-Re-entered from the bar again and the piece still doesn't come back onto the board.
+Re-entered from the bar again and the piece still doesn't come back onto the board. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one to bring it in.

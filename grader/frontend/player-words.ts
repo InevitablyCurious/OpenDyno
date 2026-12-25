@@ -18,6 +18,37 @@ export function clickedInWords(from: number, to: number): string {
   return seenMarker(`I picked up my piece on point ${from} and clicked point ${to}, and it never got there`);
 }
 
+type Men = {
+  points?: number[];
+  bar?: { white?: number };
+  off?: { white?: number };
+  legalMoves?: { from: number; to: number }[];
+};
+
+/** The move a click played by itself, when the player's pieces changed by exactly one move the
+ * game had listed: "I clicked my piece on 12, and a piece went from 17 to 12". Null for anything
+ * else: no change, or one the computer had a hand in (a piece it hit is on the bar). `clicked` is
+ * the point clicked to pick a piece up, 0 for the bar. */
+export function movedByItselfInWords(clicked: number, before: Men, after: Men): string | null {
+  if (!before.points || !after.points) return null;
+  const on = (n: number): boolean => n >= 1 && n <= 24;
+  const mine = (s: Men): Map<string, number> =>
+    new Map([
+      ...(s.points ?? []).map((n, p): [string, number] => [`${p}`, Math.max(0, n)]).slice(1, 25),
+      ["the bar", s.bar?.white ?? 0],
+      ["the off tray", s.off?.white ?? 0],
+    ]);
+  const was = mine(before);
+  const changed = [...mine(after)].map(([where, n]) => ({ where, by: n - (was.get(where) ?? 0) })).filter((c) => c.by !== 0);
+  const move = (before.legalMoves ?? []).find((m) => {
+    const from = on(m.from) ? `${m.from}` : "the bar", to = on(m.to) ? `${m.to}` : "the off tray";
+    return changed.length === 2 && changed.some((c) => c.where === from && c.by === -1) && changed.some((c) => c.where === to && c.by === 1);
+  });
+  if (!move) return null;
+  const at = clicked === 0 ? "my piece on the bar" : `my piece on ${clicked}`;
+  return `I clicked ${at}, and a piece went from ${on(move.from) ? move.from : "the bar"} to ${on(move.to) ? move.to : "the off tray"}`;
+}
+
 /** Points that should show a piece of the player's and don't. */
 export function noPieceInWords(points: number[]): string {
   return seenMarker(`there's none of mine on point ${listInWords(points.map(String))}`);
@@ -26,6 +57,11 @@ export function noPieceInWords(points: number[]): string {
 /** "A", "A and B", "A, B and C". */
 export function listInWords(items: string[]): string {
   return items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}` : items.join("");
+}
+
+/** The numbers a player has to play: "a 5 and a 3", "a 6". */
+export function diceInWords(dice: number[]): string {
+  return listInWords(dice.map((n) => `a ${n}`));
 }
 
 /** "point 4", "points 4, 6 and 8", "points 1, 2, 3, 4 and 9 more"; every one of the 24 is "every point". */

@@ -1,1 +1,1 @@
-Played another game, reloaded, and the score at the top still didn't come back as it was.
+Played another game, reloaded, and the score at the top still didn't come back as it was. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube.

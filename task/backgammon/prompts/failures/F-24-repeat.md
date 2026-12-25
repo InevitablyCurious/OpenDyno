@@ -1,1 +1,1 @@
-Stuck again with no move to play, and the game still won't finish my turn.
+Stuck again with no move to play, and the game still won't finish my turn. I expect the message to say "No moves available", my dice to stay up dimmed for about a second, and then the turn to pass to the computer by itself.

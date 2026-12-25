@@ -1,1 +1,1 @@
-Another new game, and the throw to see who goes first still didn't go right on screen.
+Another new game, and the throw to see who goes first still didn't go right on screen. I expect one die for each side when I press Roll, mine white and the computer's black, and the higher one to go first with both numbers.

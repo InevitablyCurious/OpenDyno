@@ -1,1 +1,1 @@
-Set it to hard again, reloaded, and it dropped off hard again without me touching the selector.
+Set it to hard again, reloaded, and it dropped off hard again without me touching the selector. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube.

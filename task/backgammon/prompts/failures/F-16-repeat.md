@@ -1,1 +1,1 @@
-I reloaded in the middle of my turn again and it still came back saying it wasn't my turn.
+I reloaded in the middle of my turn again and it still came back saying it wasn't my turn. I expect a reload to bring everything back as it was: the board, the dice, the score, whose turn it is, the difficulty and the cube.

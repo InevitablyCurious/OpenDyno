@@ -1,1 +1,1 @@
-Stuck again with no move to play, and it still doesn't say 'No moves available'.
+Stuck again with no move to play, and it still doesn't say 'No moves available'. I expect the message to say "No moves available", my dice to stay up dimmed for about a second, and then the turn to pass to the computer by itself.

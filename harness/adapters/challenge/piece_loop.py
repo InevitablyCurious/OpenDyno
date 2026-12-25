@@ -288,7 +288,7 @@ class PieceLoopMixin:
 
     # ── WHAT BROKE, AND GOING BACK ───────────────────────────────────────────
 
-    def _piece_instrument_fault_pause(
+    def _instrument_fault_pause(
         self,
         why: str,
         *,
@@ -304,7 +304,8 @@ class PieceLoopMixin:
         grade: dict[str, Any] | None = None,
     ) -> None:
         """Ask the operator. The model is told nothing; releasing the pause
-        grades again — never void, and the run ends only when it is stopped."""
+        grades again — never void, and the run ends only when it is stopped.
+        On a piece phase and on any other (`piece` is None there)."""
         self._progress(
             f"PROGRESS run_label={run_label} step=piece-instrument-fault-pause "
             f"phase={phase.index} piece={phase.piece_ordinal} attempt={attempt} "

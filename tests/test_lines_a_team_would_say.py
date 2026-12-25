@@ -95,7 +95,6 @@ VAGUE_ON_PURPOSE = {
     "F39.moves": "the check reports the server's own refusal text, not a position the player would describe",
     "F88.tie": "how many ties it took adds nothing to the freeze",
     "F89.rollbutton": "the value only says at which moment of the opening",
-    "F92": "the new dice add nothing to 'it let me roll again'",
     "F93.moved": "the milliseconds add nothing to 'before I'd touched them'",
     "F93.readable": "how far the numbers stand out is a measure, not what a player sees",
     "G20": "the value belongs to its own aspect, told by that line",
@@ -568,7 +567,7 @@ def _unowned_setups(src: str) -> list[tuple[str, str]]:
     """``[setup]`` steps none of whose needs is graded by the gate's own first phase.
 
     A failed ``[setup]`` is never told: it waits on the checks it names, and when
-    every one of them passed the run stops with a GRADER ALARM (stages.py). A
+    every one of them passed it is a GRADER ALARM for the operator (stages.py). A
     need the phase doesn't grade can't fail there, so a step that names only
     such needs can't be blocked by anything — it alarms on a build the phase's
     own checks already fault (two-round pairs test, 12-23: G25's "the game

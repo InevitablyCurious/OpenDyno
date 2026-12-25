@@ -106,7 +106,7 @@ test("[F58] REQ-GEOMETRY — the top piece slides away", async ({ page }) => {
   // click's catch, where CLICK MISSED always spoke first).
   await playerClickUntilShown(back.last(), hints);
   await expect
-    .poll(async () => hints.count(), "[aspect: pickup] [needs: REQ-HINT/hint F60] the back piece was tapped eight times and no hint came up")
+    .poll(async () => hints.count(), `[aspect: nohints] [needs: REQ-HINT/hint F60] ${seenMarker("I clicked my piece on 13 over and over and nothing showed where it could go")} the back piece was tapped eight times and no hint came up`)
     .toBeGreaterThan(0);
 
   // Click where the piece will sit — F45's own click: point 11's spot in the
@@ -128,7 +128,7 @@ test("[F58] REQ-GEOMETRY — the top piece slides away", async ({ page }) => {
     const box = point.getBoundingClientRect();
     return { x: box.x + box.width / 2, y: firsts[Math.floor(firsts.length / 2)] };
   });
-  expect(spot, "[setup] [needs: P303 P701] the board drew no point 11, and no bottom-row stack to aim the click at").not.toBeNull();
+  expect(spot, `[aspect: nopoint] [needs: P303 P701] ${seenMarker("point 11")} the board drew no point 11, and no bottom-row stack to aim the click at`).not.toBeNull();
   await page.mouse.click(spot!.x, spot!.y);
 
   await expect
@@ -213,7 +213,7 @@ test("[F59] REQ-GEOMETRY — a piece lands at the far end", async ({ page }) => 
   // bring up no hint are told here.
   await playerClickUntilShown(piece.last(), hints);
   await expect
-    .poll(async () => hints.count(), "[aspect: pickup] [needs: REQ-HINT/hint F60] the piece on 13 was tapped eight times and no hint came up")
+    .poll(async () => hints.count(), `[aspect: nohints] [needs: REQ-HINT/hint F60] ${seenMarker("with a 2 left to play, I clicked my piece on 13 over and over and nothing showed where it could go")} the piece on 13 was tapped eight times and no hint came up`)
     .toBeGreaterThan(0);
 
   // Play 13→11 by clicking the hint drawn over point 11. The point already
@@ -244,7 +244,7 @@ test("[F59] REQ-GEOMETRY — a piece lands at the far end", async ({ page }) => 
     const far = stack.reduce((a, b) => (b.y < a.y ? b : a));
     return { x: pb.x + pb.width / 2, y: far.y + far.height / 2 - far.height };
   });
-  expect(dest, "[setup] [needs: P303 P701 F03] the board drew no point 11, no hint over it, and no tagged checker on it").not.toBeNull();
+  expect(dest, `[aspect: nopoint] [needs: P303 P701 F03] ${seenMarker("point 11")} the board drew no point 11, no hint over it, and no tagged checker on it`).not.toBeNull();
   await page.mouse.click(dest!.x, dest!.y);
 
   await expect
