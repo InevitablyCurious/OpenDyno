@@ -2437,6 +2437,109 @@
     ]
   },
   {
+    "id": "P7-P708-LEFT-BEHIND",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The pieces stay where they were when the window changes: told as that, with the window and how many still show, never as pieces that disappear (tree 1798202859).",
+    "spec": "task/backgammon/prompts/pieces/07-checkers-in-place.md P708",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "    rt = setTimeout(() => { render(); if (selected",
+          "new": "    rt = setTimeout(() => { if (selected"
+        }
+      ]
+    },
+    "expect": {
+      "told": {
+        "check": "P708",
+        "aspect": "place",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "end up away from their points",
+          "stay on its point at any window size"
+        ],
+        "measured": [
+          "with the window at 1440×648",
+          "are away from them"
+        ]
+      }
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210",
+      "P211",
+      "P301",
+      "P302",
+      "P303",
+      "P304",
+      "P305",
+      "P306",
+      "P307",
+      "P308",
+      "P309",
+      "P310",
+      "P311",
+      "P401",
+      "P402",
+      "P403",
+      "P501",
+      "P502",
+      "P503",
+      "P504",
+      "P505",
+      "P506",
+      "P507",
+      "P508",
+      "P509",
+      "P510",
+      "P511",
+      "P601",
+      "P602",
+      "P603",
+      "P604",
+      "P605",
+      "P606",
+      "P607",
+      "P608",
+      "P609",
+      "P610",
+      "P611",
+      "P701",
+      "P702",
+      "P703",
+      "P704",
+      "P705",
+      "P706",
+      "P707",
+      "P708",
+      "P709"
+    ]
+  },
+  {
     "id": "P7-P708-UNEVEN",
     "phase": "piece",
     "side": "n-a",

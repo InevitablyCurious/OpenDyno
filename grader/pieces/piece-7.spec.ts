@@ -6,7 +6,7 @@ import { fail } from "./look.ts";
 import { EXACT_PX, RANGE_PX, FRAME_PX, LIMITS } from "./limits.ts";
 import { sameColour, wrongColour } from "./rules.ts";
 import { CHANGED, SCREENS, note, onEachScreen, size, test, type Shot, type Sight } from "./sight.ts";
-import { aside, crooked, median, misplaced, overTheEdge, pieces, shortOfTheEdge, stacksOf } from "./stacks.ts";
+import { aside, crooked, median, misplaced, namedPoints, overTheEdge, pieces, shortOfTheEdge, stacksOf } from "./stacks.ts";
 
 const COLOUR: Record<string, string> = { white: "#F4EBD9", black: "#1C1C1E" };
 const ALL = Array.from({ length: 24 }, (_, i) => i + 1);
@@ -136,11 +136,16 @@ test("[P708] REQ-WINDOW — the checkers stay on their points as the window chan
   const was = stacksOf(sight.screens[first]);
   for (const now of CHANGED) {
     const at = `with the window at ${size(now)}`, shot = sight.changed[size(now)];
-    const there = pieces(shot.checkers).filter((c) => c.stands >= 0.05).length;
-    if (there < was.pieces.length) fail(`[aspect: missing] ${W} [seen: I count ${there}] ${at} ${there} of the ${was.pieces.length} checkers show`);
-    const is = stacksOf(shot);
-    const off = ALL.map((n) => misplaced(is, n)).find((m) => m);
-    if (off) fail(`[aspect: place] ${W} [seen: ${off.seen}] ${at} ${off.seen}`);
+    const there = pieces(shot.checkers).filter((c) => c.stands >= 0.05).length, gone = there < was.pieces.length;
+    const count = `I count ${there} of the ${was.pieces.length}`;
+    // Pieces that stay behind while the board moves are away from their points first; that
+    // some of them are off the screen too is part of it (tree 1798202859: "some of my
+    // pieces disappear" of pieces that hadn't moved with the board).
+    const is = stacksOf(shot), wrong = ALL.filter((n) => misplaced(is, n)), off = wrong.length ? misplaced(is, wrong[0]) : null;
+    const lost = wrong.filter((n) => /place|offboard|down|up/.test(misplaced(is, n)!.aspect));
+    const how = lost.length ? `${namedPoints(lost)} are away from ${lost.length === 1 ? "it" : "them"}` : off?.seen;
+    if (off) fail(`[aspect: place] ${W} [seen: ${at} ${how}${gone ? `, and ${count}` : ""}] ${at} ${how}`);
+    if (gone) fail(`[aspect: missing] ${W} [seen: ${at} ${count}] ${at} ${there} of the ${was.pieces.length} checkers show`);
     const a = was.d / was.unit, b = is.d / is.unit;
     if (Math.abs(b - a) > 0.1 * a + 1.5 / is.unit) fail(`[aspect: uneven] ${W} ${at} a checker is ${Math.round(100 * b)}% of a point's width, and it was ${Math.round(100 * a)}% at ${first}`);
   }
