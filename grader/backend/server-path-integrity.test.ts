@@ -855,9 +855,11 @@ describe("Backgammon backend server-path integrity", () => {
     // Before anything is rolled: a server that throws the opening inside /api/new left every
     // other check asking for a roll in the middle of a turn, and nobody saying why (strip
     // sweep, 12-24: one missing break; the run would have stopped on a GRADER ALARM).
+    // A die is a number from 1 to 6. The spec doesn't say what `dice` holds before the first
+    // roll, so blank dice ([0,0], tree 1798185872) are no throw.
     const fresh = await api("/api/new", { difficulty: "easy" });
     expect(
-      fresh.phase === "openingRoll" && (fresh.dice ?? []).length === 0,
+      fresh.phase === "openingRoll" && !(fresh.dice ?? []).some((d: number) => d >= 1 && d <= 6),
       `[aspect: newgame] right after /api/new your state says phase ${JSON.stringify(fresh.phase)} with the dice ${JSON.stringify(fresh.dice ?? [])}`,
     ).toBe(true);
     let state = await debugRollVerified([6, 5]);

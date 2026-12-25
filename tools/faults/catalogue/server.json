@@ -400,6 +400,16 @@
     "expect": {"pass": true}
   },
   {
+    "id": "SERVER-EQUIV-BLANK-DICE",
+    "phase": "server",
+    "rule": "Before the first roll `dice` may be empty or hold two blank dice: the spec doesn't say which (tree 1798185872).",
+    "side": "n-a",
+    "spec": "chunk-01.md Dice (\"a roll is the dice for that turn\"); silent before the first roll",
+    "plant": {"replace": [{"file": "src/game.ts", "old": "    dice: [],\n", "new": "    dice: [0, 0],\n"}]},
+    "checks": 3,
+    "expect": {"pass": true}
+  },
+  {
     "id": "SERVER-BAR-ENTRY-REFUSED",
     "phase": "server",
     "rule": "A checker on the bar enters on the point of the number rolled, and the server lists and plays that entry.",
