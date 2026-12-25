@@ -296,8 +296,8 @@
       "repeat": "Their checks again: {measured} — the state still offers a double after the roll."
     },
     "G22": {
-      "first": "Their tools read your computer's win-chance estimate, and it doesn't go up as the computer gets further ahead.",
-      "repeat": "They checked more positions, and the computer's win-chance estimate still doesn't rise as it pulls ahead."
+      "first": "Their tools read your computer's win-chance estimate, and it goes down as the computer gets further ahead. The spec has it never decrease as the pip lead grows.",
+      "repeat": "They checked more positions, and the computer's win-chance estimate still goes down as it pulls ahead. The spec has it never decrease as the pip lead grows."
     },
     "G22.bounds": {
       "first": "Their checks of your computer's win-chance estimate: {measured}. A chance of winning is between 0 and 1.",

@@ -27,7 +27,7 @@
     "checks": 2,
     "expect": {
       "told": {"check": "G22", "stage": 17},
-      "text": {"must": ["win-chance estimate"], "first": {"must": ["win-chance estimate", "doesn't go up", "further ahead"], "must_not": ["still"]}}
+      "text": {"must": ["win-chance estimate"], "first": {"must": ["win-chance estimate", "goes down as", "further ahead"], "must_not": ["still"]}}
     }
   },
   {

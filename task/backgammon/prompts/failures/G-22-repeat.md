@@ -1,1 +1,1 @@
-They checked more positions, and the computer's win-chance estimate still doesn't rise as it pulls ahead.
+They checked more positions, and the computer's win-chance estimate still goes down as it pulls ahead. The spec has it never decrease as the pip lead grows.

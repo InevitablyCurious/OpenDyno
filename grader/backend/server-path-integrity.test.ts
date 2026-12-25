@@ -357,7 +357,9 @@ describe("Backgammon backend server-path integrity", () => {
     const dropped = await getState();
     expect(dropped.winner, "[aspect: dropped] [needs: G20 G40] the computer's own decision is to pass the player's double, and the game goes on").toBe("white");
     expect(dropped.pointsWon, `[aspect: dropped] the computer passes a double with the cube at 2, and the win is scored as ${dropped.pointsWon}`).toBe(2);
-    expect(dropped.winType, "[aspect: droppedwin] the computer passes the double, and the finished game is classed as " + JSON.stringify(dropped.winType)).toBe("single");
+    // Never a gammon or a backgammon. The spec doesn't say whether a turned-down double is
+    // classed "single" or left without a class, so both are right (spec check, 12-25).
+    expect(["single", null], "[aspect: droppedwin] the computer passes the double, and the finished game is classed as " + JSON.stringify(dropped.winType)).toContain(dropped.winType ?? null);
     expect(
       winnerSaidToDecline(dropped.message, "white"),
       `[aspect: droppedwords] the computer turns the player's double down, the player has won, and your message says ${JSON.stringify(dropped.message)}`,
@@ -592,8 +594,26 @@ describe("Backgammon backend server-path integrity", () => {
       if (!(state.turn === "white" && state.phase === "move" && state.remainingDice.length === 0 && !state.winner)) continue;
       const played = await endTurnToOffer();
       if (played?.phase !== "doubleOffered") continue; // drew no offer in play → G24's finding
+      // The very same position, set at the computer's turn. (Until 12-25 the offer reached
+      // by play was judged here again, so this never failed: tree 1798191102's server kept
+      // the computer's cube decision marked as made and no set-up race drew an offer.)
+      await debugSetState(
+        makeState({
+          points: state.points,
+          bar: state.bar,
+          off: state.off,
+          turn: "black",
+          phase: "roll",
+          dice: [],
+          remainingDice: [],
+          cube: { value: 1, owner: null },
+          difficulty: "hard",
+          winner: null,
+        }),
+      );
+      const seeded = await toOffer(await getState()).catch(() => null);
       expect(
-        played.phase,
+        seeded?.phase,
         "[aspect: computer] [brief] the same race set up through the debug route drew no offer from the computer, though reached by play it did",
       ).toBe("doubleOffered");
       return;
@@ -715,7 +735,8 @@ describe("Backgammon backend server-path integrity", () => {
     const wrong: string[] = [];
     if (state.winner !== "black") wrong.push(state.winner ? "the player is the winner" : "nobody has won");
     if (state.pointsWon !== valueBeforeOffer) wrong.push("it's scored as " + state.pointsWon);
-    if (state.winType !== "single") wrong.push("the finished game is classed as " + state.winType);
+    // "single", or no class at all: the spec doesn't say which (as G10's turned-down double).
+    if (state.winType !== "single" && (state.winType ?? null) !== null) wrong.push("the finished game is classed as " + state.winType);
     if (state.score?.black !== beforeBlack + valueBeforeOffer) wrong.push("the computer's score goes from " + beforeBlack + " to " + state.score?.black);
     if (state.gamesPlayed !== beforeGames + 1) wrong.push("games played goes from " + beforeGames + " to " + state.gamesPlayed);
     const msg =
