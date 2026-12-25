@@ -6,8 +6,8 @@ same seed. The player had stopped before its first move; the reason was thrown a
 and it was mapped to "the game stopped" — a complaint about the build. A correct
 build would have been told its game stopped partway.
 
-Now the same scripted game is played a second time: a fault of the build comes back, a
-hiccup doesn't. A failure with no words of its own is said as it came, and one before
+Now the same scripted game is played until it is won or has stopped twice: a fault of the
+build comes back, a hiccup doesn't, and a play that never started counts as neither. A failure with no words of its own is said as it came, and one before
 the page is open is never the build's (grader/driver/game.mjs `opened`).
 
 Each case runs the real spec with a stand-in driver (BENCH_DRIVER) that answers from a
@@ -74,7 +74,7 @@ def test_a_hiccup_is_played_again_and_never_told(tmp_path: Path) -> None:
     text, plays = _run(tmp_path, [ODD, WIN])
     assert plays == "2" and re.search(r"\b1 passed\b", text), text[-1500:]
     # The reason is kept where the operator can read it.
-    assert "first play: build page.goto: net::ERR_SOMETHING_NEW (0 steps)" in text
+    assert "play 1: build page.goto: net::ERR_SOMETHING_NEW (0 steps)" in text
 
 
 def test_a_fault_that_comes_back_is_told_as_it_came(tmp_path: Path) -> None:
@@ -86,7 +86,17 @@ def test_a_fault_that_comes_back_is_told_as_it_came(tmp_path: Path) -> None:
 
 def test_a_game_that_never_started_is_not_the_builds(tmp_path: Path) -> None:
     text, plays = _run(tmp_path, [SETUP])
-    assert plays == "2" and re.search(r"\b1 skipped\b", text), text[-1500:]
+    assert plays == "5" and re.search(r"\b1 skipped\b", text), text[-1500:]
+
+
+def test_a_play_that_never_started_never_stands_for_one(tmp_path: Path) -> None:
+    # Run 1798235249: the first play stopped at the bar, the second's server found its port
+    # still held, and the check was skipped with the fault told to nobody.
+    text, plays = _run(tmp_path, [ODD, SETUP, ODD])
+    assert plays == "3" and re.search(r"\b1 failed\b", text), text[-1500:]
+    (tmp_path / "again").mkdir()
+    text, plays = _run(tmp_path / "again", [SETUP, WIN])
+    assert plays == "2" and re.search(r"\b1 passed\b", text), text[-1500:]
 
 
 def test_the_player_blames_the_build_only_once_the_page_is_open() -> None:

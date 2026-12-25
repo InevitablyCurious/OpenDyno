@@ -132,11 +132,17 @@ test("[F98] REQ-WHOLE-GAME — playing a whole game to a winner", () => {
   // The same game is played again before anything is said of it: the dice are scripted,
   // so a fault of the build comes back, and a hiccup of the player or the machine doesn't
   // (our own board failed one grade in dozens, 12-24 and 12-25). Both reasons are printed.
+  // A play that never got going (`setup`, or no answer at all) is no play: it is made again,
+  // and never stands for one. Run 1798235249's first play stopped at the bar, its second
+  // couldn't start, and the check was skipped: a fault seen once and told to nobody.
+  const played = (r: DriverResult | string): r is DriverResult => typeof r !== "string" && String(r.kind ?? "") !== "setup";
+  const won = (r: DriverResult | string): boolean => typeof r !== "string" && String(r.outcome) === "win";
   let result = play();
-  if (typeof result === "string" || String(result.outcome) !== "win") {
-    console.log("[F98] whole-game driver, first play: " + why(result));
+  let faults = 0;
+  for (let plays = 1; !won(result) && plays < 5; plays++) {
+    console.log(`[F98] whole-game driver, play ${plays}: ` + why(result));
+    if (played(result) && ++faults === 2) break;
     result = play();
-    if (typeof result === "string" || String(result.outcome) !== "win") console.log("[F98] whole-game driver, second play: " + why(result));
   }
   if (typeof result === "string") {
     test.skip(true, "grader whole-game driver unavailable: " + result);

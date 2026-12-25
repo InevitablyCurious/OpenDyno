@@ -2267,6 +2267,10 @@
       "first": "After the opening roll, the two dice that come up aren't both in the colour of the side that rolled: {seen|one of them isn't}. I expect my two dice white like my pieces and the computer's two dice black like its pieces.",
       "repeat": "After the opening roll, the two dice that come up still aren't both in the colour of the side that rolled: {seen|one of them isn't}. I expect my two dice white like my pieces and the computer's two dice black like its pieces."
     },
+    "F97.turned": {
+      "first": "When the computer's turn was over, its dice turned white, as if I had thrown them: {seen|both of them}. Its dice stay black like its pieces for as long as they're up: a die that has been played greys out but keeps its colour.",
+      "repeat": "When the computer's turn was over, its dice still turned white, as if I had thrown them: {seen|both of them}. Its dice stay black like its pieces for as long as they're up: a die that has been played greys out but keeps its colour."
+    },
     "F97.dice": {
       "first": "After the opening roll, the screen doesn't show the two dice of the side that rolled — I see a different number of dice. I expect exactly two dice after a roll, a double too, showing the numbers rolled, in the colour of the side that rolled.",
       "repeat": "After the opening roll, the screen still doesn't show the two dice of the side that rolled: {seen|I count a different number}. I expect exactly two dice after a roll, a double too, showing the numbers rolled, in the colour of the side that rolled."
@@ -2484,8 +2488,8 @@
       "repeat": "I won the opening roll, and I still couldn't play out both my dice by clicking. I expect a click on a hint, or anywhere on the point it's for, to play that move."
     },
     "F55.reload": {
-      "first": "I reloaded while the computer was taking its turn, and it never finished — the turn never came back to me. I expect the computer to finish its turn after a reload.",
-      "repeat": "I reloaded while the computer was taking its turn, and it still never finished — the turn never came back to me. I expect the computer to finish its turn after a reload."
+      "first": "After a reload the computer never finished its turn, and the turn never came back to me: {seen|I reloaded while it was playing}. I expect the computer to carry on from wherever its turn stood when I reloaded, and finish it.",
+      "repeat": "After a reload the computer still never finished its turn: {seen|I reloaded while it was playing}. I expect the computer to carry on from wherever its turn stood when I reloaded, and finish it."
     },
     "F53.popup": {
       "first": "After I bore off my last piece, no end-of-game pop-up came up. I expect a pop-up with the word \"win\" in its title, saying who won and the points the game was worth.",

@@ -3419,25 +3419,46 @@ test("[F55] REQ-RELOAD — the computer finishes its turn after a reload", async
   // player the turn "still never came back". "easy" never offers a double, so
   // the computer's turn completes.
   await openApp(page);
-  await playOwnFinishedTurn(page);
-  await page.reload();
-  await boardUp(page, "after I reloaded the page");
-  const endTurn = page.getByTestId("endTurnBtn");
-  await expect(endTurn, "[aspect: noend] [needs: F47] End Turn was not available with nothing left to play").toBeEnabled();
-  await waitForBoardSettled(page).catch(() => undefined);
-  const handedOver = page.waitForResponse(
-    (r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/endturn",
-    { timeout: 10_000 },
-  ).catch(() => undefined); // a check that fails before End Turn leaves no stray error behind
-  await press(endTurn, "[aspect: noend] [needs: F47] End Turn was not available with nothing left to play");
-  await handedOver;
-  await page.reload();
-  await boardUp(page, "after I reloaded the page");
+  // Two moments, each told by name: run 1798235249's page picked the turn up again when the
+  // dice were already there and not when the player had only just clicked End Turn, and "I
+  // reloaded while the computer was taking its turn" said neither which nor that half of it
+  // was mended.
+  const stuck: string[] = [];
+  for (const [when, reached] of [
+    ["right after I clicked End Turn", (s: ApiState) => s.turn === "black"],
+    ["with its dice up", (s: ApiState) => s.turn === "black" && s.phase === "move" && s.remainingDice.length > 0],
+  ] as const) {
+    await playOwnFinishedTurn(page);
+    await page.reload();
+    await boardUp(page, "after I reloaded the page");
+    const endTurn = page.getByTestId("endTurnBtn");
+    await expect(endTurn, "[aspect: noend] [needs: F47] End Turn was not available with nothing left to play").toBeEnabled();
+    await waitForBoardSettled(page).catch(() => undefined);
+    const handedOver = page.waitForResponse(
+      (r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/endturn",
+      { timeout: 10_000 },
+    ).catch(() => undefined); // a check that fails before End Turn leaves no stray error behind
+    await press(endTurn, "[aspect: noend] [needs: F47] End Turn was not available with nothing left to play");
+    await handedOver;
+    const where = async (): Promise<string> => {
+      const now = await readState(page);
+      return now.turn === "white" ? "over" : reached(now) ? "there" : "waiting";
+    };
+    await expect
+      .poll(where, { message: "[aspect: noairoll] [needs: F47] after End Turn the computer's dice never came up", timeout: 15_000, intervals: [50] })
+      .not.toBe("waiting");
+    // A turn that is over before it can be caught there leaves nothing to reload into.
+    if ((await where()) === "over") continue;
+    await page.reload();
+    await boardUp(page, "after I reloaded the page");
 
-  await expect.poll(async () => (await readState(page)).turn, {
-    message: "[aspect: reload] [needs: P103] [needs: G25] the computer never finished its turn after a reload",
-    timeout: 20_000,
-  }).toBe("white");
+    const finished = await expect
+      .poll(async () => (await readState(page)).turn, { timeout: 20_000 })
+      .toBe("white")
+      .then(() => true, () => false);
+    if (!finished) stuck.push(when);
+  }
+  expect(stuck.length, `[aspect: reload] [needs: P103] [needs: G25] ${seenMarker(`I reloaded ${listInWords(stuck)}`)} the computer never finished its turn after a reload ${stuck.join(" and ")}`).toBe(0);
 });
 
 test("[F56] REQ-RELOAD — the pending double offer shows again after a reload", async ({ page }) => {
@@ -4424,4 +4445,31 @@ test("[F97] REQ-DICE-COLOUR — later rolls show the roller's own dice in the ro
     })
     .toBe(2);
   await judgeRoll("on the computer's roll after the opening");
+
+  // ── Its turn over, and mine to roll: dice still up are the ones it threw, and a die that
+  // has been played "greys out but keeps its colour" (chunk-04). Run 1798235249's page drew
+  // every roll in the colour of whoever's turn it was, so the computer's black dice turned
+  // white the moment the turn came back (F62's repainted is the same, the other way round).
+  // A page that takes them away is as right as one that leaves them. ──
+  await expect
+    .poll(async () => { const s = await readState(page); return s.turn === "white" && s.phase === "roll"; }, { message: "[aspect: noback] [needs: F88] the computer's turn never came back", timeout: 20_000 })
+    .toBe(true);
+  // The server hands the turn back before the page has finished showing it: the player's
+  // turn has come when Roll can be pressed.
+  await expect(page.getByTestId("rollBtn"), `[aspect: noroll] [needs: F88] ${seenMarker("after the computer had played its turn")} Roll never came back after the computer's turn`).toBeEnabled({ timeout: 15_000 });
+  await page.waitForTimeout(700);
+  const left = await visibleDice();
+  const [mine2, its2] = [await pieceBox("white"), await pieceBox("black")];
+  const paints = left.length === 2 && mine2 && its2 ? await sampleBoxMedianColour(page, [...left, mine2, its2, await diceBackdropBox(page)]) : [];
+  const solid = left.length === 2 ? await effectiveDieOpacities(page) : [];
+  const white2 = paints[2], black2 = paints[3], behind = paints[4];
+  const nowPale = paints.slice(0, 2).filter((fill, i) => {
+    if (!fill || !white2 || !black2) return false;
+    const own = behind ? recoverFill(fill, behind, solid[i] ?? 1) : fill;
+    return dist(own, white2) < dist(own, black2);
+  }).length;
+  expect(
+    nowPale,
+    `[aspect: turned] [needs: REQ-RENDER/die REQ-TESTID/die] ${seenMarker(nowPale === 2 ? "both of them" : "one of them")} once the computer's turn was over ${nowPale} of the two dice it threw are drawn in the player's colour`,
+  ).toBe(0);
 });

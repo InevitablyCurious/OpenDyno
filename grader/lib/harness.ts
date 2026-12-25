@@ -5,6 +5,7 @@ import {
   type ChildProcessWithoutNullStreams,
 } from "node:child_process";
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -282,7 +283,41 @@ export function resolveBootCommand(
  */
 export const SEED_RANDOM = ["--import", new URL("./seed-random.mjs", import.meta.url).href];
 
+/** What a server says when something else holds its port. */
+const portTaken = /EADDRINUSE|address already in use|port \d+ is (?:already )?(?:in use|taken)/i;
+
+/** Whether a server could listen on `port` now, on every address as a build's own does. */
+function canListen(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const probe = net.createServer();
+    probe.once("error", () => resolve(false));
+    probe.listen(port, () => probe.close(() => resolve(true)));
+  });
+}
+
+// A PORT STILL HELD IS OURS TO WAIT FOR, NEVER THE BUILD'S FAULT. The server before this one,
+// or a browser's own connection, can hold the port for a moment after it is let go: run
+// 1798235249's whole-game check was skipped because its second play's server met "Port 40710
+// is already in use", and a planted row was told "your server never came up: it exited with
+// code 1" (12-25). A server that says so is started again once the port can be listened on.
+// One that says it of a free port, time after time, is telling its own fault.
 export async function startServer(opts?: {
+  debug?: boolean;
+  env?: Record<string, string>;
+}): Promise<ServerHandle> {
+  for (let left = 3; ; left--) {
+    try {
+      return await startServerOnce(opts);
+    } catch (error) {
+      const text = String((error as Error)?.message ?? error);
+      if (left === 0 || !text.startsWith(SERVER_NOT_UP) || !portTaken.test(text)) throw error;
+      const until = Date.now() + 10_000;
+      while (Date.now() < until && !(await canListen(PORT))) await sleep(200);
+    }
+  }
+}
+
+async function startServerOnce(opts?: {
   debug?: boolean;
   env?: Record<string, string>;
 }): Promise<ServerHandle> {

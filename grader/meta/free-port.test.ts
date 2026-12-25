@@ -15,6 +15,8 @@ import { describe, expect, it } from "vitest";
 import { spawn, type ChildProcess } from "node:child_process";
 import net from "node:net";
 
+import path from "node:path";
+
 import { freePort } from "../lib/harness.ts";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -160,3 +162,35 @@ describe("freePort: the host refuses, the container kills", () => {
     expect(survived, "the container branch must still take the port back").toBe(false);
   });
 });
+
+// A server that finds its port still held by the one before it is started again, never told as
+// the build's ("your server never came up"): run 1798235249's whole-game check was skipped and
+// a planted row blamed for it (12-25). In a process of its own: the harness reads its port once.
+describe("startServer on a port that is let go a moment later", () => {
+  it("waits for the port and boots", async () => {
+    const port = await takeFreePortNumber();
+    const holder = await startDummyEverywhere(port);
+    setTimeout(() => holder.kill("SIGKILL"), 2_000);
+    const lib = path.resolve(import.meta.dirname, "../lib/harness.ts");
+    const child = spawn(
+      process.execPath,
+      ["--experimental-strip-types", "--input-type=module", "-e", `import { startServer, stopServer } from ${JSON.stringify(lib)}; const h = await startServer({ debug: true }); console.log("up at " + h.baseUrl); await stopServer(h);`],
+      { env: { ...process.env, BENCH_PORT: String(port), VITEST_POOL_ID: "", TEST_PARALLEL_INDEX: "", BENCH_TARGET: "" }, stdio: ["ignore", "pipe", "pipe"] },
+    );
+    let out = "";
+    child.stdout.on("data", (d) => (out += d));
+    child.stderr.on("data", (d) => (out += d));
+    await new Promise((resolve) => child.once("close", resolve));
+    holder.kill("SIGKILL");
+    holder.stdout?.destroy();
+    expect(out).toContain("up at ");
+    expect(out).not.toContain("SERVER NOT UP");
+  }, 40_000);
+});
+
+/** The dummy on every address, as a build's own server listens. */
+async function startDummyEverywhere(port: number): Promise<ChildProcess> {
+  const child = spawn(process.execPath, ["-e", DUMMY.replace(', "127.0.0.1"', "")], { env: { ...process.env, DUMMY_PORT: String(port) }, stdio: ["ignore", "pipe", "inherit"] });
+  await new Promise<void>((resolve) => child.stdout!.once("data", () => resolve()));
+  return child;
+}
