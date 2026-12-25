@@ -1,5 +1,5 @@
 import { type Page } from "@playwright/test";
-import { expect, test } from "./fixtures.ts";
+import { boardUp, expect, test } from "./fixtures.ts";
 import { buttonLabelCutOff, drawnBoardBox, readBoardParts, readButtonLabelFit, readDrawnBoard } from "./board-geometry.ts";
 import { seenMarker, shareInWords, windowInWords } from "./player-words.ts";
 
@@ -70,10 +70,10 @@ async function openAt(page: Page, size: { width: number; height: number }): Prom
   await page.goto("/");
   // A page that never shows its board is the load check's complaint, told
   // there (a needs marker, harness/adapters/challenge/stages.py).
-  await expect(page.locator('[data-testid="board"]'), "[needs: P103]").toBeVisible();
+  await boardUp(page, "when I opened the game");
   await page.request.post("/api/new", { data: {} });
   await page.reload();
-  await expect(page.locator('[data-testid="board"]'), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   // The message arrives with the game's state, a moment after the board: read before it, the
   // box is empty and drops out of every placement check (planted row BOARD-L1-LAYOUT-MESSAGE-ONE
   // went untold once under load, 2026-12-13). A game with nothing to say keeps its empty box.
@@ -202,7 +202,7 @@ async function openAt(page: Page, size: { width: number; height: number }): Prom
 
 function drawnBoard(layout: Layout): Box {
   // No points, bar or tray drawn is the render checks' complaint.
-  expect(layout.drawn, "[needs: REQ-RENDER/point REQ-TESTID/point]").not.toBeNull();
+  expect(layout.drawn, `[aspect: nopoints] [needs: REQ-RENDER/point REQ-TESTID/point] ${seenMarker("I couldn't find them all")}`).not.toBeNull();
   return layout.drawn as Box;
 }
 

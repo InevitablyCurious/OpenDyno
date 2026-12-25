@@ -92,7 +92,9 @@ def population() -> set[str]:
     """
     gates = json.loads(FEEDBACK.read_text(encoding="utf-8"))["gates"]
     team = json.loads(VOICES.read_text(encoding="utf-8"))["team"]
-    return set(gates) | set(team)
+    # A step's line (STEP.*) speaks only where a check stops on the way to its own
+    # subject; tests/test_step_lines.py renders every one from the source it is in.
+    return {k for k in set(gates) | set(team) if not k.startswith("STEP.")}
 
 
 def spoken_keys() -> set[str]:

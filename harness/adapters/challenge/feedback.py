@@ -1003,7 +1003,24 @@ class FeedbackMixin:
         if not (aspect and (token_key or conf_key)):
             return None
         key = f"{token_key or conf_key}.{aspect}"
-        return None if key in cls._feedback_overrides() else key
+        return None if cls._aspect_line_key(key, aspect) else key
+
+    @classmethod
+    def _aspect_line_key(cls, key: str | None, aspect: str) -> str | None:
+        """Where a named aspect's line lives: the check's own, else the step's.
+
+        A STEP ON THE WAY HAS WORDS OF ITS OWN (the operator, 2026-12-25: the
+        feedback channel must be accurate). Many checks take the same steps before
+        they reach their subject — the board is on the screen, a piece can be
+        picked up, a hint comes. Such a step used to have no aspect, and speak its
+        check's general line, about something it never reached. It names itself now,
+        and one line per step, `STEP.<aspect>`, serves every check that takes it.
+        """
+        overrides = cls._feedback_overrides()
+        if key is not None and key in overrides:
+            return key
+        step = f"STEP.{aspect}"
+        return step if key is not None and step in overrides else None
 
     @classmethod
     def _humanize_check(
@@ -1069,7 +1086,8 @@ class FeedbackMixin:
             # does a bare gate id, which cannot form `<gate>.<aspect>` at all.
             # Neither may be handed the gate's general line: the step named one
             # situation, and that line describes another.
-            if aspect_key is None or aspect_key not in overrides:
+            aspect_key = cls._aspect_line_key(aspect_key, aspect)
+            if aspect_key is None:
                 gate = token_key or conf_key or raw
                 raise MissingFeedbackOverrideError(
                     f"no feedback override for aspect {aspect!r} of gate "
@@ -1161,6 +1179,11 @@ class FeedbackMixin:
             # A refused setup is one complaint per ROUTE, never per check: the
             # second sighting of the same route is a repeat whichever check met it.
             return refusal_route(finding_message(record.get("observed", ""))) or aspect
+        if aspect and (gate := check_id(raw)):
+            # The same step met by two checks is one complaint.
+            key = cls._aspect_line_key(f"{gate}.{aspect}", aspect)
+            if key is not None and key.startswith("STEP."):
+                return key
         return f"{raw} [aspect: {aspect}]" if aspect else raw
 
     @classmethod

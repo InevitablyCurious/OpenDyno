@@ -37,6 +37,7 @@
 import { test as base, expect, type Locator, type Page } from "@playwright/test";
 
 import { BASE_URL, CLICK_MISSED, MOVE_REFUSED, PORT, ROLL_DEAD, SETUP_REFUSED, assertRollTook, assertSetupTook, moveTook, startServer, stopServer, type ServerHandle } from "../lib/harness.ts";
+import { seenMarker } from "./player-words.ts";
 import { boardGeometryDrawn, waitForBoardSettled } from "./board-geometry.ts";
 
 export const test = base.extend<{ gameServer: ServerHandle }>({
@@ -138,6 +139,17 @@ export async function setupState(page: Page, body: Record<string, any>): Promise
 }
 
 /**
+ * The board is on the screen, as every check needs before it plays. `when` is what the
+ * player had just done. A step on the way to a check's subject says what it met in its own
+ * words (STEP.* in the failures files): a page whose board was gone after a reload would
+ * have been told the check's own line, about something it never reached (12-25).
+ */
+export async function boardUp(page: Page, when: string): Promise<void> {
+  const up = await expect(page.getByTestId("board")).toBeVisible().then(() => true, () => false);
+  if (!up) throw new Error(`[aspect: noboard] [needs: P103] ${seenMarker(when)} the board was not on the screen ${when}`);
+}
+
+/**
  * Roll through the page and prove the roll used the dice queued for it through
  * /api/debug/roll. The proof is the page's own POST /api/roll and its answer —
  * the dice that roll produced — not a later read of the state: a roll with no
@@ -178,7 +190,7 @@ export async function rollAndCheck(page: Page, dice: number[], click: () => Prom
       const rollable = state?.turn === "white" && (state?.phase === "openingRoll" || state?.phase === "roll");
       if (state && !rollable) {
         throw new Error(
-          `[needs: F61 F89] Roll was not the player's to press: the game was at phase ${state.phase}, ${state.turn} to play`,
+          `[aspect: notmyroll] [needs: F61 F89] ${seenMarker(state.turn === "white" ? "it was waiting for me to move" : "it was the computer's turn")} the game was at phase ${state.phase}, ${state.turn} to play`,
         );
       }
     }

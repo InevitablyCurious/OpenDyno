@@ -264,7 +264,12 @@ def _assertions_without(gate: str) -> list[str]:
 
 def _seen_lines() -> dict[str, dict[str, str]]:
     lines = load_feedback_overrides_from_failures(PROMPTS)
-    return {k: v for k, v in lines.items() if "{seen" in v["first"] + v["repeat"]}
+    # A step's line (STEP.*) is held to its places by tests/test_step_lines.py.
+    return {
+        k: v
+        for k, v in lines.items()
+        if "{seen" in v["first"] + v["repeat"] and not k.startswith("STEP.")
+    }
 
 
 def test_every_seen_line_has_a_check_that_says_what_it_saw() -> None:

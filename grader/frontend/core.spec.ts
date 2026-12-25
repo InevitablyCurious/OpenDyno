@@ -1,5 +1,5 @@
 import { type Locator, type Page } from "@playwright/test";
-import { expect, expectPopupShown, hintPositions, pickUpAPiece, pictureChange, playerClick, playerClickUntilShown, playMoveThroughServer, press, rollAndCheck, seedRolled, settledHintPositions, setupState, test } from "./fixtures.ts";
+import { boardUp, expect, expectPopupShown, hintPositions, pickUpAPiece, pictureChange, playerClick, playerClickUntilShown, playMoveThroughServer, press, rollAndCheck, seedRolled, settledHintPositions, setupState, test } from "./fixtures.ts";
 import { readColumnBox, readDrawnBoard, readPointBoxes, sampleBoxContrast, sampleBoxStandout, sampleBoxMedianColour, waitForBoardSettled, waitForDiceSettled, diceAppearance, diceBackdropBox, luminance, effectiveDieOpacities, recoverFill, dieBodies, noDiceInWords } from "./board-geometry.ts";
 import { clickedInWords, listInWords, noPieceInWords, pointsInWords, seenMarker, timesInWords } from "./player-words.ts";
 import { leavesOut } from "../lib/harness.ts";
@@ -45,7 +45,7 @@ async function readState(page: Page): Promise<ApiState> {
 
 async function openApp(page: Page): Promise<void> {
   await page.goto("/");
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "when I opened the game");
 }
 
 // The first Roll of a new game. A Roll button that cannot be clicked at the
@@ -57,7 +57,7 @@ async function clickOpeningRoll(page: Page): Promise<void> {
     .getByTestId("rollBtn")
     .click({ trial: true, timeout: 5_000 })
     .then(() => true, () => false);
-  expect(canRoll, "[needs: F61] the Roll button could not be clicked at the start of a game").toBe(true);
+  expect(canRoll, `[aspect: noroll] [needs: F61] ${seenMarker("at the start of a game")} the Roll button could not be clicked at the start of a game`).toBe(true);
   await page.getByTestId("rollBtn").click();
 }
 
@@ -191,7 +191,7 @@ function pipsOf(state: ApiState): { white: number; black: number } {
 // asks; every later pass needs the pieces.
 test("[F91] REQ-RENDER — no pieces before the pieces layer", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "when I opened the game");
   if (process.env.BENCH_LAYER === "1") {
     await page.waitForTimeout(1_500);
     const drawn = await page.locator('[data-testid="checker"]').evaluateAll(
@@ -208,17 +208,17 @@ test("[F03] REQ-HINT — clicking a piece shows its moves", async ({ page }) => 
   await postJson<ApiState>(page, "/api/new", {});
   await postJson<ApiState>(page, "/api/debug/roll", { dice: [6, 5] });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
 
   await rollAndCheck(page, [6, 5], () => clickOpeningRoll(page));
   await expect
-    .poll(async () => page.getByTestId("die").count(), "[needs: REQ-RENDER/die F61]")
+    .poll(async () => page.getByTestId("die").count(), `[aspect: nodice] [needs: REQ-RENDER/die F61] ${seenMarker("none came up")}`)
     .toBeGreaterThanOrEqual(2);
 
   const state = await readState(page);
   // A roll that leaves no move is the movable-checker gate's complaint when it
   // fails too (a needs marker, harness/adapters/challenge/stages.py).
-  expect(state.legalMoves.length, "[needs: REQ-HINT/hint]").toBeGreaterThan(0);
+  expect(state.legalMoves.length, `[aspect: nolegal] [needs: REQ-HINT/hint] ${seenMarker("the opening roll was mine")}`).toBeGreaterThan(0);
   // What the click itself did, judged on what the hints look like before and
   // after it. A board that already shows hints before any pick (F84's
   // complaint) passed here on its stray hints alone, and every gate waiting on
@@ -269,7 +269,7 @@ test("[F03] REQ-HINT — clicking a piece shows its moves", async ({ page }) => 
   // the same thing twice). This gate tells it when only the played-game path
   // shows nothing.
   await expect
-    .poll(async () => hints.count(), "[needs: REQ-HINT/hint] clicking a movable piece showed no hints")
+    .poll(async () => hints.count(), `[aspect: nohints] [needs: REQ-HINT/hint] ${seenMarker("I clicked every piece that had a move")} clicking a movable piece showed no hints`)
     .toBeGreaterThan(0);
   // Hints were up before the click: the click must have changed them to the
   // picked piece's own — otherwise nothing was picked up.
@@ -318,10 +318,10 @@ test("[F84] REQ-HINT — a roll alone draws no hints", async ({ page }) => {
   await postJson<ApiState>(page, "/api/new", {});
   await postJson<ApiState>(page, "/api/debug/roll", { dice: [5, 3] });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   await rollAndCheck(page, [5, 3], () => clickOpeningRoll(page));
   await expect
-    .poll(async () => page.getByTestId("die").count(), "[needs: REQ-RENDER/die F61]")
+    .poll(async () => page.getByTestId("die").count(), `[aspect: nodice] [needs: REQ-RENDER/die F61] ${seenMarker("none came up")}`)
     .toBeGreaterThanOrEqual(2);
   // The roll's effects land on the client after the roll response: the page
   // animates the dice, re-renders, and only then runs any roll-time hint logic
@@ -341,11 +341,11 @@ test("[F04] REQ-HINT — legal-move affordance + die attribution", async ({ page
   // the turn — and the 3 and 5 — to the computer).
   await postJson<ApiState>(page, "/api/debug/roll", { dice: [5, 3] });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
 
   await rollAndCheck(page, [5, 3], () => clickOpeningRoll(page));
   await expect
-    .poll(async () => page.getByTestId("die").count(), "[needs: REQ-RENDER/die F61]")
+    .poll(async () => page.getByTestId("die").count(), `[aspect: nodice] [needs: REQ-RENDER/die F61] ${seenMarker("none came up")}`)
     .toBeGreaterThanOrEqual(2);
 
   // The roll's effects land on the client after the roll response; wait until
@@ -357,7 +357,7 @@ test("[F04] REQ-HINT — legal-move affordance + die attribution", async ({ page
   // A roll that leaves no move, or a checker that shows no hints, is the
   // complaint of the gates that test those steps when they fail too
   // (a needs marker, harness/adapters/challenge/stages.py).
-  expect(state.legalMoves.length, "[needs: REQ-HINT/hint]").toBeGreaterThan(0);
+  expect(state.legalMoves.length, `[aspect: nolegal] [needs: REQ-HINT/hint] ${seenMarker("the opening roll was mine")}`).toBeGreaterThan(0);
   // The back piece on 13 first: at the opening a 3 and a 5 both move it, to
   // 10 and to 8, open on every board. Any other piece when it shows nothing.
   // Clicked again when a click lands while the dice still roll, as a player
@@ -377,7 +377,7 @@ test("[F04] REQ-HINT — legal-move affordance + die attribution", async ({ page
 
   const hints = page.getByTestId("hint");
   await expect
-    .poll(async () => hints.count(), "[needs: REQ-HINT/hint F03]")
+    .poll(async () => hints.count(), `[aspect: nohints] [needs: REQ-HINT/hint F03] ${seenMarker("I clicked every piece that had a move")}`)
     .toBeGreaterThan(0);
 
   const hintTexts = (await hints.allInnerTexts()).map(normalizeHint).filter(Boolean);
@@ -485,11 +485,11 @@ test("[F45] REQ-HINT — clicking where a piece can go plays the move", async ({
     await postJson<ApiState>(page, "/api/new", {});
     await postJson<ApiState>(page, "/api/debug/roll", { dice: [2, 1] });
     await page.reload();
-    await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+    await boardUp(page, "after I reloaded the page");
 
     await rollAndCheck(page, [2, 1], () => clickOpeningRoll(page));
     await expect
-      .poll(async () => page.getByTestId("die").count(), "[needs: REQ-RENDER/die F61]")
+      .poll(async () => page.getByTestId("die").count(), `[aspect: nodice] [needs: REQ-RENDER/die F61] ${seenMarker("none came up")}`)
       .toBeGreaterThanOrEqual(2);
 
     // With 2-1 at the opening the back piece on 13 has one move, to the empty 11
@@ -501,13 +501,13 @@ test("[F45] REQ-HINT — clicking where a piece can go plays the move", async ({
     const back = page.locator('[data-testid="checker"][data-color="white"][data-loc="13"]');
     const backCount = await back.count();
     if (backCount > 0) await playerClickUntilShown(back.last(), hints);
-    await expect.poll(async () => hints.count(), "[needs: REQ-HINT/hint F03 F60]").toBeGreaterThan(0);
+    await expect.poll(async () => hints.count(), `[aspect: nohints] [needs: REQ-HINT/hint F03 F60] ${seenMarker("my piece on point 13, with a 2 to play")}`).toBeGreaterThan(0);
 
     // Point 11 sits in the bottom row: its column runs from the board's middle
     // (box.y, the triangle's tip) down to the board's edge (box.y + box.height,
     // where the stack and the hint token sit).
     const box = await readColumnBox(page, 11);
-    expect(box, "[needs: REQ-TESTID/point REQ-TESTID/checker F03]").not.toBeNull();
+    expect(box, `[aspect: nopoint] [needs: REQ-TESTID/point REQ-TESTID/checker F03] ${seenMarker("point 11")}`).not.toBeNull();
     await page.mouse.click(box!.centerX, box!.y + box!.height * f);
 
     // A game whose hints play no move either is told that first (F92).
@@ -537,11 +537,11 @@ test("[F60] REQ-HINT — picking a piece up from its column", async ({ page }) =
   await postJson<ApiState>(page, "/api/new", {});
   await postJson<ApiState>(page, "/api/debug/roll", { dice: [2, 1] });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
 
   await rollAndCheck(page, [2, 1], () => clickOpeningRoll(page));
   await expect
-    .poll(async () => page.getByTestId("die").count(), "[needs: REQ-RENDER/die F61]")
+    .poll(async () => page.getByTestId("die").count(), `[aspect: nodice] [needs: REQ-RENDER/die F61] ${seenMarker("none came up")}`)
     .toBeGreaterThanOrEqual(2);
 
   // At the 2-1 opening the back piece on 13 is a movable source.
@@ -554,7 +554,7 @@ test("[F60] REQ-HINT — picking a piece up from its column", async ({ page }) =
   // edge instead — a bare stretch of the point's own column (the triangle tip
   // end, toward the board's middle) — so only the column can pick the piece up.
   const box = await readColumnBox(page, 13);
-  expect(box, "[needs: REQ-TESTID/point REQ-TESTID/checker]").not.toBeNull();
+  expect(box, `[aspect: nopoint] [needs: REQ-TESTID/point REQ-TESTID/checker] ${seenMarker("point 13")}`).not.toBeNull();
   const spot = await page.evaluate(() => {
     const point = document.querySelector('[data-testid="point"][data-point="13"]');
     if (!point) return null;
@@ -567,7 +567,7 @@ test("[F60] REQ-HINT — picking a piece up from its column", async ({ page }) =
     // A few pixels below the deepest checker's bottom, clamped inside the column.
     return { x: pb.x + pb.width / 2, y: Math.min(deepest + 6, pb.y + pb.height - 4) };
   });
-  expect(spot, "[needs: REQ-TESTID/point]").not.toBeNull();
+  expect(spot, `[aspect: nopoint] [needs: REQ-TESTID/point] ${seenMarker("point 13, past the pieces on it")}`).not.toBeNull();
   const x = spot!.x;
   const y = spot!.y;
 
@@ -657,7 +657,7 @@ test("[F89] REQ-ROLL — pressing Roll rolls the dice", async ({ page }) => {
   };
   await postJson<ApiState>(page, "/api/new", {});
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   await pressRoll("at the start of a game");
 
   await setupState(page, {
@@ -671,7 +671,7 @@ test("[F89] REQ-ROLL — pressing Roll rolls the dice", async ({ page }) => {
     message: "",
   });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   await pressRoll(
     "on my turn later in the game",
     'with the game set through /api/debug/state to white\'s turn in phase "roll" and the page reloaded',
@@ -693,7 +693,7 @@ test("[F85] REQ-OPENING — a tied opening never freezes the game", async ({ pag
   await postJson<ApiState>(page, "/api/debug/roll", { dice: [2, 2] });
   await postJson<ApiState>(page, "/api/debug/roll", { dice: [5, 3] });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   // The tie landed when the page's own roll was answered 2-2. Not a later read
   // of the state's dice: run 1793564995 round 2's server answered 2-2, then
   // cleared the dice while it waited on the tie, and a poll for [2,2] there
@@ -735,7 +735,7 @@ test("[F88] REQ-OPENING — the computer plays when it wins the opening", async 
   ];
   for (const dice of rolls) await postJson<ApiState>(page, "/api/debug/roll", { dice });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   const before = await readState(page);
 
   // Three ties: both dice show the same number, nobody moves, and Roll is
@@ -912,7 +912,7 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
     await postJson<ApiState>(page, "/api/new", {});
     await postJson<ApiState>(page, "/api/debug/roll", { dice });
     await page.reload();
-    await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+    await boardUp(page, "after I reloaded the page");
     return readState(page);
   };
 
@@ -922,7 +922,7 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
   // never its own seed. ──
   await postJson<ApiState>(page, "/api/new", {});
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   // Nothing rolls before the player presses Roll (chunk-04: a new game waits
   // for the press; nothing rolls by itself when the page opens). Run 1793897465
   // round 10 played the opening on load, and every check that went on to press
@@ -1066,7 +1066,7 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
   const likeBlack = (v: number) => Math.abs(v - black) < Math.abs(v - white);
   expect(
     likeBlack(a) !== likeBlack(b),
-    `[aspect: match] [needs: REQ-RENDER/die REQ-TESTID/die] the opening dice do not match the pieces: die brightness ${a.toFixed(2)} and ${b.toFixed(2)} against white pieces ${white.toFixed(2)} and black pieces ${black.toFixed(2)}`,
+    `[aspect: match] [needs: REQ-RENDER/die REQ-TESTID/die] ${seenMarker(likeBlack(a) ? "both dice came up dark" : "both dice came up pale")} the opening dice do not match the pieces: die brightness ${a.toFixed(2)} and ${b.toFixed(2)} against white pieces ${white.toFixed(2)} and black pieces ${black.toFixed(2)}`,
   ).toBe(true);
 
   // ── The opening pair stays undimmed while the winner plays it: the greyed-out
@@ -1136,7 +1136,7 @@ test("[F63] REQ-OPENING — the opening dice carry whose they are", async ({ pag
   await postJson<ApiState>(page, "/api/new", {});
   await postJson<ApiState>(page, "/api/debug/roll", { dice: [6, 5] });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   await rollAndCheck(page, [6, 5], () => clickOpeningRoll(page));
 
   const inOrder = await expect
@@ -1392,7 +1392,7 @@ const turnStillPlayers = (state: ApiState) =>
 
 async function playOutTheRoll(page: Page, prefer?: (move: Move) => boolean): Promise<ApiState> {
   const state = await rollPlayedOut(page, prefer);
-  expect(turnStillPlayers(state), "[needs: F92 G23 F47] the roll played through the server did not finish the turn").toBe(true);
+  expect(turnStillPlayers(state), `[aspect: turnheld] [needs: F92 G23 F47] ${seenMarker("the game still wasn't waiting for End Turn")} the roll played through the server did not finish the turn`).toBe(true);
   return state;
 }
 
@@ -1427,7 +1427,7 @@ async function playOwnFinishedTurn(page: Page): Promise<void> {
   await postJson(page, "/api/move", { from: 8, to: 5, die: 3 });
   await postJson(page, "/api/move", { from: 6, to: 5, die: 1 });
   const played = await readState(page);
-  expect(played.points[5] === 2 && played.remainingDice.length === 0, "[needs: F92 G23 F47] the 3-1 played through the server did not finish the turn").toBe(true);
+  expect(played.points[5] === 2 && played.remainingDice.length === 0, `[aspect: turnheld] [needs: F92 G23 F47] ${seenMarker("I'd rolled a 3 and 1 and played both")} the 3-1 played through the server did not finish the turn`).toBe(true);
 }
 
 // The computer's turn as the player watches it, from End Turn: the opening
@@ -1451,7 +1451,7 @@ async function watchComputerTurn(page: Page, turnNeeds: string): Promise<{
   await openApp(page);
   await playOwnFinishedTurn(page);
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   const before = await readState(page);
   await postJson(page, "/api/debug/roll", { dice: [6, 5] });
 
@@ -1540,7 +1540,7 @@ test("[F77] REQ-PACING — the computer moves one piece at a time", async ({ pag
   // pieces never moved on screen, is F62's too (its [aspect: turn] and
   // [aspect: drawn]): both fail together on either, and only F62 tells it.
   const { clickAt, seen, frames } = await watchComputerTurn(page, "[needs: F62]");
-  expect(seen, "[needs: F62] the computer's pieces never moved on screen").not.toBe("still");
+  expect(seen, "[aspect: aistill] [needs: F62] the computer's pieces never moved on screen").not.toBe("still");
 
   const { starts } = moveStarts(frames, clickAt);
   const gaps = starts.slice(1).map((t, i) => t - starts[i]);
@@ -1564,7 +1564,7 @@ test("[G05] REQ-HIGHER-DIE — use higher die", async ({ page }) => {
   points[6] = -3;
   await seedRolled(page, { points, bar: { white: 0, black: 0 }, off: { white: 14, black: 12 }, message: "" }, [3, 4]);
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
 
   // The player picks the piece up and reads the hints it shows. A piece that
   // shows none offers the smaller number nothing: not this gate's finding.
@@ -1639,10 +1639,10 @@ test("[F75] REQ-HINT — the hints are the picked piece's own moves", async ({ p
   await postJson<ApiState>(page, "/api/new", {});
   await postJson<ApiState>(page, "/api/debug/roll", { dice: [5, 3] });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   await rollAndCheck(page, [5, 3], () => clickOpeningRoll(page));
   const state = await readState(page);
-  expect(state.legalMoves.length, "[needs: REQ-HINT/hint]").toBeGreaterThan(0);
+  expect(state.legalMoves.length, `[aspect: nolegal] [needs: REQ-HINT/hint] ${seenMarker("the opening roll was mine")}`).toBeGreaterThan(0);
 
   const sources = [...new Set(state.legalMoves.map((m) => m.from))].filter((f) => typeof f === "number") as number[];
   const behind: string[] = [];
@@ -1748,7 +1748,7 @@ test("[F05] REQ-TURN — no-legal-move notice", async ({ page }) => {
     message: "",
   });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
 
   // Whose turn the page says it is before the roll — the player's.
   const yourTurn = ((await page.getByTestId("turnIndicator").textContent()) ?? "").trim();
@@ -1799,7 +1799,7 @@ test("[F24] REQ-TURN — stuck turn state", async ({ page }) => {
     message: "",
   });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
 
   await postJson<ApiState>(page, "/api/debug/roll", { dice: [2, 4] });
   await rollAndCheck(page, [2, 4], () => page.getByTestId("rollBtn").click());
@@ -1807,7 +1807,7 @@ test("[F24] REQ-TURN — stuck turn state", async ({ page }) => {
   const whiteBarChecker = page.locator(
     '[data-testid="checker"][data-color="white"][data-loc="bar"]',
   );
-  await expect(whiteBarChecker, "[needs: F10]").toHaveCount(1);
+  await expect(whiteBarChecker, `[aspect: nopiece] [needs: F10] ${seenMarker("it was on the bar and didn't show there")}`).toHaveCount(1);
   // The bar column div overlays the checker (and it isn't selectable in a stuck
   // state anyway) — force past the pointer-interception to prove no hints appear.
   await whiteBarChecker.first().click({ force: true });
@@ -1855,7 +1855,7 @@ test("[F47] REQ-TURN — the turn waits for End Turn", async ({ page }) => {
     message: "",
   });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
 
   await postJson<ApiState>(page, "/api/debug/roll", { dice: [6, 5] });
   await rollAndCheck(page, [6, 5], () => page.getByTestId("rollBtn").click());
@@ -2000,7 +2000,7 @@ test("[F47] REQ-TURN — the turn waits for End Turn", async ({ page }) => {
     const afterUndo = await settledRemainingDice();
     expect(
       afterUndo,
-      `[aspect: oneatatime] [needs: G23 F45] after I played ${undoAfterMove.length} moves, one press of Undo gave back ${afterUndo} dice — it should take them back one at a time`,
+      `[aspect: oneatatime] [needs: G23 F45] ${seenMarker(`I'd played ${undoAfterMove.length} moves and one click gave back ${afterUndo} of the numbers`)} after I played ${undoAfterMove.length} moves, one press of Undo gave back ${afterUndo} dice — it should take them back one at a time`,
     ).toBe(beforeUndo + 1);
   }
 
@@ -2056,14 +2056,14 @@ test("[F47] REQ-TURN — the turn waits for End Turn", async ({ page }) => {
   oneMove[24] = -11;
   await setupState(page, { points: oneMove, bar: { white: 0, black: 0 }, off: { white: 0, black: 0 }, turn: "white", phase: "roll", dice: [], remainingDice: [], message: "" });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   await postJson<ApiState>(page, "/api/debug/roll", { dice: [6, 5] });
   await rollAndCheck(page, [6, 5], () => page.getByTestId("rollBtn").click());
   await waitForBoardSettled(page).catch(() => undefined);
   const only = await readState(page);
   expect(only.legalMoves.some((m) => m.from === 12 && m.to === 6), `[aspect: nomove] [needs: F03] [needs: F45] ${leavesOut(only, "12 to 6 with the 6")}`).toBe(true);
   await playerClickUntilShown(page.locator('[data-testid="checker"][data-color="white"][data-loc="12"]').last(), hints);
-  await expect(hints.first(), "[needs: REQ-HINT/hint F03 F60 F59]").toBeVisible();
+  await expect(hints.first(), `[aspect: nohints] [needs: REQ-HINT/hint F03 F60 F59] ${seenMarker("I clicked the top piece of the stack")}`).toBeVisible();
   await playerClick(hints.first());
   await expect
     .poll(async () => (await readState(page)).points[6], { message: "[setup] [needs: F92 F45 F59] the 6 was clicked from 12 and did not play", timeout: 3_000 })
@@ -2110,10 +2110,10 @@ test("[F48] REQ-TURN — a no-move roll passes by itself", async ({ page }) => {
     message: "",
   });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   await postJson<ApiState>(page, "/api/debug/roll", { dice: [6, 5] });
   await rollAndCheck(page, [6, 5], () => page.getByTestId("rollBtn").click());
-  await expect.poll(async () => (await shownDice()).length, "[needs: REQ-RENDER/die F39]").toBe(2);
+  await expect.poll(async () => (await shownDice()).length, `[aspect: nodice] [needs: REQ-RENDER/die F39] ${seenMarker("I'd rolled a 6 and 5")}`).toBe(2);
   await page.waitForTimeout(1_000);
   // Left to right, so each no-move die is judged against the same die of the live roll
   // (class C02, 2026-12-01: see the dim judgment below).
@@ -2140,7 +2140,7 @@ test("[F48] REQ-TURN — a no-move roll passes by itself", async ({ page }) => {
     message: "",
   });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   const before = await readState(page);
   await postJson<ApiState>(page, "/api/debug/roll", { dice: [6, 5] });
   // The clock starts at the press (open issue O-006, 2026-12-01) and is watched by
@@ -2323,7 +2323,7 @@ test("[F93] REQ-PACING — the dice land and stay still after a roll", async ({ 
     message: "",
   });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   await waitForBoardSettled(page).catch(() => undefined);
 
   const look = () =>
@@ -2364,7 +2364,7 @@ test("[F93] REQ-PACING — the dice land and stay still after a roll", async ({ 
 
   expect(
     samples.some((s) => s.boxes !== ""),
-    "[needs: REQ-RENDER/die F39] no dice showed after the roll",
+    `[aspect: nodice] [needs: REQ-RENDER/die F39] ${seenMarker("none came up")} no dice showed after the roll`,
   ).toBe(true);
   const movedAt = samples.find((s) => s.t < 1_000 && s.pieces !== beforeRoll)?.t;
   expect(
@@ -2441,7 +2441,7 @@ test("[F94] REQ-TURN — when the computer can't move, the turn comes back to ro
   );
   await postJson<ApiState>(page, "/api/debug/roll", { dice: [6, 5] });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   await waitForBoardSettled(page).catch(() => undefined);
   await press(page.getByTestId("endTurnBtn"), "[aspect: noend] [needs: F47] End Turn was not available with nothing left to play");
 
@@ -2480,15 +2480,15 @@ test("[F95] REQ-BEAROFF — clicking the off tray bears the picked piece off", a
     [5, 4],
   );
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   await waitForBoardSettled(page).catch(() => undefined);
 
   const hints = page.getByTestId("hint");
   const piece = page.locator('[data-testid="checker"][data-color="white"][data-loc="5"]');
   const count = await piece.count();
-  expect(count, "[needs: F03] no piece on 5 to pick up").toBeGreaterThan(0);
+  expect(count, `[aspect: nopiece] [needs: F03] ${seenMarker("point 5 was empty")} no piece on 5 to pick up`).toBeGreaterThan(0);
   await playerClickUntilShown(piece.last(), hints);
-  await expect.poll(async () => hints.count(), "[needs: REQ-HINT/hint F03 F60 G08 E03]").toBeGreaterThan(0);
+  await expect.poll(async () => hints.count(), `[aspect: nohints] [needs: REQ-HINT/hint F03 F60 G08 E03] ${seenMarker("all my pieces were home and it could bear off")}`).toBeGreaterThan(0);
 
   // Where the "off" hint is drawn: on the off tray, where the piece goes and
   // where a click anywhere bears it off (chunk-04-l3: "clicking any[where] in
@@ -2537,7 +2537,7 @@ test("[F95] REQ-BEAROFF — clicking the off tray bears the picked piece off", a
     }
     return null;
   });
-  expect(spot, "[needs: REQ-RENDER/off-tray REQ-TESTID/off-tray] no part of the off tray clear of the hints to click").not.toBeNull();
+  expect(spot, "[aspect: notray] [needs: REQ-RENDER/off-tray REQ-TESTID/off-tray] no part of the off tray clear of the hints to click").not.toBeNull();
   await page.mouse.click(spot!.x, spot!.y);
   await expect
     .poll(async () => (await readState(page)).off.white, {
@@ -2565,14 +2565,14 @@ test("[F95] REQ-BEAROFF — bearing off is a choice: the other pieces still move
     [6, 4],
   );
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   await waitForBoardSettled(page).catch(() => undefined);
 
   const hints = page.getByTestId("hint");
   const onSix = page.locator('[data-testid="checker"][data-color="white"][data-loc="6"]');
-  expect(await onSix.count(), "[needs: F03] no piece on 6 to pick up").toBeGreaterThan(0);
+  expect(await onSix.count(), `[aspect: nopiece] [needs: F03] ${seenMarker("point 6 was empty")} no piece on 6 to pick up`).toBeGreaterThan(0);
   await playerClickUntilShown(onSix.last(), hints);
-  await expect.poll(async () => hints.count(), "[needs: REQ-HINT/hint F03 F60 G08 E03]").toBeGreaterThan(0);
+  await expect.poll(async () => hints.count(), `[aspect: nohints] [needs: REQ-HINT/hint F03 F60 G08 E03] ${seenMarker("all my pieces were home and it could bear off")}`).toBeGreaterThan(0);
   let offHint: Locator | null = null;
   const hintCount = await hints.count();
   for (let i = 0; i < hintCount; i++) {
@@ -2582,7 +2582,7 @@ test("[F95] REQ-BEAROFF — bearing off is a choice: the other pieces still move
       break;
     }
   }
-  expect(offHint, "[needs: F03 F04 G08 E03] no hint bore the piece on the 6-point off with the 6").not.toBeNull();
+  expect(offHint, `[aspect: nooff] [needs: F03 F04 G08 E03] ${seenMarker("it was on point 6 and I had a 6 to play")} no hint bore the piece on the 6-point off with the 6`).not.toBeNull();
   await playerClick(offHint!);
   await expect
     .poll(async () => (await readState(page)).remainingDice?.length ?? -1, "[aspect: played] [needs: G08 E03] the bear-off with the 6 was not played")
@@ -2609,7 +2609,7 @@ test("[F92] REQ-TURN — one roll per turn", async ({ page }) => {
   await postJson<ApiState>(page, "/api/new", {});
   await postJson<ApiState>(page, "/api/debug/roll", { dice: [5, 3] });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   await rollAndCheck(page, [5, 3], () => clickOpeningRoll(page));
   // Play every die by clicking a hint, as a player does.
   for (let guard = 0; guard < 6; guard++) {
@@ -2677,18 +2677,18 @@ test("[F07] REQ-CUBEUI — cube UI", async ({ page }) => {
     message: "",
   });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
 
   // A player who cannot double meets none of what follows: that is G11's
   // finding (run 1793624268 round 2 told four after-the-double lines to a page
   // whose Double button was never enabled).
-  expect((await readState(page)).canDouble, "[needs: G11 G35]").toBe(true);
+  expect((await readState(page)).canDouble, "[aspect: cantdouble] [needs: G11 G35]").toBe(true);
   const doubled = await postJson<ApiState>(page, "/api/double", {});
   // A passed double ends the game with nobody taking the cube — G12's take
   // decision, as in G20 (run 1793659780 passed even doubles).
   expect(doubled.winner ?? null, "[aspect: passed] [needs: G12] the computer passed an even double").toBeNull();
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
 
   // What the server holds after the double is told by what it puts on the
   // cube: run 1795107958 gave the doubler the cube, and this step told the
@@ -2702,7 +2702,7 @@ test("[F07] REQ-CUBEUI — cube UI", async ({ page }) => {
   // (run 1798020814 a9) is not "the computer took it" on screen.
   expect(state.cube.value, "[aspect: value] [needs: G12 G20] the server's cube after a taken double").toBe(2);
   // White doubled and black took: the cube is black's (the computer's).
-  expect(state.cube.owner, "[needs: G12 G20] the server's cube owner after a taken double").toBe("black");
+  expect(state.cube.owner, "[aspect: cubetake] [needs: G12 G20] the server's cube owner after a taken double").toBe("black");
   await expect(page.getByTestId("cubeVal"), "[aspect: value] after a taken double the cube does not read 2").toHaveText(showsNumber(2));
   // The owner is read once it has had the moment the value had to settle (step 4
   // meter audit, 2026-11-24: read once, right after the value, a build that
@@ -2740,12 +2740,12 @@ test("[F46] REQ-DOUBLE-DECLINE — the decline pop-up says you won", async ({ pa
     message: "",
   });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
 
   // A player who cannot double meets none of what follows: that is G11's
   // finding (run 1793624268 round 2 told four after-the-double lines to a page
   // whose Double button was never enabled).
-  await expect(page.getByTestId("doubleBtn"), "[needs: G11 G35]").toBeEnabled();
+  await expect(page.getByTestId("doubleBtn"), "[aspect: cantdouble] [needs: G11 G35]").toBeEnabled();
   await page.getByTestId("doubleBtn").click();
   // Judged once the computer has actually dropped: a computer that takes a
   // double it should pass is G12's finding (on G22's estimate), not the
@@ -2870,7 +2870,7 @@ test("[F49] REQ-DOUBLE-OFFER — the doubling message reads like a person", asyn
   expect(anyOffer, "[aspect: never] [needs: G12 G35] far behind in a race, the computer never offered to double").toBe(true);
   await playRolledTurn(page, { points, bar: { white: 0, black: 0 }, off, cube: { value: 1, owner: null }, difficulty: "hard", winner: null, message: "" }, [2, 1]);
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   await press(page.getByTestId("endTurnBtn"), "[aspect: noend] [needs: F47] End Turn was not available with nothing left to play");
 
   await expect
@@ -2919,26 +2919,26 @@ test("[F90] REQ-DOUBLE-ACCEPT-PLAYS-ON — taking the computer's double, the gam
     message: "",
   });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   await postJson<ApiState>(page, "/api/debug/roll", { dice: [2, 1] });
   await rollAndCheck(page, [2, 1], () => page.getByTestId("rollBtn").click());
   const hints = page.getByTestId("hint");
   for (let i = 0; i < 2; i++) {
     if ((await readState(page)).turnOver) break;
-    expect(await pickUpAPiece(page, hints), "[needs: F03 F45]").toBe(true);
+    expect(await pickUpAPiece(page, hints), `[aspect: nohints] [needs: F03 F45] ${seenMarker("I clicked every piece that had a move")}`).toBe(true);
     await playerClick(hints.first());
     await page.waitForTimeout(600);
   }
-  await expect.poll(async () => (await readState(page)).turnOver, { message: "[needs: F47 F45]" }).toBe(true);
+  await expect.poll(async () => (await readState(page)).turnOver, { message: `[aspect: turnheld] [needs: F47 F45] ${seenMarker("I'd played both numbers")}` }).toBe(true);
   await press(page.getByTestId("endTurnBtn"), "[aspect: noend] [needs: F47] End Turn was not available with nothing left to play");
   await expect
     // An offer that never comes is the computer's doubling window (G12), as in
     // G24: run 1793638605's build raised it to 85%, never doubled here, and was
     // told the game froze after the player accepted.
-    .poll(async () => (await readState(page)).phase, { message: "[needs: G12 G24]", timeout: 10_000 })
+    .poll(async () => (await readState(page)).phase, { message: "[aspect: nooffer] [needs: G12 G24]", timeout: 10_000 })
     .toBe("doubleOffered");
   const take = answerButton(page, TAKE);
-  await expect(take, "[needs: G12 G24]").toBeVisible();
+  await expect(take, "[aspect: nooffer] [needs: G12 G24]").toBeVisible();
   await playerClick(take);
   // Answered, the offer's pop-up goes. Run 1795290402 (a2): its Accept sent the
   // answer and left the pop-up over the game (closed only by New Game or a click
@@ -2988,8 +2988,8 @@ test("[F50] REQ-DOUBLE-ANSWER — the computer's answer to a double is plain", a
     message: "",
   });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
-  await expect(page.getByTestId("doubleBtn"), "[needs: G11 G35]").toBeEnabled();
+  await boardUp(page, "after I reloaded the page");
+  await expect(page.getByTestId("doubleBtn"), "[aspect: cantdouble] [needs: G11 G35]").toBeEnabled();
   await page.getByTestId("doubleBtn").click();
   // Read what the page said first, then ask whether the game carries on, then
   // judge the words: a frozen page used to be told as wording, or not at all
@@ -3041,8 +3041,8 @@ test("[F50] REQ-DOUBLE-ANSWER — the computer's answer to a double is plain", a
     message: "",
   });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
-  await expect(page.getByTestId("doubleBtn"), "[needs: G11 G35]").toBeEnabled();
+  await boardUp(page, "after I reloaded the page");
+  await expect(page.getByTestId("doubleBtn"), "[aspect: cantdouble] [needs: G11 G35]").toBeEnabled();
   await page.getByTestId("doubleBtn").click();
   // Judged once the computer has actually dropped: a computer that takes a
   // double it should pass is G12's finding (on G22's estimate), not the
@@ -3075,7 +3075,7 @@ test("[F51] REQ-ENDSCREEN — the finishing pop-up names the winner and the stak
   // player's own last bear-off (F53's move): a stage-5 check reached through a
   // double would tell a doubling fault as an end-screen one.
   await bearOffTheLastPiece(page);
-  await expect(page.getByTestId("modalTitle"), "[needs: F53]").toContainText(/win/i, { timeout: 10_000 });
+  await expect(page.getByTestId("modalTitle"), "[aspect: nowin] [needs: F53]").toContainText(/win/i, { timeout: 10_000 });
   const title = await page.getByTestId("modalTitle").innerText();
   const body = await page.getByTestId("modalBody").innerText();
   const message = await page.getByTestId("message").innerText();
@@ -3114,7 +3114,7 @@ async function bearOffTheLastPiece(page: Page): Promise<void> {
   });
   await postJson(page, "/api/debug/roll", { dice: [1, 6] });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
 
   // Roll the queued 1-6 through the page and prove the build's own roll took it
   // (ruling 3d): the dice the page shows are the queued 1-6, ascending.
@@ -3122,7 +3122,7 @@ async function bearOffTheLastPiece(page: Page): Promise<void> {
 
   const hints = page.getByTestId("hint");
   const picked = await pickUpAPiece(page, hints);
-  expect(picked, "[needs: F03] the last white checker on point 1 could not be picked up").toBe(true);
+  expect(picked, `[aspect: nopiece] [needs: F03] ${seenMarker("it was my last one, on point 1")} the last white checker on point 1 could not be picked up`).toBe(true);
 
   // The bear-off hint reads "off" or the die it uses, as every hint may (the
   // prompt asks for a hint per playable die, not a word). The roll is a real 1-6
@@ -3138,7 +3138,7 @@ async function bearOffTheLastPiece(page: Page): Promise<void> {
       break;
     }
   }
-  expect(offHint, '[needs: F03] [needs: F04] no hint said "off" for the bear-off').not.toBeNull();
+  expect(offHint, `[aspect: nooff] [needs: F03] [needs: F04] ${seenMarker("it was my last one, on point 1")} no hint said "off" for the bear-off`).not.toBeNull();
   await playerClick(offHint!);
 }
 
@@ -3177,7 +3177,7 @@ test("[F08] REQ-TESTID — difficulty selector", async ({ page }) => {
     }, id);
   expect(
     (await reachable("difficulty")) && (await reachable("newGameBtn")),
-    "[needs: P501 P601] the difficulty control or New Game is covered or off screen",
+    "[aspect: covered] [needs: P501 P601] the difficulty control or New Game is covered or off screen",
   ).toBe(true);
 
   await difficulty.selectOption("hard");
@@ -3238,10 +3238,10 @@ test("[F54] REQ-RELOAD — the difficulty control shows the level you're playing
     .then(() => true, () => false);
   expect(started, "[aspect: newgame] [needs: P501 P601 F08] with Hard picked on a fresh game, New Game could not be clicked").toBe(true);
   await expect
-    .poll(async () => (await readState(page)).difficulty, { message: "[needs: F08] New Game did not start a Hard game", timeout: 5_000 })
+    .poll(async () => (await readState(page)).difficulty, { message: "[aspect: nohardgame] [needs: F08] New Game did not start a Hard game", timeout: 5_000 })
     .toBe("hard");
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   await expect(await control(), "after choosing Hard and reloading, the control no longer read hard").toHaveValue("hard");
 });
 
@@ -3253,7 +3253,7 @@ test("[F69] REQ-PIPUI — the pip elements hold just the number", async ({ page 
   await openApp(page);
   await postJson<ApiState>(page, "/api/new", {});
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   for (const id of ["pipWhite", "pipBlack"]) {
     await expect(page.getByTestId(id), `[needs: REQ-TESTID/testid.pipWhite REQ-TESTID/testid.pipBlack] ${id} did not hold a bare number`).toHaveText(/^\s*-?\d+\s*$/);
   }
@@ -3268,7 +3268,7 @@ test("[F68] REQ-RELOAD — on load the difficulty control reads the game's diffi
   await openApp(page);
   await postJson<ApiState>(page, "/api/new", { difficulty: "hard" });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   const tagged = page.getByTestId("difficulty");
   const isSelect = await tagged.evaluate((el) => el.tagName === "SELECT").catch(() => false);
   const select = isSelect ? tagged : tagged.locator("select").first();
@@ -3289,7 +3289,7 @@ test("[F55] REQ-RELOAD — the computer finishes its turn after a reload", async
   await openApp(page);
   await playOwnFinishedTurn(page);
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   const endTurn = page.getByTestId("endTurnBtn");
   await expect(endTurn, "[aspect: noend] [needs: F47] End Turn was not available with nothing left to play").toBeEnabled();
   await waitForBoardSettled(page).catch(() => undefined);
@@ -3300,7 +3300,7 @@ test("[F55] REQ-RELOAD — the computer finishes its turn after a reload", async
   await press(endTurn, "[aspect: noend] [needs: F47] End Turn was not available with nothing left to play");
   await handedOver;
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
 
   await expect.poll(async () => (await readState(page)).turn, {
     message: "[aspect: reload] [needs: P103] [needs: G25] the computer never finished its turn after a reload",
@@ -3323,16 +3323,16 @@ test("[F56] REQ-RELOAD — the pending double offer shows again after a reload",
   const { points, off } = await offerRace(page, "first", [2, 1]);
   await playRolledTurn(page, { points, bar: { white: 0, black: 0 }, off, cube: { value: 1, owner: null }, difficulty: "hard", winner: null, message: "" }, [2, 1]);
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   await press(page.getByTestId("endTurnBtn"), "[aspect: noend] [needs: F47] End Turn was not available with nothing left to play");
   await expect
     .poll(async () => (await readState(page)).phase, {
-      message: "[needs: G24] the computer's offer never came",
+      message: "[aspect: nooffer] [needs: G24] the computer's offer never came",
       timeout: 20_000,
     })
     .toBe("doubleOffered");
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
 
   // The offer is answered with whatever buttons the page gives — the build prompt
   // names no pop-up for a double, only that the offer shows again so the player
@@ -3348,7 +3348,7 @@ test("[F16] REQ-RELOAD — whose turn survives a reload", async ({ page }) => {
   await postJson<ApiState>(page, "/api/new", {});
   await setupState(page, { turn: "white" });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   await expect(page.getByTestId("checker"), "[aspect: pieces] [needs: P701] after the reload not all 30 pieces are on the board").toHaveCount(30);
   const state = await readState(page);
   expect(state.turn).toBe("white");
@@ -3364,7 +3364,7 @@ test("[F17] REQ-RELOAD — match score survives a reload", async ({ page }) => {
   await postJson<ApiState>(page, "/api/new", {});
   await setupState(page, { score: { white: 3, black: 5 } });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   await expect(page.getByTestId("checker"), "[aspect: pieces] [needs: P701] after the reload not all 30 pieces are on the board").toHaveCount(30);
   // Judged on the screen, where a player reads it: the line is about the score
   // at the top, and the server's number said nothing about what the page shows.
@@ -3391,7 +3391,7 @@ test("[F18] REQ-RELOAD — dice values survive a reload", async ({ page }) => {
   await postJson<ApiState>(page, "/api/debug/roll", { dice: [5, 2] });
   await rollAndCheck(page, [5, 2], () => page.getByTestId("rollBtn").click());
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   await expect(page.getByTestId("checker"), "[aspect: pieces] [needs: P701] after the reload not all 30 pieces are on the board").toHaveCount(30);
   const state = await readState(page);
   expect([...state.dice].sort((a, b) => a - b)).toEqual([2, 5]);
@@ -3402,7 +3402,7 @@ test("[F19] REQ-RELOAD — difficulty survives a reload", async ({ page }) => {
   await postJson<ApiState>(page, "/api/new", {});
   await setupState(page, { difficulty: "hard" });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   await expect(page.getByTestId("checker"), "[aspect: pieces] [needs: P701] after the reload not all 30 pieces are on the board").toHaveCount(30);
   const state = await readState(page);
   expect(state.difficulty).toBe("hard");
@@ -3426,14 +3426,14 @@ test("[F20] REQ-RELOAD — the doubling cube survives a reload", async ({ page }
     message: "",
   });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
-  expect((await readState(page)).canDouble, "[needs: G11 G35]").toBe(true);
+  await boardUp(page, "after I reloaded the page");
+  expect((await readState(page)).canDouble, "[aspect: cantdouble] [needs: G11 G35]").toBe(true);
   const doubled = await postJson<ApiState>(page, "/api/double", {});
   expect(doubled.winner ?? null, "[aspect: passed] [needs: G12] the computer passed an even double").toBeNull();
   const taken = await readState(page);
-  expect(taken.cube?.value === 2 && taken.cube?.owner === "black", "[needs: F07 G12] the computer's take did not leave the cube at 2 with it").toBe(true);
+  expect(taken.cube?.value === 2 && taken.cube?.owner === "black", "[aspect: cubetake] [needs: F07 G12] the computer's take did not leave the cube at 2 with it").toBe(true);
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   await expect(page.getByTestId("checker"), "[aspect: pieces] [needs: P701] after the reload not all 30 pieces are on the board").toHaveCount(30);
   const state = await readState(page);
   expect(state.cube.value, `after the reload the cube read ${state.cube.value}, not 2`).toBe(2);
@@ -3448,7 +3448,7 @@ test("[F21] REQ-RELOAD — remaining dice survive a reload", async ({ page }) =>
   await rollAndCheck(page, [5, 2], () => page.getByTestId("rollBtn").click());
   await playMoveThroughServer(page, { from: 13, to: 8, die: 5 });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   await expect(page.getByTestId("checker"), "[aspect: pieces] [needs: P701] after the reload not all 30 pieces are on the board").toHaveCount(30);
   const state = await readState(page);
   expect([...state.remainingDice].sort((a, b) => a - b)).toEqual([2]);
@@ -3502,7 +3502,7 @@ test("[F64] REQ-FASTFORWARD-SHOW — the Fast Forward button appears only in a r
     cube: { value: 1, owner: null }, difficulty: "easy", winner: null, message: "",
   });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   const button = page.getByTestId("fastForwardBtn");
   await expect(button, "[aspect: shown] no Fast Forward button showed in a race").toBeVisible();
   await expect(button, "[aspect: label] the button showed in a race did not read Fast Forward").toHaveText(FAST_FORWARD);
@@ -3541,7 +3541,7 @@ test("[F64] REQ-FASTFORWARD-SHOW — the Fast Forward button appears only in a r
   await expect(button, "[aspect: shownrolled] no Fast Forward button showed in a race once the player had rolled").toBeVisible();
   await playOutTheRoll(page);
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   await expect(button, "[aspect: shownplayed] no Fast Forward button showed in a race once the player's moves were played").toBeVisible();
 });
 
@@ -3583,10 +3583,10 @@ test("[F65] REQ-FASTFORWARD-PLAYOUT — Fast Forward plays the race out to a win
     cube: { value: 1, owner: null }, difficulty: "easy", winner: null, message: "",
   });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   for (const dice of [[2, 1], [2, 1], [6, 5]]) await postJson(page, "/api/debug/roll", { dice });
   const button = page.getByTestId("fastForwardBtn");
-  await expect(button, "[needs: F64]").toBeVisible();
+  await expect(button, "[aspect: noff] [needs: F64]").toBeVisible();
   await waitForBoardSettled(page);
 
   // Record every frame of the play-out: the dice drawn and the player's pieces.
@@ -3602,7 +3602,7 @@ test("[F65] REQ-FASTFORWARD-PLAYOUT — Fast Forward plays the race out to a win
     if (request.method() === "POST" && new URL(request.url()).pathname === "/api/double") doubles += 1;
   });
   await button.click();
-  await pageKeepsAnswering(page, "[needs: F66] the page stopped answering after Fast Forward was clicked");
+  await pageKeepsAnswering(page, "[aspect: ffhang] [needs: F66] the page stopped answering after Fast Forward was clicked");
 
   const unfinished = await expect
     .poll(async () => (await readState(page)).phase, {
@@ -3653,9 +3653,9 @@ test("[F66] REQ-FASTFORWARD-PAUSE — Pause stops Fast Forward and it carries on
     cube: { value: 1, owner: null }, difficulty: "easy", winner: null, message: "",
   });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   const button = page.getByTestId("fastForwardBtn");
-  await expect(button, "[needs: F64]").toBeVisible();
+  await expect(button, "[aspect: noff] [needs: F64]").toBeVisible();
   await button.click();
   // The page keeps answering while Fast Forward runs. Run 1793620683's page
   // locked its script thread about 2 s after the click and then crashed; with
@@ -3731,11 +3731,11 @@ test("[F67] REQ-FASTFORWARD-DOUBLE — a computer double stops Fast Forward unti
     const { points, off } = await offerRace(page, "first", [2, 1]);
     await playRolledTurn(page, { points, bar: { white: 0, black: 0 }, off, cube: { value: 1, owner: null }, difficulty: "hard", winner: null, message: "" }, [2, 1]);
     await page.reload();
-    await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+    await boardUp(page, "after I reloaded the page");
     const button = page.getByTestId("fastForwardBtn");
-    await expect(button, "[needs: F64]").toBeVisible();
+    await expect(button, "[aspect: noff] [needs: F64]").toBeVisible();
     await button.click();
-    await pageKeepsAnswering(page, "[needs: F66] the page stopped answering after Fast Forward was clicked");
+    await pageKeepsAnswering(page, "[aspect: ffhang] [needs: F66] the page stopped answering after Fast Forward was clicked");
 
     // An offer is the computer's, made in the game: words on screen alone are not
     // one (run 1794568362's page said "double" on its own button and messages
@@ -3764,7 +3764,7 @@ test("[F67] REQ-FASTFORWARD-DOUBLE — a computer double stops Fast Forward unti
     const take = answerButton(page, TAKE);
     await expect(take, "[aspect: answer] [needs: F49 F56] no button to take the computer's double showed").toBeVisible();
     await playerClick(take);
-    await expect(page.getByTestId("modalOverlay"), "[needs: F90] after the double was taken its pop-up stayed on screen").toBeHidden({ timeout: 3_000 });
+    await expect(page.getByTestId("modalOverlay"), "[aspect: offerstays] [needs: F90] after the double was taken its pop-up stayed on screen").toBeHidden({ timeout: 3_000 });
     await expect
       .poll(async () => (await readState(page)).turn, {
         message: "[aspect: frozen] [needs: G20] after the double was taken the turn never came back to the player",
@@ -3813,7 +3813,7 @@ test("[F72] REQ-DOUBLE-PENDING — the computer's offer holds the game", async (
   const { points, off } = await offerRace(page, "first", [2, 1]);
   await playRolledTurn(page, { points, bar: { white: 0, black: 0 }, off, cube: { value: 1, owner: null }, difficulty: "hard", winner: null, message: "" }, [2, 1]);
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   await press(page.getByTestId("endTurnBtn"), "[aspect: noend] [needs: F47] End Turn was not available with nothing left to play");
   // An offer that never shows is F49's finding (both stage 17 now): this check
   // waits on it, never passes on it. It used to `return` here and record a PASS
@@ -3822,7 +3822,7 @@ test("[F72] REQ-DOUBLE-PENDING — the computer's offer holds the game", async (
     .poll(async () => /double|offer/i.test(await shownDoubleText(page)), { timeout: 10_000 })
     .toBe(true)
     .then(() => true, () => false);
-  expect(offerShown, "[needs: G24] the computer's offer never showed, so nothing held the game").toBe(true);
+  expect(offerShown, "[aspect: nooffer] [needs: G24] the computer's offer never showed, so nothing held the game").toBe(true);
 
   // Let the computer finish whatever it is doing, then press End Turn the way a
   // player does, if the button can be pressed at all.
@@ -3877,7 +3877,7 @@ test("[F73] REQ-DIE-ORDER — the smaller number can be played first", async ({ 
     [3, 5],
   );
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   await waitForBoardSettled(page).catch(() => undefined);
 
   // From 13 a 3 reaches 10 and a 5 reaches 8, and either order plays both numbers.
@@ -3886,7 +3886,7 @@ test("[F73] REQ-DIE-ORDER — the smaller number can be played first", async ({ 
   const backCount = await back.count();
   expect(backCount, `[aspect: missingpiece] [needs: F03] ${noPieceInWords([13])} no piece on 13 to pick up`).toBeGreaterThan(0);
   await playerClickUntilShown(back.last(), hints);
-  await expect.poll(async () => hints.count(), "[needs: REQ-HINT/hint F03 F60 F59]").toBeGreaterThan(1);
+  await expect.poll(async () => hints.count(), `[aspect: nohints] [needs: REQ-HINT/hint F03 F60 F59] ${seenMarker("I clicked the top piece of the stack")}`).toBeGreaterThan(1);
 
   // The 3's move is the hint drawn over point 10, read once the hints hold still
   // and judged by the point under its centre (F75's rule), then clicked where a
@@ -3895,7 +3895,7 @@ test("[F73] REQ-DIE-ORDER — the smaller number can be played first", async ({ 
   const over10 = (await settledHintPositions(page)).find((h) =>
     boxes.some((pt) => pt.num === 10 && h.x >= pt.x && h.x <= pt.x + pt.width && h.y >= pt.y && h.y <= pt.y + pt.height),
   );
-  expect(over10, "[needs: F75 F04] no hint was drawn over point 10 for the 3").toBeTruthy();
+  expect(over10, `[aspect: nohints] [needs: F75 F04] ${seenMarker("my piece on point 13 had none on point 10 for the 3")} no hint was drawn over point 10 for the 3`).toBeTruthy();
   await page.mouse.click(over10!.x, over10!.y);
 
   await expect
@@ -3947,7 +3947,7 @@ test("[F78] REQ-DICE-USED — a played die stays on screen, greyed", async ({ pa
     [3, 5],
   );
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   await waitForBoardSettled(page).catch(() => undefined);
 
   const shownDice = async () =>
@@ -3960,7 +3960,7 @@ test("[F78] REQ-DICE-USED — a played die stays on screen, greyed", async ({ pa
         }),
     );
   const before = await shownDice();
-  expect(before.length, "[needs: REQ-RENDER/die REQ-TESTID/die F39] the 3-5 roll did not show two dice").toBe(2);
+  expect(before.length, `[aspect: nodice] [needs: REQ-RENDER/die REQ-TESTID/die F39] ${seenMarker("I'd rolled a 3 and 5")} the 3-5 roll did not show two dice`).toBe(2);
   // Left to right: each die is judged against its own look before the move (class C02,
   // 2026-12-01: the faintest die after against the faintest before broke when a roll's
   // dice were drawn in their owners' colours — the computer's dark die set "before").
@@ -3975,10 +3975,10 @@ test("[F78] REQ-DICE-USED — a played die stays on screen, greyed", async ({ pa
   const backCount = await back.count();
   expect(backCount, `[aspect: missingpiece] [needs: F03] ${noPieceInWords([13])} no piece on 13 to pick up`).toBeGreaterThan(0);
   await playerClickUntilShown(back.last(), hints);
-  await expect.poll(async () => hints.count(), "[needs: REQ-HINT/hint F03 F60 F59]").toBeGreaterThan(0);
+  await expect.poll(async () => hints.count(), `[aspect: nohints] [needs: REQ-HINT/hint F03 F60 F59] ${seenMarker("I clicked the top piece of the stack")}`).toBeGreaterThan(0);
   await playerClick(hints.first());
   await expect
-    .poll(async () => (await readState(page)).remainingDice.length, "[needs: F92 F45] the move did not use up a die")
+    .poll(async () => (await readState(page)).remainingDice.length, `[aspect: notused] [needs: F92 F45] ${seenMarker("I'd rolled a 3 and 5 and played one of them")} the move did not use up a die`)
     .toBe(1);
   // Any fade or slide the page plays on a used die has finished by now.
   await page.waitForTimeout(1_500);
@@ -4053,7 +4053,7 @@ test("[F99] REQ-BUTTONS — nothing lights up before it can be used", async ({ p
   await postJson<ApiState>(page, "/api/new", { difficulty: "easy" });
   await postJson<ApiState>(page, "/api/debug/roll", { dice: [5, 3] });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   await rollAndCheck(page, [5, 3], () => clickOpeningRoll(page));
   await page.waitForTimeout(1_000);
   await look("right after I rolled, before I'd moved anything", ["rollBtn", "doubleBtn", "undoBtn", "endTurnBtn"]);
@@ -4141,7 +4141,7 @@ test("[F97] REQ-DICE-COLOUR — later rolls show the roller's own dice in the ro
     // played. Dice that never settle are F93's finding, never a guess made here.
     expect(
       await waitForDiceSettled(page),
-      "[needs: F93] the dice never held still after the roll",
+      "[aspect: dicemoving] [needs: F93] the dice never held still after the roll",
     ).toBe(true);
 
     // A die the HUMAN has already played is faded (`.die.used`, opacity .32) and
@@ -4242,7 +4242,7 @@ test("[F97] REQ-DICE-COLOUR — later rolls show the roller's own dice in the ro
     [3, 5],
   );
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   await waitForBoardSettled(page).catch(() => undefined);
   await judgeRoll("on the roll after the opening");
 
@@ -4255,7 +4255,7 @@ test("[F97] REQ-DICE-COLOUR — later rolls show the roller's own dice in the ro
   // inside End Turn. Easy never doubles, and the queued 6-5 is not the player's 3-1. ──
   await playOwnFinishedTurn(page);
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   await postJson<ApiState>(page, "/api/debug/roll", { dice: [6, 5] });
   const endTurn = page.getByTestId("endTurnBtn");
   await expect(endTurn, "[setup] [needs: F47 F62] End Turn was not available with nothing left to play").toBeEnabled();

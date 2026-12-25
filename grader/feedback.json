@@ -1160,8 +1160,8 @@
       "repeat": "There's still nowhere for my taken-off pieces to sit."
     },
     "REQ-RENDER/blank-board": {
-      "first": "When I open the game, the board comes up blank — the points and triangles don't draw, so there's nothing to play on.",
-      "repeat": "I opened the game again and the board still comes up blank — the points and triangles still don't draw."
+      "first": "The board came up blank: the points and triangles didn't draw, so there was nothing to play on. I expect the whole board drawn whenever the game is open.",
+      "repeat": "The board still comes up blank: the points and triangles don't draw, so there's nothing to play on. I expect the whole board drawn whenever the game is open."
     },
     "REQ-RENDER/geometry-not-drawn": {
       "first": "When I open the game, I can see the pieces, but the board itself never draws — there are no points or triangles, so there's nothing to play on.",
@@ -1952,8 +1952,8 @@
       "repeat": "I opened another game, and dice were still showing before I pressed Roll: {seen|the roll was already thrown}."
     },
     "F61.match": {
-      "first": "On the opening sequence, when the two players roll, their dice don't match the colours of our pieces — I expect my die white like my pieces and the computer's die black like its pieces.",
-      "repeat": "On the opening sequence, when the two players roll, their dice still don't match the colours of our pieces. I expect my die white like my pieces and the computer's die black like its pieces."
+      "first": "On the opening sequence, when the two players roll, their dice don't match the colours of our pieces: {seen|they look alike}. I expect my die white like my pieces and the computer's die black like its pieces.",
+      "repeat": "On the opening sequence, when the two players roll, their dice still don't match the colours of our pieces: {seen|they look alike}. I expect my die white like my pieces and the computer's die black like its pieces."
     },
     "F61.self": {
       "first": "When we tied on the opening roll, the game rolled again by itself — I expect it to wait for me to press Roll.",
@@ -2528,8 +2528,8 @@
       "repeat": "Another new game, and after the throw to go first, I'm playing the dice it gave me and {seen|an opening die} still goes grey — the opening dice are never dimmed."
     },
     "F47.oneatatime": {
-      "first": "I clicked Undo once, and every move I'd played came back at once — Undo takes them back one at a time.",
-      "repeat": "Another new game, and one click of Undo still brings back all my moves together, not one at a time."
+      "first": "I clicked Undo once and more than one move came back: {seen|every move I'd played}. I expect Undo to take my moves back one at a time.",
+      "repeat": "I clicked Undo once and still more than one move came back: {seen|every move I'd played}. I expect Undo to take my moves back one at a time."
     },
     "REQ-TESTID/die.nested": {
       "first": "Their measurements: {measured}. They find the dice through the container they are drawn in, and a die sitting outside that container is one their software can't match to the roll.",
@@ -3286,6 +3286,102 @@
     "F47.stalewords": {
       "first": "I took a move back and could move again, but the message still said \"No moves available\". I expect to read that only when I can't move.",
       "repeat": "When I take a move back and can move again, the message still says \"No moves available\". I expect to read that only when I can't move."
+    },
+    "STEP.noboard": {
+      "first": "The board wasn't on the screen {seen|when I looked}. I expect it there the whole time the game is open.",
+      "repeat": "The board still isn't on the screen {seen|when I look}. I expect it there the whole time the game is open."
+    },
+    "STEP.nopoints": {
+      "first": "The points didn't draw: {seen|none of them showed}. I expect all 24 there whenever the game is open.",
+      "repeat": "The points still don't draw: {seen|none of them show}. I expect all 24 there whenever the game is open."
+    },
+    "STEP.noroll": {
+      "first": "I couldn't press Roll {seen|when it was my turn to roll}. I expect to press it whenever it's my turn to roll.",
+      "repeat": "I still can't press Roll {seen|when it's my turn to roll}. I expect to press it whenever it's my turn to roll."
+    },
+    "STEP.notmyroll": {
+      "first": "It was my turn to roll, and the game had already gone past it: {seen|it was waiting for something else}. I expect the game to wait for me to press Roll.",
+      "repeat": "It was my turn to roll, and the game had gone past it again: {seen|it was waiting for something else}. I expect the game to wait for me to press Roll."
+    },
+    "STEP.nodice": {
+      "first": "After a roll I didn't see the two dice: {seen|they weren't on the screen}. I expect exactly two dice after a roll, a double too, showing the numbers rolled, in the colour of the side that rolled.",
+      "repeat": "After a roll I still don't see the two dice: {seen|they aren't on the screen}. I expect exactly two dice after a roll, a double too, showing the numbers rolled, in the colour of the side that rolled."
+    },
+    "STEP.dicemoving": {
+      "first": "The dice never held still after a roll. I expect them to land and stay still and readable for at least a second.",
+      "repeat": "The dice still never hold still after a roll. I expect them to land and stay still and readable for at least a second."
+    },
+    "STEP.nolegal": {
+      "first": "I had a roll to play and the game gave me no move at all: {seen|it listed none}. I expect every move the rules allow.",
+      "repeat": "I had a roll to play and the game still gave me no move at all: {seen|it listed none}. I expect every move the rules allow."
+    },
+    "STEP.nohints": {
+      "first": "I picked up a piece and no hint came for it: {seen|nothing showed where it could go}. I expect a hint on each point that piece can go to, one for each number it can use, showing that number.",
+      "repeat": "I picked up a piece and still no hint came for it: {seen|nothing showed where it could go}. I expect a hint on each point that piece can go to, one for each number it can use, showing that number."
+    },
+    "STEP.nopoint": {
+      "first": "I went to click {seen|a point}, and there was nothing there to click. I expect all 24 points on the board, each one's whole column mine to click.",
+      "repeat": "I went to click {seen|a point} again, and there was still nothing there to click. I expect all 24 points on the board, each one's whole column mine to click."
+    },
+    "STEP.notray": {
+      "first": "I went to click the off tray, and no part of it was there to click. I expect an \"off\" hint on the off tray when the piece can bear off, and a click on it, or anywhere in the tray, to take the piece off.",
+      "repeat": "I went to click the off tray again, and still no part of it was there to click. I expect an \"off\" hint on the off tray when the piece can bear off, and a click on it, or anywhere in the tray, to take the piece off."
+    },
+    "STEP.nopiece": {
+      "first": "I went to pick up my piece and couldn't: {seen|it wasn't on the board}. I expect every piece on the board, on its own point.",
+      "repeat": "I went to pick up my piece again and still couldn't: {seen|it wasn't on the board}. I expect every piece on the board, on its own point."
+    },
+    "STEP.turnheld": {
+      "first": "I played my whole roll and the turn still wasn't finished: {seen|there was something left to play}. I expect my turn to be over once I've played every number I can.",
+      "repeat": "I played my whole roll again and the turn still isn't finished: {seen|there was something left to play}. I expect my turn to be over once I've played every number I can."
+    },
+    "STEP.notused": {
+      "first": "I played a move and it didn't use up a number: {seen|all of them were still left}. I expect each move to use up the number it's played with.",
+      "repeat": "I played a move and it still didn't use up a number: {seen|all of them were still left}. I expect each move to use up the number it's played with."
+    },
+    "STEP.aistill": {
+      "first": "The computer took its turn, and I never saw its pieces move. I expect to see the computer's dice, about a second to read them, then its pieces moving one at a time, and then my turn.",
+      "repeat": "The computer took its turn again, and I still never saw its pieces move. I expect to see the computer's dice, about a second to read them, then its pieces moving one at a time, and then my turn."
+    },
+    "STEP.nooff": {
+      "first": "My piece could come off the board, and no hint showed it: {seen|no \"off\" hint came}. I expect an \"off\" hint on the off tray when the piece can bear off, and a click on it, or anywhere in the tray, to take the piece off.",
+      "repeat": "My piece could come off the board, and still no hint showed it: {seen|no \"off\" hint came}. I expect an \"off\" hint on the off tray when the piece can bear off, and a click on it, or anywhere in the tray, to take the piece off."
+    },
+    "STEP.cantdouble": {
+      "first": "It was my turn, before I'd rolled, with the cube in the middle, and I couldn't double. I expect to be able to double then.",
+      "repeat": "It was my turn, before I'd rolled, with the cube in the middle, and I still couldn't double. I expect to be able to double then."
+    },
+    "STEP.cubetake": {
+      "first": "After the computer took my double, the cube wasn't the computer's at 2. I expect the cube to read 2 and to say it's the computer's.",
+      "repeat": "After the computer took my double, the cube still wasn't the computer's at 2. I expect the cube to read 2 and to say it's the computer's."
+    },
+    "STEP.nooffer": {
+      "first": "The computer was far enough ahead to double, and no offer came up for me to answer. I expect the page to say the computer is offering a double, with two buttons that read Accept (or Take) and Decline (or Pass).",
+      "repeat": "The computer was far enough ahead to double, and still no offer came up for me to answer. I expect the page to say the computer is offering a double, with two buttons that read Accept (or Take) and Decline (or Pass)."
+    },
+    "STEP.offerstays": {
+      "first": "I took the computer's double, and its pop-up stayed up over the game. I expect the offer to go away once I answer it, and the computer to roll and play its turn.",
+      "repeat": "I took the computer's double, and its pop-up still stayed up over the game. I expect the offer to go away once I answer it, and the computer to roll and play its turn."
+    },
+    "STEP.nowin": {
+      "first": "I won the game, and no pop-up said so. I expect a pop-up with the word \"win\" in its title, saying who won and the points the game was worth.",
+      "repeat": "I won the game again, and still no pop-up said so. I expect a pop-up with the word \"win\" in its title, saying who won and the points the game was worth."
+    },
+    "STEP.covered": {
+      "first": "I couldn't get to the difficulty box or New Game — one of them is covered or off the screen. I expect both there to use at any time.",
+      "repeat": "I still can't get to the difficulty box or New Game — one of them is covered or off the screen. I expect both there to use at any time."
+    },
+    "STEP.nohardgame": {
+      "first": "I picked Hard and pressed New Game, and no game at Hard started. I expect the difficulty box to be a list I can pick from, New Game to start at the level I picked, and a reload to keep it.",
+      "repeat": "I picked Hard and pressed New Game again, and still no game at Hard started. I expect the difficulty box to be a list I can pick from, New Game to start at the level I picked, and a reload to keep it."
+    },
+    "STEP.noff": {
+      "first": "Neither side could hit the other any more, and no Fast Forward button showed on my turn. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons, and at no other time.",
+      "repeat": "Neither side could hit the other any more, and still no Fast Forward button showed on my turn. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons, and at no other time."
+    },
+    "STEP.ffhang": {
+      "first": "I clicked Fast Forward and the whole page froze — nothing on it answered. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins.",
+      "repeat": "I clicked Fast Forward again and the whole page still froze. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins."
     }
   }
 }

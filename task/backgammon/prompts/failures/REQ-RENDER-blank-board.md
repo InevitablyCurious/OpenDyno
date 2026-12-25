@@ -1,1 +1,1 @@
-When I open the game, the board comes up blank — the points and triangles don't draw, so there's nothing to play on.
+The board came up blank: the points and triangles didn't draw, so there was nothing to play on. I expect the whole board drawn whenever the game is open.

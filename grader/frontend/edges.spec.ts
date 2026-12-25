@@ -1,5 +1,5 @@
 import { type Locator, type Page } from "@playwright/test";
-import { expect, pickUpAPiece, playerClick, playerClickUntilShown, rollAndCheck, settledHintPositions, setupState, test } from "./fixtures.ts";
+import { boardUp, expect, pickUpAPiece, playerClick, playerClickUntilShown, rollAndCheck, settledHintPositions, setupState, test } from "./fixtures.ts";
 import { BASE_URL, SETUP_REFUSED } from "../lib/harness.ts";
 import { readDrawnBoard, readPointBoxes } from "./board-geometry.ts";
 import { pointsInWords, seenMarker, timesInWords } from "./player-words.ts";
@@ -83,7 +83,7 @@ async function whereOffTheBar(page: Page, piece: Locator): Promise<string | null
 
 test("[F10] REQ-BAR — bar re-entry visual", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator('[data-testid="board"]'), "[needs: P103]").toBeVisible();
+  await boardUp(page, "when I opened the game");
 
   const points = emptyPts();
   points[6] = 14;
@@ -121,7 +121,7 @@ test("[F10] REQ-BAR — bar re-entry visual", async ({ page }) => {
       await page.waitForTimeout(200);
       const b = await dice.evaluateAll((els) => els.map((el) => el.innerHTML).join("|"));
       return a === b;
-    }, "[needs: F93] the dice never held still after the roll")
+    }, "[aspect: dicemoving] [needs: F93] the dice never held still after the roll")
     .toBe(true);
   const hints = page.locator('[data-testid="hint"]');
   // Clicked again until hints show, as a player clicks again: a click landing
@@ -178,7 +178,7 @@ test("[F10] REQ-BAR — bar re-entry visual", async ({ page }) => {
 
 test("[F12] REQ-NEWGAME — the win is announced", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator('[data-testid="board"]'), "[needs: P103]").toBeVisible();
+  await boardUp(page, "when I opened the game");
 
   const points = emptyPts();
   points[13] = -13;
@@ -195,7 +195,7 @@ test("[F12] REQ-NEWGAME — the win is announced", async ({ page }) => {
   });
 
   await page.reload();
-  await expect(page.locator('[data-testid="board"]'), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
 
   // A player is told nothing announced the win only when nothing on the page
   // did — the banner or the end pop-up. A pop-up saying "You win" over a banner
@@ -222,7 +222,7 @@ test("[F12] REQ-NEWGAME — the win is announced", async ({ page }) => {
 
 test("[F22] REQ-NEWGAME — board resets for the next game", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator('[data-testid="board"]'), "[needs: P103]").toBeVisible();
+  await boardUp(page, "when I opened the game");
 
   const points = emptyPts();
   points[13] = -13;
@@ -297,7 +297,7 @@ test("[F22] REQ-NEWGAME — board resets for the next game", async ({ page }) =>
 
 test("[F23] REQ-NEWGAME — new game without reload", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator('[data-testid="board"]'), "[needs: P103]").toBeVisible();
+  await boardUp(page, "when I opened the game");
 
   const points = emptyPts();
   points[13] = -13;
@@ -341,7 +341,7 @@ test("[F23] REQ-NEWGAME — new game without reload", async ({ page }) => {
 // text), dimmed (that paint, or the hint, see-through), and no animation.
 test("[F86] REQ-HINT — a move hint looks like a faint green piece", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator('[data-testid="board"]'), "[needs: P103]").toBeVisible();
+  await boardUp(page, "when I opened the game");
 
   const points = emptyPts();
   points[6] = 15;
@@ -359,13 +359,13 @@ test("[F86] REQ-HINT — a move hint looks like a faint green piece", async ({ p
   await postDebugRoll(page, [3, 5]);
   await rollAndCheck(page, [3, 5], () => page.getByTestId("rollBtn").click());
   const pickedUp = await pickUpAPiece(page, page.locator('[data-testid="hint"]'));
-  expect(pickedUp, "[needs: REQ-HINT/hint F03 F60 F59]").toBeTruthy();
+  expect(pickedUp, `[aspect: nohints] [needs: REQ-HINT/hint F03 F60 F59] ${seenMarker("I clicked the top piece of the stack")}`).toBeTruthy();
   // Measured once the hints hold still, on one a player can see: run 1795223874
   // (a2) redraws its hints after a pick, and the first hint element, visible a
   // moment before, read "a hint is 0 px across" in 1 of 3 grades.
   await settledHintPositions(page);
   const hint = page.locator('[data-testid="hint"]').filter({ visible: true }).first();
-  await expect(hint, "[needs: REQ-HINT/hint F03]").toBeVisible();
+  await expect(hint, `[aspect: nohints] [needs: REQ-HINT/hint F03] ${seenMarker("I clicked every piece that had a move")}`).toBeVisible();
 
   const look = await hint.evaluate((el) => {
     const css = getComputedStyle(el);

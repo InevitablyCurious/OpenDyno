@@ -87,7 +87,6 @@ VAGUE_ON_PURPOSE = {
     "F33.three": "the check reports the server's own refusal text, not a position the player would describe",
     "F51": "the line names the 'Match score' line it saw",
     "F59": "the value belongs to a step before the one judged",
-    "F61.match": "how bright each die reads is a measure, not what a player sees",
     "F65.doubled": "how many times it asked adds nothing to 'it asked'",
     "F67": "the line is the whole rule of the behaviour",
     "F67.carry": "the value only says whether the player had rolled",
@@ -99,7 +98,6 @@ VAGUE_ON_PURPOSE = {
     "F92": "the new dice add nothing to 'it let me roll again'",
     "F93.moved": "the milliseconds add nothing to 'before I'd touched them'",
     "F93.readable": "how far the numbers stand out is a measure, not what a player sees",
-    "F47.oneatatime": "the line already says all the moves came back at once",
     "G20": "the value belongs to its own aspect, told by that line",
 }
 

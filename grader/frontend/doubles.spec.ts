@@ -1,6 +1,7 @@
 import { type Page, type Request } from "@playwright/test";
 import { waitForBoardSettled } from "./board-geometry.ts";
-import { expect, pickUpAPiece, playerClick, rollAndCheck, setupState, test } from "./fixtures.ts";
+import { boardUp, expect, pickUpAPiece, playerClick, rollAndCheck, setupState, test } from "./fixtures.ts";
+import { seenMarker } from "./player-words.ts";
 
 // [F33] REQ-DOUBLES — a double lets the player make FOUR MOVES.
 //
@@ -48,7 +49,7 @@ test("[F33] REQ-DOUBLES — a double lets the player make four moves", async ({ 
   // Four bounded moves, each allowed its full bound, and room to set up.
   test.setTimeout(90_000);
   await page.goto("/");
-  await expect(page.locator('[data-testid="board"]'), "[needs: P103]").toBeVisible();
+  await boardUp(page, "when I opened the game");
 
   const points = new Array(26).fill(0);
   points[24] = 2;
@@ -195,11 +196,11 @@ async function rollThroughThePage(page: Page, dice: number[]): Promise<void> {
   expect(queued.ok(), `POST /api/debug/roll failed (${queued.status()})`).toBeTruthy();
   // A Roll shut at the start of a game is F61's finding, not this check's.
   const canRoll = await page.getByTestId("rollBtn").click({ trial: true, timeout: 5_000 }).then(() => true, () => false);
-  expect(canRoll, "[needs: F61] the Roll button could not be clicked at the start of a game").toBe(true);
+  expect(canRoll, `[aspect: noroll] [needs: F61] ${seenMarker("at the start of a game")} the Roll button could not be clicked at the start of a game`).toBe(true);
   await rollAndCheck(page, dice, () => page.getByTestId("rollBtn").click());
   // Fewer than two dice after a roll is the dice render check's complaint.
   await expect
-    .poll(() => visibleDice(page), { message: "[needs: REQ-RENDER/die F61] fewer than two dice after a roll", timeout: 5_000 })
+    .poll(() => visibleDice(page), { message: `[aspect: nodice] [needs: REQ-RENDER/die F61] ${seenMarker("I counted fewer than two")} fewer than two dice after a roll`, timeout: 5_000 })
     .toBeGreaterThanOrEqual(2);
 }
 
@@ -280,7 +281,7 @@ test("[F39] REQ-DICE — a roll shows two dice, and two different numbers give t
     remainingDice: [],
   });
   await page.reload();
-  await expect(page.locator('[data-testid="board"]'), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   await page.request.post("/api/debug/roll", { data: { dice: [6, 6, 6, 6] } });
   await rollAndCheck(page, [6, 6, 6, 6], () => page.getByTestId("rollBtn").click());
   // A page that draws NO dice after a double passes "no more than two", so the
@@ -289,9 +290,9 @@ test("[F39] REQ-DICE — a roll shows two dice, and two different numbers give t
   // (landedDice), so a build that animates two and then draws none would pass
   // that line mid-tumble. Both bounds are read off the settled dice box.
   await expect
-    .poll(() => visibleDice(page), { message: "[needs: REQ-RENDER/die F61] fewer than two dice after a roll", timeout: 5_000 })
+    .poll(() => visibleDice(page), { message: `[aspect: nodice] [needs: REQ-RENDER/die F61] ${seenMarker("I counted fewer than two")} fewer than two dice after a roll`, timeout: 5_000 })
     .toBeGreaterThanOrEqual(2);
   const drawn = await landedDice(page);
-  expect(drawn, "[needs: REQ-RENDER/die F61] fewer than two dice after rolling a double").toBeGreaterThanOrEqual(2);
+  expect(drawn, `[aspect: nodice] [needs: REQ-RENDER/die F61] ${seenMarker("I'd rolled a double and counted fewer than two")} fewer than two dice after rolling a double`).toBeGreaterThanOrEqual(2);
   expect(drawn, "[aspect: double] [needs: F45] more than two dice on screen after rolling a double").toBeLessThanOrEqual(2);
 });

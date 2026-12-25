@@ -37,12 +37,26 @@ def test_every_gate_token_in_the_suite_has_a_stage() -> None:
         stage_of(f"[{token}] x", STAGES)
 
 
+def _is_step(aspect: str) -> bool:
+    """A step many checks take on the way, with one line for all of them."""
+    return f"STEP.{aspect}" in load_feedback_overrides_from_failures(_PACK.dir)
+
+
+def _beside_a_step(code: str, mark: re.Match[str]) -> bool:
+    """Whether a `[needs:]` rides the same message as a step's `[aspect:]`."""
+    line = code[code.rfind("\n", 0, mark.start()) + 1 : mark.start()]
+    named = re.findall(r"\[aspect: ([a-z]+)\]", line)
+    return bool(named) and _is_step(named[-1])
+
+
 def test_every_complaint_key_and_every_drawn_or_tagged_element_has_a_stage() -> None:
     keys = list(json.loads((_GRADER_DIR / "feedback.json").read_text())["gates"])
     for label in ("point", "checker", "bar", "off-tray", "die"):
         keys += [f"REQ-RENDER/{label}", f"REQ-TESTID/{label}"]
     keys += ["REQ-TESTID/testid.anything", "REQ-STATE/state.anything"]
     for key in keys:
+        if key.startswith("STEP."):
+            continue  # a step's line is told at the stage of the check that met it
         # An aspect line (`G01.pieces`) belongs to its gate: same stage.
         check = key if key.startswith("REQ-") else f"[{key.split('.', 1)[0]}] x"
         stage_of(check, STAGES)
@@ -559,6 +573,14 @@ def _suite_markers(
                     token for token, start, end in spans if start <= mark.start() < end
                 ]
                 gates = owners[-1:] or _HELPER_MARKERS.get((rel, mark.group(0)))
+                if not gates and mark.group(1) == "aspect" and _is_step(mark.group(2)):
+                    continue  # a helper's step: one line for every check that takes it
+                if (
+                    not gates
+                    and mark.group(1) == "needs"
+                    and _beside_a_step(code, mark)
+                ):
+                    continue
                 assert gates, (
                     f"{rel}: {mark.group(0)} sits in no gate's test — list it in _HELPER_MARKERS"
                 )
@@ -583,7 +605,10 @@ def test_every_aspect_marker_has_its_gates_first_and_repeat_lines() -> None:
     assert (
         "F33.nomove" in aspects and "G03.plainmoves" in aspects
     )  # the scan sees the suite
-    assert sorted(a for a in aspects if a not in lines) == []
+    assert (
+        sorted(a for a in aspects if a not in lines and not _is_step(a.split(".")[-1]))
+        == []
+    )
     # The runtime reads an aspect name as letters only (feedback.py _ASPECT_RE): a
     # name with a hyphen or digit is not seen, and the player is told the gate's
     # general line instead (run 1791314511: "someundrawn-left" told "the triangles
@@ -686,6 +711,8 @@ def test_a_key_shared_by_different_failures_has_a_line_true_for_each() -> None:
         if len(msgs) > 1
         and "{measured}" not in (lines.get(key) or {}).get("first", "")
         and key not in _ONE_LINE_FITS_EVERY_BRANCH
+        # A step's line says what each place saw (tests/test_step_lines.py).
+        and not (key not in lines and _is_step(key.split(".")[-1]))
     }
     assert shared == {}, "\n".join(
         f"{key}: {sorted(msgs)}" for key, msgs in sorted(shared.items())

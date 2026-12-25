@@ -1,0 +1,1 @@
+I went to click the off tray again, and still no part of it was there to click. I expect an "off" hint on the off tray when the piece can bear off, and a click on it, or anywhere in the tray, to take the piece off.

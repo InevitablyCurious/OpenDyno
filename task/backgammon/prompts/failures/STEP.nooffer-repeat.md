@@ -1,0 +1,1 @@
+The computer was far enough ahead to double, and still no offer came up for me to answer. I expect the page to say the computer is offering a double, with two buttons that read Accept (or Take) and Decline (or Pass).

@@ -1,0 +1,1 @@
+My piece could come off the board, and no hint showed it: {seen|no "off" hint came}. I expect an "off" hint on the off tray when the piece can bear off, and a click on it, or anywhere in the tray, to take the piece off.

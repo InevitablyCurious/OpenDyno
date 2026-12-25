@@ -184,55 +184,15 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
     # ── The board-visible idiom and its one-off same-measure waits ──
     frozenset({"P103"}): (
         "waits on P103 and reads the same drawn board's visibility it waits on (the shared open-the-page wait)",
-        ("", "board never appeared at"),
-    ),
-    frozenset({"F03"}): (
-        "a click that raised no move hint measures the same click-and-hint behaviour F03 judges",
-        (
-            "the last white checker on point 1 could not be picked up",
-            "no piece on 5 to pick up",
-            "no piece on 6 to pick up",
-        ),
-    ),
-    frozenset({"F08"}): (
-        "starting a Hard game after choosing Hard measures the difficulty change F08 judges",
-        ("New Game did not start a Hard game",),
-    ),
-    frozenset({"F10"}): (
-        "a white checker on the bar measures the barred-piece display F10 judges",
-        ("",),
-    ),
-    frozenset({"F53"}): (
-        "the win pop-up opening after the last bear-off is F53's own subject",
-        ("",),
-    ),
-    frozenset({"F61"}): (
-        "a Roll button that could not be clicked at the game's start is F61's autoroll finding",
-        ("the Roll button could not be clicked at the start of a game",),
+        ("board never appeared at",),
     ),
     frozenset({"F62"}): (
         "watchComputerTurn (core.spec.ts:1419) takes the marker as its turnNeeds parameter; F77 (:1501) passes the bare needs",
-        ("", "the computer's pieces never moved on screen"),
-    ),
-    frozenset({"F64"}): (
-        "a Fast Forward button that is not visible in a pure race measures what F64 judges",
         ("",),
-    ),
-    frozenset({"F66"}): (
-        "the page stopped answering after Fast Forward measures F66's Pause/stop behaviour",
-        ("the page stopped answering after Fast Forward was clicked",),
     ),
     frozenset({"F89"}): (
         "rollAndCheck (fixtures.ts:185) throws this with the ROLL_DEAD interceptor in the same message; the needs part is a helper fragment",
         (":",),
-    ),
-    frozenset({"F90"}): (
-        "a pop-up left on screen after the take is what F90 judges",
-        ("after the double was taken its pop-up stayed on screen",),
-    ),
-    frozenset({"F93"}): (
-        "dice that never held still after the roll are F93's own settling fault",
-        ("the dice never held still after the roll",),
     ),
     frozenset({"G06"}): (
         "a `needs` variable (:165) is interpolated beside [aspect: shutout]; the fragment alone is pinned",
@@ -258,10 +218,6 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
         "canDouble on the player's seeded turn is G11's own subject",
         ("",),
     ),
-    frozenset({"G12", "G20"}): (
-        "who the server says owns a taken cube is G12's take decision and G20's cube state; F07 reads what the page shows",
-        ("the server's cube owner after a taken double",),
-    ),
     frozenset({"G13"}): (
         "the phase after a die is spent is G13's own turn-flow subject",
         ("",),
@@ -271,13 +227,6 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
         (
             "[brief] at 1 pip against 350, your computer's win chance comes out , not over 0.90",
             "[brief] at 350 pips against 2, your computer's win chance comes out , not under 0.24",
-        ),
-    ),
-    frozenset({"G24"}): (
-        "waiting for the computer's double offer is the same doubles state G24's accept path measures",
-        (
-            "the computer's offer never came",
-            "the computer's offer never showed, so nothing held the game",
         ),
     ),
     frozenset({"G31"}): (
@@ -374,18 +323,6 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
         "G53's reference-corpus first-difference line waits on every engine check it subsumes",
         ("with , and , your engine's",),
     ),
-    frozenset({"P501", "P601"}): (
-        "a button that is not on screen measures what P501/P601 judge (buttons and info showing)",
-        ("the difficulty control or New Game is covered or off screen",),
-    ),
-    frozenset({"REQ-HINT/hint"}): (
-        "legal moves existing is the hint state the conformance hint check measures",
-        ("", "clicking a movable piece showed no hints"),
-    ),
-    frozenset({"REQ-TESTID/point"}): (
-        "a point column box found is what REQ-TESTID/point checks",
-        ("",),
-    ),
     # ── Two-fact idioms: the same screen read through two checks ──
     frozenset({"F07", "P103"}): (
         "a win pop-up after the computer passed the player's double: the P103 board wait plus the cube/win display F07 judges",
@@ -399,66 +336,13 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
         "the double offer's state with no internal math shown is the same doubles state G12 judges",
         ('the double offer showed internal math: ""',),
     ),
-    frozenset({"F03", "F04"}): (
-        "a bear-off hint that names neither 'off' nor its die is the hint wording F03/F04 own",
-        ('no hint said "off" for the bear-off',),
-    ),
-    frozenset({"F03", "F45"}): (
-        "picking up a piece and clicking its destination is the same pick-up/click pair",
-        ("",),
-    ),
-    frozenset({"F45", "F47"}): (
-        "the turn ending after a clicked move is what F47/F45 measure",
-        ("",),
-    ),
-    frozenset({"F45", "F92"}): (
-        "the move using up a die is what F92/F45 measure",
-        ("the move did not use up a die",),
-    ),
     frozenset({"F03", "REQ-HINT/hint"}): (
         "legal moves existing is the hint state F03 and the conformance hint check share",
-        ("",),
-    ),
-    frozenset({"F04", "F75"}): (
-        "a hint over point 10 for the 3 is what F04 (die) and F75 (every hint moves that piece) measure",
-        ("no hint was drawn over point 10 for the 3",),
-    ),
-    frozenset({"F07", "G12"}): (
-        "the cube at 2 with the computer after a take is what F07 and G12 measure",
-        ("the computer's take did not leave the cube at 2 with it",),
-    ),
-    frozenset({"F39", "REQ-RENDER/die"}): (
-        "two dice shown after a roll is what F39 and REQ-RENDER/die both count",
-        ("", "no dice showed after the roll"),
-    ),
-    frozenset({"F61", "F89"}): (
-        "rollAndCheck (fixtures.ts:181) throws this when Roll was not the player's to press: a helper fragment of F61's autoroll and F89's roll-press",
-        ("Roll was not the player's to press: the game was at phase , to play",),
-    ),
-    frozenset({"F61", "REQ-RENDER/die"}): (
-        "dice showing after the opening roll is F61's autoroll and REQ-RENDER/die's count",
-        (
-            "",
-            "fewer than two dice after a roll",
-            "fewer than two dice after rolling a double",
-            "no dice showed after the roll",
-        ),
-    ),
-    frozenset({"G11", "G35"}): (
-        "canDouble on a seeded turn is what G11 and G35 both ask the server",
-        ("",),
-    ),
-    frozenset({"G12", "G24"}): (
-        "the computer's double offer arriving is the doubles state G12/G24 judge",
         ("",),
     ),
     frozenset({"REQ-RENDER/checker", "REQ-TESTID/checker"}): (
         "checkers read off the points is the drawn+tagged checker pair the same element carries",
         ("checkers never rendered at",),
-    ),
-    frozenset({"REQ-RENDER/off-tray", "REQ-TESTID/off-tray"}): (
-        "an off-tray element on the board is exactly that render/tag pair",
-        ("no part of the off tray clear of the hints to click",),
     ),
     frozenset({"REQ-RENDER/point", "REQ-TESTID/point"}): (
         "24 points to read is the render/tag pair every board read waits on (gameReady fixture)",
@@ -467,10 +351,6 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
             "board geometry never drew: no point renders a visible triangle within 5000ms ( pieces showing)",
             "points never rendered at",
         ),
-    ),
-    frozenset({"REQ-TESTID/checker", "REQ-TESTID/point"}): (
-        "the column box holding both tags is the same tagged point/checker element",
-        ("",),
     ),
     frozenset({"REQ-TESTID/testid.pipBlack", "REQ-TESTID/testid.pipWhite"}): (
         "the two pip tags holding a bare number are what those conformance keys check",
@@ -483,37 +363,6 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
             "no way to pass the double after the reload",
             "no way to take the double after the reload",
         ),
-    ),
-    frozenset({"F03", "F60", "REQ-HINT/hint"}): (
-        "a hint after a column click is the hint state F03/F60 and the conformance hint check share",
-        ("",),
-    ),
-    frozenset({"F03", "F59", "F60", "REQ-HINT/hint"}): (
-        "a hint after a later roll is what F59's own pickup step measures; F03 and F60 pick up on the opening",
-        ("",),
-    ),
-    frozenset({"F92", "G23", "F47"}): (
-        "the played-out turn finishing and staying put is what F92, F47 and G23 measure",
-        (
-            "the 3-1 played through the server did not finish the turn",
-            "the roll played through the server did not finish the turn",
-        ),
-    ),
-    frozenset({"F03", "REQ-TESTID/checker", "REQ-TESTID/point"}): (
-        "the tagged column box is what those tags and F03's click need",
-        ("",),
-    ),
-    frozenset({"F39", "REQ-RENDER/die", "REQ-TESTID/die"}): (
-        "the 3-5 roll showing two dice is F39 and the die render/tag pair",
-        ("the 3-5 roll did not show two dice",),
-    ),
-    frozenset({"E03", "F03", "F04", "G08"}): (
-        "an off-hint for the exact-distance bear-off is E03/G08's move plus F03/F04's hint",
-        ("no hint bore the piece on the 6-point off with the 6",),
-    ),
-    frozenset({"E03", "F03", "F60", "G08", "REQ-HINT/hint"}): (
-        "the same bear-off hint state through a column click: E03/G08's move, F03/F60's click and the hint tag",
-        ("",),
     ),
 }
 

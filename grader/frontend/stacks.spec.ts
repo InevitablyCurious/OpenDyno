@@ -38,9 +38,9 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { type Page } from "@playwright/test";
-import { expect, playerClickUntilShown, playMoveThroughServer, rollAndCheck, setupState, test } from "./fixtures.ts";
+import { boardUp, expect, playerClickUntilShown, playMoveThroughServer, rollAndCheck, setupState, test } from "./fixtures.ts";
 import { waitForBoardSettled } from "./board-geometry.ts";
-import { clickedInWords, noPieceInWords } from "./player-words.ts";
+import { seenMarker, clickedInWords, noPieceInWords } from "./player-words.ts";
 import { leavesOut } from "../lib/harness.ts";
 
 interface ApiState {
@@ -64,21 +64,21 @@ function emptyPoints(): number[] {
 
 test("[F58] REQ-GEOMETRY — the top piece slides away", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "when I opened the game");
 
   // The opening position with the roll fixed to 2-1, as F45 sets it: the back
   // piece on 13 has one move, to the empty 11 (black holds 12).
   await postJson(page, "/api/new", {});
   await postJson(page, "/api/debug/roll", { dice: [2, 1] });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
 
   // A Roll shut at the start of a game is F61's finding, not this check's.
   const canRoll = await page.getByTestId("rollBtn").click({ trial: true, timeout: 5_000 }).then(() => true, () => false);
-  expect(canRoll, "[needs: F61] the Roll button could not be clicked at the start of a game").toBe(true);
+  expect(canRoll, `[aspect: noroll] [needs: F61] ${seenMarker("at the start of a game")} the Roll button could not be clicked at the start of a game`).toBe(true);
   await rollAndCheck(page, [2, 1], () => page.getByTestId("rollBtn").click());
   await expect
-    .poll(async () => page.getByTestId("die").count(), "[needs: REQ-RENDER/die F61] no dice showed after the roll")
+    .poll(async () => page.getByTestId("die").count(), `[aspect: nodice] [needs: REQ-RENDER/die F61] ${seenMarker("none came up")} no dice showed after the roll`)
     .toBeGreaterThanOrEqual(2);
 
   const before = await readState(page);
@@ -152,7 +152,7 @@ test("[F58] REQ-GEOMETRY — the top piece slides away", async ({ page }) => {
 
 test("[F59] REQ-GEOMETRY — a piece lands at the far end", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "when I opened the game");
 
   // A crafted position: one white on 11, one on 13, fifteen per side, black
   // out of the way on its opening points. White is at the START of their turn,
@@ -182,14 +182,14 @@ test("[F59] REQ-GEOMETRY — a piece lands at the far end", async ({ page }) => 
     message: "",
   });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
   await page.request.post("/api/debug/roll", { data: { dice: [2, 6] } });
   await rollAndCheck(page, [2, 6], () => page.getByTestId("rollBtn").click());
   // Play the 6 through the server (24→18), leaving the 2 — white to move with a
   // 2 left to play: the piece on 13 has one move, onto 11.
   await playMoveThroughServer(page, { from: 24, to: 18, die: 6 });
   await page.reload();
-  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await boardUp(page, "after I reloaded the page");
 
   const before = await readState(page);
   expect(

@@ -1,0 +1,1 @@
+Neither side could hit the other any more, and no Fast Forward button showed on my turn. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons, and at no other time.

@@ -377,7 +377,14 @@ def test_every_aspect_marker_in_a_check_has_its_own_first_and_repeat_line() -> N
     kinds: dict[str, set[str]] = {}
     for key, kind, _ in _failure_lines():
         kinds.setdefault(key, set()).add(kind)
-    missing = sorted(k for k in _aspect_keys() if kinds.get(k) != {"first", "repeat"})
+    # A step many checks take on the way has one line for all of them, STEP.<aspect>
+    # (tests/test_step_lines.py).
+    missing = sorted(
+        k
+        for k in _aspect_keys()
+        if kinds.get(k) != {"first", "repeat"}
+        and kinds.get(f"STEP.{k.rsplit('.', 1)[-1]}") != {"first", "repeat"}
+    )
     assert missing == [], (
         "an aspect named in a check's own test body needs its <token>.<aspect> "
         "first AND repeat line: " + ", ".join(missing)

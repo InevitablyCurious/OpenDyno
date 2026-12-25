@@ -159,7 +159,8 @@ def _mismatches(
         key = _row_key(row)
         if key is None or not text:
             continue
-        told = lines.get(key)
+        # A step on a check's way is told by the step's own line (test_step_lines.py).
+        told = lines.get(key) or lines.get(f"STEP.{key.rsplit('.', 1)[-1]}")
         if told is None:
             found.append((row["id"], f"{key}: the named check emits no line"))
             continue
