@@ -1,1 +1,1 @@
-I clicked a piece to pick it up, and the game played a move instead: {seen|a piece moved by itself}. I expect a click on a piece to pick it up and show its hints, and a move to play only when I click where the piece I've picked up can go.
+I had no piece picked up and clicked one to pick it up, and the game played a move instead: {seen|a piece moved by itself}. With no piece picked up, I expect a click on one of mine to pick it up and show its hints. Once it's picked up, a click anywhere on a point it can go to plays that move, on the pieces standing there too.

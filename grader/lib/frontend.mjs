@@ -33,6 +33,11 @@ const DID_NOT_FINISH = /Test timeout of \d+ms exceeded|Test timed out in \d+|STA
 // finding_message, stages.py).
 const ownMessage = (m) => stripAnsi(m).split(/\n\s*\n|\n\s+at\s|\n\s*>?\s*\d+\s*\|/)[0];
 
+// A finding the check means to tell: its own message names an aspect, or one of the harness's own markers for
+// a step that failed (lib/harness.ts). Run 1798223686's F99 raised "Roll and Double weren't there" and then
+// "Undo was lit" with no aspect: the second was dropped here and nobody was told (12-25; it goes first now).
+const DELIBERATE = /\[aspect:|\b(?:ROLL DEAD|CLICK MISSED|MOVE REFUSED|SETUP REFUSED)\b/;
+
 export function frontendFailureMessages(spec) {
   for (const testEntry of spec.tests || []) {
     for (const result of testEntry.results || []) {
@@ -59,7 +64,7 @@ export function frontendFailureMessages(spec) {
       // frame around it: run 1795167020's F55 ended on its End Turn guard, its pending waitForResponse then
       // rejected "Test ended", that error's code frame showed the guard's "[aspect: noend]" line, and it was
       // told as F55's "the game stalls after a reload" about a turn that never reached the computer.
-      return [all[0], ...all.slice(1).filter((m) => ownMessage(m).includes("[aspect:"))];
+      return [all[0], ...all.slice(1).filter((m) => DELIBERATE.test(ownMessage(m)))];
     }
   }
   return [];

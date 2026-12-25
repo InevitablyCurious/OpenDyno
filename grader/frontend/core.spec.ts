@@ -527,6 +527,51 @@ test("[F45] REQ-HINT — clicking where a piece can go plays the move", async ({
       expect(false, `[aspect: arrived] [needs: F03] ${byHint ? seenMarker("clicking the hint moves it, but clicking the point itself does nothing") : clickedInWords(13, 11)} a click on point 11's column did not play the piece there${byHint ? "; a click on its hint did" : ""}`).toBe(true);
     }
   }
+
+  // The same where pieces of the player's own already stand: "the point itself …, a stack of
+  // pieces on it, or its hint". The three clicks above go to an empty point, and run 1798223686's
+  // page passed them while a click on any point of ours only picked up the piece there (its
+  // answer to a line of ours that said a click on a piece picks it up). At the 5-3 opening the
+  // back piece on 13 goes to 8 with the 5, where three of ours stand.
+  for (const where of ["the bare part of point 8", "one of my pieces standing on point 8"]) {
+    await openApp(page);
+    await postJson<ApiState>(page, "/api/new", {});
+    await postJson<ApiState>(page, "/api/debug/roll", { dice: [5, 3] });
+    await page.reload();
+    await boardUp(page, "after I reloaded the page");
+    await rollAndCheck(page, [5, 3], () => clickOpeningRoll(page));
+    const before = await readState(page);
+    expect(before.legalMoves.some((m) => m.from === 13 && m.to === 8), `[aspect: missingmove] [needs: G03 G31] ${leavesOut(before, "13 to 8 with the 5")}`).toBe(true);
+    const hints = page.getByTestId("hint");
+    const back = page.locator('[data-testid="checker"][data-color="white"][data-loc="13"]');
+    if ((await back.count()) > 0) await playerClickUntilShown(back.last(), hints);
+    await expect.poll(async () => hints.count(), `[aspect: nohints] [needs: REQ-HINT/hint F03 F60] ${seenMarker("my piece on point 13, with a 5 and a 3 to play")}`).toBeGreaterThan(0);
+    const box = await readColumnBox(page, 8);
+    expect(box, `[aspect: nopoint] [needs: REQ-TESTID/point REQ-TESTID/checker F03] ${seenMarker("point 8")}`).not.toBeNull();
+    // Away from every hint: a click on one is F92's. The bare part is above the stack, which
+    // grows up from the board's bottom edge.
+    const spot = await page.evaluate(
+      ({ box, bare }) => {
+        const boxes = (sel: string) => [...document.querySelectorAll(sel)].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0);
+        const pieces = boxes('[data-testid="checker"][data-loc="8"]'), dots = boxes('[data-testid="hint"]');
+        const clear = (x: number, y: number) => !dots.some((r) => x >= r.x - 2 && x <= r.right + 2 && y >= r.y - 2 && y <= r.bottom + 2);
+        if (bare) {
+          const top = Math.min(...pieces.map((r) => r.y), ...dots.filter((r) => Math.abs(r.x + r.width / 2 - box.centerX) < box.width / 2).map((r) => r.y));
+          return { x: box.centerX, y: (box.y + top) / 2 };
+        }
+        const free = pieces.map((r) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 })).filter((c) => clear(c.x, c.y));
+        return free.sort((a, b) => a.y - b.y)[0] ?? null;
+      },
+      { box: box!, bare: where.startsWith("the bare") },
+    );
+    if (spot === null) continue; // every piece there lies under a hint
+    await page.mouse.click(spot.x, spot.y);
+    const went = await expect
+      .poll(async () => (await readState(page)).points[8], { timeout: 3_000 })
+      .toBeGreaterThan(before.points[8])
+      .then(() => true, () => false);
+    expect(went, `[aspect: occupied] [needs: F03] ${seenMarker(`I clicked ${where}, and my piece stayed on 13`)} a click on ${where} did not play the piece from 13 there`).toBe(true);
+  }
 });
 
 test("[F60] REQ-HINT — picking a piece up from its column", async ({ page }) => {
@@ -2930,8 +2975,15 @@ test("[F49] REQ-DOUBLE-OFFER — the doubling message reads like a person", asyn
   // The two buttons that answer it, by the words the build prompt gives them:
   // Accept (or Take) and Decline (or Pass). The reload and Fast Forward checks
   // answer with the same buttons and wait on this one for their names.
-  await expect(answerButton(page, TAKE), "[aspect: answer] no button reading Accept or Take answered the offer").toBeVisible();
-  await expect(answerButton(page, PASS), "[aspect: answer] no button reading Decline or Pass answered the offer").toBeVisible();
+  // Told by what is there instead: "the buttons don't read Accept" was about to be said of a
+  // page that had drawn no buttons at all (run 1798223686).
+  const canTake = await expect(answerButton(page, TAKE)).toBeVisible().then(() => true, () => false);
+  const canPass = await expect(answerButton(page, PASS)).toBeVisible().then(() => true, () => false);
+  const others = (await page.getByRole("button").filter({ visible: true }).allInnerTexts().catch(() => []))
+    .map((t) => t.replace(/\s+/g, " ").trim().slice(0, 30))
+    .filter((t) => t && !/^(roll|double|undo|end\s*turn|new\s*game|fast\s*-?\s*forward|pause)/i.test(t));
+  const there = others.length ? `the ${others.length > 1 ? "buttons there read" : "only button there reads"} ${listInWords(others.map((t) => `"${t}"`))}` : "no buttons came up";
+  expect(canTake && canPass, `[aspect: answer] ${seenMarker(there)} the offer has no button reading Accept or Take, or none reading Decline or Pass: ${there}`).toBe(true);
 });
 
 test("[F90] REQ-DOUBLE-ACCEPT-PLAYS-ON — taking the computer's double, the game plays on", async ({ page }) => {
@@ -2977,10 +3029,13 @@ test("[F90] REQ-DOUBLE-ACCEPT-PLAYS-ON — taking the computer's double, the gam
     // An offer that never comes is the computer's doubling window (G12), as in
     // G24: run 1793638605's build raised it to 85%, never doubled here, and was
     // told the game froze after the player accepted.
-    .poll(async () => (await readState(page)).phase, { message: "[aspect: nooffer] [needs: G12 G24]", timeout: 10_000 })
+    // And it is reached through a turn of the player's own: on a page that ends that turn by
+    // itself (F47's), two End Turns and two computer's turns run at once and the offer is
+    // passed by (run 1798223686).
+    .poll(async () => (await readState(page)).phase, { message: "[aspect: nooffer] [needs: G12 G24 F47]", timeout: 10_000 })
     .toBe("doubleOffered");
   const take = answerButton(page, TAKE);
-  await expect(take, "[aspect: nooffer] [needs: G12 G24]").toBeVisible();
+  await expect(take, "[aspect: nooffer] [needs: G12 G24 F47 F49]").toBeVisible();
   await playerClick(take);
   // Answered, the offer's pop-up goes. Run 1795290402 (a2): its Accept sent the
   // answer and left the pop-up over the game (closed only by New Game or a click
@@ -4144,8 +4199,9 @@ test("[F99] REQ-BUTTONS — nothing lights up before it can be used", async ({ p
   await rollAndCheck(page, [4, 2], () => page.getByTestId("rollBtn").click());
   await page.waitForTimeout(1_000);
   await look("right after a later roll, before I'd moved anything", ["rollBtn", "doubleBtn", "undoBtn", "endTurnBtn"]);
-  expect.soft(gone.length, `[aspect: gone] ${gone.length ? seenMarker(gone.join(", ")) : ""} ${gone.join(", ") || "none"}`).toBe(0);
-  expect(seen.length, `${seen.length ? seenMarker(seen.join(", ")) : ""} ${seen.join(", ") || "none"}`).toBe(0);
+  // The one with no aspect first: the report keeps a second finding only when it names one (lib/frontend.mjs).
+  expect.soft(seen.length, `${seen.length ? seenMarker(seen.join(", ")) : ""} ${seen.join(", ") || "none"}`).toBe(0);
+  expect(gone.length, `[aspect: gone] ${gone.length ? seenMarker(gone.join(", ")) : ""} ${gone.join(", ") || "none"}`).toBe(0);
 });
 
 // ── F97: a later roll in the roller's own colour ─────────────────────────────

@@ -310,6 +310,7 @@ function applySelectable() {
 function selectSource(from) {
   if (busy) return;
   selected = from;
+  applySelectable(); // the piece picked up before this one had bound its own destinations
   clearHints();
   // J5 precedence: with a piece selected, point columns become DESTINATION
   // handlers only — the J6 pick-up handlers bound by applySelectable go first.
@@ -354,6 +355,9 @@ function selectSource(from) {
     // 2026-11-13: "i'm not able to click in the rectangle that is the off tray").
     if (to !== OFF) pointDivs[to].onclick = () => doMove(from, to, dice[0]);
     else if (trayDiv) trayDiv.onclick = () => doMove(from, OFF, dice[0]);
+    // ... and so does a click on the player's own pieces standing there: with a piece picked
+    // up, a point it can go to is a destination first (chunk-04, "a stack of pieces on it").
+    if (to !== OFF) model.white.forEach((l, i) => { if (l === to) checkerEls.white[i].onclick = () => doMove(from, to, dice[0]); });
   }
 }
 

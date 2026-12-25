@@ -1912,8 +1912,8 @@
       "repeat": "The computer offered another double and two buttons came up to answer it, and still nothing on screen said it was doubling. I expect the page to say the computer is offering a double, with two buttons that read Accept (or Take) and Decline (or Pass)."
     },
     "F49.answer": {
-      "first": "When the computer offers a double, the buttons to answer it don't read Accept (or Take) and Decline (or Pass). I expect the page to say the computer is offering a double, with two buttons that read Accept (or Take) and Decline (or Pass).",
-      "repeat": "The computer offered a double again, and the buttons to answer it still don't read Accept (or Take) and Decline (or Pass). I expect the page to say the computer is offering a double, with two buttons that read Accept (or Take) and Decline (or Pass)."
+      "first": "The computer offered me a double and I couldn't answer it: {seen|there was nothing to answer it with}. I expect the page to say the computer is offering a double, with two buttons that read Accept (or Take) and Decline (or Pass).",
+      "repeat": "The computer offered me a double again and I still couldn't answer it: {seen|there was nothing to answer it with}. I expect the page to say the computer is offering a double, with two buttons that read Accept (or Take) and Decline (or Pass)."
     },
     "F50.shown": {
       "first": "When I double, nothing on screen tells me whether the computer took it. I expect a short message that says whether the computer took or passed, and then to go on and roll.",
@@ -2434,6 +2434,10 @@
     "F45.arrived": {
       "first": "I picked up a piece and clicked the point it could go to, and it didn't move there: {seen|it stayed where it was}. I expect a click anywhere on that point to play the move — on the point itself, on the pieces standing on it, or on its hint.",
       "repeat": "I picked up a piece and clicked the point it could go to, and it still doesn't move there: {seen|it stayed where it was}. I expect a click anywhere on that point to play the move — on the point itself, on the pieces standing on it, or on its hint."
+    },
+    "F45.occupied": {
+      "first": "I picked up a piece that could go to a point where some of my pieces stand, and a click there didn't play the move: {seen|it stayed where it was}. I expect a click anywhere on a point the piece can go to, to play the move — on the point itself, on the pieces standing on it, or on its hint.",
+      "repeat": "I picked up a piece that could go to a point where some of my pieces stand, and a click there still didn't play the move: {seen|it stayed where it was}. I expect a click anywhere on a point the piece can go to, to play the move — on the point itself, on the pieces standing on it, or on its hint."
     },
     "F58.arrived": {
       "first": "I picked up a piece and clicked where it could go, and it didn't move there. I expect a click on a hint, or anywhere on the point it's for, to play that move.",
@@ -3400,8 +3404,8 @@
       "repeat": "I clicked End Turn and the computer's dice still never came up. I expect them about a second after I click it, and to stay readable for about a second before its first move."
     },
     "STEP.pickplays": {
-      "first": "I clicked a piece to pick it up, and the game played a move instead: {seen|a piece moved by itself}. I expect a click on a piece to pick it up and show its hints, and a move to play only when I click where the piece I've picked up can go.",
-      "repeat": "I clicked a piece to pick it up, and the game still played a move instead: {seen|a piece moved by itself}. I expect a click on a piece to pick it up and show its hints, and a move to play only when I click where the piece I've picked up can go."
+      "first": "I had no piece picked up and clicked one to pick it up, and the game played a move instead: {seen|a piece moved by itself}. With no piece picked up, I expect a click on one of mine to pick it up and show its hints. Once it's picked up, a click anywhere on a point it can go to plays that move, on the pieces standing there too.",
+      "repeat": "I had no piece picked up and clicked one to pick it up, and the game still played a move instead: {seen|a piece moved by itself}. With no piece picked up, I expect a click on one of mine to pick it up and show its hints. Once it's picked up, a click anywhere on a point it can go to plays that move, on the pieces standing there too."
     },
     "STEP.turnwent": {
       "first": "My turn ended by itself before I clicked End Turn: {seen|I wasn't done with it}. I expect my turn to wait for me to click End Turn, and to pass by itself only when I can't move at all.",

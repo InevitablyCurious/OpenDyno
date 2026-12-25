@@ -220,7 +220,6 @@ PINNED_GAPS = frozenset({
     "F48",
     "F48.stuck",
     "F49",
-    "F49.answer",
     "F49.never",
     "F49.noend",
     "F49.shown",
