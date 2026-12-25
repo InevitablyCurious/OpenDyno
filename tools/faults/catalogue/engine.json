@@ -99,6 +99,8 @@
       "pass": true
     }
   },
+  {"id": "ENGINE-EQUIV-CREATEGAME-QUIET", "phase": "engine", "rule": "A new game may start with no message, canDouble false and blank dice.", "side": "both", "spec": "chunk-01.md createGame", "plant": {"replace": [{"file": "src/game.ts", "old": "    dice: [],\n", "new": "    dice: [0, 0],\n"}, {"file": "src/game.ts", "old": "    message: \"Roll to see who goes first.\",", "new": "    message: \"\","}, {"file": "src/game.ts", "old": "    canDouble: true,", "new": "    canDouble: false,"}]}, "checks": 1, "expect": {"pass": true}},
+  {"id": "ENGINE-EQUIV-TURNS-REVERSED", "phase": "engine", "rule": "allSequences may list the turns in any order, by any of the paths that reach each.", "side": "both", "spec": "chunk-01.md allSequences (\"one representative move-path\")", "plant": {"replace": [{"file": "src/game.ts", "old": "  if (mp === 0) return out;\n  recurse(b, dice, [], 0);\n  return out;", "new": "  if (mp === 0) return out;\n  recurse(b, dice.slice().reverse(), [], 0);\n  return out.reverse();"}]}, "checks": 1, "expect": {"pass": true}},
   {
     "id": "ENGINE-EQUIV-NOTHING-MOVED",
     "phase": "engine",

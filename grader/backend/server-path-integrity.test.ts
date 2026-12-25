@@ -174,8 +174,9 @@ describe("Backgammon backend server-path integrity", () => {
         Array.isArray(dice) &&
         dice.length === 4 &&
         dice.every((d: number) => faceOk(d) && d === dice[0]);
-      const mirrors =
-        Array.isArray(remainingDice) && JSON.stringify(remainingDice) === JSON.stringify(dice);
+      // The same numbers, in whatever order the server keeps them: the spec fixes none.
+      const inOrder = (d: number[]) => JSON.stringify([...d].sort((x, y) => x - y));
+      const mirrors = Array.isArray(remainingDice) && Array.isArray(dice) && inOrder(remainingDice) === inOrder(dice);
       if ((!isTwo && !isFour) || !mirrors) {
         badRoll = { attempt: attempt + 1, dice, remainingDice };
         break;
@@ -813,7 +814,21 @@ describe("Backgammon backend server-path integrity", () => {
     // Each field its own line: the check stops at the first that fails, and one
     // line for both told run 1795130836 "both are ignored" of a build that kept
     // gamesPlayed and recomputed only turnOver.
-    const res = await api("/api/debug/state", { turnOver: true, gamesPlayed: 5 });
+    // On a turn that really is over: set over a turn with moves left, the flag was read
+    // back wrong of a server that works it out from the position, as the spec's own words
+    // for a stuck turn have it (tree 1798185872, phase 3 round 4).
+    const res = await api("/api/debug/state", {
+      points: openingPoints(),
+      bar: { white: 0, black: 0 },
+      off: { white: 0, black: 0 },
+      turn: "white",
+      phase: "move",
+      dice: [3, 1],
+      remainingDice: [],
+      winner: null,
+      turnOver: true,
+      gamesPlayed: 5,
+    });
     expect(res.turnOver, "[aspect: turnover]").toBe(true);
     expect(res.gamesPlayed, "[aspect: games]").toBe(5);
     const state = await getState();
