@@ -355,7 +355,7 @@ describe("Backgammon backend server-path integrity", () => {
     await debugSetState(makeState({ ...race, turn: "white", phase: "roll", dice: [], remainingDice: [], cube: { value: 2, owner: "white" }, difficulty: "hard", winner: null, winType: null, pointsWon: 0, message: "" }));
     await api("/api/double");
     const dropped = await getState();
-    expect(dropped.winner, "[needs: G20 G40] the computer's own decision is to pass the double, and the game goes on").toBe("white");
+    expect(dropped.winner, "[aspect: dropped] [needs: G20 G40] the computer's own decision is to pass the player's double, and the game goes on").toBe("white");
     expect(dropped.pointsWon, `[aspect: dropped] the computer passes a double with the cube at 2, and the win is scored as ${dropped.pointsWon}`).toBe(2);
     expect(dropped.winType, "[aspect: droppedwin] the computer passes the double, and the finished game is classed as " + JSON.stringify(dropped.winType)).toBe("single");
     expect(

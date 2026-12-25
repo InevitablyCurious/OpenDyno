@@ -266,10 +266,6 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
         "the phase after a die is spent is G13's own turn-flow subject",
         ("",),
     ),
-    frozenset({"G20", "G40"}): (
-        "the computer's answer to a double is G20's own subject; G10 only reads what the passed game was worth, waiting on the G40 contract check",
-        ("the computer's own decision is to pass the double, and the game goes on",),
-    ),
     frozenset({"G22", "G40"}): (
         "the win chance at 350 against 2 pips is G22's own rising-chance measurement, waiting on the G40 contract check",
         (
