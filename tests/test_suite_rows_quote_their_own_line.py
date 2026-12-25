@@ -263,6 +263,11 @@ EXCEPTIONS = ExceptionList(
             "big part finding: the told line is the general fastforward.md line "
             "('isn't working as intended'), not F64.shown's own line.",
         ),
+        entry(
+            "BOARD-L3-FF-KEEPS-ITS-WORD",
+            "big part finding: the row reads the general fastforward.md line, told "
+            "after F66.running's own line, and the own line on the repeat.",
+        ),
         # ── {measured} runtime slot: the words are the plant's own values,
         #    spliced in at run time, never literal in the authored line ──────
         entry(

@@ -64,6 +64,43 @@ export function diceInWords(dice: number[]): string {
   return listInWords(dice.map((n) => `a ${n}`));
 }
 
+type Standing = {
+  turn?: string;
+  phase?: string;
+  dice?: number[];
+  remainingDice?: number[];
+  turnOver?: boolean;
+  doubleOfferedBy?: string | null;
+};
+
+/** Where a game that stopped is standing: whose go it is and what it is waiting for. */
+export function standsInWords(s: Standing): string {
+  if (s.phase === "doubleOffered") {
+    return s.doubleOfferedBy === "white"
+      ? "my double was still waiting for the computer's answer"
+      : "the computer's double was still waiting for my answer";
+  }
+  const left = s.remainingDice ?? [];
+  if (s.turn === "white") {
+    if (s.phase === "roll") return "it was waiting for me to roll";
+    if (left.length > 0 && !s.turnOver) return `it was my turn, with ${diceInWords(left)} still to play`;
+    return "my roll was played, and the turn never went over to the computer";
+  }
+  if (s.phase === "roll" || (s.dice ?? []).length === 0) return "it was the computer's turn, and it hadn't rolled";
+  if (left.length > 0) return `it was the computer's turn, with ${diceInWords(left)} still to play`;
+  return "the computer's roll was played, and its turn never ended";
+}
+
+/** What a message says that it shouldn't, quoted: the sentences with the wrong words in them, or
+ * at most `most` letters around the first of them. */
+export function quotedAround(text: string, wrong: RegExp, most = 140): string {
+  const said = text.replace(/\s+/g, " ").trim();
+  const bad = said.split(/(?<=[.!?])\s+/).filter((sentence) => wrong.test(sentence)).join(" ") || said;
+  if (bad.length <= most) return `it said "${bad}"`;
+  const from = Math.max(0, Math.min(Math.max(0, bad.search(wrong)) - Math.floor(most / 2), bad.length - most));
+  return `it said "${from > 0 ? "…" : ""}${bad.slice(from, from + most).trim()}${from + most < bad.length ? "…" : ""}"`;
+}
+
 /** "point 4", "points 4, 6 and 8", "points 1, 2, 3, 4 and 9 more"; every one of the 24 is "every point". */
 export function pointsInWords(nums: number[]): string {
   const all = [...new Set(nums)].sort((a, b) => a - b);

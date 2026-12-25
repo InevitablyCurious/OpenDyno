@@ -89,7 +89,6 @@ VAGUE_ON_PURPOSE = {
     "F59": "the value belongs to a step before the one judged",
     "F65.doubled": "how many times it asked adds nothing to 'it asked'",
     "F67": "the line is the whole rule of the behaviour",
-    "F67.carry": "the value only says whether the player had rolled",
     "F78.grey": "how far two dice stand out is a measure, not what a player sees",
     "F39.frozen": "the value is the browser's own error",
     "F39.moves": "the check reports the server's own refusal text, not a position the player would describe",

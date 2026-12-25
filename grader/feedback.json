@@ -1636,12 +1636,12 @@
       "repeat": "Rolled with no move again, and the turn still doesn't pass to the computer on its own. I expect my dice to stay up dimmed for about a second, so I can see why I can't move, and then the turn to go over to the computer without me clicking anything."
     },
     "F49": {
-      "first": "When the computer offers a double, the message goes into its working — odds, pip counts, its reasoning. I just want to be told it's doubling.",
-      "repeat": "The computer doubled again and its message still goes into its working — odds, pip counts, its reasoning. I just want to be told it's doubling."
+      "first": "When the computer offers a double, the message goes into its working — odds, pip counts, its reasoning. I just want to be told it's doubling, with no odds, pip counts or reasoning in it.",
+      "repeat": "The computer doubled again and its message still goes into its working — odds, pip counts, its reasoning. I just want to be told it's doubling, with no odds, pip counts or reasoning in it."
     },
     "F50": {
-      "first": "When the computer answers my double, the message goes into its working — odds, pip counts, its reasoning. I just want to know whether it took the double.",
-      "repeat": "I doubled again and the computer's answer still goes into its working — odds, pip counts, its reasoning. I just want to know whether it took the double."
+      "first": "When the computer answers my double, the message goes into its working — odds, pip counts, its reasoning. I just want to know whether it took the double, with no odds, pip counts or reasoning in it.",
+      "repeat": "I doubled again and the computer's answer still goes into its working — odds, pip counts, its reasoning. I just want to know whether it took the double, with no odds, pip counts or reasoning in it."
     },
     "F50.playedon": {
       "first": "I doubled when I was well ahead, and the game didn't end. I expect the game to end there with me as the winner: a pop-up with the word \"win\" in its title, and a message saying the computer declined.",
@@ -1792,24 +1792,24 @@
       "repeat": "Again, in a race the Fast Forward button went away as soon as I'd rolled. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons. At any other time it's hidden, except while it runs, when it stays up reading Pause."
     },
     "F65": {
-      "first": "Fast Forward didn't carry the game through to the end for me. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins.",
-      "repeat": "Again Fast Forward didn't carry the game through to the end. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins."
+      "first": "Fast Forward didn't carry the game through to the end for me. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last.",
+      "repeat": "Again Fast Forward didn't carry the game through to the end. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last."
     },
     "F65.unseen": {
-      "first": "When Fast Forward played the game out, I never saw my own pieces move — the board just jumped on to the end. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins.",
-      "repeat": "Fast Forward played the game out again and I still never saw my own pieces move. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins."
+      "first": "When Fast Forward played the game out, I never saw my own pieces move — the board just jumped on to the end. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last.",
+      "repeat": "Fast Forward played the game out again and I still never saw my own pieces move. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last."
     },
     "F65.played": {
-      "first": "I clicked Fast Forward once and sat back, and a minute later the game still wasn't over. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins.",
-      "repeat": "I clicked Fast Forward once again, and a minute later the game still wasn't over. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins."
+      "first": "I clicked Fast Forward once and sat back, and a minute later the game still wasn't over — {seen|it had stopped}. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last.",
+      "repeat": "I clicked Fast Forward once again, and a minute later the game still wasn't over — {seen|it had stopped}. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last."
     },
     "F65.popup": {
-      "first": "Fast Forward played the game to the end, but no end-of-game pop-up appeared. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins.",
-      "repeat": "Again the game played out to the end with no end-of-game pop-up. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins."
+      "first": "Fast Forward played the game to the end, but no end-of-game pop-up appeared. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last.",
+      "repeat": "Again the game played out to the end with no end-of-game pop-up. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last."
     },
     "F65.dice": {
-      "first": "When Fast Forward played my turn, my pieces moved before my dice ever showed. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins.",
-      "repeat": "Again, under Fast Forward my pieces moved before my dice showed. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins."
+      "first": "When Fast Forward played my turn, my pieces moved before my dice ever showed. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last.",
+      "repeat": "Again, under Fast Forward my pieces moved before my dice showed. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last."
     },
     "F65.first": {
       "first": "Their timing of the page: {measured}. The spec keeps the player's dice readable about a second before Fast Forward's first move.",
@@ -1832,12 +1832,12 @@
       "repeat": "Again the Fast Forward button disappeared once it started — there's still no Pause button on screen to stop it. I expect the button to read Pause while it runs, one click to stop the play, and the button to read Fast Forward again so I can carry on."
     },
     "F66.running": {
-      "first": "While Fast Forward was running, its button never read Pause. I expect the button to read Pause while it runs, one click to stop the play, and the button to read Fast Forward again so I can carry on.",
-      "repeat": "Again, while Fast Forward ran, its button never read Pause. I expect the button to read Pause while it runs, one click to stop the play, and the button to read Fast Forward again so I can carry on."
+      "first": "While Fast Forward was running, its button never read Pause — {seen|it kept its old word}. I expect the button to read Pause while it runs, one click to stop the play, and the button to read Fast Forward again so I can carry on.",
+      "repeat": "Again, while Fast Forward ran, its button never read Pause — {seen|it kept its old word}. I expect the button to read Pause while it runs, one click to stop the play, and the button to read Fast Forward again so I can carry on."
     },
     "F66.hang": {
-      "first": "I clicked Fast Forward and the whole page froze — nothing on it responded any more. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins.",
-      "repeat": "Clicked Fast Forward again and the page froze again. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins."
+      "first": "I clicked Fast Forward and the whole page froze — nothing on it responded any more. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last.",
+      "repeat": "Clicked Fast Forward again and the page froze again. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last."
     },
     "F66.again": {
       "first": "After I clicked Pause, I couldn't press Fast Forward again to carry on. I expect the button to read Pause while it runs, one click to stop the play, and the button to read Fast Forward again so I can carry on.",
@@ -1860,36 +1860,36 @@
       "repeat": "Again, after being offered a double while my game was in Fast Forward, the behavior was wrong. I expect:\n   - When the computer offers a double during Fast Forward, the automatic play stops and the offer shows on screen.\n   - I can take the double right there.\n   - After I take it, the computer finishes its turn and the turn comes back to me with the game still paused — nothing moves by itself.\n   - The Fast Forward button is there, reading Fast Forward, and clicking it starts the automatic play again, whether or not I've rolled."
     },
     "F67.offer": {
-      "first": "When I started Fast Forward at the end of my turn, nothing on screen showed the computer doubling. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward.",
-      "repeat": "Again, with Fast Forward started at the end of my turn, nothing showed the computer doubling. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward."
+      "first": "When I started Fast Forward at the end of my turn, nothing on screen showed the computer doubling. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward, until I click it again, whether or not I've rolled.",
+      "repeat": "Again, with Fast Forward started at the end of my turn, nothing showed the computer doubling. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward, until I click it again, whether or not I've rolled."
     },
     "F67.stopped": {
-      "first": "When the computer offered a double, the Fast Forward button still read Pause. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward.",
-      "repeat": "Again, when the computer offered a double, the button still read Pause. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward."
+      "first": "When the computer offered a double, the Fast Forward button still read Pause. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward, until I click it again, whether or not I've rolled.",
+      "repeat": "Again, when the computer offered a double, the button still read Pause. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward, until I click it again, whether or not I've rolled."
     },
     "F67.answer": {
-      "first": "When the computer offered a double during Fast Forward, I couldn't find a way to take it. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward.",
-      "repeat": "Again, during Fast Forward I couldn't find a way to take the computer's double. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward."
+      "first": "When the computer offered a double during Fast Forward, I couldn't find a way to take it. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward, until I click it again, whether or not I've rolled.",
+      "repeat": "Again, during Fast Forward I couldn't find a way to take the computer's double. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward, until I click it again, whether or not I've rolled."
     },
     "F67.back": {
-      "first": "After I took the double, the Fast Forward button didn't come back. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward.",
-      "repeat": "Again, after I took the double, the Fast Forward button didn't come back. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward."
+      "first": "After I took the double, the Fast Forward button didn't come back. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward, until I click it again, whether or not I've rolled.",
+      "repeat": "Again, after I took the double, the Fast Forward button didn't come back. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward, until I click it again, whether or not I've rolled."
     },
     "F67.carry": {
-      "first": "After I took the double, I couldn't press Fast Forward to carry on. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward.",
-      "repeat": "Took the double again and still couldn't press Fast Forward to carry on. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward."
+      "first": "After I took the double, I couldn't press Fast Forward to carry on — {seen|the turn was back with me}. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward, until I click it again, whether or not I've rolled.",
+      "repeat": "Took the double again and still couldn't press Fast Forward to carry on — {seen|the turn was back with me}. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward, until I click it again, whether or not I've rolled."
     },
     "F67.label": {
-      "first": "After I took the double, nothing was playing any more, but the button still read Pause. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward.",
-      "repeat": "Again, after I took the double, nothing was playing, but the button still read Pause. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward."
+      "first": "After I took the double, nothing was playing any more, but the button still read Pause. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward, until I click it again, whether or not I've rolled.",
+      "repeat": "Again, after I took the double, nothing was playing, but the button still read Pause. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward, until I click it again, whether or not I've rolled."
     },
     "F67.stays": {
-      "first": "With Fast Forward on, after I took the double it kept playing my moves for me. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward.",
-      "repeat": "Fast Forward was on again, and after I took the double it still played my moves for me. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward."
+      "first": "With Fast Forward on, after I took the double it kept playing my moves for me. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward, until I click it again, whether or not I've rolled.",
+      "repeat": "Fast Forward was on again, and after I took the double it still played my moves for me. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward, until I click it again, whether or not I've rolled."
     },
     "F67.frozen": {
-      "first": "With Fast Forward running, I took the computer's double and the game froze — the computer never finished its turn. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward.",
-      "repeat": "Took the computer's double during Fast Forward again, and the game froze again. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward."
+      "first": "With Fast Forward running, I took the computer's double and the game froze — {seen|the computer never finished its turn}. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward, until I click it again, whether or not I've rolled.",
+      "repeat": "Took the computer's double during Fast Forward again, and the game froze again — {seen|the computer never finished its turn}. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward, until I click it again, whether or not I've rolled."
     },
     "F47.undonever": {
       "first": "Undo is not working. When I roll and play my moves, the Undo button is physically greyed out for the full duration of the turn. I cannot ever undo my turns. I expect Undo to work from my first move until I click End Turn, taking my moves back one at a time.",
@@ -2064,8 +2064,8 @@
       "repeat": "The computer won the opening roll again and still never made its move — the game just sat there and I couldn't do anything. I expect the winner of the opening roll to play those two numbers, and then the turn to pass on."
     },
     "F90": {
-      "first": "If the AI doubles and I accept, the game is left in a broken frozen state. I expect the offer to go away once I answer it, and the computer to roll and play its turn.",
-      "repeat": "Accepted the AI's double again and the game froze again. I expect the offer to go away once I answer it, and the computer to roll and play its turn."
+      "first": "If the AI doubles and I accept, the game is left in a broken frozen state — {seen|the computer never finishes its turn}. I expect the offer to go away once I answer it, and the computer to roll and play its turn.",
+      "repeat": "Accepted the AI's double again and the game froze again — {seen|the computer never finishes its turn}. I expect the offer to go away once I answer it, and the computer to roll and play its turn."
     },
     "F90.stays": {
       "first": "When I take the computer's double, its pop-up stays up over the game after I've answered it. I expect the offer to go away once I answer it, and the computer to roll and play its turn.",
@@ -2160,8 +2160,8 @@
       "repeat": "When the computer wins the opening roll, it still moves twice as far as the dice allow: {seen|it played both its numbers twice}. I expect it to play each number once."
     },
     "F66.turnend": {
-      "first": "Fast Forward played my roll and then just stopped — my dice were used up, but the turn never went over to the computer. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins.",
-      "repeat": "Fast Forward played my roll and stopped there again — the turn still never went over to the computer. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins."
+      "first": "Fast Forward played my roll and then just stopped — my dice were used up, but the turn never went over to the computer. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last.",
+      "repeat": "Fast Forward played my roll and stopped there again — the turn still never went over to the computer. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last."
     },
     "F33.twice": {
       "first": "I rolled a double and clicked one hint to move one piece, and {seen|more than one of my moves were used up}. I expect one click to play one move and use up one of the four.",
@@ -3264,7 +3264,7 @@
       "repeat": "Their checks again: {measured}. A double comes before the roll: once the computer takes it, it's still the player's turn, in phase \"roll\", and they roll."
     },
     "F66.pauseoff": {
-      "first": "While Fast Forward runs its button reads Pause, but it's greyed out and I can't press it. I expect to click Pause and have the play stop, with the button reading Fast Forward again.",
+      "first": "While Fast Forward runs its button reads Pause, but it's greyed out and I can't press it. I expect to click Pause and have the play stop, with the button reading Fast Forward again, and one more click to carry on.",
       "repeat": "Fast Forward is running, the button reads Pause, and I still can't press it. I expect to click Pause and have the play stop, with the button reading Fast Forward again, and one more click to carry on."
     },
     "F73.leftover": {
@@ -3400,8 +3400,8 @@
       "repeat": "Neither side could hit the other any more, and still no Fast Forward button showed on my turn. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons. At any other time it's hidden, except while it runs, when it stays up reading Pause."
     },
     "STEP.ffhang": {
-      "first": "I clicked Fast Forward and the whole page froze — nothing on it answered. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins.",
-      "repeat": "I clicked Fast Forward again and the whole page still froze. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins."
+      "first": "I clicked Fast Forward and the whole page froze — nothing on it answered. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last.",
+      "repeat": "I clicked Fast Forward again and the whole page still froze. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last."
     },
     "STEP.noland": {
       "first": "I clicked a hint and my piece didn't go there: {seen|it stayed where it was}. I expect a click on a hint, or anywhere on that point, to move the piece there.",
@@ -3434,6 +3434,38 @@
     "STEP.tiemoved": {
       "first": "When we tied on the opening roll, the game went straight on as if someone had won the roll: {seen|we both threw the same number}. I expect the message to read \"Tie — roll again\", the two dice to stay up, and the game to wait for me to press Roll.",
       "repeat": "We tied on the opening roll again and the game still went straight on as if someone had won it: {seen|we both threw the same number}. I expect the message to read \"Tie — roll again\", the two dice to stay up, and the game to wait for me to press Roll."
+    },
+    "F66.dead": {
+      "first": "I clicked Fast Forward and nothing happened: no dice rolled and no piece moved. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last.",
+      "repeat": "I clicked Fast Forward again and still nothing happened: no dice rolled and no piece moved. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last."
+    },
+    "F67.rolledgone": {
+      "first": "I took the computer's double and rolled, and there was no Fast Forward button to carry on with. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward, until I click it again, whether or not I've rolled.",
+      "repeat": "Took the computer's double and rolled again, and there was still no Fast Forward button to carry on with. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward, until I click it again, whether or not I've rolled."
+    },
+    "F67.resume": {
+      "first": "After I took the computer's double I clicked Fast Forward again and no piece moved — {seen|the turn was back with me}. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward, until I click it again, whether or not I've rolled.",
+      "repeat": "Took the computer's double again, clicked Fast Forward, and still no piece moved — {seen|the turn was back with me}. I expect the play to stop and the offer to show; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward, until I click it again, whether or not I've rolled."
+    },
+    "F66.stopped": {
+      "first": "I clicked Fast Forward, and it soon stopped by itself — {seen|the game wasn't over}. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last.",
+      "repeat": "I clicked Fast Forward again, and it stopped by itself again — {seen|the game wasn't over}. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last."
+    },
+    "F49.working": {
+      "first": "When the computer offers a double, the message goes into its working — {seen|odds, pip counts, its reasoning}. I just want to be told it's doubling, with no odds, pip counts or reasoning in it.",
+      "repeat": "The computer doubled again and its message still goes into its working — {seen|odds, pip counts, its reasoning}. I just want to be told it's doubling, with no odds, pip counts or reasoning in it."
+    },
+    "F50.working": {
+      "first": "When the computer answers my double, the message goes into its working — {seen|odds, pip counts, its reasoning}. I just want to know whether it took the double, with no odds, pip counts or reasoning in it.",
+      "repeat": "I doubled again and the computer's answer still goes into its working — {seen|odds, pip counts, its reasoning}. I just want to know whether it took the double, with no odds, pip counts or reasoning in it."
+    },
+    "F56.noanswer": {
+      "first": "I reload while the computer's double offer is up, and I can no longer accept or decline it — {seen|there's nothing to answer it with}. I expect the offer to show again after a reload, so I can accept or decline it.",
+      "repeat": "I reloaded again while the computer's double offer was up, and I still couldn't accept or decline it — {seen|there's nothing to answer it with}. I expect the offer to show again after a reload, so I can accept or decline it."
+    },
+    "F67.turnkept": {
+      "first": "With my roll all played, I clicked Fast Forward and nothing happened: the computer never took its turn. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last.",
+      "repeat": "I clicked Fast Forward with my roll all played again, and still nothing happened: the computer never took its turn. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last."
     }
   }
 }

@@ -335,15 +335,7 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
     # ── Two-fact idioms: the same screen read through two checks ──
     frozenset({"F07", "P103"}): (
         "a win pop-up after the computer passed the player's double: the P103 board wait plus the cube/win display F07 judges",
-        (
-            "",
-            'the accept showed internal math: ""',
-            'the decline showed internal math: ""',
-        ),
-    ),
-    frozenset({"G12", "P103"}): (
-        "the double offer's state with no internal math shown is the same doubles state G12 judges",
-        ('the double offer showed internal math: ""',),
+        ("",),
     ),
     frozenset({"F03", "REQ-HINT/hint"}): (
         "legal moves existing is the hint state F03 and the conformance hint check share",
@@ -364,14 +356,6 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
     frozenset({"REQ-TESTID/testid.pipBlack", "REQ-TESTID/testid.pipWhite"}): (
         "the two pip tags holding a bare number are what those conformance keys check",
         ("",),
-    ),
-    # ── Whole-board idioms: one drawn board read through three or more checks ──
-    frozenset({"F49", "G12", "P103"}): (
-        "no way to take the double after the reload: board (P103), offer words (F49) and doubles state (G12) on one screen",
-        (
-            "no way to pass the double after the reload",
-            "no way to take the double after the reload",
-        ),
     ),
 }
 

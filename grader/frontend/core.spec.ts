@@ -1,7 +1,17 @@
 import { type Locator, type Page } from "@playwright/test";
 import { boardUp, expect, expectPopupShown, hintPositions, nothingMovedByItself, pickUpAPiece, pictureChange, playerClick, playerClickUntilShown, playMoveThroughServer, playTheHint, press, rollAndCheck, seedRolled, settledHintPositions, setupState, test } from "./fixtures.ts";
 import { readColumnBox, readDrawnBoard, readPointBoxes, sampleBoxContrast, sampleBoxStandout, sampleBoxMedianColour, waitForBoardSettled, waitForDiceSettled, diceAppearance, diceBackdropBox, luminance, effectiveDieOpacities, recoverFill, dieBodies, noDiceInWords } from "./board-geometry.ts";
-import { clickedInWords, diceInWords, listInWords, noPieceInWords, pointsInWords, seenMarker, timesInWords } from "./player-words.ts";
+import {
+  clickedInWords,
+  diceInWords,
+  listInWords,
+  noPieceInWords,
+  pointsInWords,
+  quotedAround,
+  seenMarker,
+  standsInWords,
+  timesInWords,
+} from "./player-words.ts";
 import { leavesOut } from "../lib/harness.ts";
 
 type Player = "white" | "black";
@@ -2884,11 +2894,44 @@ async function shownDoubleText(page: Page): Promise<string> {
   const message = await page.getByTestId("message").innerText().catch(() => "");
   const overlay = page.getByTestId("modalOverlay");
   const popup = (await overlay.isVisible().catch(() => false)) ? await overlay.innerText().catch(() => "") : "";
-  return `${message} ${popup}`.replace(/\s+/g, " ").trim();
+  return `${message} ${popup} ${await answerPanelText(page)}`.replace(/\s+/g, " ").trim();
 }
 
 function answerButton(page: Page, name: RegExp): Locator {
   return page.getByRole("button", { name }).filter({ visible: true }).first();
+}
+
+// The words beside the two answer buttons, wherever the page puts them: the build prompt
+// names no place for the offer, so a panel of the page's own says it as well as the message
+// line or the pop-up does. The nearest box that holds both buttons, without the buttons'
+// own words; none when that box is the whole page.
+async function answerPanelText(page: Page): Promise<string> {
+  const take = answerButton(page, TAKE);
+  if (!(await take.isVisible().catch(() => false))) return "";
+  return take
+    .evaluate((button, pass) => {
+      const says = new RegExp(pass.source, pass.flags);
+      for (let box = button.parentElement; box && box !== document.body; box = box.parentElement) {
+        const buttons = [...box.querySelectorAll("button, [role=button]")];
+        if (!buttons.some((b) => b !== button && says.test(b.textContent ?? ""))) continue;
+        if (box.querySelector('[data-testid="rollBtn"], [data-testid="board"]')) return "";
+        let words = (box as HTMLElement).innerText;
+        for (const b of buttons) words = words.replace((b as HTMLElement).innerText, " ");
+        return words;
+      }
+      return "";
+    }, { source: PASS.source, flags: PASS.flags })
+    .catch(() => "");
+}
+
+// The buttons there are to answer an offer with, by the words they read.
+async function answersInWords(page: Page): Promise<string> {
+  const others = (await page.getByRole("button").filter({ visible: true }).allInnerTexts().catch(() => []))
+    .map((t) => t.replace(/\s+/g, " ").trim().slice(0, 30))
+    .filter((t) => t && !/^(roll|double|undo|end\s*turn|new\s*game|fast\s*-?\s*forward|pause)/i.test(t));
+  if (others.length === 0) return "no buttons came up";
+  const read = listInWords(others.map((t) => '"' + t + '"'));
+  return others.length > 1 ? `the buttons there read ${read}` : `the only button there reads ${read}`;
 }
 
 // The race the hard computer doubles on. The prompt fixes the offer window, not
@@ -2987,7 +3030,7 @@ test("[F49] REQ-DOUBLE-OFFER — the doubling message reads like a person", asyn
   const offered = await shownDoubleText(page);
   expect(
     offered,
-    `[needs: P103] [needs: G12] the double offer showed internal math: "${offered}"`,
+    `[aspect: working] [needs: P103] [needs: G12] ${seenMarker(quotedAround(offered, REASONING_ARTIFACTS))} the double offer showed internal math: "${offered}"`,
   ).not.toMatch(REASONING_ARTIFACTS);
 
   // The two buttons that answer it, by the words the build prompt gives them:
@@ -2997,10 +3040,7 @@ test("[F49] REQ-DOUBLE-OFFER — the doubling message reads like a person", asyn
   // page that had drawn no buttons at all (run 1798223686).
   const canTake = await expect(answerButton(page, TAKE)).toBeVisible().then(() => true, () => false);
   const canPass = await expect(answerButton(page, PASS)).toBeVisible().then(() => true, () => false);
-  const others = (await page.getByRole("button").filter({ visible: true }).allInnerTexts().catch(() => []))
-    .map((t) => t.replace(/\s+/g, " ").trim().slice(0, 30))
-    .filter((t) => t && !/^(roll|double|undo|end\s*turn|new\s*game|fast\s*-?\s*forward|pause)/i.test(t));
-  const there = others.length ? `the ${others.length > 1 ? "buttons there read" : "only button there reads"} ${listInWords(others.map((t) => `"${t}"`))}` : "no buttons came up";
+  const there = await answersInWords(page);
   expect(canTake && canPass, `[aspect: answer] ${seenMarker(there)} the offer has no button reading Accept or Take, or none reading Decline or Pass: ${there}`).toBe(true);
 });
 
@@ -3064,15 +3104,20 @@ test("[F90] REQ-DOUBLE-ACCEPT-PLAYS-ON — taking the computer's double, the gam
     "[aspect: stays] after the computer's double was taken its pop-up stayed on screen",
   ).toBeHidden({ timeout: 3_000 });
   // The computer, having been taken, plays its turn and hands it back.
-  await expect
+  const movedOn = await expect
     .poll(
       async () => {
         const s = await readState(page);
         return s.winner != null || (s.turn === "white" && s.phase !== "doubleOffered");
       },
-      { message: "after the computer's double was taken the game never moved on", timeout: 20_000 },
+      { timeout: 20_000 },
     )
-    .toBe(true);
+    .toBe(true)
+    .then(() => true, () => false);
+  // Told by where the game stands: "a broken frozen state" alone never said whether the answer
+  // was lost, the computer didn't roll, or it rolled and didn't move.
+  const stands = movedOn ? "" : standsInWords(await readState(page));
+  expect(movedOn, `${seenMarker(stands)} after the computer's double was taken the game never moved on: ${stands}`).toBe(true);
 });
 
 test("[F50] REQ-DOUBLE-ANSWER — the computer's answer to a double is plain", async ({ page }) => {
@@ -3134,7 +3179,7 @@ test("[F50] REQ-DOUBLE-ANSWER — the computer's answer to a double is plain", a
   expect(sawTake, "[aspect: shown] [needs: P103] [needs: F07] nothing on screen said the computer took the double").toBe(true);
   expect(
     accepted,
-    `[needs: P103] [needs: F07] the accept showed internal math: "${accepted}"`,
+    `[aspect: working] [needs: P103] [needs: F07] ${seenMarker(quotedAround(accepted, REASONING_ARTIFACTS))} the computer's answer showed internal math: "${accepted}"`,
   ).not.toMatch(REASONING_ARTIFACTS);
 
   // The second answer in a fresh game, as a player meets it: run 1793628483's
@@ -3180,7 +3225,7 @@ test("[F50] REQ-DOUBLE-ANSWER — the computer's answer to a double is plain", a
   const declined = await shownDoubleText(page);
   expect(
     declined,
-    `[needs: P103] [needs: F07] the decline showed internal math: "${declined}"`,
+    `[aspect: working] [needs: P103] [needs: F07] ${seenMarker(quotedAround(declined, REASONING_ARTIFACTS))} the computer's answer showed internal math: "${declined}"`,
   ).not.toMatch(REASONING_ARTIFACTS);
 });
 
@@ -3490,10 +3535,13 @@ test("[F56] REQ-RELOAD — the pending double offer shows again after a reload",
   // The offer is answered with whatever buttons the page gives — the build prompt
   // names no pop-up for a double, only that the offer shows again so the player
   // can accept or decline it.
-  await expect(answerButton(page, TAKE), "[needs: P103] [needs: G12] [needs: F49] no way to take the double after the reload").toBeVisible({
-    timeout: 10_000,
-  });
-  await expect(answerButton(page, PASS), "[needs: P103] [needs: G12] [needs: F49] no way to pass the double after the reload").toBeVisible();
+  const canTake = await expect(answerButton(page, TAKE)).toBeVisible({ timeout: 10_000 }).then(() => true, () => false);
+  const canPass = await expect(answerButton(page, PASS)).toBeVisible().then(() => true, () => false);
+  const there = await answersInWords(page);
+  expect(
+    canTake && canPass,
+    `[aspect: noanswer] [needs: P103] [needs: G12] [needs: F49] ${seenMarker(there)} no way to ${canTake ? "pass" : "take"} the double after the reload: ${there}`,
+  ).toBe(true);
 });
 
 test("[F16] REQ-RELOAD — whose turn survives a reload", async ({ page }) => {
@@ -3771,21 +3819,27 @@ test("[F65] REQ-FASTFORWARD-PLAYOUT — Fast Forward plays the race out to a win
   // judged before the play-out is: a double the computer passes ends the game at
   // once, and one left waiting stops it, and neither is the play-out's fault.
   let doubles = 0;
+  const at = (s: ApiState) => JSON.stringify([positionOf(s), s.turn, s.phase, s.dice]);
   page.on("request", (request) => {
     if (request.method() === "POST" && new URL(request.url()).pathname === "/api/double") doubles += 1;
   });
   await button.click();
   await pageKeepsAnswering(page, "[aspect: ffhang] [needs: F66] the page stopped answering after Fast Forward was clicked");
 
-  const unfinished = await expect
-    .poll(async () => (await readState(page)).phase, {
-      message: "[aspect: played] [needs: F64] a minute after one click the race had not finished",
-      timeout: 60_000,
-    })
+  const finished = await expect
+    .poll(async () => (await readState(page)).phase, { timeout: 60_000 })
     .toBe("gameover")
-    .then(() => null, (error: Error) => error);
+    .then(() => true, () => false);
+  // Where it was a minute on: stopped, and at what, or only slow.
+  let stands = "";
+  if (!finished) {
+    const then = await readState(page);
+    await page.waitForTimeout(3_000);
+    const now = await readState(page);
+    stands = at(then) === at(now) ? `it had stopped: ${standsInWords(now)}` : "it was still playing";
+  }
   expect(doubles, `[aspect: doubled] [needs: F64] Fast Forward asked for a double of the player's own ${doubles} time(s)`).toBe(0);
-  if (unfinished) throw unfinished;
+  expect(finished, `[aspect: played] [needs: F64] ${seenMarker(stands)} a minute after one click the race had not finished: ${stands}`).toBe(true);
   await expect(
     page.getByTestId("modalOverlay"),
     "[aspect: popup] [needs: F51 F53] the race played out and no end-of-game pop-up showed",
@@ -3829,13 +3883,40 @@ test("[F66] REQ-FASTFORWARD-PAUSE — Pause stops Fast Forward and it carries on
   await boardUp(page, "after I reloaded the page");
   const button = page.getByTestId("fastForwardBtn");
   await expect(button, "[aspect: noff] [needs: F64]").toBeVisible();
+  const goes = (s: ApiState) => JSON.stringify([positionOf(s), s.turn, s.phase, s.dice]);
+  const clickedAt = goes(await readState(page));
+  // Watched from the click on: Fast Forward that stops by itself after one roll has put its old
+  // word back by the time the look below is made, and "never read Pause" would be untrue of it.
+  await page.evaluate((pause) => {
+    const w = window as unknown as { ffRead?: boolean };
+    const says = new RegExp(pause.source, pause.flags);
+    const look = setInterval(() => {
+      const b = document.querySelector<HTMLElement>('[data-testid="fastForwardBtn"]');
+      if (b && b.offsetParent !== null && says.test(b.innerText)) w.ffRead = true;
+      if (w.ffRead) clearInterval(look);
+    }, 40);
+  }, { source: PAUSE.source, flags: PAUSE.flags });
   await button.click();
   // The page keeps answering while Fast Forward runs. Run 1793620683's page
   // locked its script thread about 2 s after the click and then crashed; with
   // nothing answering, the next look timed the test out and its general line
   // ("couldn't pause") was told about a page that had frozen outright.
   await pageKeepsAnswering(page, "[aspect: hang] the page stopped answering after Fast Forward was clicked");
-  await expect(button, "[aspect: running] the running Fast Forward button never read Pause").toHaveText(PAUSE);
+  // A button that doesn't read Pause now is one of four things, each told as itself: it went from
+  // the screen, the click did nothing at all, the play stopped by itself, or the game played and
+  // the button kept its old word.
+  if (!(await expect(button).toHaveText(PAUSE).then(() => true, () => false))) {
+    await expect(button, "[aspect: gone] the Fast Forward button had gone from the screen while it ran").toBeVisible({ timeout: 1_000 });
+    const now = await readState(page);
+    if (await page.evaluate(() => (window as unknown as { ffRead?: boolean }).ffRead === true)) {
+      const stands = standsInWords(now);
+      expect(false, `[aspect: stopped] ${seenMarker(stands)} Fast Forward started and stopped by itself: ${stands}`).toBe(true);
+    }
+    expect(goes(now), "[aspect: dead] Fast Forward was clicked and nothing rolled and nothing moved").not.toBe(clickedAt);
+    const reads = (await button.innerText().catch(() => "")).replace(/\s+/g, " ").trim();
+    const kept = reads ? `it read "${reads.slice(0, 40)}"` : "it had no words on it";
+    expect(false, `[aspect: running] ${seenMarker(kept)} the running Fast Forward button never read Pause: ${kept}`).toBe(true);
+  }
 
   // Paused during the player's first roll, the turn stays theirs and the
   // button stays on screen. A button gone from the screen is found at once,
@@ -3871,7 +3952,7 @@ test("[F66] REQ-FASTFORWARD-PAUSE — Pause stops Fast Forward and it carries on
 
   // Clicked again, it carries on.
   await press(button, "[aspect: again] after Pause, Fast Forward could not be pressed again");
-  await expect(button, "[aspect: running] Fast Forward clicked again never read Pause").toHaveText(PAUSE);
+  await expect(button, `[aspect: running] ${seenMarker("the second time I started it")} Fast Forward clicked again never read Pause`).toHaveText(PAUSE);
   const carried = await expect
     .poll(async () => positionOf(await readState(page)), { timeout: 15_000 })
     .not.toBe(held)
@@ -3907,8 +3988,18 @@ test("[F67] REQ-FASTFORWARD-DOUBLE — a computer double stops Fast Forward unti
     await boardUp(page, "after I reloaded the page");
     const button = page.getByTestId("fastForwardBtn");
     await expect(button, "[aspect: noff] [needs: F64]").toBeVisible();
+    const goes = (s: ApiState) => JSON.stringify([positionOf(s), s.turn, s.phase, s.dice]);
+    const clickedAt = goes(await readState(page));
     await button.click();
     await pageKeepsAnswering(page, "[aspect: ffhang] [needs: F66] the page stopped answering after Fast Forward was clicked");
+    // Nothing has gone on since the click: Fast Forward doesn't start from a played-out roll, and
+    // there was never a computer's turn to double in (run 1798239772: its server only rolled or
+    // moved, and did neither here).
+    if (goes(await readState(page)) === clickedAt) await page.waitForTimeout(3_000);
+    expect(
+      goes(await readState(page)),
+      "[aspect: turnkept] [needs: F66] Fast Forward was clicked with the player's roll all played, and the computer's turn never began",
+    ).not.toBe(clickedAt);
 
     // An offer is the computer's, made in the game: words on screen alone are not
     // one (run 1794568362's page said "double" on its own button and messages
@@ -3938,12 +4029,12 @@ test("[F67] REQ-FASTFORWARD-DOUBLE — a computer double stops Fast Forward unti
     await expect(take, "[aspect: answer] [needs: F49 F56] no button to take the computer's double showed").toBeVisible();
     await playerClick(take);
     await expect(page.getByTestId("modalOverlay"), "[aspect: offerstays] [needs: F90] after the double was taken its pop-up stayed on screen").toBeHidden({ timeout: 3_000 });
-    await expect
-      .poll(async () => (await readState(page)).turn, {
-        message: "[aspect: frozen] [needs: G20] after the double was taken the turn never came back to the player",
-        timeout: 20_000,
-      })
-      .toBe("white");
+    const cameBack = await expect
+      .poll(async () => (await readState(page)).turn, { timeout: 20_000 })
+      .toBe("white")
+      .then(() => true, () => false);
+    const stands = cameBack ? "" : standsInWords(await readState(page));
+    expect(cameBack, `[aspect: frozen] [needs: G20] ${seenMarker(stands)} after the double was taken the turn never came back to the player: ${stands}`).toBe(true);
 
     // Stays stopped: nothing plays by itself, and the button is back, reading Fast Forward.
     await page.waitForTimeout(2_000);
@@ -3960,13 +4051,18 @@ test("[F67] REQ-FASTFORWARD-DOUBLE — a computer double stops Fast Forward unti
     if (rolledFirst) {
       await postJson<ApiState>(page, "/api/debug/roll", { dice: [2, 1] });
       await rollAndCheck(page, [2, 1], () => page.getByTestId("rollBtn").click());
+      // Looked at once the dice have landed: right after the press the page still shows what it
+      // showed before the roll, and a button that goes with the roll was passed as there.
+      await waitForBoardSettled(page);
+      await page.waitForTimeout(1_200);
     }
     const paused = positionOf(await readState(page));
-    await expect(button, `after the double was taken${rolledFirst ? " and the player rolled" : ""} no Fast Forward button was there to carry on`).toBeVisible();
-    await press(button, `[aspect: carry] after the double was taken${rolledFirst ? " and the player rolled" : ""} Fast Forward could not be pressed to carry on`);
+    const whether = rolledFirst ? "I'd rolled first" : "I hadn't rolled yet";
+    await expect(button, "[aspect: rolledgone] after the double was taken and the player rolled no Fast Forward button was there to carry on").toBeVisible();
+    await press(button, `[aspect: carry] ${seenMarker(whether)} after the double was taken${rolledFirst ? " and the player rolled" : ""} Fast Forward could not be pressed to carry on`);
     await expect
       .poll(async () => positionOf(await readState(page)), {
-        message: `Fast Forward clicked again after the double${rolledFirst ? " and the roll" : ""} did not start the automatic play`,
+        message: `[aspect: resume] ${seenMarker(whether)} Fast Forward clicked again after the double${rolledFirst ? " and the roll" : ""} did not start the automatic play`,
         timeout: 15_000,
       })
       .not.toBe(paused);

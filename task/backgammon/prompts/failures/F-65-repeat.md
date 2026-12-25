@@ -1,1 +1,1 @@
-Again Fast Forward didn't carry the game through to the end. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins.
+Again Fast Forward didn't carry the game through to the end. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last.
