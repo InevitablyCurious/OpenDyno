@@ -3696,6 +3696,26 @@ test("[F64] REQ-FASTFORWARD-SHOW — the Fast Forward button appears only in a r
   await page.reload();
   await boardUp(page, "after I reloaded the page");
   await expect(button, "[aspect: shownplayed] no Fast Forward button showed in a race once the player's moves were played").toBeVisible();
+
+  // A race is neither side able to hit the other, not every piece home: "every one of your
+  // checkers has passed every one of the computer's" (chunk-04). First with pieces of both
+  // sides still outside, then the same with one of mine still behind one of the computer's.
+  const open = async (at: Record<number, number>) => {
+    const where = emptyPoints();
+    for (const [p, n] of Object.entries(at)) where[Number(p)] = n;
+    await setupState(page, {
+      points: where, bar: { white: 0, black: 0 }, off: { white: 0, black: 0 },
+      turn: "white", phase: "roll", dice: [], remainingDice: [],
+      cube: { value: 1, owner: null }, difficulty: "easy", winner: null, message: "",
+    });
+    await page.reload();
+    await boardUp(page, "after I reloaded the page");
+    await waitForBoardSettled(page).catch(() => undefined);
+  };
+  await open({ 9: 5, 7: 5, 4: 5, 12: -5, 17: -5, 20: -5 });
+  await expect(button, "[aspect: shownmid] no Fast Forward button showed in a race with pieces still outside the home boards").toBeVisible();
+  await open({ 13: 1, 7: 7, 4: 7, 12: -1, 17: -7, 20: -7 });
+  await expect(button, "[aspect: contact] the Fast Forward button showed with a white piece on 13 still behind a black one on 12").toBeHidden();
 });
 
 // [F96] Hidden until the race. The operator, 2026-12-01: "When i open the game and roll my first move the

@@ -130,7 +130,10 @@ test("[F10] REQ-BAR — bar re-entry visual", async ({ page }) => {
   // and 9a0c86e), and a check that fails the reference can tell a correct
   // build its bar piece showed no hints.
   await playerClickUntilShown(whiteBarChecker, hints);
-  await expect(hints, "[aspect: hints] [needs: F03]").toHaveCount(2);
+  // None at all is one complaint; one too few or too many is another, with the number.
+  await expect(hints.first(), "[aspect: hints] [needs: F03] a click on the piece on the bar brought up no hint").toBeAttached();
+  const shown = await expect(hints).toHaveCount(2).then(() => 2, () => hints.count());
+  expect(shown, `[aspect: hintnumber] [needs: F03] ${seenMarker(`I'd rolled a 3 and a 5, both could bring it in, and I count ${shown}`)} the piece on the bar has ${shown} hints for its two ways in`).toBe(2);
   // Where they are drawn, judged as F75 judges a piece on a point: the point
   // under each hint's centre is one the piece can come in on. The operator, playing
   // run 1795117307's build (2026-11-19): "one of the pieces was sent to the
@@ -174,6 +177,26 @@ test("[F10] REQ-BAR — bar re-entry visual", async ({ page }) => {
       return on20 + on22;
     }, "[aspect: reentry] [needs: G06] the piece came in on neither 20 nor 22")
     .toBeGreaterThan(0);
+
+  // The landing point takes the click too, away from the hint: "with a piece picked up,
+  // clicking anywhere in the column of a point it can move to plays that move", and a piece on
+  // the bar is a piece picked up like any other. 20 and 22 stand in the top row, whose stacks
+  // and hints start at the top edge, so the far end of the column is bare.
+  await postDebugState(page, { points, bar: { white: 1, black: 0 }, off: { white: 0, black: 0 }, turn: "white", phase: "roll", dice: [], remainingDice: [] });
+  await postDebugRoll(page, [3, 5]);
+  await page.reload();
+  await boardUp(page, "after I reloaded the page");
+  await rollAndCheck(page, [3, 5], () => rollBtn.click());
+  await playerClickUntilShown(whiteBarChecker, hints);
+  await expect(hints.first(), "[aspect: hints] [needs: F03] a click on the piece on the bar brought up no hint").toBeAttached();
+  const column = (await readPointBoxes(page)).find((pt) => pt.num === 22);
+  expect(column, `[aspect: nopoint] [needs: REQ-TESTID/point F03] ${seenMarker("point 22")}`).toBeDefined();
+  await page.mouse.click(column!.x + column!.width / 2, column!.y + column!.height * 0.8);
+  const cameIn = await expect
+    .poll(async () => (await fetchState(page)).bar.white, { timeout: 3_000 })
+    .toBe(0)
+    .then(() => true, () => false);
+  expect(cameIn, "[aspect: landing] [needs: F45] a click on point 22, away from the hint, did not bring the piece in off the bar").toBe(true);
 });
 
 test("[F12] REQ-NEWGAME — the win is announced", async ({ page }) => {

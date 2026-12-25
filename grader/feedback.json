@@ -648,8 +648,8 @@
       "repeat": "Switched the difficulty again and the computer plays exactly the same as it did before. I expect New Game to start at the level I picked, and Hard to play better than Easy."
     },
     "F10": {
-      "first": "When I re-enter a piece from the bar, it doesn't come back onto the board. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one to bring it in.",
-      "repeat": "Re-entered from the bar again and the piece still doesn't come back onto the board. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one to bring it in."
+      "first": "When I re-enter a piece from the bar, it doesn't come back onto the board. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one, or anywhere on its point, to bring it in.",
+      "repeat": "Re-entered from the bar again and the piece still doesn't come back onto the board. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one, or anywhere on its point, to bring it in."
     },
     "F12": {
       "first": "When the game ends, it doesn't tell me I won — there's no win message or victory popup. I expect a pop-up with the word \"win\" in its title, saying who won and the points the game was worth.",
@@ -1304,20 +1304,28 @@
       "repeat": "They start another new game, and {measured}. A new game begins with the score white 0 and black 0, no points won, no games played yet, and the turn not over."
     },
     "F10.hints": {
-      "first": "I clicked my checker on the bar and no hints appeared showing where it could come back in. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one to bring it in.",
-      "repeat": "Clicked the bar checker again and still no re-entry hints showed up. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one to bring it in."
+      "first": "I clicked my checker on the bar and no hints appeared showing where it could come back in. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one, or anywhere on its point, to bring it in.",
+      "repeat": "Clicked the bar checker again and still no re-entry hints showed up. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one, or anywhere on its point, to bring it in."
+    },
+    "F10.hintnumber": {
+      "first": "I clicked my checker on the bar and the hints weren't one for each number: {seen|I count a different number}. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one, or anywhere on its point, to bring it in.",
+      "repeat": "I clicked my checker on the bar again and the hints still weren't one for each number: {seen|I count a different number}. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one, or anywhere on its point, to bring it in."
+    },
+    "F10.landing": {
+      "first": "I picked up my checker on the bar and clicked the point it could come in on, away from the hint, and it didn't come in. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one, or anywhere on its point, to bring it in.",
+      "repeat": "I picked up my checker on the bar and clicked the point it could come in on, away from the hint, and it still didn't come in. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one, or anywhere on its point, to bring it in."
     },
     "F10.reentry": {
-      "first": "I clicked to bring my piece in off the bar, and it didn't come in on the board. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one to bring it in.",
-      "repeat": "I clicked to bring my piece in off the bar, and it still didn't come in on the board. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one to bring it in."
+      "first": "I clicked to bring my piece in off the bar, and it didn't come in on the board. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one, or anywhere on its point, to bring it in.",
+      "repeat": "I clicked to bring my piece in off the bar, and it still didn't come in on the board. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one, or anywhere on its point, to bring it in."
     },
     "F10.entryhint": {
-      "first": "When I picked up my piece on the bar, its hints didn't show on the points it could come in on. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one to bring it in.",
-      "repeat": "Picked up my piece on the bar again, and its hints still weren't on the points it could come in on: {seen|they were somewhere else}. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one to bring it in."
+      "first": "When I picked up my piece on the bar, its hints didn't show on the points it could come in on. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one, or anywhere on its point, to bring it in.",
+      "repeat": "Picked up my piece on the bar again, and its hints still weren't on the points it could come in on: {seen|they were somewhere else}. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one, or anywhere on its point, to bring it in."
     },
     "F10.onbar": {
-      "first": "One of my pieces was on the bar and I couldn't see it there. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one to bring it in.",
-      "repeat": "A piece of mine on the bar still isn't drawn there. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one to bring it in."
+      "first": "One of my pieces was on the bar and I couldn't see it there. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one, or anywhere on its point, to bring it in.",
+      "repeat": "A piece of mine on the bar still isn't drawn there. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one, or anywhere on its point, to bring it in."
     },
     "F10.rollbutton": {
       "first": "I opened the game and there was no Roll button anywhere on the page to press. I expect a Roll button on the page from the start.",
@@ -1758,6 +1766,14 @@
     "F64.shown": {
       "first": "At the start of my turn, before I'd rolled, all my pieces were past the computer's and nothing could be hit any more — and no Fast Forward button showed. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons. At any other time it's hidden, except while it runs, when it stays up reading Pause.",
       "repeat": "Again at the start of my turn, before rolling, with all my pieces past the computer's, no Fast Forward button showed. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons. At any other time it's hidden, except while it runs, when it stays up reading Pause."
+    },
+    "F64.shownmid": {
+      "first": "All my pieces were past the computer's, some of them still outside my home board, and no Fast Forward button showed. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons. At any other time it's hidden, except while it runs, when it stays up reading Pause.",
+      "repeat": "Again all my pieces were past the computer's, some still outside my home board, and no Fast Forward button showed. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons. At any other time it's hidden, except while it runs, when it stays up reading Pause."
+    },
+    "F64.contact": {
+      "first": "One of my pieces still had to get past one of the computer's, so we could still hit each other, and the Fast Forward button was showing. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons. At any other time it's hidden, except while it runs, when it stays up reading Pause.",
+      "repeat": "Again one of my pieces still had to get past one of the computer's, and the Fast Forward button was still showing. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons. At any other time it's hidden, except while it runs, when it stays up reading Pause."
     },
     "F64.size": {
       "first": "The Fast Forward button isn't the same size as the other buttons. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons. At any other time it's hidden, except while it runs, when it stays up reading Pause.",
@@ -2332,8 +2348,8 @@
       "repeat": "Their checks of your server again: {measured} — both numbers are listed whenever both can be played, in either order (on doubles, as many of the four as can be played); when the two can't both be played, only one is: the bigger one if it has a move, the smaller one only when the bigger one has nowhere to go."
     },
     "F10.offbar": {
-      "first": "My piece on the bar isn't drawn on the bar: {seen|it's drawn somewhere else on the board}. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one to bring it in.",
-      "repeat": "My piece on the bar still isn't drawn on the bar: {seen|it's drawn somewhere else on the board}. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one to bring it in."
+      "first": "My piece on the bar isn't drawn on the bar: {seen|it's drawn somewhere else on the board}. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one, or anywhere on its point, to bring it in.",
+      "repeat": "My piece on the bar still isn't drawn on the bar: {seen|it's drawn somewhere else on the board}. I expect a piece on the bar to show there; once I click it, a hint for each number it can come in with; and a click on one, or anywhere on its point, to bring it in."
     },
     "G41.missing": {
       "first": "Their checks of your server: {measured}. The rule for which numbers are played: both of them whenever they can both be played, in either order (on doubles, as many of the four as can be played). When the two can't both be played, only one is: the bigger one if it has a move, the smaller one only when the bigger one has nowhere to go. legalMoves list every move that keeps to that rule.",

@@ -11,7 +11,9 @@
     "members": [
       "F64",
       "F64.outside",
+      "F64.contact",
       "F64.shown",
+      "F64.shownmid",
       "F64.size",
       "F65",
       "F65.between",

@@ -82,6 +82,8 @@ function stoppedMessage(result: DriverResult): string {
     // (run 1798226143, a page that takes no click on the bar).
     [/\bno hints appeared when I picked up the piece on 0\b/, "I had a piece on the bar and clicked it, and no hint showed where it could come back in"],
     [/\bno hints appeared\b/, `when I picked up ${pickedUp(failureText)}, the game showed me no move to make`],
+    // The driver waits for a button to take the computer's double with (driver/game.mjs).
+    [/getByRole\('button', \{ name: \/\\baccept/, "the computer offered me a double and no button came up to answer it"],
     [/\bno POST \/api\/move\b/, "I clicked a piece to move it and it never moved"],
     [/\bno POST \/api\/roll\b/, "I pressed Roll and the dice never came up"],
     [/\bRoll button never became enabled\b/, "it was time to roll and I couldn't press Roll"],

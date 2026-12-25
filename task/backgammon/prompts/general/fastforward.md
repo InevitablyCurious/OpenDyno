@@ -3,3 +3,5 @@ Here's everything I expect from the Fast Forward button:
    - Clicking it puts the game into automatic play: the dice are rolled and the pieces are moved for both me and the computer, at the game's normal pace with its pauses, until the game ends.
    - While it runs, the button reads Pause instead of Fast Forward.
    - Clicking Pause stops the automatic play and gives the game back to me as normal.
+   - If the computer offers a double while it runs, the play stops and the offer shows. Once I answer, the computer finishes its turn, and play stays stopped until I click Fast Forward again.
+   - It never offers a double of mine.
