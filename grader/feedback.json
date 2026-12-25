@@ -1616,8 +1616,8 @@
       "repeat": "I doubled when I was well ahead again, and the game still didn't end. I expect the game to end there with me as the winner: a pop-up with the word \"win\" in its title, and a message saying the computer declined."
     },
     "F47": {
-      "first": "After I play my moves, my turn ends by itself before I click End Turn. I expect my turn to wait for me to click End Turn.",
-      "repeat": "My turn still ends by itself after my moves, before I click End Turn. I expect my turn to wait for me to click End Turn."
+      "first": "After I play my moves, my turn ends by itself before I click End Turn. I expect my turn to wait for me to click End Turn once I've played every number I can. It passes by itself only when I can't move at all.",
+      "repeat": "My turn still ends by itself after my moves, before I click End Turn. I expect my turn to wait for me to click End Turn once I've played every number I can. It passes by itself only when I can't move at all."
     },
     "F48.stuck": {
       "first": "When I roll and can't move, the turn goes over to the computer, but its turn never finishes — the game just sits there. I expect to see the computer's dice, about a second to read them, then its pieces moving one at a time, and then my turn.",
@@ -1684,8 +1684,8 @@
       "repeat": "A piece I move onto one of my stacks still lands at the edge and pushes the others along. I expected it to join at the far end."
     },
     "F60": {
-      "first": "I clicked in a point's column, away from the pieces on it, and no hints came up — I expect a click anywhere in a point's column to pick up its top piece and show where it can move.",
-      "repeat": "Clicking in a point's column still doesn't pick up its top piece: {seen|no hints came up}. I expect a click anywhere in the column to do it."
+      "first": "I clicked in a point's column, away from the pieces on it, and no hints came up — with no piece picked up, I expect a click anywhere in the column of a point holding one of mine to pick up its top piece and show where it can move.",
+      "repeat": "Clicking in a point's column still doesn't pick up its top piece: {seen|no hints came up}. With no piece picked up, I expect a click anywhere in the column of a point holding one of mine to do it."
     },
     "F61": {
       "first": "I started a new game and the throw to see who goes first didn't go right on screen. I expect one die for each side when I press Roll, mine white and the computer's black, and the higher one to go first with both numbers.",
@@ -1756,24 +1756,24 @@
       "repeat": "Again I couldn't find the Fast Forward button when I wanted it."
     },
     "F64.shown": {
-      "first": "At the start of my turn, before I'd rolled, all my pieces were past the computer's and nothing could be hit any more — and no Fast Forward button showed. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons, and at no other time.",
-      "repeat": "Again at the start of my turn, before rolling, with all my pieces past the computer's, no Fast Forward button showed. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons, and at no other time."
+      "first": "At the start of my turn, before I'd rolled, all my pieces were past the computer's and nothing could be hit any more — and no Fast Forward button showed. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons. At any other time it's hidden, except while it runs, when it stays up reading Pause.",
+      "repeat": "Again at the start of my turn, before rolling, with all my pieces past the computer's, no Fast Forward button showed. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons. At any other time it's hidden, except while it runs, when it stays up reading Pause."
     },
     "F64.size": {
-      "first": "The Fast Forward button isn't the same size as the other buttons. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons, and at no other time.",
-      "repeat": "The Fast Forward button still isn't the same size as the other buttons: {seen|it doesn't match them}. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons, and at no other time."
+      "first": "The Fast Forward button isn't the same size as the other buttons. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons. At any other time it's hidden, except while it runs, when it stays up reading Pause.",
+      "repeat": "The Fast Forward button still isn't the same size as the other buttons: {seen|it doesn't match them}. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons. At any other time it's hidden, except while it runs, when it stays up reading Pause."
     },
     "F64.label": {
-      "first": "In a race, the button that came up doesn't say Fast Forward. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons, and at no other time.",
-      "repeat": "That button in a race still doesn't say Fast Forward. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons, and at no other time."
+      "first": "In a race, the button that came up doesn't say Fast Forward. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons. At any other time it's hidden, except while it runs, when it stays up reading Pause.",
+      "repeat": "That button in a race still doesn't say Fast Forward. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons. At any other time it's hidden, except while it runs, when it stays up reading Pause."
     },
     "F64.shownplayed": {
-      "first": "In a race, the Fast Forward button went away once I'd played my moves. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons, and at no other time.",
-      "repeat": "Again, in a race the Fast Forward button went away once my moves were played. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons, and at no other time."
+      "first": "In a race, the Fast Forward button went away once I'd played my moves. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons. At any other time it's hidden, except while it runs, when it stays up reading Pause.",
+      "repeat": "Again, in a race the Fast Forward button went away once my moves were played. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons. At any other time it's hidden, except while it runs, when it stays up reading Pause."
     },
     "F64.shownrolled": {
-      "first": "In a race, the Fast Forward button was there before I rolled, but it went away once I'd rolled. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons, and at no other time.",
-      "repeat": "Again, in a race the Fast Forward button went away as soon as I'd rolled. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons, and at no other time."
+      "first": "In a race, the Fast Forward button was there before I rolled, but it went away once I'd rolled. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons. At any other time it's hidden, except while it runs, when it stays up reading Pause.",
+      "repeat": "Again, in a race the Fast Forward button went away as soon as I'd rolled. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons. At any other time it's hidden, except while it runs, when it stays up reading Pause."
     },
     "F65": {
       "first": "Fast Forward didn't carry the game through to the end for me. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins.",
@@ -2240,8 +2240,8 @@
       "repeat": "Their measurements again: {measured} — the board still isn't 1.4 times as wide as it is tall."
     },
     "F96": {
-      "first": "The Fast Forward button shows while the pieces can still hit each other. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons, and at no other time.",
-      "repeat": "The Fast Forward button still shows while the pieces can still hit each other. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons, and at no other time."
+      "first": "The Fast Forward button shows while the pieces can still hit each other. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons. At any other time it's hidden, except while it runs, when it stays up reading Pause.",
+      "repeat": "The Fast Forward button still shows while the pieces can still hit each other. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons. At any other time it's hidden, except while it runs, when it stays up reading Pause."
     },
     "F96.start": {
       "first": "A Fast Forward button was already showing at the start of a new game, while the pieces could still hit each other. I only expect it once no piece can hit another.",
@@ -2276,8 +2276,8 @@
       "repeat": "After the opening roll, the screen still doesn't show the two dice of the side that rolled: {seen|I count a different number}. I expect exactly two dice after a roll, a double too, showing the numbers rolled, in the colour of the side that rolled."
     },
     "F97.faded": {
-      "first": "After my roll, I haven't played anything yet and my dice already look greyed out, as if they'd been played. I expect my dice at full strength until I've played them; only a die I've played greys out.",
-      "repeat": "After my roll, my dice still look greyed out before I've played anything: {seen|at least one of them}. I expect my dice at full strength until I've played them; only a die I've played greys out."
+      "first": "After my roll, I haven't played anything yet and my dice already look greyed out, as if they'd been played. I expect my dice at full strength until I've played them; only a die I've played greys out, or both when I can't move at all.",
+      "repeat": "After my roll, my dice still look greyed out before I've played anything: {seen|at least one of them}. I expect my dice at full strength until I've played them; only a die I've played greys out, or both when I can't move at all."
     },
     "G41": {
       "first": "Their checks of your server: your legalMoves leave out a number the player can play.",
@@ -2472,8 +2472,8 @@
       "repeat": "Your server still leaves out a move the player can make: {measured}. It lists every one of them."
     },
     "F47.endsitself": {
-      "first": "My turn ended by itself before I clicked End Turn. I expect my turn to wait for me to click End Turn.",
-      "repeat": "My turn still ended by itself, before I clicked End Turn. I expect my turn to wait for me to click End Turn."
+      "first": "My turn ended by itself before I clicked End Turn. I expect my turn to wait for me to click End Turn once I've played every number I can. It passes by itself only when I can't move at all.",
+      "repeat": "My turn still ended by itself, before I clicked End Turn. I expect my turn to wait for me to click End Turn once I've played every number I can. It passes by itself only when I can't move at all."
     },
     "F48.nopass": {
       "first": "After my roll left me no move, the turn never passed to the computer by itself. I expect my dice to stay up dimmed for about a second, so I can see why I can't move, and then the turn to pass to the computer by itself.",
@@ -3280,8 +3280,8 @@
       "repeat": "Their checks again: {measured}. An offered double changes nothing on the cube until it's taken: then it's worth twice as much, and whoever took it owns it."
     },
     "F99": {
-      "first": "Buttons light up when I can't use them: {seen|one was lit with nothing for it to do}. I expect a button to stay grey until I can use it: Roll when it's time to roll, Double before I roll, Undo once I've moved a piece, End Turn once there's nothing left to play.",
-      "repeat": "Buttons still light up when I can't use them: {seen|one was lit with nothing for it to do}. I expect a button to stay grey until I can use it: Roll when it's time to roll, Double before I roll, Undo once I've moved a piece, End Turn once there's nothing left to play."
+      "first": "Buttons light up when I can't use them: {seen|one was lit with nothing for it to do}. I expect a button to stay grey until I can use it: Roll when it's time to roll; Double before I roll on a later turn, while the cube is in the middle or mine; Undo once I've moved a piece; End Turn once there's nothing left to play.",
+      "repeat": "Buttons still light up when I can't use them: {seen|one was lit with nothing for it to do}. I expect a button to stay grey until I can use it: Roll when it's time to roll; Double before I roll on a later turn, while the cube is in the middle or mine; Undo once I've moved a piece; End Turn once there's nothing left to play."
     },
     "F99.gone": {
       "first": "Buttons disappear while I'm playing: {seen|one wasn't there}. I expect Roll, Double, Undo, End Turn and New Game on screen the whole time, greyed out while I can't use them.",
@@ -3380,8 +3380,8 @@
       "repeat": "I picked Hard and pressed New Game again, and still no game at Hard started. I expect the difficulty box to be a list I can pick from, New Game to start at the level I picked, and a reload to keep it."
     },
     "STEP.noff": {
-      "first": "Neither side could hit the other any more, and no Fast Forward button showed on my turn. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons, and at no other time.",
-      "repeat": "Neither side could hit the other any more, and still no Fast Forward button showed on my turn. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons, and at no other time."
+      "first": "Neither side could hit the other any more, and no Fast Forward button showed on my turn. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons. At any other time it's hidden, except while it runs, when it stays up reading Pause.",
+      "repeat": "Neither side could hit the other any more, and still no Fast Forward button showed on my turn. I expect the Fast Forward button to show for the whole of my turn once neither side can hit the other, the same size as the other buttons. At any other time it's hidden, except while it runs, when it stays up reading Pause."
     },
     "STEP.ffhang": {
       "first": "I clicked Fast Forward and the whole page froze — nothing on it answered. I expect one click to play the rest of the game for both sides, dice first and then the moves one at a time, until someone wins.",

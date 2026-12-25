@@ -1,1 +1,1 @@
-My turn still ends by itself after my moves, before I click End Turn. I expect my turn to wait for me to click End Turn.
+My turn still ends by itself after my moves, before I click End Turn. I expect my turn to wait for me to click End Turn once I've played every number I can. It passes by itself only when I can't move at all.
