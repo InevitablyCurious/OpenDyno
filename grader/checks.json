@@ -738,7 +738,7 @@
     "F99": {
       "name": "A button lights up only when it can be used",
       "what": "During play, Roll, Double, Undo and End Turn are grey whenever the player can't use them.",
-      "how": "In a browser: plays an opening the player wins, both its moves, End Turn, the computer's turn and a later roll, and reads each button's colour from the picture at every step; fails when one that can't be used is nearer the spec's lit colour than its grey.",
+      "how": "In a browser: plays an opening the player wins, both its moves, End Turn, the computer's turn and a later roll, and reads each button's colour from the picture at every step; fails when one that can't be used is nearer the spec's lit colour than its grey, and when one of the five isn't on the screen ([aspect: gone]).",
       "looks": "page"
     },
     "F97": {

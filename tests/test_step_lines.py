@@ -39,7 +39,7 @@ _SUBJECTS = {
     'the double offer showed internal math: "${offered}"',
     'the accept showed internal math: "${accepted}"',
     'the decline showed internal math: "${declined}"',
-    'the ${id} element holds "${held}"',
+    '${held.join(" and ")}',
     "no way to take the double after the reload",
     "no way to pass the double after the reload",
     "board never appeared at ${origin}",

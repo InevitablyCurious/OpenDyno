@@ -363,7 +363,7 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
     ),
     frozenset({"REQ-TESTID/testid.pipBlack", "REQ-TESTID/testid.pipWhite"}): (
         "the two pip tags holding a bare number are what those conformance keys check",
-        ('the element holds ""',),
+        ("",),
     ),
     # ── Whole-board idioms: one drawn board read through three or more checks ──
     frozenset({"F49", "G12", "P103"}): (

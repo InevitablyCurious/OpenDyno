@@ -2519,6 +2519,10 @@
       "first": "After the throw to see who goes first is over and I'm playing the dice it gave me, one of them is dimmed — the opening dice are never dimmed. I expect both to stay at full strength for that whole first turn.",
       "repeat": "Another new game, and after the throw to go first, I'm playing the dice it gave me and {seen|an opening die} still goes grey — the opening dice are never dimmed. I expect both to stay at full strength for that whole first turn."
     },
+    "F61.reloaded": {
+      "first": "I won the first roll, played one of its numbers and reloaded the page, and the two dice didn't come back as they were: {seen|they had changed}. The two opening dice stay up for the whole of that first turn, mine white like my pieces and the computer's black like its pieces, and they are never dimmed. I expect a reload to keep them so.",
+      "repeat": "I reloaded the page in my first turn again, and the two opening dice still didn't come back as they were: {seen|they had changed}. The two opening dice stay up for the whole of that first turn, mine white like my pieces and the computer's black like its pieces, and they are never dimmed. I expect a reload to keep them so."
+    },
     "F47.oneatatime": {
       "first": "I clicked Undo once and more than one move came back: {seen|every move I'd played}. I expect Undo to take my moves back one at a time.",
       "repeat": "I clicked Undo once and still more than one move came back: {seen|every move I'd played}. I expect Undo to take my moves back one at a time."
@@ -3274,6 +3278,10 @@
     "F99": {
       "first": "Buttons light up when I can't use them: {seen|one was lit with nothing for it to do}. I expect a button to stay grey until I can use it: Roll when it's time to roll, Double before I roll, Undo once I've moved a piece, End Turn once there's nothing left to play.",
       "repeat": "Buttons still light up when I can't use them: {seen|one was lit with nothing for it to do}. I expect a button to stay grey until I can use it: Roll when it's time to roll, Double before I roll, Undo once I've moved a piece, End Turn once there's nothing left to play."
+    },
+    "F99.gone": {
+      "first": "Buttons disappear while I'm playing: {seen|one wasn't there}. I expect Roll, Double, Undo, End Turn and New Game on screen the whole time, greyed out while I can't use them.",
+      "repeat": "Buttons still disappear while I'm playing: {seen|one wasn't there}. I expect Roll, Double, Undo, End Turn and New Game on screen the whole time, greyed out while I can't use them."
     },
     "F47.stalewords": {
       "first": "I took a move back and could move again, but the message still said \"No moves available\". I expect to read that only when I can't move.",

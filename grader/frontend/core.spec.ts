@@ -944,7 +944,8 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
     `[aspect: autoroll] [needs: P103] ${seenMarker(thrown.length ? listInWords(thrown.map((n) => `a ${n}`)) : "the roll was already thrown")} the opening roll was played before Roll was pressed: phase ${untouched.phase}, dice ${JSON.stringify(untouched.dice)}, lastRoll ${JSON.stringify(untouched.lastRoll)}`,
   ).toBe(true);
   const early = (await diceOnScreen()).filter((d) => d.opacity > 0.05 && /^\d+$/.test(d.text) && !/^[1-6]$/.test(d.text));
-  expect(
+  // Told beside what the roll itself then shows, not in place of it.
+  expect.soft(
     early.length,
     `[aspect: notadie] [needs: P103] ${seenMarker(listInWords(early.map((d) => `a ${d.text}`)))} before Roll was pressed the page drew dice reading ${early.map((d) => d.text).join(", ")}`,
   ).toBe(0);
@@ -1132,6 +1133,26 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
       dimmedWhilePlaying.length,
       `[aspect: neverdimmed] [needs: REQ-RENDER/die REQ-TESTID/die] ${seenMarker(dimmedInWords(dimmedWhilePlaying))} ${dimmedInWords(dimmedWhilePlaying)} went grey while the winner played the opening dice`,
     ).toBe(0);
+
+    // ── The same pair after a reload: still two, mine and the computer's in our own
+    // colours, neither greyed. Run 1798140297's page forgot whose the dice were on a
+    // reload and drew its later-roll dice instead: both white and dimmed (O-074). ──
+    await page.reload();
+    await boardUp(page, "after I reloaded the page in my first turn");
+    await waitForDiceSettled(page);
+    const back = await diceOnScreen();
+    const fills = back.length === 2 ? await sampleBoxMedianColour(page, back) : [];
+    const grey = back.filter((die) => die.opacity < 0.9);
+    const darks = fills.filter((fill) => fill !== null && likeBlack(luminance(fill))).length;
+    const wrong =
+      back.length !== 2
+        ? `I count ${back.length === 0 ? "none" : back.length}`
+        : grey.length > 0
+          ? `${dimmedInWords(grey)} went grey`
+          : fills.every((fill) => fill !== null) && darks !== 1
+            ? `both came back ${darks === 2 ? "dark" : "pale"}`
+            : null;
+    expect(wrong, `[aspect: reloaded] [needs: REQ-RENDER/die REQ-TESTID/die] ${seenMarker(wrong ?? "")} after a reload in the player's opening turn the two opening dice are not as they were`).toBeNull();
   }
 
   // The computer winning the opening is F88's: a game that freezes there blocks
@@ -3287,11 +3308,13 @@ test("[F69] REQ-PIPUI — the pip elements hold just the number", async ({ page 
   await postJson<ApiState>(page, "/api/new", {});
   await page.reload();
   await boardUp(page, "after I reloaded the page");
+  const held: string[] = [];
   for (const id of ["pipWhite", "pipBlack"]) {
     const bare = await expect(page.getByTestId(id)).toHaveText(/^\s*-?\d+\s*$/).then(() => true, () => false);
-    const held = ((await page.getByTestId(id).textContent().catch(() => null)) ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
-    expect(bare, `[needs: REQ-TESTID/testid.pipWhite REQ-TESTID/testid.pipBlack] the ${id} element holds "${held}"`).toBe(true);
+    const text = ((await page.getByTestId(id).textContent().catch(() => null)) ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
+    if (!bare) held.push(`the ${id} element holds "${text}"`);
   }
+  expect(held.length === 0, `[needs: REQ-TESTID/testid.pipWhite REQ-TESTID/testid.pipBlack] ${held.join(" and ")}`).toBe(true);
 });
 
 test("[F68] REQ-RELOAD — on load the difficulty control reads the game's difficulty", async ({ page }) => {
@@ -4068,7 +4091,15 @@ test("[F99] REQ-BUTTONS — nothing lights up before it can be used", async ({ p
   type Button = keyof typeof NAMES;
   const LIT = [74, 163, 255], GREY = [44, 62, 82];
   const seen: string[] = [];
+  // The five are on screen from the start (spec, piece 5), and one that can't be used is grey,
+  // not gone: run 1798221728 hid Roll and Double for the whole of the computer's turn, and a
+  // player's panel jumped about while no check looked.
+  const gone: string[] = [];
   const look = async (when: string, off: Button[]) => {
+    const all = Object.entries({ ...NAMES, newGameBtn: "New Game" });
+    const there = await Promise.all(all.map(([id]) => page.getByTestId(id).first().isVisible().catch(() => false)));
+    const away = all.filter((_, i) => !there[i]).map(([, name]) => name);
+    if (away.length) gone.push(`${listInWords(away)} ${away.length > 1 ? "weren't" : "wasn't"} there ${when}`);
     const boxes = await Promise.all(off.map((id) => page.getByTestId(id).boundingBox().catch(() => null)));
     const faces = await sampleBoxMedianColour(page, boxes);
     const apart = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -4113,6 +4144,7 @@ test("[F99] REQ-BUTTONS — nothing lights up before it can be used", async ({ p
   await rollAndCheck(page, [4, 2], () => page.getByTestId("rollBtn").click());
   await page.waitForTimeout(1_000);
   await look("right after a later roll, before I'd moved anything", ["rollBtn", "doubleBtn", "undoBtn", "endTurnBtn"]);
+  expect.soft(gone.length, `[aspect: gone] ${gone.length ? seenMarker(gone.join(", ")) : ""} ${gone.join(", ") || "none"}`).toBe(0);
   expect(seen.length, `${seen.length ? seenMarker(seen.join(", ")) : ""} ${seen.join(", ") || "none"}`).toBe(0);
 });
 
