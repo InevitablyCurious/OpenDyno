@@ -28,9 +28,10 @@ Negated "both" ("not both", "can't both be played") is the bigger half's own
 trigger, not the both half.
 
 The exception list is empty: the ten repeats it opened with were reworded on
-2026-12-12. G44.smaller ("when only
-the smaller number can be used") and G47 (the both half, its own check) describe a
-different turn and are pinned as NOT in the population.
+2026-12-12. G47 (the both half, its own check) describes a different turn and is
+pinned as NOT in the population. G44.smaller was pinned out too until 2026-12-24:
+told only the bigger half, an engine dropped every smaller number, and the way in
+off the bar with it (tree 1798181232, phase 1), so it carries the whole rule now.
 
 The check is STATIC: it reads ``task/backgammon/prompts/failures/*.md`` through
 the runtime loader, nothing else -- no harness run, no network, no subprocess.
@@ -144,9 +145,10 @@ def test_two_halves_repeats_state_both_halves() -> None:
 def test_other_turns_are_not_the_two_number_rule() -> None:
     """Lines about a different turn must not be swept into the population."""
     lines = _lines_on_disk()
-    others = {"G44.smaller", "G47"}
+    others = {"G47"}
     assert others <= lines.keys()
     assert not _two_halves_keys(lines) & others
+    assert "G44.smaller" in _two_halves_keys(lines)
 
 
 def test_guard_rejects_the_line_that_cost_two_runs() -> None:
