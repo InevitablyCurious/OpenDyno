@@ -474,7 +474,6 @@ PINNED_GAPS = frozenset({
     "REQ-DEBUG/debug.setState",
     "REQ-HINT/hint",
     "REQ-RENDER/bar",
-    "REQ-RENDER/blank-board",
     "REQ-RENDER/die",
     "REQ-RENDER/die-reload",
     "REQ-RENDER/geometry-not-drawn",
