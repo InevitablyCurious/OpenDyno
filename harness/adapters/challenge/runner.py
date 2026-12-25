@@ -2758,9 +2758,25 @@ class ChallengeRunner(
                         # In the order a player meets them, like the problems
                         # themselves — not alphabetically, which put a setup check
                         # after every bracketed gate (WO-LI-GRADER-ORIENTATION).
+                        # A complaint isn't always one check's: a step several checks
+                        # take (STEP lines) and a refused route have names of their own,
+                        # with no stage, so each is placed by the check that met it, and
+                        # is gone only when no check meets it any more. Run 1798234498
+                        # crashed here on the first such complaint a model ever mended.
+                        still_there = {
+                            self._complaint_id(p)
+                            for p in problems
+                            if isinstance(p, dict)
+                        }
                         newly_passing = sorted(
-                            (c for c, told in told_last_round.items() if told in fixed),
-                            key=lambda c: player_order(c, self._player_stages()),
+                            (
+                                c
+                                for c, told in told_last_round.items()
+                                if told in fixed and c not in still_there
+                            ),
+                            key=lambda c: player_order(
+                                told_last_round[c][0], self._player_stages()
+                            ),
                         )
                         still_failing = sorted(set(attempt_reports[-1]["failed_gates"]))
                         self._progress(
