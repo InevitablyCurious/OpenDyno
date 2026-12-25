@@ -4171,29 +4171,31 @@ test("[F97] REQ-DICE-COLOUR — later rolls show the roller's own dice in the ro
   await waitForBoardSettled(page).catch(() => undefined);
   await judgeRoll("on the roll after the opening");
 
-  // ── A later roll by the COMPUTER: seeded on its roll phase and reloaded, so
-  // init() runs the client's AI turn (golden app.js:831-832). The AI's real
-  // pair exists only in the window after /api/ai answers (app.js:483-516): the
-  // rolling placeholders give way at +520 ms and the pair holds for a second
-  // before the AI's moves start. lastRoll.owner flips to "black" the instant
-  // /api/ai runs, so the sample is keyed on the response — a lastRoll-keyed
-  // poll could never catch the human's leftover dice. The cube seated with the
-  // player keeps the computer from doubling instead of rolling. ──
-  await setupState(page, {
-    points: startingPoints(),
-    bar: { white: 0, black: 0 },
-    off: { white: 0, black: 0 },
-    cube: { value: 2, owner: "white" },
-    message: "",
-    turn: "black",
-    phase: "roll",
-    dice: [],
-    remainingDice: [],
-  });
-  const answered = page.waitForResponse((r) => r.url().includes("/api/ai"), { timeout: 15_000 }).then(() => true, () => false);
+  // ── A later roll by the COMPUTER, reached as a game reaches it: a finished turn of
+  // the player's own and End Turn. Loaded instead (turn "black", phase "roll", then a
+  // reload), run 1798158425's page never moved: its own play waits in phase "move"
+  // until the dice are thrown, a state the spec leaves to it. Every check of its real
+  // turn passed, and this setup stopped the run on a GRADER ALARM. The roll is known by
+  // its faces changing, not by a call: a server may play the computer's whole turn
+  // inside End Turn. Easy never doubles, and the queued 6-5 is not the player's 3-1. ──
+  await playOwnFinishedTurn(page);
   await page.reload();
-  // No roll, no dice to judge: that the computer plays on is F55's after a reload, F62's and G25's in play.
-  expect(await answered, "[setup] [needs: F55 F62 G25] the page never asked the computer to take its turn").toBe(true);
+  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await postJson<ApiState>(page, "/api/debug/roll", { dice: [6, 5] });
+  const endTurn = page.getByTestId("endTurnBtn");
+  await expect(endTurn, "[setup] [needs: F47 F62] End Turn was not available with nothing left to play").toBeEnabled();
+  await waitForBoardSettled(page).catch(() => undefined);
+  const mine = (await diceNow(page)).dice;
+  await press(endTurn, "[setup] [needs: F47 F62] End Turn was not available with nothing left to play");
+  await expect
+    .poll(
+      async () => {
+        const now = (await diceNow(page)).dice;
+        return now !== "" && now !== mine;
+      },
+      { message: "[setup] [needs: F47 F62 G25] after End Turn the computer's dice never came up", timeout: 15_000, intervals: [50] },
+    )
+    .toBe(true);
   // Past the rolling placeholders (520 ms) and their shake (.5 s).
   await page.waitForTimeout(700);
   await expect
