@@ -484,6 +484,46 @@ def player_order(check: str, stages: Iterable[Stage]) -> tuple[int, int]:
     return stage.number, index
 
 
+# A PAGE WHOSE SCRIPT NEVER RAN HAS ONE FAULT. Run 1798154219 left five stray lines
+# in app.js: the script didn't load, nothing drew, 53 checks failed, and the model
+# was told nine things (the board 0% wide, no bar, no tray, no points, no pip
+# count, no message, no checkers) with the cause third. All true, all the same
+# fault. While the page throws as it loads AND nothing draws, those two are told
+# and every other finding of the page waits for the next grade. A page that throws
+# and still draws hides nothing.
+_BLANK_BOARD = "conformance:REQ-RENDER/blank-board"
+_PAGE_THREW = "[aspect: page]"
+_PAGE_CONFORMANCE = (
+    "conformance:REQ-RENDER/",
+    "conformance:REQ-TESTID/",
+    "conformance:REQ-HINT/",
+)
+
+
+def _throws_at_load(problem: dict[str, Any]) -> bool:
+    check = str(problem.get("check", "")).strip()
+    return check_id(check) == "P101" and _PAGE_THREW in finding_message(
+        problem.get("observed", "")
+    )
+
+
+def _page_dead(records: list[dict[str, Any]]) -> bool:
+    blank = any(
+        str(p.get("check", "")).strip().startswith(_BLANK_BOARD) for p in records
+    )
+    return blank and any(_throws_at_load(p) for p in records)
+
+
+def _is_page_finding(problem: dict[str, Any]) -> bool:
+    """A finding of the page itself, other than the two a dead page is told by."""
+    check = str(problem.get("check", "")).strip()
+    if check.startswith(_BLANK_BOARD) or _throws_at_load(problem):
+        return False
+    if check.startswith(_PAGE_CONFORMANCE):
+        return True
+    return (check_id(check) or "")[:1] in ("P", "F")
+
+
 def player_view(
     problems: Iterable[dict[str, Any]],
     stages: list[Stage],
@@ -543,9 +583,13 @@ def player_view(
         and not is_unevaluated(p)
         for p in records
     )
+    page_dead = _page_dead(records)
     for problem in records:
         check = str(problem.get("check", "")).strip()
         if not check or is_infra(check):
+            continue
+        if page_dead and _is_page_finding(problem):
+            unevaluated.append(check)
             continue
         if (
             layer is not None

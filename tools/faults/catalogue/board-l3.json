@@ -939,5 +939,38 @@
     "expect": {
       "pass": true
     }
+  },
+  {
+    "id": "BOARD-L3-PAGE-SCRIPT-BROKEN",
+    "phase": "board",
+    "layer": 3,
+    "rule": "Run 1798154219: stray lines left in app.js stopped the script from loading, so nothing drew. Told as the error and the blank board only, never as every part the page didn't draw.",
+    "side": "n-a",
+    "spec": "pieces/01-board-and-side-panel.md (the page opens without an error); harness stages._page_dead",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "async function doEndTurn() {\n",
+          "new": "    await sleep(500);\n  }\n}\nasync function doEndTurn() {\n"
+        }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "told": {
+        "check": "REQ-RENDER/blank-board",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "comes up blank"
+        ],
+        "must_not": [
+          "0% of the window",
+          "pip count"
+        ]
+      }
+    }
   }
 ]

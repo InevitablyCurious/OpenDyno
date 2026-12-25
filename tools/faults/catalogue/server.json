@@ -969,5 +969,38 @@
         ]
       }
     }
+  },
+  {
+    "id": "SERVER-SKIPS-THE-TURN-AFTER-AN-OPENING",
+    "phase": "server",
+    "rule": "Run 1798154219: when the player won the opening, the computer's next turn was handed straight back. Its ordinary turns and the openings it won were right, so only this moment shows it.",
+    "side": "n-a",
+    "spec": "chunk-03.md:19,38",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/server.ts",
+          "old": "  // 1) cube decision at the start of the AI's turn\n",
+          "new": "  if (game.lastRoll && game.lastRoll.owner === \"both\") { game.turn = HUMAN; game.phase = \"roll\"; refreshHumanTurn(game); return {}; }\n  // 1) cube decision at the start of the AI's turn\n"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {
+        "check": "G25",
+        "aspect": "afteropening",
+        "stage": 12
+      },
+      "text": {
+        "must": [
+          "The opening's dice are for the first turn only",
+          "throws its own dice and plays them"
+        ],
+        "measured": [
+          "none of the computer's pieces move"
+        ]
+      }
+    }
   }
 ]

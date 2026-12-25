@@ -6,6 +6,7 @@ import {
   SEED_RANDOM,
   answerWithin,
   api,
+  debugRoll,
   debugRollVerified,
   debugSetState,
   describePosition,
@@ -249,6 +250,25 @@ describe("Backgammon backend gates 13-16", () => {
 
       expect(state.turn).toBe("white");
       expect(blackOf(state), "[brief] [aspect: skipped] the roll came back to white and black never moved").not.toBe(blackBefore);
+
+      // And the turn right after an opening the PLAYER won. The opening's dice are the first
+      // turn's alone; run 1798154219's server took "the last roll was the opening's" to mean the
+      // computer had played, and skipped it — every game the player starts, and no check met it.
+      await api("/api/new", { difficulty: "easy" });
+      state = await debugRollVerified([6, 5]);
+      for (let step = 0; step < 4 && state.turn === "white" && state.legalMoves.length > 0; step++) {
+        const m = state.legalMoves[0]!;
+        state = await api("/api/move", { from: m.from, to: m.to, die: m.die });
+      }
+      const openingPlayed = blackOf(state);
+      await debugRoll([2, 1]);
+      state = await api("/api/endturn", {});
+      let calls = 0;
+      for (; state.turn === "black" && calls < 12; calls++) state = await api("/api/ai", {});
+      expect(
+        blackOf(state) !== openingPlayed && state.turn === "white",
+        `[aspect: afteropening] [needs: G31] the player wins the opening 6-5, plays it and ends the turn, and ${blackOf(state) === openingPlayed ? "none of the computer's pieces move" : "the computer's pieces move"} in ${calls === 1 ? "1 call" : `${calls} calls`} to POST /api/ai, with turn ${JSON.stringify(state.turn)} after them`,
+      ).toBe(true);
     });
 
     it("[G13] REQ-TURN — auto-pass when stuck on bar", async () => {

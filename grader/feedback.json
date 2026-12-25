@@ -3258,6 +3258,10 @@
     "F47.endshalf": {
       "first": "My turn ended by itself before I clicked End Turn, after I'd played one of my two numbers and the other had no move. It should only pass by itself when I can't move at all; once I've played every number I can, it waits for me to click End Turn.",
       "repeat": "My turn still ends by itself when I've played one number and the other has no move: {seen|I hadn't clicked End Turn}. It should only pass by itself when I can't move at all; once I've played every number I can, it waits for me to click End Turn."
+    },
+    "G25.afteropening": {
+      "first": "Their checks of your server: {measured}. The opening's dice are for the first turn only: after it the computer throws its own dice and plays them, and then the turn is the player's.",
+      "repeat": "Their checks again: {measured}. The opening's dice are for the first turn only: after it the computer throws its own dice and plays them, and then the turn is the player's."
     }
   }
 }
