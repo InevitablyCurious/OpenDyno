@@ -38,6 +38,7 @@ pip, legalMoves, canDouble
 Turn flow the server drives: `/api/ai` advances the computer's turn using `chooseMoves`. When the human has no move available, the response carries `turnOver === true` and `legalMoves === []`. When either side has no legal move, the `message` contains the words **"No moves available"** (the computer's, for example, is "AI rolled 6 and 5 — No moves available."). A finished game reports `winner`, `winType`, `pointsWon` and a clear `message`. `/api/new` starts a fresh game without any page reload and carries `score` and `gamesPlayed` forward; `gamesPlayed` counts finished games — it goes up by one when a game ends.
 
 - Doubling cube state: the cube is `{value, owner}`, and **`owner: null` is how we represent a centered cube** — a new game starts `{value: 1, owner: null}`. `canDouble` reports whether the human may offer a double at this exact moment.
+- An offered double changes nothing on the cube until it's taken.
 - The computer's double messages are plain words: when it offers a double the message says it is offering; when it answers a double the message says it accepts or declines — never a win percentage, a pip count, or its reasoning.
 
 Debug seam — gated by env `DEBUG_API=1`; when `DEBUG_API` is not `1` these routes behave as unknown endpoints (404). It exists so a game can be driven into a known position with known dice:

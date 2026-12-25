@@ -15,7 +15,8 @@ import { test as base, type Browser, type Page } from "@playwright/test";
 
 import { BASE_URL, PORT, startServer, stopServer } from "../lib/harness.ts";
 import { lookAtCheckers, type CheckerSeen } from "./checkers.ts";
-import { coloursAround, lookAtControls, type ControlSeen } from "./controls.ts";
+import { LIMITS, RANGE_PX } from "./limits.ts";
+import { coloursAround, lookAtControls, namesBeside, type ControlSeen } from "./controls.ts";
 import { lookAtGames, type GameSeen } from "./games.ts";
 import { differs, fail, look, pageColours, rest, scrolls, unmeasured, type Look } from "./look.ts";
 import { lookAtPoints, type PointSeen } from "./points.ts";
@@ -43,6 +44,9 @@ const BUTTONS_FROM = 5;
 /** The game info, and the piece that brings it (controls.ts, games.ts). */
 export const INFO = ["pipWhite", "pipBlack", "scoreWhite", "scoreBlack", "cube", "turnIndicator"];
 const INFO_FROM = 6;
+/** The numbers that need a name beside them, and how far off it may stand. */
+export const COUNTS = ["scoreWhite", "scoreBlack", "pipWhite", "pipBlack"];
+const NAME_REACH = Number(LIMITS["P612.names"].n) + RANGE_PX;
 /** Where the game's message is, is judged with the rest of the info; whether it shows isn't, as it may be empty. */
 export const PLACED = [...INFO, "message"];
 /** The piece that brings the checkers (checkers.ts, stacks.ts). */
@@ -61,6 +65,8 @@ export interface Shot {
   checkers?: CheckerSeen[];
   /** The buttons and the game info that are on the page, by hidden name; absent before the piece that brings them. */
   controls?: Record<string, ControlSeen>;
+  /** The words beside each score and pip count (controls.ts namesBeside). */
+  names?: Record<string, string>;
   /** The page around the board, and the panel the buttons stand on: their colours, the commonest first. */
   page?: { hex: string; share: number }[];
   panel?: { hex: string; share: number }[];
@@ -101,10 +107,11 @@ async function shoot(page: Page, desk: Page, fresh: boolean, until: number): Pro
     }
     const points = PIECE >= POINTS_FROM ? await lookAtPoints(page, desk) : undefined;
     const controls = beside().length ? await lookAtControls(page, desk, beside()) : undefined;
+    const names = PIECE >= INFO_FROM ? await namesBeside(page, COUNTS, [...BUTTONS, ...PLACED.filter((n) => !COUNTS.includes(n))], NAME_REACH) : undefined;
     const checkers = PIECE >= CHECKERS_FROM ? await lookAtCheckers(page, desk) : undefined;
     const boxes = controls && BUTTONS.flatMap((n) => (controls[n] ? [controls[n].box] : []));
     const panel = boxes?.length ? await coloursAround(page, desk, boxes) : undefined;
-    const shot: Shot = { parts, points, checkers, controls, panel, page: await pageColours(page, desk, parts.board?.drawn ?? null), scrolls: await scrolls(page, "board"), doubt: null };
+    const shot: Shot = { parts, points, checkers, controls, names, panel, page: await pageColours(page, desk, parts.board?.drawn ?? null), scrolls: await scrolls(page, "board"), doubt: null };
     // A part that came while we were looking, or that isn't there yet: look again, but not for ever.
     const after = await rest(page, desk, false);
     const held = after !== null && (after === before || (await differs(desk, after, before)) < 0.002);

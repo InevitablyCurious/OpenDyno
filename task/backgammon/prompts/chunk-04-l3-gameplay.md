@@ -34,6 +34,7 @@ Required `data-testid` hooks (EXACT — the team's software selects on these; st
 
 - Each move hint: `data-testid="hint"`.
 - Each die: `data-testid="die"`, nested inside the `dice` container.
+- Each die is drawn as a filled square in its side's colour, with its number or dots on it.
 - After a roll, exactly two dice are visible, a double too — a double still gives four moves.
 - A die that has been played stays on screen, greyed out — visibly fainter than a die not yet played.
 - A new game waits for the player to press Roll for the opening roll; nothing rolls by itself when the page opens.

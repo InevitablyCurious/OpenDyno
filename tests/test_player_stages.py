@@ -695,17 +695,17 @@ def test_a_key_shared_by_different_failures_has_a_line_true_for_each() -> None:
 def test_the_shared_key_guard_flags_a_planted_two_message_aspect(tmp_path) -> None:
     # The bite proof: one aspect ("shared") carries two different failure
     # messages on a check with no line at all, so the guard's own filter must
-    # name F99.shared. F99 is synthetic: no line, no one-line-fits exemption.
+    # name F990.shared. F990 is synthetic: no line, no one-line-fits exemption.
     (tmp_path / "frontend").mkdir(parents=True)
     (tmp_path / "frontend" / "planted.spec.ts").write_text(
-        'test("[F99] REQ-X — a planted check", () => {\n'
+        'test("[F990] REQ-X — a planted check", () => {\n'
         '  expect(a, "[aspect: shared] the piece moved").toBe(b);\n'
         '  expect(c, "[aspect: shared] the dice changed").toBe(d);\n'
         "});\n"
     )
     lines = load_feedback_overrides_from_failures(_PACK.dir)
     messages = _branch_messages(tmp_path)
-    assert messages["F99.shared"] == {"the piece moved", "the dice changed"}
+    assert messages["F990.shared"] == {"the piece moved", "the dice changed"}
     shared = {
         key: msgs
         for key, msgs in messages.items()
@@ -713,7 +713,7 @@ def test_the_shared_key_guard_flags_a_planted_two_message_aspect(tmp_path) -> No
         and "{measured}" not in (lines.get(key) or {}).get("first", "")
         and key not in _ONE_LINE_FITS_EVERY_BRANCH
     }
-    assert list(shared) == ["F99.shared"]
+    assert list(shared) == ["F990.shared"]
 
 
 # ── C21: every told failure point must carry its own claim ───────────────────
@@ -777,6 +777,7 @@ _ALLOWLIST: dict[str, str] = {
     "G22": "the win probability not rising as the computer pulls ahead is the general line exactly",
     "G23": "wrong points, bar, or borne-off counts are each named in the general line",
     "G25": "the turn not coming back to white is the general line exactly",
+    "F99": "its one told step, whose {seen} slot names the buttons and the moment each was lit",
     "G26": "a new game not starting with the cube at one in the middle is the general line exactly",
     "G29": "a 404 or empty page is the general line's 'no page at all'",
     "G35": "the seeded turn not doubling is the general line exactly",
@@ -1177,20 +1178,20 @@ def test_every_told_failure_point_says_what_failed() -> None:
 
 def test_the_failure_point_guard_flags_a_planted_unmarked_point(tmp_path) -> None:
     # The bite proof: a guard nobody has watched fail is not a guard (C15). The
-    # planted check is F99 — synthetic, so no allowlist row can excuse it — and
+    # planted check is F990 — synthetic, so no allowlist row can excuse it — and
     # its expect carries no marker at all, so the scan must name it.
     (tmp_path / "frontend").mkdir(parents=True)
     (tmp_path / "backend").mkdir(parents=True)
     (tmp_path / "conformance").mkdir(parents=True)
     (tmp_path / "conformance" / "pregate.ts").write_text("")
     (tmp_path / "frontend" / "planted.spec.ts").write_text(
-        'test("[F99] REQ-X — a planted check", () => {\n  expect(a).toBe(b);\n});\n'
+        'test("[F990] REQ-X — a planted check", () => {\n  expect(a).toBe(b);\n});\n'
     )
     unmarked = _unmarked_failure_points(tmp_path)
     missing = sorted(
         f"{check} {loc}" for check, loc in unmarked if check not in _ALLOWLIST
     )
-    assert missing == ["F99 frontend/planted.spec.ts:2"]
+    assert missing == ["F990 frontend/planted.spec.ts:2"]
 
 
 # No exclusive needs pairs remain: F30/F29's boardcolours-vs-blend cycle was

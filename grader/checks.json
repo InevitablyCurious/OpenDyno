@@ -735,6 +735,12 @@
       "how": "Wins the opening 5-3 through the API: throwing higher must give the player the first move ([aspect: won]); plays both dice and requires nothing left to play ([aspect: dice]); then calls /api/roll, and requires the same dice and nothing left to play (a refusal counts as ignoring it).",
       "looks": "code"
     },
+    "F99": {
+      "name": "A button lights up only when it can be used",
+      "what": "During play, Roll, Double, Undo and End Turn are grey whenever the player can't use them.",
+      "how": "In a browser: plays an opening the player wins, both its moves, End Turn, the computer's turn and a later roll, and reads each button's colour from the picture at every step; fails when one that can't be used is nearer the spec's lit colour than its grey.",
+      "looks": "page"
+    },
     "F97": {
       "name": "Later rolls show the roller's own dice in the roller's colour",
       "what": "On every roll after the opening the two dice are the rolling side's own, both in that side's piece colour — the player's two dice pale like the player's pieces, the computer's two dark like its pieces — and a played die greys out but keeps its colour.",
@@ -1093,6 +1099,12 @@
       "name": "The panel's text colour",
       "what": "The pip counts and the turn are written in the colour the spec gives.",
       "how": "Reads the colour of their words.",
+      "looks": "page"
+    },
+    "P612": {
+      "name": "The scores and pip counts have their names",
+      "what": "Each score and pip count has words beside it that say what it is and whose it is.",
+      "how": "Reads the words in each number's own part of the page and those nearer to it than to the other numbers, within 40 px; fails when they don't say score or pips, or don't say whose.",
       "looks": "page"
     },
     "P611": {
@@ -1529,6 +1541,7 @@
         "P511",
         "P610",
         "P611",
+        "P612",
         "P701",
         "P702",
         "P703",
@@ -1657,6 +1670,7 @@
         "F92",
         "G36",
         "F97",
+        "F99",
         "G50",
         "G49"
       ]

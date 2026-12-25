@@ -4003,6 +4003,64 @@ test("[F78] REQ-DICE-USED — a played die stays on screen, greyed", async ({ pa
   ).toBe(true);
 });
 
+// ── F99: a button lights up only when it can be used ─────────────────────────
+// The spec's colours for a button that can't be used (pieces/05) were read at the start of
+// a game only (P509). Run 1798127108 lit Undo before a piece had moved and End Turn right
+// after the opening roll. Which can be used, when: Roll at a roll, Double before the roll
+// (canDouble), Undo once a move was played this turn, End Turn once the turn is over
+// (chunk-03). That a button lights when it CAN be used is each button's own check.
+test("[F99] REQ-BUTTONS — nothing lights up before it can be used", async ({ page }) => {
+  test.setTimeout(90_000);
+  const NAMES = { rollBtn: "Roll", doubleBtn: "Double", undoBtn: "Undo", endTurnBtn: "End Turn" } as const;
+  type Button = keyof typeof NAMES;
+  const LIT = [74, 163, 255], GREY = [44, 62, 82];
+  const seen: string[] = [];
+  const look = async (when: string, off: Button[]) => {
+    const boxes = await Promise.all(off.map((id) => page.getByTestId(id).boundingBox().catch(() => null)));
+    const faces = await sampleBoxMedianColour(page, boxes);
+    const apart = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    const lit = off.filter((_, i) => faces[i] && apart(faces[i]!, LIT) < apart(faces[i]!, GREY)).map((id) => NAMES[id]);
+    if (lit.length) seen.push(`${lit.join(" and ")} ${lit.length > 1 ? "were" : "was"} lit ${when}`);
+  };
+  const playOne = async () => {
+    const left = (await readState(page)).remainingDice.length;
+    await waitForBoardSettled(page).catch(() => undefined);
+    const hints = page.getByTestId("hint");
+    expect(await pickUpAPiece(page, hints), "[setup] [needs: F03 F45 F59] no checker could be picked up").toBe(true);
+    await playerClick(hints.first());
+    await expect.poll(async () => (await readState(page)).remainingDice.length, { message: "[setup] [needs: F92 F45 F59] a move did not consume a die" }).toBeLessThan(left);
+    await waitForBoardSettled(page).catch(() => undefined);
+  };
+
+  await openApp(page);
+  await postJson<ApiState>(page, "/api/new", { difficulty: "easy" });
+  await postJson<ApiState>(page, "/api/debug/roll", { dice: [5, 3] });
+  await page.reload();
+  await expect(page.getByTestId("board"), "[needs: P103]").toBeVisible();
+  await rollAndCheck(page, [5, 3], () => clickOpeningRoll(page));
+  await page.waitForTimeout(1_000);
+  await look("right after I rolled, before I'd moved anything", ["rollBtn", "doubleBtn", "undoBtn", "endTurnBtn"]);
+  await playOne();
+  await look("with one of my two numbers still to play", ["rollBtn", "doubleBtn", "endTurnBtn"]);
+  await playOne();
+  await look("with both my numbers played", ["rollBtn", "doubleBtn"]);
+  await postJson<ApiState>(page, "/api/debug/roll", { dice: [2, 1] });
+  await press(page.getByTestId("endTurnBtn"), "[setup] [needs: F47] End Turn was not available with nothing left to play");
+  await page.waitForTimeout(400);
+  await look("while the computer was taking its turn", ["rollBtn", "doubleBtn", "undoBtn", "endTurnBtn"]);
+  await expect
+    .poll(async () => { const s = await readState(page); return s.turn === "white" && s.phase === "roll"; }, { message: "[setup] [needs: F55 F62 F88 G25] the computer's turn never came back", timeout: 15_000 })
+    .toBe(true);
+  await expect(page.getByTestId("rollBtn"), "[setup] [needs: F55 F62 F88 G25] Roll never came back after the computer's turn").toBeEnabled({ timeout: 10_000 });
+  await page.waitForTimeout(500);
+  await look("before I'd rolled", ["undoBtn", "endTurnBtn"]);
+  await postJson<ApiState>(page, "/api/debug/roll", { dice: [4, 2] });
+  await rollAndCheck(page, [4, 2], () => page.getByTestId("rollBtn").click());
+  await page.waitForTimeout(1_000);
+  await look("right after a later roll, before I'd moved anything", ["rollBtn", "doubleBtn", "undoBtn", "endTurnBtn"]);
+  expect(seen.length, `${seen.length ? seenMarker(seen.join(", ")) : ""} ${seen.join(", ") || "none"}`).toBe(0);
+});
+
 // ── F97: a later roll in the roller's own colour ─────────────────────────────
 // F61 judges the OPENING pair only; nothing judged a later roll, so a build
 // that drew one pale and one dark die after the opening passed silently. This

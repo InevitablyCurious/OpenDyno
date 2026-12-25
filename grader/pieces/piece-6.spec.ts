@@ -134,6 +134,31 @@ test("[P610] REQ-TEXT — the panel's text is the spec's colour", ({ sight }) =>
   });
 });
 
+/** Whose a number is, and what it counts, in the words a page may use for them. */
+const WHOSE = { White: /\b(you|your|yours|me|my|mine|white|player|human)\b/i, Black: /\b(computer|comp|ai|a\.i|black|opponent|cpu|bot|its|their)\b/i };
+const WHAT = { score: /\b(scores?|points?|won|wins?)\b/i, pip: /\bpips?\b/i };
+
+test("[P612] REQ-NAMES — each score and pip count has its name beside it", ({ sight }) => {
+  onEachScreen(sight, (shot) => {
+    const missing = Object.entries(shot.names ?? {}).flatMap(([name, words]) => {
+      const kind = name.startsWith("pip") ? "pip" : "score", side = name.endsWith("White") ? "White" : "Black";
+      const what = WHAT[kind].test(words), whose = WHOSE[side].test(words);
+      return what && whose ? [] : [{ called: CALLED[name], fault: !words ? "none" : what ? "whose" : whose ? "what" : "both" }];
+    });
+    if (!missing.length) return;
+    const list = (all: string[]) => (all.length < 2 ? all.join("") : `${all.slice(0, -1).join(", ")} and ${all[all.length - 1]}`);
+    const SAYS: Record<string, [string, string]> = {
+      none: ["has no name", "have no names"], whose: ["says what it is, not whose", "say what they are, not whose"],
+      what: ["says whose it is, not what", "say whose they are, not what"], both: ["has words beside it that don't say what or whose it is", "have words beside them that don't say what or whose they are"],
+    };
+    const said = Object.keys(SAYS).flatMap((fault) => {
+      const all = missing.filter((m) => m.fault === fault).map((m) => m.called);
+      return all.length ? [`${list(all)} ${SAYS[fault][all.length > 1 ? 1 : 0]}`] : [];
+    }).join("; ");
+    fail(`[aspect: names] [needs: P102 P601 P602] [seen: ${said}] ${said}`);
+  });
+});
+
 test("[P611] REQ-SETUP — the server takes a game we set up and says how the game starts", ({ sight }) => {
   if (!sight.start) unmeasured("P611", "setup", "the server didn't say how the game starts");
   for (const game of sight.games) {

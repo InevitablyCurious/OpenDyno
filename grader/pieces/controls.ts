@@ -60,6 +60,44 @@ export async function coloursAround(page: Page, desk: Page, boxes: Rect[]): Prom
   }, [await shot(page, rule("*", "box-shadow:none")), boxes] as const);
 }
 
+/**
+ * The words that name each number: what stands in its own part of the page with none of
+ * the other numbers in it, and what is nearer to it than to any of them. Within `reach`
+ * px of it either way. Another named part's words (a button's, the turn's, the message's)
+ * are that part's own.
+ */
+export async function namesBeside(page: Page, numbers: string[], others: string[], reach: number): Promise<Record<string, string>> {
+  return page.evaluate(([all, not, far]) => {
+    const at = (n: string) => document.querySelector<HTMLElement>(`[data-testid="${n}"]`);
+    const here = all.flatMap((n) => { const el = at(n); return el ? [{ n, el, box: el.getBoundingClientRect() }] : []; });
+    const board = at("board"), taken = not.flatMap((n) => at(n) ?? []);
+    const gap = (a: DOMRect, b: DOMRect) => Math.hypot(Math.max(0, a.left - b.right, b.left - a.right), Math.max(0, a.top - b.bottom, b.top - a.bottom));
+    const texts: { words: string; el: Element; box: DOMRect }[] = [];
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const el = n.parentElement!, words = (n.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (!/[a-z]/i.test(words) || el.closest("script,style,option,select,button") || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      const range = document.createRange(); range.selectNodeContents(n);
+      texts.push({ words, el, box: range.getBoundingClientRect() });
+    }
+    // Names written by the stylesheet.
+    for (const el of document.body.querySelectorAll<HTMLElement>("*")) for (const which of ["::before", "::after"]) {
+      const c = getComputedStyle(el, which).content, words = /^(["']).*\1$/.test(c) ? c.slice(1, -1).trim() : "";
+      if (/[a-z]/i.test(words) && el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) texts.push({ words, el, box: el.getBoundingClientRect() });
+    }
+    const free = texts.filter((t) => !board?.contains(t.el) && !taken.some((x) => x.contains(t.el)) && t.box.width > 0);
+    return Object.fromEntries(here.map(({ n, el, box }) => {
+      let own: Element = el;
+      while (own.parentElement && own.parentElement !== document.body && !here.some((o) => o.n !== n && own.parentElement!.contains(o.el))) own = own.parentElement;
+      const mine = free.filter((t) => {
+        const d = gap(t.box, box);
+        return d <= far && ((own !== el && own.contains(t.el)) || el.contains(t.el) || here.every((o) => gap(t.box, o.box) >= d));
+      });
+      return [n, mine.map((t) => t.words).join(" ")];
+    }));
+  }, [numbers, others, reach] as const);
+}
+
 /** The named controls that are on the page. One that isn't is left out: its name is another check's. */
 export async function lookAtControls(page: Page, desk: Page, names: string[]): Promise<Record<string, ControlSeen>> {
   const found = await page.evaluate((all) => {

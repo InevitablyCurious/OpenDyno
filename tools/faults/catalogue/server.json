@@ -282,10 +282,10 @@
   {
     "id": "SERVER-DOUBLE-TWICE",
     "phase": "server",
-    "rule": "The cube doubles once at the take, not once at the offer and again at the take.",
+    "rule": "The cube doubles once at the take, never twice.",
     "side": "n-a",
     "spec": "golden/src/server.ts actionAi offer branch (cube value untouched until the take)",
-    "plant": {"replace": [{"file": "src/server.ts", "old": "    if (dec.action === \"double\") {\n      game.phase = \"doubleOffered\";", "new": "    if (dec.action === \"double\") {\n      game.cube.value *= 2;\n      game.phase = \"doubleOffered\";"}]},
+    "plant": {"replace": [{"file": "src/server.ts", "old": "    game.cube.value *= 2;\n    game.cube.owner = HUMAN;\n", "new": "    game.cube.value *= 4;\n    game.cube.owner = HUMAN;\n"}]},
     "checks": 3,
     "expect": {"told": {"check": "G24", "aspect": "taken", "stage": 17}, "text": {"must": ["taken double"], "must_not": ["changed nothing"]}}
   },
@@ -295,7 +295,7 @@
     "rule": "The taken cube is worth two and the taker's — not doubled twice and handed to the computer.",
     "side": "n-a",
     "spec": "golden/src/server.ts actionAi offer + actionRespondDouble accept",
-    "plant": {"replace": [{"file": "src/server.ts", "old": "    if (dec.action === \"double\") {\n      game.phase = \"doubleOffered\";", "new": "    if (dec.action === \"double\") {\n      game.cube.value *= 2;\n      game.phase = \"doubleOffered\";"}, {"file": "src/server.ts", "old": "game.cube.owner = HUMAN;", "new": "game.cube.owner = AI;"}]},
+    "plant": {"replace": [{"file": "src/server.ts", "old": "    game.cube.value *= 2;\n    game.cube.owner = HUMAN;\n", "new": "    game.cube.value *= 4;\n    game.cube.owner = AI;\n"}]},
     "checks": 3,
     "expect": {"told": {"check": "G24", "aspect": "taken", "stage": 17}, "text": {"must": ["taken double"], "must_not": ["changed nothing"]}}
   },
@@ -1063,6 +1063,70 @@
         ],
         "measured": [
           "the computer has won, and your message says"
+        ]
+      }
+    }
+  },
+  {
+    "id": "SERVER-OFFER-GIVES-THE-CUBE",
+    "phase": "server",
+    "rule": "Run 1798162967's server made the cube the player's the moment the computer offered a double. An offer changes nothing on the cube until it's taken (Jerry, 2026-12-24).",
+    "side": "n-a",
+    "spec": "chunk-03.md (An offered double changes nothing on the cube until it's taken)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/server.ts",
+          "old": "      game.doubleOfferedBy = AI;\n",
+          "new": "      game.doubleOfferedBy = AI;\n      game.cube.owner = HUMAN;\n"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {
+        "check": "G24",
+        "aspect": "offeredcube",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "An offered double changes nothing on the cube until it's taken"
+        ],
+        "measured": [
+          "while the offer waits for an answer your state has the cube at 1 and the player's"
+        ]
+      }
+    }
+  },
+  {
+    "id": "SERVER-OFFER-DOUBLES-THE-CUBE",
+    "phase": "server",
+    "rule": "The cube shows 2 while the computer's offer still waits for an answer.",
+    "side": "n-a",
+    "spec": "chunk-03.md",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/server.ts",
+          "old": "      game.doubleOfferedBy = AI;\n",
+          "new": "      game.doubleOfferedBy = AI;\n      game.cube.value *= 2;\n"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {
+        "check": "G24",
+        "aspect": "offeredcube",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "An offered double changes nothing on the cube until it's taken"
+        ],
+        "measured": [
+          "your state has the cube at 2 and in the middle"
         ]
       }
     }

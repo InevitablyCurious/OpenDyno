@@ -119,7 +119,7 @@
       ]
     },
     "checks": 5,
-    "expect": { "told": { "check": "P702", "aspect": "stacked", "stage": 1}, "text": { "first": { "must": ["tell them apart — I expect each drawn piece on its own spot"] }, "repeat": { "must": ["still drawn on the same spot, so I can't tell them apart"] } }}
+    "expect": { "told": { "check": "P702", "aspect": "stacked", "stage": 1}, "text": { "first": { "must": ["I expect each drawn piece on its own spot"] }, "repeat": { "must": ["still drawn on the same spot, so I can't tell them apart"] } }}
   },
   {
     "id": "BOARD-L2-STACK-OFF-CENTER",
@@ -164,7 +164,7 @@
       ]
     },
     "checks": 5,
-    "expect": { "told": { "check": "P801", "aspect": "cap", "stage": 1}, "text": { "first": { "must": ["them — I expect six at most, with the total on the top one"] }, "repeat": { "must": ["A point piled with pieces still shows too many of them"] } }}
+    "expect": { "told": { "check": "P801", "aspect": "cap", "stage": 1}, "text": { "first": { "must": ["I expect six at most, with the total on the top one"] }, "repeat": { "must": ["A point piled with pieces still shows too many of them"] } }}
   },
   {
     "id": "BOARD-L2-SEVEN-COUNT",

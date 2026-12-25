@@ -177,7 +177,7 @@
       "told": { "check": "P505", "aspect": "squished", "stage": 1 },
       "text": {
         "must": ["Some of the buttons' labels are", "cut off"],
-        "measured": ["the words don't fit on the button"]
+        "measured": ["the New Game button's words don't fit"]
       }
     }
   },

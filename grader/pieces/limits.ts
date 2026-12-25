@@ -77,6 +77,7 @@ export const LIMITS: Record<string, Limit> = {
   "P609.covered": { n: 0.10, spec: "01-board-and-side-panel.md", sentence: "Apart from a pop-up, no part of the page covers another. Checkers and dice may lie on the board, and a checker may lie on the next one in its stack." },
 
   // ---- Piece 7/8: checkers on points and tall stacks (07-checkers-in-place.md) ----
+  "P612.names": { n: 40, spec: "06-the-game-info.md", sentence: "Each score and pip count has its name beside it, no more than 40 px away, saying what it is and whose it is, like \"Your score\" or \"Computer's pips\"." },
   "P702.covered": { n: 0.10, spec: "01-board-and-side-panel.md", sentence: "Apart from a pop-up, no part of the page covers another. Checkers and dice may lie on the board, and a checker may lie on the next one in its stack." },
   "P703.side": { n: EXACT_PX, spec: "07-checkers-in-place.md", sentence: "A point's checkers stand in a straight line down the middle of the point, from the board's edge toward the middle." },
   "P703.past": { n: EXACT_PX, spec: "07-checkers-in-place.md", sentence: "The first stands against the board's edge, touching it or no more than 3 px in from it, and never over it." },

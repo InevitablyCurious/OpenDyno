@@ -972,5 +972,38 @@
         ]
       }
     }
+  },
+  {
+    "id": "BOARD-L3-BUTTONS-LIT-TOO-SOON",
+    "phase": "board",
+    "layer": 3,
+    "rule": "Run 1798162967's finished board lit Undo before a piece had moved and End Turn right after the roll. The spec greys a button the player can't use, and it was only read at the start of a game.",
+    "side": "white",
+    "spec": "pieces/05-the-buttons.md; chunk-03.md:14-16; grader/frontend/core.spec.ts F99",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "!(state.turn === \"white\" && state.phase === \"move\" && hasHistory());\n",
+          "new": "!(state.turn === \"white\" && state.phase === \"move\");\n"
+        }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "told": {
+        "check": "F99",
+        "stage": 11
+      },
+      "text": {
+        "must": [
+          "light up when I can't use them",
+          "Undo once I've moved a piece"
+        ],
+        "measured": [
+          "Undo was lit right after I rolled, before I'd moved anything"
+        ]
+      }
+    }
   }
 ]

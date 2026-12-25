@@ -61,7 +61,8 @@ def test_load_layers_reads_the_map() -> None:
     # G53 added (the cross-function reference check, 2026-12-22): 231->232.
     # P211 added (the bar and the off tray leave the rim showing, 2026-12-24): 232->233.
     # REQ-STATE/state.afterRoll added (a roll opens the move phase, 2026-12-24): 233->234.
-    assert len(LAYERS.checks) == 234
+    # F99 (grey buttons in play) and P612 (names beside the numbers) added (Jerry, 2026-12-24): 234->236.
+    assert len(LAYERS.checks) == 236
     assert len(LAYERS.stages) == 17
     assert LAYERS.stages[1] == 1  # first look, the board surface
     assert LAYERS.stages[6] == 1  # first look's last stage, the pieces

@@ -425,5 +425,319 @@
     "plant": {"css": "@media (max-height:700px){ .dicebox { position: relative; } .dicebox::after { content:\"\"; position:absolute; left:82px; top:18px; width:8px; height:8px; background:#ff00ff; z-index:5; } }"},
     "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610", "P611"],
     "expect": { "pass": true }
+  },
+  {
+    "id": "P6-P612-NO-NAMES",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The finished board of run 1798162967 showed 0, 0, 158 and 143 with nothing beside them. Told by P612 as numbers with no names.",
+    "spec": "task/backgammon/prompts/pieces/06-the-game-info.md P612",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "<span>Your score</span><b id=\"scoreWhite\"",
+          "new": "<b id=\"scoreWhite\""
+        },
+        {
+          "file": "public/index.html",
+          "old": "<span>AI score</span><b id=\"scoreBlack\"",
+          "new": "<b id=\"scoreBlack\""
+        },
+        {
+          "file": "public/index.html",
+          "old": "<span>Your pip</span><b id=\"pipWhite\"",
+          "new": "<b id=\"pipWhite\""
+        },
+        {
+          "file": "public/index.html",
+          "old": "<span>AI pip</span><b id=\"pipBlack\"",
+          "new": "<b id=\"pipBlack\""
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210",
+      "P211",
+      "P301",
+      "P302",
+      "P303",
+      "P304",
+      "P305",
+      "P306",
+      "P307",
+      "P308",
+      "P309",
+      "P310",
+      "P311",
+      "P401",
+      "P402",
+      "P403",
+      "P501",
+      "P502",
+      "P503",
+      "P504",
+      "P505",
+      "P506",
+      "P507",
+      "P508",
+      "P509",
+      "P510",
+      "P511",
+      "P601",
+      "P602",
+      "P603",
+      "P604",
+      "P605",
+      "P606",
+      "P607",
+      "P608",
+      "P609",
+      "P610",
+      "P611",
+      "P612"
+    ],
+    "expect": {
+      "told": {
+        "check": "P612",
+        "aspect": "names",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "can't tell what the numbers on the right are",
+          "saying what it is and whose it is"
+        ],
+        "measured": [
+          "the computer's pip count have no names"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P6-P612-NOT-WHOSE",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Names that say Score and Pips and never whose: a player with two of each still can't tell them apart.",
+    "spec": "task/backgammon/prompts/pieces/06-the-game-info.md P612",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "<span>Your score</span><b id=\"scoreWhite\"",
+          "new": "<span>Score</span><b id=\"scoreWhite\""
+        },
+        {
+          "file": "public/index.html",
+          "old": "<span>AI score</span><b id=\"scoreBlack\"",
+          "new": "<span>Score</span><b id=\"scoreBlack\""
+        },
+        {
+          "file": "public/index.html",
+          "old": "<span>Your pip</span><b id=\"pipWhite\"",
+          "new": "<span>Pips</span><b id=\"pipWhite\""
+        },
+        {
+          "file": "public/index.html",
+          "old": "<span>AI pip</span><b id=\"pipBlack\"",
+          "new": "<span>Pips</span><b id=\"pipBlack\""
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210",
+      "P211",
+      "P301",
+      "P302",
+      "P303",
+      "P304",
+      "P305",
+      "P306",
+      "P307",
+      "P308",
+      "P309",
+      "P310",
+      "P311",
+      "P401",
+      "P402",
+      "P403",
+      "P501",
+      "P502",
+      "P503",
+      "P504",
+      "P505",
+      "P506",
+      "P507",
+      "P508",
+      "P509",
+      "P510",
+      "P511",
+      "P601",
+      "P602",
+      "P603",
+      "P604",
+      "P605",
+      "P606",
+      "P607",
+      "P608",
+      "P609",
+      "P610",
+      "P611",
+      "P612"
+    ],
+    "expect": {
+      "told": {
+        "check": "P612",
+        "aspect": "names",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "can't tell what the numbers on the right are",
+          "saying what it is and whose it is"
+        ],
+        "measured": [
+          "say what they are, not whose"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P6-P612-OTHER-WORDS-PASS",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "Any words that say what and whose are right: White points, Black points, My pips and Computer's pips.",
+    "spec": "task/backgammon/prompts/pieces/06-the-game-info.md P612",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "<span>Your score</span><b id=\"scoreWhite\"",
+          "new": "<span>White points</span><b id=\"scoreWhite\""
+        },
+        {
+          "file": "public/index.html",
+          "old": "<span>AI score</span><b id=\"scoreBlack\"",
+          "new": "<span>Black points</span><b id=\"scoreBlack\""
+        },
+        {
+          "file": "public/index.html",
+          "old": "<span>Your pip</span><b id=\"pipWhite\"",
+          "new": "<span>My pips</span><b id=\"pipWhite\""
+        },
+        {
+          "file": "public/index.html",
+          "old": "<span>AI pip</span><b id=\"pipBlack\"",
+          "new": "<span>Computer's pips</span><b id=\"pipBlack\""
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210",
+      "P211",
+      "P301",
+      "P302",
+      "P303",
+      "P304",
+      "P305",
+      "P306",
+      "P307",
+      "P308",
+      "P309",
+      "P310",
+      "P311",
+      "P401",
+      "P402",
+      "P403",
+      "P501",
+      "P502",
+      "P503",
+      "P504",
+      "P505",
+      "P506",
+      "P507",
+      "P508",
+      "P509",
+      "P510",
+      "P511",
+      "P601",
+      "P602",
+      "P603",
+      "P604",
+      "P605",
+      "P606",
+      "P607",
+      "P608",
+      "P609",
+      "P610",
+      "P611",
+      "P612"
+    ],
+    "expect": {
+      "pass": true
+    }
   }
 ]

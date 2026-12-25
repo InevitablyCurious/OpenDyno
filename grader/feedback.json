@@ -2612,7 +2612,7 @@
       "repeat": "Their measurements of the page again: {measured}. The spec has the whole board on the screen, with nothing to scroll."
     },
     "P107.scroll": {
-      "first": "I have to scroll to see the whole game.",
+      "first": "I have to scroll to see the whole game: {seen|the page is bigger than my window}.",
       "repeat": "I still have to scroll to see the whole game: {seen|the page is bigger than my window}."
     },
     "P108.changed": {
@@ -2624,7 +2624,7 @@
       "repeat": "Their measurements again: {measured} — the board still shrinks well below the room the window gives it. The spec has the board fill at least 65% of the window's width or of its height at any window size."
     },
     "P108.fit": {
-      "first": "When I change the shape of my browser window — shorter, narrower or bigger — the board runs off the screen.",
+      "first": "When I change the shape of my browser window — shorter, narrower or bigger — the board runs off the screen: {seen|I can't see all of it}.",
       "repeat": "Changed my window's shape again and the board still runs off the screen: {seen|I can't see all of it}."
     },
     "P108.gone": {
@@ -2728,15 +2728,15 @@
       "repeat": "Their checks of the page again: {measured}. The spec has no part of the page cover another."
     },
     "P303.order": {
-      "first": "The points aren't laid out in the right order — I expect 13 to 24 running left to right along the top, and 12 down to 1 running left to right along the bottom.",
+      "first": "The points aren't laid out in the right order: {seen|they don't run the way I count them}. I expect 13 to 24 running left to right along the top, and 12 down to 1 running left to right along the bottom.",
       "repeat": "Looked the board over again and the points are still in the wrong order: {seen|they don't run the way I count them}. I expect 13 to 24 running left to right along the top, and 12 down to 1 running left to right along the bottom."
     },
     "P304.outwardtop": {
-      "first": "The triangles in the top row point the wrong way, up toward the edge of the board — I expect each one's wide end at the top edge and its tip pointing down toward the middle.",
+      "first": "The triangles in the top row point the wrong way, up toward the edge of the board: {seen|the wide end is on the inside}. I expect each one's wide end at the top edge and its tip pointing down toward the middle.",
       "repeat": "The triangles in the top row still point up toward the edge: {seen|the wide end is on the inside}. I expect each one's wide end at the top edge and its tip pointing down toward the middle."
     },
     "P304.outwardbottom": {
-      "first": "The triangles in the bottom row point the wrong way, down toward the edge of the board — I expect each one's wide end at the bottom edge and its tip pointing up toward the middle.",
+      "first": "The triangles in the bottom row point the wrong way, down toward the edge of the board: {seen|the wide end is on the inside}. I expect each one's wide end at the bottom edge and its tip pointing up toward the middle.",
       "repeat": "The triangles in the bottom row still point down toward the edge: {seen|the wide end is on the inside}. I expect each one's wide end at the bottom edge and its tip pointing up toward the middle."
     },
     "P304.stripe": {
@@ -2744,7 +2744,7 @@
       "repeat": "Every point is still a solid stripe of colour from the edge to the middle, not a triangle — wide at the board's edge, narrowing to a tip toward the middle, and standing out from the board."
     },
     "P304.float": {
-      "first": "The triangles don't sit at the edge of the board — I expect each triangle's wide end right at the edge.",
+      "first": "The triangles don't sit at the edge of the board: {seen|there's a gap at the edge}. I expect each triangle's wide end right at the edge.",
       "repeat": "The triangles still don't sit at the edge of the board: {seen|there's a gap at the edge}. I expect each triangle's wide end right at the edge."
     },
     "P304.shape": {
@@ -2760,7 +2760,7 @@
       "repeat": "Their measurements again: {measured} — the points still aren't all the same length."
     },
     "P306.touching": {
-      "first": "The triangles on the two sides of the middle touch or overlap — I expect a gap about an eighth of the board's height between each top triangle's tip and the tip straight across from it.",
+      "first": "The triangles on the two sides of the middle touch or overlap: {seen|the tips meet}. I expect a gap about an eighth of the board's height between each top triangle's tip and the tip straight across from it.",
       "repeat": "The triangles on the two sides of the middle still touch or overlap: {seen|the tips meet}. I expect a gap about an eighth of the board's height between each top triangle's tip and the tip straight across from it."
     },
     "P306.tooclose": {
@@ -2816,7 +2816,7 @@
       "repeat": "The points are still all one colour — I expect them to alternate between two colours."
     },
     "P402.alike": {
-      "first": "Some neighbouring points are the same colour — I expect the points to alternate between two colours.",
+      "first": "Some neighbouring points are the same colour: {seen|two side by side match}. I expect the points to alternate between two colours.",
       "repeat": "Some neighbouring points are still the same colour: {seen|two side by side match}. I expect the points to alternate between two colours."
     },
     "P403.alike": {
@@ -2848,11 +2848,11 @@
       "repeat": "I still can't find where to choose the difficulty — I expect it on screen all the time."
     },
     "P502.cutoff": {
-      "first": "Some of the buttons or game info on the right are cut off by the edge of the window.",
+      "first": "Some of the buttons or game info on the right are cut off by the edge of the window: {seen|part of one is past it}.",
       "repeat": "Some of the buttons or game info are still cut off by the edge of the window: {seen|part of one is past it}."
     },
     "P502.onboard": {
-      "first": "Some of the buttons or game info sit on top of the board.",
+      "first": "Some of the buttons or game info sit on top of the board: {seen|one covers part of it}.",
       "repeat": "Some of the buttons or game info still sit on top of the board: {seen|one covers part of it}."
     },
     "P503.side": {
@@ -2860,11 +2860,11 @@
       "repeat": "Still not everything is on the right of the board: I find {seen|some of them} somewhere else on the page."
     },
     "P504.names": {
-      "first": "Some of the buttons aren't labelled with their names — I expect them to read Roll, Double, Undo, End Turn and New Game.",
+      "first": "Some of the buttons aren't labelled with their names: {seen|the names aren't on them}. I expect them to read Roll, Double, Undo, End Turn and New Game.",
       "repeat": "Some of the buttons still aren't labelled with their names: {seen|the names aren't on them}. I expect them to read Roll, Double, Undo, End Turn and New Game."
     },
     "P505.squished": {
-      "first": "Some of the buttons' labels are cut off — the words don't fit on the button.",
+      "first": "Some of the buttons' labels are cut off: {seen|the words don't fit}.",
       "repeat": "Some of the buttons' labels are still cut off: {seen|the words don't fit}."
     },
     "P506.small": {
@@ -2876,19 +2876,19 @@
       "repeat": "Their measurements again: {measured} — the buttons still aren't the same size."
     },
     "P508.overlap": {
-      "first": "Some of the buttons overlap each other.",
+      "first": "Some of the buttons overlap each other: {seen|one is drawn over another}.",
       "repeat": "Some of the buttons still overlap each other: {seen|one is drawn over another}."
     },
     "P510.gone": {
-      "first": "When I change the shape of my browser window, some of the buttons disappear.",
+      "first": "When I change the shape of my browser window, some of the buttons disappear: {seen|one I had before is gone}.",
       "repeat": "Changed my window's shape again and some buttons still disappear: {seen|one I had before is gone}."
     },
     "P510.squashed": {
-      "first": "When I change the shape of my browser window, the buttons get squashed and their names are cut off.",
+      "first": "When I change the shape of my browser window, the buttons get squashed and their names are cut off: {seen|the words don't fit}.",
       "repeat": "Changed my window's shape again and the buttons are still squashed, their names cut off: {seen|the words don't fit}."
     },
     "P510.cutoff": {
-      "first": "When I change the shape of my browser window, some of the buttons are cut off by the edge of the window.",
+      "first": "When I change the shape of my browser window, some of the buttons are cut off by the edge of the window: {seen|part of one is past it}.",
       "repeat": "Changed my window's shape again and some buttons are still cut off by the edge: {seen|part of one is past it}."
     },
     "P601.pipwhite": {
@@ -2912,11 +2912,11 @@
       "repeat": "I still can't see the score — I expect it on screen all the time."
     },
     "P602.cutoff": {
-      "first": "Some of the buttons or game info on the right are cut off by the edge of the window.",
+      "first": "Some of the buttons or game info on the right are cut off by the edge of the window: {seen|part of one is past it}.",
       "repeat": "Some of the buttons or game info are still cut off by the edge of the window: {seen|part of one is past it}."
     },
     "P602.onboard": {
-      "first": "Some of the buttons or game info sit on top of the board.",
+      "first": "Some of the buttons or game info sit on top of the board: {seen|one covers part of it}.",
       "repeat": "Some of the buttons or game info still sit on top of the board: {seen|one covers part of it}."
     },
     "P602.side": {
@@ -2952,11 +2952,11 @@
       "repeat": "Their checks of the page again: {measured}. The spec has the message on screen read the API's `message`, word for word."
     },
     "P609.gone": {
-      "first": "When I change the shape of my browser window, some of the game info disappears.",
+      "first": "When I change the shape of my browser window, some of the game info disappears: {seen|something I had before is gone}.",
       "repeat": "Changed my window's shape again and some of the game info still disappears: {seen|something I had before is gone}."
     },
     "P609.cutoff": {
-      "first": "When I change the shape of my browser window, some of the game info is cut off by the edge of the window.",
+      "first": "When I change the shape of my browser window, some of the game info is cut off by the edge of the window: {seen|part of one is past it}.",
       "repeat": "Changed my window's shape again and some of the game info is still cut off by the edge: {seen|part of one is past it}."
     },
     "P110.page": {
@@ -3008,7 +3008,7 @@
       "repeat": "I still can't see the pieces properly — some are hidden or cut off."
     },
     "P702.stacked": {
-      "first": "Pieces in a stack are drawn on the same spot, so I can't tell them apart — I expect each drawn piece on its own spot.",
+      "first": "Pieces in a stack are drawn on the same spot, so I can't tell them apart: {seen|a stack shows as one piece}. I expect each drawn piece on its own spot.",
       "repeat": "Pieces in a stack are still drawn on the same spot, so I can't tell them apart: {seen|a stack shows as one piece}. I still expect each drawn piece on its own spot."
     },
     "P702.clipped": {
@@ -3016,7 +3016,7 @@
       "repeat": "Some of the pieces are still cut off: {seen|part of one is missing}. I still expect to see each drawn piece as a whole circle."
     },
     "P703.place": {
-      "first": "The checkers don't sit on their points — they're drawn off to the side or floating in the wrong place; I expect each stack to stand as a single straight column of pieces on its point.",
+      "first": "The checkers don't sit on their points — they're drawn off to the side or floating in the wrong place: {seen|they're nearer another point}. I expect each stack to stand as a single straight column of pieces on its point.",
       "repeat": "Fresh game again, and the checkers still don't sit on their points — still drawn off to the side or floating in the wrong place: {seen|they're nearer another point}. I expect each stack to stand as a single straight column of pieces on its point."
     },
     "P703.offboard": {
@@ -3024,15 +3024,15 @@
       "repeat": "Some of my pieces are still drawn off the edge of the board: {seen|they're past it}. I expect each stack to start right at the edge, the whole first piece on the board, and go from there toward the middle."
     },
     "P703.side": {
-      "first": "The pieces do not sit perfectly on center of their point, they are off to one side.",
+      "first": "The pieces do not sit perfectly on center of their point, they are off to one side: {seen|they're not on the middle of it}.",
       "repeat": "The pieces still do not sit perfectly on center of their point, they are off to one side: {seen|they're not on the middle of it}."
     },
     "P703.up": {
-      "first": "Some pieces for the bottom points are drawn too far up the board, away from their point.",
+      "first": "Some pieces for the bottom points are drawn too far up the board, away from their point: {seen|they're away from their points}.",
       "repeat": "Some pieces for the bottom points are still drawn too far up the board: {seen|they're away from their points}."
     },
     "P703.down": {
-      "first": "Some pieces for the top points are drawn too far down the board, away from their point.",
+      "first": "Some pieces for the top points are drawn too far down the board, away from their point: {seen|they're away from their points}.",
       "repeat": "Some pieces for the top points are still drawn too far down the board: {seen|they're away from their points}."
     },
     "P703.rim": {
@@ -3044,7 +3044,7 @@
       "repeat": "Some of my pieces still hang over the edge of the board: {seen|they're past the end of their point}. I expect each stack to start right at the edge, the whole first piece on the board, and go from there toward the middle."
     },
     "P704.round": {
-      "first": "The pieces aren't perfect circles.",
+      "first": "The pieces aren't perfect circles: {seen|not all of them are round}.",
       "repeat": "The pieces still aren't perfect circles: {seen|not all of them are round}."
     },
     "P705.big": {
@@ -3088,11 +3088,11 @@
       "repeat": "Their checks of the page again: {measured}. The spec has white's checkers `#F4EBD9` and black's `#1C1C1E`, with more than half of each checker in its own colour."
     },
     "P708.missing": {
-      "first": "When I change the shape of my browser window, some of my pieces disappear from the board.",
+      "first": "When I change the shape of my browser window, some of my pieces disappear from the board: {seen|I count fewer than before}.",
       "repeat": "Changed my window's shape again and pieces still disappear from the board: {seen|I count fewer than before}."
     },
     "P708.place": {
-      "first": "When I change the shape of my browser window, the pieces don't move with the board — they end up away from their points.",
+      "first": "When I change the shape of my browser window, the pieces don't move with the board — they end up away from their points: {seen|they're not over them}.",
       "repeat": "Changed my window's shape again and the pieces still end up away from their points: {seen|they're not over them}."
     },
     "P708.uneven": {
@@ -3104,7 +3104,7 @@
       "repeat": "Their checks of the page again: {measured}. The spec renders everything from the serialized state, so what's on screen matches the API."
     },
     "P801.cap": {
-      "first": "A point piled with pieces shows too many of them — I expect six at most, with the total on the top one.",
+      "first": "A point piled with pieces shows too many of them: {seen|I can see more than six}. I expect six at most, with the total on the top one.",
       "repeat": "A point piled with pieces still shows too many of them: {seen|I can see more than six}. I expect six at most, with the total on the top one."
     },
     "P801.few": {
@@ -3112,7 +3112,7 @@
       "repeat": "A point piled high with pieces still isn't drawn so I can see how many are there."
     },
     "P802.count": {
-      "first": "A point piled with pieces doesn't show me how many are there.",
+      "first": "A point piled with pieces doesn't show me how many are there: {seen|I can't find the number}. I expect the total on the top one.",
       "repeat": "A point piled with pieces still doesn't show me how many are there: {seen|I can't find the number}. I expect the total on the top one."
     },
     "P802.spot": {
@@ -3124,7 +3124,7 @@
       "repeat": "Their measurements of the page again: {measured}. The spec has six on a point sit a little tighter: the steps are shorter than in a smaller stack, but at least 60% of a checker's width."
     },
     "P804.place": {
-      "first": "The checkers don't sit on their points — they're drawn off to the side or floating in the wrong place; I expect each stack to stand as a single straight column of pieces on its point.",
+      "first": "The checkers don't sit on their points — they're drawn off to the side or floating in the wrong place: {seen|they're nearer another point}. I expect each stack to stand as a single straight column of pieces on its point.",
       "repeat": "Fresh game again, and the checkers still don't sit on their points — still drawn off to the side or floating in the wrong place: {seen|they're nearer another point}. I expect each stack to stand as a single straight column of pieces on its point."
     },
     "P804.cascade": {
@@ -3136,15 +3136,15 @@
       "repeat": "Some of my pieces are still drawn off the edge of the board: {seen|they're past it}. I expect each stack to start right at the edge, the whole first piece on the board, and go from there toward the middle."
     },
     "P804.side": {
-      "first": "The pieces do not sit perfectly on center of their point, they are off to one side.",
+      "first": "The pieces do not sit perfectly on center of their point, they are off to one side: {seen|they're not on the middle of it}.",
       "repeat": "The pieces still do not sit perfectly on center of their point, they are off to one side: {seen|they're not on the middle of it}."
     },
     "P804.up": {
-      "first": "Some pieces for the bottom points are drawn too far up the board, away from their point.",
+      "first": "Some pieces for the bottom points are drawn too far up the board, away from their point: {seen|they're away from their points}.",
       "repeat": "Some pieces for the bottom points are still drawn too far up the board: {seen|they're away from their points}."
     },
     "P804.down": {
-      "first": "Some pieces for the top points are drawn too far down the board, away from their point.",
+      "first": "Some pieces for the top points are drawn too far down the board, away from their point: {seen|they're away from their points}.",
       "repeat": "Some pieces for the top points are still drawn too far down the board: {seen|they're away from their points}."
     },
     "P804.rim": {
@@ -3180,7 +3180,7 @@
       "repeat": "Their measurements of the page again: {measured}. The spec has a checker on the bar the same size as the ones on the points."
     },
     "P902.stacked": {
-      "first": "Pieces in a stack are drawn on the same spot, so I can't tell them apart — I expect each drawn piece on its own spot.",
+      "first": "Pieces in a stack are drawn on the same spot, so I can't tell them apart: {seen|a stack shows as one piece}. I expect each drawn piece on its own spot.",
       "repeat": "Pieces in a stack are still drawn on the same spot, so I can't tell them apart: {seen|a stack shows as one piece}. I still expect each drawn piece on its own spot."
     },
     "P903.off": {
@@ -3204,7 +3204,7 @@
       "repeat": "The pieces I bear off still land in the computer's end of the tray. I expect my pieces to start on my side of the board and stack inward towards the middle accumulating inside the bear off tray, and for my opponent their pieces stack on their end of the board and stack inward towards the middle accumulating inside the bear off tray."
     },
     "P906.stacked": {
-      "first": "Pieces in a stack are drawn on the same spot, so I can't tell them apart — I expect each drawn piece on its own spot.",
+      "first": "Pieces in a stack are drawn on the same spot, so I can't tell them apart: {seen|a stack shows as one piece}. I expect each drawn piece on its own spot.",
       "repeat": "Pieces in a stack are still drawn on the same spot, so I can't tell them apart: {seen|a stack shows as one piece}. I still expect each drawn piece on its own spot."
     },
     "P901.line": {
@@ -3270,6 +3270,18 @@
     "G24.droppedwords": {
       "first": "Their checks: {measured}. The message tells the player what happened: the side that turns a double down is the one that declines and loses, and the other side has won.",
       "repeat": "Their checks again: {measured}. The message tells the player what happened: the side that turns a double down is the one that declines and loses, and the other side has won."
+    },
+    "P612.names": {
+      "first": "I can't tell what the numbers on the right are: {seen|they have no names}. I expect each score and pip count to have its name beside it, saying what it is and whose it is, like \"Your score\" or \"Computer's pips\".",
+      "repeat": "I still can't tell what the numbers on the right are: {seen|they have no names}. I expect each score and pip count to have its name beside it, saying what it is and whose it is, like \"Your score\" or \"Computer's pips\"."
+    },
+    "G24.offeredcube": {
+      "first": "Their checks of your server: {measured}. An offered double changes nothing on the cube until it's taken: then it's worth twice as much, and whoever took it owns it.",
+      "repeat": "Their checks again: {measured}. An offered double changes nothing on the cube until it's taken: then it's worth twice as much, and whoever took it owns it."
+    },
+    "F99": {
+      "first": "Buttons light up when I can't use them: {seen|one was lit with nothing for it to do}. I expect a button to stay grey until I can use it: Roll when it's time to roll, Double before I roll, Undo once I've moved a piece, End Turn once there's nothing left to play.",
+      "repeat": "Buttons still light up when I can't use them: {seen|one was lit with nothing for it to do}. I expect a button to stay grey until I can use it: Roll when it's time to roll, Double before I roll, Undo once I've moved a piece, End Turn once there's nothing left to play."
     }
   }
 }

@@ -627,10 +627,9 @@ describe("Backgammon backend server-path integrity", () => {
   // M24: accepting the computer's double makes the cube 2, owned by the player.
   it("[G24] REQ-CUBE-ACCEPT — accepting the computer's double makes the cube 2", async () => {
     // Reached the way a game reaches it: white ends its turn, and the computer,
-    // well ahead in a race on hard, offers on its own turn. The spec does not say whether the cube doubles at the offer or at the take;
-    // an offer injected at cube 1 suits only the second (run 1793627441's server
-    // doubled at the offer, showed 2 after the take, and was told "the cube
-    // stayed at one"). Either way the taken cube is 2 and the player's.
+    // well ahead in a race on hard, offers on its own turn. The cube waits for the
+    // answer: "An offered double changes nothing on the cube until it's taken"
+    // (chunk-03, Jerry 2026-12-24; before that a server could double at the offer).
     // The race is one the build itself doubles on: the win-chance formula is
     // the build's, so a fixed race sits inside its window for some formulas and
     // below it for others (run 1793743564 round 4 rated black 0.77 here, held
@@ -641,6 +640,11 @@ describe("Backgammon backend server-path integrity", () => {
         ? "[aspect: lost] [needs: G12 G35 G40] the computer's own cube function said double, and its turn never offered it"
         : "[aspect: never] [needs: G12 G35 G40] the computer never offered a double";
     expect(play.phase, noOffer).toBe("doubleOffered");
+    const whose = play.cube?.owner === "white" ? "the player's" : play.cube?.owner === "black" ? "the computer's" : "in the middle";
+    expect(
+      play.cube?.value === valueBeforeOffer && (play.cube?.owner ?? null) === null,
+      `[aspect: offeredcube] the computer offers a double with the cube at ${valueBeforeOffer} in the middle, and while the offer waits for an answer your state has the cube at ${play.cube?.value} and ${whose}`,
+    ).toBe(true);
     // A leftover doubleOfferedBy is not a fault — the spec never says the field
     // is emptied on an answer — so "ignored" means NOTHING moved. Read the state
     // before the answer and compare after: phase, the cube's value and owner,
