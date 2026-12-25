@@ -1,0 +1,96 @@
+"""F98: a failed whole game is played again before the build hears of it.
+
+Our own board failed "playing a whole game to a winner" in two grader rebuilds
+(2026-12-24 02:14, 2026-12-25 06:00) and wins every other time, ten of ten on the
+same seed. The player had stopped before its first move; the reason was thrown away,
+and it was mapped to "the game stopped" — a complaint about the build. A correct
+build would have been told its game stopped partway.
+
+Now the same scripted game is played a second time: a fault of the build comes back, a
+hiccup doesn't. A failure with no words of its own is said as it came, and one before
+the page is open is never the build's (grader/driver/game.mjs `opened`).
+
+Each case runs the real spec with a stand-in driver (BENCH_DRIVER) that answers from a
+script, so it takes seconds, not two games.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[1]
+GRADER = REPO / "grader"
+WIN = {"outcome": "win", "kind": "game", "winner": "white", "wallMs": 1, "stepLog": []}
+ODD = {
+    "outcome": "fail",
+    "kind": "build",
+    "wallMs": 1,
+    "failureText": "page.goto: net::ERR_SOMETHING_NEW",
+    "stepLog": [],
+}
+SETUP = {**ODD, "kind": "setup"}
+
+pytestmark = pytest.mark.skipif(
+    not (GRADER / "node_modules/@playwright/test").exists()
+    or shutil.which("npx") is None,
+    reason="the grader's node packages are not installed",
+)
+
+
+def _run(tmp_path: Path, plays: list[dict]) -> tuple[str, str]:
+    driver = tmp_path / "driver.mjs"
+    count = tmp_path / "count"
+    driver.write_text(
+        "import fs from 'node:fs';\n"
+        f"const plays = {json.dumps(plays)}, at = {json.dumps(str(count))};\n"
+        "const n = fs.existsSync(at) ? Number(fs.readFileSync(at, 'utf8')) : 0;\n"
+        "fs.writeFileSync(at, String(n + 1));\n"
+        "console.log(JSON.stringify(plays[Math.min(n, plays.length - 1)]));\n"
+    )
+    out = subprocess.run(
+        ["npx", "playwright", "test", "-g", r"\[F98\]", "--reporter=line"]
+        + [f"--output={tmp_path / 'out'}", "--workers=1"],
+        cwd=GRADER,
+        env={
+            **os.environ,
+            "BENCH_DRIVER": str(driver),
+            "BENCH_TARGET": str(REPO / "task/backgammon/golden"),
+        },
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    return out.stdout + out.stderr, count.read_text()
+
+
+def test_a_hiccup_is_played_again_and_never_told(tmp_path: Path) -> None:
+    text, plays = _run(tmp_path, [ODD, WIN])
+    assert plays == "2" and re.search(r"\b1 passed\b", text), text[-1500:]
+    # The reason is kept where the operator can read it.
+    assert "first play: build page.goto: net::ERR_SOMETHING_NEW (0 steps)" in text
+
+
+def test_a_fault_that_comes_back_is_told_as_it_came(tmp_path: Path) -> None:
+    text, plays = _run(tmp_path, [ODD])
+    assert plays == "2" and re.search(r"\b1 failed\b", text), text[-1500:]
+    assert '[aspect: stopped] it broke with "page.goto: net::ERR_SOMETHING_NEW"' in text
+    assert "the game stopped" not in text
+
+
+def test_a_game_that_never_started_is_not_the_builds(tmp_path: Path) -> None:
+    text, plays = _run(tmp_path, [SETUP])
+    assert plays == "2" and re.search(r"\b1 skipped\b", text), text[-1500:]
+
+
+def test_the_player_blames_the_build_only_once_the_page_is_open() -> None:
+    game = (GRADER / "driver/game.mjs").read_text(encoding="utf-8")
+    opened = game.index("opened = true;")
+    assert game.index("await rt.openPage(browser, baseUrl)") < opened
+    assert re.search(r'!opened \|\| e\?\.kind === "setup"', game)

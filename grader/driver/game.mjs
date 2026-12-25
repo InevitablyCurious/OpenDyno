@@ -99,6 +99,7 @@ export async function playGame(options) {
   let outcome = "fail",
     winner = null,
     winType = null,
+    opened = false,
     failureText = null,
     kind = "build";
   let finalState = null;
@@ -588,6 +589,8 @@ export async function playGame(options) {
     browser = await rt.launchBrowser(headless);
     page = await rt.openPage(browser, baseUrl);
     rt.registerCleanupHooks(browser, handle, harness);
+    // From here on the page is open and what goes wrong is the game's.
+    opened = true;
     rssSamples.push({ step: 0, rss: process.memoryUsage().rss });
 
     // Initial board consistency: the page renders after its own first
@@ -778,7 +781,10 @@ export async function playGame(options) {
     // data-testid affordances it reads) were not met — not a build fault.
     // Else the build did not deliver.
     kind =
-      e?.kind === "setup" || /^HARNESS INFRA/.test(failureText)
+      // The server, the browser or the page never came up: other checks judge that of
+      // every build, and nothing was played here (12-25: our own board "stopped" in a
+      // grader rebuild with no step taken, and the reason was thrown away).
+      !opened || e?.kind === "setup" || /^HARNESS INFRA/.test(failureText)
         ? "setup"
         : "build";
     if (workDir) {

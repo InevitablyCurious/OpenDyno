@@ -84,8 +84,12 @@ function stoppedMessage(result: DriverResult): string {
     [/\bglobal clock exceeded\b/, "the game went on without ever ending"],
     [/\bpage did not render the state\b/, "the board never caught up with the game"],
     [/\bwin popup not shown\b/, "the game ended but never told me I won"],
+    [/\bno white piece on the bar could be clicked\b/, "I had a piece on the bar and couldn't click it"],
+    [/\bno hint at destination\b/, "I picked up a piece and no hint came for the point it could go to"],
+    [/\bwas not measurable\b/, "the point I went to click wasn't on the screen"],
   ];
-  let difference = "the game stopped";
+  // A failure with no words here is said as it came, never as "the game stopped".
+  let difference = `it broke with "${shortReason(failureText)}"`;
   for (const [pattern, phrase] of differences) {
     if (pattern.test(failureText)) {
       difference = phrase;
@@ -98,7 +102,7 @@ function stoppedMessage(result: DriverResult): string {
 }
 
 test("[F98] REQ-WHOLE-GAME — playing a whole game to a winner", () => {
-  test.setTimeout(360_000);
+  test.setTimeout(700_000);
 
   const target = (process.env.BENCH_TARGET ?? "").trim();
   if (!target) {
@@ -106,26 +110,28 @@ test("[F98] REQ-WHOLE-GAME — playing a whole game to a winner", () => {
     return;
   }
 
-  const proc = spawnSync(
-    "node",
-    [driverPath(), "--seed", "12345", "--target", target, "--json", "--max-wall-ms", "300000"],
-    {
-      cwd: GRADER_DIR,
-      encoding: "utf8",
-      maxBuffer: 64 * 1024 * 1024,
-      timeout: 330_000,
-    },
-  );
+  const play = (): DriverResult | string => {
+    const proc = spawnSync(
+      "node",
+      [driverPath(), "--seed", "12345", "--target", target, "--json", "--max-wall-ms", "300000"],
+      { cwd: GRADER_DIR, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 330_000 },
+    );
+    if (proc.error) return shortReason(proc.error.message ?? String(proc.error));
+    return parseDriverJson(proc.stdout ?? "") ?? shortReason((proc.stderr || proc.stdout || "the driver printed no JSON line").toString());
+  };
+  const why = (r: DriverResult | string): string => (typeof r === "string" ? r : `${r.kind ?? ""} ${shortReason(r.failureText)} (${r.stepLog?.length ?? 0} steps)`);
 
-  if (proc.error) {
-    test.skip(true, "grader whole-game driver unavailable: " + shortReason(proc.error.message ?? String(proc.error)));
-    return;
+  // The same game is played again before anything is said of it: the dice are scripted,
+  // so a fault of the build comes back, and a hiccup of the player or the machine doesn't
+  // (our own board failed one grade in dozens, 12-24 and 12-25). Both reasons are printed.
+  let result = play();
+  if (typeof result === "string" || String(result.outcome) !== "win") {
+    console.log("[F98] whole-game driver, first play: " + why(result));
+    result = play();
+    if (typeof result === "string" || String(result.outcome) !== "win") console.log("[F98] whole-game driver, second play: " + why(result));
   }
-
-  const result = parseDriverJson(proc.stdout ?? "");
-  if (!result) {
-    const printed = (proc.stderr || proc.stdout || "the driver printed no JSON line").toString();
-    test.skip(true, "grader whole-game driver unavailable: " + shortReason(printed));
+  if (typeof result === "string") {
+    test.skip(true, "grader whole-game driver unavailable: " + result);
     return;
   }
 
