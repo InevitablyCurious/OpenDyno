@@ -86,6 +86,8 @@ from .bootstrap import BootstrapMixin
 from .stages import (
     LayerMap,
     Stage,
+    AspectAsk,
+    asked_after,
     aspect_order,
     check_id,
     finding_message,
@@ -234,12 +236,33 @@ def _code_unchanged_since_last_round(attempt_reports: list[dict[str, Any]]) -> b
 _LINE_ASPECT_RE = re.compile(r"\[aspect: ([a-z]+)\]")
 
 
+def _failing_aspects(problems: list[Any]) -> dict[str, list[str | None]]:
+    """check -> the aspects its findings name this round (None: its general line)."""
+    found: dict[str, list[str | None]] = {}
+    for p in problems:
+        if not isinstance(p, dict):
+            continue
+        m = _LINE_ASPECT_RE.search(finding_message(p.get("observed", "")))
+        aspects = found.setdefault(str(p.get("check", "")).strip(), [])
+        if (aspect := m.group(1) if m else None) not in aspects:
+            aspects.append(aspect)
+    return found
+
+
 def _regressed_checks(
     attempt_reports: list[dict[str, Any]],
     visible: list[dict[str, Any]],
     first_phase_of: Callable[[str], int] | None = None,
+    order: dict[str, dict[str, list[AspectAsk]]] | None = None,
 ) -> set[str]:
     """The checks told THIS round that PASSED the immediately-previous graded round.
+
+    Or that got further last round than they get now: a test stops at its first
+    failing assertion, so one that failed on a LATER ask last time had passed the
+    one it fails on today (``order``, stages.aspect_order; the round's aspects are
+    ``failing_aspects`` on its record). Run 1798228214's turn waited for End Turn
+    after both numbers and ended by itself after one; the fix turned the two
+    round, and the model wasn't told it had broken what worked.
 
     A regression is the model's own fix undoing code that worked: the check is
     told this round (it is in ``visible``) and the previous round — which
@@ -295,18 +318,38 @@ def _regressed_checks(
         if str(p.get("check", "")).strip() not in prev_failed
     }
 
+    def aspect_of(p: dict[str, Any]) -> str | None:
+        m = _LINE_ASPECT_RE.search(finding_message(p.get("observed", "")))
+        return m.group(1) if m else None
+
+    if order:
+        before = prev.get("failing_aspects") or {}
+        by_check: dict[str, list[dict[str, Any]]] = {}
+        for p in checks:
+            by_check.setdefault(str(p.get("check", "")).strip(), []).append(p)
+
+        def got_past(p: dict[str, Any]) -> bool:
+            check, aspect = str(p.get("check", "")).strip(), aspect_of(p)
+            was = before.get(check) or []
+            return (
+                aspect is not None
+                and p in eligible
+                and aspect not in was
+                and any(
+                    b and asked_after(order, check_id(check) or "", b, aspect)
+                    for b in was
+                )
+            )
+
+        regressed |= {c for c, ps in by_check.items() if all(got_past(p) for p in ps)}
+
     # A line belongs to a gate id and aspect, not to one check: while another
     # check of the same line failed last round too, the line is still broken,
     # not newly so (run 1793747894 round 2 told G12's line under "these were
     # working last time" and again under "I'm still seeing").
     def line(p: dict[str, Any]) -> tuple[str, str | None]:
         check = str(p.get("check", "")).strip()
-        aspect = (
-            m.group(1)
-            if (m := _LINE_ASPECT_RE.search(finding_message(p.get("observed", ""))))
-            else None
-        )
-        return (check_id(check) or check, aspect)
+        return (check_id(check) or check, aspect_of(p))
 
     still = {
         line(p) for p in checks if str(p.get("check", "")).strip() not in regressed
@@ -2176,6 +2219,10 @@ class ChallengeRunner(
                                 "conformed": conformed,
                                 "n_problems": len(problems),
                                 "failed_gates": failed_gates,
+                                # Which ask of its test each one failed on, so the
+                                # next round can tell a step that worked from one
+                                # that was never reached (_regressed_checks).
+                                "failing_aspects": _failing_aspects(problems),
                                 # The in-scope subset of the cumulative list
                                 # above: this round's layer only. Both are
                                 # published because they answer different
@@ -2763,6 +2810,7 @@ class ChallengeRunner(
                             attempt_reports,
                             stage_view.visible,
                             first_phase_of=first_graded_phase,
+                            order=self._aspect_order(),
                         )
                         # A line told again as "still" has failed every grade since it
                         # was first told, the last one too, so it was not working last

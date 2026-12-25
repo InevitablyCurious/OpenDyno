@@ -318,6 +318,43 @@ def test_regression_openers_are_not_the_graders_vocabulary() -> None:
         )
 
 
+TURN = "[F47] REQ-TURN — the turn waits for End Turn"
+
+
+def _turn(aspect: str) -> dict[str, str]:
+    return {"check": TURN, "observed": f"Error: [aspect: {aspect}] x"}
+
+
+def _round(state: str, *aspects: str) -> dict[str, object]:
+    return {
+        "verdict": "FAIL",
+        "failed_gates": [TURN],
+        "failing_aspects": {TURN: list(aspects)},
+        "state_hash": state,
+        "phase_index": 13,
+    }
+
+
+def test_a_step_the_last_round_got_past_was_working() -> None:
+    # Run 1798228214: the half-played turn ended by itself; the fix made the fully
+    # played one do it instead. The test had waited out the full turn last round.
+    order = R._aspect_order()
+    reports = [_round("a", "endshalf"), _round("b", "endsitself")]
+    assert _regressed_checks(reports, [_turn("endsitself")], order=order) == {TURN}
+    # The other way round the later step was never reached: nothing to say of it.
+    reports = [_round("a", "endsitself"), _round("b", "endshalf")]
+    assert _regressed_checks(reports, [_turn("endshalf")], order=order) == set()
+    # The same step twice is still broken, and unchanged code broke nothing.
+    reports = [_round("a", "endsitself"), _round("b", "endsitself")]
+    assert _regressed_checks(reports, [_turn("endsitself")], order=order) == set()
+    reports = [_round("a", "endshalf"), _round("a", "endsitself")]
+    assert _regressed_checks(reports, [_turn("endsitself")], order=order) == set()
+    # One finding of the check that isn't new keeps the whole check out of it.
+    reports = [_round("a", "endshalf"), _round("b", "endsitself", "endshalf")]
+    both = [_turn("endsitself"), _turn("endshalf")]
+    assert _regressed_checks(reports, both, order=order) == set()
+
+
 def test_a_line_another_check_kept_failing_is_still_not_regressed() -> None:
     # Two checks of one gate tell one line: one failed last round, the other
     # newly fails. The line is still broken, not newly so — told once, as still.

@@ -1,1 +1,1 @@
-My turn still ended by itself before I clicked End Turn: {seen|I wasn't done with it}. I expect my turn to wait for me to click End Turn, and to pass by itself only when my roll gives me no move at all.
+My turn still ended by itself before I clicked End Turn: {seen|I wasn't done with it}. Once I've played every number I can — both, or just one when the other has no move — I expect my turn to wait for me to click End Turn. It passes by itself only when my roll gives me no move at all.
