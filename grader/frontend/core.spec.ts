@@ -2089,7 +2089,9 @@ test("[F47] REQ-TURN — the turn waits for End Turn", async ({ page }) => {
   const undone = await readState(page);
   const words = ((await page.getByTestId("message").textContent()) ?? "").trim();
   if (undone.turn === "white" && (undone.legalMoves ?? []).length > 0) {
-    expect(
+    // Told beside what the turn does next, not in place of it: run 1798226143 had this and a
+    // half-played turn that ended by itself, and heard of the second a round later.
+    expect.soft(
       /no moves available/i.test(words),
       "[aspect: stalewords] [needs: G23 F45 P608] Undo gave me a move to play again, and the message still said there was none",
     ).toBe(false);

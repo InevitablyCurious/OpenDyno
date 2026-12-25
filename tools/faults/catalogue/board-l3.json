@@ -871,14 +871,14 @@
         "first": {
           "must": [
             "ended by itself",
-            "only pass by itself when I can't move at all",
+            "only pass by itself when my roll gives me no move at all",
             "waits for me to click End Turn"
           ]
         },
         "repeat": {
           "must": [
             "still ends by itself",
-            "only pass by itself when I can't move at all"
+            "only pass by itself when my roll gives me no move at all"
           ]
         }
       }

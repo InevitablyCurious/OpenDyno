@@ -1616,8 +1616,8 @@
       "repeat": "I doubled when I was well ahead again, and the game still didn't end. I expect the game to end there with me as the winner: a pop-up with the word \"win\" in its title, and a message saying the computer declined."
     },
     "F47": {
-      "first": "After I play my moves, my turn ends by itself before I click End Turn. I expect my turn to wait for me to click End Turn once I've played every number I can. It passes by itself only when I can't move at all.",
-      "repeat": "My turn still ends by itself after my moves, before I click End Turn. I expect my turn to wait for me to click End Turn once I've played every number I can. It passes by itself only when I can't move at all."
+      "first": "After I play my moves, my turn ends by itself before I click End Turn. I expect my turn to wait for me to click End Turn once I've played every number I can. It passes by itself only when my roll gives me no move at all.",
+      "repeat": "My turn still ends by itself after my moves, before I click End Turn. I expect my turn to wait for me to click End Turn once I've played every number I can. It passes by itself only when my roll gives me no move at all."
     },
     "F48.stuck": {
       "first": "When I roll and can't move, the turn goes over to the computer, but its turn never finishes — the game just sits there. I expect to see the computer's dice, about a second to read them, then its pieces moving one at a time, and then my turn.",
@@ -2276,8 +2276,8 @@
       "repeat": "After the opening roll, the screen still doesn't show the two dice of the side that rolled: {seen|I count a different number}. I expect exactly two dice after a roll, a double too, showing the numbers rolled, in the colour of the side that rolled."
     },
     "F97.faded": {
-      "first": "After my roll, I haven't played anything yet and my dice already look greyed out, as if they'd been played. I expect my dice at full strength until I've played them; only a die I've played greys out, or both when I can't move at all.",
-      "repeat": "After my roll, my dice still look greyed out before I've played anything: {seen|at least one of them}. I expect my dice at full strength until I've played them; only a die I've played greys out, or both when I can't move at all."
+      "first": "After my roll, I haven't played anything yet and my dice already look greyed out, as if they'd been played. I expect my dice at full strength until I've played them; only a die I've played greys out, or both when my roll gives me no move at all.",
+      "repeat": "After my roll, my dice still look greyed out before I've played anything: {seen|at least one of them}. I expect my dice at full strength until I've played them; only a die I've played greys out, or both when my roll gives me no move at all."
     },
     "G41": {
       "first": "Their checks of your server: your legalMoves leave out a number the player can play.",
@@ -2472,8 +2472,8 @@
       "repeat": "Your server still leaves out a move the player can make: {measured}. It lists every one of them."
     },
     "F47.endsitself": {
-      "first": "My turn ended by itself before I clicked End Turn. I expect my turn to wait for me to click End Turn once I've played every number I can. It passes by itself only when I can't move at all.",
-      "repeat": "My turn still ended by itself, before I clicked End Turn. I expect my turn to wait for me to click End Turn once I've played every number I can. It passes by itself only when I can't move at all."
+      "first": "My turn ended by itself before I clicked End Turn. I expect my turn to wait for me to click End Turn once I've played every number I can. It passes by itself only when my roll gives me no move at all.",
+      "repeat": "My turn still ended by itself, before I clicked End Turn. I expect my turn to wait for me to click End Turn once I've played every number I can. It passes by itself only when my roll gives me no move at all."
     },
     "F48.nopass": {
       "first": "After my roll left me no move, the turn never passed to the computer by itself. I expect my dice to stay up dimmed for about a second, so I can see why I can't move, and then the turn to pass to the computer by itself.",
@@ -3256,8 +3256,8 @@
       "repeat": "I played a move again, and hints still stay up for a piece I haven't picked: {seen|a hint was still there with nothing picked up}. I expect the hints to go once the move is played, and to come back only when I pick up a piece. Left up, one of them plays its move when I'm only trying to pick up another piece."
     },
     "F47.endshalf": {
-      "first": "My turn ended by itself before I clicked End Turn, after I'd played one of my two numbers and the other had no move. It should only pass by itself when I can't move at all; once I've played every number I can, it waits for me to click End Turn.",
-      "repeat": "My turn still ends by itself when I've played one number and the other has no move: {seen|I hadn't clicked End Turn}. It should only pass by itself when I can't move at all; once I've played every number I can, it waits for me to click End Turn."
+      "first": "My turn ended by itself before I clicked End Turn, after I'd played one of my two numbers and the other had no move. It should only pass by itself when my roll gives me no move at all; once I've played every number I can, it waits for me to click End Turn.",
+      "repeat": "My turn still ends by itself when I've played one number and the other has no move: {seen|I hadn't clicked End Turn}. It should only pass by itself when my roll gives me no move at all; once I've played every number I can, it waits for me to click End Turn."
     },
     "G25.afteropening": {
       "first": "Their checks of your server: {measured}. The opening's dice are for the first turn only: after it the computer throws its own dice and plays them, and then the turn is the player's.",
@@ -3408,8 +3408,8 @@
       "repeat": "I had no piece picked up and clicked one to pick it up, and the game still played a move instead: {seen|a piece moved by itself}. With no piece picked up, I expect a click on one of mine to pick it up and show its hints. Once it's picked up, a click anywhere on a point it can go to plays that move, on the pieces standing there too."
     },
     "STEP.turnwent": {
-      "first": "My turn ended by itself before I clicked End Turn: {seen|I wasn't done with it}. I expect my turn to wait for me to click End Turn, and to pass by itself only when I can't move at all.",
-      "repeat": "My turn still ended by itself before I clicked End Turn: {seen|I wasn't done with it}. I expect my turn to wait for me to click End Turn, and to pass by itself only when I can't move at all."
+      "first": "My turn ended by itself before I clicked End Turn: {seen|I wasn't done with it}. I expect my turn to wait for me to click End Turn, and to pass by itself only when my roll gives me no move at all.",
+      "repeat": "My turn still ended by itself before I clicked End Turn: {seen|I wasn't done with it}. I expect my turn to wait for me to click End Turn, and to pass by itself only when my roll gives me no move at all."
     },
     "F61.notadie": {
       "first": "When I opened the game, before I pressed Roll, there were dice up that read {seen|no number a die has}. A die only ever reads 1 to 6, and nothing is rolled until I press Roll.",

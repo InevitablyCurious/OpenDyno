@@ -72,9 +72,16 @@ function stoppedMessage(result: DriverResult): string {
     }
   }
 
+  const pickedUp = (text: string): string => {
+    const on = /\bpicked up the piece on (\d+)\b/.exec(text)?.[1];
+    return on ? `my piece on ${on}` : "a piece";
+  };
   const differences: Array<[RegExp, string]> = [
     [/\ba move was played by the click\b/, "I clicked a piece to pick it up, and the game played a move instead"],
-    [/\bno hints appeared\b/, "when I picked up a piece, the game showed me no move to make"],
+    // Which piece it was is half of what a player saw: on the bar it is another fault altogether
+    // (run 1798226143, a page that takes no click on the bar).
+    [/\bno hints appeared when I picked up the piece on 0\b/, "I had a piece on the bar and clicked it, and no hint showed where it could come back in"],
+    [/\bno hints appeared\b/, `when I picked up ${pickedUp(failureText)}, the game showed me no move to make`],
     [/\bno POST \/api\/move\b/, "I clicked a piece to move it and it never moved"],
     [/\bno POST \/api\/roll\b/, "I pressed Roll and the dice never came up"],
     [/\bRoll button never became enabled\b/, "it was time to roll and I couldn't press Roll"],
