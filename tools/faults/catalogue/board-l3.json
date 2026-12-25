@@ -850,7 +850,7 @@
     "layer": 3,
     "rule": "The turn passes by itself once a number is left with no move, even after a move was played. Only a roll with no move at all passes by itself; a turn that played what it could waits for End Turn.",
     "side": "white",
-    "spec": "chunk-04-l3-gameplay.md:18; grader/frontend/core.spec.ts F47.endshalf",
+    "spec": "chunk-04-l3-gameplay.md:18; grader/frontend/core.spec.ts F100",
     "plant": {
       "replace": [
         {
@@ -863,8 +863,7 @@
     "checks": 6,
     "expect": {
       "told": {
-        "check": "F47",
-        "aspect": "endshalf",
+        "check": "F100",
         "stage": 10
       },
       "text": {

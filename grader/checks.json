@@ -501,6 +501,12 @@
       "how": "Sets a position white can move in, forces 6-5, plays every die by clicking until the turn is over, then waits 1.6 s: the turn must still be white's in the move phase. Undo must be available and give a die back ([aspect: undo]); after replaying, End Turn must be there to press ([aspect: endturnoff]) and hand the turn to the computer ([aspect: endturn]). It waits four seconds (what a player takes to find the button) before checking the turn is still the player's.",
       "looks": "page"
     },
+    "F100": {
+      "name": "A half-played turn waits for End Turn too",
+      "what": "When one number is played and the other has no move, the turn waits for the End Turn click; only a roll with no move at all passes by itself.",
+      "how": "In a browser: fifteen white pieces on 12, 6-5 rolled, the 6 played by clicking its hint, the 5 blocked; waits four seconds: the turn must still be the player's in the move phase.",
+      "looks": "page"
+    },
     "F48": {
       "name": "A roll with no move passes by itself",
       "what": "When the player rolls and no die can be played, the dice stay up dimmed for about a second, then the turn passes to the computer with no End Turn click.",
@@ -1646,6 +1652,7 @@
         "REQ-RESPONSIVE/moving",
         "G23",
         "F47",
+        "F100",
         "F16",
         "F86"
       ]

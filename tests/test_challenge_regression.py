@@ -336,22 +336,22 @@ def _round(state: str, *aspects: str) -> dict[str, object]:
 
 
 def test_a_step_the_last_round_got_past_was_working() -> None:
-    # Run 1798228214: the half-played turn ended by itself; the fix made the fully
-    # played one do it instead. The test had waited out the full turn last round.
+    # Last round the turn waited and End Turn didn't hand it over; now it ends by
+    # itself. The test had waited out the turn before it pressed End Turn.
     order = R._aspect_order()
-    reports = [_round("a", "endshalf"), _round("b", "endsitself")]
+    reports = [_round("a", "endturn"), _round("b", "endsitself")]
     assert _regressed_checks(reports, [_turn("endsitself")], order=order) == {TURN}
     # The other way round the later step was never reached: nothing to say of it.
-    reports = [_round("a", "endsitself"), _round("b", "endshalf")]
-    assert _regressed_checks(reports, [_turn("endshalf")], order=order) == set()
+    reports = [_round("a", "endsitself"), _round("b", "endturn")]
+    assert _regressed_checks(reports, [_turn("endturn")], order=order) == set()
     # The same step twice is still broken, and unchanged code broke nothing.
     reports = [_round("a", "endsitself"), _round("b", "endsitself")]
     assert _regressed_checks(reports, [_turn("endsitself")], order=order) == set()
-    reports = [_round("a", "endshalf"), _round("a", "endsitself")]
+    reports = [_round("a", "endturn"), _round("a", "endsitself")]
     assert _regressed_checks(reports, [_turn("endsitself")], order=order) == set()
     # One finding of the check that isn't new keeps the whole check out of it.
-    reports = [_round("a", "endshalf"), _round("b", "endsitself", "endshalf")]
-    both = [_turn("endsitself"), _turn("endshalf")]
+    reports = [_round("a", "endturn"), _round("b", "endsitself", "endturn")]
+    both = [_turn("endsitself"), _turn("endturn")]
     assert _regressed_checks(reports, both, order=order) == set()
 
 

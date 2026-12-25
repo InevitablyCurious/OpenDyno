@@ -3255,7 +3255,7 @@
       "first": "After I play a move, move hints stay up for a piece I haven't picked: {seen|a hint was still there with nothing picked up}. I expect the hints to go once the move is played, and to come back only when I pick up a piece. Left up, one of them plays its move when I'm only trying to pick up another piece.",
       "repeat": "I played a move again, and hints still stay up for a piece I haven't picked: {seen|a hint was still there with nothing picked up}. I expect the hints to go once the move is played, and to come back only when I pick up a piece. Left up, one of them plays its move when I'm only trying to pick up another piece."
     },
-    "F47.endshalf": {
+    "F100": {
       "first": "I'd played one of my two numbers and the other had no move, and my turn ended by itself before I clicked End Turn. Once I've played every number I can — both, or just one when the other has no move — I expect my turn to wait for me to click End Turn. It passes by itself only when my roll gives me no move at all.",
       "repeat": "I'd played one of my two numbers and the other had no move, and my turn still ended by itself: {seen|I hadn't clicked End Turn}. Once I've played every number I can — both, or just one when the other has no move — I expect my turn to wait for me to click End Turn. It passes by itself only when my roll gives me no move at all."
     },

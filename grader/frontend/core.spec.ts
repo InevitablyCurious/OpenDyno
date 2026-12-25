@@ -2127,7 +2127,13 @@ test("[F47] REQ-TURN — the turn waits for End Turn", async ({ page }) => {
       { message: "[aspect: endturn] [needs: F45] the turn did not hand over to the computer after End Turn", timeout: 6000 },
     )
     .toBe(true);
+});
 
+test("[F100] REQ-TURN — a half-played turn waits for End Turn too", async ({ page }) => {
+  // F47's twin, and a check of its own: it was F47's last step until run 1798229596, whose
+  // fixes flipped one condition back and forth. Each round F47 stopped at the case that was
+  // broken, so nobody saw that the other had just been working, and the model wasn't told.
+  await openApp(page);
   // A turn of one move: the 6 plays, then the 5 has nowhere to go. "After you've played every
   // die you can, the game waits for you to click End Turn" (chunk-04): only a roll with no move
   // at all passes by itself. A page that passes on "numbers left and no move" ends this turn too.
@@ -2143,7 +2149,8 @@ test("[F47] REQ-TURN — the turn waits for End Turn", async ({ page }) => {
   await rollAndCheck(page, [6, 5], () => page.getByTestId("rollBtn").click());
   await waitForBoardSettled(page).catch(() => undefined);
   const only = await readState(page);
-  expect(only.legalMoves.some((m) => m.from === 12 && m.to === 6), `[aspect: nomove] [needs: F03] [needs: F45] ${leavesOut(only, "12 to 6 with the 6")}`).toBe(true);
+  expect(only.legalMoves.some((m) => m.from === 12 && m.to === 6), `[aspect: nolegal] [needs: F03 F45] ${seenMarker("I'd rolled a 6 and a 5, and my pieces on 12 can go to 6")} ${leavesOut(only, "12 to 6 with the 6")}`).toBe(true);
+  const hints = page.getByTestId("hint");
   await playerClickUntilShown(page.locator('[data-testid="checker"][data-color="white"][data-loc="12"]').last(), hints);
   await expect(hints.first(), `[aspect: nohints] [needs: REQ-HINT/hint F03 F60 F59] ${seenMarker("I clicked the top piece of the stack")}`).toBeVisible();
   await playTheHint(page, hints.first(), "[needs: F45 F59]");
@@ -2151,7 +2158,7 @@ test("[F47] REQ-TURN — the turn waits for End Turn", async ({ page }) => {
   const waiting = await readState(page);
   expect(
     waiting.turn === "white" && waiting.phase === "move",
-    `[brief] [aspect: endshalf] ${seenMarker("I'd rolled 6 and 5, played the 6, and the 5 had no move")} with the 6 played and no move for the 5, the turn went on by itself: turn ${waiting.turn}, phase ${waiting.phase}`,
+    `[brief] ${seenMarker("I'd rolled 6 and 5, played the 6, and the 5 had no move")} with the 6 played and no move for the 5, the turn went on by itself: turn ${waiting.turn}, phase ${waiting.phase}`,
   ).toBe(true);
 });
 

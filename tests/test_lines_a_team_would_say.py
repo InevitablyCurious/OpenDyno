@@ -508,8 +508,9 @@ def test_respec_headers_do_not_speak_the_graders_own_words() -> None:
         / "respec"
     )
     paths = sorted(respec.rglob("*.md"))
+    # F100 (the half-played turn) hands back F47's own excerpt, 12-25: 16->17
     # 29 retired 12-17 removed respec/F30.md and respec/F35.md
-    assert len(paths) == 16
+    assert len(paths) == 17
     found = []
     for p in paths:
         lines = p.read_text(encoding="utf-8").splitlines()
