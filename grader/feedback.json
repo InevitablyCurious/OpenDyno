@@ -176,8 +176,8 @@
       "repeat": "Your engine still doesn't complete a hit when they play one: the move reported as a hit, white on that point, the black checker on the bar, and the point white left empty."
     },
     "G08": {
-      "first": "Their checks of your engine: {measured}. It takes the nearer checker off with a number bigger than that checker needs — that's only allowed when no checker sits further back, not even one the number bears off exactly.",
-      "repeat": "Your engine still takes a nearer checker off with a number bigger than it needs: {measured}. That's only allowed when no checker sits further back, not even one the number bears off exactly."
+      "first": "Their checks of your engine: {measured}. It takes the nearer checker off with a number bigger than that checker needs — that's only allowed when no checker sits further back, whether or not the number could bear that one off too.",
+      "repeat": "Your engine still takes a nearer checker off with a number bigger than it needs: {measured}. That's only allowed when no checker sits further back, whether or not the number could bear that one off too."
     },
     "G08.overshoot": {
       "first": "They ask your engine to bear off when every checker left is closer to the edge than the number rolled, and it won't — the number then carries the furthest-back checker off.",
@@ -2552,8 +2552,8 @@
       "repeat": "Undo through your server still doesn't bring a borne-off checker back the way it was: {measured}. Undo puts the board back exactly as it was before the move."
     },
     "G53": {
-      "first": "Their checks of your engine: {measured}. On a reachable position, the engine answers differently from how the game is played.",
-      "repeat": "Their checks again: {measured}. On a reachable position, the engine still answers differently from how the game is played."
+      "first": "Their checks of your engine: {measured}. The position is one a real game reaches, and that isn't how the game is played.",
+      "repeat": "Their checks again: {measured}. The position is one a real game reaches, and that still isn't how the game is played."
     },
     "G10.dropped": {
       "first": "Their checks: {measured}. A double the computer turns down wins the game for the player, worth the cube as it stood before the double.",

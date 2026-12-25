@@ -386,12 +386,6 @@ EXCEPTIONS_4 = ExceptionList(
             "comparison, never silently passes",
         ),
         entry(
-            'grader/backend/edge/edge-gates.test.ts show: catch { return "<unrenderable>";',
-            "G53: show only renders the measured text for the told line; a "
-            "JSON.stringify throw yields a literal '<unrenderable>' placeholder "
-            "that never appears in the comparison verdict.",
-        ),
-        entry(
             "grader/backend/gates-09-12.test.ts cubeOffer: catch (err) { return { threw: err instanceof Error ? err.message : Str",
             "G12: a throw is recorded as {threw}, whose `action` and `reasoning` "
             "fail the `.toBe`/typeof assertions, and the failure message names the "

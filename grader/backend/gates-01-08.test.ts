@@ -810,6 +810,17 @@ describe("Backgammon backend gates 01-08", () => {
     // The exact 5 not bearing off is the exact-die gate's finding (E03).
     expect(norm(dieFiveMoves), `[aspect: exact] [needs: E03 G40] your engine offers ${movesInWords(dieFiveMoves)} — ${sceneInWords(overshootRejectedBoard, "white", [5])}`).toEqual(norm([{ from: 5, to: 25, die: 5 }]));
 
+    // Both checkers nearer than the number: only the furthest-back one bears off.
+    // Tree 1798184318's engine looked for a checker further back than the NUMBER, so
+    // with white on 4 and 2 a 6 took either; the scene above has one the 5 exactly
+    // matches, and E02's has one the 5 can't reach, and both read right.
+    const bothNearerPts = emptyPoints();
+    bothNearerPts[4] = 1;
+    bothNearerPts[2] = 1;
+    bothNearerPts[22] = -1;
+    const bothNearer = game.singleMoves(bd(bothNearerPts, { white: 0, black: 0 }, { white: 13, black: 14 }), "white", 6) as Move[];
+    expect(norm(bothNearer), `[needs: G40] your engine offers ${movesInWords(bothNearer)} for white's 6 with checkers on 4 and 2`).not.toContain("2-25-6");
+
     // Black: with black on 22 only, a 5 is a legal overshoot bear-off (25-22=3,
     // and no black checker sits further back than 22).
     const bOvershootAllowedPts = emptyPoints();
@@ -820,6 +831,16 @@ describe("Backgammon backend gates 01-08", () => {
       [...new Set(norm(game.singleMoves(bOvershootAllowedBoard, "black", 5) as Move[]))],
       `[aspect: black] [needs: G40] with black on 22 and ${toPlay("black", [5])}, your engine offers no move 22 to off`,
     ).toEqual(norm([{ from: 22, to: 25, die: 5 }]));
+
+    const bBothNearerPts = emptyPoints();
+    bBothNearerPts[21] = -1;
+    bBothNearerPts[23] = -1;
+    bBothNearerPts[3] = 1;
+    const bBothNearer = game.singleMoves(bd(bBothNearerPts, { white: 0, black: 0 }, { white: 14, black: 13 }), "black", 6) as Move[];
+    expect(
+      norm(bBothNearer),
+      `[aspect: black] [needs: G40] with black on 21 and 23 and ${toPlay("black", [6])}, your engine offers the move 23 to off`,
+    ).not.toContain("23-25-6");
 
     // Black: with black on 20 and 22, a 5 must bear off the 20 exactly, never the 22.
     const bOvershootRejectedPts = emptyPoints();

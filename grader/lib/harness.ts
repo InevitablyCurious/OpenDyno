@@ -602,6 +602,11 @@ export function movesInWords(moves: readonly ListedMove[]): string {
   return words.length === 0 ? "no move at all" : words.length === 1 ? words[0] : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
 }
 
+/** One full turn in the order it is played: "6 to 2 with the 4, then 2 to off with the 6". */
+export function turnInWords(moves: readonly ListedMove[]): string {
+  return moves.length === 0 ? "no move at all" : moves.map(moveInWords).join(", then ");
+}
+
 /** A position as a told line gives it: where the checkers stand, then whose turn and the roll. */
 export function sceneInWords(s: { points: number[]; bar?: any; off?: any }, side: "white" | "black", dice: readonly number[]): string {
   return `with ${describePosition({ points: s.points, bar: s.bar, off: s.off }).replace(/; dice left none$/, "")}, and ${toPlay(side, dice)}`;

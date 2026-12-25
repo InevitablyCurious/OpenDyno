@@ -360,6 +360,16 @@ EXCEPTIONS = ExceptionList(
             "finding, not the G-44.bigger.md template.",
         ),
         entry(
+            "ENGINE-BEAROFF-BIGGER-BOTH-NEARER",
+            "{measured} slot: the roll and the two checkers ride the finding, not "
+            "the G-08.md template; they tell this scene from the 5-and-3 one.",
+        ),
+        entry(
+            "ENGINE-G53",
+            "{measured} slot: what the engine said and what the rules give ride the "
+            "finding, not the G-53.md template.",
+        ),
+        entry(
             "ENGINE-BEAROFF-EXACT",
             "{measured} slot: the refused bear-off and its position ride the "
             "finding, not the E-03.md template.",

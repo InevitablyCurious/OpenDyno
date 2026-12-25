@@ -1,1 +1,1 @@
-Your engine still takes a nearer checker off with a number bigger than it needs: {measured}. That's only allowed when no checker sits further back, not even one the number bears off exactly.
+Your engine still takes a nearer checker off with a number bigger than it needs: {measured}. That's only allowed when no checker sits further back, whether or not the number could bear that one off too.

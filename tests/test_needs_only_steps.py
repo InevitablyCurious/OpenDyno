@@ -326,6 +326,7 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
             "your engine offers for white's 2 against the lone black checker on 6",
             "your engine offers for white's 3 with both landing points blocked",
             "your engine offers for white's 5 with checkers on 5 and 3",
+            "your engine offers for white's 6 with checkers on 4 and 2",
             "your engine offers for white's 6",
             "your engine won't take —",
             "your engine's move list bears a checker off",
@@ -375,7 +376,7 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
         }
     ): (
         "G53's reference-corpus first-difference line waits on every engine check it subsumes",
-        ("with , and , your engine's gave where the rules give",),
+        ("with , and , your engine's",),
     ),
     frozenset({"P501", "P601"}): (
         "a button that is not on screen measures what P501/P601 judge (buttons and info showing)",

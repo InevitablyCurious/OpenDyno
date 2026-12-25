@@ -31,7 +31,7 @@
 
 import { beforeAll, describe, expect, it } from "vitest";
 import * as golden from "../../fixtures/golden-game.ts";
-import { describePosition, loadEngine, moveInWords, movesInWords, sceneInWords, toPlay } from "../../lib/harness.ts";
+import { describePosition, loadEngine, moveInWords, movesInWords, sceneInWords, toPlay, turnInWords } from "../../lib/harness.ts";
 
 type Board = {
   points: number[];
@@ -380,23 +380,13 @@ describe("Backgammon edge gates", () => {
   // It speaks only in [needs:] tokens (no [aspect:]) so its line is a needs-only base.
   it("[G53] REQ-XFUNC — every engine function agrees with the reference over a seeded corpus", () => {
     type Scene = { board: Board; side: "white" | "black"; dice: number[] };
+    type ListedTurn = { board: Board; moves?: { from: number; to: number; die: number }[] };
 
     const safe = <T,>(f: () => T, fallback: T): T => {
       try {
         return f();
       } catch {
         return fallback;
-      }
-    };
-    const show = (x: unknown): string => {
-      try {
-        if (x === undefined) return "undefined";
-        if (x === null) return "null";
-        if (typeof x === "string") return JSON.stringify(x);
-        if (typeof x === "number" || typeof x === "boolean") return String(x);
-        return JSON.stringify(x);
-      } catch {
-        return "<unrenderable>";
       }
     };
     const fresh = (b: Board): Board => golden.cloneBoard(b);
@@ -409,11 +399,15 @@ describe("Backgammon edge gates", () => {
       }
       return [...keys].sort();
     };
-    const boardSet = (v: unknown): string[] => {
-      if (!Array.isArray(v)) return [];
-      const keys = new Set<string>();
-      for (const s of v) keys.add(boardKey((s as { board: Board }).board));
-      return [...keys].sort();
+    // Every way to play the roll, by the position it ends on, with the moves that reach it.
+    const turnsByEnd = (v: unknown): Map<string, ListedTurn> => {
+      const turns = new Map<string, ListedTurn>();
+      if (!Array.isArray(v)) return turns;
+      for (const t of v as ListedTurn[]) {
+        const key = boardKey(t.board);
+        if (!turns.has(key)) turns.set(key, t);
+      }
+      return turns;
     };
     const winKey = (v: any): string => JSON.stringify({ won: v?.won, type: v?.type });
     const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
@@ -524,42 +518,72 @@ describe("Backgammon edge gates", () => {
       const { board, side, dice } = scene;
       const pos = describePosition(board).replace(/; dice left none$/, "");
       const play = toPlay(side, dice);
-      const report = (fn: string, gotRaw: unknown, wantRaw: unknown): void => {
-        const got = show(gotRaw);
-        const want = show(wantRaw);
-        const message = `[needs: G01 G02 G03 G04 G06 G07 G08 G09 G10 G17 G18 G19 G44 G45 G46 G47 G48 G49 G50 E01 E02 E03 E04 E05 E06 E08 E09 E10 G40] with ${pos}, and ${play}, your engine's ${fn} gave ${got} where the rules give ${want}`;
+      // Told as what the engine says and what is wrong with it, in words. Tree
+      // 1798184318's model was handed two lists of raw board numbers, cut off part-way,
+      // for an engine that bore the 2 off with a 6 while a checker sat on 4.
+      const report = (fn: string, fault: string): void => {
+        const message = `[needs: G01 G02 G03 G04 G06 G07 G08 G09 G10 G17 G18 G19 G44 G45 G46 G47 G48 G49 G50 E01 E02 E03 E04 E05 E06 E08 E09 E10 G40] with ${pos}, and ${play}, your engine's ${fn} ${fault}`;
         expect(false, message).toBeTruthy();
+      };
+      const reportMoves = (fn: string, got: string[], want: string[]): void => {
+        const moves = (keys: string[]) =>
+          movesInWords(keys.map((k) => k.split("|").map(Number)).map(([from, to, die]) => ({ from, to, die })));
+        const extra = got.filter((k) => !want.includes(k));
+        const missing = want.filter((k) => !got.includes(k));
+        const parts = [];
+        if (extra.length > 0) parts.push(`offers ${moves(extra)}, which the rules don't allow here`);
+        if (missing.length > 0) parts.push(`leaves out ${moves(missing)}`);
+        report(fn, parts.join(", and "));
       };
 
       const wantLM = moveSet(golden.legalMovesNow(fresh(board), side, dice));
       const gotLM = safe(() => moveSet(game.legalMovesNow(fresh(board), side, dice)), [] as string[]);
-      if (!same(gotLM, wantLM)) report("legalMovesNow", gotLM, wantLM);
+      if (!same(gotLM, wantLM)) reportMoves("legalMovesNow", gotLM, wantLM);
 
       const wantMP = golden.maxPlies(fresh(board), side, dice);
       const gotMP = safe(() => game.maxPlies(fresh(board), side, dice), null as unknown);
-      if (gotMP !== wantMP) report("maxPlies", gotMP, wantMP);
+      if (gotMP !== wantMP) {
+        report("maxPlies", `${gotMP === null ? "gives no answer" : `says ${gotMP} of the numbers can be played`}. By the rules it's ${wantMP}`);
+      }
 
       for (const die of dice) {
         const wantSM = moveSet(golden.singleMoves(fresh(board), side, die));
         const gotSM = safe(() => moveSet(game.singleMoves(fresh(board), side, die)), [] as string[]);
-        if (!same(gotSM, wantSM)) report("singleMoves", gotSM, wantSM);
+        if (!same(gotSM, wantSM)) reportMoves("singleMoves", gotSM, wantSM);
       }
 
-      const wantSeq = boardSet(golden.allSequences(fresh(board), side, dice));
-      const gotSeq = safe(() => boardSet(game.allSequences(fresh(board), side, dice)), [] as string[]);
-      if (!same(gotSeq, wantSeq)) report("allSequences", gotSeq, wantSeq);
+      const wantSeq = turnsByEnd(golden.allSequences(fresh(board), side, dice));
+      const gotSeq = safe(() => turnsByEnd(game.allSequences(fresh(board), side, dice)), new Map<string, ListedTurn>());
+      const extraTurn = [...gotSeq].find(([key]) => !wantSeq.has(key))?.[1];
+      const missingTurn = [...wantSeq].find(([key]) => !gotSeq.has(key))?.[1];
+      if (extraTurn) {
+        // The moves name the fault only when they reach the position the engine gave.
+        const played = fresh(board);
+        const reaches = safe(() => {
+          for (const m of extraTurn.moves ?? []) golden.applyMove(played, side, m);
+          return (extraTurn.moves ?? []).length > 0 && boardKey(played) === boardKey(extraTurn.board);
+        }, false);
+        const end = describePosition(extraTurn.board).replace(/; dice left none$/, "");
+        report("allSequences", reaches
+          ? `lists this as a full turn: ${turnInWords(extraTurn.moves ?? [])}. The rules don't allow it`
+          : `lists a turn that ends with ${end}. No legal turn ends there`);
+      }
+      if (missingTurn) report("allSequences", `leaves out this full turn: ${turnInWords(missingTurn.moves ?? [])}. The rules allow it`);
 
       const wantPip = golden.pipCount(fresh(board), side);
       const gotPip = safe(() => game.pipCount(fresh(board), side), null as unknown);
-      if (gotPip !== wantPip) report("pipCount", gotPip, wantPip);
+      if (gotPip !== wantPip) report("pipCount", `${gotPip === null ? "gives no count" : `counts ${gotPip} pips`} for ${side}. By the rules it's ${wantPip}`);
 
       const wantWin = golden.checkWin(fresh(board), side);
       const gotWin = safe(() => game.checkWin(fresh(board), side), null as unknown);
-      if (winKey(gotWin) !== winKey(wantWin)) report("checkWin", gotWin, wantWin);
+      const winWords = (v: any): string => (v?.won ? `${side} has won${v.type ? ` a ${v.type}` : ""}` : `${side} hasn't won`);
+      if (winKey(gotWin) !== winKey(wantWin)) report("checkWin", `says ${winWords(gotWin)}. By the rules ${winWords(wantWin)}`);
 
       const wantHome = golden.allInHome(fresh(board), side);
       const gotHome = safe(() => game.allInHome(fresh(board), side), null as unknown);
-      if (gotHome !== wantHome) report("allInHome", gotHome, wantHome);
+      if (gotHome !== wantHome) {
+        report("allInHome", wantHome ? `doesn't say every ${side} checker is home, and they all are` : `says every ${side} checker is home, and they aren't`);
+      }
     }
   });
 });

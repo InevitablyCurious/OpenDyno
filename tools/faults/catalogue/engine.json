@@ -629,6 +629,40 @@
     }
   },
   {
+    "id": "ENGINE-BEAROFF-BIGGER-BOTH-NEARER",
+    "phase": "engine",
+    "rule": "A bigger number bears off only the furthest-back checker, when both are nearer than the number.",
+    "side": "both",
+    "spec": "golden/src/game.ts:178; G08 / E02 `.behind`",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "        if (maxDistanceInHome(b, player) <= dist) {",
+          "new": "        if (maxDistanceInHome(b, player) <= dist || maxDistanceInHome(b, player) < die) {"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "told": {
+        "check": "G08",
+        "stage": 16
+      },
+      "text": {
+        "must": [
+          "sits further back",
+          "nearer checker off",
+          "for white's 6 with checkers on 4 and 2"
+        ],
+        "must_not": [
+          "exactly matches",
+          "bar"
+        ]
+      }
+    }
+  },
+  {
     "id": "ENGINE-BEAROFF-OPTIONAL",
     "phase": "engine",
     "rule": "Bearing off is a choice — ordinary moves inside home stay legal.",
@@ -1552,7 +1586,8 @@
       },
       "text": {
         "must": [
-          "how the game is played"
+          "how the game is played",
+          "says white has won a gammon. By the rules white has won a backgammon"
         ]
       }
     }
