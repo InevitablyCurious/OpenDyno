@@ -16,6 +16,7 @@ import {
   safeProblem,
   stripAnsi,
   truncate,
+  truncateFinding,
 } from "./parse.mjs";
 
 export async function runPiecesPhase() {
@@ -51,7 +52,7 @@ export async function runPiecesPhase() {
           unmeasured.push({ check: doubt[1], aspect: doubt[2], observed: doubt[3].trim() });
           continue;
         }
-        problems.push(safeProblem(check, "gate passes", truncate(stripAnsi(message), 400)));
+        problems.push(safeProblem(check, "gate passes", truncateFinding(stripAnsi(message), 400)));
         failedGates.push(check);
       }
     }

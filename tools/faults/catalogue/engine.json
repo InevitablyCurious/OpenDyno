@@ -100,6 +100,26 @@
     }
   },
   {
+    "id": "ENGINE-EQUIV-NOTHING-MOVED",
+    "phase": "engine",
+    "rule": "With no number playable, the list of full turns may be empty or hold the one turn that moves nothing: the spec says neither (tree 1798185872).",
+    "side": "both",
+    "spec": "chunk-01.md allSequences (\"every distinct position player can reach by playing a full turn\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/game.ts",
+          "old": "  if (mp === 0) return out;\n  recurse(b, dice, [], 0);",
+          "new": "  if (mp === 0) return [{ board: cloneBoard(b), moves: [] }];\n  recurse(b, dice, [], 0);"
+        }
+      ]
+    },
+    "checks": 1,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
     "id": "ENGINE-DIR-WHITE",
     "phase": "engine",
     "rule": "White's checkers travel 24 → 1 (destination `p - die`).",

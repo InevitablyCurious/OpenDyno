@@ -13,6 +13,18 @@ export function truncate(text, max) {
   return `${clean.slice(0, max)}…`;
 }
 
+/**
+ * A check's failure message, shortened. Its first line is the finding itself, and a told
+ * line quotes it, so that line is kept whole however many `[needs:]` markers stand before
+ * it; only the stack below it is cut. (Tree 1798185872: "…lists a turn that ends with no
+ * white chec…" was about to be told; F97's two dice colours had been cut the same way.)
+ */
+export function truncateFinding(text, max) {
+  const clean = String(text ?? "").trim();
+  const line = clean.split("\n", 1)[0].length;
+  return truncate(clean, Math.min(Math.max(max, line), 4000));
+}
+
 export function firstNonEmptyLine(text) {
   const lines = String(text ?? "")
     .split(/\r?\n/)

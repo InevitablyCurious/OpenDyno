@@ -21,6 +21,7 @@ import {
   stripAnsi,
   textFromEntry,
   truncate,
+  truncateFinding,
 } from "./parse.mjs";
 
 export async function runConformancePhase() {
@@ -68,7 +69,7 @@ export async function runConformancePhase() {
   const prefixed = dedupeProblems(problems).map((problem) => {
     const check = `conformance:${problem.check}`;
     failedGates.push(check);
-    return safeProblem(check, problem.expected, truncate(stripAnsi(problem.observed), 400));
+    return safeProblem(check, problem.expected, truncateFinding(stripAnsi(problem.observed), 400));
   });
 
   // ── NO FABRICATED FINDING WHEN THE PHASE IS UNREADABLE ────────────────────

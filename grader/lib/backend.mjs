@@ -27,6 +27,7 @@ import {
   safeProblem,
   stripAnsi,
   truncate,
+  truncateFinding,
 } from "./parse.mjs";
 
 export function extractExpectedObserved(failureMessage, fallbackExpected) {
@@ -43,7 +44,7 @@ export function extractExpectedObserved(failureMessage, fallbackExpected) {
 
   return {
     expected: fallbackExpected,
-    observed: truncate(clean || "<no failure message>", 400),
+    observed: truncateFinding(clean || "<no failure message>", 400),
   };
 }
 

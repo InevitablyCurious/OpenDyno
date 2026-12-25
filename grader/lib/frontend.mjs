@@ -19,6 +19,7 @@ import {
   safeProblem,
   stripAnsi,
   truncate,
+  truncateFinding,
 } from "./parse.mjs";
 
 // What a failed page check found: its first failure, as it always was, and — besides it — every further
@@ -102,7 +103,7 @@ export async function runFrontendPhase() {
       const found = frontendFailureMessages(spec);
       const messages = found.length ? found : [extractPlaywrightRunError(report) || "frontend gate failed"];
       for (const message of messages) {
-        problems.push(safeProblem(check, "gate passes", truncate(stripAnsi(message), 400)));
+        problems.push(safeProblem(check, "gate passes", truncateFinding(stripAnsi(message), 400)));
       }
       failedGates.push(check);
     }

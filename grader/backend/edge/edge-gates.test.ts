@@ -554,6 +554,10 @@ describe("Backgammon edge gates", () => {
 
       const wantSeq = turnsByEnd(golden.allSequences(fresh(board), side, dice));
       const gotSeq = safe(() => turnsByEnd(game.allSequences(fresh(board), side, dice)), new Map<string, ListedTurn>());
+      // With no number playable the spec doesn't say what the list holds: nothing, or the
+      // one turn that moves nothing. Both are right (tree 1798185872 gave the second).
+      const unmoved = boardKey(board);
+      if (wantSeq.size === 0 && gotSeq.size === 1 && gotSeq.get(unmoved)?.moves?.length === 0) gotSeq.delete(unmoved);
       const extraTurn = [...gotSeq].find(([key]) => !wantSeq.has(key))?.[1];
       const missingTurn = [...wantSeq].find(([key]) => !gotSeq.has(key))?.[1];
       if (extraTurn) {
@@ -564,6 +568,9 @@ describe("Backgammon edge gates", () => {
           return (extraTurn.moves ?? []).length > 0 && boardKey(played) === boardKey(extraTurn.board);
         }, false);
         const end = describePosition(extraTurn.board).replace(/; dice left none$/, "");
+        if (boardKey(extraTurn.board) === unmoved && wantSeq.size > 0) {
+          report("allSequences", "lists a turn that moves nothing. The rules have a number played here");
+        }
         report("allSequences", reaches
           ? `lists this as a full turn: ${turnInWords(extraTurn.moves ?? [])}. The rules don't allow it`
           : `lists a turn that ends with ${end}. No legal turn ends there`);
