@@ -483,9 +483,16 @@ export async function playGame(options) {
     }
   }
 
+  // Looked at until it matches or three seconds pass: a page may redraw a moment after its
+  // message, and one look in between read as "the board on screen didn't match the game"
+  // (run 1798158425, in one grade and in none of four plays of the same code).
   async function checkBoard(s, where) {
-    const dom = await rt.readDomBoard(page);
-    const match = R.boardMatchesState(dom, s);
+    const deadline = Date.now() + 3000;
+    let match = R.boardMatchesState(await rt.readDomBoard(page), s);
+    while (!match.ok && Date.now() < deadline) {
+      await sleep(100);
+      match = R.boardMatchesState(await rt.readDomBoard(page), s);
+    }
     if (!match.ok) {
       fail(
         `screen disagrees with state ${where}: ${match.diffs.join("; ")} ` +

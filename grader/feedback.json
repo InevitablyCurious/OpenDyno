@@ -3262,6 +3262,14 @@
     "G25.afteropening": {
       "first": "Their checks of your server: {measured}. The opening's dice are for the first turn only: after it the computer throws its own dice and plays them, and then the turn is the player's.",
       "repeat": "Their checks again: {measured}. The opening's dice are for the first turn only: after it the computer throws its own dice and plays them, and then the turn is the player's."
+    },
+    "G10.droppedwords": {
+      "first": "Their checks: {measured}. The message tells the player what happened: the side that turns a double down is the one that declines and loses, and the other side has won.",
+      "repeat": "Their checks again: {measured}. The message tells the player what happened: the side that turns a double down is the one that declines and loses, and the other side has won."
+    },
+    "G24.droppedwords": {
+      "first": "Their checks: {measured}. The message tells the player what happened: the side that turns a double down is the one that declines and loses, and the other side has won.",
+      "repeat": "Their checks again: {measured}. The message tells the player what happened: the side that turns a double down is the one that declines and loses, and the other side has won."
     }
   }
 }

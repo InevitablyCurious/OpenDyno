@@ -21,6 +21,7 @@ import {
   playMove,
   toPlay,
   leavesOut,
+  winnerSaidToDecline,
 } from "../lib/harness.ts";
 
 type Move = { from: number; to: number; die: number };
@@ -356,6 +357,10 @@ describe("Backgammon backend server-path integrity", () => {
     expect(dropped.winner, "[needs: G20 G40] the computer's own decision is to pass the double, and the game goes on").toBe("white");
     expect(dropped.pointsWon, `[aspect: dropped] the computer passes a double with the cube at 2, and the win is scored as ${dropped.pointsWon}`).toBe(2);
     expect(dropped.winType, "[aspect: droppedwin] the computer passes the double, and the finished game is classed as " + JSON.stringify(dropped.winType)).toBe("single");
+    expect(
+      winnerSaidToDecline(dropped.message, "white"),
+      `[aspect: droppedwords] the computer turns the player's double down, the player has won, and your message says ${JSON.stringify(dropped.message)}`,
+    ).toBe(false);
   });
 
   // M25: undo restores the board exactly — no checker lost.
@@ -712,6 +717,10 @@ describe("Backgammon backend server-path integrity", () => {
       "[aspect: dropped] the player turns down the computer's double of a cube at " + valueBeforeOffer + ", and " + wrong.join(", ");
     const declined = wrong.length === 0;
     expect(declined, msg).toBe(true);
+    expect(
+      winnerSaidToDecline(state.message, "black"),
+      `[aspect: droppedwords] the player turns the computer's double down, the computer has won, and your message says ${JSON.stringify(state.message)}`,
+    ).toBe(false);
   });
 
   // The computer doubles before it rolls, as a player may: run 1793672355's build

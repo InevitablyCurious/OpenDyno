@@ -607,6 +607,17 @@ export function sceneInWords(s: { points: number[]; bar?: any; off?: any }, side
   return `with ${describePosition({ points: s.points, bar: s.bar, off: s.off }).replace(/; dice left none$/, "")}, and ${toPlay(side, dice)}`;
 }
 
+/**
+ * A message that has the winner turning the double down, or losing. Run 1798158425's
+ * server, when the computer passed: "White declines the double and loses." of a game
+ * white had just won. Only a side named right before its verb counts, so "You win by a
+ * declined double" says nothing wrong.
+ */
+export function winnerSaidToDecline(message: unknown, winner: "white" | "black"): boolean {
+  const side = winner === "white" ? "white|you|the player|player" : "black|the computer|computer|ai";
+  return new RegExp(`\\b(?:${side})\\s+(?:has\\s+|have\\s+)?(?:declin(?:e|es|ed)|pass(?:es|ed)?|drop(?:s|ped)?|refus(?:e|es|ed)|loses?|lost|conced(?:e|es|ed))\\b`, "i").test(String(message ?? ""));
+}
+
 /** A move the server's own list leaves out: what is missing, how many it does list, the position. */
 export function leavesOut(state: any, missing: string): string {
   const n = Array.isArray(state?.legalMoves) ? state.legalMoves.length : 0;

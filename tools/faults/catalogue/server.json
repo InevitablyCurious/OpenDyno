@@ -1002,5 +1002,69 @@
         ]
       }
     }
+  },
+  {
+    "id": "SERVER-WINNER-SAID-TO-DECLINE",
+    "phase": "server",
+    "rule": "Run 1798158425: the computer turned the double down and the message had the player declining and losing the game they had just won.",
+    "side": "n-a",
+    "spec": "chunk-03.md:41 (the message says it accepts or declines)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/server.ts",
+          "old": "    game.message = `AI declines the double. ${game.message}`;\n",
+          "new": "    game.message = \"White declines the double and loses.\";\n"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {
+        "check": "G10",
+        "aspect": "droppedwords",
+        "stage": 18
+      },
+      "text": {
+        "must": [
+          "the side that turns a double down is the one that declines and loses"
+        ],
+        "measured": [
+          "the player has won, and your message says \"White declines the double and loses.\""
+        ]
+      }
+    }
+  },
+  {
+    "id": "SERVER-COMPUTER-SAID-TO-DECLINE",
+    "phase": "server",
+    "rule": "The player turned the computer's double down and the message had the computer declining it.",
+    "side": "n-a",
+    "spec": "chunk-03.md:41",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/server.ts",
+          "old": "    game.message = `You declined the double. ${game.message}`;\n",
+          "new": "    game.message = \"The computer declines the double and loses.\";\n"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {
+        "check": "G24",
+        "aspect": "droppedwords",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "the side that turns a double down is the one that declines and loses"
+        ],
+        "measured": [
+          "the computer has won, and your message says"
+        ]
+      }
+    }
   }
 ]
