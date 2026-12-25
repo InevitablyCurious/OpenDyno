@@ -4441,5 +4441,111 @@
       "P708",
       "P709"
     ]
+  },
+  {
+    "id": "P7-P703-OFF-THE-BOARD-AND-MORE",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "One row right off the board, every stack to one side and the other row short of the edge: one doesn't hide the others (tree 1798200273, there the bottom row).",
+    "spec": "task/backgammon/prompts/pieces/07-checkers-in-place.md P703",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "  if (isTop) return { x, y: d.offsetTop + index * step };\n  return { x, y: d.offsetTop + d.offsetHeight - csize - index * step };\n",
+          "new": "  if (isTop) return { x: x + 15, y: d.offsetTop - 0.7 * csize + index * step };\n  return { x: x + 15, y: d.offsetTop + d.offsetHeight - csize - 28 - index * step };\n"
+        }
+      ]
+    },
+    "expect": {
+      "told": {
+        "check": "P703",
+        "aspect": "side",
+        "stage": 1,
+        "also": [
+          "P703.offboard",
+          "P703.rim"
+        ]
+      },
+      "text": {
+        "must": [
+          "they are off to one side",
+          "straight down the middle of its point"
+        ],
+        "measured": [
+          "every stack is about 15 px to the right of the middle"
+        ]
+      }
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210",
+      "P211",
+      "P301",
+      "P302",
+      "P303",
+      "P304",
+      "P305",
+      "P306",
+      "P307",
+      "P308",
+      "P309",
+      "P310",
+      "P311",
+      "P401",
+      "P402",
+      "P403",
+      "P501",
+      "P502",
+      "P503",
+      "P504",
+      "P505",
+      "P506",
+      "P507",
+      "P508",
+      "P509",
+      "P510",
+      "P511",
+      "P601",
+      "P602",
+      "P603",
+      "P604",
+      "P605",
+      "P606",
+      "P607",
+      "P608",
+      "P609",
+      "P610",
+      "P611",
+      "P701",
+      "P702",
+      "P703",
+      "P704",
+      "P705",
+      "P706",
+      "P707",
+      "P708",
+      "P709"
+    ]
   }
 ]

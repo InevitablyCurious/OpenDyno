@@ -43,8 +43,9 @@ export function inPieces(px: number, d: number): string {
   const q = Math.round((4 * px) / d) / 4;
   if (q < 0.25) return "a little";
   if (q < 1) return `about ${q === 0.25 ? "a quarter of a piece" : q === 0.5 ? "half a piece" : "three quarters of a piece"}`;
-  const halves = Math.round(2 * q) / 2;
-  return halves === 1 ? "about a whole piece" : `about ${Number.isInteger(halves) ? halves : `${Math.floor(halves)} and a half`} pieces`;
+  if (q === 1) return "about a whole piece";
+  const part = ["", " and a quarter", " and a half", " and three quarter"][Math.round(4 * (q % 1))];
+  return `about ${Math.floor(q)}${part} pieces`;
 }
 
 /** How far in from the board's edge a stack's first piece starts, in px; below 0 it hangs over. */

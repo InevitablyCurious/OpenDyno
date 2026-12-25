@@ -66,14 +66,14 @@ test("[P702] REQ-SHOWS — every checker shows, whole", ({ sight }) => {
 test("[P703] REQ-PLACE — every checker stands on its own point", ({ sight }) => {
   onEachScreen(sight, (shot) => {
     const s = stacksOf(shot), W = "[needs: P303 P307 P701 P702]";
-    for (const n of ALL) {
-      const wrong = misplaced(s, n);
-      if (!wrong) continue;
-      if (!/side|past|rim/.test(wrong.aspect)) fail(`${wrong.aspect} ${W} [seen: ${wrong.seen}] ${wrong.seen}`);
-    }
+    const wrongs = ALL.map((n) => misplaced(s, n)).filter((w) => w !== null);
+    const lost = wrongs.find((w) => /place|down|up/.test(w.aspect));
+    if (lost) fail(`${lost.aspect} ${W} [seen: ${lost.seen}] ${lost.seen}`);
     // Everything a player sees in the same look is told together: to one side of the
-    // point, over the edge in one row, short of it in the other.
-    const all = ([["side", aside(s)], ["past", overTheEdge(s)], ["rim", shortOfTheEdge(s)]] as const).filter(([, seen]) => seen);
+    // point, over the edge in one row (or right off the board), short of it in the other.
+    const off = wrongs.find((w) => w.aspect.includes("offboard"));
+    const over = off ? (["offboard", off.seen] as const) : (["past", overTheEdge(s)] as const);
+    const all = [["side", aside(s)] as const, over, ["rim", shortOfTheEdge(s)] as const].filter(([, seen]) => seen);
     all.forEach(([aspect, seen], i) => {
       const said = `[aspect: ${aspect}] ${W} [seen: ${seen}] ${seen}`;
       if (i < all.length - 1) note(said);
