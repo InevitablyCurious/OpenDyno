@@ -3004,8 +3004,8 @@
       "repeat": "They looked again after your fix for each checker's tag \"checker\", its `data-color` and its `data-loc`: {measured}."
     },
     "P702.hidden": {
-      "first": "I can't see the pieces properly — some are hidden or cut off.",
-      "repeat": "I still can't see the pieces properly — some are hidden or cut off."
+      "first": "I can't see all the pieces: {seen|some are hidden or cut off}. I expect every piece to show, whole, on its own point.",
+      "repeat": "I still can't see all the pieces: {seen|some are hidden or cut off}. I expect every piece to show, whole, on its own point."
     },
     "P702.stacked": {
       "first": "Pieces in a stack are drawn on the same spot, so I can't tell them apart: {seen|a stack shows as one piece}. I expect each drawn piece on its own spot.",
@@ -3282,6 +3282,10 @@
     "F99": {
       "first": "Buttons light up when I can't use them: {seen|one was lit with nothing for it to do}. I expect a button to stay grey until I can use it: Roll when it's time to roll, Double before I roll, Undo once I've moved a piece, End Turn once there's nothing left to play.",
       "repeat": "Buttons still light up when I can't use them: {seen|one was lit with nothing for it to do}. I expect a button to stay grey until I can use it: Roll when it's time to roll, Double before I roll, Undo once I've moved a piece, End Turn once there's nothing left to play."
+    },
+    "F47.stalewords": {
+      "first": "I took a move back and could move again, but the message still said \"No moves available\". I expect to read that only when I can't move.",
+      "repeat": "When I take a move back and can move again, the message still says \"No moves available\". I expect to read that only when I can't move."
     }
   }
 }

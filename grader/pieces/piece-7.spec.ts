@@ -41,14 +41,20 @@ function cutByTheEdge(shot: Shot, cuts: CheckerSeen[]): string | null {
 test("[P702] REQ-SHOWS — every checker shows, whole", ({ sight }) => {
   onEachScreen(sight, (shot, at) => {
     const all = shot.checkers ?? [], W = "[needs: P701]";
-    if (!all.length) fail(`[aspect: hidden] ${W} no element is tagged "checker"`);
+    if (!all.length) fail(`[aspect: hidden] ${W} [seen: I count none] no element is tagged "checker"`);
     for (const [i, a] of all.entries()) for (const b of all.slice(i + 1)) {
       const apart = Math.hypot(a.box.x + a.box.w / 2 - b.box.x - b.box.w / 2, a.box.y + a.box.h / 2 - b.box.y - b.box.h / 2);
       if (a.loc === b.loc && a.box.w > 3 && apart < a.box.w / 3) fail(`[aspect: stacked] ${W} [seen: point ${a.loc}'s stack shows as fewer pieces] at ${at} two checkers of point ${a.loc} are drawn on one spot`);
     }
     const none = all.filter((c) => !c.drawn || c.stands < 0.05 || c.covered > Number(LIMITS["P702.covered"].n));
     // Where the setup check of drawn checkers runs (the gameplay phases), a checker not drawn is its to tell.
-    if (none.length) fail(`[aspect: hidden] [needs: P701 REQ-RENDER/checker] at ${at} ${none.length} of the checkers don't show, or only partly; the first is on point ${none[0].loc}`);
+    // Said with what is in the way: tree 1798193022 drew the two rows' pieces on the same
+    // spots, and "some are hidden or cut off" didn't tell it so.
+    const mid = (c: CheckerSeen) => [c.box.x + c.box.w / 2, c.box.y + c.box.h / 2];
+    const same = none.flatMap((c) => all.filter((b) => b.loc !== c.loc && Math.hypot(mid(b)[0] - mid(c)[0], mid(b)[1] - mid(c)[1]) < c.box.w / 2).map((b) => [c.loc, b.loc]))[0];
+    const onPoints = same && same.every((l) => /^\d+$/.test(String(l)));
+    const saw = `I count ${all.length - none.length} of the ${all.length}${onPoints ? `, and point ${same[0]}'s pieces are drawn on the same spot as point ${same[1]}'s` : ""}`;
+    if (none.length) fail(`[aspect: hidden] [needs: P701 REQ-RENDER/checker] [seen: ${saw}] at ${at} ${none.length} of the checkers don't show, or only partly; the first is on point ${none[0].loc}`);
     // One partly under another isn't cut off: how they stand and how big they are is P705's and P706's to tell.
     const under = (c: CheckerSeen) => all.some((b) => b !== c && Math.abs(b.box.x - c.box.x) < 0.97 * c.box.w && Math.abs(b.box.y - c.box.y) < 0.97 * c.box.h);
     const cuts = all.filter((c) => Math.abs(c.box.w / c.box.h - 1) < 0.05 && c.drawn && (c.drawn.w < 0.88 * c.box.w - 1 || (c.drawn.h < 0.88 * c.box.h - 1 && !under(c))) && c.fill > 0.7);

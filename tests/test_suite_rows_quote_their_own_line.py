@@ -360,6 +360,16 @@ EXCEPTIONS = ExceptionList(
             "finding, not the G-44.bigger.md template.",
         ),
         entry(
+            "P7-P702-HIDDEN",
+            "{seen} slot: how many of the pieces show rides the finding, not the "
+            "P-702.hidden.md template.",
+        ),
+        entry(
+            "P7-P702-HIDDEN-ROWS-ON-ONE-SPOT",
+            "{seen} slot: the count and the two points on one spot ride the finding, "
+            "not the P-702.hidden.md template.",
+        ),
+        entry(
             "ENGINE-BEAROFF-BIGGER-BOTH-NEARER",
             "{measured} slot: the roll and the two checkers ride the finding, not "
             "the G-08.md template; they tell this scene from the 5-and-3 one.",

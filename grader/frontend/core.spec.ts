@@ -2004,6 +2004,17 @@ test("[F47] REQ-TURN — the turn waits for End Turn", async ({ page }) => {
     ).toBe(beforeUndo + 1);
   }
 
+  // With a move to play again, the message can't say there is none: tree 1798193022's
+  // server left "No moves available" up after every undo of a finished turn.
+  const undone = await readState(page);
+  const words = ((await page.getByTestId("message").textContent()) ?? "").trim();
+  if (undone.turn === "white" && (undone.legalMoves ?? []).length > 0) {
+    expect(
+      /no moves available/i.test(words),
+      "[aspect: stalewords] [needs: G23 F45 P608] Undo gave me a move to play again, and the message still said there was none",
+    ).toBe(false);
+  }
+
   // Undo cleared turnOver, so play the die back to finish the turn again — then
   // End Turn, and only End Turn, hands over to the computer.
   await playUntilTurnOver("after Undo");
@@ -2183,8 +2194,14 @@ test("[F48] REQ-TURN — a no-move roll passes by itself", async ({ page }) => {
   // dim either, so judge the dice once they have settled — the same picture
   // twice in a row — while the turn is still white, within 1.5 s of the roll.
   await page.waitForTimeout(300);
-  const dead = await shownDice();
-  expect(dead.length, "[aspect: dim] [needs: REQ-RENDER/die F39 F03 F45] the dice of a roll with no move left the screen").toBeGreaterThan(0);
+  // The spec gives the dice no time to come up in: a page that shows them half a second
+  // after the press was told they had left the screen (own-way page, 12-25).
+  let dead = await shownDice();
+  while (dead.length === 0 && Date.now() - rolledAt < 1_500) {
+    await page.waitForTimeout(50);
+    dead = await shownDice();
+  }
+  expect(dead.length, "[aspect: dim] [needs: REQ-RENDER/die F39 F03 F45] no dice were on the screen in the second and a half after a roll with no move").toBeGreaterThan(0);
   let look = await diceAppearance(page);
   while (Date.now() - rolledAt < 1_500) {
     await page.waitForTimeout(100);
