@@ -38,6 +38,7 @@ import shutil
 import subprocess
 import time
 import uuid
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
@@ -50,7 +51,6 @@ from harness.checkpoint import (
 )
 from harness.compaction_mode import normalize_compaction_mode
 from harness.context_budget import CONTEXT_EXHAUSTED, model_limits
-from harness.serve_client import WORKER_DIED
 from harness.egress import egress_container_name
 from harness.fingerprint import (
     cell_fingerprint,
@@ -62,11 +62,14 @@ from harness.outcomes.predicate_emitter import STATE_ALG
 from harness.runner import AgentRunner
 from harness.serve_client import (
     REASON_STREAM_FINALIZE_TIMEOUT,
+    WORKER_DIED,
     ServeClientError,
     founder_attach_command,
 )
 from harness.worker_image import (
     pinned_opencode_version,
+)
+from harness.worker_image import (
     source_digest as worker_source_digest,
 )
 
@@ -83,21 +86,6 @@ from ..docker_worker import (
 from ..mapping import write_session_mapping
 from ..transcript import write_session_transcript
 from .bootstrap import BootstrapMixin
-from .stages import (
-    LayerMap,
-    Stage,
-    AspectAsk,
-    asked_after,
-    aspect_order,
-    check_id,
-    finding_message,
-    load_layers,
-    load_stages,
-    needs_of,
-    player_order,
-    player_view,
-    told_complaints_fixed,
-)
 from .constants import (
     _GRADER_DIR,
     _HARNESS_LIMIT_REASONS,
@@ -133,7 +121,6 @@ from .messages import (
     rollback_causing_problems,
     rollback_message,
 )
-from .variant_record import VariantRecordMixin
 from .models import (
     ChallengeCellResult,
     _OpencodeRunStats,
@@ -142,6 +129,21 @@ from .piece_git import git_head
 from .piece_loop import PieceLoopMixin
 from .pricing import PricingMixin
 from .serve import ServeMixin
+from .stages import (
+    AspectAsk,
+    LayerMap,
+    Stage,
+    asked_after,
+    aspect_order,
+    check_id,
+    finding_message,
+    load_layers,
+    load_stages,
+    needs_of,
+    player_order,
+    player_view,
+    told_complaints_fixed,
+)
 from .telemetry import (
     TelemetryMixin,
     _snapshot_state_hash,
@@ -153,6 +155,7 @@ from .transport import (
 )
 from .unmeasured import UnmeasuredFlowMixin
 from .utils import UtilsMixin
+from .variant_record import VariantRecordMixin
 from .worker_config import bench_session_title
 
 # ── TWO COMPACTIONS BEFORE A GRADE (TROUBLESHOOT ONLY) ──────────────────────
@@ -1126,6 +1129,18 @@ class ChallengeRunner(
         # it" quotes what was actually said (feedback.py _build_pass_verdict).
         told_first_label: dict[str, str] = {}
         told_open: set[str] = set()
+        # Checks told ahead of the player's order because they had worked the round
+        # before and broke (stages.player_view ``broke``). They stay told until they
+        # pass: heard of once and then dropped, a fault reads as fixed.
+        broke_open: set[str] = set()
+        # THE ROUND BEFORE A RESTART. A resumed cell starts with no record, so nothing
+        # could be said to have been working last time. When the check-point carries the
+        # grade of the code before it (``previous-round.json``: that code, graded by
+        # today's grader, so a check tightened since is never "working before"), the
+        # first round is compared with that.
+        round_before_resume = (
+            self._round_before_resume() if self.resume_checkpoint is not None else None
+        )
         # General-line parts told as their general line whose picture has stayed
         # wrong in every grade since: still the same part, even when the fault
         # inside it changed (feedback.py ``repeat_parts``).
@@ -2057,7 +2072,8 @@ class ChallengeRunner(
                         # untouched. There is no in-flight or provisional square — a
                         # gate appears only once it has a real recorded verdict.
                         # THE STAGE A PLAYER HAS REACHED: the earliest one still failing.
-                        stage_view = player_view(
+                        view_of = partial(
+                            player_view,
                             problems,
                             self._player_stages(),
                             is_infra=self._is_harness_infra_check,
@@ -2068,6 +2084,57 @@ class ChallengeRunner(
                                 str(p.get("check", "")), p.get("observed")
                             ),
                         )
+                        stage_view = view_of()
+
+                        # WHICH PHASE A CHECK IS FIRST GRADED AT, in the phase
+                        # vocabulary the records now carry. A backend phase has no
+                        # layer at all and two phases can share one (6 and 7 both
+                        # grade 3), so the layer could neither place a backend
+                        # check nor tell 6's work from 7's. An id `check_id` cannot
+                        # resolve (a roster slug) counts as THIS phase: it is told
+                        # as an ordinary complaint, never claimed as "working last
+                        # time" or as broken from an earlier phase.
+                        def first_graded_phase(check: str) -> int:
+                            return first_phase_of_check.get(
+                                check_id(check) or "", phase.index
+                            )
+
+                        attempt_state_hash = _snapshot_state_hash(worktree)
+                        earlier_rounds = attempt_reports or (
+                            [round_before_resume] if round_before_resume else []
+                        )
+                        # A board piece answers a break by rolling back, and says so in
+                        # its own words (piece_loop.py); every other phase tells it now.
+                        if phase.rollback is None:
+                            broke_open &= {
+                                str(p.get("check", "")).strip()
+                                for p in problems
+                                if isinstance(p, dict)
+                            }
+                            waiting = set(stage_view.withheld)
+                            broke_open |= waiting & _regressed_checks(
+                                [
+                                    *earlier_rounds,
+                                    {
+                                        "failed_gates": failed_gates,
+                                        "failing_aspects": _failing_aspects(problems),
+                                        "state_hash": attempt_state_hash,
+                                    },
+                                ],
+                                [
+                                    *stage_view.visible,
+                                    *(
+                                        p
+                                        for p in problems
+                                        if isinstance(p, dict)
+                                        and str(p.get("check", "")).strip() in waiting
+                                    ),
+                                ],
+                                first_phase_of=first_graded_phase,
+                                order=self._aspect_order(),
+                            )
+                            if broke_open:
+                                stage_view = view_of(broke=broke_open)
                         # A NAMED ASPECT WITH NO LINE IS A GRADER ALARM THAT DOES
                         # NOT STOP THE CELL (operator: "a loud grader alarm, the
                         # way `[setup]` is, never the general line"). The step's
@@ -2186,7 +2253,6 @@ class ChallengeRunner(
                                 **method_fields,
                             )
 
-                        attempt_state_hash = _snapshot_state_hash(worktree)
                         # THIS ATTEMPT'S OWN VOLUME, so a status stream can write a
                         # per-attempt row instead of re-deriving the split from the
                         # cell totals. `prev_run_stats` is the drive that produced
@@ -2790,24 +2856,16 @@ class ChallengeRunner(
                                     among=[q for q in problems if isinstance(q, dict)],
                                 )[0]
 
-                        # WHICH PHASE A CHECK IS FIRST GRADED AT, in the phase
-                        # vocabulary the records now carry. A backend phase has no
-                        # layer at all and two phases can share one (6 and 7 both
-                        # grade 3), so the layer could neither place a backend
-                        # check nor tell 6's work from 7's. An id `check_id` cannot
-                        # resolve (a roster slug) counts as THIS phase: it is told
-                        # as an ordinary complaint, never claimed as "working last
-                        # time" or as broken from an earlier phase.
-                        def first_graded_phase(check: str) -> int:
-                            return first_phase_of_check.get(
-                                check_id(check) or "", phase.index
-                            )
-
                         # A check told this round that PASSED the immediately-previous
                         # graded round is a REGRESSION — the model's own fix undid code
                         # that worked — and is told under its own opener (feedback.py).
+                        rounds = (
+                            [round_before_resume, *attempt_reports]
+                            if round_before_resume and len(attempt_reports) == 1
+                            else attempt_reports
+                        )
                         regressions = _regressed_checks(
-                            attempt_reports,
+                            rounds,
                             stage_view.visible,
                             first_phase_of=first_graded_phase,
                             order=self._aspect_order(),
@@ -2847,7 +2905,7 @@ class ChallengeRunner(
                                     str(g).strip()
                                     for g in rep.get("failed_gates") or []
                                 }
-                                for rep in attempt_reports[:-1]
+                                for rep in rounds[:-1]
                             )
 
                         # A BACKEND REGRESSION NEVER GETS THE TESTER'S OPENER:
@@ -3313,6 +3371,26 @@ class ChallengeRunner(
             unmetered_turn_wall_s=unmetered_turn_wall_total,
             worker_image_fingerprint=worker_image_identity,
         )
+
+    def _round_before_resume(self) -> dict[str, Any] | None:
+        """The grade of the code before the resumed check-point, or None without one."""
+        assert self.resume_checkpoint is not None
+        path = Path(self.resume_checkpoint["dir"]) / "previous-round.json"
+        if not path.is_file():
+            return None
+        report = json.loads(path.read_text(encoding="utf-8"))
+        # A record that can't say what failed, or on which code, says nothing at all.
+        missing = {"failed_gates", "problems", "phase_index", "state_hash"} - set(
+            report
+        )
+        if missing:
+            raise ValueError(f"{path} has no {', '.join(sorted(missing))}")
+        return {
+            "phase_index": report["phase_index"],
+            "state_hash": report["state_hash"],
+            "failed_gates": [str(g) for g in report["failed_gates"]],
+            "failing_aspects": _failing_aspects(report["problems"]),
+        }
 
     def _run_operator_pause(
         self,
