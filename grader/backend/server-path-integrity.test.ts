@@ -594,28 +594,32 @@ describe("Backgammon backend server-path integrity", () => {
       if (!(state.turn === "white" && state.phase === "move" && state.remainingDice.length === 0 && !state.winner)) continue;
       const played = await endTurnToOffer();
       if (played?.phase !== "doubleOffered") continue; // drew no offer in play → G24's finding
-      // The very same position, set at the computer's turn. (Until 12-25 the offer reached
-      // by play was judged here again, so this never failed: tree 1798191102's server kept
-      // the computer's cube decision marked as made and no set-up race drew an offer.)
-      await debugSetState(
-        makeState({
-          points: state.points,
-          bar: state.bar,
-          off: state.off,
-          turn: "black",
-          phase: "roll",
-          dice: [],
-          remainingDice: [],
-          cube: { value: 1, owner: null },
-          difficulty: "hard",
-          winner: null,
-        }),
-      );
-      const seeded = await toOffer(await getState()).catch(() => null);
-      expect(
-        seeded?.phase,
-        "[aspect: computer] [brief] the same race set up through the debug route drew no offer from the computer, though reached by play it did",
-      ).toBe("doubleOffered");
+      // The very same position, set at the computer's turn: once after that play, once in a
+      // new game nobody has played in. (Until 12-25 the offer reached by play was judged
+      // here again, so this never failed. Tree 1798191102's server marked the computer's
+      // cube decision as made in a new game: only the second drew no offer.)
+      for (const newGame of [false, true]) {
+        if (newGame) await api("/api/new", {});
+        await debugSetState(
+          makeState({
+            points: state.points,
+            bar: state.bar,
+            off: state.off,
+            turn: "black",
+            phase: "roll",
+            dice: [],
+            remainingDice: [],
+            cube: { value: 1, owner: null },
+            difficulty: "hard",
+            winner: null,
+          }),
+        );
+        const seeded = await toOffer(await getState()).catch(() => null);
+        expect(
+          seeded?.phase,
+          "[aspect: computer] [brief] the same race set up through the debug route drew no offer from the computer, though reached by play it did",
+        ).toBe("doubleOffered");
+      }
       return;
     }
   });
