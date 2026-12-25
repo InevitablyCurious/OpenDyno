@@ -70,10 +70,18 @@ test("[P902] REQ-BARPIECE — a checker on the bar looks like the others, each o
 });
 
 test("[P903] REQ-OFF — a checker that was borne off shows in the tray", ({ sight }) => {
-  const { s, of, holds } = away(sight), W = "[needs: P203 P701 P702 P906]";
+  const { s, of, holds, tagged } = away(sight), W = "[needs: P203 P701 P702 P906]";
   for (const color of ["white", "black"]) {
     const all = of("off", color), want = holds("off", color);
-    if (all.length < want) fail(`[aspect: off] ${W} [seen: ${color === "white" ? "I've" : "the computer has"} taken off ${want} and I count ${all.length}] ${color} has borne off ${want} and ${all.length} show`);
+    if (all.length < want) {
+      // Why they don't show, when the other side's lie on them (tree 1798208433 spread both
+      // colours over the whole tray).
+      const other = tagged("off", color === "white" ? "black" : "white");
+      const under = tagged("off", color).filter((a) => other.some((b) => Math.hypot(a.x - b.x, a.y - b.y) < a.w / 2)).length;
+      const missing = want - all.length, others = color === "white" ? "the computer's" : "mine";
+      const why = under >= missing ? `, and ${others} are drawn on top of the ${missing === 1 ? "other one" : `other ${missing}`}` : "";
+      fail(`[aspect: off] ${W} [seen: ${color === "white" ? "I've" : "the computer has"} taken off ${want} and I count ${all.length}${why}] ${color} has borne off ${want} and ${all.length} show`);
+    }
     if (all.length > want) fail(`[aspect: count] ${W} ${color} has borne off ${want} and ${all.length} show`);
     const out = all.find((c) => !within(drawn(c), s.b.tray, Number(LIMITS["P903.outside"].n)));
     const t = s.b.tray, o = out && drawn(out);
@@ -92,13 +100,18 @@ test("[P904] REQ-LYING — a checker in the tray doesn't stand on its edge", ({ 
 });
 
 test("[P905] REQ-END — the player's checkers lie at their own end of the tray", ({ sight }) => {
-  const { s, of } = away(sight), centre = s.b.tray.y + s.b.tray.h / 2, W = "[needs: P303 P701 P702 P903]";
-  const slack = Number(LIMITS["P905.trayend"].n);
+  // Where each is drawn, whether or not another lies on it: what runs into the other
+  // side's end is seen in the same look as what it covers.
+  const { s, tagged } = away(sight), tray = s.b.tray, W = "[needs: P303 P701 P702]";
+  const slack = Number(LIMITS["P905.trayend"].n) + s.d / 4;
+  const by = (b: Rect) => b.y + b.h / 2 - tray.y - tray.h / 2;
   // White bears off past point 1, at the bottom; black's at the top.
-  const white = of("off", "white").filter((c) => c.y < centre - slack);
-  if (white.length) fail(`[aspect: trayend] ${W} [seen: ${white.length} of mine ${white.length === 1 ? "is" : "are"} at the top end] ${white.length} of white's checkers borne off lie at the computer's end`);
-  const black = of("off", "black").filter((c) => c.y > centre + slack);
-  if (black.length) fail(`[aspect: trayend] ${W} [seen: ${black.length} of the computer's ${black.length === 1 ? "is" : "are"} at the bottom end] ${black.length} of black's checkers borne off lie at the player's end`);
+  const white = tagged("off", "white").filter((b) => by(b) < -slack).length, black = tagged("off", "black").filter((b) => by(b) > slack).length;
+  const seen = [
+    white && `${white} of mine ${white === 1 ? "is" : "are"} at the top end`,
+    black && `${black} of the computer's ${black === 1 ? "is" : "are"} at the bottom end`,
+  ].filter(Boolean).join(", and ");
+  if (seen) fail(`[aspect: trayend] ${W} [seen: ${seen}] ${white} of white's checkers borne off lie at the computer's end and ${black} of black's at the player's`);
 });
 
 test("[P906] REQ-OWNSPOT — the checkers in the tray can be told apart", ({ sight }) => {
