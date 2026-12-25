@@ -194,6 +194,7 @@ function actionDebugState(body: any) {
     }
   }
   game.aiOpening = false; // a position set by hand is never the opening's pending move
+  game.aiCubeDone = false; // nor one whose cube the computer has already decided on
   game.lastRoll = null; // a position set by hand is never a roll — the last roll is unknown
 }
 
