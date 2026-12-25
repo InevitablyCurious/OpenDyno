@@ -251,9 +251,15 @@ def evaluate(row, report, rendered) -> tuple[str, str]:
             f"expected {expected_token} at stage {told['stage']}; got "
             f"{_actual_desc(actual, stage)}"
         )
-    if row.get("phase") == "piece" and len(visible) > 1:
-        # One mistake, one complaint: a second line is as wrong as a missing first.
-        return "FAIL", f"told {expected_token}, and more: {describe(visible[1:])}"
+    if row.get("phase") == "piece":
+        # One mistake, one complaint: a second line is as wrong as a missing first. A
+        # board with several things wrong in one look names the others in `told.also`.
+        also = told.get("also", [])
+        if [_label(line) for line in visible[1:]] != also:
+            return "FAIL", (
+                f"told {expected_token}, and also {describe(visible[1:])}; "
+                f"expected also {', '.join(also) or 'nothing'}"
+            )
     if not text_result.ok:
         return "FAIL", "text assertion failed: " + "; ".join(text_result.problems)
     untrue = [

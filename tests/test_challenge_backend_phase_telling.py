@@ -65,12 +65,15 @@ G17_PROBLEM = {
 PIP_PROBLEM = {
     "check": PIP,
     "expected": "present",
-    "observed": "Error: [aspect: sync] missing",
+    "observed": 'Error: [aspect: sync] [seen: mine reads "160" where the game counts 167] missing',
 }
 BOOT_PROBLEM = {"check": BOOT, "expected": "listening", "observed": "threw"}
 
 # The P603.sync first sighting as delivered (task/backgammon/prompts/failures/P-603.sync.md).
-P603_TOLD_FIRST = "The pip numbers on screen don't match the game's own count."
+P603_TOLD_FIRST = (
+    "The pip numbers on screen don't match the game's own count: mine reads "
+    '"160" where the game counts 167. I expect both to read what the game counts.'
+)
 
 
 @pytest.mark.parametrize(

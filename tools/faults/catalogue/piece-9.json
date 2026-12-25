@@ -102,10 +102,10 @@
       },
       "text": {
         "must": [
-          "on the bar"
+          "show on the bar"
         ],
         "measured": [
-          "couldn't see it there"
+          "and count none"
         ]
       }
     }
@@ -213,10 +213,10 @@
       },
       "text": {
         "must": [
-          "the bar"
+          "one of the computer's pieces"
         ],
         "measured": [
-          "don't see it go up onto the bar"
+          "and I count none"
         ]
       }
     }
@@ -884,10 +884,11 @@
       },
       "text": {
         "must": [
-          "show up in the off tray"
+          "show in the off tray",
+          "taken off"
         ],
         "measured": [
-          "doesn't show up in the off tray"
+          "and I count"
         ]
       }
     }
@@ -1109,10 +1110,10 @@
       "text": {
         "must": [
           "past the edges of the off tray",
-          "expect every piece I take off to sit wholly inside the tray"
+          "wholly inside the tray"
         ],
         "measured": [
-          "drawn past the edges of the off tray"
+          "px past its"
         ]
       }
     }
@@ -1220,11 +1221,11 @@
       },
       "text": {
         "must": [
-          "on their side in the off tray",
-          "expect each piece I take off to be lying on its side in the tray"
+          "on their edge in the off tray",
+          "or flat as a circle"
         ],
         "measured": [
-          "don't lie on their side"
+          "px tall"
         ]
       }
     }
@@ -1332,11 +1333,11 @@
       },
       "text": {
         "must": [
-          "in the computer's end of the tray",
-          "stack inward towards the middle accumulating inside the bear off tray"
+          "at the wrong end of the off tray"
         ],
         "measured": [
-          "it landed in the computer's end of the tray"
+          "of mine",
+          "at the top end"
         ]
       }
     }
@@ -1649,7 +1650,11 @@
       },
       "text": {
         "must": [
-          "in the computer's end of the tray"
+          "at the wrong end of the off tray"
+        ],
+        "measured": [
+          "of the computer's",
+          "at the bottom end"
         ]
       }
     }
@@ -2567,8 +2572,11 @@
       },
       "text": {
         "must": [
-          "stick out past the end of it",
+          "past the end of it",
           "fully inside it"
+        ],
+        "measured": [
+          "reaches past the"
         ]
       }
     }

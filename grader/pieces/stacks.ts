@@ -77,20 +77,45 @@ export function atTheEdge(s: Set, wrong: (inFrom: number) => boolean): string | 
   return `${where}, ${which} ${which === "every stack" ? "starts" : "start"} ${far} in from the edge`;
 }
 
+/** The points a line is about: "point 13's pieces", or "the pieces of points 13, 17 and 19". */
+export function namedPoints(ns: number[]): string {
+  if (ns.length === 1) return `point ${ns[0]}'s pieces`;
+  return ns.length > 4 ? `the pieces of ${ns.length} points, ${ns.slice(0, 3).join(", ")} among them` : `the pieces of points ${ns.slice(0, -1).join(", ")} and ${ns[ns.length - 1]}`;
+}
+
+/**
+ * How the stacks stand beside the middle of their points: how many, how far, which way.
+ * (Tree 1798197867 drew every stack 15 px to the right and was about to hear of point 1.)
+ */
+export function aside(s: Set): string | null {
+  const all = Array.from({ length: 24 }, (_, i) => i + 1).filter((n) => s.on(n).length);
+  const by = (n: number) => s.on(n)[0].x - middle(s.point(n).drawn);
+  const bad = all.filter((n) => Math.abs(by(n)) > Number(LIMITS["P703.side"].n));
+  if (!bad.length) return null;
+  const oneWay = bad.every((n) => by(n) > 0) || bad.every((n) => by(n) < 0), far = Math.round(Math.abs(median(bad.map(by))));
+  const which = bad.length === all.length ? "every stack is" : bad.length === 1 ? `point ${bad[0]}'s stack is` : `${namedPoints(bad)} are`;
+  return oneWay ? `${which} about ${far} px to the ${by(bad[0]) > 0 ? "right" : "left"} of the middle` : `${which} up to ${Math.round(Math.max(...bad.map((n) => Math.abs(by(n)))))} px off the middle, some to the left and some to the right`;
+}
+
+/** Stacks that start over the board's edge, and those that start short of it. */
+export const overTheEdge = (s: Set): string | null => atTheEdge(s, (from) => from < -Number(LIMITS["P703.past"].n));
+export const shortOfTheEdge = (s: Set): string | null => atTheEdge(s, (from) => from > Number(LIMITS["P703.rim"].n) + RANGE_PX);
+
 /** What is wrong with where a point's checkers stand, as one of the lines' own names and what was seen. */
 export function misplaced(s: Set, n: number): { aspect: string; seen: string } | null {
   const p = s.point(n), stack = s.on(n), inner = s.b.field, centre = inner.y + s.half;
   const outer = s.b.board.drawn;
   const over = (from: number) => from < -Number(LIMITS["P703.past"].n), short = (from: number) => from > Number(LIMITS["P703.rim"].n) + RANGE_PX;
+  const others = (wrong: (c: Piece, q: ReturnType<Set["point"]>) => boolean) => namedPoints(Array.from({ length: 24 }, (_, i) => i + 1).filter((m) => s.on(m).some((c) => wrong(c, s.point(m)))));
   for (const c of stack) {
     if (c.at.x < outer.x - 0.25 * c.d || c.at.x + c.d > outer.x + outer.w + 0.25 * c.d || c.at.y < outer.y - 0.25 * c.d || c.at.y + c.at.h > outer.y + outer.h + 0.25 * c.d)
       return { aspect: "[aspect: offboard]", seen: atTheEdge(s, over) ?? `a piece of point ${n} is past it` };
     const off = Math.abs(c.x - middle(p.drawn));
-    if (off > 0.6 * s.unit) return { aspect: "[aspect: place]", seen: `a piece of point ${n} is nearer another point` };
-    if (p.top && c.y > centre) return { aspect: "[aspect: down]", seen: `a piece of point ${n} is below the middle` };
-    if (!p.top && c.y < centre) return { aspect: "[aspect: up]", seen: `a piece of point ${n} is above the middle` };
+    if (off > 0.6 * s.unit) return { aspect: "[aspect: place]", seen: `${others((a, q) => Math.abs(a.x - middle(q.drawn)) > 0.6 * s.unit)} stand nearer another point` };
+    if (p.top && c.y > centre) return { aspect: "[aspect: down]", seen: `${others((a, q) => q.top && a.y > centre)} reach below the middle` };
+    if (!p.top && c.y < centre) return { aspect: "[aspect: up]", seen: `${others((a, q) => !q.top && a.y < centre)} reach above the middle` };
     // The first piece, at the edge, says where the stack stands. One that leans after it is P706's cascade, not a side.
-    if (c === stack[0] && off > Number(LIMITS["P703.side"].n)) return { aspect: "[aspect: side]", seen: `point ${n}'s are ${Math.round(off)} px off its middle` };
+    if (c === stack[0] && off > Number(LIMITS["P703.side"].n)) return { aspect: "[aspect: side]", seen: aside(s)! };
   }
   if (!stack.length) return null;
   const from = start(p, stack[0]);

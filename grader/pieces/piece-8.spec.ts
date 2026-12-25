@@ -24,7 +24,7 @@ test("[P801] REQ-SIX — a point draws six checkers at most", ({ sight }) => {
   onEachTall(sight, (_, n, holds, game) => {
     const tagged = (game.checkers ?? []).filter((c) => c.loc === String(n)), shown = pieces(tagged).length;
     if (shown > 6) fail(`[aspect: cap] [needs: P701 P702] [seen: I count ${shown}] point ${n} holds ${holds} and shows ${shown}`);
-    if (shown < 6) fail(`[aspect: few] [needs: P701 P702 P709] point ${n} holds ${holds} and shows ${shown}`);
+    if (shown < 6) fail(`[aspect: few] [needs: P701 P702 P709] [seen: point ${n} holds ${holds} and I count ${shown}] point ${n} holds ${holds} and shows ${shown}`);
   });
 });
 

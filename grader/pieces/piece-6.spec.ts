@@ -67,9 +67,9 @@ const reads = (g: GameSeen, name: string): string => (g.says[name] ? `reads "${g
 test("[P603] REQ-PIPS — the pip counts on screen are the API's", ({ sight }) => {
   onEachGame(sight, (g) => {
     for (const [name, want] of [["pipWhite", g.api.pip.white], ["pipBlack", g.api.pip.black]] as const) {
-      const is = numbers(g.says[name] ?? "");
-      if (!is.length) fail(`[aspect: format] [needs: P102 P601] the part tagged "${name}" ${reads(g, name)}`);
-      if (!is.includes(want)) fail(`[aspect: sync] [needs: P102 P601] the part tagged "${name}" ${reads(g, name)} and the API says ${want}`);
+      const is = numbers(g.says[name] ?? ""), whose = name === "pipWhite" ? "mine" : "the computer's";
+      if (!is.length) fail(`[aspect: format] [needs: P102 P601] [seen: ${whose} ${reads(g, name)}] the part tagged "${name}" ${reads(g, name)}`);
+      if (!is.includes(want)) fail(`[aspect: sync] [needs: P102 P601] [seen: ${whose} ${reads(g, name)} where the game counts ${want}] the part tagged "${name}" ${reads(g, name)} and the API says ${want}`);
     }
   });
 });

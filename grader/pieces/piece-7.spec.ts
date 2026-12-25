@@ -5,8 +5,8 @@ import type { CheckerSeen } from "./checkers.ts";
 import { fail } from "./look.ts";
 import { EXACT_PX, RANGE_PX, FRAME_PX, LIMITS } from "./limits.ts";
 import { sameColour, wrongColour } from "./rules.ts";
-import { CHANGED, SCREENS, onEachScreen, size, test, type Shot, type Sight } from "./sight.ts";
-import { crooked, median, misplaced, pieces, stacksOf } from "./stacks.ts";
+import { CHANGED, SCREENS, note, onEachScreen, size, test, type Shot, type Sight } from "./sight.ts";
+import { aside, crooked, median, misplaced, overTheEdge, pieces, shortOfTheEdge, stacksOf } from "./stacks.ts";
 
 const COLOUR: Record<string, string> = { white: "#F4EBD9", black: "#1C1C1E" };
 const ALL = Array.from({ length: 24 }, (_, i) => i + 1);
@@ -65,11 +65,20 @@ test("[P702] REQ-SHOWS — every checker shows, whole", ({ sight }) => {
 
 test("[P703] REQ-PLACE — every checker stands on its own point", ({ sight }) => {
   onEachScreen(sight, (shot) => {
-    const s = stacksOf(shot);
+    const s = stacksOf(shot), W = "[needs: P303 P307 P701 P702]";
     for (const n of ALL) {
       const wrong = misplaced(s, n);
-      if (wrong) fail(`${wrong.aspect} [needs: P303 P307 P701 P702] [seen: ${wrong.seen}] ${wrong.seen}`);
+      if (!wrong) continue;
+      if (!/side|past|rim/.test(wrong.aspect)) fail(`${wrong.aspect} ${W} [seen: ${wrong.seen}] ${wrong.seen}`);
     }
+    // Everything a player sees in the same look is told together: to one side of the
+    // point, over the edge in one row, short of it in the other.
+    const all = ([["side", aside(s)], ["past", overTheEdge(s)], ["rim", shortOfTheEdge(s)]] as const).filter(([, seen]) => seen);
+    all.forEach(([aspect, seen], i) => {
+      const said = `[aspect: ${aspect}] ${W} [seen: ${seen}] ${seen}`;
+      if (i < all.length - 1) note(said);
+      else fail(said);
+    });
   });
 });
 

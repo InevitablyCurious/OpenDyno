@@ -27,7 +27,7 @@ test("[P901] REQ-BAR — a checker that was hit shows on the bar", ({ sight }) =
   const { s, of, holds } = away(sight), W = "[needs: P202 P701 P702 P902]";
   for (const color of ["white", "black"]) {
     const on = of("bar", color), want = holds("bar", color);
-    if (!on.length) fail(color === "white" ? `[aspect: mine] ${W} white has ${want} on the bar and none shows` : `[aspect: theirs] ${W} black has ${want} on the bar and none shows`);
+    if (!on.length) fail(color === "white" ? `[aspect: mine] ${W} [seen: I have ${want} there and count none] white has ${want} on the bar and none shows` : `[aspect: theirs] ${W} [seen: the computer has ${want} there and I count none] black has ${want} on the bar and none shows`);
     if (on.length !== want) fail(`[aspect: count] ${W} ${color} has ${want} on the bar and ${on.length} show there`);
     const off = on.find((c) => c.x < s.b.bar.x || c.x > right(s.b.bar) || c.y < s.b.bar.y || c.y > s.b.bar.y + s.b.bar.h);
     const where = off && `it's drawn ${Math.round(Math.abs(off.x - s.b.bar.x - s.b.bar.w / 2))} px from the middle of the bar`;
@@ -38,7 +38,7 @@ test("[P901] REQ-BAR — a checker that was hit shows on the bar", ({ sight }) =
   const worst = on.reduce<Piece | null>((a, c) => (!a || Math.abs(aside(c)) > Math.abs(aside(a)) ? c : a), null);
   if (worst && Math.abs(aside(worst)) > Number(LIMITS["P901.line"].n)) fail(`[aspect: line] ${W} [seen: one of ${worst.color === "white" ? "mine" : "the computer's"} is ${inPieces(Math.abs(aside(worst)), s.d)} to the ${aside(worst) > 0 ? "right" : "left"}] a ${worst.color} checker on the bar is ${Math.round(Math.abs(aside(worst)))} px off its middle`);
   const past = on.find((c) => c.at.y < bar.y - Number(LIMITS["P901.end"].n) || c.at.y + c.at.h > bar.y + bar.h + Number(LIMITS["P901.end"].n));
-  if (past) fail(`[aspect: end] ${W} a ${past.color} checker reaches past the ${past.y < bar.y + bar.h / 2 ? "top" : "bottom"} end of the bar`);
+  if (past) fail(`[aspect: end] ${W} [seen: one of ${past.color === "white" ? "mine" : "the computer's"} reaches past the ${past.y < bar.y + bar.h / 2 ? "top" : "bottom"}] a ${past.color} checker reaches past the ${past.y < bar.y + bar.h / 2 ? "top" : "bottom"} end of the bar`);
 });
 
 test("[P902] REQ-BARPIECE — a checker on the bar looks like the others, each on its own spot", ({ sight }) => {
@@ -53,10 +53,12 @@ test("[P903] REQ-OFF — a checker that was borne off shows in the tray", ({ sig
   const { s, of, holds } = away(sight), W = "[needs: P203 P701 P702 P906]";
   for (const color of ["white", "black"]) {
     const all = of("off", color), want = holds("off", color);
-    if (all.length < want) fail(`[aspect: off] ${W} ${color} has borne off ${want} and ${all.length} show`);
+    if (all.length < want) fail(`[aspect: off] ${W} [seen: ${color === "white" ? "I've" : "the computer has"} taken off ${want} and I count ${all.length}] ${color} has borne off ${want} and ${all.length} show`);
     if (all.length > want) fail(`[aspect: count] ${W} ${color} has borne off ${want} and ${all.length} show`);
     const out = all.find((c) => !within(drawn(c), s.b.tray, Number(LIMITS["P903.outside"].n)));
-    if (out) fail(`[aspect: outside] ${W} a ${color} checker that was borne off reaches past the off tray`);
+    const t = s.b.tray, o = out && drawn(out);
+    const over = o ? ([["left", t.x - o.x], ["right", right(o) - right(t)], ["top", t.y - o.y], ["bottom", o.y + o.h - t.y - t.h]] as [string, number][]).sort((a, b) => b[1] - a[1])[0] : null;
+    if (over) fail(`[aspect: outside] ${W} [seen: one of ${color === "white" ? "mine" : "the computer's"} reaches ${Math.round(over[1])} px past its ${over[0]} edge] a ${color} checker that was borne off reaches past the off tray`);
   }
 });
 
@@ -65,7 +67,7 @@ test("[P904] REQ-LYING — a checker in the tray doesn't stand on its edge", ({ 
   for (const c of [...of("off", "white"), ...of("off", "black")]) {
     const box = Math.abs(c.box.w - drawn(c).w) <= 2 ? c.box : drawn(c);
     // Seen from above it is a circle, and that is fine too: only one standing on its edge is wrong.
-    if (box.h > box.w + Number(LIMITS["P904.lying"].n)) fail(`[aspect: lying] [needs: P701 P702 P903] a ${c.color} checker in the off tray is ${Math.round(box.w)} px wide and ${Math.round(box.h)} px tall`);
+    if (box.h > box.w + Number(LIMITS["P904.lying"].n)) fail(`[aspect: lying] [needs: P701 P702 P903] [seen: one of ${c.color === "white" ? "mine" : "the computer's"} is ${Math.round(box.w)} px wide and ${Math.round(box.h)} px tall] a ${c.color} checker in the off tray is ${Math.round(box.w)} px wide and ${Math.round(box.h)} px tall`);
   }
 });
 
@@ -74,9 +76,9 @@ test("[P905] REQ-END — the player's checkers lie at their own end of the tray"
   const slack = Number(LIMITS["P905.trayend"].n);
   // White bears off past point 1, at the bottom; black's at the top.
   const white = of("off", "white").filter((c) => c.y < centre - slack);
-  if (white.length) fail(`[aspect: trayend] ${W} ${white.length} of white's checkers borne off lie at the computer's end`);
+  if (white.length) fail(`[aspect: trayend] ${W} [seen: ${white.length} of mine ${white.length === 1 ? "is" : "are"} at the top end] ${white.length} of white's checkers borne off lie at the computer's end`);
   const black = of("off", "black").filter((c) => c.y > centre + slack);
-  if (black.length) fail(`[aspect: trayend] ${W} ${black.length} of black's checkers borne off lie at the player's end`);
+  if (black.length) fail(`[aspect: trayend] ${W} [seen: ${black.length} of the computer's ${black.length === 1 ? "is" : "are"} at the bottom end] ${black.length} of black's checkers borne off lie at the player's end`);
 });
 
 test("[P906] REQ-OWNSPOT — the checkers in the tray can be told apart", ({ sight }) => {

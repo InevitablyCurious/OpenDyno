@@ -177,7 +177,7 @@ _TITLE = re.compile(r"""\b(?:test|it)\(\s*["'`]\[([A-Z]+[0-9]*)\]""")
 #: (grader/frontend/player-words.ts); and the pieces' shared judges, which hand back
 #: the aspect with what was seen (grader/pieces/stacks.ts).
 _SAYS_SEEN = re.compile(
-    r"\[seen:|\bseen: `|\b(?:seenMarker|clickedInWords|noPieceInWords|atTheEdge)\("
+    r"\[seen:|\bseen: `|\b(?:seenMarker|clickedInWords|noPieceInWords|atTheEdge|aside)\("
 )
 
 

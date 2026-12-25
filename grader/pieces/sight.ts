@@ -11,7 +11,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { test as base, type Browser, type Page } from "@playwright/test";
+import { expect, test as base, type Browser, type Page } from "@playwright/test";
 
 import { BASE_URL, PORT, startServer, stopServer } from "../lib/harness.ts";
 import { lookAtCheckers, type CheckerSeen } from "./checkers.ts";
@@ -184,6 +184,11 @@ async function watch(browser: Browser): Promise<Sight> {
 }
 
 const KEPT = path.join(os.tmpdir(), `bench-sight-${process.ppid}-${PORT}.json`);
+
+/** One more thing wrong in the same look: told beside the finding the check ends on (`fail`). */
+export function note(message: string): void {
+  expect.soft(false, message).toBe(true);
+}
 
 export const test = base.extend<object, { sight: Sight }>({
   sight: [
