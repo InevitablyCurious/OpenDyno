@@ -268,6 +268,11 @@ EXCEPTIONS = ExceptionList(
             "big part finding: the row reads the general fastforward.md line, told "
             "after F66.running's own line, and the own line on the repeat.",
         ),
+        entry(
+            "BOARD-L3-FF-STOPS-LATE-IN-THE-GAME",
+            "big part finding: the row reads the general fastforward.md line, told "
+            "after F65.played's own line, and the own line on the repeat.",
+        ),
         # ── {measured} runtime slot: the words are the plant's own values,
         #    spliced in at run time, never literal in the authored line ──────
         entry(
