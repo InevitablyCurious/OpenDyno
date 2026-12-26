@@ -68,8 +68,10 @@ from .constants import (
     _LOOP_RECOVERY_NUDGE,
     _MAX_CAP_CUTOFF_NUDGES,
     _MAX_SERVE_RECOVERY_NUDGES,
+    _MAX_UNBUILT_HANDOVERS,
     _PROVIDER_RECOVERY_NUDGE,
     _STALL_RECOVERY_NUDGE,
+    _UNBUILT_NUDGE,
     DEFAULT_TURN_STALL_TIMEOUT_S,
     REASON_OBSERVATION_LOST,
     REASON_TOOL_CALL_TIMEOUT,
@@ -1221,6 +1223,7 @@ class ServeMixin:
         prior_cost_usd: float = 0.0,
         kill_hook: Callable[[], None] | None = None,
         compact_after_chunk: bool = True,
+        code_state: Callable[[], str | None] | None = None,
     ) -> _OpencodeRunStats:
         """WO-77 chunked first pass: drive the chunk prompts IN ORDER through the
         one serve session.
@@ -1244,6 +1247,10 @@ class ServeMixin:
         1-based pack index so ``initial-chunk-K`` survives. Omitted, the
         position names the chunk — which is what a multi-chunk direct call
         means.
+
+        ``code_state`` fingerprints the code the step is asked for. A step that ends
+        with it unchanged is handed over again, up to ``_MAX_UNBUILT_HANDOVERS`` times
+        (constants.py); omitted, a step is driven once.
 
         ``phase_label`` is the structured identity for that same phase
         (:func:`harness.prompt_pack.phase_label`). There is no emit here: every
@@ -1374,7 +1381,48 @@ class ServeMixin:
                 "guard_aborted_turns": 0,
                 "finalize_timeout_turns": 0,
             }
+            code_before = code_state() if code_state is not None else None
             stats = _drive(phase, chunk_prompt)
+            while (
+                stats.exit_code == 0
+                and stats.killed_reason is None
+                and not stats.context_exhausted
+                and code_before is not None
+                and code_state() == code_before
+                and report.get("handed_over_again", 0) < _MAX_UNBUILT_HANDOVERS
+            ):
+                again = report["handed_over_again"] = (
+                    report.get("handed_over_again", 0) + 1
+                )
+                # The same boundary as below: the brief lands in a fresh memory, not
+                # behind the turns that ran out.
+                if self.compact != "off" and compact_after_chunk:
+                    self._compact_after_chunk(
+                        serve_client=serve_client,
+                        session_id=session_id,
+                        run_label=run_label,
+                        chunk=index,
+                        phase_label=phase_label,
+                        tokens_before=sum_context_peak,
+                    )
+                self._progress(
+                    f"PROGRESS run_label={run_label} step=build-handed-over-again "
+                    f"phase={phase} code_changed=0 time={again} "
+                    f"of={_MAX_UNBUILT_HANDOVERS}"
+                )
+                prompt = f"{_UNBUILT_NUDGE.strip()}\n\n{chunk_prompt}"
+                if sidecar_path is not None:
+                    self._append_user_event(
+                        kind="chunk",
+                        run_label=run_label,
+                        sidecar_path=sidecar_path,
+                        attempt=1,
+                        text=prompt,
+                    )
+                report["recovery_nudges"] += stats.recovery_nudges
+                report["guard_aborted_turns"] += stats.guard_aborted_turns
+                report["finalize_timeout_turns"] += stats.finalize_timeout_turns
+                stats = _drive(phase, prompt)
             report["recovery_nudges"] += stats.recovery_nudges
             report["guard_aborted_turns"] += stats.guard_aborted_turns
             report["finalize_timeout_turns"] += stats.finalize_timeout_turns

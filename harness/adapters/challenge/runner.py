@@ -146,6 +146,7 @@ from .stages import (
 )
 from .telemetry import (
     TelemetryMixin,
+    _code_state,
     _snapshot_state_hash,
 )
 from .transport import (
@@ -1544,6 +1545,7 @@ class ChallengeRunner(
                                 prior_cost_usd=cell_cost_usd,
                                 kill_hook=active_cell.kill_worker_processes,
                                 compact_after_chunk=(phase.rollback is None),
+                                code_state=lambda: _code_state(worktree),
                             )
                         except ServeTransportError:
                             raise

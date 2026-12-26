@@ -21,6 +21,7 @@ module must not import from the package __init__.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 from pathlib import Path
@@ -49,6 +50,23 @@ def _snapshot_state_hash(worktree: Path) -> str | None:
         return walk_manifest(worktree)[1]
     except Exception:
         return None
+
+
+def _code_state(worktree: Path) -> str | None:
+    """Fingerprint the code a build step is asked for: what is under src/ and public/.
+
+    Not the whole worktree: a note, a log or a test script of the model's own beside
+    them is no part of the build. None when there is nothing to read.
+    """
+    digest = hashlib.sha256()
+    found = False
+    for folder in ("src", "public"):
+        for path in sorted((Path(worktree) / folder).rglob("*")):
+            if path.is_file() and not path.is_symlink():
+                found = True
+                digest.update(path.relative_to(worktree).as_posix().encode() + b"\0")
+                digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest() if found else None
 
 
 # Harness-declared verification/test commands for the challenge.

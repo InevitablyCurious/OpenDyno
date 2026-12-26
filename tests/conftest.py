@@ -29,6 +29,21 @@ def _no_routers_of_ones_own(monkeypatch):
     monkeypatch.setenv("BENCH_ROUTERS_FILE", "/nonexistent/routers.local.json")
 
 
+@pytest.fixture(autouse=True)
+def _a_faked_worker_counts_as_building(monkeypatch):
+    """A test that fakes the worker writes no code, and its build steps are built all the same.
+
+    What happens to a step that really changes nothing is
+    test_a_build_step_with_no_code_is_handed_over_again.py's, which brings its own reading.
+    """
+    from itertools import count
+
+    from harness.adapters.challenge import runner
+
+    reads = count()
+    monkeypatch.setattr(runner, "_code_state", lambda worktree: str(next(reads)))
+
+
 # The proxy's bench rows as `GET /v1/models` serves them (captured 2026-09-17).
 PROXY_BENCH_ROWS = [
     {

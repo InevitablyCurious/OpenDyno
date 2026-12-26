@@ -182,6 +182,15 @@ _FINALIZE_RECOVERY_NUDGE = _PACK.nudge("nudges/cut-off.md")
 # call that was cut mid-write).
 _CAP_CUTOFF_RECOVERY_NUDGE = _PACK.nudge("nudges/cap-cutoff.md")
 
+# A BUILD STEP THAT CHANGED NO CODE IS HANDED OVER AGAIN (the operator, 2026-12-26). Run
+# 1798273951 spent its three answers thinking the engine through and wrote none of it; the
+# step went to its grade as built, and the model was told of two problems in a stub, in a
+# session compacted since it read the brief. It is told so, with the step's brief again.
+# Build steps only: a troubleshooting round sends its problems again and nothing else
+# (the operator, 2026-12-03).
+_UNBUILT_NUDGE = _PACK.nudge("nudges/unbuilt.md")
+_MAX_UNBUILT_HANDOVERS = 2
+
 # STALLED TOOL CALL RECOVERY (2026-09-11).
 #
 # A wedged tool call used to END THE CELL. The stall watchdog caught it — that
