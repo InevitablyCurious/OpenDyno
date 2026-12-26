@@ -6,9 +6,10 @@
 // fingerprint.
 
 import { createHash } from "node:crypto";
-import { promises as fs } from "node:fs";
+import { promises as fs, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 /**
  * The registry. `env_var` is what the harness reads; `shared_config_key` is
@@ -25,6 +26,42 @@ export const ROUTERS = [
     note: "The pinned default. Every model in the catalogue is priced and routed through it.",
   },
 ];
+
+const LOCAL_ROUTERS_FILE = join(dirname(fileURLToPath(import.meta.url)), "..", "config", "routers.local.json");
+
+/**
+ * Model services of one's own, from the git-ignored file the harness reads too
+ * (harness/local_routers.py has its shape and its rules). No file: none. A file that
+ * can't be read is said, never skipped.
+ */
+export function localRouters(env = process.env) {
+  const path = (env.BENCH_ROUTERS_FILE || "").trim() || LOCAL_ROUTERS_FILE;
+  let text;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch {
+    return [];
+  }
+  let found;
+  try {
+    found = JSON.parse(text);
+  } catch (err) {
+    throw new Error(`${path} is not JSON: ${err.message}`);
+  }
+  return Object.entries(found).map(([id, r]) => ({
+    id,
+    label: r.label || id,
+    env_var: r.env_var,
+    base_url: r.base_url,
+    note: r.note ?? "A service of your own (config/routers.local.json).",
+    models: r.models ?? {},
+  }));
+}
+
+/** The pinned routers and one's own. */
+export function allRouters(env = process.env) {
+  return [...ROUTERS, ...localRouters(env)];
+}
 
 /** One dotenv file holds every router's variable. */
 function keyFilePath(benchRoot, env = process.env) {
@@ -143,7 +180,7 @@ export async function resolveRouterKey(router, { benchRoot, env = process.env } 
 /** Every router with its credential state. Never includes a key value. */
 export async function readRouters({ benchRoot, env = process.env } = {}) {
   const routers = await Promise.all(
-    ROUTERS.map(async (r) => ({
+    allRouters(env).map(async (r) => ({
       id: r.id,
       label: r.label,
       env_var: r.env_var,
@@ -167,9 +204,9 @@ export async function readRouters({ benchRoot, env = process.env } = {}) {
  * file). File 0600, folder 0700.
  */
 export async function writeRouterKey({ benchRoot, routerId, key, env = process.env }) {
-  const router = ROUTERS.find((r) => r.id === routerId);
+  const router = allRouters(env).find((r) => r.id === routerId);
   if (!router) {
-    return { ok: false, code: "router_unknown", reason: `no router '${routerId}'. Known: ${ROUTERS.map((r) => r.id).join(", ")}` };
+    return { ok: false, code: "router_unknown", reason: `no router '${routerId}'. Known: ${allRouters(env).map((r) => r.id).join(", ")}` };
   }
   const value = String(key ?? "").trim();
   if (!value) {

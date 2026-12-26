@@ -196,7 +196,7 @@ function startableModels({ eligible, baselines, cloud, inFlightModels }) {
     // Cloud floors are found in the cell-derived list (the local roster has never
     // heard of them).
     const row = (baselines.list ?? []).find((b) => b.model === m.key) ?? null;
-    const keyed = cloud?.key?.present === true;
+    const keyed = (m.key_present ?? cloud?.key?.present) === true;
     const inFlight = inFlightModels.has(m.key);
     out.push({
       id: m.key,

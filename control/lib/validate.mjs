@@ -100,7 +100,7 @@ export async function validateStart(
     if (!cloud.ok) return refuse(cloud.code, cloud.reason);
 
     // The key is checked here, before a campaign folder is built.
-    const key = await readCloudKey({ benchRoot: BENCH_ROOT });
+    const key = await readCloudKey({ benchRoot: BENCH_ROOT, router: cloud.router });
     if (!key.present) {
       return refuse("cloud_key_missing", key.reason, { env: CLOUD_API_KEY_ENV });
     }

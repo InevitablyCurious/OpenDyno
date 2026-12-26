@@ -12,6 +12,7 @@ import sys
 from harness import config
 from harness.cumulative.manifest import roster_hash as cumulative_roster_hash
 from harness.cumulative.types import RosterEntry
+from harness.local_routers import LocalRouterError, cloud_provider
 
 _LOG = logging.getLogger("run_cumulative")
 
@@ -44,11 +45,16 @@ def _compose_cloud_slug(args) -> str | None:
         )
         raise SystemExit(2)
     model_key = f"{provider}/{model}"
-    cloud_models = config.CLOUD_ORCAROUTER_PROVIDER.get("models", {})
+    try:
+        block = cloud_provider(router)
+    except LocalRouterError as exc:
+        print(f"error: --router: {exc}", file=sys.stderr)
+        raise SystemExit(2) from exc
+    cloud_models = block.get("models", {})
     if model_key not in cloud_models:
         available = ", ".join(sorted(cloud_models))
         print(
-            f"error: --cloud model {model_key!r} is not in the OrcaRouter provider block. "
+            f"error: --cloud model {model_key!r} is not in the {block['name']} provider block. "
             f"available: {available}",
             file=sys.stderr,
         )

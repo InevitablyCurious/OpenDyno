@@ -16,11 +16,13 @@ import urllib.error
 import urllib.request
 
 from harness.egress import (
+    EGRESS_CLOUD_UPSTREAM_ENV,
     EGRESS_INGRESS_CELL_HOST_ENV,
     EGRESS_INGRESS_PORT_ENV,
     EGRESS_VARIANT_UPSTREAM_ENV,
     EGRESS_NETWORK,
 )
+from harness.local_routers import router_key_env, router_origin
 from harness.spend_key import resolve_cloud_api_key
 
 
@@ -332,8 +334,11 @@ class DockerCellConfig:
     proxy_token: str | None = None
     # Cloud mode (derived by ChallengeRunner from the model slug's provider id;
     # never set independently): True swaps the cell's key path from the spend-proxy
-    # token to the OrcaRouter API key resolved on the host.
+    # token to the router's API key resolved on the host.
     cloud: bool = False
+    # Which router (the slug's first part): it names the key and, for a service of
+    # one's own (harness/local_routers.py), where the sidecar's cloud port goes.
+    cloud_router: str = "orcarouter"
     # PLAN BEFORE WORK, declared per cell. Exported as REQUIRE_TODOS=1.
     #
     # UNPREFIXED on purpose: this is a benchmark run-condition, not an OpenDyno
@@ -401,7 +406,9 @@ class DockerCell:
         # absent. Only the key NAME changes per mode — the value never does here
         # (sizes only in PROGRESS, never the key itself).
         if self.config.cloud:
-            cloud_key = resolve_cloud_api_key()
+            cloud_key = resolve_cloud_api_key(
+                key_env=router_key_env(self.config.cloud_router)
+            )
             key_present = True
             key_len = len(cloud_key)
         else:
@@ -497,7 +504,7 @@ class DockerCell:
 
         run_env = os.environ.copy()
         if self.config.cloud:
-            run_env["ORCAROUTER_API_KEY"] = cloud_key
+            run_env[router_key_env(self.config.cloud_router)] = cloud_key
         else:
             run_env["LOCAL_LLM_PROXY_API_KEY"] = proxy_token
         # The variant plugin's settings: argv names them, this env holds the values.
@@ -1306,6 +1313,21 @@ def _build_sidecar_argv(
         "-e",
         "BENCH_LOOP_KILL_MARKER_DIR=/bench-markers",
     ]
+    # A model service of one's own takes the cloud port. The origin is not a secret.
+    if config.cloud and (origin := router_origin(config.cloud_router)):
+        # Its script comes from the repo, over the one baked into the worker image: the
+        # image every other cell was measured on stays as it is.
+        script = (
+            Path(__file__).resolve().parents[2] / "images/sidecar/egress-sidecar.js"
+        )
+        sidecar_cmd.extend(
+            [
+                "-e",
+                f"{EGRESS_CLOUD_UPSTREAM_ENV}={origin}",
+                "-v",
+                f"{script}:/opt/bench/egress-sidecar.js:ro",
+            ]
+        )
     # Variant route: opened only when the cell names a variant server,
     # which only variant B cells do. The origin is not a secret.
     if config.variant_upstream:
@@ -1431,12 +1453,12 @@ def _build_run_argv(
         ]
     )
 
-    # Cloud cells additionally forward ORCAROUTER_API_KEY. The BARE `-e VAR` form
+    # Cloud cells additionally forward their router's key. The BARE `-e VAR` form
     # makes docker read the value from the docker CLI process env (set by
     # DockerCell.__enter__), so the key never appears literally in argv and cannot
     # leak via `docker inspect` or run-failure detail.
     if config.cloud:
-        run_cmd.extend(["-e", "ORCAROUTER_API_KEY"])
+        run_cmd.extend(["-e", router_key_env(config.cloud_router)])
 
     # The variant plugin's settings (variant B cells), bare `-e NAME` like the
     # cloud key: docker reads each value from the docker CLI process env.

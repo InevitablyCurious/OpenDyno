@@ -31,7 +31,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from harness.config import CLOUD_ORCAROUTER_PROVIDER
+from harness.local_routers import provider_of
 from harness.model_catalog import worker_model_registry
 
 CONTEXT_EXHAUSTED = "context_exhausted"
@@ -61,9 +61,8 @@ def model_limits(model: str) -> dict[str, int]:
     if provider_id == "local-llm-proxy":
         entry = worker_model_registry().get(model_id)
     else:
-        entry = CLOUD_ORCAROUTER_PROVIDER.get("models", {}).get(model)
-        if entry is None:
-            entry = CLOUD_ORCAROUTER_PROVIDER.get("models", {}).get(model_id)
+        models = provider_of(provider_id).get("models", {})
+        entry = models.get(model) or models.get(model_id)
     limit = (entry or {}).get("limit") or {}
     context, output = limit.get("context"), limit.get("output")
     if not isinstance(context, int) or not isinstance(output, int) or context <= 0:

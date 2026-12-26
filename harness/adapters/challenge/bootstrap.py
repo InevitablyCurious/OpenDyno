@@ -113,6 +113,8 @@ class BootstrapMixin:
         cell_config.proxy_base_url = self.proxy_base_url
         cell_config.proxy_token = self.proxy_token
         cell_config.cloud = self.cloud
+        if self.cloud:
+            cell_config.cloud_router = self.model.partition("/")[0]
         cell_config.require_todos = bool(self.require_todos)
         # When set, docker_worker runs this cell on the --internal egress
         # network and launches the sidecar of this name; empty = legacy path.

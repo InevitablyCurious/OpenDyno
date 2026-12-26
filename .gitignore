@@ -67,6 +67,8 @@ task/**/.last-run.json
 
 # Cloud (OrcaRouter) API key — NEVER commit
 config/cloud.env
+# Model services of one's own: whose they are and where they live stays here.
+config/routers.local.json
 
 # Dev-mode state — operator machine state, not a repo fact. A fresh clone is OFF.
 config/devmode.json

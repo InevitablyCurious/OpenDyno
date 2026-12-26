@@ -10,7 +10,8 @@
  *
  * Port -> upstream map (MUST match harness/egress.py exactly):
  *   4545 -> http://host.docker.internal:4545   (local model relay)
- *   8443 -> https://api.orcarouter.ai:443      (cloud model API; TLS ends here)
+ *   8443 -> https://api.orcarouter.ai:443      (cloud model API; TLS ends here), or
+ *            $BENCH_CLOUD_UPSTREAM when it is set
  *   4560 -> $BENCH_VARIANT_UPSTREAM              (the variant's server; only
  *            when BENCH_VARIANT_UPSTREAM is set — variant B runs)
  *   4096 -> http://<cell container name>:4096  (ingress forward, WO-25; only
@@ -53,6 +54,15 @@ const UPSTREAMS = {
   4545: { proto: "http", host: "host.docker.internal", port: 4545, scan: true },
   8443: { proto: "https", host: "api.orcarouter.ai", port: 443, scan: true },
 };
+
+// A model service of one's own takes the cloud port: contract in harness/egress.py.
+// BENCH_CLOUD_UPSTREAM is its origin (https://host), set on that cell's sidecar only.
+const CLOUD_UPSTREAM = (process.env.BENCH_CLOUD_UPSTREAM || "").trim();
+if (CLOUD_UPSTREAM) {
+  const url = new URL(CLOUD_UPSTREAM);
+  if (url.protocol !== "https:") throw new Error(`BENCH_CLOUD_UPSTREAM must be https, not ${url.protocol}`);
+  UPSTREAMS[8443] = { proto: "https", host: url.hostname, port: Number(url.port) || 443, scan: true };
+}
 
 // Variant route (port 4560 -> the variant's server): contract in
 // harness/egress.py. BENCH_VARIANT_UPSTREAM is the server's origin as the sidecar

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from harness.config import CLOUD_ORCAROUTER_PROVIDER
+from harness.local_routers import provider_of
 from harness.model_catalog import worker_model_registry
 
 
@@ -64,17 +64,19 @@ def build_worker_opencode_config(
         return config
 
     if provider_id != "local-llm-proxy":
-        # Cloud (OrcaRouter) branch: write the full provider block from the contract.
-        # The ONLY deviation from the operator's daily block is apiKey = {env:ORCAROUTER_API_KEY}.
-        options = dict(CLOUD_ORCAROUTER_PROVIDER["options"])
+        # Cloud branch: write the router's full provider block from the contract
+        # (the pinned router, or one's own: harness/local_routers.py). The ONLY
+        # deviation from the operator's daily block is apiKey = {env:<its key>}.
+        block = provider_of(provider_id)
+        options = dict(block["options"])
         if proxy_base_url is not None:
             options["baseURL"] = proxy_base_url
         config["provider"] = {
             provider_id: {
-                "npm": CLOUD_ORCAROUTER_PROVIDER["npm"],
-                "name": CLOUD_ORCAROUTER_PROVIDER["name"],
+                "npm": block["npm"],
+                "name": block["name"],
                 "options": options,
-                "models": CLOUD_ORCAROUTER_PROVIDER["models"],
+                "models": block["models"],
             }
         }
         return config

@@ -203,7 +203,7 @@ def main() -> int:
         c.add("bench config", False, f"cannot import harness: {exc}")
 
     if args.cloud:
-        check_cloud_key(c, spend_key)
+        check_cloud_key(c, spend_key, str(args.router or "orcarouter").strip())
         check_cloud_model(c, bench_config, args)
     else:
         check_local_model(c, bench_config, args)

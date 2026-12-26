@@ -126,6 +126,7 @@ test("LAUNCH: the single run's argv names no cell position, and every flag it pu
       "--require-todos",
       "--resume-checkpoint",
       "--resume-phase",
+      "--router",
       "--variant",
     ],
     "the whole launch argv, re-baselined to one cell per click",

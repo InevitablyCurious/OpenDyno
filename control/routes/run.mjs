@@ -177,7 +177,7 @@ export const routes = [
       // {router}/{provider}/{model}.
       const argv = [RUN_SCRIPT];
       if (kind === "cloud") {
-        argv.push("--cloud", "--provider", cloud.provider, "--model", cloud.model);
+        argv.push("--cloud", "--router", cloud.router, "--provider", cloud.provider, "--model", cloud.model);
       } else {
         argv.push("--model", model);
       }

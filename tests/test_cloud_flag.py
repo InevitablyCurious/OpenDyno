@@ -67,12 +67,15 @@ def test_compose_cloud_slug_default_router() -> None:
     assert module._compose_cloud_slug(args) == CLOUD_MODEL_SLUG
 
 
-def test_compose_cloud_slug_custom_router() -> None:
+def test_compose_cloud_slug_refuses_a_router_nobody_described() -> None:
+    # A router names a key and an address (harness/local_routers.py): one that is
+    # described nowhere would only fail at the first call.
     module = _load_run_cumulative_module()
     args = SimpleNamespace(
         cloud=True, router="myrouter", provider="deepseek", model="deepseek-v4-pro-0813"
     )
-    assert module._compose_cloud_slug(args) == f"myrouter/{PROVIDER_MODEL_KEY}"
+    with pytest.raises(SystemExit):
+        module._compose_cloud_slug(args)
 
 
 def test_compose_cloud_slug_absent_returns_none() -> None:

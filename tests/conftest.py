@@ -23,6 +23,12 @@ def _isolate_runs_root(tmp_path_factory, monkeypatch):
     monkeypatch.setenv("BENCH_RUNS_DIR", str(runs_root))
 
 
+@pytest.fixture(autouse=True)
+def _no_routers_of_ones_own(monkeypatch):
+    """The routers file on this machine never decides a test (harness/local_routers.py)."""
+    monkeypatch.setenv("BENCH_ROUTERS_FILE", "/nonexistent/routers.local.json")
+
+
 # The proxy's bench rows as `GET /v1/models` serves them (captured 2026-09-17).
 PROXY_BENCH_ROWS = [
     {

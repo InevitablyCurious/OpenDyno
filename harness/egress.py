@@ -17,7 +17,8 @@ Contract:
     EGRESS_LOCAL_MODEL_PORT (4545) -> http://host.docker.internal:4545
                                       (local model relay)
     EGRESS_CLOUD_MODEL_PORT (8443) -> EGRESS_CLOUD_UPSTREAM
-                                      (https://api.orcarouter.ai)
+                                      (https://api.orcarouter.ai), or the
+                                      origin in EGRESS_CLOUD_UPSTREAM_ENV
     EGRESS_VARIANT_PORT     (4560) -> the origin in EGRESS_VARIANT_UPSTREAM_ENV
                                       (the variant's server; only when
                                       set, which only variant B cells do)
@@ -41,6 +42,9 @@ EGRESS_CLOUD_MODEL_PORT = (
     8443  # sidecar listens 8443 -> https://api.orcarouter.ai (cloud)
 )
 EGRESS_CLOUD_UPSTREAM = "https://api.orcarouter.ai"
+# A model service of one's own (harness/local_routers.py) takes the cloud port
+# instead: the harness names its origin in this env var on that cell's sidecar.
+EGRESS_CLOUD_UPSTREAM_ENV = "BENCH_CLOUD_UPSTREAM"
 
 # Variant route: the sidecar listens on EGRESS_VARIANT_PORT and forwards to the
 # variant's server, whose origin (scheme://host:port, as the sidecar sees
