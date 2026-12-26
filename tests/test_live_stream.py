@@ -52,6 +52,35 @@ def test_none_fields_are_omitted_never_written_as_null(tmp_path):
     assert "variant" not in rec
 
 
+def test_compaction_line_null_is_preserved_not_dropped(tmp_path):
+    # ONE exception to the null-dropping rule: on a "compaction" record a
+    # null `line` means the compaction-line rule is OFF, a state distinct
+    # from absence, so the key is always written.
+    s = LiveStream.for_run(tmp_path, run_id="r1")
+    s.emit(
+        "compaction",
+        who="harness",
+        status="done",
+        size_before=50000,
+        line=None,
+        duration_ms=0,
+    )
+    (rec,) = _lines(s.path)
+    assert "line" in rec and rec["line"] is None
+
+    # The key's value passes through unchanged when the rule is on.
+    b = LiveStream.for_run(tmp_path / "b", run_id="r1")
+    b.emit("compaction", who="harness", status="done", line=70)
+    (rec_b,) = _lines(b.path)
+    assert rec_b["line"] == 70
+
+    # The exception is scoped to compaction: any other kind still drops None.
+    c = LiveStream.for_run(tmp_path / "c", run_id="r1")
+    c.emit("cell.start", session_id="x", variant=None)
+    (rec_c,) = _lines(c.path)
+    assert "variant" not in rec_c
+
+
 def test_cell_start_carries_the_serve_port(tmp_path):
     # The board discovers each cell's live-view host port from this record —
     # the manifest/status only land at cell END. These field NAMES are the

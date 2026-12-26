@@ -27,9 +27,12 @@ from __future__ import annotations
 import tempfile
 import time
 import uuid
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
+from harness.adapters.opencode_harness import OpencodeHarness
+from harness.compaction_driver import NOT_NEEDED, compact_if_needed
 from harness.context_budget import (
     CONTEXT_EXHAUSTED,
     context_exhausted,
@@ -40,16 +43,17 @@ from harness.context_budget import (
     model_limits,
     output_cap,
 )
+from harness.harness_contract import HarnessAdapter, TurnSizeMissing
 from harness.serve_client import (
     COMPACTIONS_BEFORE_GRADE_WAIT_REASON,
     LOOP_KILL_WAIT_REASON,
-    WORKER_DIED,
     REASON_LOOP_GUARD,
     REASON_MODEL_SILENT,
     REASON_PROVIDER_UNAVAILABLE,
     RECOVERABLE_STREAM_DEATH_REASONS,
     TERMINAL_GUARD_ABORT,
     TERMINAL_TRANSPORT_ERROR,
+    WORKER_DIED,
     ServeClient,
     ServeClientError,
     classify_transport_anomaly,
@@ -83,7 +87,7 @@ from .constants import (
     TURN_TERMINAL_TRANSPORT_ERROR,
     TURN_TERMINAL_TRUNCATED,
 )
-from .exceptions import ServeTransportError
+from .exceptions import CompactionFailureError, ServeTransportError
 from .models import _OpencodeRunStats
 from .token_metrics import compute_delta, has_token_data, metrics_to_cumulative
 from .transport import _build_truncation_evidence, _provider_backoff_seconds
@@ -145,6 +149,20 @@ class ServeMixin:
         if kill_hook is None:
             kill_hook = active_cell.kill_worker_processes
 
+        harness = OpencodeHarness(
+            serve_client,
+            model=self.model,
+            version=getattr(self, "_harness_version", "unknown"),
+        )
+
+        # ── THE ONE COMPACTION CHECK, AT THE SEND POINT ─────────────────────
+        #
+        # Before any message goes out, the rule asks the harness how full the
+        # context is and compacts above the line (harness/compaction_driver.py).
+        # Off: nothing is asked and nothing is done.
+        context_window = model_limits(self.model)["context"]
+        self._compact_before_send(harness, session_id, run_label=run_label)
+
         # THE PHASE OPENS HERE, and this is the one place every scoring attempt
         # passes through. Build chunks and feedback/troubleshoot rounds both
         # arrive at this method carrying their phase name, so a single re-emit
@@ -158,12 +176,13 @@ class ServeMixin:
         # phase the cell is doing; before this site re-emitted, every heartbeat
         # record omitted its documented `phase` field entirely.
         #
-        # NOT AT THE COMPACTION BOUNDARY (`_compact_after_chunk`): that site is
-        # where a build chunk CLOSES, so emitting there would name the chunk
-        # that just ended (one-chunk lag), and a feedback round has no harness
-        # compaction boundary at all -- the phases that make up most of a run
-        # would never emit, leaving the board to fall back on a lagging scrape
-        # of the log.
+        # NOT AT A COMPACTION BOUNDARY: a harness compaction fires inside the
+        # send point of a drive (:meth:`_compact_before_send`), never at the
+        # point a build chunk CLOSES; emitting there would name the chunk that
+        # just ended (one-chunk lag), and a feedback round has no separate
+        # harness compaction boundary at all -- the phases that make up most of
+        # a run would never emit, leaving the board to fall back on a lagging
+        # scrape of the log.
         #
         # BOTH SPELLINGS RIDE THE EVENT. ``phase`` is the drive-phase string a
         # dashboard regexes; ``phase_label`` is the structured identity from
@@ -175,6 +194,8 @@ class ServeMixin:
                 "phase.start",
                 cell_seq=getattr(self, "_cell_seq", None),
                 phase=str(phase),
+                phase_total=getattr(self, "_phase_total", None),
+                context_window=context_window,
                 **(phase_label or {}),
             )
         heartbeat = getattr(self, "_heartbeat", None)
@@ -315,11 +336,9 @@ class ServeMixin:
         context_limit = context_limit_tokens(
             self.model, output_token_max=getattr(self, "max_output_tokens", None)
         )
-        # WO-CUTOFF: the effective per-response output cap and the model's full
-        # context window. context_limit_tokens above already validated the
-        # model, so model_limits cannot raise here.
+        # WO-CUTOFF: the effective per-response output cap. The model's full
+        # context window was read at the send point above.
         cap = output_cap(getattr(self, "max_output_tokens", None))
-        context_window = model_limits(self.model)["context"]
         context_hit = False
         context_size = 0
         # In-drive compactions-before-grade: completed compactions since the
@@ -328,13 +347,6 @@ class ServeMixin:
         # count (it covers a model that never goes idle); this variable only
         # carries the verdict onto the stats. >= 2 ends the drive.
         compactions_seen = 0
-        # THE SESSION'S OWN COMPACTION CLOCK, DIFFED PER DRIVE. The client's
-        # accumulator spans every wait this session ever ran, so the pre-drive
-        # reading is the baseline and the drive's report is the difference —
-        # compactions the runner can act on (re-hand the spec to a context that
-        # no longer holds it). Distinct from `compactions_seen`, which is the
-        # wait's in-drive verdict and drives the >= 2 abort.
-        compactions_observed_baseline = serve_client.live_compactions_observed()
         # WORKER DIED: asked only when the serve stops answering. A cell with no
         # liveness check (a test fake) never reports a death.
         worker_state = getattr(active_cell, "worker_state", None)
@@ -450,6 +462,11 @@ class ServeMixin:
                     # chunked build leaves it None, so a build's own compaction
                     # is never counted (feedback-only BY CONSTRUCTION).
                     compaction_watermark=compaction_watermark,
+                )
+                # Recorded before the two-compactions stop below, so they are on
+                # record even when that ends the turn.
+                self._record_self_compactions(
+                    harness, session_id, run_label=run_label, phase=phase
                 )
             # ── TWO COMPACTIONS BEFORE A GRADE ENDS THE CELL (IN-DRIVE) ─────
             #
@@ -688,8 +705,8 @@ class ServeMixin:
 
             # ── FAIL-FAST: compaction is loop-killing ──────────────────────
             #
-            # When self-compaction is armed, the HARNESS drives the summarize at
-            # each chunk boundary (:meth:`_compact_after_chunk`). If the relay's
+            # When self-compaction is armed, the HARNESS drives the summarize
+            # at the send point (:meth:`_compact_before_send`). If the relay's
             # loop guard kills a compaction, opencode AUTO-RETRIES it
             # (compaction_restores) — a self-sustaining storm. The harness must
             # NOT nudge around it: a recovery nudge does not fire a compaction
@@ -704,10 +721,7 @@ class ServeMixin:
             # (``agent=build``) never matches here and reaches the nudge path
             # below unchanged.
             if (
-                self.compact != "off"
-                and serve_client.guard_killed_compactions_since(
-                    session_id, class_watermark
-                )
+                serve_client.guard_killed_compactions_since(session_id, class_watermark)
                 > 0
             ):
                 self._progress(
@@ -1034,12 +1048,12 @@ class ServeMixin:
                     # chunk already compacted?" and hold or release the phase
                     # sentinel accordingly — the sentinel being what told the
                     # worker plugin when to summarize. The plugin is gone: the
-                    # harness fires the chunk's one summarize itself, at the
-                    # boundary, AFTER the drive returns (see
-                    # :meth:`_compact_after_chunk`). A recovery re-drive is
+                    # harness fires its own summarize at the send point, when
+                    # the end-of-turn fill is over the line (see
+                    # :meth:`_compact_before_send`). A recovery re-drive is
                     # therefore just another turn into the same session;
-                    # whether it lands before or after the boundary changes
-                    # nothing about the compaction, and there is nothing here
+                    # whether it lands before or after the line changes
+                    # nothing about this re-drive, and there is nothing here
                     # to hold.
                     continue
                 if recoverable and killed_reason is None and exit_code == 0:
@@ -1205,8 +1219,6 @@ class ServeMixin:
             context_limit_tokens=context_limit,
             context_peak_tokens=context_peak,
             compactions_since_grade=compactions_seen,
-            compactions_observed=serve_client.live_compactions_observed()
-            - compactions_observed_baseline,
         )
 
     def _run_opencode_serve_chunked(
@@ -1222,16 +1234,16 @@ class ServeMixin:
         sidecar_path: Path | None = None,
         prior_cost_usd: float = 0.0,
         kill_hook: Callable[[], None] | None = None,
-        compact_after_chunk: bool = True,
         code_state: Callable[[], str | None] | None = None,
     ) -> _OpencodeRunStats:
         """WO-77 chunked first pass: drive the chunk prompts IN ORDER through the
         one serve session.
 
-        PER CHUNK: drive -> one summarize (the harness fires
-        it) -> next chunk. A drive is over when the session goes IDLE;
-        a non-zero exit ends the whole build there and every later chunk is
-        reported ``not_reached``.
+        Compaction is NOT a chunk boundary: every chunk drives through
+        :meth:`_run_opencode_serve`, which checks the end-of-turn fill against
+        the compaction line at its send point. A drive is over when the session
+        goes IDLE; a non-zero exit ends the whole build there and every later
+        chunk is reported ``not_reached``.
 
         NOTHING HERE READS WHAT THE MODEL WROTE (WO-MARKER-RIP, 2026-09-09).
         The loop used to scan each chunk's own messages for a `CHUNK FINISHED`
@@ -1394,17 +1406,6 @@ class ServeMixin:
                 again = report["handed_over_again"] = (
                     report.get("handed_over_again", 0) + 1
                 )
-                # The same boundary as below: the brief lands in a fresh memory, not
-                # behind the turns that ran out.
-                if self.compact != "off" and compact_after_chunk:
-                    self._compact_after_chunk(
-                        serve_client=serve_client,
-                        session_id=session_id,
-                        run_label=run_label,
-                        chunk=index,
-                        phase_label=phase_label,
-                        tokens_before=sum_context_peak,
-                    )
                 self._progress(
                     f"PROGRESS run_label={run_label} step=build-handed-over-again "
                     f"phase={phase} code_changed=0 time={again} "
@@ -1449,107 +1450,77 @@ class ServeMixin:
                     exit_code=stats.exit_code, killed_reason=stats.killed_reason
                 )
 
-            # ── THE CHUNK BOUNDARY: COMPACT ONCE, HERE ─────────────────────
-            #
-            # The chunk is closed, so this is the boundary opencode's own
-            # auto-compaction would fire on — if it fired at every boundary,
-            # which it does not: it fires at a token threshold that a chunk may
-            # reach mid-work and a chunk may never reach at all. The harness now
-            # fires it explicitly, exactly once per chunk, after the drive
-            # returns, and the call blocks until the rewrite is done. The next
-            # chunk's prompt goes into the compacted session.
-            #
-            # The worker used to do this itself, reading a phase sentinel the
-            # harness wrote, and the harness only observed the result and
-            # aborted the cell when the evidence was missing. That inverted the
-            # responsibility: the component that owns the boundary is the one
-            # that should compact at it.
-            if self.compact != "off" and compact_after_chunk:
-                self._compact_after_chunk(
-                    serve_client=serve_client,
-                    session_id=session_id,
-                    run_label=run_label,
-                    chunk=index,
-                    phase_label=phase_label,
-                    tokens_before=sum_context_peak,
-                )
-
         return _aggregate(exit_code=0, killed_reason=None)
 
-    def _compact_after_chunk(
-        self,
-        *,
-        serve_client,
-        session_id,
-        run_label,
-        chunk,
-        phase_label: dict[str, Any] | None = None,
-        tokens_before: int | None = None,
-    ):
-        """Compact the session once, after this build chunk (POST /summarize).
+    def _record_self_compactions(
+        self, harness: HarnessAdapter, session_id: str, *, run_label: str, phase: str
+    ) -> None:
+        """One live ``compaction`` record for each one the harness made by itself.
 
-        The harness — not any worker plugin — fires the compaction now, and it
-        is exactly one per chunk boundary. The summarize call blocks until the
-        rewrite completes; ``auto=False`` because that flag means auto-continue
-        AFTER compaction (inject the synthetic continue turn), and the harness
-        drives the next chunk prompt itself.
-
-        The ``compaction`` live event is emitted BEFORE the summarize, because
-        it marks where the rewrite happened: once the session is rewritten the
-        pre-compaction size is unrecoverable from the session. ``tokens_after``
-        is never emitted — ``ServeClient.summarize`` returns ``None``, so no
-        after-count exists and fabricating one would be a lie on the wire.
+        Size and time are the harness's own. Only finished ones are known, so the
+        status is always ``done``. The harness's list only grows, so a place in it
+        is recorded once; a list that can't be read now is read after the next wait.
         """
+        recorded = self.__dict__.setdefault("_self_compactions_recorded", {})
+        try:
+            found = harness.self_compactions(session_id)
+        except ServeClientError:
+            return
+        line = getattr(self, "_compact_line", None)
+        live = getattr(self, "_live", None)
+        for one in found[recorded.get(session_id, 0) :]:
+            if live is not None:
+                live.emit(
+                    "compaction",
+                    cell_seq=getattr(self, "_cell_seq", None),
+                    who="harness",
+                    status="done",
+                    size_before=one.size_before,
+                    line=line,
+                    duration_ms=one.duration_ms,
+                )
+            self._progress(
+                f"PROGRESS run_label={run_label} step=self-compact phase={phase} "
+                f"status=harness_self_compacted size_before={one.size_before} line={line}"
+            )
+        recorded[session_id] = len(found)
+
+    def _compact_before_send(
+        self, harness: HarnessAdapter, session_id: str, *, run_label: str
+    ) -> None:
+        """Apply the rule once, before a message goes out.
+
+        A compaction that failed twice ends the run and the message is never sent;
+        so does a finished turn whose size the harness didn't give. The live record
+        is written when it is over, with how long it took.
+        """
+        line = getattr(self, "_compact_line", None)
+        if line is None:
+            return
+        began = time.monotonic()
+        try:
+            outcome = compact_if_needed(harness, session_id, line)
+        except TurnSizeMissing as exc:
+            raise CompactionFailureError("turn_size_missing") from exc
+        if outcome.status == NOT_NEEDED:
+            return
+        done = outcome.status == "completed"
         live = getattr(self, "_live", None)
         if live is not None:
             live.emit(
                 "compaction",
                 cell_seq=getattr(self, "_cell_seq", None),
-                **(phase_label or {}),
-                tokens_before=tokens_before,
+                who="opendyno",
+                status="done" if done else "failed",
+                size_before=outcome.used_before,
+                line=line,
+                duration_ms=int((time.monotonic() - began) * 1000),
             )
-        provider_id, _, model_id = self.model.partition("/")
-        serve_client.summarize(
-            session_id, provider_id=provider_id, model_id=model_id, auto=False
-        )
         self._progress(
-            f"PROGRESS run_label={run_label} step=self-compact chunk={chunk} "
-            f"status=compacted compactions=1"
+            f"PROGRESS run_label={run_label} step=self-compact "
+            f"status={'compacted' if done else 'compaction_failed'} line={line} "
+            f"size_before={outcome.used_before} attempts={outcome.attempts}"
+            + ("" if done else f" detail={outcome.reason}")
         )
-
-    def _compact_after_drive(
-        self,
-        *,
-        serve_client,
-        session_id,
-        run_label,
-        attempt,
-        phase_label: dict[str, Any] | None = None,
-        tokens_before: int | None = None,
-    ):
-        """Compact the session once, at the end of a troubleshooting drive.
-
-        ``every-idle`` only: the same POST /summarize (``auto=False``) as the
-        build boundary, fired after the feedback drive returns and its terminal
-        checks pass, before the loop grades again. The next round's problems
-        land in the compacted session. The live ``compaction`` event is emitted
-        BEFORE the summarize (the pre-rewrite size is otherwise unrecoverable),
-        with ``phase_label(phase, "troubleshooting")`` and the drive's context
-        peak, exactly as the build site does with ``phase_label(phase, "build")``.
-        """
-        live = getattr(self, "_live", None)
-        if live is not None:
-            live.emit(
-                "compaction",
-                cell_seq=getattr(self, "_cell_seq", None),
-                **(phase_label or {}),
-                tokens_before=tokens_before,
-            )
-        provider_id, _, model_id = self.model.partition("/")
-        serve_client.summarize(
-            session_id, provider_id=provider_id, model_id=model_id, auto=False
-        )
-        self._progress(
-            f"PROGRESS run_label={run_label} step=self-compact phase=feedback-{attempt} "
-            f"status=compacted compactions=1"
-        )
+        if not done:
+            raise CompactionFailureError("compaction_failed")

@@ -107,10 +107,12 @@ def test_two_compactions_across_recovered_turns_end_the_drive(
 def test_build_phase_compactions_never_count_or_end_the_build(
     tmp_path: Path,
 ) -> None:
-    """A build drive that compacts twice mid-chunk (and the harness's own
-    summarize) never counts and never ends the build: the chunked driver passes
-    no watermark."""
-    runner = _make_runner(tmp_path, compact=True)
+    """A build drive that compacts twice mid-chunk never counts and never ends
+    the build: the chunked driver passes no watermark. The chunk boundary no
+    longer compacts either — compaction is the send-point check inside the
+    drive, and this session's fill is unknown (no completed request), so an
+    armed line fires nothing here."""
+    runner = _make_runner(tmp_path, compact_line=70)
     client = _FakeServeClient()
     client.compactions_per_send = [2]
     client.metrics_script = [dict(_ZERO_METRICS), _metrics(2, 10, 5)]
@@ -131,8 +133,9 @@ def test_build_phase_compactions_never_count_or_end_the_build(
     assert len(client.sent_prompts) == 1, (
         "the build chunk completes; it is not ended by compaction"
     )
-    assert len(client.summarize_calls) == 1, (
-        "the harness's own once-per-chunk summarize still fires"
+    assert client.summarize_calls == [], (
+        "no chunk-boundary compaction exists: an unknown end-of-turn fill "
+        "never compacts"
     )
 
 

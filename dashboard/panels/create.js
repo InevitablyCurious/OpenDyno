@@ -34,13 +34,26 @@ const ui = {
   provider: "all",
   // "a" for a baseline; "b" when entered from [+ run].
   variant: "a",
-  // Tri-state: null = the server's default stands (it knows the context window);
-  // "off" / "after-build" / "every-idle" = the operator's explicit mode.
-  compact: null,
 
   // "Working" and "refused" are different facts; never shown as each other.
   pending: false,
   refusal: null,
+
+  // ── the compaction setting in force ── resolved by the confirmation preview
+  // for this selection: `{ off, pct, source, size, line_text, line_tokens }`.
+  // Read-only — the setting lives in the environment or .env (BENCH_COMPACT_ABOVE),
+  // never in this dialog. `compactFor` is the selection `compactSetting` was
+  // requested for, so one preview per selection.
+  compactFor: null,
+  compactSetting: null,
+  compactError: null,
+  // ── the harness statement + capability verdict the same preview returns ──
+  // `harness` is the adapter's own statement; `blocked`/`refusals`/`warnings`
+  // are the Python reader's verdict. Rendered, never recomputed here.
+  harness: null,
+  blocked: false,
+  refusals: [],
+  warnings: [],
 
   // ── launch (frame b4) ── what the launch itself learned (preflight, accepted,
   // pid). The rows after it are derived from the live board (launchRows).
@@ -65,7 +78,13 @@ export function openCreate() {
   ui.query = "";
   ui.provider = "all";
   ui.variant = "a";
-  ui.compact = null;
+  ui.compactFor = null;
+  ui.compactSetting = null;
+  ui.compactError = null;
+  ui.harness = null;
+  ui.blocked = false;
+  ui.refusals = [];
+  ui.warnings = [];
   ui.pending = false;
   ui.refusal = null;
   ui.launch = null;
@@ -95,7 +114,6 @@ export function createSelection() {
   return {
     kind: ui.kind,
     model: ui.model,
-    compact: ui.compact,
   };
 }
 
@@ -119,6 +137,7 @@ const BACK_BASE = { b2: "b1", bc: "b2", b3: "bc" };
 export function createForward() {
   const next = NEXT_BASE[ui.step];
   if (next) ui.step = next;
+  if (ui.step === "b3") ensureCompactSetting();
 }
 
 export function createBack() {
@@ -137,24 +156,24 @@ export function setCreateKind(kind) {
   // A model picked on one substrate is meaningless on the other.
   ui.model = null;
   ui.provider = "all";
-  ui.compact = null;
+  ui.compactFor = null;
+  ui.compactSetting = null;
+  ui.compactError = null;
+  ui.harness = null;
+  ui.blocked = false;
+  ui.refusals = [];
+  ui.warnings = [];
 }
 
 export function setCreateModel(id) {
   ui.model = ui.model === id ? null : id;
-  // An override belongs to the model it was made for (defaults follow the window).
-  ui.compact = null;
-}
-
-/**
- * Cycle the compaction toggle relative to what is shown, not to null, so the
- * first click always changes what the operator sees. Three named modes, in the
- * order off → after-build → every-idle.
- */
-export function toggleCreateCompact(shown) {
-  const cur = ui.compact ?? shown;
-  const idx = Math.max(0, COMPACTION_MODES.indexOf(cur));
-  ui.compact = COMPACTION_MODES[(idx + 1) % COMPACTION_MODES.length];
+  ui.compactFor = null;
+  ui.compactSetting = null;
+  ui.compactError = null;
+  ui.harness = null;
+  ui.blocked = false;
+  ui.refusals = [];
+  ui.warnings = [];
 }
 
 export function setCreateQuery(q) {
@@ -192,17 +211,14 @@ function frame(board, ledger) {
 }
 
 /** Every frame goes through one shell: same geometry, back and CTA placement. */
-function shell({ step, branch, title, body, note, back = "‹ back", cta, ctaAttr, ctaOk = true, final = false, headRight = "" }) {
+function shell({ step, branch, title, body, note, back = "‹ back", cta, ctaAttr, ctaOk = true, final = false }) {
   return `
     <div class="cframe${final ? " final" : ""}">
       <div class="chead">
         <span class="cstep">${esc(step)}</span>
         <span class="cbranch">${esc(branch)}</span>
         <span class="spacer"></span>
-        <div class="chead-right">
-          <button class="cclose" data-create-cancel="1" aria-label="close">esc</button>
-          ${headRight}
-        </div>
+        <button class="cclose" data-create-cancel="1" aria-label="close">esc</button>
       </div>
       <span class="ctitle">${esc(title)}</span>
       <div class="cbody">${body}</div>
@@ -396,33 +412,6 @@ function keyLine(cloud) {
 // ── BASELINE · 3 — confirm ──────────────────────────────────────────────────
 
 /**
- * Where compaction defaults on — a mirror of the server rule, used only to draw
- * the toggle before the preview returns. It decides nothing.
- */
-const COMPACT_DEFAULT_CEILING = 524288;
-
-// The mode vocabulary, mirrored from control/compaction.mjs (this module cannot
-// import from the control plane). The strings must stay identical.
-const COMPACTION_MODES = ["off", "after-build", "every-idle"];
-const COMPACTION_TEXT = {
-  off: "compaction OFF — no compaction",
-  "after-build": "compaction AFTER-BUILD — compact after each build chunk",
-  "every-idle": "compaction EVERY-IDLE — compact after each build chunk and each troubleshooting round",
-};
-
-const COMPACTION_META = {
-  off: "the build keeps its full transcript",
-  "after-build": "after each build chunk, never during troubleshooting",
-  "every-idle": "after each build chunk and each troubleshooting round",
-};
-
-function compactDefaultFor(m) {
-  const ctx = Number(m?.context);
-  if (!Number.isFinite(ctx) || ctx <= 0) return "every-idle"; // unknown window → compact
-  return ctx < COMPACT_DEFAULT_CEILING ? "every-idle" : "off";
-}
-
-/**
  * BASELINE · 3 — the challenge. It is what the cell builds and what the gates
  * grade, so it is chosen before the confirmation.
  */
@@ -452,10 +441,7 @@ function baselineConfirm(ledger) {
   const cloud = ledger?.cloud ?? null;
   const isCloud = ui.kind === "cloud";
   const isB = (ui.variant ?? "a") === "b";
-  const compactDefault = compactDefaultFor(m);
-  const compactMode = ui.compact ?? compactDefault;
-  const ctx = Number(m?.context);
-  const ctxWord = Number.isFinite(ctx) && ctx > 0 ? `${ctx.toLocaleString()} ctx` : "context unknown";
+  ensureCompactSetting();
 
   const body = `
     ${line({ glyph: "✓", text: isCloud ? `cloud · ${m?.provider ?? "vendor"}` : "local · relay proxy", meta: isCloud ? (m?.slug ?? "") : "lm studio", kind: "on" })}
@@ -476,18 +462,9 @@ function baselineConfirm(ledger) {
           kind: "off",
         })
       : ""}
-    ${line({
-      glyph: compactMode === "off" ? "○" : "✓",
-      text: COMPACTION_TEXT[compactMode],
-      meta: `${ctxWord} · ${COMPACTION_META[compactMode]}`,
-      kind: compactMode === "off" ? "off" : "on",
-    })}
-    ${ui.compact !== null && ui.compact !== compactDefault ? line({
-      glyph: "·",
-      text: `overriding the default for this model (${compactDefault})`,
-      meta: `models under ${COMPACT_DEFAULT_CEILING.toLocaleString()} ctx compact by default`,
-      kind: "ghost",
-    }) : ""}
+    ${compactLine(ui.compactSetting, ui.compactError)}
+    ${harnessLine()}
+    ${capabilityLines()}
     ${isB
       ? line({
           glyph: "·",
@@ -495,15 +472,13 @@ function baselineConfirm(ledger) {
           meta: "a delta across a compacted and an uncompacted cell measures compaction, not your change",
           kind: "ghost",
         })
-      : line({ glyph: "·", text: "this cell IS the floor", meta: "an A baseline is measured against nothing — it is what everything else is subtracted from", kind: "ghost" })}
-    ${compactMode === "off" ? compactOffWarning(compactDefault !== "off") : ""}`;
+      : line({ glyph: "·", text: "this cell IS the floor", meta: "an A baseline is measured against nothing — it is what everything else is subtracted from", kind: "ghost" })}`;
 
   return shell({
     step: isB ? "RUN · 1" : "BASELINE · 4",
     branch: isB ? "run against the floor" : "start new baseline",
     title: "Confirm",
     body,
-    headRight: compactControl(compactMode, compactDefault),
     // No back on the B variant: it was entered from a baseline row.
     back: isB ? null : "‹ back",
     cta: "START →",
@@ -513,46 +488,171 @@ function baselineConfirm(ledger) {
   });
 }
 
-/** The compaction toggle. Red when it is off against a default that compacts. */
-function compactControl(compactMode, compactDefault) {
-  const overrideOff = compactMode === "off" && compactDefault !== "off";
-  return `
-    <button class="ccompact-btn${overrideOff ? " override" : ""}" data-create-compact="${compactMode}" aria-pressed="${compactMode !== "off"}">
-      COMPACT: ${compactMode.toUpperCase()}
-    </button>`;
+const COMPACT_SOURCE = {
+  environment: "set in the environment",
+  ".env": "set in .env",
+  default: "default",
+};
+
+/** Where the setting came from, in words. */
+function compactSource(c) {
+  return COMPACT_SOURCE[c?.source] ?? c?.source ?? "source unknown";
 }
 
 /**
- * What turning compaction off costs, shown when it is off (harder when that
- * overrides a default). A warning, not a refusal.
+ * The compaction setting in force, read-only. The control plane resolves
+ * BENCH_COMPACT_ABOVE (environment, then .env, then the default) and the
+ * confirmation preview returns the line, window, token count and source; this
+ * dialog only states them — the setting is never changed here.
  */
-function compactOffWarning(defaultWasOn) {
-  return `
-    <div class="cwarn${defaultWasOn ? " override" : ""}" role="note">
-      <span class="cwarn-head">${esc(
-        defaultWasOn
-          ? "COMPACTION OFF — AGAINST THE DEFAULT FOR THIS MODEL"
-          : "COMPACTION OFF",
-      )}</span>
-      <span class="cwarn-body">${esc(
-        "The five build chunks keep their full transcript, so the model reaches the " +
-          "troubleshooting phase with the build still in its context. On a model " +
-          "whose window fills during the build, the context limit is reached mid-run " +
-          "and the model loses sight of which steps it already solved and why — it " +
-          "then repeats work, re-breaks fixed gates, and the repair loop measures the " +
-          "context ceiling instead of the model.",
-      )}</span>
-      <span class="cwarn-note">${esc(
-        defaultWasOn
-          ? "This model's context window is below the threshold where that starts happening. " +
-            "Leave it off only if an uncompacted run is the thing being measured."
-          : "This model has room to spare, so an uncompacted build is a reasonable choice here.",
-      )}</span>
-      <span class="cwarn-note">${esc(
-        "Compacted and uncompacted cells sit on different turn and token scales. A delta " +
-          "across the two measures compaction, not your change.",
-      )}</span>
-    </div>`;
+function compactLine(c, error) {
+  if (error) {
+    return line({
+      glyph: "·",
+      text: "compaction: not resolved",
+      meta: error,
+      kind: "ghost",
+    });
+  }
+  if (!c) {
+    return line({
+      glyph: "·",
+      text: "compaction: reading BENCH_COMPACT_ABOVE…",
+      kind: "ghost",
+    });
+  }
+  const where = compactSource(c);
+  if (c.off === true) {
+    return line({
+      glyph: "·",
+      text: "compaction: off — the session is never compacted",
+      meta: where,
+      kind: "ghost",
+    });
+  }
+  const tokens = Number.isFinite(Number(c.line_tokens))
+    ? ` (${Number(c.line_tokens).toLocaleString()} tokens)`
+    : "";
+  return line({
+    glyph: "·",
+    text: `compaction: above ${c.line_text}${tokens}, ${where}`,
+    kind: "ghost",
+  });
+}
+
+/**
+ * The harness's own statement, as the Python reader returned it: name and
+ * pinned version, then what it can do. Rendered only — no rule decision here.
+ */
+function harnessLine() {
+  const h = ui.harness;
+  if (!h) return "";
+  const self =
+    h.self_compaction === "reported"
+      ? h.self_compacts_at != null
+        ? `self-compacts at ${Number(h.self_compacts_at).toLocaleString()} tokens`
+        : "self-compaction line unknown"
+      : h.self_compaction === "never"
+        ? "never self-compacts"
+        : "self-compactions not reported";
+  const caps = [
+    h.reports_size === true ? "reports context size" : "does not report its context size",
+    h.can_compact === true ? "can compact" : "cannot compact",
+    self,
+  ].join(" · ");
+  return line({
+    glyph: "·",
+    text: `harness: ${h.name} ${h.version} — ${caps}`,
+    kind: "ghost",
+  });
+}
+
+/**
+ * The capability verdict under the compaction line. A refusal is a dead line
+ * (the server refuses START); each warning is a ghost line the operator sees
+ * while the run still proceeds. Both come straight from the Python reader.
+ */
+function capabilityLines() {
+  const out = [];
+  if (ui.blocked === true) {
+    const first = (ui.refusals ?? [])[0] ?? null;
+    out.push(
+      line({
+        glyph: "✕",
+        text: first?.item
+          ? `harness capability missing: ${first.item}`
+          : "harness capability missing",
+        meta: first?.message ?? "a required harness capability is missing for the compaction rule",
+        kind: "dead",
+      }),
+    );
+  }
+  for (const warning of ui.warnings ?? []) {
+    out.push(
+      line({
+        glyph: "⚠",
+        text: warning?.message ?? "",
+        kind: "ghost",
+      }),
+    );
+  }
+  return out.join("");
+}
+
+/**
+ * Fetch the confirmation preview once per selection, for its `compact`,
+ * `harness`, `blocked`, `refusals` and `warnings` fields. The server's own
+ * reader resolves the setting and the capability verdict; a refusal or a
+ * missing field leaves the rows stating it could not be resolved rather than
+ * guessing.
+ */
+async function loadCompactSetting(want) {
+  if (!ui.model || !ui.kind) return;
+  try {
+    const res = await fetch(`/api/run/preview`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ model: ui.model, variant: ui.variant ?? "a", kind: ui.kind }),
+    });
+    const data = await res.json().catch(() => null);
+    if (ui.compactFor !== want) return;
+    if (res.ok && data?.ok !== false && data?.compact) {
+      ui.compactSetting = data.compact;
+      ui.harness = data.harness ?? null;
+      ui.blocked = data.blocked === true;
+      ui.refusals = Array.isArray(data.refusals) ? data.refusals : [];
+      ui.warnings = Array.isArray(data.warnings) ? data.warnings : [];
+      ui.compactError = null;
+    } else {
+      ui.compactSetting = null;
+      ui.harness = null;
+      ui.blocked = false;
+      ui.refusals = [];
+      ui.warnings = [];
+      ui.compactError = data?.reason ?? (res.ok ? "the preview returned no compaction setting" : `HTTP ${res.status}`);
+    }
+  } catch (err) {
+    if (ui.compactFor !== want) return;
+    ui.compactSetting = null;
+    ui.harness = null;
+    ui.blocked = false;
+    ui.refusals = [];
+    ui.warnings = [];
+    ui.compactError = String(err?.message ?? err);
+  }
+}
+
+function ensureCompactSetting() {
+  const want = `${ui.kind ?? ""}|${ui.model ?? ""}|${ui.variant ?? "a"}`;
+  if (ui.compactFor === want) return;
+  ui.compactFor = want;
+  ui.compactSetting = null;
+  ui.compactError = null;
+  ui.harness = null;
+  ui.blocked = false;
+  ui.refusals = [];
+  ui.warnings = [];
+  void loadCompactSetting(want);
 }
 
 // ── LAUNCH (frame BASELINE · 4) ── START runs preflight, preview (which mints
@@ -560,14 +660,9 @@ function compactOffWarning(defaultWasOn) {
 // Every row is a real observation; one that cannot be observed says so.
 
 /** Preflight is the one gate that runs BEFORE the launch and can refuse it. */
-/**
- * `compact` so preflight checks what this run uses: compaction needs a tool
- * baked into the worker image, and a stale image fails silently.
- */
-async function runPreflight({ model = null, compact = false } = {}) {
+async function runPreflight({ model = null } = {}) {
   const params = new URLSearchParams();
   if (model) params.set("model", model);
-  if (compact) params.set("compact", "1");
   const query = params.toString();
   const res = await fetch(`/api/preflight${query ? `?${query}` : ""}`);
   const data = await res.json().catch(() => null);
@@ -615,10 +710,17 @@ export function openCellConfirm({ model, kind, variant = "a" } = {}) {
   if (model) { ui.model = model; ui.kind = kind ?? ui.kind; }
   ui.open = true;
   ui.variant = variant;
-  ui.compact = null;
+  ui.compactFor = null;
+  ui.compactSetting = null;
+  ui.compactError = null;
+  ui.harness = null;
+  ui.blocked = false;
+  ui.refusals = [];
+  ui.warnings = [];
   ui.refusal = null;
   ui.launch = null;
   ui.step = "b3";
+  ensureCompactSetting();
 }
 
 export async function launchCell({ model, kind, variant = null } = {}) {
@@ -631,11 +733,7 @@ export async function launchCell({ model, kind, variant = null } = {}) {
 
   try {
     ui.launch.preflight = { state: ROW.running };
-    const pf = await runPreflight({
-      model: ui.model,
-      // Checked unless explicitly off: "not decided" probably compacts.
-      compact: ui.compact !== "off",
-    });
+    const pf = await runPreflight({ model: ui.model });
     ui.launch.preflight = pf.ok
       ? { state: ROW.pass, detail: `${pf.total} checks passed` }
       : {
@@ -652,8 +750,6 @@ export async function launchCell({ model, kind, variant = null } = {}) {
 
     ui.launch.start = { state: ROW.running };
     const payload = { model: ui.model, variant: ui.variant ?? "a", kind: ui.kind };
-    // Sent only when touched; an absent key applies the server's default.
-    if (ui.compact !== null) payload.compact = ui.compact;
     // The challenge: the server refuses an unknown one, or a second challenge on a
     // baseline that already built another.
     if (ui.challenge) payload.challenge = ui.challenge;

@@ -22,9 +22,12 @@ benchmark use, or a cloud router key. The README's quick start shows both.
 | BENCH_LAUNCHD_LABEL | (unset) | the launchd job the control plane runs as; set, the board's refresh button can restart it | control/tools.mjs |
 | BENCH_ENV_FILE | config/bench.env | a file of settings loaded before a run | harness/benv.py |
 | BENCH_DOTENV | `.env` | the file model keys are read from | harness/spend_key.py |
+| BENCH_COMPACT_ABOVE | 70 | the context-fill percentage (whole number 1–99) above which OpenDyno compacts the session before the next message; `off` never compacts; any other value (empty included) refuses the start | harness/compact_setting.py, scripts/bench_compact_setting.py, control/routes/run.mjs |
 | BENCH_MAX_STEPS_PER_ATTEMPT | no cap | the most agent steps in one attempt (a positive whole number) | scripts/run_cumulative/runner.py |
 | BENCH_TURN_STALL_TIMEOUT_S | 600 | how long a turn may go silent before it's called stalled | harness/adapters/challenge/constants.py |
 | BENCH_ALLOW_MISSING_RUN_CONTEXT | off | let a cell start without its run context instead of refusing | harness/cumulative/run_context.py |
+
+`BENCH_COMPACT_ABOVE` is read from the process environment first, then the repo `.env`, then the default 70.
 
 ## The variant
 
@@ -46,7 +49,7 @@ How variant B's change gets in. [variants.md](variants.md) explains each one.
 | BENCH_CONTROL_PROXY_URL | http://127.0.0.1:4545 | the local model proxy: where the model list comes from | control/state.mjs, harness/model_catalog.py |
 | BENCH_PROXY_PURPOSE | bench | the purpose tag your proxy gives the models set aside for benchmarking; only a model carrying it can run a cell | harness/model_catalog.py, control/contract.mjs, scripts/bench_preflight.py |
 | BENCH_CONTROL_RUNTIME_URL | http://127.0.0.1:1234 | a local model runtime (LM Studio) | control/state.mjs |
-| LOCAL_LLM_PROXY_API_KEY | (unset) | the local proxy's key; set here, it wins over `.env` | harness/spend_key.py, harness/adapters/challenge/worker_config.py |
+| LOCAL_LLM_PROXY_API_KEY | (unset) | the local proxy's key; read from `.env` first, then the process environment, then `~/.config/opencode/opencode.json` (so `.env` wins over the process environment) | harness/spend_key.py, harness/adapters/challenge/worker_config.py |
 | ORCAROUTER_API_KEY | (unset) | the cloud router's key; set here, it wins over the key file | harness/spend_key.py, control/cloud.mjs |
 | BENCH_CLOUD_KEY_FILE | config/cloud.env | where the board stores the cloud router's key | harness/spend_key.py, control/routers.mjs |
 | BENCH_DASHBOARD_CONFIG | ~/.config/opendyno/dashboard.json | a shared settings file that can hold router keys, for a machine that keeps them in one place | harness/spend_key.py, control/routers.mjs |

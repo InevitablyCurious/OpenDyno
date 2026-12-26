@@ -108,8 +108,10 @@ test("the confirm frame is identical in both modes, and still offers one START",
   for (const html of [normal, dev]) {
     assert.ok(!html.includes("data-create-pause"), "no pause toggle");
     assert.ok(!html.includes("data-create-concurrency"), "no concurrency toggle");
-    // Both frames carry the still-meaningful configurables.
-    assert.ok(html.includes("data-create-compact"), "compaction survives in both modes");
+    // Both frames state the read-only compaction line (the setting lives in
+    // BENCH_COMPACT_ABOVE, resolved by the server) and offer no toggle for it.
+    assert.ok(html.includes("compaction:"), "the compaction line is shown in both modes");
+    assert.ok(!html.includes("data-create-compact"), "no compaction toggle");
     assert.ok(html.includes("data-create-baseline-continue"), "one START in both modes");
   }
 });

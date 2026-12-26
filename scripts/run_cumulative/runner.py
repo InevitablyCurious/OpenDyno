@@ -20,10 +20,12 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from harness import config
-from harness.compaction_mode import normalize_compaction_mode
 from harness.adapters.challenge import ERROR_CAP_PER_TYPE, ErrorCapExceeded
 from harness.adapters.challenge.pricing import PricingMixin
 from harness.benv import load_bench_env
+from harness.compact_setting import resolve_compact_above
+from harness.compaction_rule import OFF, line_text
+from harness.context_budget import model_limits
 from harness.cumulative.epoch import SYSTEM_EPOCH
 from harness.cumulative.progress import progress_from_cell_result
 from harness.live_stream import run_notice
@@ -381,7 +383,8 @@ class RealSessionRunner:
         run_manifest_base_path: str | None = None,
         seed: int | None = None,
         cloud_slug: str | None = None,
-        compact: bool | str = False,
+        compact_line: int | None = None,
+        compact_source: str = "default",
         require_todos: bool = False,
         pause_after_grade: bool = False,
         grader_worker_target: float | None = None,
@@ -401,10 +404,12 @@ class RealSessionRunner:
         self._proxy_base_url = proxy_base_url
         self._proxy_token = proxy_token
         self._cloud_slug = cloud_slug
-        # Chunk-boundary compaction, as declared at launch. Campaign-wide: every
-        # cell in a campaign compacts or none does, because a campaign whose
-        # variants disagree about this measures compaction, not the variant.
-        self._compact = normalize_compaction_mode(compact)
+        # The compaction line, as resolved at launch (BENCH_COMPACT_ABOVE, or
+        # None = off). Campaign-wide: every cell in a campaign compacts at the
+        # same line or none does, because a campaign whose variants disagree
+        # about this measures compaction, not the variant.
+        self._compact_line = compact_line
+        self._compact_source = compact_source
         # PLAN BEFORE WORK, declared at launch and campaign-wide for the same
         # reason as compaction: a campaign whose variants disagree about it measures
         # the planning change, not the variant.
@@ -653,7 +658,17 @@ class RealSessionRunner:
                 template_hash=self._compute_task_template_hash(),
                 challenge=default_spec().name,
                 roster_fingerprint=None,
-                compact=normalize_compaction_mode(getattr(self, "_compact", False)),
+                # The compaction line in force + window ("70% of 262144", or
+                # "off"). An off run needs no window, so it makes no limit
+                # lookup.
+                compact=(
+                    OFF
+                    if getattr(self, "_compact_line", None) is None
+                    else line_text(
+                        self._compact_line,
+                        model_limits(str(session.model))["context"],
+                    )
+                ),
                 require_todos=bool(getattr(self, "_require_todos", False)),
                 grader_worker_target=getattr(self, "_grader_worker_target", None),
             )
@@ -1253,7 +1268,8 @@ class RealSessionRunner:
             # Declared by whoever launched this campaign; the adapter never
             # re-derives it. See the flag definition for why there is exactly
             # one place this decision is made.
-            "compact": normalize_compaction_mode(getattr(self, "_compact", False)),
+            "compact_line": getattr(self, "_compact_line", None),
+            "compact_source": getattr(self, "_compact_source", "default"),
             "require_todos": bool(getattr(self, "_require_todos", False)),
             "pause_after_grade": bool(getattr(self, "_pause_after_grade", False)),
             "resume_checkpoint": getattr(self, "_resume_checkpoint", None),
@@ -1385,6 +1401,10 @@ def _build_real_runner(
     *,
     cloud_slug: str | None = None,
 ) -> RealSessionRunner:
+    # Resolve the compaction line BEFORE load_bench_env(): the line comes from
+    # BENCH_COMPACT_ABOVE (process env, then repo .env, then default 70), and
+    # config/bench.env must never become a second place it is set from.
+    setting = resolve_compact_above()
     load_bench_env()
     layout.runs_dir.mkdir(parents=True, exist_ok=True)
 
@@ -1464,9 +1484,9 @@ def _build_real_runner(
         run_manifest_base_path=str(layout.manifest_path),
         seed=int(args.seed),
         cloud_slug=cloud_slug,
-        # Absent on any subcommand that is not `run` (only `run` declares the
-        # flag), and absent means OFF — the pre-compaction behaviour.
-        compact=normalize_compaction_mode(getattr(args, "compact", False)),
+        # Resolved from BENCH_COMPACT_ABOVE before load_bench_env() above.
+        compact_line=setting.line,
+        compact_source=setting.source,
         require_todos=bool(getattr(args, "require_todos", False)),
         pause_after_grade=bool(getattr(args, "pause_after_grade", False)),
         grader_worker_target=getattr(args, "grader_worker_target", None),

@@ -25,18 +25,17 @@ test("LAUNCH: the argv builder's flags come from `check` or from server state, n
   assert.ok(start > 0, "the launch argv builder has moved — find it and re-scope this test");
   const region = src.slice(start, start + 1200);
 
-  // The subcommand statement itself: the variant, and compaction always explicit
-  // as the MODE's own flag (the harness has no default). The mapping sits just
-  // above the push, so it is pinned on the file, not on the sliced region.
-  assert.match(src, /const compactFlag\s*=/);
-  assert.match(src, /compact === "every-idle" \? "--compact-every-idle"/);
-  assert.match(src, /compact === "after-build" \? "--compact"/);
-  assert.match(src, /: "--no-compact"/);
+  // The subcommand statement itself: the variant and nothing about compaction —
+  // the resolved BENCH_COMPACT_ABOVE setting travels on the spawned env below.
+  // The mapping sits just above the spawn, so it is pinned on the file, not on
+  // the sliced region.
+  assert.match(src, /env\.BENCH_COMPACT_ABOVE = compactSetting\.off \? "off" : String\(compactSetting\.pct\)/);
   assert.match(
     region,
-    /argv\.push\("run", "--variant", variant, compactFlag\)/,
-    "the builder states the variant and the compaction choice",
+    /argv\.push\("run", "--variant", variant\)/,
+    "the builder states the variant and nothing about cell position or compaction",
   );
+  assert.doesNotMatch(region, /compactFlag|--compact|--no-compact/, "no compaction flag on the argv");
 
   const pushes = [...region.matchAll(/if \((\w+)\)\s*argv\.push\("--[\w-]+"/g)].map((m) => m[1]);
   const guarded = [...region.matchAll(/if \((\w+) != null\) \{\s*\n\s*argv\.push\("--[\w-]+"/g)].map(
@@ -115,12 +114,9 @@ test("LAUNCH: the single run's argv names no cell position, and every flag it pu
     flags,
     [
       "--cloud",
-      "--compact",
-      "--compact-every-idle",
       "--grader-worker-target",
       "--manifest",
       "--model",
-      "--no-compact",
       "--pause-after-grade",
       "--provider",
       "--require-todos",

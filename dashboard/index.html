@@ -730,22 +730,6 @@ a:hover{color:var(--type)}
 .fr-reason{font:400 var(--fs-body)/1.5 var(--font);color:var(--fg);white-space:pre-line}
 .fr-note{font:400 11.5px/1.45 var(--font);color:var(--dim)}
 
-/* COMPACTION TURNED OFF. A notice, not a refusal — nothing has failed and the
-   operator may well mean it. Deliberately NOT --danger: that hue is reserved
-   for gate failure, regression and a
-   LAN-exposed hold, and spending it here would make every one of those read as
-   slightly less urgent. Weight instead of colour does the work — a solid strong
-   border and a bright head against the dashed ghost rows above it. */
-.cwarn{display:flex;flex-direction:column;gap:5px;padding:10px 12px;border:1px solid var(--border-strong);border-radius:var(--radius-md);background:var(--bg-2)}
-.cwarn-head{font:700 10.5px var(--font);letter-spacing:.16em;color:var(--type)}
-.cwarn-body{font:400 var(--fs-body)/1.55 var(--font);color:var(--fg)}
-.cwarn-note{font:400 11.5px/1.45 var(--font);color:var(--dim)}
-/* RED WHEN OFF OVERRIDES A DEFAULT-ON PRECONDITION — the model's window asked
-   for compaction, and the operator removed it. Mirrors the red header button;
-   the colour means the same thing in both places. */
-.cwarn.override{border:1px solid var(--danger);background:color-mix(in srgb, var(--danger) 6%, var(--bg-2))}
-.cwarn.override .cwarn-head{color:var(--danger)}
-.cwarn.override .cwarn-note{color:var(--danger)}
 
 /* CONTROL PLANE UNREACHABLE. Full-width, directly under the top bar, because
    it invalidates every write control on the board at once. Stated before the
@@ -791,19 +775,6 @@ a:hover{color:var(--type)}
 .cclose{font:400 11px var(--font);color:var(--dim);background:none;border:none;cursor:pointer;padding:2px 4px}
 .cclose:hover{color:var(--fg)}
 
-/* THE COMPACTION TOGGLE — under `esc`, the card's one compaction control. A
-   single button showing the current state; clicking flips it. "COMPACT: ON"
-   → "COMPACT: OFF" in one click, nothing else.
-
-   RED WHEN OFF OVERRIDES A DEFAULT-ON PRECONDITION. `--danger` is deliberately
-   reserved board-wide, but this is the one case the card should refuse to look
-   neutral about: the model's own context window asked for on, and the operator
-   has actively removed it. The red border and the red summary warning render
-   together, so the colour means the same thing in both places. */
-.chead-right{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
-.ccompact-btn{font:400 11px var(--font);color:var(--fg);background:var(--bg);border:1px solid var(--border-strong);border-radius:var(--radius-sm);padding:5px 9px;cursor:pointer}
-.ccompact-btn:hover{border-color:var(--border-strong)}
-.ccompact-btn.override{border:1px solid var(--danger);color:var(--danger)}
 .ctitle{font:700 14px/1.35 var(--font);color:var(--type)}
 .cbody{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0}
 .cnote{font:400 11.5px/1.5 var(--font);color:var(--dim)}

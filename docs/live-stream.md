@@ -57,7 +57,7 @@ a breaking change; readers must tolerate both.
 |---|---|---|
 | `run.start` | campaign opens | `task`, `roster` |
 | `cell.start` | before any work in a cell | `cell_seq`, `session_id`, `variant`, `model`, `serve_host_port`, `serve_url` |
-| `phase.start` | a build chunk or feedback round opens | `phase` |
+| `phase.start` | a build chunk or feedback round opens | `phase`, `phase_total` (the whole number of phases in the run's plan), `context_window` (the model's, in tokens) |
 | `gate.result` | **one gate produces a verdict, at the moment it does** | `id`, `status`, `attempt`, `duration_ms` |
 | `attempt.end` | a feedback round closes | `attempt`, `verdict`, `conformed`, `failed`, `told`, `withheld`, `unevaluated`, `stage`, `stage_name` |
 | `piece.commit` | a piece turn's worktree is committed (model first, harness if it left changes) | `who`, `from_commit`, `to_commit`, `turn_kind` |
@@ -68,10 +68,20 @@ a breaking change; readers must tolerate both.
 | `cell.end` | cell reaches a terminal state | `verdict`, `terminal_reason` |
 | `backend` | a backend announces itself | `ns`, `name`, `version` |
 | `heartbeat` | **every 15s while a cell is live** | `phase`, `attempt`, `since_ms` |
+| `compaction` | a compaction is over, written **after** the result | `who`, `status`, `size_before`, `line`, `duration_ms` |
 
 `gate.result` is per gate, per attempt, **as it happens** — that is what lets a
 gate wall fill in during a run rather than snapping to a finished state at cell
 end.
+
+> **`compaction` is written after the result, both kinds.** `who` is `opendyno`
+> (OpenDyno asked for the compaction) or `harness` (the harness compacted
+> itself, unasked). `status` is `done` or `failed` for an asked compaction; a
+> harness self-compaction is always `done` (a failed self-compaction is not
+> observable and is never invented). `size_before` is the token count before it,
+> `line` is the rule's percentage (an int) — the key is ALWAYS present and is
+> `null` only when the rule is off — and `duration_ms` is how long it took. For the
+> harness's own, size and time are the harness's numbers; one it doesn't give is left out.
 
 > **`method` marks a troubleshooting round.** On a troubleshooting round (any
 > round after a phase's first build grade), `gate.result`, `attempt.end`,

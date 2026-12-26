@@ -111,36 +111,6 @@ def test_counts_this_sessions_compactions_apart_from_tokens():
         server.shutdown()
 
 
-def test_a_wait_folds_its_compactions_into_the_client(monkeypatch):
-    # The counter is per stream; the client's total outlives every stream it
-    # opened, so a later chunk can report what the drive actually saw.
-    class _Compacted:
-        def count(self) -> int:
-            return 0
-
-        def compacted_count(self) -> int:
-            return 2
-
-        def close(self) -> None:
-            pass
-
-    client = ServeClient("http://127.0.0.1:4096", poll_interval=0.0)
-    monkeypatch.setattr(client, "session_busy", lambda sid: False)
-    monkeypatch.setattr(client, "open_delta_counter", lambda sid: _Compacted())
-    assert client.live_compactions_observed() == 0
-
-    assert client.wait_idle_detailed("ses_A", timeout_s=1.0, stall_timeout_s=5.0) == (
-        True,
-        "idle",
-    )
-    assert client.live_compactions_observed() == 2
-    assert client.wait_idle_detailed("ses_A", timeout_s=1.0, stall_timeout_s=5.0) == (
-        True,
-        "idle",
-    )
-    assert client.live_compactions_observed() == 4
-
-
 def test_keeps_counting_across_a_dropped_stream():
     server, handler, url = _serve(
         [

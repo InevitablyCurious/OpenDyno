@@ -746,7 +746,7 @@ test("LEDGER: startable spans both substrates and gates each one separately", as
   const led = await readModelsLedger({
     runsRoot: root,
     benchModels: [{ id: "m-a", bench_eligible: true }],
-    cloud: await readCloud({ benchRoot: root, env: {} }),
+    cloud: await readCloud({ benchRoot: root, env: { BENCH_ROUTERS_FILE: process.env.BENCH_ROUTERS_FILE } }),
   });
 
   const local = led.startable.find((s) => s.id === "m-a");
@@ -767,7 +767,7 @@ test("LEDGER: with no key, every cloud model refuses and says which key is missi
   const led = await readModelsLedger({
     runsRoot: root,
     benchModels: [],
-    cloud: await readCloud({ benchRoot: root, env: {} }),
+    cloud: await readCloud({ benchRoot: root, env: { BENCH_ROUTERS_FILE: process.env.BENCH_ROUTERS_FILE } }),
   });
   const cloudRows = led.startable.filter((s) => s.kind === "cloud");
   assert.ok(cloudRows.length > 0);
@@ -791,7 +791,7 @@ test("LEDGER: a cell in flight blocks its OWN model's rows on BOTH substrates, n
     runsRoot: root,
     benchModels: [{ id: "m-a", bench_eligible: true }],
     inFlightModels: new Set(["m-a", "anthropic/claude-opus-5"]),
-    cloud: await readCloud({ benchRoot: root, env: {} }),
+    cloud: await readCloud({ benchRoot: root, env: { BENCH_ROUTERS_FILE: process.env.BENCH_ROUTERS_FILE } }),
   });
 
   const byId = Object.fromEntries(led.startable.map((s) => [s.id, s]));

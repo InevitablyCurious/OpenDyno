@@ -51,7 +51,7 @@ function makeValues(overrides = {}) {
     source_commit: "commit-1",
     source_dirty: false,
     worker_source_digest: "wsd-1",
-    opencode_version: "1.0.0",
+    harness: "opencode@1.0.0",
     grader_image: { image: "grader-img-1", source_digest: "gd1" },
     ...overrides,
   };
@@ -215,7 +215,7 @@ test("BATCH: fingerprintVerdict names the first changed input with its reason", 
 
   const compactionFlipped = fingerprintVerdict(
     fp,
-    computeFingerprint(makeValues({ compaction: "every-idle" })),
+    computeFingerprint(makeValues({ compaction: "70% of 262144" })),
   );
   assert.equal(compactionFlipped.valid, false);
   assert.equal(compactionFlipped.changedInput, "compaction");
@@ -247,7 +247,7 @@ test("BATCH: CODE_INPUTS is the eleven code ingredients, never the experiment's 
     "source_commit",
     "source_dirty",
     "worker_source_digest",
-    "opencode_version",
+    "harness",
     "grader_image",
   ]);
   for (const identity of ["model", "challenge", "compaction"]) {
@@ -278,7 +278,7 @@ test("BATCH: computeFingerprint is insertion-order independent and canonical", (
       "source_commit",
       "source_dirty",
       "worker_source_digest",
-      "opencode_version",
+      "harness",
       "grader_image",
     ],
     "contract order is pinned",

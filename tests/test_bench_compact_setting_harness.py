@@ -1,0 +1,146 @@
+"""The compaction reader's ``--json`` also reports the harness statement + verdict.
+
+The control plane never re-implements ``BENCH_COMPACT_ABOVE`` or the capability
+rule: it parses this one object and renders/refuses from it. These tests pin the
+harness block and the refusal/warning wiring on the reader itself.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+from harness.harness_contract import SELF_UNREPORTED, HarnessStatement
+from harness.worker_image import pinned_opencode_version
+
+REPO = Path(__file__).resolve().parents[1]
+SCRIPT = REPO / "scripts" / "bench_compact_setting.py"
+DOCKERFILE_DIR = REPO / "images" / "worker"
+MODEL = "testrouter/vendor/model"
+CONTEXT = 262_144
+OUTPUT = 32_768
+SELF_LINE = CONTEXT - min(OUTPUT, 32_000)
+
+
+def _load_script() -> Any:
+    spec = importlib.util.spec_from_file_location("bench_compact_setting", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _routers_file(tmp_path: Path) -> Path:
+    path = tmp_path / "routers.local.json"
+    path.write_text(
+        json.dumps(
+            {
+                "testrouter": {
+                    "label": "Test Router",
+                    "base_url": "https://models.example.com/v1",
+                    "env_var": "TESTROUTER_KEY",
+                    "models": {
+                        "vendor/model": {
+                            "id": "vendor/model",
+                            "name": "Test Model",
+                            "tool_call": True,
+                            "limit": {"context": CONTEXT, "output": OUTPUT},
+                        }
+                    },
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    return path
+
+
+def _run_reader(tmp_path: Path, *, compact: str, model: str = MODEL) -> dict[str, Any]:
+    env = os.environ.copy()
+    env["BENCH_ROUTERS_FILE"] = str(_routers_file(tmp_path))
+    env["BENCH_COMPACT_ABOVE"] = compact
+    proc = subprocess.run(
+        [sys.executable, str(SCRIPT), "--json", "--model", model],
+        cwd=REPO,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    return json.loads(proc.stdout.strip().splitlines()[-1])
+
+
+def test_healthy_opencode_statement_is_not_blocked(tmp_path: Path) -> None:
+    data = _run_reader(tmp_path, compact="70")
+    assert data["ok"] is True
+    assert data["off"] is False
+    assert data["pct"] == 70
+    assert data["size"] == CONTEXT
+    assert data["harness"] == {
+        "name": "opencode",
+        "version": pinned_opencode_version(DOCKERFILE_DIR),
+        "reports_size": True,
+        "can_compact": True,
+        "self_compaction": "reported",
+        "self_compacts_at": SELF_LINE,
+    }
+    assert data["blocked"] is False
+    assert data["refusals"] == []
+    assert data["warnings"] == []
+
+
+def test_line_at_or_above_the_harness_self_line_is_refused(tmp_path: Path) -> None:
+    data = _run_reader(tmp_path, compact="88")
+    assert data["blocked"] is True
+    assert data["warnings"] == []
+    assert [r["item"] for r in data["refusals"]] == ["self_compacts_at"]
+    message = data["refusals"][0]["message"]
+    assert "88% of 262144" in message
+    assert f"{SELF_LINE:,}" in message
+
+
+def test_rule_off_still_returns_harness_and_no_refusals(tmp_path: Path) -> None:
+    data = _run_reader(tmp_path, compact="off")
+    assert data["ok"] is True
+    assert data["off"] is True
+    assert data["pct"] is None
+    assert data["harness"]["name"] == "opencode"
+    assert data["blocked"] is False
+    assert data["refusals"] == []
+    assert data["warnings"] == []
+
+
+def test_unresolvable_model_still_returns_the_harness_block(tmp_path: Path) -> None:
+    data = _run_reader(tmp_path, compact="off", model="")
+    assert data["ok"] is True
+    assert data["size"] is None
+    assert data["harness"]["name"] == "opencode"
+    assert data["harness"]["self_compacts_at"] is None
+    assert data["blocked"] is False
+
+
+def test_rule_off_with_unreported_self_compaction_warns_through_the_reader() -> None:
+    module = _load_script()
+    stmt = HarnessStatement(
+        name="opencode",
+        version=pinned_opencode_version(DOCKERFILE_DIR),
+        reports_size=True,
+        can_compact=True,
+        self_compaction=SELF_UNREPORTED,
+        self_compacts_at=None,
+    )
+    fields = module._capability_fields(stmt, pct=None, size=CONTEXT)
+    assert fields["blocked"] is False
+    assert fields["refusals"] == []
+    assert [w["item"] for w in fields["warnings"]] == ["self_compactions"]
+    assert (
+        'the "two self-compactions before one grade" stop can\'t work'
+        in fields["warnings"][0]["message"]
+    )
+    assert fields["harness"]["self_compaction"] == "unreported"

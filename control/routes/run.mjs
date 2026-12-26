@@ -12,6 +12,7 @@ import {
   refuse,
 } from "../contract.mjs";
 import { readRoster } from "../roster.mjs";
+import { resolveCloudModel } from "../cloud.mjs";
 import { readRunState, confirmAlive, cellSessionId, cellServeUrl, readTail } from "../runstate.mjs";
 import { readHold } from "../hold.mjs";
 // Where a cell's measurement lands (one campaign per model), resolved before
@@ -64,6 +65,66 @@ function parseCellKey(raw) {
   return { key: raw, runDir, sequenceIndex };
 }
 
+/**
+ * The model's name as the harness knows it, with its provider in front: the
+ * board sends the short one, and the window can only be looked up by the full
+ * one. "" when the request names no model it could run; validation says why.
+ */
+export function harnessModelName(payload) {
+  const model = typeof payload?.model === "string" ? payload.model.trim() : "";
+  if (!model) return "";
+  if (payload.kind !== "cloud") return `local-llm-proxy/${model}`;
+  const cloud = resolveCloudModel(model);
+  return cloud.ok ? cloud.slug : "";
+}
+
+/**
+ * Resolve BENCH_COMPACT_ABOVE through its one Python entry point (process env,
+ * then the repo .env, then default 70) — the same resolver the runner reads.
+ * The last stdout line starting with `{` is the verdict (a library may greet on
+ * stdout); an unreadable answer is a refusal, never a guessed default.
+ */
+export async function resolveCompactSetting(payload) {
+  const argv = [
+    join(BENCH_ROOT, "scripts", "bench_compact_setting.py"),
+    "--json",
+    "--model",
+    harnessModelName(payload),
+  ];
+  const out = await new Promise((done) => {
+    execFile(PYTHON, argv, { cwd: BENCH_ROOT, timeout: 30000 }, (err, stdout) =>
+      done({ err, stdout: String(stdout ?? "") }),
+    );
+  });
+  for (const line of out.stdout.split("\n").map((l) => l.trim()).reverse()) {
+    if (!line.startsWith("{")) continue;
+    try {
+      const parsed = JSON.parse(line);
+      if (parsed && typeof parsed === "object") {
+        // The reader's capability verdict rides the same object: the preview
+        // renders it and the start refuses on `blocked`, never guessing here.
+        return {
+          ...parsed,
+          harness: parsed.harness ?? null,
+          blocked: parsed.blocked === true,
+          refusals: Array.isArray(parsed.refusals) ? parsed.refusals : [],
+          warnings: Array.isArray(parsed.warnings) ? parsed.warnings : [],
+        };
+      }
+    } catch {
+      /* keep looking */
+    }
+  }
+  return {
+    ok: false,
+    reason: "unreadable",
+    harness: null,
+    blocked: false,
+    refusals: [],
+    warnings: [],
+  };
+}
+
 export const routes = [
   {
     // ── GET /api/run ─────────────────────────────────────────────────────
@@ -93,11 +154,15 @@ export const routes = [
       // a per-run flag: it is read here (and used by start) so a preview never
       // promises a run shape the start would not produce.
       const devPause = (await resolveDevMode({ benchRoot: BENCH_ROOT })).enabled === true;
+      // The compaction setting comes from its one resolver (env, then .env, then
+      // default 70) for the requested model's window; validation refuses an
+      // invalid value by name and binds the rest into the token.
+      const compactSetting = await resolveCompactSetting(payload);
       const check = await validateStart(
         payload,
         roster,
         { ...run, can_start: true, blocked_reason: null },
-        { requireConfirm: false, runsRoot: RUNS_ROOT, allowRefresh: true, devPause },
+        { requireConfirm: false, runsRoot: RUNS_ROOT, allowRefresh: true, devPause, compactSetting, allowBlockedCapability: true },
       );
       if (check.ok === false) {
         sendJson(res, 400, check);
@@ -110,9 +175,22 @@ export const routes = [
         token: confirmationToken({ model, variant, kind, compact, devPause, resume }),
         restatement: restatement({ model, variant, kind, cloud, compact, devPause, resume }),
         resume: resume ? { checkpoint: resume.rel, phase: resume.phase } : null,
-        // The resolved compaction MODE, so the frame shows what the token was
-        // minted for.
-        compact,
+        // The resolved compaction setting and where it came from, so the start
+        // screen can state the line the token was minted for.
+        compact: {
+          off: compactSetting.off,
+          pct: compactSetting.pct,
+          source: compactSetting.source,
+          size: compactSetting.size,
+          line_text: compactSetting.line_text,
+          line_tokens: compactSetting.line_tokens,
+        },
+        // The harness's own statement and the capability verdict. Preview shows
+        // a refusal as a dead line on the confirm screen; start refuses it.
+        harness: compactSetting.harness ?? null,
+        blocked: compactSetting.blocked === true,
+        refusals: compactSetting.refusals ?? [],
+        warnings: compactSetting.warnings ?? [],
         requireTodos: requireTodos === true,
         challenge: challenge?.id ?? null,
         graderWorkerTarget: graderWorkerTarget ?? null,
@@ -149,6 +227,19 @@ export const routes = [
     async handle(req, res, url) {
       const payload = JSON.parse((await readBody(req)) || "{}");
 
+      // The old per-request compaction mode is gone: compaction is the
+      // installation's BENCH_COMPACT_ABOVE setting, resolved server-side below.
+      // Refuse the old shape by name rather than silently ignoring a field the
+      // caller still believes chooses the mode.
+      if (payload && typeof payload === "object" && "compact" in payload) {
+        sendJson(res, 400, refuse(
+          "compact_field_removed",
+          "the `compact` start field is gone — compaction is now the BENCH_COMPACT_ABOVE " +
+            "setting, resolved by the server from the environment or .env",
+        ));
+        return;
+      }
+
       const roster = await readRoster({ proxyUrl: args.proxyUrl, runtimeUrl: args.runtimeUrl });
 
       if (!roster.proxy_ok) {
@@ -162,14 +253,40 @@ export const routes = [
       // field: dev mode is on for operator review, off for an unattended
       // measurement. Bound into the token below so preview and start agree.
       const devPause = (await resolveDevMode({ benchRoot: BENCH_ROOT })).enabled === true;
+      // The confirmed compaction setting, resolved by its Python entry point
+      // exactly as preview resolved it — so the token check binds the same one.
+      const compactSetting = await resolveCompactSetting(payload);
 
-      const check = await validateStart(payload, roster, run, { runsRoot: RUNS_ROOT, devPause });
+      // A missing required harness capability is refused HERE, before anything
+      // is prepared or launched — with the item and the harness's own words.
+      if (compactSetting.blocked === true) {
+        const first = (compactSetting.refusals ?? [])[0] ?? null;
+        const reason = first
+          ? `${first.item}: ${first.message}`
+          : "a required harness capability is missing for the compaction rule";
+        sendJson(res, 400, refuse(
+          "harness_capability_missing",
+          reason,
+          {
+            harness: compactSetting.harness ?? null,
+            refusals: compactSetting.refusals ?? [],
+            warnings: compactSetting.warnings ?? [],
+          },
+        ));
+        return;
+      }
+
+      const check = await validateStart(payload, roster, run, {
+        runsRoot: RUNS_ROOT,
+        devPause,
+        compactSetting,
+      });
       if (!check.ok) {
         sendJson(res, 409, check);
         return;
       }
 
-      const { model, variant, kind, cloud, compact, requireTodos, graderWorkerTarget, challenge, resume } = check;
+      const { model, variant, kind, cloud, requireTodos, graderWorkerTarget, challenge, resume } = check;
 
       // Argv array, no shell. Main-parser flags precede the subcommand
       // (argparse exits 2 otherwise). Cloud: --cloud --provider <vendor>
@@ -209,15 +326,11 @@ export const routes = [
       }
       if (target.manifest_arg) argv.push("--manifest", target.manifest_arg);
       // `run` accepts only --variant, --proxy-base-url, --proxy-token-file; check new
-      // flags against the subparser. Compaction is always passed explicitly (the
-      // harness has no default) as the MODE's own flag. The harness APPENDS the cell
-      // itself, so there is no --sequence-index and no plan size on this argv: one
-      // click, one append, and the harness's own ordinal is the cell's address.
-      const compactFlag =
-        compact === "every-idle" ? "--compact-every-idle"
-        : compact === "after-build" ? "--compact"
-        : "--no-compact";
-      argv.push("run", "--variant", variant, compactFlag);
+      // flags against the subparser. Compaction is not an argv flag: the resolved
+      // BENCH_COMPACT_ABOVE travels on the spawned env below. The harness APPENDS the
+      // cell itself, so there is no --sequence-index and no plan size on this argv:
+      // one click, one append, and the harness's own ordinal is the cell's address.
+      argv.push("run", "--variant", variant);
       if (requireTodos) argv.push("--require-todos");
       // Pause after each grade is the dev-mode capability (devmode.mjs): the
       // harness flag is the only pause mechanism, and the server decides it.
@@ -278,6 +391,9 @@ export const routes = [
 
       // ── LAUNCH THE CELL ── spawn detached and take the ledger slot at spawn.
       const env = { ...process.env };
+      // The resolved compaction line the operator confirmed: the harness reads
+      // BENCH_COMPACT_ABOVE at import, and the process env wins over .env.
+      env.BENCH_COMPACT_ABOVE = compactSetting.off ? "off" : String(compactSetting.pct);
       // Read by the harness at import; unset = its own default.
       if (challenge?.dir) env.BENCH_TASK_DIR = challenge.dir;
       // The harness writes run-scoped notices to the same file; `source` says
@@ -471,14 +587,8 @@ export const routes = [
     path: "/api/preflight",
     async handle(req, res, url) {
       const model = url.searchParams.get("model") || "";
-      // compact=1: prove the harness still owns self-compaction. The worker plugin
-      // is gone (the harness compacts the session itself), so the check answers
-      // from repo source — there is no built image whose staleness can hide a
-      // wiring defect.
-      const compact = url.searchParams.get("compact") === "1";
       const argv = [join(BENCH_ROOT, "scripts", "bench_preflight.py"), "--json"];
       if (model) argv.push("--model", model);
-      if (compact) argv.push("--compact");
       const cloudProvider = url.searchParams.get("provider");
       if (cloudProvider) argv.push("--cloud", "--provider", cloudProvider);
 

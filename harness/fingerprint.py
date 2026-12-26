@@ -4,7 +4,8 @@ WHAT IS IN IT. The fingerprint records everything that determines what was
 measured: the eight original inputs (the prompt/scaffold/golden/grader trees,
 model, challenge, compaction, the worker image id) plus the harness code, the
 source commit and whether the tree was dirty, the worker image's source digest,
-the opencode version, and the grader image identity. The six newer inputs are
+the agent harness name@version (e.g. ``opencode@1.18.20``), and the grader
+image identity. The six newer inputs are
 appended only when the caller observed them — an input nobody could read is
 absent, never filled with a placeholder, so a later change to it reads as
 "not recorded" rather than as a match.
@@ -40,8 +41,6 @@ import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
-
-from harness.compaction_mode import normalize_compaction_mode
 
 FILENAME = "fingerprint.json"
 SCHEMA_VERSION = 1
@@ -109,13 +108,13 @@ def cell_fingerprint(
     grader_dir: Path,
     model: str,
     challenge: str,
-    compaction: bool | str,
+    compaction: str,
     worker_image: Mapping[str, Any],
     harness_dir: Path | None = None,
     source_commit: str | None = None,
     source_dirty: bool | None = None,
     worker_source_digest: str | None = None,
-    opencode_version: str | None = None,
+    harness: str | None = None,
     grader_image: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """The fingerprint inputs, keyed exactly as control/batch.mjs FINGERPRINT_INPUTS.
@@ -124,8 +123,12 @@ def cell_fingerprint(
     written and always first. The six later inputs are appended only when their
     argument is not None — the fingerprint is absent-not-fake, so a caller that
     could not read the harness tree, the git state, the worker digest, the
-    opencode version or the grader image leaves the key out rather than writing
-    a value that would later compare equal to itself.
+    harness (name@version, e.g. ``opencode@1.18.20``) or the grader image
+    leaves the key out rather than writing a value that would later compare
+    equal to itself.
+
+    ``compaction`` is the value in force plus window — the string
+    ``"70% of 262144"``, or ``"off"`` — recorded verbatim.
     """
     task_dir = Path(task_dir)
     values: dict[str, Any] = {
@@ -133,7 +136,7 @@ def cell_fingerprint(
         "grader_hash": dir_hash(Path(grader_dir), GRADER_EXCLUDED),
         "model": str(model),
         "challenge": str(challenge),
-        "compaction": normalize_compaction_mode(compaction),
+        "compaction": compaction,
         "scaffold_hash": dir_hash(task_dir / "scaffold"),
         "golden_hash": dir_hash(task_dir / "golden"),
         "worker_image": {
@@ -143,7 +146,7 @@ def cell_fingerprint(
     }
     # Appended in FINGERPRINT_INPUTS order: code first, then the identity that
     # says where that code came from. str()/bool() keep the record JSON-typed;
-    # compaction is stored as its mode name, never a truthy flag.
+    # compaction is the value in force string, never a truthy flag.
     if harness_dir is not None:
         values["harness_hash"] = dir_hash(Path(harness_dir), PYCACHE_EXCLUDED)
     if source_commit is not None:
@@ -152,8 +155,8 @@ def cell_fingerprint(
         values["source_dirty"] = bool(source_dirty)
     if worker_source_digest is not None:
         values["worker_source_digest"] = str(worker_source_digest)
-    if opencode_version is not None:
-        values["opencode_version"] = str(opencode_version)
+    if harness is not None:
+        values["harness"] = str(harness)
     if grader_image is not None:
         values["grader_image"] = dict(grader_image)
     return values

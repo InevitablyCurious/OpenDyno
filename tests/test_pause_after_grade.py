@@ -145,6 +145,27 @@ def _patch_fake_docker(monkeypatch: pytest.MonkeyPatch) -> None:
         def create_session(self, title: str | None = None) -> str:
             return "ses_hermetic"
 
+        # The cell-start handshake probes (`_run_cell_impl`): the pinned worker
+        # version and the window conftest's model registry declares for
+        # `local-llm-proxy/okp-bench-worker` (262144/32768).
+        def health(self) -> dict:
+            return {"healthy": True, "version": "1.18.20"}
+
+        def providers(self) -> dict:
+            return {
+                "providers": [
+                    {
+                        "id": "local-llm-proxy",
+                        "models": {
+                            "okp-bench-worker": {
+                                "limit": {"context": 262144, "output": 32768}
+                            }
+                        },
+                    }
+                ],
+                "default": {},
+            }
+
         def get_messages(self, session_id: str) -> list[dict[str, Any]]:
             return []
 

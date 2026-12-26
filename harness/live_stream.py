@@ -136,14 +136,14 @@ ENV_NS = "BENCH_LIVE_STREAM_NS"
 CORE_KINDS = (
     "run.start",  # once per run: run_id, task, roster
     "cell.start",  # once per cell: session_id lands HERE, before any work
-    "phase.start",  # a build or verdict-pass phase opened
+    "phase.start",  # a build or verdict-pass phase opened: also carries phase_total (the whole number of phases in the run's plan)
     "gate.result",  # ONE gate produced a verdict, at the moment it did
     "attempt.end",  # a verdict-pass closed: verdict + counts
     "cell.end",  # terminal state for the cell
     "backend",  # a backend announcing itself: ns, name, version
     "heartbeat",  # the cell is ALIVE, and here is what it is doing
     "notice",  # a PROCESS reporting something it did or something done to it
-    "compaction",  # the cell's context was compacted, and by how much
+    "compaction",  # written when the compaction is over: who ∈ {"opendyno","harness"}, status ∈ {"done","failed"}, size_before (tokens, an int), line (whole-number percentage int when the rule is on, null when off — the key is ALWAYS present), duration_ms (int ≥ 0)
     "turn.tokens",  # one completed turn's token DELTA + session cumulative
     "piece.commit",  # a piece turn's worktree was committed (model or harness)
     "piece.good",  # a piece phase passed and was tagged/snapshotted good
@@ -258,6 +258,12 @@ class LiveStream:
         ``None`` values are dropped rather than written: a null on the wire is
         indistinguishable from "this consumer does not set that field", and the
         board's whole convention is that absence is its own state.
+
+        ONE EXCEPTION: ``line`` on a ``"compaction"`` record. There a null is a
+        meaningful state -- the compaction-line rule is OFF -- distinct from
+        absence, and the external consumer requires the key on every
+        ``"compaction"`` record, so ``line: null`` is written as it stands.
+        Every other null, including ``line`` on any other kind, is still dropped.
         """
         rec: dict[str, Any] = {
             "v": SCHEMA_VERSION,
@@ -267,7 +273,7 @@ class LiveStream:
         if self.run_id:
             rec["run_id"] = self.run_id
         for key, value in fields.items():
-            if value is not None:
+            if value is not None or (rec["kind"] == "compaction" and key == "line"):
                 rec[key] = value
         return self._append(rec)
 

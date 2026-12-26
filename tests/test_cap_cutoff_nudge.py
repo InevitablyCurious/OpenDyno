@@ -168,7 +168,7 @@ def _make_runner_mode(tmp_path: Path, variant: str) -> ChallengeRunner:
         model="local-llm-proxy/qwen3.6-35b-a3b-bench",
         variant=variant,
         completion_grace_s=2,
-        compact=False,
+        compact_line=None,
     )
 
 

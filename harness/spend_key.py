@@ -10,25 +10,23 @@ import hashlib
 import json
 import logging
 import os
-import re
 from pathlib import Path
 from typing import Mapping
 
+from harness.dotenv import read_dotenv, resolve_dotenv_path
 from harness.egress import worker_model_base_url as _worker_model_base_url
 
 
 logger = logging.getLogger(__name__)
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
-_DEFAULT_DOTENV_PATH = _REPO_ROOT / ".env"
 _DEFAULT_OPENCODE_CONFIG_PATH = Path("~/.config/opencode/opencode.json")
 _DEFAULT_SPEND_DB_DSN = (
     "postgresql://spend_proxy:spend_proxy_dev@127.0.0.1:5440/spend_proxy"
 )
-_VAR_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)")
 
 # Cloud routing (--cloud): OrcaRouter API-key resolution. The key file is a
-# dotenv-format file (parsed by _read_dotenv); env export always wins.
+# dotenv-format file (parsed by read_dotenv); env export always wins.
 CLOUD_API_KEY_ENV = "ORCAROUTER_API_KEY"
 DEFAULT_CLOUD_KEY_FILE = _REPO_ROOT / "config" / "cloud.env"
 _CLOUD_KEY_FILE_ENV = "BENCH_CLOUD_KEY_FILE"
@@ -61,46 +59,6 @@ class SpendKeyError(RuntimeError):
 def key_fingerprint(token: str) -> str:
     """Return first-8 sha256 fingerprint for safe key-identification logs."""
     return hashlib.sha256(token.encode("utf-8")).hexdigest()[:8]
-
-
-def _expand(value: str, seen: Mapping[str, str], env: Mapping[str, str]) -> str:
-    def repl(m: "re.Match[str]") -> str:
-        name = m.group(1) or m.group(2)
-        return seen.get(name, env.get(name, ""))
-
-    return _VAR_RE.sub(repl, value)
-
-
-def _read_dotenv(path: Path, *, env: Mapping[str, str]) -> dict[str, str]:
-    values: dict[str, str] = {}
-    if not path.is_file():
-        return values
-
-    for raw in path.read_text(encoding="utf-8").splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
-        if line.startswith("export "):
-            line = line[len("export ") :].lstrip()
-        key, sep, value = line.partition("=")
-        if not sep:
-            continue
-        key = key.strip()
-        value = value.strip()
-        if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
-            value = value[1:-1]
-        value = _expand(value, values, env)
-        values.setdefault(key, value)
-    return values
-
-
-def _resolve_dotenv_path(
-    *, env: Mapping[str, str], dotenv_path: str | os.PathLike[str] | None
-) -> Path:
-    candidate = dotenv_path if dotenv_path is not None else env.get("BENCH_DOTENV")
-    if candidate is None:
-        return _DEFAULT_DOTENV_PATH
-    return Path(candidate).expanduser()
 
 
 def _resolve_opencode_config_path(path: str | os.PathLike[str] | None) -> Path:
@@ -143,9 +101,9 @@ def resolve_local_llm_proxy_api_key(
 ) -> tuple[str, str]:
     """Resolve Local LLM Proxy consumer token and return (token, source_label)."""
     env_map = os.environ if env is None else env
-    env_file = _resolve_dotenv_path(env=env_map, dotenv_path=dotenv_path)
+    env_file = resolve_dotenv_path(env=env_map, dotenv_path=dotenv_path)
     opencode_file = _resolve_opencode_config_path(opencode_config_path)
-    dot = _read_dotenv(env_file, env=env_map)
+    dot = read_dotenv(env_file, env=env_map)
 
     from_dotenv = dot.get("LOCAL_LLM_PROXY_API_KEY", "").strip()
     if from_dotenv:
@@ -207,8 +165,8 @@ def resolve_spend_db_dsn(
         )
         return from_env
 
-    env_file = _resolve_dotenv_path(env=env_map, dotenv_path=dotenv_path)
-    dot = _read_dotenv(env_file, env=env_map)
+    env_file = resolve_dotenv_path(env=env_map, dotenv_path=dotenv_path)
+    dot = read_dotenv(env_file, env=env_map)
     from_dotenv = dot.get("BENCH_SPEND_DB_DSN", "").strip()
     if from_dotenv:
         logger.info(
@@ -256,8 +214,8 @@ def resolve_worker_spend_proxy_base_url(
         )
         return from_env
 
-    env_file = _resolve_dotenv_path(env=env_map, dotenv_path=dotenv_path)
-    dot = _read_dotenv(env_file, env=env_map)
+    env_file = resolve_dotenv_path(env=env_map, dotenv_path=dotenv_path)
+    dot = read_dotenv(env_file, env=env_map)
     from_dotenv = dot.get("BENCH_WORKER_SPEND_PROXY_BASE_URL", "").strip()
     if from_dotenv:
         logger.info(
@@ -313,7 +271,7 @@ def resolve_cloud_api_key(
 
     Resolution order: explicit process-env export ``ORCAROUTER_API_KEY`` wins,
     then the key file (dotenv format), then the shared settings file
-    (BENCH_DASHBOARD_CONFIG). ``_read_dotenv`` returns {} for a missing file
+    (BENCH_DASHBOARD_CONFIG). ``read_dotenv`` returns {} for a missing file
     (spend_key guard at its head), so no separate existence guard is needed. The
     raw value is NEVER logged — fingerprint only.
 
@@ -340,7 +298,7 @@ def resolve_cloud_api_key(
         if key_file is not None
         else resolve_cloud_key_file(env=env_map)
     )
-    parsed = _read_dotenv(kf, env=env_map)
+    parsed = read_dotenv(kf, env=env_map)
     from_file = parsed.get(key_env, "").strip()
     if from_file:
         fp = key_fingerprint(from_file)

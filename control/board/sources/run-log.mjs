@@ -107,9 +107,6 @@ export async function readCell(ctx) {
         recoveries += 1;
         break;
       }
-      case "chunk-compaction":
-        chunk = int(kv.chunk) ?? chunk;
-        break;
       default:
         break;
     }

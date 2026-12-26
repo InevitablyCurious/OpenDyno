@@ -33,8 +33,9 @@ const FROZEN_SCAFFOLD_HASH = JSON.parse(
 // 7e1b62e7… (a0a85fe, 2026-11-16: the off tray bears a piece off when clicked;
 // the Fast Forward button sized like the rest), before that b089311f…
 // (2026-11-04), 7508909b… (ca84fef, 2026-10-18), 942369b1…, 312720b5….
+// Re-pinned 2026-12-26 for af13933 (the cube named, Double greyed at the start). Prior f3066d82….
 const FROZEN_GOLDEN_HASH =
-  "f3066d82965389bb916d3450fb43d0aa7a4d116817feb3cfb90613eabbf78443";
+  "bc98d7a1c902455b223c815f1c440804eb43799ff197abbcf547546f62edc630";
 
 const INPUT_NAMES = FINGERPRINT_INPUTS.map((i) => i.name);
 
@@ -193,15 +194,15 @@ test("BASELINES-BATCH: the current code inputs cover the harness, git, worker/gr
     "golden_hash",
     "grader_hash",
     "grader_image",
+    "harness",
     "harness_hash",
-    "opencode_version",
     "scaffold_hash",
     "source_commit",
     "source_dirty",
     "worker_image",
     "worker_source_digest",
   ]);
-  assert.equal(current.opencode_version, "1.18.20", "the version images/worker/Dockerfile pins");
+  assert.equal(current.harness, "opencode@1.18.20", "the harness name@version images/worker/Dockerfile pins");
   assert.equal(current.source_commit.length, 40, "the full sha, never --short");
   assert.equal(typeof current.source_dirty, "boolean", "dirty is an observed fact, never null");
   assert.deepEqual(current.grader_image.image, "bench-grader:backgammon");
@@ -246,12 +247,12 @@ test("BASELINES-BATCH: a moved instrument through the provider supersedes the ba
   // The provider path, end to end: assembleBatchForCells asks the provider for
   // the current code and the batch is voided by the ingredient that moved.
   const runDir = await makeRunDir(t);
-  setFixtureCode({ opencode_version: "9.9.9-moved" });
+  setFixtureCode({ harness: "opencode@9.9.9-moved" });
   t.after(() => setFixtureCode());
   const batch = await assembleBatchForCells({ runDir, cells: [cell({ problems_before: 5 })] });
   assert.equal(batch.void, true);
   assert.equal(batch.void_kind, "superseded");
-  assert.equal(batch.void_input, "opencode_version");
+  assert.equal(batch.void_input, "harness");
   assert.deepEqual(batch.fingerprint.values, FIXTURE_FP, "the recorded fingerprint is kept");
 });
 

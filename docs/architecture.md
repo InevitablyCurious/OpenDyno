@@ -46,11 +46,15 @@ Each cell folder holds `fingerprint.json` (everything the result depends on), `c
 category, cache included, and wall time), `live.jsonl` (every event, as it happened), `attempt-N-report.json`
 and `attempt-N-board.png` for every grade, the per-suite grader logs, and `checkpoints/`.
 
+Beside the variants, `agent-events.jsonl` holds what the agent did, step by step, with how much of its context
+each step had used. The board's PROGRESS section is drawn from that file and `live.jsonl`.
+
 ## Measuring
 
-- **Fixed:** the challenge, the spec, the grader, the lines, the worker image, the model alias and compaction
-  mode. Those, plus the harness code, source commit, opencode version and grader image, are in the fingerprint;
-  cells only compare when their fingerprints match.
+- **Fixed:** the challenge, the spec, the grader, the lines, the worker image, the model alias and the compaction
+  line (the value in force plus the window — `70% of 262144`, or `off`). Those, plus the harness code, source commit,
+  the harness (`name@version`, e.g. `opencode@1.18.20`) and grader image, are in the fingerprint; cells only compare
+  when their fingerprints match.
 - **What it cannot see:** a provider changing the weights behind a model alias, or the proxy's live context
   window and output limit. A matching fingerprint makes a comparison admissible; it does not prove the grader
   is right.

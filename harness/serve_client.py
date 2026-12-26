@@ -42,7 +42,6 @@ from __future__ import annotations
 
 import http.client
 import json
-import logging
 import threading
 import time
 import urllib.parse
@@ -54,13 +53,6 @@ import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from typing import Any
-
-# Module logger. This module has no logging configuration of its own -- lines
-# here only surface if the host app configured the root logger -- and it is used
-# for exactly one thing: reporting a FAILED compaction count read during the
-# idle wait (:meth:`ServeClient._compaction_abort_due`). That read is
-# recoverable, so it must leave a trace without touching control flow.
-_LOG = logging.getLogger(__name__)
 
 # ── EXPLICIT RE-EXPORTS (never ``import *``) ────────────────────────────────
 # Every externally-imported name is listed individually so nothing silently
@@ -111,9 +103,9 @@ from harness.serve_transport import (
 )
 
 # Compaction blocks: ``/summarize`` returns only once the rewrite is done, and a
-# model summarization can take tens of seconds.
+# model summarization can take minutes.
 # It bounds ONE blocking summarize; it is not, and must never become, a run bound.
-SUMMARIZE_TIMEOUT_S = 300.0
+SUMMARIZE_TIMEOUT_S = 1200.0
 
 
 def progress_token_of(messages: list) -> tuple[int, int]:
@@ -247,17 +239,6 @@ class ServeClient:
     Real IO only; no retries on transient errors (the harness decides).
     """
 
-    # Every Nth poll tick of the idle wait counts completed compactions. The
-    # count is a WHOLE-TRANSCRIPT READ (``get_messages``), far too heavy for the
-    # busy-poll cadence: ``poll_interval`` defaults to 2.0s, so every 5th tick is
-    # ~10s between reads -- frequent enough to catch a compaction storm inside a
-    # single long agent turn, cheap enough not to multiply the heavy read by the
-    # poll rate. Same reasoning as the 30s progress sample in
-    # :meth:`wait_idle_detailed`. A CLASS attribute, not an instance one and not
-    # a magic number at the call site: a test subclass sets it to 1, and nothing
-    # has to thread a constructor argument through ``wait_idle``.
-    COMPACTION_COUNT_POLL_INTERVAL = 5
-
     def __init__(
         self,
         base_url: str,
@@ -268,11 +249,6 @@ class ServeClient:
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self.poll_interval = poll_interval
-        # Compactions observed live on the event stream, summed over every idle
-        # wait this client ran. Distinct from the transcript-derived
-        # compactions-before-grade count: this is what the stream SAID, and it
-        # survives even if the stored receipt never appears.
-        self._live_compactions_observed = 0
 
     def _url(self, path: str) -> str:
         return self.base_url + path
@@ -410,12 +386,25 @@ class ServeClient:
 
         A write, so never routed through ``_retry_read`` (replaying would
         re-compact).
+
+        PROOF THE COMPACTION LANDED. A 2xx from ``/summarize`` is not proof:
+        the rewrite can fail without surfacing as an HTTP error. After the POST
+        the transcript must carry at least one COMPLETED compaction since the
+        pre-POST message count — the same receipt :meth:`completed_compactions_since`
+        defines (assistant + ``summary`` + non-empty ``finish``, no ``error``).
+        If none appeared, :class:`ServeClientError` is raised so the caller can
+        retry or abort instead of assuming the context was rewritten.
         """
         url = self._url(f"/session/{urllib.parse.quote(session_id, safe='')}/summarize")
         body = {"providerID": provider_id, "modelID": model_id, "auto": auto}
+        before = len(self.get_messages(session_id))
         status = _http_status("POST", url, body=body, timeout=SUMMARIZE_TIMEOUT_S)
         if status < 200 or status >= 300:
             raise ServeClientError(f"summarize: expected 2xx, got {status}")
+        if self.completed_compactions_since(session_id, before) < 1:
+            raise ServeClientError(
+                "summarize: 2xx but no completed compaction appeared in the transcript"
+            )
 
     def session_busy(self, session_id: str) -> bool:
         """GET /session/status -> parse_busy_status for ``session_id``.
@@ -448,6 +437,40 @@ class ServeClient:
         )
         return _as_list(payload)
 
+    def health(self) -> dict:
+        """GET /global/health -> parsed JSON dict (``{"healthy": true, "version": ...}``).
+
+        A read, so routed through :func:`_retry_read` like the other probes.
+        Raises :class:`ServeClientError` on a non-2xx status or a non-object body.
+        """
+        payload = _retry_read(
+            lambda: _http_json(
+                "GET", self._url("/global/health"), body=None, timeout=self.timeout
+            ),
+            what="health",
+        )
+        if not isinstance(payload, dict):
+            raise ServeClientError(f"health: expected a JSON object, got {payload!r}")
+        return payload
+
+    def providers(self) -> dict:
+        """GET /config/providers -> parsed JSON dict (``{"providers": [...], "default": ...}``).
+
+        A read, so routed through :func:`_retry_read` like the other probes.
+        Raises :class:`ServeClientError` on a non-2xx status or a non-object body.
+        """
+        payload = _retry_read(
+            lambda: _http_json(
+                "GET", self._url("/config/providers"), body=None, timeout=self.timeout
+            ),
+            what="providers",
+        )
+        if not isinstance(payload, dict):
+            raise ServeClientError(
+                f"providers: expected a JSON object, got {payload!r}"
+            )
+        return payload
+
     def session_progress_token(self, session_id: str) -> tuple[int, int]:
         """A cheap-to-compare marker of how far the STORED transcript has got.
 
@@ -461,10 +484,6 @@ class ServeClient:
     def open_delta_counter(self, session_id: str) -> DeltaCounter:
         """Start counting this session's streamed deltas (``GET /event``)."""
         return DeltaCounter(self._url("/event"), session_id)
-
-    def live_compactions_observed(self) -> int:
-        """``session.compacted`` events seen live across this client's waits."""
-        return self._live_compactions_observed
 
     def session_tool_running(self, session_id: str) -> bool:
         """:func:`tool_call_running` over the session's stored messages."""
@@ -480,34 +499,19 @@ class ServeClient:
         reached, _ = self.wait_idle_detailed(session_id, timeout_s=timeout_s, **kwargs)
         return reached
 
-    def _compaction_abort_due(self, session_id: str, watermark: int) -> bool:
-        """Whether the compactions-before-grade rule has fired since ``watermark``.
+    @staticmethod
+    def _compaction_abort_due(self_compactions: Callable[[], int]) -> bool:
+        """Whether the two-SELF-compactions-before-grade rule has fired.
 
-        THE COUNT HAS EXACTLY ONE HOME. The rule is "two COMPLETED compactions
-        before one grade", and what counts as completed is decided by
-        :meth:`completed_compactions_since` alone -- the receipt that requires a
-        non-empty ``finish`` and refuses the ``summary`` flag. This helper is
-        only a THRESHOLD over that predicate, never a second copy of it: a
-        paraphrased counting arm here would be a second place for the receipt to
-        drift, and the two would disagree the day one of them changed.
-
-        A FAILED READ DEFERS, IT NEVER DECIDES. ``get_messages`` is a network
-        read, so it can raise :class:`ServeClientError`; ending the wait on that
-        would turn a transport hiccup into an aborted round (the same direction
-        the busy probe takes: waiting costs only time). The exception is logged
-        and the caller asks again on a later tick.
+        COUNTS ONLY THE ENGINE'S OWN (UNASKED) COMPACTIONS. ``self_compactions``
+        reads the ``session.compacted`` events the current wait's DeltaCounter
+        observed on the serve's event stream. OpenDyno's asked ``summarize`` runs
+        between waits, so no wait's counter sees it and it can never count here.
+        ONE IS HEALTHY, TWO IS STUCK: the first self-compaction is recovery; a
+        second before any grade means the round rewrote context instead of
+        fixing.
         """
-        try:
-            found = self.completed_compactions_since(session_id, watermark)
-        except ServeClientError:
-            _LOG.warning(
-                "compaction count read failed for session %s; deferring the "
-                "compactions-before-grade check to the next tick",
-                session_id,
-                exc_info=True,
-            )
-            return False
-        return found >= 2
+        return self_compactions() >= 2
 
     def wait_idle_detailed(
         self,
@@ -532,18 +536,20 @@ class ServeClient:
         stall bound), ``compactions_before_grade``, ``loop_killed`` or
         ``worker_died``.
 
-        COMPACTIONS BEFORE GRADE. When ``compaction_watermark`` is given (the
-        message count at the round's last grade), the wait counts completed
-        compactions since it ON ITS OWN POLL TICKS -- sampled every
-        :attr:`COMPACTION_COUNT_POLL_INTERVAL` ticks, because the count reads the
-        whole transcript -- and returns ``compactions_before_grade`` at the
-        SECOND. This is what closes the never-idle hole: a model calling tools
-        continuously inside one endless agent turn, with opencode auto-compacting
-        underneath, never reaches a turn boundary, so a check that only ran at
-        turn ends never saw it and the cell was graded anyway. The idle return
-        counts one last time first, so a compaction landing just before idle is
-        caught too. A failed count read is logged and NEVER ends the wait. With
-        the default ``compaction_watermark=None`` (build) the count never runs.
+        COMPACTIONS BEFORE GRADE. ``compaction_watermark`` is the ARMING switch,
+        not a count: a non-None value (feedback rounds) arms the rule for this
+        wait, and None (build) leaves it off so a build's own compactions never
+        count. When armed, the wait reads its own :class:`DeltaCounter`'s
+        ``session.compacted`` count on every busy tick and again on the idle
+        return, and returns ``compactions_before_grade`` at the SECOND
+        self-compaction — opencode's own auto-compaction, never OpenDyno's
+        asked ``summarize`` (which happens between waits and is never observed
+        by a wait's counter). This is what closes the never-idle hole: a model
+        calling tools continuously inside one endless agent turn, with opencode
+        auto-compacting underneath, never reaches a turn boundary, so a check
+        that only ran at turn ends never saw it and the cell was graded anyway.
+        The idle return checks first, so a compaction landing just before idle
+        is caught too.
 
         A FULL CONTEXT IS NOT A REASON TO STOP WAITING. With auto-compaction on,
         a session at its token threshold compacts and keeps going, and a turn
@@ -596,12 +602,13 @@ class ServeClient:
         stall_deadline: float | None = None
         last_token: tuple[int, ...] | None = None
         next_progress_check = time.monotonic()
-        # Busy ticks seen so far; the compaction count is sampled on every
-        # COMPACTION_COUNT_POLL_INTERVAL-th one (see the class attribute).
-        poll_ticks = 0
-        # Streamed tokens are progress the stored transcript cannot show.
+        # Streamed tokens are progress the stored transcript cannot show. The
+        # self-compaction count rides the same stream, so the counter is also
+        # opened when the compaction rule is armed even without a stall bound.
         deltas = (
-            self.open_delta_counter(session_id) if stall_timeout_s is not None else None
+            self.open_delta_counter(session_id)
+            if stall_timeout_s is not None or compaction_watermark is not None
+            else None
         )
         try:
             while True:
@@ -621,12 +628,14 @@ class ServeClient:
                     if worker_alive is not None and not worker_alive():
                         return False, WORKER_DIED
                 if not busy:
-                    # Final count before releasing the harness. The periodic tick
+                    # Final count before releasing the harness. The busy tick
                     # below covers the never-idle turn; this covers the turn that
                     # compacted and THEN went idle, whose last compaction can land
-                    # after the final sampled tick.
-                    if compaction_watermark is not None and self._compaction_abort_due(
-                        session_id, compaction_watermark
+                    # between the final busy tick and the idle transition.
+                    if (
+                        compaction_watermark is not None
+                        and deltas is not None
+                        and self._compaction_abort_due(deltas.compacted_count)
                     ):
                         return False, COMPACTIONS_BEFORE_GRADE_WAIT_REASON
                     return True, "idle"
@@ -634,12 +643,11 @@ class ServeClient:
                 # Busy tick: the ONLY place the compactions-before-grade rule can
                 # be enforced for a turn that never ends -- the drive used to
                 # count at turn boundaries, which such a turn never reaches.
-                # Sampled, never every tick: the count reads the whole transcript.
-                poll_ticks += 1
+                # A free local read of the wait's DeltaCounter, so every tick.
                 if (
                     compaction_watermark is not None
-                    and poll_ticks % self.COMPACTION_COUNT_POLL_INTERVAL == 0
-                    and self._compaction_abort_due(session_id, compaction_watermark)
+                    and deltas is not None
+                    and self._compaction_abort_due(deltas.compacted_count)
                 ):
                     return False, COMPACTIONS_BEFORE_GRADE_WAIT_REASON
 
@@ -678,9 +686,6 @@ class ServeClient:
                 time.sleep(self.poll_interval)
         finally:
             if deltas is not None:
-                # Fold in before closing: the counter is the only reader of this
-                # stream, so what it saw is lost once it is gone.
-                self._live_compactions_observed += deltas.compacted_count()
                 deltas.close()
 
     def wait_busy(self, session_id: str, *, timeout_s: float = 60.0) -> bool:

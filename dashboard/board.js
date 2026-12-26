@@ -317,7 +317,6 @@ import {
   setCreateChallenge,
   setCreateKind,
   setCreateModel,
-  toggleCreateCompact,
   openCellConfirm,
   setCreateQuery,
   setCreateProvider,
@@ -537,13 +536,8 @@ export function followActiveCell(b, repaint) {
 }
 
 function onClick(e) {
-  const t = e.target.closest(".corr-lane,.corr-legend-item,.corr-toggle,[data-kind],[data-clearkinds],[data-feedtab],[data-bsource],[data-blevel],[data-bclear],#evjump,[data-tui-detach],[data-tui-detach-yes],[data-tui-cancel],[data-create-open],[data-create-cancel],[data-create-scrim],[data-create-next],[data-create-back],[data-create-kind],[data-create-challenge],[data-create-model],[data-create-compact],[data-create-baseline-continue],[data-create-accept],[data-baseline-expand],[data-superseded-toggle],[data-run-baseline],[data-feed-copy],[data-reset-open],[data-reset-confirm],[data-reset-cancel],[data-reset-scrim],[data-restore-open],[data-restore-pick],[data-restore-confirm],[data-restore-back],[data-restore-cancel],[data-restore-scrim],[data-preflight-fix],[data-tools-open],[data-tools-close],[data-tools-scrim],[data-tool-detail],[data-tool-run],[data-archive-historical],[data-router-save],[data-stop-open],[data-stop-confirm],[data-stop-cancel],[data-devmode-set],[data-requiretodos-set],[data-gradertarget-set],[data-cell-pick]");
+  const t = e.target.closest("[data-kind],[data-clearkinds],[data-feedtab],[data-bsource],[data-blevel],[data-bclear],#evjump,[data-tui-detach],[data-tui-detach-yes],[data-tui-cancel],[data-create-open],[data-create-cancel],[data-create-scrim],[data-create-next],[data-create-back],[data-create-kind],[data-create-challenge],[data-create-model],[data-create-baseline-continue],[data-create-accept],[data-baseline-expand],[data-superseded-toggle],[data-run-baseline],[data-feed-copy],[data-reset-open],[data-reset-confirm],[data-reset-cancel],[data-reset-scrim],[data-restore-open],[data-restore-pick],[data-restore-confirm],[data-restore-back],[data-restore-cancel],[data-restore-scrim],[data-preflight-fix],[data-tools-open],[data-tools-close],[data-tools-scrim],[data-tool-detail],[data-tool-run],[data-archive-historical],[data-router-save],[data-stop-open],[data-stop-confirm],[data-stop-cancel],[data-devmode-set],[data-requiretodos-set],[data-gradertarget-set],[data-cell-pick]");
   if (!t) return;
-
-  if (t.closest(".corr-lane, .corr-legend-item, .corr-toggle")) {
-    if (onCorridorInteraction(t)) render();
-    return;
-  }
 
   if (t.dataset.feedtab) { setFeedTab(t.dataset.feedtab); render(); return; }
   if (t.dataset.bsource) { toggleBackendSource(t.dataset.bsource); render(); return; }
@@ -576,8 +570,6 @@ function onClick(e) {
 
   if (t.dataset.createKind) { setCreateKind(t.dataset.createKind); render(); return; }
   if (t.dataset.createModel) { setCreateModel(t.dataset.createModel); render(); return; }
-  // Flip away from what is currently shown.
-  if (t.dataset.createCompact) { toggleCreateCompact(t.dataset.createCompact); render(); return; }
   if (t.hasAttribute("data-create-baseline-continue")) {
     // Runs preflight, preview and start; results land on BASELINE · 4.
     void doLaunchBaseline();

@@ -6,8 +6,6 @@
 //  3. Nothing here computes a gate, delta or verdict.
 //  4. Raw model output is proxied verbatim, escaped at render, and labelled.
 
-import { normalizeCompact } from "./compaction.mjs";
-
 export const CONTROL_CONTRACT_VERSION = "1.0";
 
 // ── CAPABILITIES ── the board asks what this service can do before it draws a
@@ -145,8 +143,9 @@ export function confirmationToken({ model, variant, org, kind, compact, devPause
     // cloud cell.
     `kind=${kind ?? "local"}`,
     // Compaction is in the token: it changes what the cell does and its scale.
-    // The operator token prints the MODE NAME, never a collapsed bool.
-    `compact=${normalizeCompact(compact).value ?? "off"}`,
+    // The caller passes the resolved BENCH_COMPACT_ABOVE setting ("70" or "off");
+    // the model and its context window are already bound by the model= field.
+    `compact=${compact ?? "off"}`,
   ];
   // The pause after each grade is the SERVER's dev mode, not a request field,
   // and it changes what the run does (halts for a human every grade) — so it is
@@ -160,23 +159,16 @@ export function confirmationToken({ model, variant, org, kind, compact, devPause
 }
 
 /**
- * The one compaction sentence in the restatement, keyed by mode so the words
- * read are the words acted on. No count: the number of build chunks is the
- * challenge's, not this string's. It said "six" while the task had five, which
- * is the shape of mistake a launch restatement must never make — the operator
- * is confirming what they are about to spend an hour on.
+ * The one compaction sentence in the restatement, read from the resolved
+ * BENCH_COMPACT_ABOVE setting so the words read are the words acted on. The
+ * window and its source (`line_text`/`source`) are shown by the dashboard, not
+ * here.
  */
-const COMPACTION_RESTATEMENT = {
-  off:
-    "compaction: OFF — the build runs uncompacted, and the repair phase starts " +
-    "with whatever context the build left",
-  "after-build":
-    "compaction: AFTER-BUILD — the session is compacted after each build chunk " +
-    "(never during repair), costing one model turn per chunk",
-  "every-idle":
-    "compaction: EVERY-IDLE — the session is compacted after each build chunk and " +
-    "after every troubleshooting round, so every message lands in fresh memory",
-};
+const compactionLine = (compact) =>
+  compact === "off"
+    ? "compaction: OFF — the session is never compacted by OpenDyno"
+    : `compaction: ABOVE ${compact}% — the session is compacted before the next message ` +
+      `once the context passes ${compact}% full`;
 
 /**
  * The restatement shown before START, composed by the server so the words read
@@ -185,8 +177,7 @@ const COMPACTION_RESTATEMENT = {
 export function restatement({ model, variant, org, kind, cloud = null, compact = "off", devPause = false, resume = null }) {
   const variantWord = variant === "b" ? "variant B" : variant === "a" ? "variant A" : "UNKNOWN VARIANT";
   const isCloud = kind === "cloud";
-  // Legacy bools are accepted and read as the mode they always meant.
-  const m = normalizeCompact(compact).value ?? "off";
+  const setting = compact ?? "off";
   return [
     `Start a ${variantWord} cell`,
     `subject model: ${model ?? "(none)"}`,
@@ -194,8 +185,8 @@ export function restatement({ model, variant, org, kind, cloud = null, compact =
     isCloud
       ? `substrate: CLOUD — routed to ${cloud?.provider ?? "a vendor"} via ${cloud?.slug ?? "the router"}, and BILLED`
       : "substrate: LOCAL — the resident model behind the relay proxy, unbilled",
-    // Stated either way, in the mode's own name.
-    COMPACTION_RESTATEMENT[m],
+    // Stated plainly: the resolved compaction setting the cell will run.
+    compactionLine(setting),
     org ? `org: ${org}` : "org: not applicable to a variant A cell",
     // Stated only when on: the run halts for a human after every grade, because
     // this control plane is in dev mode — not because the request asked for it.

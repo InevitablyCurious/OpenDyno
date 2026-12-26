@@ -16,7 +16,7 @@ import path from "node:path";
  * under a batch: the four measured trees, the worker image, and the six
  * ingredients that say where that measurement came from (the harness code, the
  * source commit and whether the tree was dirty, what was baked from this tree,
- * the opencode version, the grader image). A recorded fingerprint is compared
+ * the agent harness name@version, the grader image). A recorded fingerprint is compared
  * against the current tree on these only, so a moved instrument voids the batch
  * instead of letting a new run's Δ be measured against a foreign median. Model,
  * challenge and compaction stay out: they are the experiment's own identity,
@@ -32,7 +32,7 @@ export const CODE_INPUTS = [
   "source_commit",
   "source_dirty",
   "worker_source_digest",
-  "opencode_version",
+  "harness",
   "grader_image",
 ];
 
@@ -52,7 +52,10 @@ export const FINGERPRINT_INPUTS = [
   },
   { name: "model", reason: "which model was measured" },
   { name: "challenge", reason: "which task was measured" },
-  { name: "compaction", reason: "compaction mode (off / after-build / every-idle)" },
+  {
+    name: "compaction",
+    reason: "the compaction line in force (e.g. 70% of 262144, or off)",
+  },
   { name: "scaffold_hash", reason: "the starter files" },
   { name: "golden_hash", reason: "the reference solution" },
   {
@@ -75,7 +78,7 @@ export const FINGERPRINT_INPUTS = [
     name: "worker_source_digest",
     reason: "what was baked into the worker image from this source tree",
   },
-  { name: "opencode_version", reason: "the agent runtime version inside the worker" },
+  { name: "harness", reason: "the agent harness name@version inside the worker (e.g. opencode@1.18.20)" },
   {
     name: "grader_image",
     reason: "the grader container that turns a run into a failure count",

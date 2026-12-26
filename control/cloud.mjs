@@ -35,13 +35,6 @@ export const ABSOLUTE_MAX_USD = 12.0;
  */
 export const CONTEXT_ADVISORY_FLOOR = 262144;
 
-/**
- * Below this context window, chunk-boundary compaction defaults on (the build
- * would crowd out the repair phase). Separate from CONTEXT_ADVISORY_FLOOR, which
- * asks a different question. A default, not a gate; both substrates.
- */
-export const COMPACT_DEFAULT_CEILING = 524288;
-
 export const CLOUD_MODELS = {
   "anthropic/claude-fable-5": { name: "Claude Fable 5", context: 1000000, output: 128000 },
   "anthropic/claude-haiku-4.5": { name: "Claude Haiku 4.5", context: 200000, output: 64000 },

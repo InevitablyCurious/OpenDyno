@@ -14,6 +14,10 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setCodeInputsProvider } from "../baselines.mjs";
 
+// A machine may describe model services of its own in config/routers.local.json.
+// The tests count the catalogue the repo ships, so they never read that file.
+process.env.BENCH_ROUTERS_FILE = "/nonexistent/routers.json";
+
 export const HERE = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const BENCH = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -31,7 +35,7 @@ export const FIXTURE_FP = {
   grader_hash: "g".repeat(64),
   model: "fixture-model",
   challenge: "backgammon",
-  compaction: "off",
+  compaction: "70% of 262144",
   scaffold_hash: "s".repeat(64),
   golden_hash: "o".repeat(64),
   worker_image: { image_id: "sha256:fixture", created: "2026-09-01T00:00:00Z" },
@@ -39,7 +43,7 @@ export const FIXTURE_FP = {
   source_commit: "c".repeat(40),
   source_dirty: false,
   worker_source_digest: "w".repeat(64),
-  opencode_version: "1.0.0-fixture",
+  harness: "opencode@1.0.0-fixture",
   grader_image: { image: "grader-img-1", source_digest: "gd1" },
 };
 export const FIXTURE_CODE = {
@@ -52,7 +56,7 @@ export const FIXTURE_CODE = {
   source_commit: FIXTURE_FP.source_commit,
   source_dirty: FIXTURE_FP.source_dirty,
   worker_source_digest: FIXTURE_FP.worker_source_digest,
-  opencode_version: FIXTURE_FP.opencode_version,
+  harness: FIXTURE_FP.harness,
   grader_image: FIXTURE_FP.grader_image,
 };
 let fixtureCode = FIXTURE_CODE;

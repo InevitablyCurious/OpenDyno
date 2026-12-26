@@ -60,7 +60,7 @@ test("RESUME: an absolute check-point outside the runs root is accepted; a non-c
   assert.equal(ok.resume.checkpoint, resolve(cp));
   assert.equal(ok.resume.rel, resolve(cp));
   // The token names the absolute check-point it is resuming from.
-  const token = confirmationToken({ model: "m", variant: "a", org: null, kind: "local", compact: false, devPause: true, resume: ok.resume });
+  const token = confirmationToken({ model: "m", variant: "a", org: null, kind: "local", compact: "off", devPause: true, resume: ok.resume });
   assert.ok(token.includes(`resume=${resolve(cp)}@6`), token);
   // An absolute path that is NOT a check-point: refused structurally.
   const notCp = await resolveResume({ checkpoint: "/etc" }, { runsRoot: runs, devPause: true });
@@ -74,7 +74,7 @@ test("RESUME: an absolute check-point outside the runs root is accepted; a non-c
 });
 
 test("RESUME: bound into the token and stated in the restatement", () => {
-  const base = { model: "m", variant: "a", org: null, kind: "local", compact: true, devPause: true };
+  const base = { model: "m", variant: "a", org: null, kind: "local", compact: "70", devPause: true };
   const resume = { rel: "backups/x/cp-01", phase: 4 };
   const plain = confirmationToken(base);
   const resumed = confirmationToken({ ...base, resume });

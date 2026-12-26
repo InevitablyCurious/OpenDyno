@@ -1,24 +1,23 @@
-"""Chunk-boundary compaction: the HARNESS fires it, once per build chunk.
+"""Compaction at the send point: once before the send when over the line.
 
-Not a worker plugin. After each build chunk returns,
-``_run_opencode_serve_chunked`` calls ``ServeClient.summarize`` with
-``auto=False`` (no synthetic continue turn — the harness drives the next chunk
-itself) and logs ``step=self-compact chunk=N status=compacted compactions=1``.
-The call BLOCKS until the rewrite is done, so the next chunk's prompt lands in
-the compacted window. There is no phase sentinel, no settle, and no
-"no compaction evidence" abort: the component that owns the boundary compacts
-at it.
+The harness no longer compacts at a build chunk boundary (``_compact_after_chunk``
+and ``_compact_after_drive`` are deleted). Every scoring drive passes through
+``_run_opencode_serve``, which checks the END-OF-TURN fill against the
+configured compaction line (``_compact_line``; ``None`` = off) BEFORE any
+prompt goes out. Over the line -> one ``ServeClient.summarize`` with
+``auto=False`` (the harness drives the next prompt itself); at or below the
+line, unknown size, or off -> nothing. The call BLOCKS until the rewrite is
+done, so the next prompt lands in the compacted window.
 
 What the harness still ACTS on is the relay loop guard killing a compaction.
 opencode auto-retries those, so one kill is a self-sustaining storm: the drive
 fails fast (``compaction_loop_killed``) instead of nudging a session that will
-only compact again.
+only compact again. The fail-fast branch is gated on the compaction line being
+armed (``_compact_line`` not ``None``).
 
-The other half of the cadence is the split worth guarding: a DRIVE never
-compacts. The build boundary is a build-driver write, and the ``every-idle``
-drive-end compaction is a LOOP-level hook that fires only after the feedback
-drive returns and its terminal checks pass — so a directly driven repair round
-summarizes nothing in any mode. Shared fakes: tests/_serve_drive_fakes.py.
+The other half of the rule is the split worth guarding: a DRIVE never compacts
+after its last turn. The one check is at the send point; nothing runs once the
+send and wait complete. Shared fakes: tests/_serve_drive_fakes.py.
 """
 
 from __future__ import annotations
@@ -39,89 +38,103 @@ from tests._serve_drive_fakes import (
     _metrics,
 )
 
-# ── THE HARNESS COMPACTS THE BOUNDARY ───────────────────────────────────────
+# 70% of qwen3.6-35b-a3b-bench's 262144-token window: one token over the line
+# is 183501; 200_000 is plainly over.
+_OVER_LINE = 200_000
 
 
-def test_the_harness_compacts_once_per_build_chunk(tmp_path: Path) -> None:
-    """One summarize per chunk, in order, and the receipt says so.
+def _assistant_with_tokens(total: int) -> dict[str, Any]:
+    """A finished assistant message as opencode persists its size."""
+    return {"info": {"role": "assistant", "tokens": {"total": total}}, "parts": []}
 
-    The cadence is the whole contract: build a chunk, compact, build the next.
-    Both ends are pinned here — the WRITE (one ``summarize`` per chunk, with the
-    run's own provider/model and ``auto=False``) and the RECORD (one
-    ``status=compacted compactions=1`` line per chunk, so an operator reading
-    the log sees the same count the session carries).
+
+# ── THE SEND-POINT CHECK ────────────────────────────────────────────────────
+
+
+def test_the_harness_compacts_once_before_the_send_when_over_the_line(
+    tmp_path: Path,
+) -> None:
+    """One summarize BEFORE the prompt, in order, and the receipt says so.
+
+    Both ends are pinned here — the WRITE (one ``summarize``, with the run's
+    own provider/model and ``auto=False``) and its POSITION (the call sequence
+    puts it before ``send_prompt``), plus the completion proof: the session
+    carries one finished compaction afterwards.
     """
-    runner = _make_runner(tmp_path, compact=True)
+    runner = _make_runner(tmp_path, compact_line=70)
     client = _FakeServeClient()
+    client._messages.append(_assistant_with_tokens(_OVER_LINE))
     client.metrics_script = [
-        dict(_ZERO_METRICS),  # chunk-1 baseline
-        _metrics(2, 10, 5),  # chunk-1 end
-        _metrics(2, 10, 5),  # chunk-2 baseline
-        _metrics(4, 20, 10),  # chunk-2 end
-        _metrics(4, 20, 10),  # chunk-3 baseline
-        _metrics(6, 30, 15),  # chunk-3 end
+        dict(_ZERO_METRICS),  # phase baseline
+        _metrics(2, 10, 5),  # end of the drive
     ]
     lines: list[str] = []
     runner._progress = lines.append  # type: ignore[method-assign]
 
-    stats = runner._run_opencode_serve_chunked(
+    stats = runner._run_opencode_serve(
         active_cell=_FakeCell(),
         serve_client=client,
         session_id="ses_cc",
-        prompts=["CHUNK ONE", "CHUNK TWO", "CHUNK THREE"],
+        prompt="CHUNK ONE",
         run_label="cell-cc",
+        phase="initial-chunk-1",
     )
 
     assert stats.exit_code == 0
-    assert stats.turns == 6, "the compaction is a write, not a metered turn"
-    assert (
-        client.summarize_calls
-        == [("ses_cc", "local-llm-proxy", "qwen3.6-35b-a3b-bench", False)] * 3
-    ), "exactly one compaction per build chunk, never two"
-    assert [line for line in lines if "step=self-compact" in line] == [
-        f"PROGRESS run_label=cell-cc step=self-compact chunk={chunk} "
-        f"status=compacted compactions=1"
-        for chunk in (1, 2, 3)
+    assert stats.turns == 2, "the compaction is a write, not a metered turn"
+    assert client.summarize_calls == [
+        ("ses_cc", "local-llm-proxy", "qwen3.6-35b-a3b-bench", False)
     ]
-    # And each one LANDED on the transcript — three finished compactions.
-    assert client.completed_compactions_since("ses_cc", 0) == 3
+    assert client.call_sequence.index("summarize") < client.call_sequence.index(
+        "send_prompt"
+    ), "the compaction must happen before the message goes out"
+    said = [line for line in lines if "step=self-compact" in line]
+    assert said == [
+        "PROGRESS run_label=cell-cc step=self-compact status=compacted line=70 "
+        f"size_before={_OVER_LINE} attempts=1"
+    ]
+    # And it LANDED on the transcript — one finished compaction.
+    assert client.completed_compactions_since("ses_cc", 0) == 1
 
 
-def test_a_run_without_the_flag_never_summarizes(tmp_path: Path) -> None:
-    """No flag, no write. The OFF path is what every cell that declined
-    compaction runs, so it must stay byte-for-byte the drive it always was."""
+def test_a_run_without_the_line_never_summarizes(tmp_path: Path) -> None:
+    """No line (off) means no write — even with an over-line fill sitting in
+    the transcript. The OFF path is what every cell that declined compaction
+    runs, so it must stay byte-for-byte the drive it always was: the check is
+    skipped entirely, nothing reads or writes."""
     runner = _make_runner(tmp_path)
-    assert runner.compact == "off", "compaction defaults OFF"
+    assert runner._compact_line is None, "compaction defaults OFF"
     client = _FakeServeClient()
+    client._messages.append(_assistant_with_tokens(_OVER_LINE))
     client.metrics_script = [
         dict(_ZERO_METRICS),
         _metrics(2, 10, 5),
-        _metrics(2, 10, 5),
-        _metrics(4, 20, 10),
     ]
 
-    stats = runner._run_opencode_serve_chunked(
+    stats = runner._run_opencode_serve(
         active_cell=_FakeCell(),
         serve_client=client,
         session_id="ses_off",
-        prompts=["CHUNK ONE", "CHUNK TWO"],
+        prompt="CHUNK ONE",
         run_label="cell-off",
+        phase="initial-chunk-1",
     )
 
     assert stats.exit_code == 0
-    assert stats.turns == 4
     assert client.summarize_calls == []
     assert client.completed_compactions_since("ses_off", 0) == 0
+    assert len(client.sent_prompts) == 1
 
 
 def test_a_chunk_that_ran_out_of_room_is_not_compacted(tmp_path: Path) -> None:
     """A context too large to compact has nothing to compact.
 
     ``ContextOverflowError`` is the one genuine ending left: the request cannot
-    be shrunk, so a ``summarize`` at that boundary would be a write into a
-    session that can no longer take one. The build stops where it ran out.
+    be shrunk, so a ``summarize`` at that point would be a write into a session
+    that can no longer take one. The build stops where it ran out. The
+    send-point check sees an empty transcript (unknown fill) and does nothing.
     """
-    runner = _make_runner(tmp_path, compact=True)
+    runner = _make_runner(tmp_path, compact_line=70)
     client = _FakeServeClient()
     client.assistant_terminal_script = [
         {
@@ -149,24 +162,25 @@ def test_a_chunk_that_ran_out_of_room_is_not_compacted(tmp_path: Path) -> None:
     assert len(client.sent_prompts) == 1, "the next chunk never starts"
 
 
-@pytest.mark.parametrize("compact", [True, "after-build", "every-idle"])
-def test_a_repair_drive_never_compacts_whatever_the_mode(
-    tmp_path: Path, compact: bool | str
+@pytest.mark.parametrize("compact_line", [None, 70])
+def test_a_repair_drive_never_compacts_on_an_unknown_fill(
+    tmp_path: Path, compact_line: int | None
 ) -> None:
-    """COMPACTION IS NOT A DRIVE'S JOB, in any mode.
-
-    The two harness compaction sites are a BUILD-DRIVER boundary
-    (``_run_opencode_serve_chunked``) and a LOOP-level hook after a feedback
-    drive returns (``_run_cell_impl``, ``every-idle`` only). Neither lives
-    inside ``_run_cell_attempt``, so a repair round driven directly — which is
-    what this test does — summarizes nothing even under ``every-idle``, the one
-    mode that does compact at a drive's END. The call is pinned here so a mode
-    can never quietly move a compaction INTO the drive.
+    """A repair drive's fill is unknown (a fresh session), so it never compacts
+    before its first prompt — whatever the line says. The harness's compaction
+    is a send-point check inside the real drive, never a post-drive hook and
+    never a prompt instruction.
     """
-    runner = _make_runner(tmp_path, compact=compact)
+    runner = _make_runner(tmp_path, compact_line=compact_line)
     client = _FakeServeClient()
     runner._serve_client = client
     runner._cell_session_id = "ses_repair"
+    # Each finished turn carries a real (under-line) size, so the second drive
+    # sees a KNOWN fill rather than a broken transcript.
+    client.assistant_terminal_script = [
+        {"tokens": {"total": 1_000}},
+        {"tokens": {"total": 1_000}},
+    ]
     # Two reads per phase (baseline, then end-of-phase), two phases.
     client.metrics_script = [
         dict(_ZERO_METRICS),
@@ -187,12 +201,12 @@ def test_a_repair_drive_never_compacts_whatever_the_mode(
         )
 
     assert client.summarize_calls == [], (
-        f"mode {compact!r}: a drive never summarizes — the drive-end compaction "
-        "is a loop-level hook, not a drive-level one"
+        f"compact_line={compact_line!r}: a fresh repair session has an unknown "
+        "fill, so the send-point check never compacts"
     )
     for _, text in client.sent_prompts:
         assert "okp_compact_session" not in text, (
-            "the repair phase must never ask for compaction, whatever the mode says"
+            "the repair phase must never ask for compaction"
         )
         assert "CHUNK FINISHED" not in text, (
             "the deleted completion marker must not reappear in any prompt"
@@ -208,9 +222,10 @@ def test_a_guard_killed_compaction_fails_fast(tmp_path: Path) -> None:
     opencode AUTO-RETRIES a loop-killed compaction, so this is not one lost
     rewrite — it is a storm. Nudging around it is exactly the 10-minute hang
     (compact-1 ok, compact-2 relay_loop_detected xN, nudged to the budget), and
-    a nudge does not fire a compaction anyway. The drive aborts named.
+    a nudge does not fire a compaction anyway. The drive aborts named. Gated on
+    the compaction line being armed (``_compact_line`` not None).
     """
-    runner = _make_runner(tmp_path, compact=True)
+    runner = _make_runner(tmp_path, compact_line=70)
     client = _FakeServeClient()
     client.metrics_script = [
         dict(_ZERO_METRICS),
@@ -252,7 +267,8 @@ def test_a_guard_killed_compaction_fails_fast(tmp_path: Path) -> None:
         "the build-turn nudge path must not be consulted for a compaction kill"
     )
     assert client.summarize_calls == [], (
-        "the chunk died inside its drive, so it never reached its boundary"
+        "the send point saw an empty transcript (unknown fill); the kill landed "
+        "inside the drive itself"
     )
 
 

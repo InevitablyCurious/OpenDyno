@@ -236,11 +236,12 @@ def parse_busy_status(payload: dict, session_id: str) -> bool:
     """Return True iff ``payload`` (parsed ``GET /session/status``) marks the
     session busy.
 
-    ``payload`` maps session_id -> {"type":"busy"} while generating; the
-    session is absent or the map empty once idle.
+    ``payload`` maps session_id -> {"type":"busy"} while generating; a session
+    that is retrying ({"type":"retry"}) is still working, so it reads as busy
+    too. The session is absent or the map empty once idle.
     """
     entry = payload.get(session_id)
-    return bool(entry) and entry.get("type") == "busy"
+    return bool(entry) and entry.get("type") in ("busy", "retry")
 
 
 def classify_step_finish_reason(reason: Optional[str]) -> str:

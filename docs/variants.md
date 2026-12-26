@@ -3,9 +3,11 @@
 Variant A is the harness as it is. Variant B is the same harness with one change in. This page is how the change
 gets in.
 
-The model, the challenge (including its rules and spec) and the compaction mode are baseline settings; a
-variant B holds them fixed. The mode is `off`, `after-build`, or `every-idle` — `every-idle` compacts at the
-end of every troubleshooting drive too, and defaults to it for dev and board-started runs, `off` at the CLI.
+The model, the challenge (including its rules and spec) and the compaction line are baseline settings; a
+variant B holds them fixed. The line is `BENCH_COMPACT_ABOVE` — a whole-number percentage from 1 to 99, or
+`off`, default 70. Once the context passes the line, OpenDyno compacts the session before the next message;
+`off` never compacts, and every phase follows the same rule. Any harness that keeps the contract in
+[harness-contract.md](harness-contract.md) runs under it.
 
 ## Plugging a change in
 

@@ -113,8 +113,6 @@ from pathlib import Path
 import tempfile
 from typing import Any, Mapping
 
-from harness.compaction_mode import normalize_compaction_mode
-
 from .convergence import build_convergence_trend
 
 _LOG = logging.getLogger(__name__)
@@ -144,10 +142,9 @@ class RunManifest:
     #: Which challenge this cell built — the example is 'backgammon'.
     challenge: str = ""
     roster_fingerprint: str | None = None
-    # Chunk-boundary compaction MODE, as the cell actually ran it — one of
-    # "off" / "after-build" / "every-idle". Each mode sits on a different
-    # turn/token scale, so a record that does not say which one it ran cannot
-    # be read at all.
+    # The compaction line IN FORCE plus the model's context window, as the cell
+    # actually ran it — e.g. "70% of 262144", or "off". A record that does not
+    # say the line it ran under cannot be compared with another run.
     compact: str = "off"
     # PLAN BEFORE WORK, as the cell actually ran it. Recorded for the same reason
     # as `compact`: it changes what the agent does, so two runs that disagree
@@ -184,7 +181,7 @@ class RunManifest:
             "challenge": self.challenge,
             "roster_fingerprint": self.roster_fingerprint,
             "grader_worker_target": self.grader_worker_target,
-            "compact": normalize_compaction_mode(self.compact),
+            "compact": self.compact,
             "require_todos": bool(self.require_todos),
         }
 
@@ -205,7 +202,7 @@ class RunManifest:
             template_hash=d.get("template_hash"),
             challenge=str(d.get("challenge") or ""),
             roster_fingerprint=d.get("roster_fingerprint"),
-            compact=normalize_compaction_mode(d.get("compact", False)),
+            compact=d.get("compact", "off"),
             require_todos=bool(d.get("require_todos", False)),
             grader_worker_target=d.get("grader_worker_target", None),
         )
@@ -429,12 +426,20 @@ class _ScoredSession:
 _VOID_REASON_BY_TERMINAL: dict[str, str] = {
     "instrument_fault": "instrument_fault",
     "compactions_before_grade": "compactions_before_grade",
+    "compaction_failed": "compaction_failed",
+    "turn_size_missing": "turn_size_missing",
 }
 
 # Terminal reasons that void a cell on their own: the harness never finished
 # measuring, so whatever the gates saw is not a capability result.
 _VOID_TERMINAL_REASONS: frozenset[str] = frozenset(
-    {"transport_incomplete", "instrument_fault", "compactions_before_grade"}
+    {
+        "transport_incomplete",
+        "instrument_fault",
+        "compactions_before_grade",
+        "compaction_failed",
+        "turn_size_missing",
+    }
 )
 
 
@@ -467,10 +472,13 @@ def cell_void(record: Mapping[str, Any]) -> dict[str, Any]:
     is scored PASS.
 
     Signal set: ``terminal_reason`` in {"transport_incomplete",
-    "instrument_fault", "compactions_before_grade"} — the grader measured
-    nothing twice on the same code (operator, 2026-09-23;
-    harness/adapters/challenge/exceptions.py InstrumentFaultError), or the
-    harness ended the cell after two completed compactions with no grade; or
+    "instrument_fault", "compactions_before_grade", "compaction_failed",
+    "turn_size_missing"} — the grader measured nothing twice on the same code
+    (operator, 2026-09-23;
+    harness/adapters/challenge/exceptions.py InstrumentFaultError), the
+    harness ended the cell after two self-compactions with no grade, or its own
+    compaction at the send point failed (``compaction_failed`` /
+    ``turn_size_missing``); or
     ``provider_truncations > 0`` (a stream that stopped short BELOW the cap);
     or ``unrecovered_anomaly_turns > 0``; or ``observation_lost_turns > 0``
     (D-SERVE-MESSAGE-500: the transcript read failed past every transient

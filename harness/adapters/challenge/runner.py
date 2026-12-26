@@ -43,15 +43,17 @@ from pathlib import Path
 from typing import Any, Callable
 
 from harness import grader_image as grader_image_mod
+from harness.adapters.opencode_harness import OpencodeHarness
 from harness.checkpoint import (
     checkpoint_root,
     read_checkpoint,
     record_checkpoint,
     seed_worktree_from_checkpoint,
 )
-from harness.compaction_mode import normalize_compaction_mode
+from harness.compaction_rule import line_text
 from harness.context_budget import CONTEXT_EXHAUSTED, model_limits
 from harness.egress import egress_container_name
+from harness.harness_contract import HarnessStatement, check_capabilities
 from harness.fingerprint import (
     cell_fingerprint,
     git_status_dirty,
@@ -100,6 +102,7 @@ from .constants import (
     TURN_TERMINAL_TRANSPORT_ERROR,
 )
 from .exceptions import (
+    CompactionFailureError,
     GateTimeoutError,
     IncompleteBuildError,
     InstrumentFaultError,
@@ -430,6 +433,54 @@ def _live_cell_outcome(verdict: str | None, terminal_reason: str | None) -> str:
     return "crashed"
 
 
+def _assert_cell_start_handshake(
+    harness: Any,
+    *,
+    confirmed_version: str,
+    confirmed_window: int,
+) -> str:
+    """Refuse a RUNNING harness that differs from what was confirmed for the cell.
+
+    The two running values come from the live serve (two plain GETs:
+    ``/global/health`` and ``/config/providers``) — zero model tokens and no
+    session. A mismatch stops the cell before its first brief, loudly and with
+    both values shown, rather than running a stale or misbuilt serve. A probe
+    that cannot read (``None``) is a mismatch too: never a silent fallback to
+    the confirmed values. Returns the running version on a match.
+    """
+    running_version = harness.version_probe()
+    running_window = harness.window_probe()
+    if running_version is None or running_version != confirmed_version:
+        raise RuntimeError(
+            f"harness version mismatch before the first brief: confirmed opencode "
+            f"{confirmed_version}, running {running_version!r} — stop and rebuild "
+            "the worker image"
+        )
+    if running_window is None or running_window != confirmed_window:
+        raise RuntimeError(
+            f"harness window mismatch before the first brief: confirmed "
+            f"{confirmed_window} tokens, running {running_window!r} — stop and "
+            "check the model config"
+        )
+    return running_version
+
+
+def _assert_rule_fits(
+    statement: HarnessStatement, *, pct: int | None, size: int
+) -> None:
+    """Refuse a harness that can't carry the compaction rule in force.
+
+    The start screen refuses the same way, from the same check. This one covers a
+    run that never saw a start screen.
+    """
+    verdict = check_capabilities(statement, pct=pct, size=size)
+    if verdict.blocked:
+        raise RuntimeError(
+            "the compaction rule can't run on this harness: "
+            + "; ".join(problem.message for problem in verdict.refusals)
+        )
+
+
 class ChallengeRunner(
     UtilsMixin,
     PricingMixin,
@@ -471,7 +522,8 @@ class ChallengeRunner(
         logger: Any = None,
         progress: Callable[[str], None] | None = None,
         gate_roster_path: Path | str | None = None,
-        compact: bool | str = False,
+        compact_line: int | None = None,
+        compact_source: str = "default",
         require_todos: bool = False,
         pause_after_grade: bool = False,
         source_commit: str | None = None,
@@ -496,18 +548,19 @@ class ChallengeRunner(
         # flag to drift): local slugs are `local-llm-proxy/<alias>`, cloud slugs
         # are `<router>/<provider>/<model>` (e.g. orcarouter/deepseek/...).
         self.cloud = self.model.partition("/")[0] != "local-llm-proxy"
-        # ── CHUNK-BOUNDARY COMPACTION ───────────────────────────────────────
+        # ── THE COMPACTION LINE ─────────────────────────────────────────────
         #
-        # DECLARED BY THE OPERATOR, NEVER INFERRED HERE. The control plane
-        # computes the default from the model's context window and puts it in
-        # the confirmation the operator reads; the adapter is told the answer.
-        # Deriving it here from `self.cloud` or from a context number would be a
-        # SECOND definition of the rule, free to disagree with the one the
-        # operator confirmed — and the variant they confirmed is the variant that has to
-        # run. Defaults False so every existing construction site (tests, direct
-        # callers) keeps today's behaviour rather than silently acquiring six
-        # extra model turns.
-        self.compact = normalize_compaction_mode(compact)
+        # DECLARED BY THE OPERATOR, NEVER INFERRED HERE. A whole-number
+        # percentage 1..99 of the model's context window, or None = off (never
+        # compact). The send point in serve.py judges the end-of-turn fill
+        # against it. The control plane computes the default from the model's
+        # context window and puts it in the confirmation the operator reads;
+        # the adapter is told the answer — deriving it here would be a SECOND
+        # definition of the rule, free to disagree with the one the operator
+        # confirmed. Defaults None (off) so every existing construction site
+        # (tests, direct callers) keeps today's behaviour.
+        self._compact_line = compact_line
+        self._compact_source = compact_source
         # Benchmark run-condition, off unless the operator asked for it.
         self.require_todos = bool(require_todos)
         # Operator pause between grades (WO-PAUSE-AFTER-GRADE). Off by default:
@@ -760,6 +813,43 @@ class ChallengeRunner(
                     detail={"attempt": attempt, "phase": phase},
                 )
         return entry
+
+    def _compaction_failed_terminal(
+        self,
+        exc: CompactionFailureError,
+        *,
+        run_label: str,
+        phase: str,
+        attempt: int | None,
+        session_id: str | None,
+    ) -> None:
+        """Surface a ``CompactionFailureError`` as an infrastructure fault.
+
+        The harness's own compaction at the send point could not complete
+        (``compaction_failed``) or a finished turn carried no size at all
+        (``turn_size_missing``). That is the instrument failing, never a
+        capability result: the cell ends with the reason as its terminal
+        verdict, void and resumable from the last checkpoint. The live notice
+        and progress line name the exact reason.
+        """
+        live = getattr(self, "_live", None)
+        if live is not None:
+            live.notice(
+                "harness",
+                exc.reason,
+                level="error",
+                cell_seq=getattr(self, "_cell_seq", None),
+                session_id=session_id,
+                detail={
+                    "phase": phase,
+                    "attempt": attempt,
+                    "reason": exc.reason,
+                },
+            )
+        self._progress(
+            f"PROGRESS run_label={run_label} step={exc.reason} phase={phase} "
+            f"attempt={attempt} action=end-cell"
+        )
 
     def run_cell(
         self,
@@ -1188,7 +1278,7 @@ class ChallengeRunner(
         # whose fingerprint is incomplete cannot join a baseline, so it must
         # not run at all (no silent fallback).
         worker_digest = worker_source_digest(self._repo_root / "images" / "worker")
-        opencode_version = pinned_opencode_version(
+        harness = "opencode@" + pinned_opencode_version(
             self._repo_root / "images" / "worker"
         )
         grader_image_input = {
@@ -1205,13 +1295,15 @@ class ChallengeRunner(
                 grader_dir=_GRADER_DIR,
                 model=self.model,
                 challenge=self.task_dir.name,
-                compaction=self.compact,
+                compaction=line_text(
+                    self._compact_line, model_limits(self.model)["context"]
+                ),
                 worker_image=worker_image_identity.to_dict(),
                 harness_dir=self._repo_root / "harness",
                 source_commit=self._source_commit,
                 source_dirty=git_status_dirty(self._repo_root),
                 worker_source_digest=worker_digest,
-                opencode_version=opencode_version,
+                harness=harness,
                 grader_image=grader_image_input,
             ),
         )
@@ -1322,6 +1414,34 @@ class ChallengeRunner(
             # transport now, so no session means no cell.
             serve_base = f"http://127.0.0.1:{self.serve_host_port}"
             self._serve_client = ServeClient(serve_base)
+            # ── THE CELL-START HANDSHAKE: THE RUNNING HARNESS IS THE INSTRUMENT ─
+            #
+            # Before the serve sees its first POST — no session, no brief, zero
+            # model tokens — ask the RUNNING serve for its version
+            # (`GET /global/health`) and the served model's window
+            # (`GET /config/providers`), and compare both with what the worker
+            # image and the model config confirmed. A mismatch (or a probe that
+            # cannot read) STOPS the cell loudly, both values shown — a stale or
+            # misbuilt serve must never run silently. Mirrors the grader-image
+            # latch above (`_assert_grader_image_current_once`).
+            confirmed_version = pinned_opencode_version(
+                self._repo_root / "images" / "worker"
+            )
+            harness = OpencodeHarness(
+                self._serve_client,
+                model=self.model,
+                version=confirmed_version,
+            )
+            self._harness_version = _assert_cell_start_handshake(
+                harness,
+                confirmed_version=confirmed_version,
+                confirmed_window=model_limits(self.model)["context"],
+            )
+            _assert_rule_fits(
+                harness.statement,
+                pct=self._compact_line,
+                size=model_limits(self.model)["context"],
+            )
             try:
                 cell_session_id = self._serve_client.create_session(
                     title=self._session_title
@@ -1387,6 +1507,11 @@ class ChallengeRunner(
             pack = PromptPack(self.task_dir / "prompts")
             phases = pack.phases()
             build_chunk_expected = len(phases)
+            # The whole number of phases in the run's plan, cached once here
+            # (not recomputed per emit) so `phase.start` and every later record
+            # can carry `phase_total` without re-reading/parsing
+            # phase-plan.json.
+            self._phase_total = build_chunk_expected
             first_piece_index = next(
                 (p.index for p in phases if p.rollback is not None), None
             )
@@ -1544,11 +1669,23 @@ class ChallengeRunner(
                                 sidecar_path=user_events_path,
                                 prior_cost_usd=cell_cost_usd,
                                 kill_hook=active_cell.kill_worker_processes,
-                                compact_after_chunk=(phase.rollback is None),
                                 code_state=lambda: _code_state(worktree),
                             )
                         except ServeTransportError:
                             raise
+                        except CompactionFailureError as exc:
+                            verdict = "FAIL"
+                            attempts_to_green = exc.reason.upper()
+                            termination_reason = exc.reason
+                            self._compaction_failed_terminal(
+                                exc,
+                                run_label=run_label,
+                                phase=f"initial-chunk-{phase.index}",
+                                attempt=None,
+                                session_id=self._cell_session_id,
+                            )
+                            cell_terminal = True
+                            break
                         except Exception as exc:
                             self._progress(
                                 f"PROGRESS run_label={run_label} step=serve-drive "
@@ -1760,12 +1897,12 @@ class ChallengeRunner(
                     # and never re-baselined.
                     self._ensure_gate_roster(run_dir=run_dir, run_label=run_label)
 
-                    # THE WATERMARK IS RE-ARMED AT THE START OF EVERY
+                    # THE ARM IS RE-ARMED AT THE START OF EVERY
                     # TROUBLESHOOTING STRETCH. The 2-compactions rule counts
-                    # compactions SINCE THE LAST GRADE, and a build step never
-                    # counts. Carrying a previous layer's watermark into this
-                    # one would charge this layer's repair for compactions it
-                    # did not cause.
+                    # opencode's self compactions during the round's drive, and a
+                    # build step never counts. Carrying a previous layer's arm into
+                    # this one would charge this layer's repair for a drive it did
+                    # not cause.
                     compaction_watermark: int | None = None
                     # EDGE-TRIGGERED SPEC RE-HAND, ARMED FROM ONE SOURCE.
                     # A RESUMED phase only: it opens a FRESH session with nothing
@@ -2007,13 +2144,14 @@ class ChallengeRunner(
                             report = resolved
                         final_report = report
 
-                        # ── THE WATERMARK IS RESET AT EVERY GRADE ───────────────────
+                        # ── THE GRADE WATERMARK (THE FEEDBACK-ONLY ARM) ─────────────
                         #
                         # This is the one place every graded pass reaches, so it is the
-                        # only honest statement of "a grade just completed". The session
-                        # message count here is the waterline the next repair round is
-                        # measured from: every compaction at or after this index is one
-                        # that round caused.
+                        # only honest statement of "a grade just completed". The value is
+                        # passed through as the non-None ARM for the next repair round's
+                        # self-compaction check; the count itself is the wait's own
+                        # DeltaCounter (session.compacted events observed during the turn),
+                        # so the index is no longer compared against.
                         #
                         # A failed read leaves the watermark None, which skips the
                         # check for this round entirely. A transport hiccup must never
@@ -2373,15 +2511,6 @@ class ChallengeRunner(
                                     attempt=attempt,
                                     grade_kind=grade_kind,
                                 )
-                                if self.compact != "off":
-                                    self._compact_after_drive(
-                                        serve_client=self._serve_client,
-                                        session_id=session_id,
-                                        run_label=run_label,
-                                        attempt=attempt,
-                                        phase_label=phase_label(phase, grade_kind),
-                                        tokens_before=None,
-                                    )
                             # A PASSING LAYER IS A GRADE TOO. Dev mode pauses
                             # after every grade (operator ruling); the round pause above
                             # sits on the repair path only, so run 1794248721
@@ -2627,19 +2756,33 @@ class ChallengeRunner(
                                 self._write_worker_permission_config(worktree=worktree)
                                 piece_state_before = _snapshot_state_hash(worktree)
                                 self._round_method = ROLLBACK_WORK
-                                drive = self._run_cell_attempt(
-                                    active_cell=active_cell,
-                                    run_label=run_label,
-                                    phase=f"rollback-{attempt}",
-                                    phase_label={
-                                        **phase_label(phase, "troubleshooting"),
-                                        "method": ROLLBACK_WORK,
-                                    },
-                                    prior_cost_usd=cell_cost_usd,
-                                    kill_hook=active_cell.kill_worker_processes,
-                                    stdin_text=message,
-                                    attempt=attempt + 1,
-                                )
+                                try:
+                                    drive = self._run_cell_attempt(
+                                        active_cell=active_cell,
+                                        run_label=run_label,
+                                        phase=f"rollback-{attempt}",
+                                        phase_label={
+                                            **phase_label(phase, "troubleshooting"),
+                                            "method": ROLLBACK_WORK,
+                                        },
+                                        prior_cost_usd=cell_cost_usd,
+                                        kill_hook=active_cell.kill_worker_processes,
+                                        stdin_text=message,
+                                        attempt=attempt + 1,
+                                    )
+                                except CompactionFailureError as exc:
+                                    verdict = "FAIL"
+                                    attempts_to_green = exc.reason.upper()
+                                    termination_reason = exc.reason
+                                    self._compaction_failed_terminal(
+                                        exc,
+                                        run_label=run_label,
+                                        phase=f"rollback-{attempt}",
+                                        attempt=attempt,
+                                        session_id=session_id,
+                                    )
+                                    cell_terminal = True
+                                    break
                                 ended = None
                                 while True:
                                     (
@@ -2693,18 +2836,33 @@ class ChallengeRunner(
                                         broken_commit=broken_commit,
                                     ):
                                         break
-                                    restore_run = self._restore_good_and_rebuild(
-                                        worktree=worktree,
-                                        run_dir=run_dir,
-                                        run_label=run_label,
-                                        phase=phase,
-                                        session_id=session_id,
-                                        attempt=attempt,
-                                        active_cell=active_cell,
-                                        user_events_path=user_events_path,
-                                        cell_cost_usd=cell_cost_usd,
-                                        what_broke=measured,
-                                    )
+                                    try:
+                                        restore_run = self._restore_good_and_rebuild(
+                                            worktree=worktree,
+                                            run_dir=run_dir,
+                                            run_label=run_label,
+                                            phase=phase,
+                                            session_id=session_id,
+                                            attempt=attempt,
+                                            active_cell=active_cell,
+                                            user_events_path=user_events_path,
+                                            cell_cost_usd=cell_cost_usd,
+                                            what_broke=measured,
+                                        )
+                                    except CompactionFailureError as exc:
+                                        self._compaction_failed_terminal(
+                                            exc,
+                                            run_label=run_label,
+                                            phase=f"restore-{attempt}",
+                                            attempt=attempt,
+                                            session_id=session_id,
+                                        )
+                                        ended = (
+                                            "FAIL",
+                                            exc.reason.upper(),
+                                            exc.reason,
+                                        )
+                                        break
                                     if restore_run is None:
                                         why = (
                                             "the last good build could not be put back"
@@ -3058,20 +3216,34 @@ class ChallengeRunner(
                             piece_state_before = _snapshot_state_hash(worktree)
                             piece_head_before = git_head(worktree)
                         self._round_method = NON_ROLLBACK_WORK
-                        feedback_run = self._run_cell_attempt(
-                            active_cell=active_cell,
-                            run_label=run_label,
-                            phase=f"feedback-{attempt}",
-                            phase_label={
-                                **phase_label(phase, "troubleshooting"),
-                                "method": NON_ROLLBACK_WORK,
-                            },
-                            prior_cost_usd=cell_cost_usd,
-                            kill_hook=active_cell.kill_worker_processes,
-                            stdin_text=feedback,
-                            attempt=next_attempt,
-                            compaction_watermark=compaction_watermark,
-                        )
+                        try:
+                            feedback_run = self._run_cell_attempt(
+                                active_cell=active_cell,
+                                run_label=run_label,
+                                phase=f"feedback-{attempt}",
+                                phase_label={
+                                    **phase_label(phase, "troubleshooting"),
+                                    "method": NON_ROLLBACK_WORK,
+                                },
+                                prior_cost_usd=cell_cost_usd,
+                                kill_hook=active_cell.kill_worker_processes,
+                                stdin_text=feedback,
+                                attempt=next_attempt,
+                                compaction_watermark=compaction_watermark,
+                            )
+                        except CompactionFailureError as exc:
+                            verdict = "FAIL"
+                            attempts_to_green = exc.reason.upper()
+                            termination_reason = exc.reason
+                            self._compaction_failed_terminal(
+                                exc,
+                                run_label=run_label,
+                                phase=f"feedback-{attempt}",
+                                attempt=attempt,
+                                session_id=session_id,
+                            )
+                            cell_terminal = True
+                            break
                         next_attempt_cost_usd += feedback_run.cost_usd
                         observed_attempt_costs.append(next_attempt_cost_usd)
                         cell_cost_usd += feedback_run.cost_usd
@@ -3104,19 +3276,21 @@ class ChallengeRunner(
                         # them. (The >= 2 stuck signal below is unchanged.)
                         # ── TWO COMPACTIONS BEFORE A GRADE ENDS THE CELL ────────────
                         #
-                        # Enforced IN-DRIVE now: `_run_opencode_serve` counts completed
-                        # compactions since the grade watermark at every turn end (the
-                        # loop that already watches turn ends, recovery and context
-                        # overflow) and ends the drive at the second one, carrying the
-                        # count back on `compactions_since_grade`. This block maps that
-                        # signal to the cell terminal — the SAME verdict, reason, notice
-                        # and progress line the post-drive check used to emit. There is
-                        # no post-drive recount: after the drive returns the model has
-                        # stopped, and the next grade re-captures the watermark, so the
-                        # in-drive count is complete and a second counting path would
-                        # only double-report.
+                        # Enforced IN-DRIVE now: `_run_opencode_serve` hands the
+                        # feedback drive's wait its own DeltaCounter, and the wait
+                        # counts opencode's SELF (unasked) compactions -- the
+                        # ``session.compacted`` events it observed during the turn --
+                        # ending at the second one and carrying the count back on
+                        # ``compactions_since_grade``. OpenDyno's own asked summarize
+                        # happens between waits and is never observed by that counter,
+                        # so it never counts here. This block maps the signal to the
+                        # cell terminal — the SAME verdict, reason, notice and progress
+                        # line the post-drive check used to emit. There is no post-drive
+                        # recount: after the drive returns the model has stopped, and
+                        # the next grade re-arms, so the in-drive count is complete and
+                        # a second counting path would only double-report.
                         #
-                        # FEEDBACK-ONLY BY CONSTRUCTION: the watermark is passed only by
+                        # FEEDBACK-ONLY BY CONSTRUCTION: the arm is passed only by
                         # `_run_cell_attempt` (feedback). The chunked build never passes
                         # it, so build compaction is never counted. ONE IS HEALTHY, TWO
                         # IS STUCK: the first compaction is recovery; a second before any
@@ -3196,26 +3370,6 @@ class ChallengeRunner(
                                 state_before=piece_state_before,
                                 head_before=piece_head_before,
                                 attempt=attempt,
-                            )
-
-                        # ── EVERY-IDLE COMPACTION ──────────────────────────
-                        # `every-idle` compacts once per drive: after the
-                        # feedback drive returns and its terminal checks pass,
-                        # before the loop grades again, so the next round's
-                        # problems land in a compacted session. It runs BELOW
-                        # the NEXT grade's watermark (captured after this), so
-                        # it never counts toward compactions_since_grade — the
-                        # same ordering that keeps the build compaction
-                        # invisible. Any terminal `break` above already left
-                        # the body, so an abnormally-ended drive skips it.
-                        if self.compact == "every-idle" and phase.rollback is None:
-                            self._compact_after_drive(
-                                serve_client=self._serve_client,
-                                session_id=session_id,
-                                run_label=run_label,
-                                attempt=attempt,
-                                phase_label=phase_label(phase, "troubleshooting"),
-                                tokens_before=feedback_run.context_peak_tokens,
                             )
 
                     if cell_terminal:
@@ -3548,6 +3702,10 @@ class ChallengeRunner(
                 phase_label=phase_label,
             )
         except ServeTransportError:
+            raise
+        except CompactionFailureError:
+            # An infrastructure compaction fault, not a transport fault: the
+            # callers map it to its own terminal reason and notice.
             raise
         except Exception as exc:
             self._progress(

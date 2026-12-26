@@ -91,7 +91,7 @@ test("VERIFY: a rebuilt worker image names worker_image", async () => {
 });
 
 // The six identity ingredients are CODE: a harness edit, a new commit, a dirty
-// tree, a changed worker source, a new opencode version or a rebuilt grader
+// tree, a changed worker source, a new harness name@version or a rebuilt grader
 // image means the batch was measured by a DIFFERENT instrument. Reporting it as
 // "same code" would measure a new run's Δ against a foreign average.
 const CHANGED_IDENTITY = {
@@ -99,7 +99,7 @@ const CHANGED_IDENTITY = {
   source_commit: "d".repeat(40),
   source_dirty: true,
   worker_source_digest: "2".repeat(64),
-  opencode_version: "9.9.9-fixture",
+  harness: "opencode@9.9.9-fixture",
   grader_image: { image: "grader-img-2", source_digest: "gd2" },
 };
 
@@ -131,16 +131,16 @@ test("VERIFY: a superseded batch refuses to be a floor", async (t) => {
   // The instrument moved: the batch is current-checked against the new code.
   const b = await baselineFor("m-x", [cell({ run_dir: rel, problems_before: 30, sequence_index: 2 })], {
     runsRoot,
-    current: async () => ({ ...FIXTURE_CODE, opencode_version: "9.9.9-fixture" }),
+    current: async () => ({ ...FIXTURE_CODE, harness: "opencode@9.9.9-fixture" }),
   });
   assert.equal(b.exists, false);
   assert.equal(b.voided, true);
   assert.equal(b.reason, "batch_void");
-  assert.equal(b.void_input, "opencode_version", "the moved instrument is named, not the model");
+  assert.equal(b.void_input, "harness", "the moved instrument is named, not the model");
 });
 
 test("VERIFY: model, challenge and compaction are the batch's own identity, never compared", async () => {
-  const batch = syntheticBatch("/tmp/never-read", syntheticValues({ model: "another/model", compaction: "every-idle" }));
+  const batch = syntheticBatch("/tmp/never-read", syntheticValues({ model: "another/model", compaction: "70% of 262144" }));
   assert.equal(await verifyAgainstCurrentCode(batch, { current: FIXTURE_CODE }), false);
   assert.equal(batch.void, false);
 });

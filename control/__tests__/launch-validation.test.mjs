@@ -5,10 +5,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { confirmationToken, restatement, refuse, DEFAULT_BENCH_PURPOSE } from "../contract.mjs";
-import { normalizeCompact } from "../compaction.mjs";
-import { finishValidate, validateStart } from "../lib/validate.mjs";
+import { finishValidate } from "../lib/validate.mjs";
 import { RETIRED_ALIASES, readRoster } from "../roster.mjs";
-import { COMPACT_DEFAULT_CEILING, CONTEXT_ADVISORY_FLOOR } from "../cloud.mjs";
 
 import { HERE, BENCH } from "./_shared.mjs";
 
@@ -139,9 +137,9 @@ test("changing ANY parameter invalidates the token", () => {
   // billed cloud cell.
   assert.notEqual(t, confirmationToken({ ...base, kind: "cloud" }));
   // Compaction changes what the cell DOES — a compacted session runs on a
-  // different turn/token scale than an uncompacted one, and each mode compacts
-  // at a different point. A token minted for one must never confirm another.
-  assert.notEqual(t, confirmationToken({ ...base, compact: "after-build" }));
+  // different turn/token scale than an uncompacted one. A token minted for one
+  // resolved setting must never confirm another.
+  assert.notEqual(t, confirmationToken({ ...base, compact: "70" }));
 });
 
 test("NO CHAIN, NO SEED: a start payload has no chain/seed concept at all", async () => {
@@ -150,7 +148,7 @@ test("NO CHAIN, NO SEED: a start payload has no chain/seed concept at all", asyn
   // a previous run's snapshot and no seeded start, so a chain/seed field in a
   // payload is neither a token part nor a parameter — it is IGNORED, and the
   // server has nothing to read it into.
-  const base = { model: "m", variant: "a", org: null, kind: "local", compact: false };
+  const base = { model: "m", variant: "a", org: null, kind: "local", compact: "off" };
 
   // 1. Neither a chain nor a seed can be bound into the token or the restatement.
   const chainish = { ...base, continuous: true, snapshotId: "snap-a" };
@@ -163,9 +161,9 @@ test("NO CHAIN, NO SEED: a start payload has no chain/seed concept at all", asyn
   //    confirmation for the real parameters matches, so the start goes ahead
   //    exactly as previewed.
   const ok = await finishValidate(
-    // compactRequested, not `compact`: the operator's explicit choice is the
-    // field validation reads, and it decides the token.
-    { ...base, compactRequested: false, entry: {}, cloud: null },
+    // compactSetting, not `compact`: the server resolves the setting, and it
+    // decides the token.
+    { ...base, compactSetting: { ok: true, off: true, pct: null }, entry: {}, cloud: null },
     { requireConfirm: true, runsRoot: null, payload: { ...chainish, confirm: confirmationToken(base) } },
   );
   assert.equal(ok.ok, true, "a stale chain/seed field must not block a run");
@@ -185,94 +183,142 @@ test("NO CHAIN, NO SEED: a start payload has no chain/seed concept at all", asyn
   }
 });
 
-test("COMPACTION: the token separates every mode, and the restatement names it", () => {
+test("COMPACTION: the token binds the resolved setting, and the restatement names it", () => {
   const base = { model: "m", variant: "a", org: null, kind: "local" };
-  const tokens = ["off", "after-build", "every-idle"].map((m) =>
-    confirmationToken({ ...base, compact: m }),
-  );
-  assert.equal(new Set(tokens).size, 3, "each mode is its own token");
+  const off = confirmationToken({ ...base, compact: "off" });
+  const above = confirmationToken({ ...base, compact: "70" });
+  assert.notEqual(off, above, "each resolved setting is its own token");
+  assert.match(off, /compact=off/);
+  assert.match(above, /compact=70/);
   // STATED PLAINLY. An operator who sees nothing cannot tell which compaction
-  // mode the cell will run — and a delta across two modes measures compaction.
+  // setting the cell will run.
   assert.match(restatement({ ...base, compact: "off" }), /compaction: OFF/);
-  assert.match(restatement({ ...base, compact: "after-build" }), /compaction: AFTER-BUILD/);
-  assert.match(restatement({ ...base, compact: "every-idle" }), /compaction: EVERY-IDLE/);
-  // A refused-by-omission mode never reaches the words: the default is OFF.
+  assert.match(restatement({ ...base, compact: "70" }), /compaction: ABOVE 70%/);
+  // A refused-by-omission setting never reaches the words: the default is OFF.
   assert.match(restatement(base), /compaction: OFF/);
+  assert.match(confirmationToken(base), /compact=off/);
 });
 
-test("COMPACTION: an unknown mode is refused BY NAME, and the legacy bools still map", async () => {
-  // The mode travels as a STRING now (off / after-build / every-idle). The one
-  // place that decides what a value means is compaction.mjs, and it refuses an
-  // unknown mode rather than coercing it to something the operator never saw.
+test("COMPACTION: a setting that did not resolve is refused BY NAME, with the resolver's reason", async () => {
+  // The setting comes from BENCH_COMPACT_ABOVE through scripts/bench_compact_setting.py.
+  // A bad value is refused rather than coerced to something the operator never saw.
   const src = readFileSync(join(BENCH, "control", "lib", "validate.mjs"), "utf8");
-  assert.match(src, /refuse\("unknown_compact_mode"/);
-  const compaction = readFileSync(join(BENCH, "control", "compaction.mjs"), "utf8");
-  for (const mode of ["off", "after-build", "every-idle"]) {
-    assert.ok(compaction.includes(`"${mode}"`), `the vocabulary names "${mode}"`);
-  }
-  assert.match(compaction, /new Map\(\[\[true, "after-build"\], \[false, "off"\]\]\)/,
-    "the legacy bools map to named modes, never to a fifth value");
+  assert.match(src, /refuse\(\s*"bad_compact_setting"/);
 
-  // And the mapping itself, executed rather than read.
-  assert.deepEqual(normalizeCompact(true), { ok: true, value: "after-build" });
-  assert.deepEqual(normalizeCompact(false), { ok: true, value: "off" });
-  assert.deepEqual(normalizeCompact(undefined), { ok: true, value: null });
-  assert.deepEqual(normalizeCompact(null), { ok: true, value: null });
-  assert.deepEqual(normalizeCompact("every-idle"), { ok: true, value: "every-idle" });
-  const bad = normalizeCompact("sometimes");
-  assert.equal(bad.ok, false);
-  assert.match(bad.reason, /"off", "after-build", or "every-idle"/, "the refusal names the vocabulary");
-
-  // The start REFUSES it too, and names the mode — the compact check runs before
-  // anything that needs a roster, so this needs none.
-  const refused = await validateStart(
-    { model: "m", variant: "a", compact: "sometimes" },
-    null,
-    null,
-    { requireConfirm: false },
+  const reason = 'BENCH_COMPACT_ABOVE="sometimes" is not a percentage or off';
+  const refused = await finishValidate(
+    {
+      model: "m",
+      variant: "a",
+      kind: "local",
+      entry: {},
+      cloud: null,
+      compactSetting: { ok: false, reason },
+      challengeId: "",
+    },
+    { requireConfirm: false, runsRoot: null, payload: {} },
   );
   assert.equal(refused.ok, false);
-  assert.equal(refused.code, "unknown_compact_mode");
-  assert.match(refused.reason, /unknown compaction mode "sometimes"/);
-  assert.match(refused.reason, /"off", "after-build", or "every-idle"/);
+  assert.equal(refused.code, "bad_compact_setting");
+  assert.equal(refused.reason, reason, "the resolver's own reason names the bad value");
 });
 
-test("COMPACTION: the default follows the context window, on both substrates", () => {
-  // The rule's home moved from server.mjs to lib/validate.mjs (LI-14 phase 1).
+test("COMPACTION: a missing harness capability is refused by name, naming the item and message", async () => {
   const src = readFileSync(join(BENCH, "control", "lib", "validate.mjs"), "utf8");
-  // The rule is written once, in the control plane's validation lib, and reads
-  // the roster entry — which is a real row for a local model and a synthesised
-  // one of the same shape for a cloud model, so one code path covers both.
-  assert.match(src, /function compactDefaultFor\(entry\)/);
-  assert.match(src, /COMPACT_DEFAULT_CEILING/);
-  // An unknown window compacts: a model nobody could size is likelier narrow
-  // than roomy, and a compacted idle is the cheaper mistake.
-  assert.match(src, /if \(!known\.length\) return "every-idle";/);
-  // Below the ceiling the build crowds out the repair phase, so it compacts;
-  // at or above it the cell keeps its full transcript.
-  assert.match(src, /Math\.min\(\.\.\.known\) < COMPACT_DEFAULT_CEILING \? "every-idle" : "off"/);
+  assert.match(src, /if \(compactSetting\.blocked === true/);
+  assert.match(src, /refuse\(\s*"harness_capability_missing"/);
+
+  const blockedSetting = {
+    ok: true,
+    off: false,
+    pct: 88,
+    harness: { name: "opencode", version: "1.18.20" },
+    blocked: true,
+    refusals: [{ item: "self_compacts_at", message: "the compaction line is too high" }],
+    warnings: [],
+  };
+  const refusal = await finishValidate(
+    {
+      model: "m",
+      variant: "a",
+      kind: "local",
+      entry: {},
+      cloud: null,
+      compactSetting: blockedSetting,
+      challengeId: "",
+    },
+    { requireConfirm: false, runsRoot: null, payload: {} },
+  );
+  assert.equal(refusal.ok, false);
+  assert.equal(refusal.code, "harness_capability_missing");
+  assert.match(refusal.reason, /self_compacts_at/);
+  assert.match(refusal.reason, /the compaction line is too high/);
+
+  // Preview opts out so the confirm frame can show the refusal as a dead line.
+  const previewed = await finishValidate(
+    {
+      model: "m",
+      variant: "a",
+      kind: "local",
+      entry: {},
+      cloud: null,
+      compactSetting: blockedSetting,
+      challengeId: "",
+    },
+    { requireConfirm: false, runsRoot: null, payload: {}, allowBlockedCapability: true },
+  );
+  assert.equal(previewed.ok, true);
+  assert.equal("blocked" in previewed, false);
 });
 
-test("COMPACTION: the ceiling is its own constant, not the advisory floor", () => {
-  // Two different questions wearing a similar shape: the advisory floor asks
-  // "will this cell hit the provider ceiling and die", the compaction ceiling
-  // asks "will the build crowd the repair phase out of its context". Sharing a
-  // constant would move one whenever the other moved for its own reasons.
-  assert.equal(COMPACT_DEFAULT_CEILING, 524288);
-  assert.notEqual(COMPACT_DEFAULT_CEILING, CONTEXT_ADVISORY_FLOOR);
+test("COMPACTION: preview surfaces the harness statement and verdict; start refuses a blocked setting", () => {
+  const preview = previewHandlerSource();
+  for (const field of ["harness", "blocked", "refusals", "warnings"]) {
+    assert.match(
+      preview,
+      new RegExp(`${field}:\\s*compactSetting\\.${field}`),
+      `preview must return compactSetting.${field}`,
+    );
+  }
+  assert.match(
+    preview,
+    /allowBlockedCapability:\s*true/,
+    "preview must not refuse a blocked setting — the confirm frame shows it as a dead line",
+  );
+
+  const startIdx = RUN_ROUTES_SRC.indexOf('path: "/api/run/start"');
+  assert.notEqual(startIdx, -1, "the /api/run/start route disappeared");
+  const start = RUN_ROUTES_SRC.slice(startIdx);
+  assert.match(start, /if \(compactSetting\.blocked === true\)/);
+  assert.match(start, /sendJson\(res, 400, refuse\(\s*"harness_capability_missing"/);
+
+  const resolver = RUN_ROUTES_SRC.slice(
+    RUN_ROUTES_SRC.indexOf("export async function resolveCompactSetting"),
+    RUN_ROUTES_SRC.indexOf("export const routes"),
+  );
+  for (const field of ["harness", "blocked", "refusals", "warnings"]) {
+    assert.match(resolver, new RegExp(`${field}:`), `resolveCompactSetting must expose ${field}`);
+  }
 });
 
-test("COMPACTION: the start passes the flag EXPLICITLY, never by omission", () => {
-  // The launch route moved from server.mjs to routes/run.mjs (LI-14 phase 2).
+test("COMPACTION: the confirm frame renders the capability refusal and warnings from the preview", () => {
+  const src = readFileSync(join(BENCH, "dashboard", "panels", "create.js"), "utf8");
+  assert.match(src, /function capabilityLines\(/);
+  assert.match(src, /kind:\s*"dead"/);
+  assert.match(src, /glyph:\s*"✕"/);
+  assert.match(src, /glyph:\s*"⚠"/);
+  assert.match(src, /data\.blocked === true/);
+  assert.match(src, /\$\{capabilityLines\(\)\}/);
+  for (const field of ["harness", "blocked", "refusals", "warnings"]) {
+    assert.match(src, new RegExp(`ui\\.${field}\\s*=`), `the preview fields must be stored on ui.${field}`);
+  }
+});
+
+test("COMPACTION: a stale compact request field is refused as compact_field_removed", () => {
   const src = readFileSync(join(BENCH, "control", "routes", "run.mjs"), "utf8");
-  // Both forms, always. Passing nothing when compaction is off would hand the
-  // decision back to a default and the variant the operator confirmed would stop
-  // being the variant guaranteed to run.
-  assert.match(src, /const compactFlag\s*=/);
-  assert.match(src, /compact === "every-idle" \? "--compact-every-idle"/);
-  assert.match(src, /compact === "after-build" \? "--compact"/);
-  assert.match(src, /: "--no-compact"/);
-  assert.match(src, /argv\.push\("run", "--variant", variant, compactFlag\)/);
+  assert.match(src, /if \(payload && typeof payload === "object" && "compact" in payload\)/);
+  assert.match(src, /refuse\(\s*"compact_field_removed"/);
+  assert.match(src, /compaction is now the BENCH_COMPACT_ABOVE/);
 });
 
 test("REQUIRE TODOS: every name that reads the value is in a scope that HAS it", () => {
@@ -301,9 +347,10 @@ test("REQUIRE TODOS: every name that reads the value is in a scope that HAS it",
   assert.ok(ret, "validateStart's success return not found");
   assert.match(ret[0], /requireTodos/, "validateStart must return requireTodos, not merely accept it");
 
-  // 2. Every site that destructures `compact` off `check` must take it too —
-  //    those are the same object, and a partial destructure is a silent undefined.
-  const destructures = src.match(/const \{ model, variant, kind, cloud, compact[^}]*\} = check;/g) ?? [];
+  // 2. Every site that destructures the launch parameters off `check` must
+  //    take it too — those are the same object, and a partial destructure is a
+  //    silent undefined.
+  const destructures = src.match(/const \{ model, variant, kind, cloud[^}]*\} = check;/g) ?? [];
   assert.ok(destructures.length >= 2, "expected the preview and launch destructures");
   for (const d of destructures) {
     assert.match(d, /requireTodos/, `destructure missing requireTodos: ${d}`);
@@ -363,7 +410,7 @@ test("PAUSE AFTER GRADE: the pause is derived from dev mode, bound into the toke
   // paused by a payload, and a dev-mode run never needs one. What the token
   // binds is the mode, so a preview shown in one mode cannot start a run in
   // the other.
-  const p = { model: "m", variant: "a", org: null, kind: "local", compact: false };
+  const p = { model: "m", variant: "a", org: null, kind: "local", compact: "off" };
   assert.equal(
     confirmationToken(p),
     confirmationToken({ ...p, devPause: false }),
@@ -388,7 +435,10 @@ test("PAUSE AFTER GRADE: the pause is derived from dev mode, bound into the toke
   // Dev mode off is not an obstacle to any start, and the old flag is not part
   // of the validated shape anymore.
   const off = await finishValidate(
-    { model: "m-a", variant: "a", org: null, kind: "local", entry: {}, cloud: null, challengeId: "" },
+    {
+      model: "m-a", variant: "a", org: null, kind: "local", entry: {}, cloud: null, challengeId: "",
+      compactSetting: { ok: true, off: true, pct: null },
+    },
     { requireConfirm: false, runsRoot: null, payload: {}, devPause: false },
   );
   assert.equal(off.ok, true);

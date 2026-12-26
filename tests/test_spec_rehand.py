@@ -26,14 +26,13 @@ WHAT THESE TESTS STATE, one rule each:
 
   (a) every build message carries the phase header and the labels of phases
       1..K and no later one, so the build-side hand-over is the plan so far;
-  (b) one observed compaction during troubleshooting re-hands NOTHING: the
-      next message is the ordinary complaint, and the one after it too;
+  (b) a troubleshooting round is sent the ordinary complaint, and so is the
+      one after it: nothing tells the runner that the context was compacted;
   (c) that message is the complaint itself — the told problem is the body,
       never buried under a spec;
-  (d) two compactions in one stretch still re-hand nothing;
-  (e) the harness's OWN build compaction (``self.compact``) re-hands nothing
+  (d) the compaction line armed (``compact_line=70``) re-hands nothing
       either;
-  (f) a BACKEND phase (``layer`` None) obeys the same rule.
+  (e) a BACKEND phase (``layer`` None) obeys the same rule.
 
 No model runs: the serve drive, the gate oracle and Docker are the shared fakes
 from tests/_serve_drive_fakes.py, tests/test_layered_sequence.py and
@@ -95,31 +94,28 @@ def _drive_layer_one(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     *,
-    observed: list[int],
     fail_grades: int,
-    compact: str = "off",
+    compact_line: int | None = None,
 ) -> tuple[Any, list[tuple[str, str]]]:
     """Drive the REAL plan until piece 1's grade goes green; return feedback.
 
     ``fail_grades`` is how many grades FAIL before one passes, so there are
-    exactly that many feedback rounds. ``observed`` scripts, one entry per
-    feedback drive, how many live compactions that round's drive reports —
-    the only channel through which the model's compaction reaches the runner.
+    exactly that many feedback rounds. No drive reports a compaction: the runner
+    has no channel for one, so none can change what it sends.
 
-    ``compact`` is the runner's compaction MODE (``"off"`` /
-    ``"after-build"`` / ``"every-idle"``). The one a test wants here is
-    ``"after-build"``: the harness's own chunked build summarized after every
-    chunk (serve.py gates on ``self.compact != "off"``), which no drive
-    reports. A compaction no longer arms the spec re-hand, so this switch now
-    only lets a test prove the build's own summarize re-hands nothing. Default
-    ``"off"`` keeps every existing test's behaviour: no build compaction.
+    ``compact_line`` is the runner's compaction LINE (a percentage, or
+    ``None`` = off). The send-point check inside the real drive reads it; this
+    serve drive is scripted, so the line only rides on the runner, and what a
+    test proves here is that nothing the build does re-hands the spec — the
+    first feedback message is the ordinary complaint either way. Default
+    ``None`` keeps every existing test's behaviour: no compaction line.
 
     Each returned entry is ``(phase, prompt)``: the phase label the drive was
     called with (``feedback-1``, ...) and the message the runner composed for
     it, which IS what the model receives over the one transport.
     """
     runner = _cell_runner(tmp_path, monkeypatch)
-    runner.compact = compact
+    runner._compact_line = compact_line
 
     feedback: list[tuple[str, str]] = []
 
@@ -127,13 +123,11 @@ def _drive_layer_one(
         phase = str(kwargs.get("phase") or "")
         if phase.startswith("initial-chunk-"):
             return _stats(session_id="sess-1", exit_code=0, cost_usd=0.0)
-        compactions = observed[len(feedback)] if len(feedback) < len(observed) else 0
         feedback.append((phase, str(kwargs.get("prompt") or "")))
         return _stats(
             session_id="sess-1",
             exit_code=0,
             cost_usd=0.0,
-            compactions_observed=compactions,
         )
 
     monkeypatch.setattr(runner, "_run_opencode_serve", _fake_opencode)
@@ -248,9 +242,7 @@ def test_a_compaction_does_not_rehand_the_spec(
     spec = pack.build_step_message(L1_PHASE)
     spec_opening = spec.split("\n\n", 1)[0]
 
-    result, feedback = _drive_layer_one(
-        monkeypatch, tmp_path, observed=[1, 0, 0], fail_grades=3
-    )
+    result, feedback = _drive_layer_one(monkeypatch, tmp_path, fail_grades=3)
 
     assert [phase for phase, _ in feedback] == _feedback_labels(3)
     assert result.verdict == "PASS"
@@ -287,9 +279,7 @@ def test_the_compactions_next_message_is_the_normal_complaint(
     told = ChallengeRunner._told_label(dict(_L1_PROBLEM), pass_kind="repeat")[0]
     assert told, "the layer-1 gate resolves to a told line"
 
-    _, feedback = _drive_layer_one(
-        monkeypatch, tmp_path, observed=[1, 0, 0], fail_grades=3
-    )
+    _, feedback = _drive_layer_one(monkeypatch, tmp_path, fail_grades=3)
     message = feedback[1][1]
 
     assert not message.startswith(spec)
@@ -297,44 +287,18 @@ def test_the_compactions_next_message_is_the_normal_complaint(
     assert spec.split("\n\n", 1)[0] not in message
 
 
-def test_two_compactions_do_not_rehand_the_spec(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    """(d) Two observed compactions -> still no re-hand.
-
-    A drive that observed a compaction arms nothing, so a stretch whose context
-    was rewritten twice receives the ordinary complaint every time. Neither
-    rewrite puts the spec back in.
-    """
-    pack = _pack()
-    spec = pack.build_step_message(L1_PHASE)
-
-    result, feedback = _drive_layer_one(
-        monkeypatch, tmp_path, observed=[1, 1, 0], fail_grades=3
-    )
-
-    assert [phase for phase, _ in feedback] == _feedback_labels(3)
-    assert result.verdict == "PASS"
-
-    first, second, third = (prompt for _, prompt in feedback)
-    assert not first.startswith(spec)
-    assert not second.startswith(spec)
-    assert not third.startswith(spec)
-
-
 def test_the_builds_own_compaction_does_not_rehand_the_spec(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    """(e) The harness's OWN build compaction re-hands nothing.
+    """(d) An ARMED compaction line re-hands nothing.
 
     NOTHING HERE OBSERVES A LIVE COMPACTION: every feedback drive reports zero,
-    and ``compact="after-build"`` makes ``serve.py`` summarize after the build
-    chunk — the one compaction no drive reports. That used to arm the first
-    feedback message with the spec. It no longer does: the first message the
-    model reads after the build is the ordinary complaint, and the second is
-    the same ordinary complaint again.
+    and ``compact_line=70`` arms the real drive's send-point summarize — the
+    one compaction no drive reports as a live event. That used to arm the
+    first feedback message with the spec. It no longer does: the first message
+    the model reads after the build is the ordinary complaint, and the second
+    is the same ordinary complaint again.
     """
     pack = _pack()
     spec = pack.build_step_message(L1_PHASE)
@@ -346,7 +310,7 @@ def test_the_builds_own_compaction_does_not_rehand_the_spec(
     assert told, "the layer-1 gate resolves to a told line"
 
     result, feedback = _drive_layer_one(
-        monkeypatch, tmp_path, observed=[0, 0], fail_grades=2, compact="after-build"
+        monkeypatch, tmp_path, fail_grades=2, compact_line=70
     )
 
     assert [phase for phase, _ in feedback] == _feedback_labels(2)
@@ -365,7 +329,6 @@ def _drive_backend_phase(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     *,
-    observed: list[int],
     fail_grades: int,
 ) -> tuple[Any, list[tuple[str, str]]]:
     """Drive the REAL plan until a BACKEND phase goes green; return feedback.
@@ -389,13 +352,11 @@ def _drive_backend_phase(
         phase = str(kwargs.get("phase") or "")
         if phase.startswith("initial-chunk-"):
             return _stats(session_id="sess-1", exit_code=0, cost_usd=0.0)
-        compactions = observed[len(feedback)] if len(feedback) < len(observed) else 0
         feedback.append((phase, str(kwargs.get("prompt") or "")))
         return _stats(
             session_id="sess-1",
             exit_code=0,
             cost_usd=0.0,
-            compactions_observed=compactions,
         )
 
     monkeypatch.setattr(runner, "_run_opencode_serve", _fake_opencode)
@@ -440,9 +401,7 @@ def test_a_backend_phase_compaction_does_not_rehand_the_spec(
     spec = pack.build_step_message(1)
     spec_opening = spec.split("\n\n", 1)[0]
 
-    result, feedback = _drive_backend_phase(
-        monkeypatch, tmp_path, observed=[1, 0, 0], fail_grades=3
-    )
+    result, feedback = _drive_backend_phase(monkeypatch, tmp_path, fail_grades=3)
 
     assert result.verdict == "PASS"
     assert len(feedback) == 3

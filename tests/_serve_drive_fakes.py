@@ -6,15 +6,19 @@ the canned metrics shapes. The dead ``_FakeServeClient.session_busy`` stub
 was dropped in the move (zero callers); ``guard_killed_compactions_since``
 stays — the harness calls it (harness/adapters/challenge/serve.py).
 
-COMPACTION IS A HARNESS WRITE NOW, so the fake serves it as one. The harness
-compacts a build session itself, after each chunk, with
-``ServeClient.summarize`` — no worker plugin, no phase sentinel, no settle.
-:meth:`_FakeServeClient.summarize` records the call (``summarize_calls``) and
-appends the transcript shape a finished compaction actually leaves behind —
-an assistant message flagged ``summary`` with a non-empty ``finish`` — which
-is exactly what ``completed_compactions_since`` counts. Nothing here models a
-worker-plugin fire: that component does not exist, so the fake has no flag for
-one — a compaction is visible only as the ``summarize`` write above.
+COMPACTION IS ONE HARNESS WRITE AT THE SEND POINT. Before a prompt goes out,
+``_run_opencode_serve`` reads the end-of-turn fill and, when it is over the
+configured compaction line, calls ``ServeClient.summarize`` once (retrying
+once on failure). :meth:`_FakeServeClient.summarize` records every call
+(``summarize_calls``), can be scripted to fail N times first
+(``summarize_failures``), and on success appends the transcript shape a
+finished compaction actually leaves behind — an assistant message flagged
+``summary`` with a non-empty ``finish`` — which is exactly what
+``completed_compactions_since`` counts. ``call_sequence`` records the order
+of the client calls the drive makes, so a test can pin "summarize BEFORE
+send_prompt". Nothing here models a worker-plugin fire: that component does
+not exist, so the fake has no flag for one — a compaction is visible only as
+the ``summarize`` write above.
 
 Not a test module: the ``_`` prefix and non-``test_`` name keep pytest
 (testpaths=["tests"]) from collecting it.
@@ -102,9 +106,23 @@ class _FakeServeClient:
         self.metrics_error: Exception | None = None
         # THE HARNESS'S OWN COMPACTION, recorded: one entry per
         # `summarize` call, as (session_id, provider_id, model_id, auto). The
-        # chunked driver fires exactly one per build chunk and none anywhere
-        # else, so a test states that cadence by counting this list.
+        # send-point check fires it at most once per drive, only when the
+        # end-of-turn fill is over the line, so a test states that cadence by
+        # counting this list.
         self.summarize_calls: list[tuple[str, str, str, bool]] = []
+        # Scripted summarize failures, popped one per call: entries here make
+        # the first N calls raise (e.g. ``[ServeClientError("boom")]`` = fail
+        # once, then succeed). Every call is still recorded in summarize_calls.
+        self.summarize_failures: list[Exception] = []
+        # The order of the client calls the drive makes, by method name — so a
+        # test can pin "summarize BEFORE send_prompt" without stubbing.
+        self.call_sequence: list[str] = []
+        # Indices into _messages of the model's OWN compactions (the ones
+        # send_prompt appends from compactions_per_send). The fake wait counts
+        # only these, mirroring the real DeltaCounter's session.compacted
+        # events — OpenDyno's own asked summarize (which lands before the
+        # send) is never a self-compaction and never counts.
+        self._self_compaction_indices: list[int] = []
         # Fails every non-windowed read EXCEPT the phase baseline. The baseline
         # read now aborts the phase outright (there is no degrade-to-cumulative
         # path any more), so a test that needs the POST-drive transcript read to
@@ -124,17 +142,8 @@ class _FakeServeClient:
         # after its user message. Empty (the default) appends none.
         self.compactions_per_send: list[int] = []
 
-    def live_compactions_observed(self) -> int:
-        """No live stream here: compactions arrive as transcript rows.
-
-        The real client accumulates compactions as it reads the session; this
-        fake models them through ``compactions_per_send`` and the wait's
-        ``compactions_before_grade`` reason instead, so the drive's per-drive
-        diff (``_run_opencode_serve`` baselines this) stays at zero.
-        """
-        return 0
-
     def send_prompt(self, session_id: str, prompt: str) -> None:
+        self.call_sequence.append("send_prompt")
         self.sent_prompts.append((session_id, prompt))
         if self.send_error is not None:
             raise self.send_error
@@ -163,9 +172,23 @@ class _FakeServeClient:
             self.compactions_per_send.pop(0) if self.compactions_per_send else 0
         )
         for _ in range(compactions_this_turn):
+            # opencode's own shape: a user message marked `auto`, then the summary
+            # with the clock times of the work.
             self._messages.append(
                 {
-                    "info": {"role": "assistant", "summary": True, "finish": "stop"},
+                    "info": {"role": "user"},
+                    "parts": [{"type": "compaction", "auto": True}],
+                }
+            )
+            self._self_compaction_indices.append(len(self._messages))
+            self._messages.append(
+                {
+                    "info": {
+                        "role": "assistant",
+                        "summary": True,
+                        "finish": "stop",
+                        "time": {"created": 1_000, "completed": 251_000},
+                    },
                     "parts": [],
                 }
             )
@@ -206,7 +229,34 @@ class _FakeServeClient:
     def get_messages(self, session_id: str) -> list[dict[str, Any]]:
         return list(self._messages)
 
+    # ── the cell-start handshake probes ────────────────────────────────────
+    # ``_run_cell_impl`` reads the RUNNING serve's version and the served
+    # model's window before the first brief (`OpencodeHarness.version_probe` /
+    # `window_probe` → `health()` / `providers()`) and compares them with the
+    # pinned worker version (1.18.20) and `model_limits(model)["context"]`.
+    # The fake stands in for a correctly pinned serve: the version is the pin,
+    # and both bench models the cell tests drive (conftest's PROXY_BENCH_ROWS)
+    # declare 262144/32768.
+    def health(self) -> dict:
+        return {"healthy": True, "version": "1.18.20"}
+
+    def providers(self) -> dict:
+        limit = {"context": 262144, "output": 32768}
+        return {
+            "providers": [
+                {
+                    "id": "local-llm-proxy",
+                    "models": {
+                        "qwen3.6-35b-a3b-bench": {"limit": dict(limit)},
+                        "okp-bench-worker": {"limit": dict(limit)},
+                    },
+                }
+            ],
+            "default": {},
+        }
+
     def wait_busy(self, session_id: str, *, timeout_s: float) -> bool:
+        self.call_sequence.append("wait_busy")
         self.busy_grace_s = timeout_s
         return self.busy_result
 
@@ -218,16 +268,28 @@ class _FakeServeClient:
         model_id: str,
         auto: bool = False,
     ) -> None:
-        """The harness's compaction write, recorded — never scripted.
+        """The harness's compaction write, recorded — scriptable to fail.
 
         Mirrors the real POST /session/{sid}/summarize: it BLOCKS and returns
         only when the rewrite is done, so what the session carries afterwards is
         a FINISHED compaction — an assistant message flagged ``summary`` with a
         non-empty ``finish``. That is the shape
         ``completed_compactions_since`` counts, and the reason a killed one
-        (no finish, or an error) never counts.
+        (no finish, or an error) never counts. A scripted entry in
+        ``summarize_failures`` raises instead (the call is still recorded and
+        no summary lands), so retry-then-succeed and fail-twice paths are both
+        drivable.
         """
+        self.call_sequence.append("summarize")
         self.summarize_calls.append((session_id, provider_id, model_id, auto))
+        if self.summarize_failures:
+            raise self.summarize_failures.pop(0)
+        self._messages.append(
+            {
+                "info": {"role": "user"},
+                "parts": [{"type": "compaction", "auto": False}],
+            }
+        )
         self._messages.append(
             {
                 "info": {"role": "assistant", "summary": True, "finish": "stop"},
@@ -273,6 +335,7 @@ class _FakeServeClient:
         return found
 
     def abort(self, session_id: str) -> None:
+        self.call_sequence.append("abort")
         self.aborted_sessions.append(session_id)
         if self.abort_error is not None:
             raise self.abort_error
@@ -298,6 +361,7 @@ class _FakeServeClient:
         # shapes (a one-shot stall included); the static fallback keys on
         # wait_result, and a False wait_result is the no-progress ending a turn
         # that never came back now produces.
+        self.call_sequence.append("wait_idle_detailed")
         self.stall_timeout_s = stall_timeout_s
         self.wait_timeout_s = timeout_s
         self.loop_kill_marker_dir = loop_kill_marker_dir
@@ -322,18 +386,27 @@ class _FakeServeClient:
         if self.wait_script:
             return self.wait_script.pop(0)
         # IN-WAIT COMPACTION COUNT. Mirrors the real client's final count before
-        # it releases the harness: two COMPLETED compactions since the grade
-        # watermark end the wait with idle=False, whatever the static fallback
-        # would have said. The count belongs to the WAIT (the real one samples it
-        # on its own poll ticks, so a turn that never goes idle is still judged);
-        # a turn-end count here would miss exactly the model this rule exists
-        # for. The predicate is `completed_compactions_since` — the mirror of the
-        # real one — reused here, never re-implemented. The marker fast path and
-        # the script above keep precedence, as they do in the real client.
-        # A build passes no watermark, so it never counts.
+        # it releases the harness: two COMPLETED SELF compactions since the
+        # grade watermark end the wait with idle=False, whatever the static
+        # fallback would have said. The count belongs to the WAIT (the real one
+        # samples it on its own poll ticks, so a turn that never goes idle is
+        # still judged); a turn-end count here would miss exactly the model
+        # this rule exists for. The real count comes off the wait's DeltaCounter
+        # (``session.compacted`` events observed during the wait), so ONLY the
+        # model's own compactions — the rows ``send_prompt`` appends from
+        # ``compactions_per_send`` — count here; OpenDyno's own asked
+        # ``summarize`` lands before the send and is never a self-compaction.
+        # The marker fast path and the script above keep precedence, as they
+        # do in the real client. A build passes no watermark, so it never
+        # counts.
         if (
             compaction_watermark is not None
-            and self.completed_compactions_since(session_id, compaction_watermark) >= 2
+            and sum(
+                1
+                for index in self._self_compaction_indices
+                if index >= compaction_watermark
+            )
+            >= 2
         ):
             return False, COMPACTIONS_BEFORE_GRADE_WAIT_REASON
         if self.wait_result:
@@ -450,7 +523,7 @@ def _one_layer_phase() -> list[Phase]:
     return _layered_phases(1)
 
 
-def _make_runner(tmp_path: Path, *, compact: bool | str = False) -> ChallengeRunner:
+def _make_runner(tmp_path: Path, *, compact_line: int | None = None) -> ChallengeRunner:
     return ChallengeRunner(
         task_dir=TASK_DIR,
         work_root=tmp_path / "work-root",
@@ -459,7 +532,7 @@ def _make_runner(tmp_path: Path, *, compact: bool | str = False) -> ChallengeRun
         model="local-llm-proxy/qwen3.6-35b-a3b-bench",
         variant="a",
         completion_grace_s=2,
-        compact=compact,
+        compact_line=compact_line,
     )
 
 

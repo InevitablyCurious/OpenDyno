@@ -2,8 +2,8 @@
 
 Extracted verbatim from harness/adapters/challenge/__init__.py
 (WO-LI15-I1A STAGE 1A) and re-exported there, so every name stays
-resolvable as harness.adapters.challenge.<Name>. Pure leaves:
-docstring-only RuntimeError subclasses, no imports, no state.
+resolvable as harness.adapters.challenge.<Name>. Pure leaves: RuntimeError
+subclasses, no imports.
 ERROR_CAP_PER_TYPE (named in the ErrorCapExceeded docstring) stays in
 __init__.py -- the docstring mention is prose, not a runtime reference.
 """
@@ -112,6 +112,22 @@ class ServeTransportError(RuntimeError):
     numbers that look comparable and are not. Aborting turns hours of
     uninterpretable output into one named failure.
     """
+
+
+class CompactionFailureError(RuntimeError):
+    """The harness's own compaction could not be completed.
+
+    Raised from the send point when the pre-send compaction check decides the
+    context must be summarized and the write does not land — ``reason`` is
+    ``"compaction_failed"`` when ``summarize`` fails twice (one retry allowed),
+    and ``"turn_size_missing"`` when a finished turn carries no size at all
+    (a broken transcript contract: never send into an unjudgeable context).
+    The runner maps this to the compaction-failed infrastructure terminal.
+    """
+
+    def __init__(self, reason: str = "compaction_failed") -> None:
+        self.reason = reason
+        super().__init__(reason)
 
 
 class ErrorCapExceeded(RuntimeError):

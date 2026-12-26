@@ -9,17 +9,15 @@ import { mapEvent, EventRing } from "../events.mjs";
 
 import { BENCH } from "./_shared.mjs";
 
-test("COMPACTION: the panel proposes, the server decides", () => {
+test("COMPACTION: the setting is read-only in the panel — the server resolves it", () => {
   const src = readFileSync(join(BENCH, "dashboard", "panels", "create.js"), "utf8");
-  // The panel holds a TRI-STATE and only sends the field when the operator
-  // actually touched it. Sending `false` for "untouched" would strip compaction
-  // from every model whose window asked for it.
-  assert.match(src, /if \(ui\.compact !== null\) payload\.compact = ui\.compact;/);
-  // And it renders a warning when the chosen mode is off — the failure it
-  // prevents is silent and only surfaces hours later. The check is nameable: a
-  // mode of "off" against a default that compacts.
-  assert.match(src, /function compactOffWarning\(/);
-  assert.match(src, /compactMode === "off" \? compactOffWarning\(compactDefault !== "off"\) : ""/);
+  // The setting lives in BENCH_COMPACT_ABOVE and is resolved by the server's
+  // confirmation preview: the panel sends no compaction field and renders the
+  // returned line read-only.
+  assert.ok(!/payload\.compact\s*=/.test(src), "the panel must not send a compaction choice");
+  assert.ok(!/data-create-compact/.test(src), "no compaction toggle in the confirm frame");
+  assert.match(src, /function compactLine\(c, error\)/);
+  assert.match(src, /\$\{compactLine\(ui\.compactSetting, ui\.compactError\)\}/);
 });
 
 test("COMPACTION: the variant B cell gets a confirmation frame too", () => {

@@ -594,9 +594,9 @@ async function graderImageIdentity(taskDir, graderDir, dockerfile) {
 /**
  * The CODE inputs as they stand now, all eleven: the four tree hashes over the
  * measured challenge, the harness hash, the source commit and whether the tree
- * is dirty, what this tree would bake into the worker image, the opencode
- * version the worker Dockerfile pins, the grader image identity, and the worker
- * image docker holds under the bench tag. Each is computed the way the harness
+ * is dirty, what this tree would bake into the worker image, the harness
+ * name@version the worker Dockerfile pins (opencode@<version>), the grader
+ * image identity, and the worker image docker holds under the bench tag. Each is computed the way the harness
  * computes it at a cell's start (harness/fingerprint.py, worker_image.py,
  * grader_image.py), so the two never drift into disagreeing about what was
  * measured. Throws when any input cannot be computed: a batch that cannot be
@@ -615,7 +615,7 @@ export async function currentCodeInputs({ repoRoot = REPO_ROOT } = {}) {
     source_commit,
     source_dirty,
     worker_source_digest,
-    opencode_version,
+    harness_version,
     grader_image,
     image,
   ] = await Promise.all([
@@ -643,7 +643,7 @@ export async function currentCodeInputs({ repoRoot = REPO_ROOT } = {}) {
     source_commit,
     source_dirty,
     worker_source_digest,
-    opencode_version,
+    harness: `opencode@${harness_version}`,
     grader_image,
   };
 }

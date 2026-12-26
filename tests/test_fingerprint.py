@@ -72,13 +72,13 @@ def test_the_fourteen_inputs_carry_control_batch_mjs_names(tmp_path: Path) -> No
         grader_dir=grader,
         model="m",
         challenge="backgammon",
-        compaction=True,
+        compaction="70% of 262144",
         worker_image={"image_id": "sha256:x", "created": "t", "extra": "dropped"},
         harness_dir=harness,
         source_commit="71af42a",
         source_dirty=False,
         worker_source_digest="sha256:w",
-        opencode_version="1.2.3",
+        harness="opencode@1.2.3",
         grader_image={"image": "bench-grader:v1", "source_digest": "sha256:g"},
     )
     src = (REPO / "control" / "batch.mjs").read_text(encoding="utf-8")
@@ -98,7 +98,7 @@ def test_the_fourteen_inputs_carry_control_batch_mjs_names(tmp_path: Path) -> No
         "source_commit",
         "source_dirty",
         "worker_source_digest",
-        "opencode_version",
+        "harness",
         "grader_image",
     } <= set(values)
     assert values["worker_image"] == {"image_id": "sha256:x", "created": "t"}
@@ -108,7 +108,7 @@ def test_the_fourteen_inputs_carry_control_batch_mjs_names(tmp_path: Path) -> No
     assert values["source_commit"] == "71af42a"
     assert values["source_dirty"] is False
     assert values["worker_source_digest"] == "sha256:w"
-    assert values["opencode_version"] == "1.2.3"
+    assert values["harness"] == "opencode@1.2.3"
     assert values["grader_image"] == {
         "image": "bench-grader:v1",
         "source_digest": "sha256:g",
@@ -127,7 +127,7 @@ def test_an_unobserved_input_is_absent_never_faked(tmp_path: Path) -> None:
         grader_dir=grader,
         model="m",
         challenge="backgammon",
-        compaction=True,
+        compaction="70% of 262144",
         worker_image={"image_id": "sha256:x", "created": "t"},
     )
     assert sorted(values) == [
@@ -140,6 +140,45 @@ def test_an_unobserved_input_is_absent_never_faked(tmp_path: Path) -> None:
         "scaffold_hash",
         "worker_image",
     ]
+
+
+def _minimal_fingerprint(tmp_path: Path, compaction: str) -> dict[str, object]:
+    """A fingerprint over a tiny tree, for the compaction-value equality cases."""
+    for d in ("prompts", "scaffold", "golden"):
+        (tmp_path / d).mkdir(parents=True, exist_ok=True)
+        (tmp_path / d / "f").write_bytes(d.encode())
+    grader = tmp_path / "grader"
+    grader.mkdir(parents=True, exist_ok=True)
+    (grader / "g").write_bytes(b"g")
+    return cell_fingerprint(
+        task_dir=tmp_path,
+        grader_dir=grader,
+        model="m",
+        challenge="backgammon",
+        compaction=compaction,
+        worker_image={"image_id": "sha256:x", "created": "t"},
+    )
+
+
+def test_the_same_compaction_value_fingerprints_equal(tmp_path: Path) -> None:
+    """The compaction value is a plain string: the same `"70% of 262144"` in two
+    calls yields equal fingerprint dicts (two cells on the same condition join
+    the same baseline)."""
+    first = _minimal_fingerprint(tmp_path / "a", "70% of 262144")
+    second = _minimal_fingerprint(tmp_path / "b", "70% of 262144")
+    assert first == second
+    assert first["compaction"] == "70% of 262144"
+
+
+def test_a_different_compaction_line_changes_the_fingerprint(tmp_path: Path) -> None:
+    """`70% of 262144` vs `80% of 262144` are different run conditions, so the
+    fingerprint's `compaction` value differs."""
+    seventy = _minimal_fingerprint(tmp_path / "a", "70% of 262144")
+    eighty = _minimal_fingerprint(tmp_path / "b", "80% of 262144")
+    assert seventy["compaction"] == "70% of 262144"
+    assert eighty["compaction"] == "80% of 262144"
+    assert seventy["compaction"] != eighty["compaction"]
+    assert seventy != eighty
 
 
 def test_git_status_dirty_reads_the_tree_and_raises_when_unknown(

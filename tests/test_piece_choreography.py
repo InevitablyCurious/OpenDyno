@@ -380,7 +380,7 @@ def _wire_cell(
     plan: list[Phase] | None = None,
     agent: ScriptedAgent | None = None,
     grades: ScriptedGrades | None = None,
-    compact: str = "off",
+    compact_line: int | None = None,
     pause_after_grade: bool = False,
     record_pauses: bool = False,
     resume_checkpoint: Path | None = None,
@@ -399,13 +399,12 @@ def _wire_cell(
             pause_after_grade=True,
             resume_checkpoint=resume_checkpoint,
             resume_phase=resume_phase,
+            compact_line=compact_line,
         )
     else:
-        runner = _make_runner(tmp_path, cost_limit_usd=None)
+        runner = _make_runner(tmp_path, cost_limit_usd=None, compact_line=compact_line)
         runner.pause_after_grade = pause_after_grade
     runner.gate_roster_path = _roster(tmp_path)
-    if compact != "off":
-        runner.compact = compact
 
     client = _CellServeClient()
     monkeypatch.setattr(challenge_mod, "ServeClient", lambda *a, **k: client)
@@ -440,7 +439,7 @@ def _wire_cell(
 # ── 1. EVERY PIECE PASSES ───────────────────────────────────────────────────
 
 
-def test_every_piece_passes_creates_base_and_good_tags_ledger_and_compaction_on_good(
+def test_every_piece_passes_creates_base_and_good_tags_and_ledger(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     agent = ScriptedAgent()
@@ -449,9 +448,7 @@ def test_every_piece_passes_creates_base_and_good_tags_ledger_and_compaction_on_
         "initial-chunk-2", _write_and_commit("public/board.html", "<div>board</div>")
     )
     grades = ScriptedGrades().queue(_pass(), _pass())
-    h = _wire_cell(
-        tmp_path, monkeypatch, agent=agent, grades=grades, compact="after-build"
-    )
+    h = _wire_cell(tmp_path, monkeypatch, agent=agent, grades=grades, compact_line=70)
 
     result = h.run()
 
@@ -487,22 +484,14 @@ def test_every_piece_passes_creates_base_and_good_tags_ledger_and_compaction_on_
     assert result.verdict == "PASS"
     assert result.termination_reason == "gates_green"
 
-    # (d) COMPACTION: a passing piece compacts once after GOOD when mode != off.
-    # In after-build mode the backend phase also compacts once after its build
-    # chunk, so there are two summarize calls; the piece's piece.good row
-    # precedes the LAST compaction (the one fired on the piece's good grade).
-    compaction_rows = [r for r in h.live_rows() if r["kind"] == "compaction"]
-    assert len(h.client.summarize_calls) == 2, (
-        f"expected one backend-build and one piece-good compaction, got "
-        f"{len(h.client.summarize_calls)}: {h.client.summarize_calls}"
+    # (d) NO COMPACTION AFTER GOOD: the loop-level piece-good compaction is
+    # gone. Compaction is the send-point check inside the real serve drive,
+    # and this cell's drive is scripted, so nothing summarizes and no
+    # compaction row is written — even with the line armed at 70%.
+    assert h.client.summarize_calls == [], (
+        f"the loop must not compact after a piece good: {h.client.summarize_calls}"
     )
-    assert len(compaction_rows) == 2
-    rows = h.live_rows()
-    good_row = next(i for i, r in enumerate(rows) if r["kind"] == "piece.good")
-    compaction_indices = [i for i, r in enumerate(rows) if r["kind"] == "compaction"]
-    assert good_row < compaction_indices[-1], (
-        "the piece's good compaction must run after piece.good"
-    )
+    assert "compaction" not in h.live_kinds()
 
 
 # ── 2. OLD BROKE, ROLLED BACK PROPERLY ─────────────────────────────────────
@@ -560,7 +549,8 @@ def test_old_broke_rollback_to_good_base_is_verified_and_wins_the_piece(
     assert any(e["piece"] == 1 for e in goods)
     assert "piece.rollback" in h.live_kinds() and "piece.good" in h.live_kinds()
 
-    # (d) COMPACTION: no compaction at all in `off` mode — the rollback path compacts nothing.
+    # (d) NO COMPACTION on the rollback path: compaction is the send-point
+    # check inside the real serve drive (scripted here), never a piece hook.
     assert h.client.summarize_calls == []
     assert "compaction" not in h.live_kinds()
 
@@ -1103,9 +1093,9 @@ def test_ask_rollback_pauses_unconditionally_shows_the_message_and_continues(
 # ── GUARDS: NON-PIECE PHASES ARE UNCHANGED ──────────────────────────────────
 
 
-@pytest.mark.parametrize("compact", ["after-build", "every-idle"])
-def test_non_piece_phases_send_no_piece_text_make_no_piece_events_and_still_compact(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, compact: str
+@pytest.mark.parametrize("compact_line", [None, 70])
+def test_non_piece_phases_send_no_piece_text_make_no_piece_events_and_do_not_compact(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, compact_line: int | None
 ) -> None:
     plan = [
         Phase(1, "Layer 3 — one", 3, "chunk-01.md", "SPEC 1"),
@@ -1116,7 +1106,12 @@ def test_non_piece_phases_send_no_piece_text_make_no_piece_events_and_still_comp
     agent.phase("initial-chunk-2")
     grades = ScriptedGrades().queue(_pass(), _pass())
     h = _wire_cell(
-        tmp_path, monkeypatch, plan=plan, agent=agent, grades=grades, compact=compact
+        tmp_path,
+        monkeypatch,
+        plan=plan,
+        agent=agent,
+        grades=grades,
+        compact_line=compact_line,
     )
 
     result = h.run()
@@ -1137,12 +1132,15 @@ def test_non_piece_phases_send_no_piece_text_make_no_piece_events_and_still_comp
     assert h.git_tags() == []
     assert _git(h.worktree, "rev-list", "--count", "HEAD") == "1"
 
-    # The old build-path compaction still fires, once per non-piece build chunk.
+    # The old per-chunk build compaction is gone: compaction is the send-point
+    # check inside the real serve drive, and this cell's drive is scripted, so
+    # no chunk boundary summarizes — whatever the line says.
     assert h.grades.calls[0]["layer"] == 3
     assert h.grades.calls[1]["layer"] == 3
-    assert len(h.client.summarize_calls) == 2, (
-        f"{compact}: each non-piece build chunk compacts: {h.client.summarize_calls}"
+    assert h.client.summarize_calls == [], (
+        f"compact_line={compact_line!r}: the loop never compacts at a chunk "
+        f"boundary: {h.client.summarize_calls}"
     )
-    assert len([r for r in h.live_rows() if r["kind"] == "compaction"]) == 2
+    assert not any(r["kind"] == "compaction" for r in h.live_rows())
     assert result.verdict == "PASS"
     assert result.termination_reason == "gates_green"

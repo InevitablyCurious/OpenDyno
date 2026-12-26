@@ -6,9 +6,14 @@ from pathlib import Path
 
 import pytest
 
+from harness.dotenv import (
+    DEFAULT_DOTENV_PATH,
+    DOTENV_ENV_VAR,
+    read_dotenv,
+    resolve_dotenv_path,
+)
 from harness.spend_key import (
     SpendKeyError,
-    _read_dotenv,
     key_fingerprint,
     resolve_local_llm_proxy_api_key,
     resolve_spend_db_dsn,
@@ -85,7 +90,7 @@ def test_dotenv_parser_handles_quotes_comments_blanks_export_and_expansion(
         "MISSING_EQUALS\n",
         encoding="utf-8",
     )
-    values = _read_dotenv(dotenv, env={})
+    values = read_dotenv(dotenv, env={})
     assert values["BASE"] == "alpha"
     assert values["A"] == " spaced value "
     assert values["B"] == "alpha-beta"
@@ -95,7 +100,17 @@ def test_dotenv_parser_handles_quotes_comments_blanks_export_and_expansion(
 
 def test_dotenv_parser_returns_empty_dict_for_missing_file(tmp_path: Path) -> None:
     missing = tmp_path / "does-not-exist.env"
-    assert _read_dotenv(missing, env={}) == {}
+    assert read_dotenv(missing, env={}) == {}
+
+
+def test_resolve_dotenv_path_prefers_explicit_then_env_then_default(
+    tmp_path: Path,
+) -> None:
+    explicit = tmp_path / "explicit.env"
+    from_env = tmp_path / "from-env.env"
+    assert resolve_dotenv_path(env={}, dotenv_path=explicit) == explicit
+    assert resolve_dotenv_path(env={DOTENV_ENV_VAR: str(from_env)}) == from_env
+    assert resolve_dotenv_path(env={}) == DEFAULT_DOTENV_PATH
 
 
 def test_dotenv_setdefault_semantics_first_wins(tmp_path: Path) -> None:

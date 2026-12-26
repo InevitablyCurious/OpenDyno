@@ -1,6 +1,7 @@
 // CONTROL PLANE — START VALIDATION: every precondition a start must satisfy,
 // each with its own reason; finishValidate is the substrate-blind half both
-// substrates share, and the one place the compaction default is resolved.
+// substrates share, and the one place the resolved compaction setting is bound
+// into the confirmation token.
 
 import { readFile, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
@@ -10,10 +11,8 @@ import {
   resolveCloudModel,
   readCloudKey,
   CLOUD_API_KEY_ENV,
-  COMPACT_DEFAULT_CEILING,
 } from "../cloud.mjs";
 import { substrateRefreshInFlight } from "../tooljobs.mjs";
-import { normalizeCompact } from "../compaction.mjs";
 // The serial gate's one source of in-flight truth: the N-slot run ledger.
 import { inFlightModels } from "../run-ledger.mjs";
 import { args, BENCH_ROOT } from "../state.mjs";
@@ -29,16 +28,10 @@ export async function validateStart(
   payload,
   roster,
   run,
-  { requireConfirm = true, runsRoot = null, allowRefresh = false, devPause = false } = {},
+  { requireConfirm = true, runsRoot = null, allowRefresh = false, devPause = false, compactSetting = null, allowBlockedCapability = false } = {},
 ) {
   const model = typeof payload?.model === "string" ? payload.model.trim() : "";
   const variant = payload?.variant === "b" || payload?.variant === "a" ? payload.variant : null;
-  // Tri-state: the operator's explicit mode (off / after-build / every-idle) or
-  // a legacy bool; undefined means the model's context window decides (in
-  // finishValidate). An unknown mode is refused BY NAME, never coerced.
-  const compactNorm = normalizeCompact(payload?.compact);
-  if (!compactNorm.ok) return refuse("unknown_compact_mode", compactNorm.reason);
-  const compactRequested = compactNorm.value;
   // Plain boolean: no server default, so absent means off.
   const requireTodos = payload?.requireTodos === true;
   // Absent = the installation's default challenge. Named, it must exist and be
@@ -116,8 +109,8 @@ export async function validateStart(
       retired_reason: null,
     };
     return await finishValidate(
-      { model, variant, kind, entry: cloudEntry, cloud, compactRequested, requireTodos, graderWorkerTarget, challengeId },
-      { requireConfirm, runsRoot, payload, devPause },
+      { model, variant, kind, entry: cloudEntry, cloud, compactSetting, requireTodos, graderWorkerTarget, challengeId },
+      { requireConfirm, runsRoot, payload, devPause, allowBlockedCapability },
     );
   }
 
@@ -142,29 +135,9 @@ export async function validateStart(
   }
 
   return await finishValidate(
-    { model, variant, kind, entry, cloud: null, compactRequested, requireTodos, challengeId },
-    { requireConfirm, runsRoot, payload, devPause },
+    { model, variant, kind, entry, cloud: null, compactSetting, requireTodos, challengeId },
+    { requireConfirm, runsRoot, payload, devPause, allowBlockedCapability },
   );
-}
-
-/**
- * Every rule blind to the substrate, i.e. everything but identity. One copy
- * of the baseline gate for both substrates. `entry` is the roster row, or a
- * synthesised row of the same shape for cloud.
- */
-/**
- * Where compaction defaults on — the only place this rule lives. Below
- * COMPACT_DEFAULT_CEILING the build crowds out the repair phase, so it starts
- * on; at or above it the cell keeps its full transcript. Reads the smaller of
- * the declared and runtime windows; an unknown window defaults on (a compacted
- * idle is cheap next to running out of room). Returns a MODE STRING.
- */
-export function compactDefaultFor(entry) {
-  const declared = Number(entry?.declared_context);
-  const max = Number(entry?.max_context);
-  const known = [declared, max].filter((n) => Number.isFinite(n) && n > 0);
-  if (!known.length) return "every-idle";
-  return Math.min(...known) < COMPACT_DEFAULT_CEILING ? "every-idle" : "off";
 }
 
 /**
@@ -221,9 +194,14 @@ export async function resolveResume(raw, { runsRoot, devPause }) {
   return { resume: { checkpoint: abs, rel, phase, attempt: meta?.attempt ?? null } };
 }
 
+/**
+ * Every rule blind to the substrate, i.e. everything but identity. One copy
+ * of the baseline gate for both substrates. `entry` is the roster row, or a
+ * synthesised row of the same shape for cloud.
+ */
 export async function finishValidate(
-  { model, variant, kind, entry, cloud, compactRequested = null, requireTodos = false, graderWorkerTarget = null, challengeId = "" },
-  { requireConfirm, runsRoot, payload, devPause = false },
+  { model, variant, kind, entry, cloud, compactSetting = null, requireTodos = false, graderWorkerTarget = null, challengeId = "" },
+  { requireConfirm, runsRoot, payload, devPause = false, allowBlockedCapability = false },
 ) {
   // ── NO BASELINE GATE ── a variant B cell launches standalone. There is no floor to
   // pick and none to require: its Δ is read afterwards against the average of
@@ -233,9 +211,34 @@ export async function finishValidate(
   // launch — the only gates left are capacity (the N-slot ledger) and the
   // roster's own eligibility.
 
-  // The operator's explicit mode wins; otherwise the model's window decides.
-  // Either way `compact` is now a MODE STRING (off / after-build / every-idle).
-  const compact = compactRequested ?? compactDefaultFor(entry);
+  // The route resolves BENCH_COMPACT_ABOVE through its one Python resolver
+  // (env, then .env, then default 70) and passes the setting in. A setting that
+  // did not resolve is refused BY NAME — the resolver's own reason names the
+  // bad value. Otherwise it binds as "off" or the percentage.
+  if (!compactSetting || compactSetting.ok === false) {
+    return refuse(
+      "bad_compact_setting",
+      compactSetting?.reason ?? "the compaction setting could not be resolved",
+    );
+  }
+  // The harness statement is checked against what the rule needs. A missing
+  // required capability refuses the run by name; preview opts out so the start
+  // screen can show the refusal as a dead line instead of a blank field.
+  if (compactSetting.blocked === true && !allowBlockedCapability) {
+    const first = Array.isArray(compactSetting.refusals) ? compactSetting.refusals[0] : null;
+    return refuse(
+      "harness_capability_missing",
+      first
+        ? `${first.item}: ${first.message}`
+        : "a required harness capability is missing for the compaction rule",
+      {
+        harness: compactSetting.harness ?? null,
+        refusals: compactSetting.refusals ?? [],
+        warnings: compactSetting.warnings ?? [],
+      },
+    );
+  }
+  const compact = compactSetting.off ? "off" : String(compactSetting.pct);
 
   const resumed = await resolveResume(payload?.resume, { runsRoot, devPause });
   if (resumed.refused) return resumed.refused;

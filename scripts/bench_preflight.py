@@ -87,7 +87,6 @@ from preflight.images import (  # noqa: E402
     check_grader_image,
     check_grader_resources,
     check_image,
-    check_self_compact_tool,
     check_serve_drive_image,
 )
 from preflight.live import check_live_stream  # noqa: E402
@@ -149,17 +148,6 @@ def main() -> int:
     )
     ap.add_argument("--variant", default="a", choices=("a", "b"))
     ap.add_argument(
-        "--compact",
-        action="store_true",
-        help=(
-            "Check the readiness of chunk-boundary compaction too. The harness "
-            "triggers compaction itself after each build chunk — there is no "
-            "worker plugin any more — so this asserts the worker config leaves "
-            "opencode's auto-compaction at its default, and that the harness "
-            "still counts only compactions that actually FINISHED."
-        ),
-    )
-    ap.add_argument(
         "--cloud",
         action="store_true",
         help="preflight a direct-to-cloud cell (OrcaRouter) instead of "
@@ -210,7 +198,6 @@ def main() -> int:
     check_roster_drift(c, bench_config)
     check_control_plane_freshness(c)
     check_board_freshness(c)
-    check_self_compact_tool(c, args)
     check_feedback_completeness(c)
     check_run_dir(c, args)
     check_live_stream(c)

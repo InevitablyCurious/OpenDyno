@@ -56,6 +56,7 @@ def _make_runner(
     max_steps_per_attempt: int | None = None,
     output_price_per_1m: float | None = None,
     progress: Any = None,
+    compact_line: int | None = None,
 ) -> ChallengeRunner:
     return ChallengeRunner(
         task_dir=TASK_DIR,
@@ -66,6 +67,7 @@ def _make_runner(
         max_steps_per_attempt=max_steps_per_attempt,
         output_price_per_1m=output_price_per_1m,
         progress=progress,
+        compact_line=compact_line,
     )
 
 
@@ -79,7 +81,6 @@ def _stats(
     budget_stop_signature: str | None = None,
     turn_anomalies: tuple[dict[str, Any], ...] = (),
     compactions_since_grade: int = 0,
-    compactions_observed: int = 0,
 ) -> _OpencodeRunStats:
     return _OpencodeRunStats(
         input_tokens=10,
@@ -94,7 +95,6 @@ def _stats(
         budget_stop_signature=budget_stop_signature,
         turn_anomalies=turn_anomalies,
         compactions_since_grade=compactions_since_grade,
-        compactions_observed=compactions_observed,
     )
 
 
@@ -190,9 +190,34 @@ def _patch_fake_docker(monkeypatch: pytest.MonkeyPatch) -> dict[str, int]:
             # completed_compactions_since count it. Empty by default, which
             # keeps every existing budget_stop test's behaviour unchanged.
             self._messages: list[dict[str, Any]] = []
+            # The harness's send-point compaction write, recorded — scriptable
+            # to fail N times first, like the shared fake.
+            self.summarize_calls: list[tuple[str, str, str, bool]] = []
+            self.summarize_failures: list[Exception] = []
 
         def create_session(self, title: str | None = None) -> str:
             return "ses_hermetic"
+
+        # The cell-start handshake probes (`_run_cell_impl`): the pinned worker
+        # version and the window conftest's model registry declares for
+        # `local-llm-proxy/okp-bench-worker` (262144/32768).
+        def health(self) -> dict:
+            return {"healthy": True, "version": "1.18.20"}
+
+        def providers(self) -> dict:
+            return {
+                "providers": [
+                    {
+                        "id": "local-llm-proxy",
+                        "models": {
+                            "okp-bench-worker": {
+                                "limit": {"context": 262144, "output": 32768}
+                            }
+                        },
+                    }
+                ],
+                "default": {},
+            }
 
         def get_messages(self, session_id: str) -> list[dict[str, Any]]:
             return list(self._messages)
@@ -221,12 +246,21 @@ def _patch_fake_docker(monkeypatch: pytest.MonkeyPatch) -> dict[str, int]:
             model_id: str,
             auto: bool = False,
         ) -> None:
-            """No-op: the hermetic stub owns no real session to rewrite.
+            """Mirror of the harness's send-point write against no real session.
 
-            The real signature is mirrored exactly because a ``compact=True``
-            cell drives ``_compact_after_chunk`` once per build chunk, and this
-            client is the transport that call reaches.
+            Recorded (with an optional scripted failure) and, on success, the
+            finished-summary message lands on the growable transcript — the
+            same receipt ``completed_compactions_since`` counts.
             """
+            self.summarize_calls.append((session_id, provider_id, model_id, auto))
+            if self.summarize_failures:
+                raise self.summarize_failures.pop(0)
+            self._messages.append(
+                {
+                    "info": {"role": "assistant", "summary": True, "finish": "stop"},
+                    "parts": [],
+                }
+            )
 
     monkeypatch.setattr(challenge_mod, "ServeClient", _FakeServeClient)
     return state
@@ -909,6 +943,26 @@ def test_serve_session_create_failure_aborts_the_cell(
     class _DeadServeClient:
         def __init__(self, base_url: str, **kwargs: Any) -> None:
             self.base_url = base_url
+
+        # The handshake runs BEFORE create_session, so this client must answer
+        # both probes for the cell to reach the session-create failure under test.
+        def health(self) -> dict:
+            return {"healthy": True, "version": "1.18.20"}
+
+        def providers(self) -> dict:
+            return {
+                "providers": [
+                    {
+                        "id": "local-llm-proxy",
+                        "models": {
+                            "okp-bench-worker": {
+                                "limit": {"context": 262144, "output": 32768}
+                            }
+                        },
+                    }
+                ],
+                "default": {},
+            }
 
         def create_session(self, title: str | None = None) -> str:
             raise challenge_mod.ServeClientError("connection refused")

@@ -100,18 +100,22 @@ def test_chunked_build_writes_one_sidecar_entry_per_chunk(tmp_path: Path) -> Non
 
 
 def test_compaction_off_fires_no_compaction_at_all(tmp_path: Path) -> None:
-    """With compaction OFF, nothing compacts — no summarize call, no compaction
-    on the transcript, no compaction accounting.
+    """With compaction OFF (compact_line=None), nothing compacts — no summarize
+    call, no compaction on the transcript, no compaction accounting.
 
     Descended from the W1 acceptance test, which asserted the same thing
-    unconditionally because the drive had no compaction of any kind. Chunk-
-    boundary compaction (2026-09-02) is opt-in and defaults off, so the
-    invariant is now conditional on the flag rather than absolute — and the OFF
-    path has to stay exactly what it was, or every cell that declined
-    compaction silently changed scale."""
+    unconditionally because the drive had no compaction of any kind. The
+    send-point compaction check is gated on the line: OFF skips it entirely,
+    so even an over-line fill in the transcript compacts nothing, and the OFF
+    path stays exactly what it was."""
     runner = _make_runner(tmp_path)
-    assert runner.compact == "off", "compaction must default OFF"
+    assert runner._compact_line is None, "compaction must default OFF"
     client = _FakeServeClient()
+    # An over-line finished turn is sitting in the transcript: with a line set
+    # the send point would compact before CHUNK ONE; with OFF it is never read.
+    client._messages.append(
+        {"info": {"role": "assistant", "tokens": {"total": 250_000}}, "parts": []}
+    )
     client.metrics_script = [
         dict(_ZERO_METRICS),  # chunk-1 baseline
         _metrics(2, 10, 5),  # chunk-1 end
