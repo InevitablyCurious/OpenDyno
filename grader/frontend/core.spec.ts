@@ -3867,28 +3867,28 @@ test("[F65] REQ-FASTFORWARD-PLAYOUT — Fast Forward plays the race out to a win
   expect(readable, `[aspect: first] the player's roll was up ${readable.toFixed(0)} ms before Fast Forward's first move`).toBeGreaterThanOrEqual(800);
   expect(finished, `[aspect: played] [needs: F64] ${seenMarker(stands)} a minute after one click the race had not finished: ${stands}`).toBe(true);
   expect(popupShown, "[aspect: popup] [needs: F51 F53] the race played out and no end-of-game pop-up showed").toBe(true);
-  const gaps = starts.slice(1).map((t, i) => t - starts[i]);
-  expect(
-    starts.length >= 2 && gaps.every((gap) => gap >= 350),
-    `[aspect: between] Fast Forward's moves for the player started ${starts.length < 2 ? "together" : gaps.map((g) => `${g.toFixed(0)} ms`).join(", ") + " apart"}`,
-  ).toBe(true);
+  // One turn at a time: the player's two turns are seconds apart, and a first turn played in one
+  // jump passed on the gap between them (run 1798254877). The computer's turn stands between.
+  const theirs = frames.map((f) => ({ ...f, ...(f.other ?? { pieces: "", locs: "" }) }));
+  const { starts: aiStarts, first: aiFirst } = moveStarts(theirs, clickAt);
+  const mine = starts.filter((t) => t < aiFirst);
+  const gapsOf = (all: number[]) => all.slice(1).map((t, i) => t - all[i]);
+  const oneAtATime = (all: number[]) => all.length >= 2 && gapsOf(all).every((gap) => gap >= 350);
+  const spacing = (all: number[]) => (all.length < 2 ? "together" : `${gapsOf(all).map((g) => `${g.toFixed(0)} ms`).join(", ")} apart`);
+  // Both sides' moves are told together when both are wrong: one pace, one fault.
+  const theirsToo = Number.isFinite(aiFirst) && !oneAtATime(aiStarts) ? `, and the computer's ${spacing(aiStarts)}` : "";
+  expect(oneAtATime(mine), `[aspect: between] Fast Forward's moves for the player started ${spacing(mine)}${theirsToo}`).toBe(true);
 
   // The computer's turn between the player's two, at the same pace ("for each side in turn, at
   // the computer's own pace"). F62 and F77 watch the turn it takes after End Turn, which a page
   // can play by another road than this one.
-  const theirs = frames.map((f) => ({ ...f, ...(f.other ?? { pieces: "", locs: "" }) }));
-  const { starts: aiStarts, first: aiFirst } = moveStarts(theirs, clickAt);
   expect(Number.isFinite(aiFirst), "[aspect: aibetween] [needs: F62 F77] the computer's moves under Fast Forward were never drawn").toBe(true);
   const handedOver = Math.max(clickAt, ...starts.filter((t) => t < aiFirst));
   const upThen = [...frames].reverse().find((f) => f.t <= handedOver)?.dice ?? "";
   const roll = readableDice(frames, handedOver, aiFirst, upThen);
   expect(roll.shown, "[aspect: aidice] [needs: F62] the computer's dice never showed before its first move under Fast Forward").toBe(true);
   expect(roll.readable, `[aspect: aifirst] [needs: F62] the computer's roll was up ${roll.readable.toFixed(0)} ms before its first move under Fast Forward`).toBeGreaterThanOrEqual(800);
-  const aiGaps = aiStarts.slice(1).map((t, i) => t - aiStarts[i]);
-  expect(
-    aiStarts.length >= 2 && aiGaps.every((gap) => gap >= 350),
-    `[aspect: aibetween] [needs: F77] the computer's moves under Fast Forward started ${aiStarts.length < 2 ? "together" : aiGaps.map((g) => `${g.toFixed(0)} ms`).join(", ") + " apart"}`,
-  ).toBe(true);
+  expect(oneAtATime(aiStarts), `[aspect: aibetween] [needs: F77] the computer's moves under Fast Forward started ${spacing(aiStarts)}`).toBe(true);
 });
 
 test("[F66] REQ-FASTFORWARD-PAUSE — Pause stops Fast Forward and it carries on", async ({ page }) => {

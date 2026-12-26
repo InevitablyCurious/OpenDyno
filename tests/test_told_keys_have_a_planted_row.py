@@ -263,7 +263,6 @@ PINNED_GAPS = frozenset({
     "F64",
     "F64.size",
     "F65",
-    "F65.between",
     "F65.dice",
     "F65.first",
     "F65.popup",
