@@ -3828,6 +3828,13 @@ test("[F65] REQ-FASTFORWARD-PLAYOUT — Fast Forward plays the race out to a win
   page.on("request", (request) => {
     if (request.method() === "POST" && new URL(request.url()).pathname === "/api/double") doubles += 1;
   });
+  // The rolls the server really gave: what a turn should have played is only known for the ones
+  // this check queued.
+  const rolled = new Set<string>();
+  page.on("response", async (response) => {
+    const s = new URL(response.url()).pathname.startsWith("/api/") ? await response.json().catch(() => null) : null;
+    if (Array.isArray(s?.dice) && s.dice.length === 2) rolled.add([...s.dice].sort().join("-"));
+  });
   await button.click();
   await pageKeepsAnswering(page, "[aspect: ffhang] [needs: F66] the page stopped answering after Fast Forward was clicked");
 
@@ -3872,11 +3879,27 @@ test("[F65] REQ-FASTFORWARD-PLAYOUT — Fast Forward plays the race out to a win
   const theirs = frames.map((f) => ({ ...f, ...(f.other ?? { pieces: "", locs: "" }) }));
   const { starts: aiStarts, first: aiFirst } = moveStarts(theirs, clickAt);
   const mine = starts.filter((t) => t < aiFirst);
+  const mineAgain = starts.find((t) => t > aiFirst) ?? Infinity;
+  const aiTurn = aiStarts.filter((t) => t < mineAgain);
+  // A turn that went over with a number still to play has one move in it, and no spacing: run
+  // 1798256797 played the 2 of a 2-1 and passed, and was about to be told its moves "started
+  // together". Read off the pieces: the player's 2-1 is always 3 pips here, the computer's 3-2 at
+  // least 4 (a 3 can bear off the piece on 23).
+  const pipsAt = (all: PaceFrame[], until: number, off: number) => {
+    const at = [...all].reverse().find((f) => f.t < until) ?? all[0];
+    return (at?.locs ?? "").split("|").filter((l) => /^\d+$/.test(l)).reduce((sum, l) => sum + Math.abs(off - Number(l)), 0);
+  };
+  const played = (all: PaceFrame[], from: number, until: number, off: number) => pipsAt(all, from, off) - pipsAt(all, until, off);
+  const halves = [
+    rolled.has("1-2") && mine.length === 1 && played(frames, mine[0]!, aiFirst, 0) < 3 ? "I rolled a 2 and a 1 and only one of them was played" : "",
+    rolled.has("2-3") && aiTurn.length === 1 && played(theirs, aiFirst, mineAgain, 25) < 4 ? "the computer rolled a 3 and a 2 and played only one of them" : "",
+  ].filter(Boolean);
+  expect(halves.length, `[aspect: short] ${seenMarker(halves.join(", and "))} under Fast Forward a turn went over with a number still to play: ${halves.join(", and ")}`).toBe(0);
   const gapsOf = (all: number[]) => all.slice(1).map((t, i) => t - all[i]);
   const oneAtATime = (all: number[]) => all.length >= 2 && gapsOf(all).every((gap) => gap >= 350);
   const spacing = (all: number[]) => (all.length < 2 ? "together" : `${gapsOf(all).map((g) => `${g.toFixed(0)} ms`).join(", ")} apart`);
   // Both sides' moves are told together when both are wrong: one pace, one fault.
-  const theirsToo = Number.isFinite(aiFirst) && !oneAtATime(aiStarts) ? `, and the computer's ${spacing(aiStarts)}` : "";
+  const theirsToo = Number.isFinite(aiFirst) && !oneAtATime(aiTurn) ? `, and the computer's ${spacing(aiTurn)}` : "";
   expect(oneAtATime(mine), `[aspect: between] Fast Forward's moves for the player started ${spacing(mine)}${theirsToo}`).toBe(true);
 
   // The computer's turn between the player's two, at the same pace ("for each side in turn, at
@@ -3888,7 +3911,7 @@ test("[F65] REQ-FASTFORWARD-PLAYOUT — Fast Forward plays the race out to a win
   const roll = readableDice(frames, handedOver, aiFirst, upThen);
   expect(roll.shown, "[aspect: aidice] [needs: F62] the computer's dice never showed before its first move under Fast Forward").toBe(true);
   expect(roll.readable, `[aspect: aifirst] [needs: F62] the computer's roll was up ${roll.readable.toFixed(0)} ms before its first move under Fast Forward`).toBeGreaterThanOrEqual(800);
-  expect(oneAtATime(aiStarts), `[aspect: aibetween] [needs: F77] the computer's moves under Fast Forward started ${spacing(aiStarts)}`).toBe(true);
+  expect(oneAtATime(aiTurn), `[aspect: aibetween] [needs: F77] the computer's moves under Fast Forward started ${spacing(aiTurn)}`).toBe(true);
 });
 
 test("[F66] REQ-FASTFORWARD-PAUSE — Pause stops Fast Forward and it carries on", async ({ page }) => {
