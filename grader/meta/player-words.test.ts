@@ -11,7 +11,7 @@
 //   - a `]` inside the words cannot end the marker early.
 import { describe, expect, it } from "vitest";
 
-import { listInWords, movedByItselfInWords, quotedAround, reachInBoardWords, seenMarker, shareInWords, standsInWords } from "../frontend/player-words.ts";
+import { listInWords, movedByItselfInWords, quotedAround, reachInBoardWords, seenMarker, shareInWords, standsInWords, thrownInWords } from "../frontend/player-words.ts";
 
 describe("shareInWords", () => {
   it("names the nearest common fraction", () => {
@@ -105,5 +105,21 @@ describe("quotedAround", () => {
     const said = quotedAround(`${"a ".repeat(200)}78% ${"b ".repeat(200)}`, /%/);
     expect(said).toContain("78%");
     expect(said.length).toBeLessThan(160);
+  });
+});
+
+describe("thrownInWords", () => {
+  const stack = "TypeError: Assignment to constant variable.\n    at HTMLButtonElement.<anonymous> (http://127.0.0.1:5100/app.js:579:11)";
+  it("names the error and the line of the page's own code it came from", () => {
+    expect(thrownInWords({ name: "TypeError", message: "Assignment to constant variable.", stack })).toBe(
+      "TypeError: Assignment to constant variable. (app.js, line 579)",
+    );
+  });
+  it("gives the error alone when nothing says where", () => {
+    expect(thrownInWords({ name: "Error", message: "bad [state]" })).toBe("Error: bad [state)");
+  });
+  it("leaves out a request the check's own reload cut off", () => {
+    expect(thrownInWords({ name: "TypeError", message: "Failed to fetch", stack: "" })).toBeNull();
+    expect(thrownInWords({ name: "AbortError", message: "The user aborted a request." })).toBeNull();
   });
 });

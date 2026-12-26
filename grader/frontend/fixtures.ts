@@ -37,7 +37,7 @@
 import { test as base, expect, type Locator, type Page } from "@playwright/test";
 
 import { BASE_URL, CLICK_MISSED, MOVE_REFUSED, PORT, ROLL_DEAD, SETUP_REFUSED, assertRollTook, assertSetupTook, moveTook, startServer, stopServer, type ServerHandle } from "../lib/harness.ts";
-import { diceInWords, movedByItselfInWords, seenMarker } from "./player-words.ts";
+import { diceInWords, movedByItselfInWords, seenMarker, thrownInWords } from "./player-words.ts";
 import { boardGeometryDrawn, waitForBoardSettled } from "./board-geometry.ts";
 
 export const test = base.extend<{ gameServer: ServerHandle }>({
@@ -70,7 +70,15 @@ export const test = base.extend<{ gameServer: ServerHandle }>({
   // frontend gates, and run 1790329339's first Roll click was ignored ("no dice
   // after a roll") where a player's, a moment later, rolled. Every open and
   // reload now waits, as a player does, for the drawn board to hold still.
-  page: async ({ page }, use) => {
+  page: async ({ page }, use, testInfo) => {
+    // WHAT THE PAGE THREW WHILE A CHECK PLAYED, beside what the check saw. A player sees a game
+    // that stops; the error behind it is on nobody's screen, and run 1798245407 was told twice of a
+    // freeze its own console had named (12-25). It rides on the failure the check raised and is told
+    // with it (harness feedback.py `_threw_sentence`): never a finding of its own here.
+    let threw: string | null = null;
+    page.on("pageerror", (error) => {
+      threw = thrownInWords(error) ?? threw;
+    });
     const goto = page.goto.bind(page);
     const reload = page.reload.bind(page);
     page.goto = async (...args: Parameters<Page["goto"]>) => {
@@ -84,6 +92,13 @@ export const test = base.extend<{ gameServer: ServerHandle }>({
       return response;
     };
     await use(page);
+    const failure = testInfo.errors[0];
+    if (threw && failure) {
+      // Under the check's own first line, in both places the runner's report reads it from.
+      const carry = (text?: string) => text?.replace(/(\n|$)/, () => `\n[threw: ${threw}]\n`);
+      failure.message = carry(failure.message);
+      failure.stack = carry(failure.stack);
+    }
   },
 });
 

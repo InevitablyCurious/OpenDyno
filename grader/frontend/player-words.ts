@@ -49,6 +49,16 @@ export function movedByItselfInWords(clicked: number, before: Men, after: Men): 
   return `I clicked ${at}, and a piece went from ${on(move.from) ? move.from : "the bar"} to ${on(move.to) ? move.to : "the off tray"}`;
 }
 
+/** What a page threw, for the `[threw: …]` marker: the error and where in the page's own code it came
+ * from. Null for a request the check's own reload or close cut off: that is ours, not the page's. */
+export function thrownInWords(error: { name?: string; message?: string; stack?: string }): string | null {
+  const message = (error.message ?? "").replace(/\s+/g, " ").trim().replace(/\]/g, ")").slice(0, 160);
+  if (!message || /failed to fetch|networkerror|load failed|aborted|target (page|closed)/i.test(message)) return null;
+  const at = /\/([\w.-]+\.m?js):(\d+):\d+/.exec((error.stack ?? "").replace(message, ""));
+  const name = error.name && !message.startsWith(error.name) ? `${error.name}: ` : "";
+  return `${name}${message}${at ? ` (${at[1]}, line ${at[2]})` : ""}`;
+}
+
 /** Points that should show a piece of the player's and don't. */
 export function noPieceInWords(points: number[]): string {
   return seenMarker(`there's none of mine on point ${listInWords(points.map(String))}`);

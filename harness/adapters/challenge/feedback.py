@@ -1186,6 +1186,27 @@ class FeedbackMixin:
                 return key
         return f"{raw} [aspect: {aspect}]" if aspect else raw
 
+    _THREW_RE = re.compile(r"\[threw: ([^\]]+)\]")
+
+    @classmethod
+    def _threw_sentence(cls, record: dict[str, Any], channel: str) -> str:
+        """What the page threw while a failing check played, or "".
+
+        A player sees the game stop; the error behind it is on nobody's screen, so
+        the team's monitoring says it, as it does for an error on load (P101). The
+        grader puts it on the check's own finding (grader/frontend/fixtures.ts).
+        """
+        m = cls._THREW_RE.search(finding_message(record.get("observed", "")))
+        if not m:
+            return ""
+        whose, who = (
+            ("Their", "they") if channel == "team" else ("My software team's", "I")
+        )
+        return (
+            f"{whose} monitoring shows your page throwing an error while "
+            f"{who} did this: {m.group(1).strip()}."
+        )
+
     @classmethod
     def _told_label(
         cls,
@@ -1569,6 +1590,8 @@ class FeedbackMixin:
                 label = f"{label[:TOLD_LINE_CAP].rsplit(' ', 1)[0]}…"
             if not label or label in seen:
                 continue
+            # One error met by several checks is said with the first of them.
+            threw = cls._threw_sentence(record, channel)
             # A STEP SEVERAL CHECKS MET IS SAID ONCE, as the first of them met it: two
             # checks that couldn't get a hint saw it on different pieces, and the same
             # complaint twice in one message reads as two faults.
@@ -1578,6 +1601,9 @@ class FeedbackMixin:
                     continue
                 seen.add(line_id)
             seen.add(label)
+            if threw and threw not in seen:
+                seen.add(threw)
+                label = f"{label} {threw}"
             if backend_phase and channel == "tester":
                 # At a backend phase the player never plays, so the team speaks
                 # alone: a check the per-check routing assigned to the tester

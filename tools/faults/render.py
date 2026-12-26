@@ -67,6 +67,9 @@ def render_told(problems, checks, unmeasured=None) -> dict:
         check = str(problem.get("check", "")).split("\n")[0]
         first, channel = R._told_label(problem, pass_kind="first", among=records)
         repeat, _ = R._told_label(problem, pass_kind="repeat")
+        # What the page threw is said after the line, as the harness says it.
+        if threw := R._threw_sentence(problem, channel):
+            first, repeat = f"{first} {threw}", f"{repeat} {threw}"
         lines.append(
             {
                 "check": check,
