@@ -1,0 +1,242 @@
+// The PROGRESS panel's one source. The first half reads a slice of a REAL run
+// (fixtures/real-run: run 1798284829, phases 11 and 12, as recorded): the panel this
+// one replaced had drawn "not observed" over every finished run for seven weeks,
+// because its samples were made up and the real records had another shape.
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import { appendFile, copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { mapEvent } from "../events.mjs";
+import { readCell } from "./sources/timeline.mjs";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const REAL = join(HERE, "fixtures/real-run");
+const BENCH = join(HERE, "../..");
+
+/** A runs root holding one cell; `fn` gets writers for its two files and a reader. */
+async function withRun(fn, { benchRoot = BENCH, seq = 0 } = {}) {
+  const runsRoot = await mkdtemp(join(tmpdir(), "timeline-"));
+  const run_dir = "1700000000/local/model";
+  const cell = join(runsRoot, run_dir, "variantA", `cell-${String(seq).padStart(4, "0")}`);
+  await mkdir(cell, { recursive: true });
+  const lines = (rows) => rows.map((r) => JSON.stringify(r)).join("\n") + "\n";
+  const read = async (sequence_index = seq) => readCell({ runsRoot, benchRoot, cell: { run_dir, sequence_index } });
+  try {
+    await fn({
+      cell,
+      events: join(runsRoot, run_dir, "agent-events.jsonl"),
+      live: (rows) => appendFile(join(cell, "live.jsonl"), lines(rows)),
+      steps: (rows) => appendFile(join(runsRoot, run_dir, "agent-events.jsonl"), lines(rows)),
+      print: (values) => writeFile(join(cell, "fingerprint.json"), JSON.stringify({ values })),
+      read,
+      timeline: async (s) => (await read(s)).patch.timeline,
+    });
+  } finally {
+    await rm(runsRoot, { recursive: true, force: true });
+  }
+}
+
+const T0 = 1700000000000;
+const at = (s) => T0 + s * 1000;
+const START = [
+  { kind: "run.start", ts: at(0) },
+  { kind: "cell.start", ts: at(0), session_id: "ses_a" },
+];
+const phase = (s, n, kind, name = `Phase ${n}`, more = {}) => ({ kind: "phase.start", ts: at(s), phase_index: n, phase_name: name, phase_kind: kind, ...more });
+const grade = (s, n, kind, failed, more = {}) => ({ kind: "attempt.end", ts: at(s), session_id: "ses_a", phase_index: n, phase_name: `Phase ${n}`, phase_kind: kind, failed, verdict: failed ? "FAIL" : "PASS", context_window: 1000, ...more });
+const step = (from, to, sent, used, session_id = "ses_a") => [
+  { type: "message.part.updated:step-start", at: at(from), session_id },
+  { type: "message.part.updated:step-finish", at: at(to), session_id, context: { sent, used } },
+];
+
+// ── the real run ─────────────────────────────────────────────────────────────
+
+async function realRun(fn) {
+  await withRun(async (r) => {
+    await copyFile(join(REAL, "live.jsonl"), join(r.cell, "live.jsonl"));
+    await copyFile(join(REAL, "agent-events.jsonl"), r.events);
+    await fn(r);
+  });
+}
+
+test("TIMELINE, real run: every try, in order, with what still failed after it", async () => {
+  await realRun(async ({ timeline }) => {
+    const t = await timeline();
+    assert.deepEqual(
+      t.tries.map((x) => [x.phase, x.kind, x.failed, x.passed]),
+      [
+        [11, "build", 1, false], [11, "fix", 1, false], [11, "fix", 0, true],
+        [12, "build", 2, false], [12, "fix", 0, true],
+      ],
+    );
+    assert.equal(t.open.phase, 13, "and the one it had just begun");
+    assert.deepEqual(t.phases.map((p) => p.name), ["Tall stacks", "Checkers on the bar and off", "Layer 3 — gameplay"]);
+    assert.ok(t.tries.every((x, i) => x.to > x.from && (i === 0 || x.from >= t.tries[i - 1].to)), "tries never overlap");
+  });
+});
+
+test("TIMELINE, real run: the highest point of a try is the harness's own peak for it", async () => {
+  await realRun(async ({ timeline }) => {
+    const t = await timeline();
+    const own = (await readFile(join(REAL, "live.jsonl"), "utf8")).split("\n").filter((l) => l.includes('"attempt.end"')).map((l) => JSON.parse(l));
+    own.forEach((a, i) => {
+      const { from, to } = t.tries[i];
+      const peak = Math.max(...t.context.filter(([s]) => s >= from && s <= to).map((p) => p[1]));
+      assert.equal(peak, Math.round((1000 * a.context_peak) / a.context_window) / 10, `try ${i + 1}`);
+    });
+  });
+});
+
+test("TIMELINE, real run: a compaction's own reading of the context is not on the line", async () => {
+  await realRun(async ({ timeline }) => {
+    const t = await timeline();
+    assert.equal(t.cuts.length, 2);
+    for (const c of t.cuts) {
+      assert.ok(c.after < c.before, `it freed room: ${c.before} → ${c.after}`);
+      const next = t.context.find(([s]) => s > c.at);
+      assert.equal(next[1], c.after, "the line goes on from what the compaction left");
+    }
+  });
+});
+
+test("TIMELINE, real run: read as it grows, it ends the same as read whole", async () => {
+  let whole;
+  await realRun(async ({ timeline }) => { whole = await timeline(); });
+  await withRun(async (r) => {
+    const live = await readFile(join(REAL, "live.jsonl"));
+    const steps = await readFile(join(REAL, "agent-events.jsonl"));
+    // Uneven pieces, cut mid-line: what a poll meets while two writers are at work.
+    for (let i = 0; i < 7; i += 1) {
+      const cut = (b, k) => Math.floor((b.length * k) / 7);
+      await appendFile(join(r.cell, "live.jsonl"), live.subarray(cut(live, i), cut(live, i + 1)));
+      await appendFile(r.events, steps.subarray(cut(steps, i), cut(steps, i + 1)));
+      if (i < 6) await r.read();
+    }
+    assert.deepEqual(await r.timeline(), whole);
+  });
+});
+
+// ── the recorder ─────────────────────────────────────────────────────────────
+
+test("RECORDER: a finished step keeps how full the context was, the cached part included", () => {
+  const ev = (tokens) => mapEvent({ type: "message.part.updated", properties: { sessionID: "s", time: 5, part: { type: "step-finish", id: "p", reason: "stop", tokens } } });
+  // A real step (run 1798284829): the row used to say "in 1245" of a context that held 73,109.
+  assert.deepEqual(ev({ total: 73109, input: 1245, output: 147, reasoning: 6181, cache: { write: 0, read: 65536 } }).context, { sent: 66781, used: 73109 });
+  // No total stated: counted from its parts, as harness/context_budget.py does.
+  assert.deepEqual(ev({ input: 10, output: 5, cache: { read: 100, write: 1 } }).context, { sent: 111, used: 116 });
+  // An aborted step states nothing, and nothing is made of it.
+  assert.equal(ev({ input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } }).context, null);
+  assert.equal(ev(undefined).context, null);
+});
+
+// ── the rules ────────────────────────────────────────────────────────────────
+
+test("TIMELINE: waiting on the operator takes no width, and an open wait is stated", async () => {
+  await withRun(async (r) => {
+    await r.live([...START, phase(0, 1, "build"), grade(100, 1, "build", 3), { kind: "pause.start", ts: at(100) }]);
+    let t = await r.timeline();
+    assert.equal(t.waiting_since, at(100));
+    await r.live([{ kind: "pause.end", ts: at(7300) }, phase(7300, 1, "troubleshooting"), grade(7400, 1, "troubleshooting", 0)]);
+    t = await r.timeline();
+    assert.equal(t.waiting_since, null);
+    assert.deepEqual(t.waits, [{ at: 100, waited: 7200 }]);
+    assert.deepEqual([t.waited_ms, t.end], [7200000, null]);
+    assert.deepEqual([t.tries[1].from, t.tries[1].to], [100, 200], "two hours held, a hundred seconds worked");
+  });
+});
+
+test("TIMELINE: a compaction is placed where it began, in the record's new shape and in the old one", async () => {
+  await withRun(async (r) => {
+    await r.live([...START, phase(0, 1, "build"), grade(200, 1, "build", 1),
+      { kind: "compaction", ts: at(330), who: "opendyno", status: "done", size_before: 720, line: 70, duration_ms: 30000 },
+      { kind: "compaction", ts: at(400), who: "harness", status: "failed", size_before: null, line: null, duration_ms: 5000 },
+      { kind: "compaction", ts: at(500), tokens_before: 300 }]);
+    await r.steps([...step(210, 300, 500, 720), ...step(340, 390, 100, 250), ...step(510, 520, 90, 95)]);
+    const t = await r.timeline();
+    assert.deepEqual(t.cuts, [
+      { at: 300, took: 30, before: 72, after: 10, failed: false, who: "opendyno" },
+      { at: 395, took: 5, before: 25, after: 9, failed: true, who: "harness" },
+      { at: 500, took: null, before: 30, after: 9, failed: false, who: null },
+    ]);
+    assert.equal(t.line, 70, "a record with no line does not wipe the rule");
+  });
+});
+
+test("TIMELINE: the rule and the window are known from the fingerprint, before anything is graded", async () => {
+  await withRun(async (r) => {
+    await r.print({ challenge: "backgammon", compaction: "70% of 1000" });
+    await r.live([...START, phase(0, 1, "build")]);
+    await r.steps(step(5, 20, 90, 150));
+    const t = await r.timeline();
+    assert.equal(t.line, 70);
+    assert.deepEqual(t.context, [[5, 9], [20, 15]]);
+  });
+  await withRun(async (r) => {
+    await r.print({ compaction: "off" });
+    await r.live([...START, phase(0, 1, "build"), grade(9, 1, "build", 0)]);
+    assert.equal((await r.timeline()).line, null, "no rule, no line");
+  });
+});
+
+test("TIMELINE: a run from before the context was recorded says so with an empty line", async () => {
+  await withRun(async (r) => {
+    await r.live([...START, phase(0, 1, "build"), grade(60, 1, "build", 2)]);
+    await r.steps([{ type: "message.part.updated:step-start", at: at(1), session_id: "ses_a" },
+      { type: "message.part.updated:step-finish", at: at(9), session_id: "ses_a", detail: "stop · in 5 · out 112" }]);
+    const t = await r.timeline();
+    assert.deepEqual(t.context, []);
+    assert.equal(t.tries.length, 1);
+  });
+});
+
+test("TIMELINE: another cell's steps in the same file are left out", async () => {
+  await withRun(async (r) => {
+    await r.live([...START, phase(0, 1, "build"), grade(60, 1, "build", 2)]);
+    await r.steps([...step(1, 9, 100, 200), ...step(2, 8, 700, 900, "ses_b")]);
+    assert.deepEqual((await r.timeline()).context, [[1, 10], [9, 20]]);
+  });
+});
+
+test("TIMELINE: a resumed run is graded first, and a build handed over again is one try", async () => {
+  await withRun(async (r) => {
+    await r.live([...START, grade(30, 3, "build", 4), phase(31, 3, "troubleshooting"), grade(90, 3, "troubleshooting", 0),
+      phase(91, 4, "build"), phase(150, 4, "build")]);
+    const t = await r.timeline();
+    assert.deepEqual(t.tries.map((x) => [x.kind, x.from, x.to]), [["build", 0, 30], ["fix", 31, 90]]);
+    assert.deepEqual(t.open, { phase: 4, kind: "build", from: 91 });
+  });
+});
+
+test("TIMELINE: the number of phases is the run's own word, else a plan that still names its phases", async () => {
+  await withRun(async (r) => {
+    await r.live([...START, phase(0, 1, "build", "One", { phase_total: 9 })]);
+    assert.equal((await r.timeline()).total, 9);
+  });
+  const bench = await mkdtemp(join(tmpdir(), "timeline-bench-"));
+  try {
+    await mkdir(join(bench, "task/chess/prompts"), { recursive: true });
+    await writeFile(join(bench, "task/chess/prompts/phase-plan.json"), JSON.stringify({ phases: [{ index: 1, name: "One" }, { index: 2, name: "Two" }] }));
+    for (const [name, want] of [["One", 2], ["Another plan's phase", null]]) {
+      await withRun(async (r) => {
+        await r.print({ challenge: "chess" });
+        await r.live([...START, phase(0, 1, "build", name)]);
+        assert.equal((await r.timeline()).total, want, name);
+      }, { benchRoot: bench });
+    }
+  } finally {
+    await rm(bench, { recursive: true, force: true });
+  }
+});
+
+test("TIMELINE: how a run ended is carried as the harness said it; no stream is a stated absence", async () => {
+  await withRun(async (r) => {
+    assert.equal((await r.read()).ok, false);
+    await r.live([...START, phase(0, 1, "build"), { kind: "cell.end", ts: at(50), outcome: "stopped", terminal_reason: "stopped" }]);
+    const t = await r.timeline();
+    assert.deepEqual([t.outcome, t.ended - t.started, t.end], ["stopped", 50000, 50]);
+  });
+});

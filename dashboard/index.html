@@ -20,18 +20,11 @@
    a corpus axis is new instrumentation — not a re-render.
 
  TWO AXES, NEVER BLENDED (hard rule):
-   CORRECTNESS  gates passed / total          → GATE WALL
-   EFFICIENCY   turns · tokens · wall time    → TRANSFER CURVE
- They sit adjacent, at equal weight. They are never multiplied, averaged or
- collapsed into a score. A B run CAN be faster AND worse — the last A cell
+   CORRECTNESS  phases passed, checks failing → PROGRESS
+   EFFICIENCY   turns · tokens · wall time    → BASELINES
+ They are never multiplied, averaged or collapsed into a score. A B run CAN be faster AND worse — the last A cell
  was FAIL with 25 failed gates — and a layout that makes faster-and-worse read
  as a win is a broken layout.
-
- CELL = 5 PHASES (1 build + 4 grades):
-   1  BUILD   harness label `initial`   — internally 6 work orders (phase 1 only)
-   2  GRADE   verdict-pass-1 / feedback-1
-   …  GRADE   …
-   5  GRADE   verdict-pass-4 / feedback-4
 
  JSON CONTRACT v2.0 — what this board consumes. Diff against contract.mjs and
  against what the backend actually emits.
@@ -93,21 +86,15 @@
   /* OFF-HUE #2 — deliberate deviation: the VOID status colour on run cards. */
   --warn:      #e0b34d;
 
-  /* ── CORRIDOR ENCODING (panels/corridor.js) ───────────────────────────────
-     The track speaks in symbol + colour as a KEY, never as the claim itself:
-     blue is build, red is troubleshooting, green is a compaction rule, and the
-     detail layer's six facts each own one hue so a chip is read without
-     reading. YELLOW IS NOT A CATEGORY — it is the selection outline and it
-     appears on nothing else. Claims that used to ride on hue are drawn: failure
-     is a diagonal hatch + FAIL, held is a gate, a stall is a dotted hatch. */
-  --corr-build:   #4b8bff;
-  --corr-trouble: #ff6b6b;
-  --corr-compact: #6dff9e;
-  --corr-sel:     #ffe23d;
-  --corr-in:      #4bd6ff;
-  --corr-out:     #ff7ad9;
-  --corr-reason:  #b48cff;
-  --corr-cache:   #2fd3b5;
+  /* ── PROGRESS (panels/progress.js) ────────────────────────────────────────
+     Blue is a phase being built, red is one being fixed: the bar, the marks under
+     it and the dot beside the words all say the same thing with them. The red is
+     the board's danger red a shade down, so a whole bar of it stays readable.
+     --quiet is for words that must be read without being looked at: 8.3:1 on the
+     panel, where --dim is 2.3:1. */
+  --building:  #4b8bff;
+  --fixing:    #fb6767;
+  --quiet:     #9db5a7;
 
   /* semantic aliases — product code uses THESE */
   --surface:        var(--bg);
@@ -187,7 +174,7 @@
   --fs-ident:  12px;   /* identifiers, cids, verbatim strings */
   --fs-body:   12.5px; /* body copy inside panels */
   --fs-row:    13px;   /* ledger + feed rows */
-  --fs-metric: 22px;   /* headline numbers (.big, .snum) */
+  --fs-metric: 22px;   /* headline numbers (.snum) */
 
   /* ── SEMANTIC SIGNAL ALIASES ─────────────────────────────────────────────
      --pass is read by the build panel's fixed-column chip rule; --panel by the
@@ -607,10 +594,10 @@ a:hover{color:var(--type)}
 .cc-fv{font:400 10px var(--font);color:var(--dim);text-align:right;white-space:nowrap}
 .cc-fv .snum{font-size:10.5px;line-height:1.6}
 @media (prefers-reduced-motion:reduce){.cellcard{transition:none}}
-/* ONE ROW, ONE HEIGHT. panels/fit.js solves --rowh so the cells strip, this row
-   and the gate wall share one screen, and --axes-cols so the TUI card is exactly
-   as wide as its height needs. Unset (a narrow window) it is two flexible
-   columns of natural height. */
+/* ONE ROW, ONE HEIGHT. panels/fit.js solves --rowh so the cells strip, PROGRESS
+   and this row share one screen, and --axes-cols so the TUI card is exactly as
+   wide as its height needs. Unset (a narrow window) it is two flexible columns of
+   natural height. */
 .axes-row{display:grid;grid-template-columns:var(--axes-cols,minmax(0,1fr) minmax(0,1fr));grid-template-rows:minmax(0,1fr);height:var(--rowh,auto);gap:var(--gap);align-items:stretch}
 .axes-row>.curve,.axes-row>.build{min-height:0;overflow:hidden;padding:6px 10px;gap:6px}
 /* THE PANEL. 12px radius + --border (not --hairline) is the artifact's own
@@ -671,7 +658,7 @@ a:hover{color:var(--type)}
 .build-tab{font:400 11px var(--font);background:transparent;color:var(--dim);border:0;border-bottom:2px solid transparent;border-radius:0;padding:3px 8px;cursor:pointer}
 .build-tab.active{color:var(--fg);border-bottom-color:var(--fg)}
 .build-tab:disabled{color:var(--dim);border-color:var(--hairline);cursor:not-allowed}
-.tui-head,.tui-foot,.ledger-head,.axis,.big,.prov,.feed-head{font-family:var(--font)}
+.tui-head,.tui-foot,.ledger-head,.axis,.prov,.feed-head{font-family:var(--font)}
 .c-axis,.c-legend,.c-note,.c-base-lbl,.c-annot,.c-val,.c-delta,.c-gate{fill:var(--dim);font-size:11px}
 .c-base,.c-path,.c-ax{stroke:var(--fg);stroke-width:1.5;fill:none;stroke-dasharray:8 6}
 .c-pt{fill:var(--fg);stroke:var(--fg);stroke-width:2}
@@ -718,7 +705,6 @@ a:hover{color:var(--type)}
 .ledger-head,.axes,.axis,.prov,.feed-head,.tui-head,.tui-foot,.confirm-actions{display:flex;align-items:center;gap:12px;min-width:0}
 
 .ledger-lead{display:flex;flex-direction:column;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--hairline)}
-.big{display:flex;flex-direction:column;gap:4px;font:700 13px var(--font)}
 .muted-box{padding:8px 10px;border:1px solid var(--danger);border-radius:var(--radius-sm)}
 
 /* THE FREEZE REFUSAL. Rendered where the click happened, because a refusal the
@@ -1252,8 +1238,6 @@ a:hover{color:var(--type)}
 .ledger-lead{background:var(--bg);border-bottom:2px solid var(--fg);border-top:0;margin:calc(var(--pad) * -1) calc(var(--pad) * -1) 0;padding:12px var(--pad);border-radius:var(--radius-xl) var(--radius-xl) 0 0}
 /* EFFICIENCY and CORRECTNESS headline numbers — same size, side by side,
    never combined. The hard rule made typographic. */
-.big{flex-direction:row;gap:26px;align-items:baseline;flex-wrap:wrap;font:700 var(--fs-metric)/1.1 var(--font);color:var(--type)}
-.big .null,.big .muted{font:400 14px var(--font)}
 /* ── THE TWO STAT ROWS ────────────────────────────────────────────────────
    BENCHMARK readings and CUSTOM readings, one row each, separated by a rule
    and never sharing one. The custom row is dimmed and stays visually second
@@ -1389,12 +1373,7 @@ a:hover{color:var(--type)}
 .rcols>span,.rrow>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rseq{color:var(--fg)}
 .rdetail{color:var(--dim)}
-/* ── DATA FEED ────────────────────────────────────────────────────────────
-   TWO columns: spine | feed. The third column (extraction) was removed in
-   WO-BOARD-EXTRACT-1 — extraction is now a popout, because a run-scoped
-   column could only ever show ONE extraction and vanished behind a live run.
-   The 380px track went with it: leaving it would reserve dead space that
-   nothing renders into, and the feed would stay artificially narrow. */
+/* ── DATA FEED ── one column, the full width. */
 /* THE CARD IS SHOWING A RECORD, SAID ON THE CARD. A frozen transcript and a
    live cell that has gone silent are identical in the rows, so the difference
    is stated in the subtitle rather than left to be inferred. It is a state
@@ -1464,170 +1443,15 @@ a:hover{color:var(--type)}
 .bkid{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bkms{text-align:right;color:var(--dim)}
 .live .phead{align-items:baseline}
-/* THE LIVE CARD IS THE EVENT FEED. It was `340px | 1fr` — a spine column beside
-   the feed — and the spine's two blocks now live on the gate wall. A heading
-   stacked over a full-width feed is what is left, so it is a column, not a
-   grid with one empty half. */
+/* THE LIVE CARD IS THE EVENT FEED: a heading over a full-width feed. */
 .live{display:flex;flex-direction:column;gap:8px;min-width:0}
 .live-feed{display:flex;flex-direction:column;gap:8px;min-width:0}
 .live-feed{min-height:0}
-.spine{display:flex;flex-direction:column;gap:0}
-/* A PHASE. The running phase carries a 3px left rule; a done phase does not.
-   `.now` is the only bright tick — motion is never implied on a stopped cell. */
-.ph{border:0;border-top:1px solid var(--hairline);border-radius:0;padding:3px 0;display:flex;flex-direction:column;gap:2px;min-width:0}
-.ph.running{background:color-mix(in srgb,var(--fg) 6%,transparent)}
-.ph.pending{color:var(--dim)}
-/* The cell stopped inside this phase (STOPPED) or before it (NOT RUN): never DONE. */
-.ph.stopped{box-shadow:inset 3px 0 0 var(--warn,#e0b34d);padding-left:6px}
-.ph.stopped .ph-top{color:var(--type)}
-.ph.notrun{color:var(--dim)}
-/* Verdict plus what the round changed, kept together on the row. */
-.ph-out{display:flex;align-items:center;gap:10px;justify-content:flex-end;margin-left:auto;min-width:0}
-.ph-val{white-space:nowrap}
-.ph-churn{font:700 10px var(--font);letter-spacing:.08em;white-space:nowrap;color:var(--dim)}
-.ph-churn.good{color:var(--check)}
-.ph-churn.bad{color:var(--danger)}
-.ph-churn.tot{color:var(--type)}
-/* Run-card problems as identity deltas (+broke red / −fixed green), mirroring
-   the churn colours: a regression is never green, a fix is never red. */
+/* Run-card problems as identity deltas (+broke red / −fixed green): a regression
+   is never green, a fix is never red. */
 .cc-delta{color:var(--type)}
 .cc-delta.good{color:var(--check)}
 .cc-delta.bad{color:var(--danger)}
-.ph-top{display:flex;align-items:center;gap:10px;font:700 11.5px var(--font);color:var(--dim)}
-.ph.running .ph-top,.ph.done .ph-top{color:var(--type)}
-.ph-state{letter-spacing:.1em;flex:none;min-width:58px;text-align:right;font-size:10px}
-.ph-note{font:400 10.5px var(--font);color:var(--dim)}
-.ticks{display:flex;gap:3px}
-.tick{flex:1;height:6px;border:1px solid var(--border-strong);border-radius:1px}
-.tick.done{background:var(--fg);border-color:var(--fg)}
-.tick.now{background:var(--fg);border-color:var(--fg);opacity:.45}
-/* THE ATTEMPT'S VERDICT, on the phase row that produced it. Read from the
-   harness's own `attempt.end` record — a closed attempt states how it went, and
-   the spine says so rather than leaving the operator to infer it by comparing
-   this column against the gate wall beside it. */
-.ph-verdict{font:700 10px var(--font);letter-spacing:.10em;white-space:nowrap;padding:0 6px;border-radius:var(--radius-sm);border:1px solid currentColor}
-.ph-verdict.good{color:var(--check)}
-.ph-verdict.bad{color:var(--danger)}
-
-/* ── LIVE MOTION — climbing counters and spend floaters ───────────────────
-   Painted by panels/tick.js. Everything here is DECORATION ON A NUMBER THAT IS
-   ALREADY CORRECT: the value is in the markup before any of this runs, so a
-   stylesheet that never loaded costs motion and never a reading.
-
-   TABULAR FIGURES ARE THE WHOLE TRICK. A climbing counter in a proportional
-   face reflows its own width on every frame and the row jitters; `tnum` fixes
-   every digit to one advance so only the glyphs change. `.tkv` already sets it —
-   this carries it to the counters that are NOT in a token row. */
-.odo{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
-
-/* The row is the floater's frame of reference, so the chip cannot be clipped by
-   the number's own box. Rows are laid out already; this only adds the origin. */
-.tkrow,.big,.ph{position:relative}
-
-/* THE DELTA RISES AND LEAVES. It is deliberately small, monospaced and the
-   check hue — this is a spend being acknowledged, not an alarm, and it must
-   never compete with the reading it came from. `pointer-events:none` so a chip
-   drifting over a control cannot swallow a click. */
-.odo-float{
-  position:absolute;right:0;bottom:100%;
-  font:700 10.5px/1 var(--font);color:var(--check);
-  white-space:nowrap;pointer-events:none;
-  text-shadow:0 0 6px color-mix(in srgb, var(--bg) 70%, transparent);
-  animation:odorise 1100ms cubic-bezier(.22,.61,.36,1) forwards;
-}
-@keyframes odorise{
-  0%{opacity:0;transform:translateY(4px)}
-  18%{opacity:1;transform:translateY(0)}
-  100%{opacity:0;transform:translateY(-16px)}
-}
-
-/* ── THE BUILD INDICATOR BREATHES WHILE IT IS BUILDING ────────────────────
-   MOTION HERE MEANS ONE THING ONLY: this phase is running right now. It is on
-   `.ph.running` and nothing else, so a pulsing box is never ambiguous — a done
-   or pending phase is completely still, and a stalled cell stops moving because
-   the phase stops being `running`, not because a timer ran out.
-
-   THE GLOW IS ON THE BORDER, NOT THE FILL. A pulsing background under body text
-   makes the text itself hard to read; a breathing edge is legible at a glance
-   from across a room and does not touch the content. */
-.ph.running{animation:phbreathe 2.4s ease-in-out infinite}
-@keyframes phbreathe{
-  0%,100%{box-shadow:0 0 0 0 color-mix(in srgb, var(--fg) 22%, transparent)}
-  50%{box-shadow:0 0 0 3px color-mix(in srgb, var(--fg) 6%, transparent),0 0 12px 0 color-mix(in srgb, var(--fg) 16%, transparent)}
-}
-.ph.running .ph-state{animation:phword 2.4s ease-in-out infinite}
-@keyframes phword{0%,100%{opacity:1}50%{opacity:.55}}
-
-/* THE ACTIVE WORK ORDER GROWS. `.tick.now` was a dimmed square indistinguishable
-   at a glance from a done one; it now swells and brightens on the same 2.4s
-   phrase as the box, so the eye reads the whole indicator as one heartbeat
-   rather than three things blinking independently. */
-.tick.now{transform-origin:center;animation:tickgrow 2.4s ease-in-out infinite}
-@keyframes tickgrow{
-  0%,100%{opacity:.42;transform:scaleY(1)}
-  50%{opacity:1;transform:scaleY(1.9)}
-}
-
-/* REDUCED MOTION: nothing travels, and nothing is withheld.
-   The delta still appears and still fades — the information is the number, not
-   the flight — and the running phase is marked by a STATIC brighter edge, so
-   "which phase is live" survives without a heartbeat. */
-@media (prefers-reduced-motion:reduce){
-  .odo-float{animation:odofade 1400ms linear forwards}
-  @keyframes odofade{0%{opacity:0}12%{opacity:1}70%{opacity:1}100%{opacity:0}}
-  .ph.running,.ph.running .ph-state,.tick.now{animation:none}
-  .ph.running{box-shadow:0 0 0 2px color-mix(in srgb, var(--fg) 12%, transparent)}
-  .tick.now{opacity:1}
-}
-.prov-tot{display:flex;flex-direction:column;gap:5px;padding-top:9px;border-top:1px solid var(--hairline)}
-
-/* ── TOKEN BREAKDOWN ──────────────────────────────────────────────────────
-   Every category the agent reports, labelled, with a total that says what it
-   summed. Replaces a bare unlabelled "138K" that was input+output only and
-   silently dropped `reasoning` — the LARGEST category on a reasoning model.
-
-   THE VALUE COLUMN NEVER CLIPS. The spine is a hard 340px track (300px under
-   1600px), so the grid is `1fr auto`: the value takes the width its digits
-   need and the LABEL ellipsises if anything has to give. A truncated word is
-   recoverable from context; a truncated figure on a measuring instrument is a
-   wrong reading. tabular-nums keeps the column edge straight as digits change
-   every 2s, so the eye is not dragged by a re-flowing number. */
-.tkbl{display:flex;flex-direction:column;gap:2px;margin-top:7px}
-.tkhead{margin-bottom:3px}
-.tkrow{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:baseline;min-width:0}
-.tkl{font:400 11.5px/1.5 var(--font);color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.tkv{font:400 12px/1.5 var(--font);color:var(--fg);white-space:nowrap;font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
-.tkv .null{font:400 11px var(--font)}
-/* THE TOTAL. A rule above it and brighter type. EVERY row above the rule is
-   in it — including cache read, which is billed and is where the cost of a
-   larger injected prompt actually lands. No category renders dimmed: an
-   excluded-looking figure invites the reader to discount it, and the whole
-   defect this block fixes was a total that quietly discounted categories. */
-.tkrow.tksum{margin-top:4px;padding-top:5px;border-top:1px solid var(--hairline)}
-.tkrow.tksum .tkl{color:var(--type);font-weight:700;letter-spacing:.04em}
-.tkrow.tksum .tkv{color:var(--type);font-weight:700}
-/* THE TURN COUNT RIDES BESIDE THE TOTAL, never inside it. Dimmer and carrying
-   its own unit word, so two numbers under a heading that says TOKENS cannot be
-   misread as two token figures — or as factors of one another. */
-.tkrow.tksum .tkbar{color:var(--dim);font-weight:400;margin:0 7px}
-.tkrow.tksum .tkturns{color:var(--fg);font-weight:400}
-/* A TOTAL THAT SUMS A SUBSET IS MARKED, never presented as whole. */
-.tkpartial{color:var(--warn,#e0b34d)}
-/* CACHE HIT RATE. A DERIVED RATE, not a summand — its own rule separates it
-   from the five categories above so nobody reads it as part of the total.
-   It is bright, not dimmed: on a memory system that injects into the prompt
-   this is the number that reveals a cost blow-up the token total cannot show,
-   because busting a prefix cache multiplies the PRICE of tokens without
-   moving the COUNT. */
-.tkrow.tkrate{margin-top:7px;padding-top:6px;border-top:1px solid var(--hairline)}
-.tkrow.tkrate .tkl{color:var(--type);font-weight:700;letter-spacing:.04em}
-.tkrow.tkrate .tkv{color:var(--type);font-weight:700}
-/* The denominator's other half, carried directly beneath so the rate is
-   auditable on the surface rather than taken on trust. No rule, no bold. */
-.tkrow.tkrate.tksubrow{margin-top:0;padding-top:0;border-top:0}
-.tkrow.tkrate.tksubrow .tkl,.tkrow.tkrate.tksubrow .tkv{color:var(--dim);font-weight:400;letter-spacing:0}
-.tknote{font:400 11px/1.5 var(--font);color:var(--dim);margin-top:6px}
-
 /* ── EVENT FEED ───────────────────────────────────────────────────────────
    Collapsed rows are a constant 34px. An EXPANDED row (.evrow.open — click
    reveals the captured text) is deliberately taller, and safe: the trim
@@ -1836,830 +1660,85 @@ a:hover{color:var(--type)}
   border:1px dashed var(--border-strong);border-radius:var(--radius-pill);
   padding:3px 10px;white-space:nowrap;
 }
-/* ══════════════════════════════════════════════════════════════════════════
-   THE CORRIDOR — wall time as geometry (panels/corridor.js)
 
-   A run is measured in SECONDS here, not attempts. Length is wall time, the
-   ribbon is token density, the ticks are turns, and the dotted hatch is the
-   stretch that burned its time for nothing. The classes below are every class
-   the panel emits; nothing else styles it.
+/* ── PROGRESS ── one line of words, then a picture (panels/progress.js). Every mark
+   is placed in percent of the run's working time, so the picture follows the
+   window; every height is fixed, so nothing under it moves as a run goes on.
+   Rows: 22 the phase's name · 58 context · 3 · 26 the bar · 12 · 50 failing · 22
+   the two ends. progress.js draws in the 58 and the 50. */
+.progress{gap:14px}
+.prog-head{display:flex;align-items:center;justify-content:space-between;gap:8px 48px;flex-wrap:wrap;font:400 22px/30px var(--font);letter-spacing:-.01em;color:var(--quiet)}
+.prog-say,.prog-num,.prog-facts{display:flex;align-items:center;white-space:nowrap}
+.prog-say,.prog-num{gap:12px;font-weight:700;color:var(--type)}
+.prog-facts{gap:48px}
+.prog-time{color:var(--quiet)}
+.prog-state{flex:none;width:12px;height:12px;border-radius:50%;background:var(--quiet)}
+.prog-state[data-tone="build"]{background:var(--building)}
+.prog-state[data-tone="fix"]{background:var(--fixing)}
+.prog-state[data-tone="grade"]{background:var(--ok)}
+.prog-state[data-tone="pass"]{background:var(--accent)}
+.prog-state[data-tone="bad"]{background:var(--danger)}
+.prog-state[data-tone="off"]{border-radius:3px}
+/* The one state that needs the operator is the one that shouts. */
+.prog-pill{padding:0 14px;line-height:29px;border-radius:var(--radius-pill);background:var(--warn);color:var(--bg)}
+.prog-arrow{flex:none;width:13px;height:13px}
+.prog-arrow.is-up{fill:var(--fixing)}
+.prog-arrow.is-down{fill:var(--accent)}
 
-   ENCODING LAW. Colour here is a KEY, not the claim:
-     blue   --corr-build    build sections   — the work that moved the run
-     red    --corr-trouble  troubleshooting  — time that had to be rescued
-     green  --corr-compact  a compaction rule — an instant, not a duration
-     yellow --corr-sel      SELECTION ONLY   — never a category, never default
+.prog-chart{position:relative;border-radius:6px}
+.prog-chart:focus{outline:none}
+.prog-chart:focus-visible{outline:2px solid var(--check);outline-offset:5px}
+.prog-tag{position:absolute;left:0;font:400 12px/16px var(--font);color:var(--quiet);white-space:nowrap}
+.prog-right{left:auto;right:0}
+.prog-top{height:22px}
+/* Where it is now: the only phase that is named. */
+.prog-here{position:absolute;top:0;height:171px;border-radius:5px 5px 0 0;background:color-mix(in srgb,var(--type) 5%,transparent)}
+.prog-name{position:absolute;top:3px;left:8px;font:700 12.5px/18px var(--font);color:var(--type);white-space:nowrap}
+.prog-name.prog-right{left:auto;right:8px}
+.prog-here.is-all{background:none}
+.prog-here.is-all .prog-name{left:0}
 
-   The claims that used to ride on hue are DRAWN, so they read at any
-   saturation: FAILURE is a 45° diagonal hatch plus a FAIL tag, HELD is a gate
-   (two posts under a lintel, with a pause glyph), a STALL is a dotted hatch.
-   Nothing on the default track is amber or yellow. The legend above the track
-   names the three categories, and the detail layer's six facts each own a hue
-   (--corr-in/out/reason/cache) so a chip is read without reading its label.
-   Every numeral carries tabular-nums: a column of digits that reflows every
-   frame drags the eye, and this panel is redrawn on every board render.
-   ══════════════════════════════════════════════════════════════════════════ */
+.prog-ctx{position:relative;height:58px;margin-bottom:3px}
+.prog-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.prog-area{fill:color-mix(in srgb,var(--quiet) 24%,transparent)}
+.prog-line{fill:none;stroke:var(--quiet);stroke-width:1.5px;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.prog-cut{position:absolute;width:2.5px;margin-left:-1.25px;border-radius:1px;background:var(--check)}
+.prog-rule{position:absolute;left:0;right:0;border-top:1px dashed color-mix(in srgb,var(--quiet) 60%,transparent)}
 
-/* The panel shell. `.panel` owns the box; this only fixes the corridor's
-   internal rhythm and gives the cumulative panel an anchor for its absolute
-   placement. */
-.corridor{position:relative;gap:10px;min-width:0}
-.corridor .phead{flex:none}
+/* How full it is right now, at the right end: the bar's end is always now. */
+.prog-dot{position:absolute;right:-4px;width:9px;height:9px;margin-top:-4.5px;border-radius:50%;background:var(--type);box-shadow:0 0 0 2px var(--bg-2)}
+.prog-full{position:absolute;right:9px;font:700 12.5px/16px var(--font);color:var(--type);text-shadow:0 0 3px var(--bg-2),0 0 3px var(--bg-2),0 0 5px var(--bg-2)}
 
-/* FLEX COLUMN, AND THE REASON IS HEIGHT. The corridor is a fixed set of rows —
-   legend, hold card, track — inside a panel the board sizes. Letting the rows
-   shrink must not let the track collapse, so the track owns its height and the
-   rest stay natural. */
-.corr{
-  position:relative;display:flex;flex-direction:column;gap:8px;
-  min-width:0;min-height:0;
-}
+.prog-bar{position:relative;height:26px;overflow-x:clip}
+.prog-block{position:absolute;top:0;bottom:0;min-width:2px;border-radius:3px;overflow:hidden;display:flex;align-items:center;justify-content:center;container-type:inline-size}
+.prog-block.is-build,.prog-mark.is-build{background:var(--building)}
+.prog-block.is-fix,.prog-mark.is-fix{background:var(--fixing)}
+/* Not checked yet: the same colour at half strength, dashed round. */
+.prog-block.is-open{border:1.5px dashed var(--building);background:color-mix(in srgb,var(--building) 45%,transparent)}
+.prog-block.is-fix.is-open{border-color:var(--fixing);background:color-mix(in srgb,var(--fixing) 45%,transparent)}
+.prog-block.is-empty{left:0;width:100%;border:1.5px dashed color-mix(in srgb,var(--quiet) 40%,transparent)}
+.prog-word{font:700 12px/1 var(--font);color:var(--bg)}
+@container (max-width:72px){.prog-word{display:none}}
+/* The run stood still here, waiting on the operator; the axis leaves the time out. */
+.prog-wait{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--warn)}
 
-/* ── THE LEGEND ("filter by") ───────────────────────────────────────────────
-   The track's claims are drawn, but the three CATEGORIES are named in colour,
-   and a colour key without a key is a guess. Each item's swatch carries the
-   category's own token, so the legend cannot drift from the track.
-   One row, above the track, with the provenance caption beside it: the panel
-   never grows a second column for this. */
-.corr-filters{
-  display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;min-width:0;
-}
-.corr-legend{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;min-width:0}
-.corr-legend-title{
-  font:400 9px var(--font);letter-spacing:.14em;text-transform:uppercase;
-  color:color-mix(in srgb,var(--fg) 70%,transparent);
-}
-.corr-legend-item{
-  display:inline-flex;align-items:center;gap:5px;flex:none;
-  font:500 9.5px var(--font);letter-spacing:.02em;color:var(--fg);
-  background:transparent;border:0;border-radius:2px;
-  padding:1px 3px;cursor:pointer;
-  transition:color var(--dur-fast) var(--ease);
-}
-.corr-legend-item:hover{color:var(--type)}
-/* THE SWATCH IS THE CATEGORY, DRAWN. A block for the two bands, a 2px rule for
-   compaction — the same distinction the track makes, at legend scale. */
-.corr-legend-swatch{
-  flex:none;width:9px;height:9px;border-radius:1px;
-  background:color-mix(in srgb,var(--fg) 40%,transparent);
-}
-.corr-legend-item[data-cat="build"] .corr-legend-swatch{background:var(--corr-build)}
-.corr-legend-item[data-cat="trouble"] .corr-legend-swatch{background:var(--corr-trouble)}
-.corr-legend-item[data-cat="compact"] .corr-legend-swatch{
-  width:2px;height:13px;border-radius:0;background:var(--corr-compact);
-}
-/* THE ACTIVE FILTER IS THE ONE PLACE YELLOW IS SPENT BY CHOICE — it is a
-   selection outline, exactly what yellow is reserved for. No layout shift. */
-.corr-legend-item.is-on{
-  outline:2px solid var(--corr-sel);outline-offset:1px;color:var(--type);
-}
-/* THE PROVENANCE. Not a caption on a number: a claim about the DATA — the count
-   is evidence, the positions along the track are drawn only when observed. */
-.corr-provenance{
-  font:400 9px var(--font);letter-spacing:.04em;
-  color:color-mix(in srgb,var(--fg) 70%,transparent);
-  margin-left:auto;white-space:nowrap;
-}
-/* THE LANE-SET TOGGLE. The adapter curates the lane set and reports how many
-   runs it is not drawing, so the corridor states the count rather than silently
-   omitting a lane. A dashed pill at rest (an offer), solid and ringed once every
-   run is drawn (a state) — never colour alone: the label changes too. */
-.corr-toggle{
-  flex:none;display:inline-flex;align-items:center;
-  font:700 9px var(--font);letter-spacing:.08em;
-  color:var(--type);background:transparent;
-  border:1px dashed var(--border-strong);border-radius:var(--radius-pill);
-  padding:2px 7px;cursor:pointer;white-space:nowrap;
-  transition:color var(--dur-fast) var(--ease),border-color var(--dur-fast) var(--ease);
-}
-.corr-toggle:hover{color:var(--fg);border-color:var(--type)}
-.corr-toggle.is-on{
-  border-style:solid;
-  border-color:color-mix(in srgb,var(--corr-sel) 46%,transparent);
-  color:var(--fg);
-}
+.prog-marks{position:relative;height:50px;margin-top:12px;border-bottom:1px solid color-mix(in srgb,var(--type) 20%,transparent)}
+.prog-marks .prog-tag{top:-4px}
+.prog-mark{position:absolute;bottom:0;width:5px;margin-left:-6.5px;border-radius:1.5px 1.5px 0 0}
+.prog-pass{position:absolute;bottom:2px;width:13px;height:13px;margin-left:-13px}
+.prog-tick{display:block;width:13px;height:13px;fill:var(--accent)}
+.prog-tick path{fill:none;stroke:var(--bg);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.prog-ends{position:relative;height:22px}
+.prog-ends .prog-tag{top:5px}
 
-/* ── THE TRACK ─────────────────────────────────────────────────────────────
-   A column of lanes on one shared time axis. `overflow:hidden` is the frame: a
-   segment whose width rounds past 100% must be cut at the edge, never allowed to
-   push the panel wider than the card it owns. The barrier, the cap and the
-   compaction rules are absolutely placed, so they are not flex items and never
-   affect that width. */
-.corr-track{
-  position:relative;display:flex;flex-direction:column;
-  /* CLIP, WITH A MARGIN — NOT `hidden`. A compaction rule is 115% of the bar it
-     crosses, so it must paint past the lane's top and bottom edge; `hidden`
-     would have shaved that overhang off at the frame while still cutting a
-     segment that rounds past 100%. `clip` does the same cutting without
-     creating a scroll container, and the margin lets exactly the overhang
-     through. */
-  overflow:clip;overflow-clip-margin:8px;
-  min-width:0;min-height:78px;
-  border-top:1px solid var(--hairline);
-}
-
-/* ONE LANE IS ~70px, WHICH IS ENOUGH FOR THE BAND SPLIT AND NOT MORE. The
-   single-run card is the signature view, so its one lane takes the extra height
-   rather than leaving 70px of track in a tall card. `:only-of-type` is safe
-   because `.corr-track` holds NOTHING but lane divs — the barrier, cap and
-   compaction rules all live inside a lane. */
-.corr-lane{
-  position:relative;display:flex;align-items:stretch;
-  height:70px;min-width:0;cursor:pointer;
-  border-bottom:1px solid var(--hairline);
-}
-.corr-lane:only-of-type{height:112px}
-.corr-lane:last-of-type{border-bottom:0}
-/* SELECTION IS THREE CHANNELS, AND NONE OF THEM IS COLOUR ALONE.
-   (1) A LEFT STATUS RAIL — a real 5px element on the lane's leading edge, cut
-       from the bands by a 1px canvas seam so it can never be read as the first
-       segment's fill.
-   (2) A HEAVIER CAPTION — the model label is `▸`-marked, bold and bright, which
-       is the one channel that survives a greyscale screenshot as a glyph.
-   (3) A RIM — 1px of type around the lane. The quiet channel, not load-bearing
-       on its own.
-   THE FILL LIFT IS ABSENT ON PURPOSE: a wash over the selected lane meant the
-   lane's build blue no longer matched the legend swatch that names it — the key
-   and the key's object disagreeing. The rail and the caption carry selection on
-   their own. */
-.corr-lane.is-selected{
-  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--type) 46%,transparent);
-}
-.corr-lane.is-selected::before{
-  content:"";position:absolute;top:0;bottom:0;left:0;width:5px;z-index:5;
-  background:var(--type);border-right:1px solid var(--bg);
-}
-.corr-lane:hover:not(.is-selected){box-shadow:inset 0 0 0 1px var(--border-strong)}
-.corr-lane:focus-visible{outline:2px solid var(--type);outline-offset:-2px}
-/* SECONDARY, NOT RECOLOURED. Once a lane is picked the others step back behind
-   a neutral wash — the same bands at the same hues, read as context.
-   Recolouring them (grey, muted variants) would change what they SAY; a wash
-   only changes how loudly they say it. */
-.corr-track:has(.corr-lane.is-selected) .corr-lane:not(.is-selected)::after{
-  content:"";position:absolute;inset:0;z-index:4;pointer-events:none;
-  background:color-mix(in srgb,var(--bg) 58%,transparent);
-}
-
-/* The lane caption sits OVER the bands, on a backing, because the markup puts
-   it inside the lane ahead of the segments — a flex sibling there would have
-   stolen width from every percentage on the track.
-
-   IT IS READ AT A GLANCE OR IT NAMES NOTHING. This caption is the only thing
-   that says WHICH run a band belongs to, so it carries `--fg` at weight 500 —
-   never the `--dim` de-emphasis token, which on a dark lane fill measured
-   ~1.6:1 and left unattributable lanes. 500 is the floor, not a rival: the
-   selected lane's caption is still the one step above it (`--type`, 700, `▸`),
-   so selection keeps all of its channels.
-
-   `top` IS A COLLISION FIX, NOT SPACING. The lane's top edge is a crowded seam:
-   the previous lane's 1px bottom border lands there, and the active segment
-   draws its own 2px accent top rule on the same edge. A 2px caption put its
-   glyphs in that seam and the rules crossed the text. 7px drops the ink clear
-   inside the lane, and it is a fixed px offset — the lane is a fixed 70px and
-   the caption a fixed 9.5px, so 1440 and 1024 clear identically. */
-.corr-lane-label{
-  position:absolute;top:7px;left:6px;z-index:6;
-  font:500 9.5px var(--font);letter-spacing:.08em;color:var(--fg);
-  font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;
-  background:color-mix(in srgb,var(--bg) 92%,transparent);
-  border-radius:2px;padding:0 3px;max-width:90%;
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  pointer-events:none;
-}
-.corr-lane-label b{color:var(--fg);font-weight:700}
-/* The selected lane's caption is marked, not merely tinted: `▸` plus weight plus
-   brightness, so the caption names the selection on its own. It also clears the
-   5px status rail it now sits inside. */
-.corr-lane.is-selected .corr-lane-label{
-  left:12px;color:var(--type);font-weight:700;
-  background:color-mix(in srgb,var(--bg) 92%,transparent);
-}
-
-/* THE PER-LANE VERDICT LINE — outcome, price, cost. It hangs under the caption
-   on the lane's trailing edge, in the band's upper third: clear of the caption
-   row above it, clear of `.corr-bandnum` at the foot, and clear of the centred
-   gate. Two rows, never more — a third row would reach the numerals it sits
-   above. Each child carries its own backing so it reads over any band fill, and
-   the whole line is `pointer-events:none`: it is evidence, not a control. */
-.corr-lanedetail{
-  position:absolute;top:20px;right:6px;z-index:6;
-  display:flex;flex-direction:column;align-items:flex-end;gap:1px;
-  max-width:64%;min-width:0;text-align:right;pointer-events:none;
-  font:500 8.5px/1.2 var(--font);letter-spacing:.02em;
-  font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;
-}
-.corr-lanedetail > span{
-  max-width:100%;padding:0 3px;border-radius:2px;
-  background:color-mix(in srgb,var(--bg) 88%,transparent);
-  color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-}
-/* A VERDICT IS A FINDING. An unstated outcome keeps the dim ink, exactly like
-   the hold card's placeholder — the two must not wear the same weight. */
-.corr-lanedetail .corr-outcome[data-observed="false"]{color:var(--dim)}
-/* PRICE AND COST ARE TRI-STATE, SO THE GLYPHS ARE NOT INTERCHANGEABLE: `N/A`
-   (never applicable) and `—` (not observed) both render from the panel; the
-   stylesheet keeps them the same quiet ink so neither shouts. */
-.corr-money[data-k="price"]{color:color-mix(in srgb,var(--type) 82%,transparent)}
-.corr-money[data-k="cost"]{color:color-mix(in srgb,var(--type) 82%,transparent)}
-
-/* ── SEGMENTS AND BANDS ────────────────────────────────────────────────────
-   A segment is ONE PHASE, its width the phase's measured seconds. Inside it the
-   two kinds sit SIDE BY SIDE: build on the left, troubleshooting on the right,
-   each width ∝ its own measured seconds within that phase (set inline by the
-   panel). A phase that spent a third of itself in troubleshooting is visibly a
-   third red; a phase that built cleanly is visibly all blue. */
-.corr-seg{
-  position:relative;display:flex;flex-direction:row;
-  flex:0 0 auto;min-width:1px;overflow:hidden;
-  border-right:1px solid var(--border);
-  /* THE PHASE LABELS QUERY THE PHASE, NOT THE BAND. The segment is the unit a
-     name belongs to, so it is the container; the band's own container query
-     below still resolves against `.corr-band`, its nearest container. */
-  container-type:inline-size;
-}
-
-/* NEVER GRADED — no `troubleshooting` key at all. The boundary this phase ended
-   on was never judged, so it is drawn dashed: an absence, never a clean pass.
-   THE FILL IS NOT TOUCHED. Stepping the fill back toward the surface would mean
-   the same category wears two different blues depending on a fact about its
-   BOUNDARY — and the key colour has to be one colour. The dashed edge is the
-   whole claim, and it survives a greyscale read. */
-.corr-seg[data-graded="false"]{border-right:1px dashed var(--dim)}
-
-/* Bands are sized by the panel, never by flex: two widths that must sum to the
-   phase cannot be distributed by a flex ratio that also answers to content.
-   THE BAND CLIPS ITS OWN CHIP: a section's numerals are ellipsized at its edge
-   instead of bleeding across the neighbour's fill. */
-.corr-band{
-  position:relative;display:block;flex:0 0 auto;min-height:3px;min-width:0;
-  overflow:hidden;container-type:inline-size;
-}
-
-/* BUILD — BLUE, FLAT, OPAQUE. Solid, not a mix against the surface: the three
-   category colours are a KEY, and a key that shifts with its background is not
-   one. */
-.corr-band.corr-build{background:var(--corr-build)}
-
-/* TROUBLESHOOTING — RED, FLAT. The legend above the track is what names the
-   colour; the section chips say what the band cost. */
-.corr-band.corr-ts{background:var(--corr-trouble)}
-
-/* NEVER TIMED. Wall seconds absent means the band was not observed at all — an
-   ABSENCE, not a zero: transparent, dashed, dim. Colour never carries a claim
-   that the data does not make. */
-.corr-band[data-observed="false"]{
-  background:transparent;border:1px dashed var(--dim);
-}
-
-/* TURNS AS TICKS along the foot of the build band. They flex instead of stacking
-   at a fixed 1px: hundreds of individually-painted ticks would clip to a solid
-   block, so they share the band's width and keep their grain. */
-.corr-ticks{
-  position:absolute;left:0;right:0;bottom:0;height:6px;
-  display:flex;align-items:flex-end;gap:1px;
-  overflow:hidden;pointer-events:none;
-}
-.corr-tick{flex:1 1 1px;min-width:1px;height:4px;background:color-mix(in srgb,var(--fg) 46%,transparent)}
-/* Aggregated density bands are the ticks that collapsed: taller and wider, so a
-   burst of turns reads as a burst rather than as more of the same grain. */
-.corr-tick.agg{flex:2 1 2px;min-width:2px;height:6px;background:var(--fg)}
-
-/* TOKEN RIBBON. Width is the band's share of the run's densest band, set inline.
-   A 3px rule at the foot of the band: density is a second reading of the same
-   seconds, and it must not compete with the fill — nor wear the compaction
-   green, which is a DIFFERENT fact (a stitch through the run, not a weight on
-   one section), so the ribbon is neutral ink. */
-.corr-ribbon{
-  position:absolute;left:0;bottom:0;height:3px;
-  background:color-mix(in srgb,var(--type) 55%,transparent);pointer-events:none;
-}
-
-/* THE SECTION'S OWN NUMBERS. `117K · 6:26` at the band's foot, on a backing so
-   it reads over any fill. It is the only place these two facts are printed.
-   A container query hides it where the band cannot hold even a truncated pair:
-   a chip that only ever shows "1…" is noise, not a measurement. */
-.corr-bandnum{
-  position:absolute;left:2px;right:2px;bottom:8px;z-index:5;
-  font:500 8.5px/1.15 var(--font);letter-spacing:.02em;
-  color:var(--type);background:color-mix(in srgb,var(--bg) 88%,transparent);
-  border-radius:2px;padding:0 2px;
-  font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  pointer-events:none;
-}
-@container (max-width: 56px){
-  .corr-bandnum{display:none}
-}
-/* The selected lane carries a 5px status rail on its leading edge; the first
-   band's chip starts behind it and lost a glyph. Clear it. */
-.corr-lane.is-selected .corr-bandnum{left:7px}
-
-/* THE PHASE NAMES ITSELF. A phase was only a `title` attribute and a tick run:
-   the name was readable by hovering one band and nowhere else. It is now visible
-   text at the phase's own left edge, with the phase's turns numeral beside it —
-   the same relationship the band chip states at its foot (`tokens · wall`), one
-   level up. Both sit on a backing so they read over blue, red or a dashed
-   absence.
-   IT IS DROPPED WHERE IT CANNOT BE READ. A phase narrower than ~64px cannot hold
-   even a truncated name and numeral, and a chip that only ever shows `in…` is
-   noise — so the container query removes it, exactly like `.corr-bandnum`. The
-   information is never lost: the stat chips under the track state the same phase
-   in full when its category is picked. */
-.corr-seglabel{
-  position:absolute;left:3px;bottom:22px;z-index:5;
-  display:inline-flex;align-items:baseline;gap:4px;
-  max-width:calc(100% - 6px);padding:0 2px;border-radius:2px;
-  background:color-mix(in srgb,var(--bg) 88%,transparent);
-  font:500 8.5px/1.15 var(--font);letter-spacing:.02em;
-  font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;
-  overflow:hidden;pointer-events:none;
-}
-.corr-segname{
-  min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  color:var(--type);
-}
-.corr-segturns{
-  flex:none;white-space:nowrap;
-  color:color-mix(in srgb,var(--fg) 62%,transparent);
-}
-@container (max-width: 64px){
-  .corr-seglabel{display:none}
-}
-
-/* ── COMPACTION RULES ──────────────────────────────────────────────────────
-   ONE GREEN RULE PER EVENT, 115% OF THE BAR IT CROSSES and centred on it, so it
-   protrudes above and below and reads as a stitch through the lane rather than
-   as another band. Never a block, never a fill: a compaction is an instant, not
-   a duration, and the panel draws a position only where the data carries one
-   (the caption beside the legend says so). */
-.corr-compacts{
-  position:absolute;inset:0;z-index:4;pointer-events:none;
-}
-.corr-compact{
-  position:absolute;top:-7.5%;height:115%;width:2px;margin-left:-1px;
-  background:var(--corr-compact);pointer-events:none;
-}
-
-/* ── THE SELECTION LAYER — YELLOW, AND NOTHING ELSE ────────────────────────
-   A category outline is 2px of `--corr-sel` drawn INSIDE the element it marks
-   (inset shadow, not a border): no layout shift, no recolour, no height change,
-   no zoom — the same band at the same width, ringed. Scope is the SELECTED
-   LANE only, so concurrent lanes stay comparable instead of all lighting up at
-   once. */
-.corr.cat-build .corr-lane.is-selected .corr-band.corr-build,
-.corr.cat-trouble .corr-lane.is-selected .corr-band.corr-ts{
-  box-shadow:inset 0 0 0 2px var(--corr-sel);
-}
-/* A highlighted section hands its two cheap numerals to the stat chip below the
-   track; the chip states them with the full vocabulary, so printing both would
-   be the same fact twice. */
-.corr.cat-build .corr-lane.is-selected .corr-band.corr-build .corr-bandnum,
-.corr.cat-trouble .corr-lane.is-selected .corr-band.corr-ts .corr-bandnum{
-  display:none;
-}
-/* COMPACTION IS THE ODD ONE, BY DESIGN: the rules themselves take the ring, and
-   the panel beside them states a COUNT ONLY. No tokens, no time, no chips. */
-.corr.cat-compact .corr-lane.is-selected .corr-compact{
-  box-shadow:0 0 0 2px var(--corr-sel);
-}
-
-/* ── THE SECTION STATS — ONE CHIP PER HIGHLIGHTED SECTION ──────────────────
-   Under the track, in phase order, each headed `P<n> build|ts`. A ROW, not a
-   chip pinned at each section's x: seven chips of ~190px cannot stand shoulder
-   to shoulder inside a 1000px track without covering each other, and an
-   overlapped stat is an unreadable one. The row wraps at narrow widths instead
-   of clipping. */
-.corr-stats{
-  display:flex;flex-wrap:wrap;gap:3px 8px;min-width:0;
-}
-.corr-stat{
-  display:flex;align-items:baseline;gap:5px;flex:0 1 auto;min-width:0;
-  padding:1px 5px;border:1px solid color-mix(in srgb,var(--corr-sel) 42%,transparent);
-  border-radius:var(--radius-sm);
-  background:color-mix(in srgb,var(--bg-2) 88%,var(--corr-sel) 12%);
-  font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;
-}
-.corr-stat-id{
-  flex:none;font:700 8.5px var(--font);letter-spacing:.08em;
-  color:color-mix(in srgb,var(--type) 82%,transparent);
-}
-.corr-stat-row{
-  display:flex;align-items:baseline;gap:6px;min-width:0;
-  font:400 8.5px var(--font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-}
-/* THE VOCABULARY. Six facts, six glyphs, six hues — the symbol is the key and
-   the colour is the second channel; either one survives alone. */
-.corr-fact{font-weight:700;white-space:nowrap}
-.corr-fact[data-k="in"]{color:var(--corr-in)}
-.corr-fact[data-k="out"]{color:var(--corr-out)}
-.corr-fact[data-k="reason"]{color:var(--corr-reason)}
-.corr-fact[data-k="cache"]{color:var(--corr-cache)}
-/* CACHE-WRITE IS THE FIFTH CLASS AND IT MUST NOT WEAR THE READ'S FULL HUE: read
-   and write are two facts about the same cache, so the write is the same teal
-   stepped back — a second reading, not a second colour. */
-.corr-fact[data-k="cachewrite"]{color:color-mix(in srgb,var(--corr-cache) 62%,transparent)}
-.corr-fact[data-k="peak"]{color:var(--corr-sel)}
-.corr-fact[data-k="wall"]{color:var(--type)}
-.corr-fact[data-k="turns"]{color:color-mix(in srgb,var(--fg) 62%,transparent)}
-
-/* ── THE WHOLE-RUN TOTALS ──────────────────────────────────────────────────
-   ONE ROW UNDER THE TRACK, ALWAYS DRAWN. The totals used to exist only inside
-   the cumulative panel, i.e. behind a legend click — so the default view showed
-   a run's shape but never its cost. This row states turns, all five token
-   classes, wall time, context peak, the compaction count and the grade roll-up
-   for the focused lane, and it names that lane in its head: a total with no
-   run attached is a number about nothing. */
-.corr-totals{
-  display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 10px;min-width:0;
-  font:400 9px var(--font);
-  font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;
-}
-.corr-totals-head{
-  flex:none;font:700 8.5px var(--font);letter-spacing:.1em;text-transform:uppercase;
-  color:color-mix(in srgb,var(--fg) 70%,transparent);
-  max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-}
-.corr-total{
-  display:inline-flex;align-items:baseline;gap:4px;flex:none;
-  white-space:nowrap;
-}
-.corr-total-num{font-weight:700}
-.corr-total-label{
-  color:color-mix(in srgb,var(--fg) 62%,transparent);letter-spacing:.02em;
-}
-.corr-total[data-k="in"] .corr-total-num{color:var(--corr-in)}
-.corr-total[data-k="out"] .corr-total-num{color:var(--corr-out)}
-.corr-total[data-k="reason"] .corr-total-num{color:var(--corr-reason)}
-.corr-total[data-k="cache"] .corr-total-num{color:var(--corr-cache)}
-.corr-total[data-k="cachewrite"] .corr-total-num{color:color-mix(in srgb,var(--corr-cache) 62%,transparent)}
-.corr-total[data-k="peak"] .corr-total-num{color:var(--corr-sel)}
-.corr-total[data-k="wall"] .corr-total-num{color:var(--type)}
-.corr-total[data-k="turns"] .corr-total-num{color:color-mix(in srgb,var(--fg) 62%,transparent)}
-.corr-total[data-k="cmp"] .corr-total-num{color:var(--corr-compact)}
-/* The grade roll-up rides in the same row: graded boundaries, then the LAST
-   grade's passed/total and the failed count. An absence is an em dash. */
-.corr-grades{
-  flex:none;white-space:nowrap;
-  color:color-mix(in srgb,var(--fg) 74%,transparent);
-}
-.corr-grades[data-observed="false"]{color:var(--dim)}
-
-/* ── THE CUMULATIVE PANEL — THE WHOLE RUN, ONE CATEGORY ────────────────────
-   It takes the side rail's slot rather than a second column in the same 186px
-   gutter: a second in-flow column would squeeze the track at every width, and
-   the figures it states are already anchored in the lane labels. */
-.corr-cum{
-  position:absolute;top:0;right:0;width:180px;
-  display:flex;flex-direction:column;gap:3px;
-  padding:7px 9px;min-width:0;
-  border:1px solid color-mix(in srgb,var(--corr-sel) 46%,transparent);
-  border-radius:var(--radius-md);
-  background:var(--bg);
-  font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;
-}
-.corr-cum-head{
-  font:700 8.5px var(--font);letter-spacing:.12em;text-transform:uppercase;
-  color:color-mix(in srgb,var(--fg) 78%,transparent);
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-}
-.corr-cum-row{
-  display:flex;align-items:baseline;gap:5px;min-width:0;
-  font:400 9px var(--font);white-space:nowrap;
-}
-.corr-cum-num{font-weight:700;flex:none}
-.corr-cum-row[data-k="in"] .corr-cum-num{color:var(--corr-in)}
-.corr-cum-row[data-k="out"] .corr-cum-num{color:var(--corr-out)}
-.corr-cum-row[data-k="reason"] .corr-cum-num{color:var(--corr-reason)}
-.corr-cum-row[data-k="cache"] .corr-cum-num{color:var(--corr-cache)}
-.corr-cum-row[data-k="cachewrite"] .corr-cum-num{color:color-mix(in srgb,var(--corr-cache) 62%,transparent)}
-.corr-cum-row[data-k="peak"] .corr-cum-num{color:var(--corr-sel)}
-.corr-cum-row[data-k="wall"] .corr-cum-num{color:var(--type)}
-.corr-cum-row[data-k="turns"] .corr-cum-num{color:color-mix(in srgb,var(--fg) 62%,transparent)}
-.corr-cum-row[data-k="cmp"] .corr-cum-num{color:var(--corr-compact)}
-.corr-cum-label{
-  min-width:0;overflow:hidden;text-overflow:ellipsis;
-  color:color-mix(in srgb,var(--fg) 72%,transparent);letter-spacing:.02em;
-}
-.corr-cum-count{
-  font:400 8.5px var(--font);letter-spacing:.08em;color:var(--dim);
-  padding-top:3px;border-top:1px solid var(--hairline);white-space:nowrap;
-}
-.corr-cum-note{
-  font:400 8.5px var(--font);letter-spacing:.02em;
-  color:color-mix(in srgb,var(--fg) 62%,transparent);
-}
-/* The cumulative panel occupies the rail's gutter, so the track keeps exactly
-   the width it had. */
-.corr:has(> .corr-cum){padding-right:186px}
-
-/* Held time has NO width — measured time excludes it — so the barrier is drawn
-   where measured time stops and the card is drawn above it. Two clocks, one
-   position: the gap between them is the barrier's whole cost.
-   THE BARRIER IS A SHAPE, NOT AN AMBER RULE. Two posts and a pause glyph in
-   `--type`: held has to survive a greyscale read and amber is not a corridor
-   signal. */
-.corr-gate{
-  position:absolute;top:50%;transform:translateY(-50%);
-  /* THE BOX IS 16px WIDE BECAUSE THE OVERHANG IS 8px, and that is a frame fact,
-     not a taste one: a held run's barrier can be `left:100%`, so the gate is
-     drawn half outside the lane and `.corr-track`'s `overflow-clip-margin`
-     (8px) is all that may paint. At 16px / -8px the gate fits that overhang
-     exactly; a 22px gate would have its right post shaved off at the frame. The
-     width the reader needs is spent on THICKNESS, not span: 3px posts and a 6px
-     pause (two 2px bars) in the same 16px doorway. */
-  width:16px;height:34px;margin-left:-8px;box-sizing:border-box;
-  /* THE LINTEL IS WHAT MAKES IT A GATE AND NOT TWO STICKS: a top rail over the
-     two posts, so the silhouette reads as a doorway at 70px of lane height. */
-  border-top:2px solid var(--type);
-  display:flex;align-items:flex-start;justify-content:space-between;
-  z-index:5;pointer-events:none;
-}
-/* TWO POSTS hanging from the lintel, with the pause glyph standing between them.
-   3px wide and 30px tall: at 2px/24px the posts were two hairlines that a 1:1
-   screen renders as a grey suggestion of a barrier. */
-.corr-gate-bar{
-  display:block;flex:none;width:3px;height:30px;
-  background:var(--type);
-}
-/* THE GLYPH IS PAINTED, NOT TYPESET. `‖` at 15px (with or without a stroke)
-   rasterised at DPR 1 into ONE 3px column — measured across the glyph:
-   231|213|221, i.e. no gap between the two bars, so the doorway read as three
-   posts and the pause disappeared. Two 2px bars with a 2px gap at integer
-   offsets inside the 16px doorway make the pause a SHAPE: no font dependency,
-   no sub-pixel merge, identical at every DPR. The text stays in the markup for
-   the accessibility tree; `font-size:0` keeps it from painting. */
-.corr-gate-pause{
-  display:block;flex:none;align-self:center;
-  width:6px;height:12px;font-size:0;color:transparent;
-  background:linear-gradient(90deg,var(--type) 0 2px,transparent 2px 4px,var(--type) 4px 6px);
-}
-/* THE CARD IS A ROW ABOVE THE TRACK, NEVER AN OVERLAY ON IT. Absolute placement
-   anchored at the barrier meant it sat on top of the stall band, the phase
-   labels and the numerals it was explaining. It is now a flex row of its own
-   between the legend and the track: `align-self:flex-end` plus an inline
-   `margin-right` (= the rest of the time axis) puts its right edge exactly on
-   the barrier's x, and the leader line below drops through the row's gap onto
-   the `.corr-gate` marker on the track. Nothing can overlap, at any width,
-   because the card is in the flow.
-   IT WRAPS, IT NEVER ELLIPSIZES: the verdict and the gate tally are the card's
-   entire content. */
-.corr-holdcard{
-  position:relative;align-self:flex-end;
-  display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;
-  width:min(360px,66%);box-sizing:border-box;
-  padding:4px 8px;border:1px solid var(--type);border-radius:var(--radius-sm);
-  background:var(--bg-2);
-  font:400 10px/1.35 var(--font);color:var(--fg);
-  font-variant-numeric:tabular-nums;
-  pointer-events:auto;
-}
-/* THE LEADER. One vertical hair of `--type` from the card's right edge down
-   through the row gap onto the barrier — the card and the gate are one object,
-   read together, and the marker on the track stays visible on its own. Neutral,
-   like the gate it points at: amber is not a corridor signal any more. */
-.corr-holdcard::after{
-  content:"";position:absolute;top:100%;right:-1px;width:2px;height:9px;
-  background:var(--type);
-}
-.corr-holdcard b{font:700 10px var(--font);letter-spacing:.08em;color:var(--type);flex:none}
-/* A WIDTH, NOT A MAX-WIDTH: a shrink-to-fit card collapsed to one word per line
-   once the copy was allowed to wrap; the card states its width and wraps inside it. */
-.corr-holdcard span{white-space:normal;overflow-wrap:break-word;text-overflow:clip}
-/* THE VERDICT IS THE ONE HEADLINE HERE — THE FIRST SPAN, AND NOTHING ELSE.
-   Outcome and cost are both read first, but they are not equals: the verdict
-   ("did not complete · attempt ceiling reached") is the fact the whole corridor
-   exists to state, so it takes a row of its own at 18px in `--type`, the
-   brightest ink on the board. It inherited the card's own 10px/400 before this,
-   which put the OUTCOME at 10 against the gate tally — the tally shouted and the
-   verdict was a footnote, i.e. exactly backwards for a panel about a wall that
-   held. `:first-of-type` and not a new class: only the first span is the
-   verdict. */
-.corr-holdcard > span:first-of-type{
-  flex:1 1 100%;
-  font:700 18px/1.2 var(--font);color:var(--type);
-  letter-spacing:0;
-}
-/* THE HEADLINE IS EARNED BY A VERDICT, NOT BY A SLOT. A held lane with no
-   terminal outcome renders the placeholder "not observed" — a no-data absence,
-   not a finding, and at 18px it became the loudest text on the board where the
-   other secondary lines sit at 10px `--dim`. The panel marks the span, the
-   stylesheet demotes it: an absence reads like the card's other secondary
-   lines, and only a real verdict is the hero. The row break is deliberately
-   kept (`flex` still comes from the rule above) — the placeholder stays one fact
-   on one row. */
-.corr-holdcard > span:first-of-type[data-observed="false"]{
-  font:400 10px/1.3 var(--font);color:var(--dim);
-}
-
-/* ── THE STALL ─────────────────────────────────────────────────────────────
-   A STALL IS DOTTED, NOT RED. The band is still a build band — it did work — so
-   the fill stays blue and the stall is a dotted NEUTRAL hatch over it: a rhythm
-   of dots that says "this ran and ran and returned nothing". Red belongs to
-   troubleshooting now, and the diagonal hatch belongs to failure; three
-   patterns, three claims, and none of them needs colour to be read.
-   The readout is ALWAYS visible, not on hover: "62 turns, 41:00" is the
-   sentence this whole panel exists to say. */
-.corr-stall{
-  position:absolute;inset:0;z-index:3;overflow:hidden;
-  background:
-    radial-gradient(
-      circle,
-      color-mix(in srgb,var(--type) 62%,transparent) 0 1px,
-      transparent 1.3px
-    ) 0 0/5px 5px,
-    color-mix(in srgb,var(--type) 12%,transparent);
-}
-.corr-stall-readout{
-  position:absolute;top:2px;left:2px;
-  font:700 9.5px var(--font);letter-spacing:.04em;color:var(--type);
-  background:var(--bg);border:1px solid var(--border-strong);border-radius:2px;
-  padding:0 4px;white-space:nowrap;
-  font-variant-numeric:tabular-nums;
-}
-
-/* THE CAP. A lane that ran out rather than stopped gets a hard end and the two
-   words that say so — a fade would have read as a rendering accident.
-   FAILURE IS DRAWN: a 45° diagonal hatch plus a FAIL tag, in neutral ink. It
-   used to be red, which now collides with troubleshooting — and a red cap
-   claimed the wrong category outright.
-   INBOARD, ALWAYS, for the same reason the hold card is: the failed lane is
-   usually the LONGEST run, so its end is `left:100%` and an untranslated cap
-   was clipped by the track frame — the lane read as intact to the last pixel. */
-.corr-cap{
-  position:absolute;top:0;bottom:0;z-index:5;transform:translateX(-100%);
-  display:flex;align-items:center;gap:4px;
-  border-left:3px solid var(--type);
-  padding:0 5px;
-  background:
-    repeating-linear-gradient(
-      45deg,
-      color-mix(in srgb,var(--type) 24%,transparent) 0 2px,
-      transparent 2px 6px
-    ),
-    color-mix(in srgb,var(--bg-2) 92%,var(--type) 8%);
-  font:700 9px var(--font);letter-spacing:.06em;color:var(--type);
-  white-space:nowrap;pointer-events:none;
-}
-/* THE TAG IS THE WORD, SO THE MARK DOES NOT DEPEND ON THE HATCH BEING NOTICED. */
-.corr-fail{
-  flex:none;font:700 8.5px/1.4 var(--font);letter-spacing:.1em;
-  color:var(--bg);background:var(--type);border-radius:2px;padding:0 3px;
-}
-
-/* ── THE LIVE TOKEN BAR ────────────────────────────────────────────────────
-   A RUNNING lane's body. Its axis is TOKENS SPENT SO FAR, not seconds: one flex
-   segment per turn, its inline width the turn's share of this run's own total.
-   The left edge is the run's start, the right edge is now. It is ALWAYS the
-   lane's full width and never scrolls or grows: `overflow:hidden` cuts a segment
-   that rounds past 100%, and `box-sizing:border-box` keeps the empty/unavailable
-   frames inside the lane. Colour is the same KEY as the bands (blue build, red
-   troubleshooting); an unknown kind is neutral `--dim`, never a fabricated
-   category. Boundaries are hairlines, compactions green notches — both are
-   instants on the token axis, not durations. */
-.corr-tokenbar{
-  position:relative;display:flex;flex-direction:row;
-  flex:1 1 100%;width:100%;min-width:0;height:100%;box-sizing:border-box;
-  overflow:hidden;
-  background:color-mix(in srgb,var(--fg) 6%,transparent);
-}
-.corr-tseg{flex:0 0 auto;height:100%;min-width:0;background:var(--dim)}
-.corr-tseg-build{background:var(--corr-build)}
-.corr-tseg-ts{background:var(--corr-trouble)}
-/* A phase/grade change on the token axis. 1px of bright seam, centred on the
-   offset, so it reads between two same-coloured builds too — never a segment. */
-.corr-tboundary{
-  position:absolute;top:0;bottom:0;width:1px;margin-left:-.5px;
-  background:color-mix(in srgb,var(--type) 62%,transparent);pointer-events:none;
-}
-/* A compaction is an instant, so it is a notch at the top edge — the same green
-   as the track's compaction rule, a different geometry at bar scale. */
-.corr-tnotch{
-  position:absolute;top:0;height:5px;width:2px;margin-left:-1px;
-  background:var(--corr-compact);pointer-events:none;
-}
-/* THE TWO ABSENCES SAY SO IN WORDS. "Unavailable" is an older run with no
-   turn.tokens stream; "empty" is a run that has spent nothing yet. Neither is a
-   zero-width bar and neither prints a numeral. */
-.corr-tbar-unavailable,.corr-tbar-empty{
-  align-items:center;justify-content:center;
-  border:1px dashed var(--border-strong);background:transparent;
-}
-.corr-tbar-empty{border-color:var(--dim)}
-.corr-tbar-note{
-  font:500 9.5px var(--font);letter-spacing:.06em;color:var(--dim);
-  padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-}
-/* The pause gate rides the bar's right edge, compact and at the FOOT: the
-   lane's detail chips sit at its top-right, so the full-height 34px track gate
-   collided with them. Same glyph (posts + painted pause under a lintel), 18px
-   tall, below the chips — position only, `.corr-gate` keeps the shape. */
-.corr-tokenbar .corr-gate{
-  left:auto;right:3px;top:auto;bottom:2px;transform:none;margin-left:0;
-  width:13px;height:18px;
-}
-.corr-tokenbar .corr-gate-bar{width:2px;height:14px}
-.corr-tokenbar .corr-gate-pause{
-  width:5px;height:9px;
-  background:linear-gradient(90deg,var(--type) 0 1.5px,transparent 1.5px 3px,var(--type) 3px 4.5px);
-}
-
-/* THE EMPTY TRACK — ONE HEADLINE, SEVEN SECONDARY STATIONS.
-   A designed zero, never a failed fetch. Hierarchy is the job here: the
-   one-sentence message is the headline at `--type`, the stations sit under it at
-   `--type` reduced (11.3:1 on `--bg`), and only chrome stays at `--dim`. `--dim`
-   is 2.3:1 — it was carrying the sentence AND the seven names, which is why the
-   empty state read as disabled rather than as "waiting". */
-.corr-empty{
-  display:flex;flex-direction:column;gap:12px;
-  padding:14px;border:1px dashed var(--border-strong);
-  border-radius:var(--radius-md);min-height:104px;
-  justify-content:center;
-}
-.corr-empty-note{
-  font:500 12.5px/1.5 var(--font);color:var(--type);letter-spacing:.01em;
-}
-/* SEVEN STATIONS ON ONE RAIL, not seven tags in a bag. The measure is the same
-   time axis the lanes will use, so the empty state already draws a track: equal
-   cells spanning the FULL width, threaded onto a dashed baseline.
-   ONE ROW, ALWAYS, AT EVERY WIDTH — never wrapped. The rail is the point: seven
-   stations are seven stops on ONE line, and a 4+3 break made the dashed baseline
-   stop dead in the middle of the corridor and start again on the next line, which
-   reads as two tracks. The cells are `flex:1 1 0` so they share the width evenly
-   (no dead right-space, no unequal gauge); the names wrap inside them instead
-   (see `.corr-station`), which is why seven fit at 1024px. */
-.corr-stations{
-  position:relative;display:flex;flex-wrap:nowrap;gap:8px;min-width:0;
-  /* THE BASELINE'S STACKING HOME. The connector below is a `z-index:-1` child of
-     each chip; without a stacking context here it painted into the ROOT context,
-     under the panel's own background, and was therefore never visible at all. The
-     isolation puts the negative layer just under the chips — over the panel,
-     under the opaque cells — so the rail shows in every gutter and in no name. */
-  isolation:isolate;
-}
-/* Dot plus name. The numbered dot is the station's position on the spine, which
-   is the only ordering claim the panel makes before a run exists. The name is
-   legible but subordinate to the headline above it. */
-.corr-station{
-  position:relative;
-  display:flex;align-items:center;justify-content:center;gap:5px;
-  /* Equal shares of the row, whatever the width: `1 1 0` splits the space after
-     the gutters evenly, so every cell is the same gauge and the rail it is
-     threaded onto cannot change pitch between neighbours. */
-  flex:1 1 0;min-width:0;
-  padding:3px 5px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);
-  background:var(--bg-2);
-  font:400 10px/1.3 var(--font);
-  color:color-mix(in srgb,var(--type) 78%,transparent);
-  /* THE NAME WRAPS, IT IS NEVER CUT. "Layer 1 — board and controls" is 28
-     characters and the cell is ~128px at 1024px, so a single line would have to
-     ellipsize to "Layer 1 — board and contro…" — a station with no name. It
-     breaks onto a second line instead; the row's cells are all as tall as the
-     tallest (the container's default stretch), so the chips stay one bar and the
-     baseline through them stays level. */
-  white-space:normal;text-align:center;
-}
-/* THE CELL NEVER CLIPS — the rail below has to reach 5px outside it, and a
-   clipped cell silently ate the rail. The NAME does not clip either: it wraps. */
-.corr-station > span{min-width:0;overflow:visible;text-overflow:clip}
-/* THE BASELINE THE STATIONS ARE THREADED ONTO. A 3px dashed rule per station, not
-   1px of `--hairline`: the previous connector was inside the noise floor and read
-   as nothing at all. It extends 5px into the 8px gutter on BOTH sides, so
-   neighbouring stations meet and the seven names read as one corridor awaiting a
-   run. It stays behind the chip (`z-index:-1` on a chip that creates no stacking
-   context), so it shows in the gutters and never strikes through a name. */
-.corr-station::before{
-  content:"";position:absolute;top:50%;left:-5px;right:-5px;height:3px;margin-top:-1.5px;
-  background:repeating-linear-gradient(90deg,
-    color-mix(in srgb,var(--fg) 62%,transparent) 0 6px,
-    transparent 6px 11px);
-  z-index:-1;
-}
-.corr-station b{
-  display:inline-flex;align-items:center;justify-content:center;
-  flex:none;width:13px;height:13px;border-radius:50%;
-  border:1px solid var(--border-strong);
-  font:700 8.5px var(--font);color:var(--fg);
-}
-
-/* ── NARROW ────────────────────────────────────────────────────────────────
-   At 1024px the panel is ~500px wide and the 186px reserve would leave the track
-   ~300px — too little to read a percentage off. The cumulative panel drops under
-   the track as a strip of figures instead of squeezing the thing it annotates. */
-@media (max-width:1180px){
-  /* THE CUMULATIVE PANEL IS A STRIP HERE TOO, and it does not need the reserve:
-     at this width there is no gutter to sit in, so it joins the column. */
-  .corr:has(> .corr-cum){padding-right:0}
-  .corr-cum{
-    position:static;width:auto;
-    flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:4px 12px;
-    padding:5px 8px;
-  }
-  .corr-cum-head{flex:none}
-  .corr-cum-count{
-    padding-top:0;border-top:0;padding-left:12px;
-    border-left:1px solid var(--hairline);
-  }
-}
+/* The block pointed at, and its card. Over the panels below, never in their way. */
+.prog-over{position:absolute;inset:0;z-index:2;pointer-events:none}
+.prog-ring{position:absolute;top:83px;height:26px;min-width:2px;border-radius:3px;outline:2px solid var(--type)}
+.prog-card{position:absolute;top:119px;width:248px;display:flex;flex-direction:column;gap:3px;padding:10px 13px;border:1px solid color-mix(in srgb,var(--type) 28%,transparent);border-radius:var(--radius-md);background:color-mix(in srgb,var(--fg) 9%,var(--bg-2));box-shadow:var(--shadow-raise);font:400 12.5px/18px var(--font);color:var(--type)}
+.prog-card-title,.prog-card-val{font-weight:700}
+.prog-card-row{display:flex;justify-content:space-between;gap:24px}
+.prog-card-key{color:var(--quiet)}
+.prog-card-val{text-align:right}
 </style>
 <!--
  ─────────────────────────────────────────────────────────────────────────────

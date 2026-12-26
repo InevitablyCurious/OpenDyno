@@ -65,7 +65,7 @@ export const routes = [
   },
   {
     // ── GET /api/run-view ── one run's per-cell view, built by the SAME
-    // assembly the board's by_cell uses (buildCellViews): the six per-cell
+    // assembly the board's by_cell uses (buildCellViews): the per-cell
     // sources merged in ORDER, each stating its own ok/reason. This is what
     // makes an ARCHIVED run viewable — its run_dir ("backups/<stamp>/<old>/…")
     // resolves under the runs root like any other, and every per-cell source

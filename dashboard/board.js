@@ -5,7 +5,8 @@
 //  - null is a designed state; unobserved, unwired and zero stay distinct.
 //  - Correctness and efficiency are two axes, never blended into one number.
 //  - A stopped cell never implies motion.
-//  - No information only on hover.
+//  - No information only on hover — but for PROGRESS, which is a picture by the
+//    operator's wish: its details are on the block pointed at (panels/progress.js).
 
 // The board is PUSHED over SSE (see connect()). There is no poll interval.
 
@@ -287,7 +288,7 @@ import {
   isRestoreOpen,
 } from "./panels/restore.js";
 import { renderLiveView } from "./panels/liveview.js";
-import { renderCorridor, onCorridorInteraction } from "./panels/corridor.js";
+import { bindProgress, paintPoint, renderProgress } from "./panels/progress.js";
 import { renderBuild, paintBuild } from "./panels/build.js";
 import { fitTopRow } from "./panels/fit.js";
 import { renderLedger, toggleBaselineRow, toggleSuperseded } from "./panels/ledger.js";
@@ -327,7 +328,6 @@ import { disarmStop } from "./panels/runstart.js";
 import {
   askDetach, cancelDetach, isDetachConfirming, paintTui, fitTui,
 } from "./panels/tui.js";
-import { paintTicks, snapTicks } from "./panels/tick.js";
 import { renderOverlay } from "./overlay.js";
 import { patch } from "./dom.js";
 // Network acts live in board-actions.js; state and render stay here.
@@ -372,19 +372,19 @@ function render() {
   // laid over it. The board itself carries no cell's state.
   const view = cellView(board);
 
-  // Panel order is the board's argument: the curve
-  // and the corridor side by side; the batches (their cells, their floor and
-  // its B runs); the live cell; provenance.
+  // Panel order: which run; how far it is, first and whole on the first screen;
+  // the agent and its build beside each other; the batches (their cells, their
+  // floor and its B runs); the live cell; provenance.
   // patch() morphs the tree in place, so scroll, focus and selection survive.
   patch(root, `
     <div class="shell">
       ${renderTopbar(view, { stale: consecutiveErrors > 0, lastError })}
       ${renderCells(view)}
+      ${renderProgress(view)}
       <div class="axes-row">
         ${renderLiveView(view)}
         ${renderBuild(view)}
       </div>
-      ${renderCorridor(view)}
       ${renderLedger(view)}
       ${renderLive(view)}
       ${renderProvenance(view)}
@@ -405,9 +405,8 @@ function render() {
   // The TUI mirror is painted by xterm.js into a data-preserve node (like the
   // feed) and sized so 130 columns fill the card.
   try { paintTui(view); } catch (err) { console.error("tui paint failed:", err); }
-  // Counters animate to the value already in the markup; a throw costs motion only.
-  try { paintTicks(root); } catch (err) { console.error("tick paint failed:", err); }
   try { paintBuild(view); } catch (err) { console.error("build paint failed:", err); }
+  try { paintPoint(); } catch (err) { console.error("progress point failed:", err); }
 
 }
 
@@ -427,7 +426,7 @@ export function cellView(b) {
   const load = archived && key !== null ? runViews.get(key) ?? null : null;
   const own = archived ? (load?.state === "ready" ? load.view : null) : key ? b?.by_cell?.[key] ?? null : null;
   const view = { ...b };
-  for (const k of ["live", "suite"]) view[k] = own?.[k] ?? null;
+  for (const k of ["live", "suite", "timeline"]) view[k] = own?.[k] ?? null;
   view.run = { ...(b?.run ?? {}), ...(own?.run ?? {}) };
   // The cell's transport honesty over the board-wide view.
   view.honesty = { ...(b?.honesty ?? {}), ...(own?.honesty ?? {}) };
@@ -456,16 +455,12 @@ function bindInteraction() {
   document.addEventListener("click", onClick);
   // Resizing changes the font size that fits 130 columns; refit while dragging.
   window.addEventListener("resize", () => { try { fitTopRow(); fitTui(); } catch { /* the board never dies for the mirror */ } });
-  // Back from a background tab: put counters back on their published values.
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState !== "visible") return;
-    try { snapTicks(); } catch { /* motion is never worth a thrown board */ }
-  });
   // Run-form inputs. `change` covers the selects; `input` covers the typed
   // fields (create query, tool args, the router key).
   document.addEventListener("change", onRunSel);
   document.addEventListener("input", onRunSel);
   document.addEventListener("keydown", onKeydown);
+  bindProgress();
 }
 
 // ── ARCHIVED RUN VIEWS ── the client's own, so they live OUTSIDE the board.

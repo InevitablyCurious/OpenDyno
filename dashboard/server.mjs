@@ -57,13 +57,11 @@ const STATIC = {
   "/panels/facet.js": { file: "panels/facet.js", type: "text/javascript; charset=utf-8" },
   "/panels/live.js": { file: "panels/live.js", type: "text/javascript; charset=utf-8" },
   "/panels/live/state.js": { file: "panels/live/state.js", type: "text/javascript; charset=utf-8" },
-  "/panels/live/phases.js": { file: "panels/live/phases.js", type: "text/javascript; charset=utf-8" },
   "/panels/live/history.js": { file: "panels/live/history.js", type: "text/javascript; charset=utf-8" },
   "/panels/live/backend.js": { file: "panels/live/backend.js", type: "text/javascript; charset=utf-8" },
   "/panels/cells.js": { file: "panels/cells.js", type: "text/javascript; charset=utf-8" },
   "/panels/tui.js": { file: "panels/tui.js", type: "text/javascript; charset=utf-8" },
-  "/panels/corridor.js": { file: "panels/corridor.js", type: "text/javascript; charset=utf-8" },
-  "/panels/corridor-data.js": { file: "panels/corridor-data.js", type: "text/javascript; charset=utf-8" },
+  "/panels/progress.js": { file: "panels/progress.js", type: "text/javascript; charset=utf-8" },
   "/panels/build.js": { file: "panels/build.js", type: "text/javascript; charset=utf-8" },
   "/panels/fit.js": { file: "panels/fit.js", type: "text/javascript; charset=utf-8" },
   "/panels/build-prose.js": { file: "panels/build-prose.js", type: "text/javascript; charset=utf-8" },
@@ -75,7 +73,6 @@ const STATIC = {
   "/panels/devmode.js": { file: "panels/devmode.js", type: "text/javascript; charset=utf-8" },
   "/panels/challenge.js": { file: "panels/challenge.js", type: "text/javascript; charset=utf-8" },
   "/panels/switches.js": { file: "panels/switches.js", type: "text/javascript; charset=utf-8" },
-  "/panels/tick.js": { file: "panels/tick.js", type: "text/javascript; charset=utf-8" },
 
   // ── VENDORED, NOT INSTALLED ───────────────────────────────────────────────
   // xterm.js 6.0.0 (MIT, zero runtime dependencies), checked in as the PREBUILT

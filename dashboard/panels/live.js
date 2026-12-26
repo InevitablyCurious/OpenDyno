@@ -6,10 +6,10 @@
 // the top with scroll compensation; sticky-bottom within 24px; a "N new ↓" pill
 // when scrolled away; append past a seq watermark, never a rebuild (a rebuild
 // resets scroll); a one-shot flash only (never height/margin/transform), static
-// under prefers-reduced-motion. A running cell's totals are marked provisional.
+// under prefers-reduced-motion.
 //
-// This entry holds the render and the row painters; state, phases, history and
-// backend helpers live in ./live/*.js and are re-exported from here.
+// This entry holds the render and the row painters; state, history and backend
+// helpers live in ./live/*.js and are re-exported from here.
 
 import { esc, nul } from "../board.js";
 import {
@@ -61,7 +61,6 @@ import {
 // ── THE PUBLIC SURFACE ── moved symbols are re-exported explicitly, so
 // panels/live.js stays the one import path.
 export { EVENT_KINDS };
-export { phaseIndex, chunkOf, spine, provisional } from "./live/phases.js";
 export { feedSelection, readCell } from "./live/history.js";
 export {
   setFeedTab,
@@ -91,8 +90,7 @@ export function clearKinds() {
 }
 
 /**
- * The card is the event feed, full width (the spine and counters live on the
- * gate wall).
+ * The card is the event feed, full width.
  */
 export function renderLive(board) {
   // The card follows the cell strip (panels/cells.js); history.js keeps the

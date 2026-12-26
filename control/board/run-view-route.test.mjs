@@ -77,7 +77,7 @@ test("GET /api/run-view on an archived run → { ok:true, view } with the per-ce
   assert.ok(Array.isArray(view.sources), "view.sources is an array");
   assert.deepEqual(
     view.sources.map((s) => s.id).sort(),
-    ["cost", "gate-suite", "live-stream", "opencode-serve", "run-log", "status-stream"],
+    ["cost", "gate-suite", "live-stream", "opencode-serve", "run-log", "status-stream", "timeline"],
   );
   for (const s of view.sources) {
     assert.equal(typeof s.ok, "boolean");

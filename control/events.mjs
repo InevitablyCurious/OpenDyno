@@ -163,12 +163,28 @@ function fromPart(base, part, time) {
       if (Number.isFinite(t.reasoning)) bits.push(`think ${t.reasoning}`);
       base.name = "step";
       base.detail = bits.join(" · ") || "step finished";
+      base.context = contextOf(t);
       return base;
     }
 
     default:
       return null;
   }
+}
+
+/**
+ * How full the context was, in tokens: `sent` is what the step was given, `used`
+ * what it had grown to when the step ended. Counted the way the compaction rule
+ * counts it (harness/context_budget.py message_context_tokens), so a line drawn
+ * from it crosses the rule's line exactly when the rule does. The cached part is
+ * nearly all of it: `input` alone read 5 where the context held 9,249. null when
+ * the step stated no size (an aborted one).
+ */
+function contextOf(t) {
+  const n = (v) => (Number.isFinite(v) ? v : 0);
+  const sent = n(t.input) + n(t.cache?.read) + n(t.cache?.write);
+  const used = Number.isFinite(t.total) && t.total > 0 ? t.total : sent + n(t.output);
+  return used > 0 ? { sent, used } : null;
 }
 
 /**
