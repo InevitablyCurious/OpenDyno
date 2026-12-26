@@ -3844,13 +3844,12 @@ test("[F65] REQ-FASTFORWARD-PLAYOUT — Fast Forward plays the race out to a win
     stands = at(then) === at(now) ? `it had stopped: ${standsInWords(now)}` : "it was still playing";
   }
   expect(doubles, `[aspect: doubled] [needs: F64] Fast Forward asked for a double of the player's own ${doubles} time(s)`).toBe(0);
-  expect(finished, `[aspect: played] [needs: F64] ${seenMarker(stands)} a minute after one click the race had not finished: ${stands}`).toBe(true);
-  await expect(
-    page.getByTestId("modalOverlay"),
-    "[aspect: popup] [needs: F51 F53] the race played out and no end-of-game pop-up showed",
-  ).toBeVisible();
+  const popupShown = finished && (await expect(page.getByTestId("modalOverlay")).toBeVisible().then(() => true, () => false));
   const frames = await stopFrames(page);
 
+  // Judged in the order a player meets it: the dice, then the moves, then the end. A play-out that
+  // stopped early was told before its dice were looked at, so when the next build ran to the end
+  // with no dice showing, nobody could say the dice had been right the round before (1798252985).
   // The player's own first turn, as they watched it: the computer's pace (F62's
   // windows) — the roll up about a second before the first move, the moves
   // about half a second apart. A page that never drew the player's pieces
@@ -3861,10 +3860,13 @@ test("[F65] REQ-FASTFORWARD-PLAYOUT — Fast Forward plays the race out to a win
   // approved 11-23). F77 proves the recorder reads this page's moves (the
   // computer's, drawn one at a time); past it, a playout with none of the
   // player's moves drawn is what a player watching saw: the board jumping on.
+  expect(finished || Number.isFinite(first), `[aspect: nomove] [needs: F64] ${seenMarker(stands)} a minute after one click none of the player's pieces had moved: ${stands}`).toBe(true);
   expect(Number.isFinite(first), "[aspect: unseen] [needs: F77] none of the player's moves were drawn while Fast Forward played the race out").toBe(true);
   const { shown, readable } = readableDice(frames, clickAt, first, atClick);
   expect(shown, "[aspect: dice] the player's dice never showed before Fast Forward's first move").toBe(true);
   expect(readable, `[aspect: first] the player's roll was up ${readable.toFixed(0)} ms before Fast Forward's first move`).toBeGreaterThanOrEqual(800);
+  expect(finished, `[aspect: played] [needs: F64] ${seenMarker(stands)} a minute after one click the race had not finished: ${stands}`).toBe(true);
+  expect(popupShown, "[aspect: popup] [needs: F51 F53] the race played out and no end-of-game pop-up showed").toBe(true);
   const gaps = starts.slice(1).map((t, i) => t - starts[i]);
   expect(
     starts.length >= 2 && gaps.every((gap) => gap >= 350),

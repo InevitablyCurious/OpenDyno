@@ -3482,6 +3482,10 @@
     "F67.nodouble": {
       "first": "In a race where the computer offers a double when I click End Turn, I clicked Fast Forward instead, and it played on without offering. I expect its turn to go the same way under Fast Forward: it decides on its double before it rolls. When it offers one, the play stops and the offer shows; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward, until I click it again, whether or not I've rolled.",
       "repeat": "I clicked Fast Forward again in a race where the computer offers a double when I click End Turn, and it still played on without offering. I expect its turn to go the same way under Fast Forward: it decides on its double before it rolls. When it offers one, the play stops and the offer shows; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward, until I click it again, whether or not I've rolled."
+    },
+    "F65.nomove": {
+      "first": "I clicked Fast Forward once and sat back, and a minute later none of my pieces had moved — {seen|it had stopped}. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last.",
+      "repeat": "I clicked Fast Forward once again, and a minute later still none of my pieces had moved — {seen|it had stopped}. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last."
     }
   }
 }

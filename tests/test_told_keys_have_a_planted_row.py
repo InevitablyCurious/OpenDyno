@@ -266,7 +266,6 @@ PINNED_GAPS = frozenset({
     "F65.between",
     "F65.dice",
     "F65.first",
-    "F65.played",
     "F65.popup",
     "F65.unseen",
     "F66",
