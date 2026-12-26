@@ -75,13 +75,15 @@ def test_every_member_keeps_its_own_specific_line() -> None:
 def test_a_part_whose_picture_is_wrong_is_told_once_as_its_general_line() -> None:
     msg = _list([BIG, BETWEEN, SIZE])
     assert msg.count(FASTFORWARD["line"]) == 1
-    assert "about half a second apart" not in msg.replace(FASTFORWARD["line"], "")
+    assert "The spec has Fast Forward play both sides" not in msg.replace(
+        FASTFORWARD["line"], ""
+    )
 
 
 def test_a_part_that_is_close_is_told_its_details_not_the_general_line() -> None:
     msg = _list([BETWEEN])
     assert FASTFORWARD["line"] not in msg
-    assert "about half a second apart" in msg
+    assert "The spec has Fast Forward play both sides" in msg
 
 
 def test_a_general_line_is_never_fixed_while_its_part_still_fails() -> None:

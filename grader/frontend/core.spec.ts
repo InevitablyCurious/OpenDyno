@@ -1269,7 +1269,7 @@ test("[F63] REQ-OPENING — the opening dice carry whose they are", async ({ pag
 // page has finished showing it (grader/meta/README.md "gate on the screen"),
 // so the state only ever says that a turn happened; the frames say how it
 // looked.
-type PaceFrame = { t: number; dice: string; tones: string; pieces: string; locs: string };
+type PaceFrame = { t: number; dice: string; tones: string; pieces: string; locs: string; other?: { pieces: string; locs: string } };
 
 // THE FACE OF A DIE IS WHAT IT SHOWS, NEVER ITS COLOUR. "The computer's dice came
 // up" is read as the faces changing after End Turn, and twice a repaint of the
@@ -1325,10 +1325,12 @@ async function readFaces(page: Page): Promise<void> {
   });
 }
 
-async function recordFrames(page: Page, color: Player): Promise<void> {
+// `other` records the other side's pieces beside these, for a stretch both sides play in.
+async function recordFrames(page: Page, color: Player, other?: Player): Promise<void> {
   await readFaces(page);
-  await page.evaluate((color) => {
-    type Frame = { t: number; dice: string; tones: string; pieces: string; locs: string };
+  await page.evaluate(({ color, other }) => {
+    type Pieces = { pieces: string; locs: string };
+    type Frame = { t: number; dice: string; tones: string; other?: Pieces } & Pieces;
     const frames: Frame[] = [];
     const w = window as unknown as { __pace: { frames: Frame[]; on: boolean } };
     w.__pace = { frames, on: true };
@@ -1338,25 +1340,28 @@ async function recordFrames(page: Page, color: Player): Promise<void> {
       const ox = board?.x ?? 0;
       const oy = board?.y ?? 0;
       const { dice, tones } = (window as any).__dice() as { dice: string; tones: string };
-      const drawn = [...document.querySelectorAll(`[data-testid="checker"][data-color="${color}"]`)].filter((el) =>
-        (el as HTMLElement).checkVisibility(),
-      );
-      const pieces = drawn
-        .map((el) => {
-          const r = el.getBoundingClientRect();
-          return `${Math.round((r.x + r.width / 2 - ox) / 4)}:${Math.round((r.y + r.height / 2 - oy) / 4)}`;
-        })
-        .sort()
-        .join("|");
-      const locs = drawn
-        .map((el) => (el as HTMLElement).dataset.loc ?? "")
-        .sort()
-        .join("|");
-      frames.push({ t: performance.now(), dice, tones, pieces, locs });
+      const of = (side: string): Pieces => {
+        const drawn = [...document.querySelectorAll(`[data-testid="checker"][data-color="${side}"]`)].filter((el) =>
+          (el as HTMLElement).checkVisibility(),
+        );
+        const pieces = drawn
+          .map((el) => {
+            const r = el.getBoundingClientRect();
+            return `${Math.round((r.x + r.width / 2 - ox) / 4)}:${Math.round((r.y + r.height / 2 - oy) / 4)}`;
+          })
+          .sort()
+          .join("|");
+        const locs = drawn
+          .map((el) => (el as HTMLElement).dataset.loc ?? "")
+          .sort()
+          .join("|");
+        return { pieces, locs };
+      };
+      frames.push({ t: performance.now(), dice, tones, ...of(color), ...(other ? { other: of(other) } : {}) });
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
-  }, color);
+  }, { color, other });
 }
 
 // The page's clock and the dice drawn at this very moment: what was up when a
@@ -3790,7 +3795,7 @@ test("[F65] REQ-FASTFORWARD-PLAYOUT — Fast Forward plays the race out to a win
   test.setTimeout(120_000);
   // A short race both sides play: white one piece on each of 1, 2 and 3,
   // black one on each of 22, 23 and 24, the rest borne off. The rolls are
-  // fixed — the player 2-1, the computer 2-1, the player 6-5 — so the
+  // fixed — the player 2-1, the computer 3-2, the player 6-5 — so the
   // play-out takes three turns, the computer's among them, and the player wins
   // on their second. One click, then only watching. Who wins is not the
   // point: a page whose rolls come out otherwise still has to finish.
@@ -3805,13 +3810,13 @@ test("[F65] REQ-FASTFORWARD-PLAYOUT — Fast Forward plays the race out to a win
   });
   await page.reload();
   await boardUp(page, "after I reloaded the page");
-  for (const dice of [[2, 1], [2, 1], [6, 5]]) await postJson(page, "/api/debug/roll", { dice });
+  for (const dice of [[2, 1], [3, 2], [6, 5]]) await postJson(page, "/api/debug/roll", { dice });
   const button = page.getByTestId("fastForwardBtn");
   await expect(button, "[aspect: noff] [needs: F64]").toBeVisible();
   await waitForBoardSettled(page);
 
   // Record every frame of the play-out: the dice drawn and the player's pieces.
-  await recordFrames(page, "white");
+  await recordFrames(page, "white", "black");
   await page.waitForTimeout(200);
   const { at: clickAt, dice: atClick } = await diceNow(page);
   // Fast Forward never offers a double of the player's own (chunk-04-l3): the
@@ -3864,6 +3869,23 @@ test("[F65] REQ-FASTFORWARD-PLAYOUT — Fast Forward plays the race out to a win
   expect(
     starts.length >= 2 && gaps.every((gap) => gap >= 350),
     `[aspect: between] Fast Forward's moves for the player started ${starts.length < 2 ? "together" : gaps.map((g) => `${g.toFixed(0)} ms`).join(", ") + " apart"}`,
+  ).toBe(true);
+
+  // The computer's turn between the player's two, at the same pace ("for each side in turn, at
+  // the computer's own pace"). F62 and F77 watch the turn it takes after End Turn, which a page
+  // can play by another road than this one.
+  const theirs = frames.map((f) => ({ ...f, ...(f.other ?? { pieces: "", locs: "" }) }));
+  const { starts: aiStarts, first: aiFirst } = moveStarts(theirs, clickAt);
+  expect(Number.isFinite(aiFirst), "[aspect: aibetween] [needs: F62 F77] the computer's moves under Fast Forward were never drawn").toBe(true);
+  const handedOver = Math.max(clickAt, ...starts.filter((t) => t < aiFirst));
+  const upThen = [...frames].reverse().find((f) => f.t <= handedOver)?.dice ?? "";
+  const roll = readableDice(frames, handedOver, aiFirst, upThen);
+  expect(roll.shown, "[aspect: aidice] [needs: F62] the computer's dice never showed before its first move under Fast Forward").toBe(true);
+  expect(roll.readable, `[aspect: aifirst] [needs: F62] the computer's roll was up ${roll.readable.toFixed(0)} ms before its first move under Fast Forward`).toBeGreaterThanOrEqual(800);
+  const aiGaps = aiStarts.slice(1).map((t, i) => t - aiStarts[i]);
+  expect(
+    aiStarts.length >= 2 && aiGaps.every((gap) => gap >= 350),
+    `[aspect: aibetween] [needs: F77] the computer's moves under Fast Forward started ${aiStarts.length < 2 ? "together" : aiGaps.map((g) => `${g.toFixed(0)} ms`).join(", ") + " apart"}`,
   ).toBe(true);
 });
 
@@ -4005,16 +4027,22 @@ test("[F67] REQ-FASTFORWARD-DOUBLE — a computer double stops Fast Forward unti
     // one (run 1794568362's page said "double" on its own button and messages
     // while its computer never offered, and F67 went on to judge a stop that had
     // nothing to stop for). It waits on the computer offering at all (G24).
-    await expect
+    let offered = false;
+    const shown = await expect
       .poll(
-        async () =>
-          /double|offer/i.test(await shownDoubleText(page)) && (await readState(page)).phase === "doubleOffered",
-        {
-          message: "[aspect: offer] [needs: F49 G12 G24] nothing on screen said the computer was doubling",
-          timeout: 15_000,
+        async () => {
+          const waiting = (await readState(page)).phase === "doubleOffered";
+          offered ||= waiting;
+          return waiting && /double|offer/i.test(await shownDoubleText(page));
         },
+        { timeout: 15_000 },
       )
-      .toBe(true);
+      .toBe(true)
+      .then(() => true, () => false);
+    // The same race, handed over with End Turn, drew the offer from this server (offerRace): a
+    // computer that only plays on here takes its turn by another road under Fast Forward.
+    expect(offered, "[aspect: nodouble] [needs: F49 G12 G24] the computer's turn under Fast Forward went by without the double it offers after End Turn").toBe(true);
+    expect(shown, "[aspect: offer] [needs: F49 G12 G24] nothing on screen said the computer was doubling").toBe(true);
     // Stopped: while the offer waits, nothing plays on — a button the player can
     // see does not read Pause. A hidden button's leftover text is not on screen
     // (run 1793627441 hid it with "Pause" inside, and the player was told the
@@ -4034,7 +4062,7 @@ test("[F67] REQ-FASTFORWARD-DOUBLE — a computer double stops Fast Forward unti
       .toBe("white")
       .then(() => true, () => false);
     const stands = cameBack ? "" : standsInWords(await readState(page));
-    expect(cameBack, `[aspect: frozen] [needs: G20] ${seenMarker(stands)} after the double was taken the turn never came back to the player: ${stands}`).toBe(true);
+    expect(cameBack, `[aspect: frozen] [needs: G20 F90] ${seenMarker(stands)} after the double was taken the turn never came back to the player: ${stands}`).toBe(true);
 
     // Stays stopped: nothing plays by itself, and the button is back, reading Fast Forward.
     await page.waitForTimeout(2_000);

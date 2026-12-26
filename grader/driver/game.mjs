@@ -516,8 +516,10 @@ export async function playGame(options) {
   async function waitForComputerDone() {
     const deadline = Date.now() + stepTimeoutMs;
     let accepted = false;
+    let last = null;
     while (Date.now() < deadline) {
       const s = await rt.readState(baseUrl);
+      last = s;
       notePhase(s);
       if (s.winner) return s;
       if (s.turn === "white" && s.phase === "roll") return s;
@@ -534,7 +536,13 @@ export async function playGame(options) {
       }
       await sleep(150);
     }
-    throw new Error(`computer turn timed out after ${stepTimeoutMs}ms`);
+    // Where it stood and what came before it, for the player's words (whole-game.spec.ts).
+    const rolled = last?.phase === "move" && (last?.dice ?? []).length > 0;
+    throw new Error(
+      `computer turn timed out after ${stepTimeoutMs}ms` +
+        `${accepted ? " once its double was taken" : ""}` +
+        `${last?.turn === "black" && last?.phase !== "doubleOffered" ? (rolled ? ` left=[${last.remainingDice ?? []}]` : " before it rolled") : ""}`,
+    );
   }
 
   // The computer's turn is page-driven (runAi animates for seconds after

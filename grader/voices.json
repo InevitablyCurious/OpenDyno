@@ -16,6 +16,8 @@
     "F63.owner",
     "F65.between",
     "F65.first",
+    "F65.aifirst",
+    "F65.aibetween",
     "F68",
     "F69",
     "F77.between",

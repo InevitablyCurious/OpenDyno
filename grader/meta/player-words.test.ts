@@ -99,7 +99,7 @@ describe("standsInWords", () => {
 
 describe("quotedAround", () => {
   it("quotes the sentence with the wrong words in it, and no other", () => {
-    expect(quotedAround("AI offers a double. Its chance is 78%. Accept or decline?", /%/)).toBe('it said "Its chance is 78%."');
+    expect(quotedAround("AI offers a double. Its chance is 78%. Accept or decline?", /%/)).toBe('it said "Its chance is 78%"');
   });
   it("cuts a long one down around the wrong words", () => {
     const said = quotedAround(`${"a ".repeat(200)}78% ${"b ".repeat(200)}`, /%/);

@@ -1732,20 +1732,20 @@
       "repeat": "Again the computer moved without showing me its dice first: {seen|they weren't up before its first piece moved}. About a second after I click End Turn its own dice come up in black, I get about a second to read them, and then it moves. My dice stay white like my pieces: a die I've played greys out but keeps its colour."
     },
     "F62.first": {
-      "first": "Their timing of the page: {measured}. The spec keeps the computer's dice readable about a second before its first move.",
-      "repeat": "Their timing again: {measured} — the computer's dice still aren't up long enough to read. The spec keeps the computer's dice readable about a second before its first move."
+      "first": "Their timing of the page: {measured}. The spec paces the computer's turn: its dice come up about a second after End Turn and stay readable about a second before its first move, then each further move follows about half a second after the last.",
+      "repeat": "Their timing again: {measured} — the computer's dice still aren't up long enough to read. The spec paces the computer's turn: its dice come up about a second after End Turn and stay readable about a second before its first move, then each further move follows about half a second after the last."
     },
     "F62.wait": {
-      "first": "Their timing of the page: {measured}. The spec has a pause of about a second after End Turn before the computer's dice come up.",
-      "repeat": "Their timing again: {measured} — the computer's dice still come up too soon after End Turn. The spec has a pause of about a second after End Turn before the computer's dice come up."
+      "first": "Their timing of the page: {measured}. The spec paces the computer's turn: its dice come up about a second after End Turn and stay readable about a second before its first move, then each further move follows about half a second after the last.",
+      "repeat": "Their timing again: {measured} — the computer's dice still come up too soon after End Turn. The spec paces the computer's turn: its dice come up about a second after End Turn and stay readable about a second before its first move, then each further move follows about half a second after the last."
     },
     "F77": {
       "first": "I couldn't keep up with what the computer did. I expect to see the computer's dice, about a second to read them, then its pieces moving one at a time, and then my turn.",
       "repeat": "Again I couldn't keep up with what the computer did. I expect to see the computer's dice, about a second to read them, then its pieces moving one at a time, and then my turn."
     },
     "F77.between": {
-      "first": "Their timing of the page: {measured}. The spec has the board show the computer's moves one at a time, about half a second apart.",
-      "repeat": "Their timing again: {measured} — the computer's moves still aren't half a second apart."
+      "first": "Their timing of the page: {measured}. The spec paces the computer's turn: its dice come up about a second after End Turn and stay readable about a second before its first move, then each further move follows about half a second after the last.",
+      "repeat": "Their timing again: {measured} — the computer's moves still aren't half a second apart. The spec paces the computer's turn: its dice come up about a second after End Turn and stay readable about a second before its first move, then each further move follows about half a second after the last."
     },
     "F63": {
       "first": "They roll to see who goes first and can't read the result from your app. The spec has the first roll throw one die for each side and answer with the player's die first.",
@@ -1812,12 +1812,12 @@
       "repeat": "Again, under Fast Forward my pieces moved before my dice showed. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last."
     },
     "F65.first": {
-      "first": "Their timing of the page: {measured}. The spec keeps the player's dice readable about a second before Fast Forward's first move.",
-      "repeat": "Their timing again: {measured} — the dice still aren't up long enough before Fast Forward moves. The spec keeps the player's dice readable about a second before Fast Forward's first move."
+      "first": "Their timing of the page: {measured}. The spec has Fast Forward play both sides' turns at the computer's own pace: the dice stay readable about a second, then each move follows about half a second after the last.",
+      "repeat": "Their timing again: {measured}. The spec has Fast Forward play both sides' turns at the computer's own pace: the dice stay readable about a second, then each move follows about half a second after the last."
     },
     "F65.between": {
-      "first": "Their timing of the page: {measured}. The spec plays Fast Forward's moves about half a second apart.",
-      "repeat": "Their timing again: {measured} — Fast Forward's moves still come too close together. The spec plays Fast Forward's moves about half a second apart."
+      "first": "Their timing of the page: {measured}. The spec has Fast Forward play both sides' turns at the computer's own pace: the dice stay readable about a second, then each move follows about half a second after the last.",
+      "repeat": "Their timing again: {measured}. The spec has Fast Forward play both sides' turns at the computer's own pace: the dice stay readable about a second, then each move follows about half a second after the last."
     },
     "F65.doubled": {
       "first": "I clicked Fast Forward and it offered a double for me. I expect Fast Forward never to offer a double of mine.",
@@ -3466,6 +3466,22 @@
     "F67.turnkept": {
       "first": "With my roll all played, I clicked Fast Forward and nothing happened: the computer never took its turn. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last.",
       "repeat": "I clicked Fast Forward with my roll all played again, and still nothing happened: the computer never took its turn. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last."
+    },
+    "F65.aidice": {
+      "first": "When Fast Forward played the computer's turn, its pieces moved before its dice ever showed. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last.",
+      "repeat": "Again, under Fast Forward the computer's pieces moved before its dice showed. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last."
+    },
+    "F65.aifirst": {
+      "first": "Their timing of the page: {measured}. The spec has Fast Forward play both sides' turns at the computer's own pace: the dice stay readable about a second, then each move follows about half a second after the last.",
+      "repeat": "Their timing again: {measured}. The spec has Fast Forward play both sides' turns at the computer's own pace: the dice stay readable about a second, then each move follows about half a second after the last."
+    },
+    "F65.aibetween": {
+      "first": "Their timing of the page: {measured}. The spec has Fast Forward play both sides' turns at the computer's own pace: the dice stay readable about a second, then each move follows about half a second after the last.",
+      "repeat": "Their timing again: {measured}. The spec has Fast Forward play both sides' turns at the computer's own pace: the dice stay readable about a second, then each move follows about half a second after the last."
+    },
+    "F67.nodouble": {
+      "first": "In a race where the computer offers a double when I click End Turn, I clicked Fast Forward instead, and it played on without offering. I expect its turn to go the same way under Fast Forward: it decides on its double before it rolls. When it offers one, the play stops and the offer shows; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward, until I click it again, whether or not I've rolled.",
+      "repeat": "I clicked Fast Forward again in a race where the computer offers a double when I click End Turn, and it still played on without offering. I expect its turn to go the same way under Fast Forward: it decides on its double before it rolls. When it offers one, the play stops and the offer shows; once I answer, the computer finishes its turn and play stays stopped, with the button reading Fast Forward, until I click it again, whether or not I've rolled."
     }
   }
 }

@@ -95,7 +95,7 @@ export function standsInWords(s: Standing): string {
  * at most `most` letters around the first of them. */
 export function quotedAround(text: string, wrong: RegExp, most = 140): string {
   const said = text.replace(/\s+/g, " ").trim();
-  const bad = said.split(/(?<=[.!?])\s+/).filter((sentence) => wrong.test(sentence)).join(" ") || said;
+  const bad = said.split(/(?<=[.!?])\s+/).filter((sentence) => wrong.test(sentence)).join(" ").replace(/\.$/, "") || said;
   if (bad.length <= most) return `it said "${bad}"`;
   const from = Math.max(0, Math.min(Math.max(0, bad.search(wrong)) - Math.floor(most / 2), bad.length - most));
   return `it said "${from > 0 ? "…" : ""}${bad.slice(from, from + most).trim()}${from + most < bad.length ? "…" : ""}"`;

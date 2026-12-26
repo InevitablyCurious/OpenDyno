@@ -47,11 +47,36 @@ function parseDriverJson(stdout: string): DriverResult | null {
   return null;
 }
 
+/** A stop in the computer's turn, or null: what it did and where it stood. */
+function theirTurnInWords(failureText: string): string | null {
+  // The driver waits for a button to take the computer's double with (driver/game.mjs).
+  if (/\bwaiting for getByRole\(.{1,20}name: \/\\baccept/.test(failureText)) {
+    return "the computer offered me a double and no button came up to answer it";
+  }
+  if (!/\bcomputer turn timed out\b/.test(failureText)) return null;
+  const taken = /\bonce its double was taken\b/.test(failureText);
+  const left = /\bleft=\[([\d,]*)\]/.exec(failureText)?.[1];
+  const stood = /\bbefore it rolled\b/.test(failureText)
+    ? ": it never rolled"
+    : left
+      ? `: it stopped with ${left.split(",").join(", ")} still to play`
+      : "";
+  return `${taken ? "I took the computer's double and it" : "the computer"} never finished its turn${stood}`;
+}
+
 /** Turn the driver's failure into a player-voiced "what I saw" phrase. */
 function stoppedMessage(result: DriverResult): string {
   const failureText = String(result.failureText ?? "");
   const lastStep = result.stepLog?.length ? result.stepLog[result.stepLog.length - 1] : null;
   const parts: string[] = [];
+
+  // What the computer did after the player's turn is told as that: "on my turn, … the computer
+  // never finished its turn" (run 1798242819) said two things at once.
+  const theirs = theirTurnInWords(failureText);
+  if (theirs) {
+    const mine = lastStep?.turn === "white" && Array.isArray(lastStep.dice) && lastStep.dice.length > 0;
+    return mine ? `after I rolled ${lastStep.dice!.join(", ")}, ${theirs}` : theirs;
+  }
 
   const turn = lastStep?.turn ?? /\bturn=(white|black)\b/.exec(failureText)?.[1];
   if (turn === "white") {
@@ -82,15 +107,12 @@ function stoppedMessage(result: DriverResult): string {
     // (run 1798226143, a page that takes no click on the bar).
     [/\bno hints appeared when I picked up the piece on 0\b/, "I had a piece on the bar and clicked it, and no hint showed where it could come back in"],
     [/\bno hints appeared\b/, `when I picked up ${pickedUp(failureText)}, the game showed me no move to make`],
-    // The driver waits for a button to take the computer's double with (driver/game.mjs).
-    [/\bwaiting for getByRole\(.{1,20}name: \/\\baccept/, "the computer offered me a double and no button came up to answer it"],
     [/\bno POST \/api\/move\b/, "I clicked a piece to move it and it never moved"],
     [/\bno POST \/api\/roll\b/, "I pressed Roll and the dice never came up"],
     [/\bRoll button never became enabled\b/, "it was time to roll and I couldn't press Roll"],
     [/\bEnd Turn button never became enabled\b/, "I'd played my roll and couldn't press End Turn"],
     [/\bscreen disagrees with state\b/, "the board on screen didn't match the game"],
     [/\bstuck: state unchanged\b/, "the game stopped moving"],
-    [/\bcomputer turn timed out\b/, "the computer never finished its turn"],
     [/\bglobal clock exceeded\b/, "the game went on without ever ending"],
     [/\bpage did not render the state\b/, "the board never caught up with the game"],
     [/\bwin popup not shown\b/, "the game ended but never told me I won"],
