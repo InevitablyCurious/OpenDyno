@@ -107,7 +107,10 @@ async function shoot(page: Page, desk: Page, fresh: boolean, until: number): Pro
     }
     const points = PIECE >= POINTS_FROM ? await lookAtPoints(page, desk) : undefined;
     const controls = beside().length ? await lookAtControls(page, desk, beside()) : undefined;
-    const names = PIECE >= INFO_FROM ? await namesBeside(page, COUNTS, [...BUTTONS, ...PLACED.filter((n) => !COUNTS.includes(n))], NAME_REACH) : undefined;
+    const others = [...BUTTONS, ...PLACED.filter((n) => !COUNTS.includes(n))];
+    const names = PIECE >= INFO_FROM ? await namesBeside(page, COUNTS, others, NAME_REACH) : undefined;
+    // The cube's own words, asked apart: its number is no neighbour of the scores' and pips'.
+    if (names) names.cubeVal = (await namesBeside(page, [...COUNTS, "cubeVal"], others.filter((n) => n !== "cube"), NAME_REACH)).cubeVal ?? "";
     const checkers = PIECE >= CHECKERS_FROM ? await lookAtCheckers(page, desk) : undefined;
     const boxes = controls && BUTTONS.flatMap((n) => (controls[n] ? [controls[n].box] : []));
     const panel = boxes?.length ? await coloursAround(page, desk, boxes) : undefined;

@@ -112,8 +112,8 @@ test("[P509] REQ-COLOUR — the buttons are the spec's colours, and others when 
   onEachScreen(sight, (shot) => {
     const W = "[needs: P102 P501 P502 P508]", CAN = ["#4AA3FF", "#05233F"], CANNOT = ["#2C3E52", "#5F7286"];
     for (const c of buttons(shot)) {
-      // At the start of a game there is nothing to undo and no turn to end. The rest are as the page has them.
-      const shut = c.name === "undoBtn" || c.name === "endTurnBtn" ? " at the start of a game, when it can't be used" : c.usable ? "" : ", and can't be used";
+      // At the start of a game nothing can be doubled or undone and there is no turn to end. The rest are as the page has them.
+      const shut = c.name === "doubleBtn" || c.name === "undoBtn" || c.name === "endTurnBtn" ? " at the start of a game, when it can't be used" : c.usable ? "" : ", and can't be used";
       const [face, ink] = shut || sameColour(c.face.hex, CANNOT[0]) ? CANNOT : CAN;
       if (!sameColour(c.face.hex, face)) fail(`[aspect: colour] ${W} ${called(c.name)} is ${c.face.share >= 0.3 ? c.face.hex : "many colours"}${shut}`);
       if (!sameColour(c.ink, ink)) fail(`[aspect: colour] ${W} the words on ${called(c.name)} are ${c.ink}${shut}`);

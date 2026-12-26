@@ -155,7 +155,7 @@ select { flex: 1; min-width: 0; background: var(--bg); color: var(--text); }
   color: #05233F; display: flex; flex-direction: column; align-items: center; justify-content: center;
 }
 .cubeval { font-size: 20px; font-weight: 800; line-height: 1; }
-.cubeowner { font-size: 10px; }
+.cubename, .cubeowner { font-size: 10px; }
 .dice { display: flex; gap: 10px; }
 .die {
   width: 40px; height: 40px; border-radius: 9px;

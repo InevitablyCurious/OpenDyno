@@ -3291,6 +3291,10 @@
       "first": "I can't tell what the numbers on the right are: {seen|they have no names}. I expect each score and pip count to have its name beside it, saying what it is and whose it is, like \"Your score\" or \"Computer's pips\".",
       "repeat": "I still can't tell what the numbers on the right are: {seen|they have no names}. I expect each score and pip count to have its name beside it, saying what it is and whose it is, like \"Your score\" or \"Computer's pips\"."
     },
+    "P612.cubename": {
+      "first": "I can't tell which number is the doubling cube: {seen|there's a number on the right}, and nothing by it says what it is. I expect the cube to have its name beside it, like \"Cube\".",
+      "repeat": "I still can't tell which number is the doubling cube: {seen|there's a number on the right}, and nothing by it says what it is. I expect the cube to have its name beside it, like \"Cube\"."
+    },
     "G24.offeredcube": {
       "first": "Their checks of your server: {measured}. An offered double changes nothing on the cube until it's taken: then it's worth twice as much, and whoever took it owns it.",
       "repeat": "Their checks again: {measured}. An offered double changes nothing on the cube until it's taken: then it's worth twice as much, and whoever took it owns it."

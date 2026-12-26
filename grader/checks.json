@@ -1020,7 +1020,7 @@
     "P509": {
       "name": "The buttons' colours",
       "what": "The buttons and their words are the colours the spec gives, and the other two where a button can't be used.",
-      "how": "Reads the colour most of each button is painted in and the colour of its words. At the start of a game Undo and End Turn can't be used; the rest are as the page has them.",
+      "how": "Reads the colour most of each button is painted in and the colour of its words. At the start of a game Double, Undo and End Turn can't be used; the rest are as the page has them.",
       "looks": "page"
     },
     "P510": {
@@ -1115,8 +1115,8 @@
     },
     "P612": {
       "name": "The scores and pip counts have their names",
-      "what": "Each score and pip count has words beside it that say what it is and whose it is.",
-      "how": "Reads the words in each number's own part of the page and those nearer to it than to the other numbers, within 40 px; fails when they don't say score or pips, or don't say whose.",
+      "what": "Each score and pip count has words beside it that say what it is and whose it is, and the cube has its name.",
+      "how": "Reads the words in each number's own part of the page and those nearer to it than to the other numbers, within 40 px; fails when they don't say score or pips, or don't say whose, and when none near the cube's number say it's the cube ([aspect: cubename]).",
       "looks": "page"
     },
     "P611": {

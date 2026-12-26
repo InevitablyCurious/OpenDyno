@@ -7,7 +7,7 @@ import { fail, unmeasured, type Rect } from "./look.ts";
 import { right } from "./layout.ts";
 import { EXACT_PX, RANGE_PX, FRAME_PX, LIMITS } from "./limits.ts";
 import { nothing, sameColour, seen } from "./rules.ts";
-import { CHANGED, INFO, onEachScreen, size, test, type Shot, type Sight } from "./sight.ts";
+import { CHANGED, INFO, note, onEachScreen, size, test, type Shot, type Sight } from "./sight.ts";
 
 /** What a player calls each part. */
 const CALLED: Record<string, string> = {
@@ -137,15 +137,23 @@ test("[P610] REQ-TEXT — the panel's text is the spec's colour", ({ sight }) =>
 /** Whose a number is, and what it counts, in the words a page may use for them. */
 const WHOSE = { White: /\b(you|your|yours|me|my|mine|white|player|human)\b/i, Black: /\b(computer|comp|ai|a\.i|black|opponent|cpu|bot|its|their)\b/i };
 const WHAT = { score: /\b(scores?|points?|won|wins?)\b/i, pip: /\bpips?\b/i };
+/** The cube, by any of its names. */
+const CUBE = /\b(cube|doubling|doubler|stakes?)\b/i;
 
 test("[P612] REQ-NAMES — each score and pip count has its name beside it", ({ sight }) => {
   onEachScreen(sight, (shot) => {
-    const missing = Object.entries(shot.names ?? {}).flatMap(([name, words]) => {
+    const { cubeVal, ...counts } = shot.names ?? {};
+    const value = shot.controls?.cube;
+    const unnamed = cubeVal !== undefined && value && !CUBE.test(cubeVal)
+      ? `[aspect: cubename] [needs: P102 P601 P602] [seen: there's ${value.words ? `"${value.words.slice(0, 30)}"` : "a number"} on the right] nothing within reach of the cube's number says it is the cube: ${cubeVal ? `"${cubeVal.slice(0, 40)}"` : "no words at all"}`
+      : null;
+    const missing = Object.entries(counts).flatMap(([name, words]) => {
       const kind = name.startsWith("pip") ? "pip" : "score", side = name.endsWith("White") ? "White" : "Black";
       const what = WHAT[kind].test(words), whose = WHOSE[side].test(words);
       return what && whose ? [] : [{ called: CALLED[name], fault: !words ? "none" : what ? "whose" : whose ? "what" : "both" }];
     });
-    if (!missing.length) return;
+    if (!missing.length) return unnamed ? fail(unnamed) : undefined;
+    if (unnamed) note(unnamed);
     const list = (all: string[]) => (all.length < 2 ? all.join("") : `${all.slice(0, -1).join(", ")} and ${all[all.length - 1]}`);
     const SAYS: Record<string, [string, string]> = {
       none: ["has no name", "have no names"], whose: ["says what it is, not whose", "say what they are, not whose"],
