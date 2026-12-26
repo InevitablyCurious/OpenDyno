@@ -130,3 +130,19 @@ def test_a_part_told_before_gets_its_specific_lines_not_the_list_again() -> None
         repeat_complaints={R._complaint_id(BIG)},
     )
     assert "Again Fast Forward didn't carry the game through to the end." in still
+
+
+def test_what_broke_is_told_by_its_own_line_never_as_the_whole_list() -> None:
+    # Run 1798251350: a play-out that stopped early headed "these were working last
+    # time, and they're broken now" as the list of all six Fast Forward rules.
+    played = _problem(
+        "[F65] REQ-FASTFORWARD-PLAYOUT — Fast Forward plays the race out to a win",
+        "played",
+    )
+    msg = _list([played], regressions={played["check"]})
+    broke = msg.split("they're broken now")[1]
+    assert "a minute later the game still wasn't over" in broke
+    assert FASTFORWARD["line"] not in msg
+    assert msg.count("a minute later the game still wasn't over") == 1
+    # An ordinary big finding still brings the list after its own line.
+    assert FASTFORWARD["line"] in _list([played])

@@ -1555,7 +1555,14 @@ class FeedbackMixin:
             # five-bullet triangles list three rounds running while its points
             # went from outward-pointing to plain stripes.
             part = cls._general_part(record, among)
-            if part and part not in general_repeat:
+            # WHAT BROKE IS SAID BY ITSELF. Under "these were working last time, and
+            # they're broken now" the whole list of what a part should do says all of
+            # it broke (run 1798251350: one play-out that stopped early, told as six
+            # bullets broken). The finding's own line says what did.
+            broke_now = raw_check in regressions or raw_check in (
+                broke_earlier or set()
+            )
+            if part and part not in general_repeat and not broke_now:
                 # WHAT WAS SEEN GOES FIRST (the operator, 2026-12-25: every message
                 # says what happened and what is expected). The list of what a part
                 # should do said neither which of it was wrong nor what the player
