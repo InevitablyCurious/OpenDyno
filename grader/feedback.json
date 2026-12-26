@@ -3490,6 +3490,10 @@
     "F65.short": {
       "first": "Under Fast Forward the turn goes over with a number still to play — {seen|one of the two was never played}. I expect each side to play every number it can before the turn goes over. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last.",
       "repeat": "Under Fast Forward the turn still goes over with a number left to play — {seen|one of the two was never played}. I expect each side to play every number it can before the turn goes over. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last."
+    },
+    "F101": {
+      "first": "Fast Forward doesn't start from every point in my turn: {seen|at some of them a click on it does nothing}. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last.",
+      "repeat": "Fast Forward still doesn't start from every point in my turn: {seen|at some of them a click on it does nothing}. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last."
     }
   }
 }

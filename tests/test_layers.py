@@ -63,7 +63,8 @@ def test_load_layers_reads_the_map() -> None:
     # REQ-STATE/state.afterRoll added (a roll opens the move phase, 2026-12-24): 233->234.
     # F99 (grey buttons in play) and P612 (names beside the numbers) added (Jerry, 2026-12-24): 234->236.
     # F100 (the half-played turn, out of F47) added (2026-12-25): 236->237.
-    assert len(LAYERS.checks) == 237
+    # F101 (Fast Forward from any point in the turn) added (2026-12-25): 237->238.
+    assert len(LAYERS.checks) == 238
     assert len(LAYERS.stages) == 17
     assert LAYERS.stages[1] == 1  # first look, the board surface
     assert LAYERS.stages[6] == 1  # first look's last stage, the pieces

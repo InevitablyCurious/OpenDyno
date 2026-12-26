@@ -332,6 +332,10 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
         "G53's reference-corpus first-difference line waits on every engine check it subsumes",
         ("with , and , your engine's",),
     ),
+    frozenset({"F66"}): (
+        "a Fast Forward that does nothing from anywhere, or is gone, is F66's; F101 compares the four points of a turn",
+        ("Fast Forward doesn't start from every point in the turn:",),
+    ),
     # ── Two-fact idioms: the same screen read through two checks ──
     frozenset({"F07", "P103"}): (
         "a win pop-up after the computer passed the player's double: the P103 board wait plus the cube/win display F07 judges",

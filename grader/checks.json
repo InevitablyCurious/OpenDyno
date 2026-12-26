@@ -615,6 +615,12 @@
       "how": "In a browser: sets a long race (fifteen a side, all home), clicks Fast Forward and requires the button to read Pause ([aspect: running]); clicks it 250 ms later and requires it to read Fast Forward again ([aspect: label]) and the position unchanged from 2 s to 5 s after ([aspect: paused]); clicks it again and requires Pause ([aspect: running]) and a changed position within 15 s ([aspect: resume]) — unless it stood still with the player's roll used up and the turn still theirs, which is told as Fast Forward stopping at the end of a roll ([aspect: turnend]).",
       "looks": "page"
     },
+    "F101": {
+      "name": "Fast Forward starts from any point in the turn",
+      "what": "One click on Fast Forward plays on from wherever the player's turn stands: before the roll, after it, with one number played, and with the roll all played.",
+      "how": "In a race with every piece home, brings the turn to each of the four points through the server, opens the page fresh and clicks Fast Forward: within eight seconds a piece has moved or the turn has gone over. The line names the points it plays on from and the ones where nothing happens.",
+      "looks": "page"
+    },
     "F67": {
       "name": "A computer double stops Fast Forward until you answer",
       "what": "If the computer offers a double while Fast Forward is running, the play-out stops and stays stopped; after you answer the double it still stays stopped until you click Fast Forward again.",
@@ -1739,6 +1745,7 @@
         "REQ-RESPONSIVE/bearingoff",
         "F64",
         "F66",
+        "F101",
         "F95",
         "G52"
       ]

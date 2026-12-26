@@ -3914,6 +3914,63 @@ test("[F65] REQ-FASTFORWARD-PLAYOUT — Fast Forward plays the race out to a win
   expect(oneAtATime(aiTurn), `[aspect: aibetween] [needs: F77] the computer's moves under Fast Forward started ${spacing(aiTurn)}`).toBe(true);
 });
 
+// ── F101: one click starts it from anywhere in the turn ───────────────────────
+// "Clicking it, at any point in your turn, plays out the rest of the game" (chunk-04-l3). F65
+// clicks before the roll and F67 with the roll all played, a game's stage apart, so a build that
+// did one and not the other was told twice that "nothing happened" with never a word of where it
+// works; its model changed when the button shows (run 1798258935). The four points of a turn,
+// side by side: the line says which go on and which don't.
+test("[F101] REQ-FASTFORWARD-ANYTIME — the play-out begins wherever the roll stands", async ({ page, context }) => {
+  test.setTimeout(120_000);
+  const points = emptyPoints();
+  points[4] = 5; points[5] = 5; points[6] = 5;
+  points[19] = -5; points[20] = -5; points[21] = -5;
+  const moments: [string, number | null][] = [
+    ["before I roll", null],
+    ["once I've rolled and not moved yet", 0],
+    ["with one of my two numbers played", 1],
+    ["with my roll all played", 2],
+  ];
+  const went: string[] = [], stayed: string[] = [], reads = new Set<string>();
+  for (const [when, moves] of moments) {
+    // A window of its own each time: one that Fast Forward is still running in would play on into
+    // the next position.
+    const own = await context.newPage();
+    try {
+      await postJson(page, "/api/new", {});
+      const body = { points, bar: { white: 0, black: 0 }, off: { white: 0, black: 0 }, cube: { value: 1, owner: null }, difficulty: "easy", winner: null, message: "" };
+      if (moves === null) {
+        await setupState(page, { ...body, turn: "white", phase: "roll", dice: [], remainingDice: [] });
+      } else {
+        await seedRolled(page, body, [2, 1]);
+        for (let i = 0; i < moves; i++) {
+          const move = (await readState(page)).legalMoves[0]!;
+          await postJson(page, "/api/move", { from: move.from, to: move.to, die: move.die });
+        }
+      }
+      await own.goto("/");
+      await boardUp(own, "when I opened the game");
+      await waitForBoardSettled(own);
+      const button = own.getByTestId("fastForwardBtn");
+      await expect(button, "[aspect: noff] [needs: F64]").toBeVisible();
+      const goes = (s: ApiState) => JSON.stringify([positionOf(s), s.turn]);
+      const at = goes(await readState(page));
+      await button.click();
+      const on = await expect
+        .poll(async () => goes(await readState(page)), { timeout: 8_000 })
+        .not.toBe(at)
+        .then(() => true, () => false);
+      (on ? went : stayed).push(when);
+      if (!on) reads.add((await button.innerText().catch(() => "")).replace(/\s+/g, " ").trim());
+    } finally {
+      await own.close();
+    }
+  }
+  const word = reads.size === 1 && PAUSE.test([...reads][0]!) ? "nothing happens and the button stays on Pause" : "nothing happens";
+  const said = `${went.length ? `it plays on when I click it ${listInWords(went)}, but ` : ""}when I click it ${listInWords(stayed)}, ${word}`;
+  expect(stayed.length, `${seenMarker(said)} [needs: F66] Fast Forward doesn't start from every point in the turn: ${said}`).toBe(0);
+});
+
 test("[F66] REQ-FASTFORWARD-PAUSE — Pause stops Fast Forward and it carries on", async ({ page }) => {
   test.setTimeout(120_000);
   // A long race — fifteen a side, all home — so there is always more to play.
@@ -4045,7 +4102,7 @@ test("[F67] REQ-FASTFORWARD-DOUBLE — a computer double stops Fast Forward unti
     if (goes(await readState(page)) === clickedAt) await page.waitForTimeout(3_000);
     expect(
       goes(await readState(page)),
-      "[aspect: turnkept] [needs: F66] Fast Forward was clicked with the player's roll all played, and the computer's turn never began",
+      "[aspect: turnkept] [needs: F66 F101] Fast Forward was clicked with the player's roll all played, and the computer's turn never began",
     ).not.toBe(clickedAt);
 
     // An offer is the computer's, made in the game: words on screen alone are not
