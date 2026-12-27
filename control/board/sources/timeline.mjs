@@ -94,7 +94,8 @@ function newRun(livePath, eventsPath) {
     tries: [], // graded tries, in order
     open: null, // the try being worked on
     waits: [], waiting: null,
-    cuts: [], // compactions
+    cuts: [], // compactions, as they were written down
+    made: [], // the steps that made them
     steps: [], stepStart: new Map(), // session -> when its current step began
     strays: [], // steps of a session the stream has not named yet
     challenge: null,
@@ -149,11 +150,10 @@ function foldLive(run, r) {
     case "compaction": {
       // Written when it is done, with how long it took; before that change,
       // written as it began and with no length.
-      const took = int(r.duration_ms);
       run.line = int(r.line) ?? run.line;
       run.cuts.push({
-        at: took === null ? ts : ts - took,
-        took,
+        ts,
+        took: int(r.duration_ms),
         before: int(r.size_before) ?? int(r.tokens_before),
         failed: r.status === "failed",
         who: str(r.who),
@@ -174,7 +174,10 @@ function foldStep(run, row) {
     // A compaction is a step of its own: the one that just ended read the whole
     // context in order to shorten it. Not work, so not on the line.
     const own = run.steps.findLastIndex((s) => s.session === row.session_id);
-    if (own >= 0) run.steps.splice(own, 1);
+    if (own < 0) return;
+    const [{ start, end }] = run.steps.splice(own, 1);
+    const read = run.steps.findLast((s) => s.session === row.session_id);
+    run.made.push({ start, end, size: read?.used ?? null });
     return;
   }
   const at = int(row.at);
@@ -264,11 +267,16 @@ export function timelineOf(run, total) {
   const context = points.filter((p, i) => !(i > 0 && i < points.length - 1 && points[i - 1][1] === p[1] && points[i + 1][1] === p[1]));
 
   const cuts = run.cuts.map((c) => {
-    const done = c.at + (c.took ?? 0);
-    const last = run.steps.findLast((s) => s.end <= c.at);
+    // OpenDyno writes its own down at once. One the agent makes inside a turn is
+    // written when the turn ends, 40 to 86 s late: the step that made it, known by
+    // the size it shortened, says when it was done.
+    const by = c.before === null ? undefined : run.made.findLast((s) => s.size === c.before && s.end <= c.ts + 1000);
+    const done = by?.end ?? c.ts;
+    const began = c.took === null ? by?.start ?? c.ts : done - c.took;
+    const last = run.steps.findLast((s) => s.end <= began);
     const next = run.steps.find((s) => s.start >= done);
     return {
-      at: sec(c.at),
+      at: sec(began),
       took: c.took === null ? null : Math.round(c.took / 1000),
       before: pct(c.before ?? last?.used ?? null),
       after: pct(next?.sent ?? null),
