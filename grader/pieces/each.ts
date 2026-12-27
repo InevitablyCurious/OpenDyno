@@ -27,6 +27,8 @@ export interface Each {
   through: number;
   /** The share of its solid paint that doesn't show on the page, because something lies over it. */
   covered: number;
+  /** Its own style lets it show: what doesn't show of it then is covered, and not hidden. */
+  meant: boolean;
   /** How much hiding it changes the page: the share of its paint a player can tell from what is behind it. */
   stands: number;
   /** Text in it or over it. */
@@ -78,7 +80,7 @@ export async function lookAtEach(page: Page, desk: Page, name: string, on: strin
       for (const b of range.getClientRects()) if (b.width > 1 && b.height > 1) texts.push({ x: b.x, y: b.y, w: b.width, h: b.height, text });
     }
     return {
-      parts: all.map((el) => { const b = el.getBoundingClientRect(); return { says: { ...el.dataset } as Record<string, string>, box: { x: b.x, y: b.y, w: b.width, h: b.height } }; }),
+      parts: all.map((el) => { const b = el.getBoundingClientRect(); return { says: { ...el.dataset } as Record<string, string>, box: { x: b.x, y: b.y, w: b.width, h: b.height }, meant: el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) }; }),
       codes, near: 255 / (steps - 1) / 4, texts,
     };
   }, [PART, name] as const);

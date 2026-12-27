@@ -16,7 +16,7 @@ import { expect, test as base, type Browser, type Page } from "@playwright/test"
 import { BASE_URL, PORT, startServer, stopServer } from "../lib/harness.ts";
 import { lookAtCheckers, type CheckerSeen } from "./checkers.ts";
 import { LIMITS, RANGE_PX } from "./limits.ts";
-import { coloursAround, lookAtControls, namesBeside, type ControlSeen } from "./controls.ts";
+import { coloursAround, lookAtControls, namesBeside, type ControlSeen, type NamedBy } from "./controls.ts";
 import { lookAtGames, type GameSeen } from "./games.ts";
 import { differs, fail, look, pageColours, rest, scrolls, unmeasured, type Look } from "./look.ts";
 import { lookAtPoints, type PointSeen } from "./points.ts";
@@ -66,7 +66,7 @@ export interface Shot {
   /** The buttons and the game info that are on the page, by hidden name; absent before the piece that brings them. */
   controls?: Record<string, ControlSeen>;
   /** The words beside each score and pip count (controls.ts namesBeside). */
-  names?: Record<string, string>;
+  names?: Record<string, NamedBy>;
   /** The page around the board, and the panel the buttons stand on: their colours, the commonest first. */
   page?: { hex: string; share: number }[];
   panel?: { hex: string; share: number }[];
@@ -109,8 +109,10 @@ async function shoot(page: Page, desk: Page, fresh: boolean, until: number): Pro
     const controls = beside().length ? await lookAtControls(page, desk, beside()) : undefined;
     const others = [...BUTTONS, ...PLACED.filter((n) => !COUNTS.includes(n))];
     const names = PIECE >= INFO_FROM ? await namesBeside(page, COUNTS, others, NAME_REACH) : undefined;
-    // The cube's own words, asked apart: its number is no neighbour of the scores' and pips'.
-    if (names) names.cubeVal = (await namesBeside(page, [...COUNTS, "cubeVal"], others.filter((n) => n !== "cube"), NAME_REACH)).cubeVal ?? "";
+    // The cube's own words, asked apart: its number is no neighbour of the scores' and pips'. The name
+    // stands beside the CUBE, as the spec says: run 1798317116 drew "Cube" 8 px from the cube's box with
+    // the number in the middle of it, 76 px off, and was told three times that nothing named it.
+    if (names) names.cube = (await namesBeside(page, [...COUNTS, "cube"], others.filter((n) => !n.startsWith("cube")), NAME_REACH)).cube ?? { words: "", away: [] };
     const checkers = PIECE >= CHECKERS_FROM ? await lookAtCheckers(page, desk) : undefined;
     const boxes = controls && BUTTONS.flatMap((n) => (controls[n] ? [controls[n].box] : []));
     const panel = boxes?.length ? await coloursAround(page, desk, boxes) : undefined;

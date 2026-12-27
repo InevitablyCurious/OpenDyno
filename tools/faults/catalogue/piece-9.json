@@ -3020,5 +3020,236 @@
     "expect": {
       "pass": true
     }
+  },
+  {
+    "id": "P9-UNDER-THE-BAR",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The hit pieces are where they belong and the bar is drawn over them: told as covered (run 1798317116 was told they lay on the same spot).",
+    "spec": "task/backgammon/prompts/pieces/09-checkers-on-the-bar-and-off.md P901",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/style.css",
+          "old": "  background: var(--bar);\n}",
+          "new": "  background: var(--bar);\n  position: relative; z-index: 40;\n}"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210",
+      "P211",
+      "P301",
+      "P302",
+      "P303",
+      "P304",
+      "P305",
+      "P306",
+      "P307",
+      "P308",
+      "P309",
+      "P310",
+      "P311",
+      "P401",
+      "P402",
+      "P403",
+      "P501",
+      "P502",
+      "P503",
+      "P504",
+      "P505",
+      "P506",
+      "P507",
+      "P508",
+      "P509",
+      "P510",
+      "P511",
+      "P601",
+      "P602",
+      "P603",
+      "P604",
+      "P605",
+      "P606",
+      "P607",
+      "P608",
+      "P609",
+      "P610",
+      "P611",
+      "P701",
+      "P702",
+      "P703",
+      "P704",
+      "P705",
+      "P706",
+      "P707",
+      "P708",
+      "P709",
+      "P801",
+      "P802",
+      "P803",
+      "P804",
+      "P901",
+      "P902",
+      "P903",
+      "P904",
+      "P905",
+      "P906"
+    ],
+    "expect": {
+      "told": {
+        "check": "P901",
+        "aspect": "mine",
+        "stage": 1,
+        "also": [
+          "P901.theirs"
+        ]
+      },
+      "text": {
+        "must": [
+          "doesn't show on the bar"
+        ],
+        "measured": [
+          "I have 1 there and count none, something else on the page is drawn over it"
+        ],
+        "must_not": [
+          "on the same spot"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P9-UNDER-THE-TRAY",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The pieces taken off are where they belong and the tray is drawn over them: told as covered.",
+    "spec": "task/backgammon/prompts/pieces/09-checkers-on-the-bar-and-off.md P903",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/style.css",
+          "old": "  background: var(--tray);\n  position: relative;",
+          "new": "  background: var(--tray);\n  position: relative; z-index: 40;"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210",
+      "P211",
+      "P301",
+      "P302",
+      "P303",
+      "P304",
+      "P305",
+      "P306",
+      "P307",
+      "P308",
+      "P309",
+      "P310",
+      "P311",
+      "P401",
+      "P402",
+      "P403",
+      "P501",
+      "P502",
+      "P503",
+      "P504",
+      "P505",
+      "P506",
+      "P507",
+      "P508",
+      "P509",
+      "P510",
+      "P511",
+      "P601",
+      "P602",
+      "P603",
+      "P604",
+      "P605",
+      "P606",
+      "P607",
+      "P608",
+      "P609",
+      "P610",
+      "P611",
+      "P701",
+      "P702",
+      "P703",
+      "P704",
+      "P705",
+      "P706",
+      "P707",
+      "P708",
+      "P709",
+      "P801",
+      "P802",
+      "P803",
+      "P804",
+      "P901",
+      "P902",
+      "P903",
+      "P904",
+      "P905",
+      "P906"
+    ],
+    "expect": {
+      "told": {
+        "check": "P903",
+        "aspect": "off",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "don't all show in the off tray"
+        ],
+        "measured": [
+          "something else on the page is drawn over them"
+        ],
+        "must_not": [
+          "on the same spot"
+        ]
+      }
+    }
   }
 ]

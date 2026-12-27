@@ -1052,7 +1052,7 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
   const tiedDice = await restingDice();
   expect(
     tiedDice,
-    `[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die] ${seenMarker(tiedDice ? `I count ${tiedDice}` : "there are none")} the tied opening roll left fewer than two dice on screen`,
+    `[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die REQ-DEBUG/debug.same] ${seenMarker(tiedDice ? `I count ${tiedDice}` : "there are none")} the tied opening roll left fewer than two dice on screen`,
   ).toBeGreaterThanOrEqual(2);
   // The opening dice are never dimmed, tied or not (the spec's dice line): a
   // die the page draws greyed out is the build's fault, told, and the line names
@@ -1060,7 +1060,7 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
   const dimmedTie = (await diceOnScreen()).filter((die) => die.opacity < 0.9);
   expect(
     dimmedTie.length,
-    `[aspect: faded] [needs: REQ-RENDER/die REQ-TESTID/die] ${seenMarker(dimmedInWords(dimmedTie))} the opening dice went grey`,
+    `[aspect: faded] [needs: REQ-RENDER/die REQ-TESTID/die REQ-DEBUG/debug.same] ${seenMarker(dimmedInWords(dimmedTie))} the opening dice went grey`,
   ).toBe(0);
 
   // ── Then a fresh game, 6 against 5, for the roll the player watches. ──
@@ -1069,7 +1069,7 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
   const openingDice = await restingDice();
   expect(
     openingDice,
-    `[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die] ${seenMarker(openingDice ? `I count ${openingDice}` : "there are none")} the opening roll left fewer than two dice on screen`,
+    `[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die REQ-DEBUG/debug.same] ${seenMarker(openingDice ? `I count ${openingDice}` : "there are none")} the opening roll left fewer than two dice on screen`,
   ).toBeGreaterThanOrEqual(2);
 
   // Whose die is whose, at a glance: the dice match the pieces — one drawn like the
@@ -1084,7 +1084,7 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
   const dieBoxes = await diceOnScreen();
   expect(
     dieBoxes.length,
-    `[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die] ${seenMarker(dieBoxes.length ? `I count ${dieBoxes.length}` : "there are none")} the opening roll did not leave two dice on screen to read their colours: saw ${dieBoxes.length}`,
+    `[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die REQ-DEBUG/debug.same] ${seenMarker(dieBoxes.length ? `I count ${dieBoxes.length}` : "there are none")} the opening roll did not leave two dice on screen to read their colours: saw ${dieBoxes.length}`,
   ).toBe(2);
   const [first, second] = dieBoxes.slice(0, 2);
 
@@ -1112,7 +1112,7 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
   const dimmed = (await diceOnScreen()).filter((die) => die.opacity < 0.9);
   expect(
     dimmed.length,
-    `[aspect: faded] [needs: REQ-RENDER/die REQ-TESTID/die] ${seenMarker(dimmedInWords(dimmed))} the opening dice went grey`,
+    `[aspect: faded] [needs: REQ-RENDER/die REQ-TESTID/die REQ-DEBUG/debug.same] ${seenMarker(dimmedInWords(dimmed))} the opening dice went grey`,
   ).toBe(0);
 
   const pieceBox = (color: "white" | "black") =>
@@ -1131,7 +1131,7 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
   // A die has to be there before its colour can be: a bare number has none of its own.
   const shownDice = (await diceOnScreen()).slice(0, 2), bodies = await dieBodies(page, shownDice);
   const noDice = noDiceInWords(bodies.map((b, i) => ({ ...b, text: shownDice[i].text })), blackPaint!);
-  expect(noDice, `[aspect: bare] [needs: REQ-RENDER/die REQ-TESTID/die REQ-RENDER/checker] ${seenMarker(noDice ?? "")} the opening dice are not drawn: ${JSON.stringify(bodies.map((b) => b.body))}`).toBeNull();
+  expect(noDice, `[aspect: bare] [needs: REQ-RENDER/die REQ-TESTID/die REQ-DEBUG/debug.same REQ-RENDER/checker] ${seenMarker(noDice ?? "")} the opening dice are not drawn: ${JSON.stringify(bodies.map((b) => b.body))}`).toBeNull();
 
   // Each die is judged AS DRAWN: the opening pair is never dimmed, so the fill
   // on the picture is the fill a player sees, with nothing un-composited out of
@@ -1143,7 +1143,7 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
   const likeBlack = (v: number) => Math.abs(v - black) < Math.abs(v - white);
   expect(
     likeBlack(a) !== likeBlack(b),
-    `[aspect: match] [needs: REQ-RENDER/die REQ-TESTID/die] ${seenMarker(likeBlack(a) ? "both dice came up dark" : "both dice came up pale")} the opening dice do not match the pieces: die brightness ${a.toFixed(2)} and ${b.toFixed(2)} against white pieces ${white.toFixed(2)} and black pieces ${black.toFixed(2)}`,
+    `[aspect: match] [needs: REQ-RENDER/die REQ-TESTID/die REQ-DEBUG/debug.same] ${seenMarker(likeBlack(a) ? "both dice came up dark" : "both dice came up pale")} the opening dice do not match the pieces: die brightness ${a.toFixed(2)} and ${b.toFixed(2)} against white pieces ${white.toFixed(2)} and black pieces ${black.toFixed(2)}`,
   ).toBe(true);
 
   // ── The opening pair stays undimmed while the winner plays it: the greyed-out
@@ -1195,7 +1195,7 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
     const dimmedWhilePlaying = (await diceOnScreen()).filter((die) => die.opacity < 0.9);
     expect(
       dimmedWhilePlaying.length,
-      `[aspect: neverdimmed] [needs: REQ-RENDER/die REQ-TESTID/die] ${seenMarker(dimmedInWords(dimmedWhilePlaying))} ${dimmedInWords(dimmedWhilePlaying)} went grey while the winner played the opening dice`,
+      `[aspect: neverdimmed] [needs: REQ-RENDER/die REQ-TESTID/die REQ-DEBUG/debug.same] ${seenMarker(dimmedInWords(dimmedWhilePlaying))} ${dimmedInWords(dimmedWhilePlaying)} went grey while the winner played the opening dice`,
     ).toBe(0);
 
     // ── The same pair after a reload: still two, mine and the computer's in our own
@@ -1216,7 +1216,7 @@ test("[F61] REQ-OPENING — the opening roll shows both dice and the winner play
           : fills.every((fill) => fill !== null) && darks !== 1
             ? `both came back ${darks === 2 ? "dark" : "pale"}`
             : null;
-    expect(wrong, `[aspect: reloaded] [needs: REQ-RENDER/die REQ-TESTID/die] ${seenMarker(wrong ?? "")} after a reload in the player's opening turn the two opening dice are not as they were`).toBeNull();
+    expect(wrong, `[aspect: reloaded] [needs: REQ-RENDER/die REQ-TESTID/die REQ-DEBUG/debug.same] ${seenMarker(wrong ?? "")} after a reload in the player's opening turn the two opening dice are not as they were`).toBeNull();
   }
 
   // The computer winning the opening is F88's: a game that freezes there blocks
@@ -1628,7 +1628,7 @@ test("[F62] REQ-PACING — the computer's turn is paced so its dice and moves ca
       : late < 100
         ? "its dice and its first move came up at the same moment"
         : `its first piece moved ${(late / 1000).toFixed(1)} seconds before its dice came up`;
-  expect(shown, `[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die F03 F45] ${seenMarker(howLate)} the computer's dice never showed before its first move`).toBe(true);
+  expect(shown, `[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die REQ-DEBUG/debug.same F03 F45] ${seenMarker(howLate)} the computer's dice never showed before its first move`).toBe(true);
   const upAfter = diceUpAt(frames, clickAt, atClick) - clickAt;
   expect(upAfter, `[aspect: wait] [needs: F03 F45] the computer's dice came up ${upAfter.toFixed(0)} ms after End Turn`).toBeGreaterThanOrEqual(800);
   expect(readable, `[aspect: first] [needs: F03 F45] the computer's roll was up ${readable.toFixed(0)} ms before its first move`).toBeGreaterThanOrEqual(800);
@@ -4339,7 +4339,7 @@ test("[F78] REQ-DICE-USED — a played die stays on screen, greyed", async ({ pa
         }),
     );
   const before = await shownDice();
-  expect(before.length, `[aspect: nodice] [needs: REQ-RENDER/die REQ-TESTID/die F39] ${seenMarker("I'd rolled a 3 and 5")} the 3-5 roll did not show two dice`).toBe(2);
+  expect(before.length, `[aspect: nodice] [needs: REQ-RENDER/die REQ-TESTID/die REQ-DEBUG/debug.same F39] ${seenMarker("I'd rolled a 3 and 5")} the 3-5 roll did not show two dice`).toBe(2);
   // Left to right: each die is judged against its own look before the move (class C02,
   // 2026-12-01: the faintest die after against the faintest before broke when a roll's
   // dice were drawn in their owners' colours — the computer's dark die set "before").
@@ -4522,7 +4522,7 @@ test("[F97] REQ-DICE-COLOUR — later rolls show the roller's own dice in the ro
     const dice = await visibleDice();
     expect(
       dice.length,
-      `[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die] ${seenMarker(dice.length ? `${when} I count ${dice.length}` : `${when} there are none`)} ${when}: the screen shows ${dice.length} dice, not the roller's two`,
+      `[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die REQ-DEBUG/debug.same] ${seenMarker(dice.length ? `${when} I count ${dice.length}` : `${when} there are none`)} ${when}: the screen shows ${dice.length} dice, not the roller's two`,
     ).toBe(2);
 
     // A build may draw its dice with a fading roll animation (a `die rolling`
@@ -4556,12 +4556,12 @@ test("[F97] REQ-DICE-COLOUR — later rolls show the roller's own dice in the ro
       if (alreadyPlayed) {
         expect(
           played,
-          `[setup] [needs: REQ-RENDER/die REQ-TESTID/die] ${when}: the dice were already played (faded) when the check looked, so their colour can no longer be read — the grader looked too late`,
+          `[setup] [needs: REQ-RENDER/die REQ-TESTID/die REQ-DEBUG/debug.same] ${when}: the dice were already played (faded) when the check looked, so their colour can no longer be read — the grader looked too late`,
         ).toBe(0);
       } else {
         expect(
           played,
-          `[aspect: faded] [needs: REQ-RENDER/die REQ-TESTID/die] ${seenMarker(played === 1 ? "one of the two" : "both of them")} ${when}: the dice already look greyed out as if played before any was played: ${played} of the two dice read faded (opacity < 0.9) while the game's state says no die is spent`,
+          `[aspect: faded] [needs: REQ-RENDER/die REQ-TESTID/die REQ-DEBUG/debug.same] ${seenMarker(played === 1 ? "one of the two" : "both of them")} ${when}: the dice already look greyed out as if played before any was played: ${played} of the two dice read faded (opacity < 0.9) while the game's state says no die is spent`,
         ).toBe(0);
       }
     }
@@ -4590,14 +4590,14 @@ test("[F97] REQ-DICE-COLOUR — later rolls show the roller's own dice in the ro
     // A faded die read without what shows through it reads as neither colour: never judged that way.
     expect(
       alphas.every((a) => a >= 0.99) || backdropPaint !== null,
-      `[setup] [needs: REQ-RENDER/die REQ-TESTID/die] ${when}: the dice are faded and nothing of the panel behind them could be read to see their own colour`,
+      `[setup] [needs: REQ-RENDER/die REQ-TESTID/die REQ-DEBUG/debug.same] ${when}: the dice are faded and nothing of the panel behind them could be read to see their own colour`,
     ).toBe(true);
     // A die has to be there before its colour can be. A faint one is too close to what is behind it to say.
     if (alphas.every((a) => a >= 0.99)) {
       const texts = await page.locator('[data-testid="die"]').evaluateAll((els) => els.filter((el) => (el as HTMLElement).checkVisibility()).map((el) => (el.textContent ?? "").trim()));
       const bodies = await dieBodies(page, dice);
       const noDice = noDiceInWords(bodies.map((b, i) => ({ ...b, text: texts[i] ?? "" })), blackPaint!);
-      expect(noDice, `[aspect: bare] [needs: REQ-RENDER/die REQ-TESTID/die REQ-RENDER/checker] ${seenMarker(noDice ?? "")} ${when}: the dice are not drawn: ${JSON.stringify(bodies.map((b) => b.body))}`).toBeNull();
+      expect(noDice, `[aspect: bare] [needs: REQ-RENDER/die REQ-TESTID/die REQ-DEBUG/debug.same REQ-RENDER/checker] ${seenMarker(noDice ?? "")} ${when}: the dice are not drawn: ${JSON.stringify(bodies.map((b) => b.body))}`).toBeNull();
     }
     const likeBlack = (fill: number[]) => dist(fill, blackPaint!) < dist(fill, whitePaint!);
     const fills = [dieAFill, dieBFill].map((fill, i) =>
@@ -4611,7 +4611,7 @@ test("[F97] REQ-DICE-COLOUR — later rolls show the roller's own dice in the ro
       fill === null ? "unread" : `rgb(${fill.join(",")}) reads ${likeBlack(fill) ? "dark" : "pale"}`;
     expect(
       wrong.length,
-      `[brief] a roll after the opening did not show both dice in the rolling side's colour — [aspect: colour] [needs: REQ-RENDER/die REQ-TESTID/die] ${seenMarker(`${roller === "white" ? "I" : "the computer"} rolled, and ${wrong.length === 1 ? "one of them isn't" : "neither of them is"}`)} ${when}: ${roller} rolled; the two dice's faces are ${read(fills[0])} and ${read(fills[1])}, against white pieces rgb(${whitePaint!.join(",")}) and black pieces rgb(${blackPaint!.join(",")})`,
+      `[brief] a roll after the opening did not show both dice in the rolling side's colour — [aspect: colour] [needs: REQ-RENDER/die REQ-TESTID/die REQ-DEBUG/debug.same] ${seenMarker(`${roller === "white" ? "I" : "the computer"} rolled, and ${wrong.length === 1 ? "one of them isn't" : "neither of them is"}`)} ${when}: ${roller} rolled; the two dice's faces are ${read(fills[0])} and ${read(fills[1])}, against white pieces rgb(${whitePaint!.join(",")}) and black pieces rgb(${blackPaint!.join(",")})`,
     ).toBe(0);
   };
 
@@ -4666,7 +4666,7 @@ test("[F97] REQ-DICE-COLOUR — later rolls show the roller's own dice in the ro
   await page.waitForTimeout(700);
   await expect
     .poll(async () => (await visibleDice()).length, {
-      message: "[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die] [seen: the computer rolled and two dice never came up] the computer's roll left fewer than two dice on screen",
+      message: "[aspect: dice] [needs: REQ-RENDER/die REQ-TESTID/die REQ-DEBUG/debug.same] [seen: the computer rolled and two dice never came up] the computer's roll left fewer than two dice on screen",
       timeout: 5_000,
     })
     .toBe(2);
@@ -4696,6 +4696,6 @@ test("[F97] REQ-DICE-COLOUR — later rolls show the roller's own dice in the ro
   }).length;
   expect(
     nowPale,
-    `[aspect: turned] [needs: REQ-RENDER/die REQ-TESTID/die] ${seenMarker(nowPale === 2 ? "both of them" : "one of them")} once the computer's turn was over ${nowPale} of the two dice it threw are drawn in the player's colour`,
+    `[aspect: turned] [needs: REQ-RENDER/die REQ-TESTID/die REQ-DEBUG/debug.same] ${seenMarker(nowPale === 2 ? "both of them" : "one of them")} once the computer's turn was over ${nowPale} of the two dice it threw are drawn in the player's colour`,
   ).toBe(0);
 });

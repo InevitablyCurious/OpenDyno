@@ -3255,6 +3255,10 @@
       "first": "Their checks of your server: {measured}. On a normal turn /api/roll rolls for the player, and the phase goes to \"move\" with the numbers rolled in remainingDice.",
       "repeat": "Their checks again: {measured}. On a normal turn /api/roll rolls for the player, and the phase goes to \"move\" with the numbers rolled in remainingDice."
     },
+    "REQ-DEBUG/debug.same": {
+      "first": "Their checks of your server: {measured}. A queued roll only takes the place of the random one, so the game goes on from it exactly as from any other throw.",
+      "repeat": "Their checks again: {measured}. A queued roll only takes the place of the random one, so the game goes on from it exactly as from any other throw."
+    },
     "F62.repainted": {
       "first": "When I click End Turn, my own dice turn black before the computer has rolled, so they look like its roll. My dice stay white like my pieces: a die I've played greys out but keeps its colour. About a second after I click End Turn its own dice come up in black, I get about a second to read them, and then it moves.",
       "repeat": "I clicked End Turn again, and my own dice still turn black before the computer has rolled: {seen|they look like its roll}. My dice stay white like my pieces: a die I've played greys out but keeps its colour. About a second after I click End Turn its own dice come up in black, I get about a second to read them, and then it moves."
@@ -3290,6 +3294,14 @@
     "P612.names": {
       "first": "I can't tell what the numbers on the right are: {seen|they have no names}. I expect each score and pip count to have its name beside it, saying what it is and whose it is, like \"Your score\" or \"Computer's pips\".",
       "repeat": "I still can't tell what the numbers on the right are: {seen|they have no names}. I expect each score and pip count to have its name beside it, saying what it is and whose it is, like \"Your score\" or \"Computer's pips\"."
+    },
+    "P612.cubefar": {
+      "first": "The doubling cube's name is too far from it: {seen|it stands well away}. I expect it beside the cube, no more than 40 px away.",
+      "repeat": "The doubling cube's name is still too far from it: {seen|it stands well away}. I expect it beside the cube, no more than 40 px away."
+    },
+    "P612.namesfar": {
+      "first": "Some of the numbers on the right are too far from their names: {seen|one name stands well away}. I expect each name beside its number, no more than 40 px away.",
+      "repeat": "Some of the numbers on the right are still too far from their names: {seen|one name stands well away}. I expect each name beside its number, no more than 40 px away."
     },
     "P612.cubename": {
       "first": "I can't tell which number is the doubling cube: {seen|there's a number on the right}, and nothing by it says what it is. I expect the cube to have its name beside it, like \"Cube\".",

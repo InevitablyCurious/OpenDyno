@@ -142,6 +142,7 @@ checkGate("REQ-STATE/state.afterRoll", "a player's roll opens the move phase wit
 checkGate("REQ-DEBUG/debug.setState", "a specific board position can be set and read back");
 checkGate("REQ-DEBUG/debug.roll", "a queued dice roll is honoured");
 checkGate("REQ-DEBUG/debug.roll.error", "the debug roll endpoint answers without error");
+checkGate("REQ-DEBUG/debug.same", "a queued roll leaves the game as the same roll thrown at random does");
 
 // ── automation handles, one gate per declared name ──────────────────────────
 for (const testId of REQUIRED_STATIC_TESTIDS) {

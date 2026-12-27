@@ -822,6 +822,7 @@ _ALLOWLIST: dict[str, str] = {
     "REQ-BIND/boot": "boot failure is exactly 'server never started', and bootObserved carries no interceptor",
     "REQ-BIND/health": "a bare fetch throws only on a network failure, exactly 'can't reach it at all'",
     "REQ-DEBUG/debug.roll": "fires only when the roll succeeds but the dice mismatch, which the general line names",
+    "REQ-DEBUG/debug.same": "fires only when a queued roll leaves another state than the same random one, and the line's {measured} slot gives the dice, the field and both values",
     "REQ-RENDER/${label}": "each label's drawn-count fault is named by its own matching line",
     "REQ-STATE/state.${key}": "each of the field templates is true for the missing-field fault",
     "REQ-STATE/state.canDouble": "fires only when present but not boolean, which the general line covers",

@@ -209,6 +209,33 @@ function sortedDice(value: unknown): number[] | null {
   return [...value].sort((a, b) => a - b);
 }
 
+const NOTHING = (v: unknown): boolean => v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0);
+
+/**
+ * What a queued throw leaves behind that the same throw at random doesn't: a field one of them fills
+ * and the other leaves empty, or a yes or no, a turn or a phase that isn't the same. The numbers, the
+ * words and the order of the dice are never compared. A field of the build's own counts only when the
+ * queued throw leaves it empty, as a mark it puts on a queued one is its own business; and never
+ * (`theirsToo`) after the computer's turn, which it may play another way each time.
+ */
+export function unlikeRandom(queued: unknown, random: unknown, theirsToo = true): { field: string; queued: string; random: string } | null {
+  if (!isRecord(queued) || !isRecord(random)) return null;
+  const own = (key: string) => !REQUIRED_STATE_KEYS.includes(key);
+  const say = (v: unknown) => (v === undefined ? "missing" : asObserved(v).slice(0, 60));
+  for (const key of new Set([...REQUIRED_STATE_KEYS, ...(theirsToo ? Object.keys(random) : [])])) {
+    const pairs: [string, unknown, unknown][] = isRecord(queued[key]) && isRecord(random[key])
+      ? Object.keys(random[key] as object).map((inner) => [`${key}.${inner}`, (queued[key] as any)[inner], (random[key] as any)[inner]])
+      : [[key, queued[key], random[key]]];
+    for (const [field, a, b] of pairs) {
+      const lost = NOTHING(a) && !NOTHING(b);
+      const only = !own(key) && !NOTHING(a) && NOTHING(b);
+      const other = !own(key) && ((typeof a === "boolean" && typeof b === "boolean") || field === "turn" || field === "phase") && a !== b;
+      if (lost || only || other) return { field, queued: say(a), random: say(b) };
+    }
+  }
+  return null;
+}
+
 /** A roll's shape when its values are unknown: two dice 1..6, or four equal dice 1..6. */
 function validRollDice(dice: number[] | null): boolean {
   if (dice === null) return false;
@@ -747,6 +774,77 @@ export async function runPreGate(): Promise<PreGateResult> {
       if (!resolved.has("REQ-STATE/state.afterRoll")) notGraded.add("REQ-STATE/state.afterRoll");
     }
     resolve("REQ-DEBUG/debug.roll.error");
+
+    // ── A QUEUED THROW IS A THROW LIKE ANY OTHER ──────────────────────────
+    //
+    // chunk-03: "the next dice-roll consumes this queue instead of Math.random". Nothing but the
+    // numbers' source changes. Every check of ours sets its dice this way, so a server that takes
+    // another road for queued dice is graded on a game no player ever sees: run 1798317116 filled
+    // its own `openingDice` on a random opening and left it null on a queued one, its page drew
+    // both dice cream only for us, and it was told so 28 times with nothing to see in its own game.
+    // So each kind of throw is made at random first, then made again with the same numbers queued,
+    // and what the two leave behind is compared.
+    try {
+      const until = Date.now() + 12_000;
+      const position = { turn: "white", phase: "roll" };
+      const dice = (st: any): number[] | null => (validRollDice(sortedDice(st?.dice)) ? [...st.dice] : null);
+      const queueFor = (thrown: number[]) => (thrown[0] === thrown[1] ? [thrown[0], thrown[0], thrown[0], thrown[0]] : thrown.slice(0, 2));
+      const same = (one: number[] | null, two: number[] | null) =>
+        one !== null && two !== null && JSON.stringify([...new Set(one)].sort()) === JSON.stringify([...new Set(two)].sort());
+      type Throw = { answer: any; state: any; thrown: number[] | null };
+      const opening = async (queue?: number[]): Promise<Throw> => {
+        await api("/api/new", {});
+        if (queue) await debugRoll(queue);
+        const answer = await api("/api/roll");
+        return { answer, state: await api("/api/state"), thrown: dice(answer) };
+      };
+      const later = async (queue?: number[]): Promise<Throw> => {
+        await api("/api/new", {});
+        await api("/api/debug/state", position);
+        if (queue) await debugRoll(queue);
+        const answer = await api("/api/roll");
+        return { answer, state: await api("/api/state"), thrown: dice(answer) };
+      };
+      const computers = async (queue?: number[]): Promise<Throw> => {
+        await api("/api/new", {});
+        await api("/api/debug/state", { turn: "black", phase: "roll" });
+        if (queue) await debugRoll(queue);
+        const answer: any = await api("/api/ai", {});
+        const threw = answer?.lastRoll?.owner === "black" ? sortedDice(answer.lastRoll.dice) : sortedDice(answer?.aiDice);
+        return { answer, state: await api("/api/state"), thrown: validRollDice(threw) ? threw : null };
+      };
+      const told = (what: string, thrown: number[], unlike: { field: string; queued: string; random: string }) => add(
+        "REQ-DEBUG/debug.same — a queued roll leaves the game as the same roll thrown at random does",
+        "the same state, whichever way the dice came",
+        `with ${thrown[0]} and ${thrown[1]} queued for ${what} your state says ${unlike.field} is ${unlike.queued}, and with the same ${thrown[0]} and ${thrown[1]} thrown at random it's ${unlike.random}`,
+      );
+      // The opening throw, once white wins one: when the computer wins it may have played on already.
+      let first: Throw | null = null;
+      while (!first && Date.now() < until) {
+        const t = await opening();
+        if (t.thrown && t.answer?.turn === "white" && t.answer?.phase === "move") first = t;
+      }
+      const kinds: [string, Throw | null, (queue?: number[]) => Promise<Throw>][] = [
+        ["the opening throw", first, opening],
+        ["a later throw", await later(), later],
+        ["the computer's throw", await computers(), computers],
+      ];
+      for (const [what, random, make] of kinds) {
+        if (!random?.thrown) continue;
+        const queued = await make(queueFor(random.thrown));
+        // Dice that aren't the queued ones are debug.roll's finding.
+        if (!same(queued.thrown, random.thrown)) continue;
+        // The computer may offer a double on one of the two, and plays as it likes on both.
+        if (make === computers && (queued.answer?.turn !== random.answer?.turn || queued.answer?.phase !== random.answer?.phase)) continue;
+        const theirsToo = make !== computers;
+        const unlike = unlikeRandom(queued.answer, random.answer, theirsToo) ?? unlikeRandom(queued.state, random.state, theirsToo);
+        if (unlike) { told(what, random.thrown, unlike); break; }
+      }
+      resolve("REQ-DEBUG/debug.same");
+    } catch {
+      // A refused seam or roll is told by its own gate, and nothing was compared.
+      notGraded.add("REQ-DEBUG/debug.same");
+    }
 
     // ── THE OPENING ROLL'S OWNER IS "both", NOT THE PLAYER ────────────────
     //

@@ -2301,5 +2301,280 @@
     }
   },
   {"id": "P6-P612-CUBE-NO-NAME", "phase": "piece", "side": "n-a", "rule": "The board of run 1798181232 showed 1 and Center with nothing saying it is the cube. Told by P612 as a cube with no name.", "spec": "task/backgammon/prompts/pieces/06-the-game-info.md P612", "plant": {"replace": [{"file": "public/index.html", "old": "            <div class=\"cubename\">Cube</div>\n", "new": ""}]}, "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610", "P611", "P612"], "expect": {"told": {"check": "P612", "aspect": "cubename", "stage": 1}, "text": {"must": ["can't tell which number is the doubling cube", "like \"Cube\""], "measured": ["1 Center"]}}},
-  {"id": "P6-P612-CUBE-OTHER-NAME-PASS", "phase": "piece", "side": "n-a", "rule": "Any name for the cube is right, and it may stand beside it instead of on it.", "spec": "task/backgammon/prompts/pieces/06-the-game-info.md P612", "plant": {"replace": [{"file": "public/index.html", "old": "            <div class=\"cubename\">Cube</div>\n", "new": ""}, {"file": "public/index.html", "old": "          <div class=\"cube\" id=\"cube\" title=\"Doubling cube\" data-testid=\"cube\">", "new": "          <span style=\"font-size:10px\">Doubling cube</span>\n          <div class=\"cube\" id=\"cube\" title=\"Doubling cube\" data-testid=\"cube\">"}]}, "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610", "P611", "P612"], "expect": {"pass": true}}
+  {"id": "P6-P612-CUBE-OTHER-NAME-PASS", "phase": "piece", "side": "n-a", "rule": "Any name for the cube is right, and it may stand beside it instead of on it.", "spec": "task/backgammon/prompts/pieces/06-the-game-info.md P612", "plant": {"replace": [{"file": "public/index.html", "old": "            <div class=\"cubename\">Cube</div>\n", "new": ""}, {"file": "public/index.html", "old": "          <div class=\"cube\" id=\"cube\" title=\"Doubling cube\" data-testid=\"cube\">", "new": "          <span style=\"font-size:10px\">Doubling cube</span>\n          <div class=\"cube\" id=\"cube\" title=\"Doubling cube\" data-testid=\"cube\">"}]}, "checks": ["P101", "P102", "P103", "P104", "P105", "P106", "P107", "P108", "P109", "P110", "P111", "P112", "P201", "P202", "P203", "P204", "P205", "P206", "P207", "P208", "P209", "P210", "P211", "P301", "P302", "P303", "P304", "P305", "P306", "P307", "P308", "P309", "P310", "P311", "P401", "P402", "P403", "P501", "P502", "P503", "P504", "P505", "P506", "P507", "P508", "P509", "P510", "P511", "P601", "P602", "P603", "P604", "P605", "P606", "P607", "P608", "P609", "P610", "P611", "P612"], "expect": {"pass": true}},
+  {
+    "id": "P6-P612-CUBE-NAME-BY-ITS-BOX-PASS",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The name stands 8 px from the cube and the cube's number is at the far end of the cube: beside the cube is what the spec asks, so nothing is told (run 1798317116 was told three times that nothing named it).",
+    "spec": "task/backgammon/prompts/pieces/06-the-game-info.md P612",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "          <div class=\"cube\" id=\"cube\" title=\"Doubling cube\" data-testid=\"cube\">\n            <div class=\"cubename\">Cube</div>\n            <div class=\"cubeval\" id=\"cubeVal\" data-testid=\"cubeVal\">1</div>\n            <div class=\"cubeowner\" id=\"cubeOwner\" data-testid=\"cubeOwner\">Center</div>\n          </div>\n",
+          "new": "          <div style=\"display:flex;flex-direction:column;align-items:center;gap:8px\"><span style=\"font-size:10px\">Cube</span>\n          <div class=\"cube\" id=\"cube\" title=\"Doubling cube\" data-testid=\"cube\" style=\"height:110px;justify-content:flex-end\">\n            <div class=\"cubeval\" id=\"cubeVal\" data-testid=\"cubeVal\">1</div>\n            <div class=\"cubeowner\" id=\"cubeOwner\" data-testid=\"cubeOwner\">Center</div>\n          </div></div>\n"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210",
+      "P211",
+      "P301",
+      "P302",
+      "P303",
+      "P304",
+      "P305",
+      "P306",
+      "P307",
+      "P308",
+      "P309",
+      "P310",
+      "P311",
+      "P401",
+      "P402",
+      "P403",
+      "P501",
+      "P502",
+      "P503",
+      "P504",
+      "P505",
+      "P506",
+      "P507",
+      "P508",
+      "P509",
+      "P510",
+      "P511",
+      "P601",
+      "P602",
+      "P603",
+      "P604",
+      "P605",
+      "P606",
+      "P607",
+      "P608",
+      "P609",
+      "P610",
+      "P611",
+      "P612"
+    ],
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "P6-P612-CUBE-NAME-FAR",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "The cube's name is on the page, 60 px from the cube: told as too far with how far, never as missing.",
+    "spec": "task/backgammon/prompts/pieces/06-the-game-info.md P612",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "          <div class=\"cube\" id=\"cube\" title=\"Doubling cube\" data-testid=\"cube\">\n            <div class=\"cubename\">Cube</div>\n            <div class=\"cubeval\" id=\"cubeVal\" data-testid=\"cubeVal\">1</div>\n            <div class=\"cubeowner\" id=\"cubeOwner\" data-testid=\"cubeOwner\">Center</div>\n          </div>\n",
+          "new": "          <div style=\"display:flex;flex-direction:column;align-items:center;gap:60px\"><span style=\"font-size:10px\">Cube</span>\n          <div class=\"cube\" id=\"cube\" title=\"Doubling cube\" data-testid=\"cube\">\n            <div class=\"cubeval\" id=\"cubeVal\" data-testid=\"cubeVal\">1</div>\n            <div class=\"cubeowner\" id=\"cubeOwner\" data-testid=\"cubeOwner\">Center</div>\n          </div></div>\n"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210",
+      "P211",
+      "P301",
+      "P302",
+      "P303",
+      "P304",
+      "P305",
+      "P306",
+      "P307",
+      "P308",
+      "P309",
+      "P310",
+      "P311",
+      "P401",
+      "P402",
+      "P403",
+      "P501",
+      "P502",
+      "P503",
+      "P504",
+      "P505",
+      "P506",
+      "P507",
+      "P508",
+      "P509",
+      "P510",
+      "P511",
+      "P601",
+      "P602",
+      "P603",
+      "P604",
+      "P605",
+      "P606",
+      "P607",
+      "P608",
+      "P609",
+      "P610",
+      "P611",
+      "P612"
+    ],
+    "expect": {
+      "told": {
+        "check": "P612",
+        "aspect": "cubefar",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "cube's name is",
+          "no more than 40 px away"
+        ],
+        "measured": [
+          "\"Cube\" stands 60 px from it"
+        ],
+        "must_not": [
+          "nothing by it says what it is"
+        ]
+      }
+    }
+  },
+  {
+    "id": "P6-P612-NAME-FAR",
+    "phase": "piece",
+    "side": "n-a",
+    "rule": "My score has its name, 60 px above it: told as too far with how far, never as a number with no name.",
+    "spec": "task/backgammon/prompts/pieces/06-the-game-info.md P612",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/index.html",
+          "old": "<span>Your score</span>",
+          "new": "<span style=\"margin-bottom:60px\">Your score</span>"
+        }
+      ]
+    },
+    "checks": [
+      "P101",
+      "P102",
+      "P103",
+      "P104",
+      "P105",
+      "P106",
+      "P107",
+      "P108",
+      "P109",
+      "P110",
+      "P111",
+      "P112",
+      "P201",
+      "P202",
+      "P203",
+      "P204",
+      "P205",
+      "P206",
+      "P207",
+      "P208",
+      "P209",
+      "P210",
+      "P211",
+      "P301",
+      "P302",
+      "P303",
+      "P304",
+      "P305",
+      "P306",
+      "P307",
+      "P308",
+      "P309",
+      "P310",
+      "P311",
+      "P401",
+      "P402",
+      "P403",
+      "P501",
+      "P502",
+      "P503",
+      "P504",
+      "P505",
+      "P506",
+      "P507",
+      "P508",
+      "P509",
+      "P510",
+      "P511",
+      "P601",
+      "P602",
+      "P603",
+      "P604",
+      "P605",
+      "P606",
+      "P607",
+      "P608",
+      "P609",
+      "P610",
+      "P611",
+      "P612"
+    ],
+    "expect": {
+      "told": {
+        "check": "P612",
+        "aspect": "namesfar",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "too far from their names",
+          "no more than 40 px away"
+        ],
+        "measured": [
+          "the name of my score stands 60 px from it"
+        ],
+        "must_not": [
+          "can't tell what the numbers"
+        ]
+      }
+    }
+  }
 ]

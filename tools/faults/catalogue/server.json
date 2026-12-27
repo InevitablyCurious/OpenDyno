@@ -1153,5 +1153,98 @@
         ]
       }
     }
+  },
+  {
+    "id": "SERVER-QUEUED-OPENING-LEAVES-A-FIELD-EMPTY",
+    "phase": "server",
+    "rule": "Run 1798317116: a random opening fills the server's own openingDice, a queued one leaves it null, and its page coloured the dice by it. No player could see the fault it was told of.",
+    "side": "n-a",
+    "spec": "chunk-03.md (the next dice-roll consumes this queue instead of Math.random)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/server.ts",
+          "old": "function rollOpeningDice(): number[] {\n  if (forcedDiceQueue.length > 0) return forcedDiceQueue.shift()!;\n  const d1 = 1 + Math.floor(Math.random() * 6);\n  const d2 = 1 + Math.floor(Math.random() * 6);\n  return [d1, d2];",
+          "new": "let shown: number[] | null = null;\nfunction rollOpeningDice(): number[] {\n  shown = null;\n  if (forcedDiceQueue.length > 0) return forcedDiceQueue.shift()!;\n  const d1 = 1 + Math.floor(Math.random() * 6);\n  const d2 = 1 + Math.floor(Math.random() * 6);\n  shown = [d1, d2];\n  return [d1, d2];"
+        },
+        {
+          "file": "src/server.ts",
+          "old": "    isRace: isRace(b),\n",
+          "new": "    isRace: isRace(b),\n    openingDice: shown,\n"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {
+        "check": "REQ-DEBUG/debug.same",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "A queued roll only takes the place of the random one"
+        ],
+        "measured": [
+          "queued for the opening throw your state says openingDice is null"
+        ]
+      }
+    }
+  },
+  {
+    "id": "SERVER-RANDOM-ROLL-LEAVES-LASTROLL-EMPTY",
+    "phase": "server",
+    "rule": "Only a queued later roll fills lastRoll, so every check of ours passes and the player's own rolls have none.",
+    "side": "n-a",
+    "spec": "chunk-03.md (the next dice-roll consumes this queue instead of Math.random)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/server.ts",
+          "old": "  game.dice = rollDice();\n  game.lastRoll = { owner: HUMAN, dice: game.dice.slice() };",
+          "new": "  const queued = forcedDiceQueue.length > 0;\n  game.dice = rollDice();\n  game.lastRoll = queued ? { owner: HUMAN, dice: game.dice.slice() } : null;"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {
+        "check": "REQ-DEBUG/debug.same",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "A queued roll only takes the place of the random one"
+        ],
+        "measured": [
+          "queued for a later throw your state says lastRoll is",
+          "thrown at random it's null"
+        ]
+      }
+    }
+  },
+  {
+    "id": "SERVER-MARKS-A-QUEUED-ROLL-PASS",
+    "phase": "server",
+    "rule": "A server may keep a note of its own that a roll was queued: nothing is missing from the game, so nothing is told.",
+    "side": "n-a",
+    "spec": "chunk-03.md (the next dice-roll consumes this queue instead of Math.random)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/server.ts",
+          "old": "function rollOpeningDice(): number[] {\n  if (forcedDiceQueue.length > 0) return forcedDiceQueue.shift()!;",
+          "new": "let shown: string | null = null;\nfunction rollOpeningDice(): number[] {\n  shown = null;\n  if (forcedDiceQueue.length > 0) { shown = \"from the queue\"; return forcedDiceQueue.shift()!; }"
+        },
+        {
+          "file": "src/server.ts",
+          "old": "    isRace: isRace(b),\n",
+          "new": "    isRace: isRace(b),\n    note: shown,\n"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "pass": true
+    }
   }
 ]

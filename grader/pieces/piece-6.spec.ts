@@ -142,18 +142,31 @@ const CUBE = /\b(cube|doubling|doubler|stakes?)\b/i;
 
 test("[P612] REQ-NAMES — each score and pip count has its name beside it", ({ sight }) => {
   onEachScreen(sight, (shot) => {
-    const { cubeVal, ...counts } = shot.names ?? {};
+    const { cube, ...counts } = shot.names ?? {};
     const value = shot.controls?.cube;
-    const unnamed = cubeVal !== undefined && value && !CUBE.test(cubeVal)
-      ? `[aspect: cubename] [needs: P102 P601 P602] [seen: there's ${value.words ? `"${value.words.slice(0, 30)}"` : "a number"} on the right] nothing within reach of the cube's number says it is the cube: ${cubeVal ? `"${cubeVal.slice(0, 40)}"` : "no words at all"}`
-      : null;
-    const missing = Object.entries(counts).flatMap(([name, words]) => {
+    const W = "[needs: P102 P601 P602]";
+    // A name that is there and too far off is told as that, with how far: never as missing.
+    // Past 200 px it is no name of this number's any more, but a word somewhere on the page.
+    const farCube = cube?.away.find((t) => t.px <= 200 && CUBE.test(t.words));
+    const unnamed = !cube || !value || CUBE.test(cube.words) ? null : farCube
+      ? `[aspect: cubefar] ${W} [seen: "${farCube.words.slice(0, 30)}" stands ${farCube.px} px from it] the cube's name stands ${farCube.px} px from the cube`
+      : `[aspect: cubename] ${W} [seen: there's ${value.words ? `"${value.words.slice(0, 30)}"` : "a number"} on the right] nothing within reach of the cube says it is the cube: ${cube.words ? `"${cube.words.slice(0, 40)}"` : "no words at all"}`;
+    const far: string[] = [];
+    const missing = Object.entries(counts).flatMap(([name, { words, away }]) => {
       const kind = name.startsWith("pip") ? "pip" : "score", side = name.endsWith("White") ? "White" : "Black";
+      const named = (all: string) => WHAT[kind].test(all) && WHOSE[side].test(all);
+      if (named(words)) return [];
+      const off = away.find((t) => t.px <= 200 && named(t.words));
+      if (off) { far.push(`the name of ${CALLED[name]} stands ${off.px} px from it`); return []; }
       const what = WHAT[kind].test(words), whose = WHOSE[side].test(words);
-      return what && whose ? [] : [{ called: CALLED[name], fault: !words ? "none" : what ? "whose" : whose ? "what" : "both" }];
+      return [{ called: CALLED[name], fault: !words ? "none" : what ? "whose" : whose ? "what" : "both" }];
     });
-    if (!missing.length) return unnamed ? fail(unnamed) : undefined;
-    if (unnamed) note(unnamed);
+    const distant = far.length ? `[aspect: namesfar] ${W} [seen: ${far.join(", ")}] ${far.join(", ")}` : null;
+    if (!missing.length) {
+      if (unnamed && distant) note(unnamed);
+      return distant ? fail(distant) : unnamed ? fail(unnamed) : undefined;
+    }
+    for (const also of [unnamed, distant]) if (also) note(also);
     const list = (all: string[]) => (all.length < 2 ? all.join("") : `${all.slice(0, -1).join(", ")} and ${all[all.length - 1]}`);
     const SAYS: Record<string, [string, string]> = {
       none: ["has no name", "have no names"], whose: ["says what it is, not whose", "say what they are, not whose"],
@@ -163,7 +176,7 @@ test("[P612] REQ-NAMES — each score and pip count has its name beside it", ({ 
       const all = missing.filter((m) => m.fault === fault).map((m) => m.called);
       return all.length ? [`${list(all)} ${SAYS[fault][all.length > 1 ? 1 : 0]}`] : [];
     }).join("; ");
-    fail(`[aspect: names] [needs: P102 P601 P602] [seen: ${said}] ${said}`);
+    fail(`[aspect: names] ${W} [seen: ${said}] ${said}`);
   });
 });
 

@@ -1116,7 +1116,7 @@
     "P612": {
       "name": "The scores and pip counts have their names",
       "what": "Each score and pip count has words beside it that say what it is and whose it is, and the cube has its name.",
-      "how": "Reads the words in each number's own part of the page and those nearer to it than to the other numbers, within 40 px; fails when they don't say score or pips, or don't say whose, and when none near the cube's number say it's the cube ([aspect: cubename]).",
+      "how": "Reads the words in each number's own part of the page and those nearer to it than to the other numbers, within 40 px; fails when they don't say score or pips, or don't say whose, and when none within 40 px of the cube say it's the cube ([aspect: cubename]). A name that is there but further off is told as that, with how far ([aspect: cubefar], [aspect: namesfar]).",
       "looks": "page"
     },
     "P611": {
@@ -1206,7 +1206,7 @@
     "P901": {
       "name": "A hit checker is on the bar",
       "what": "Every checker the game has on the bar is drawn on it.",
-      "how": "A game of ours with one white and two black on the bar: counts them, and compares each one's middle with the bar's own paint.",
+      "how": "A game of ours with one white and two black on the bar: counts them, and compares each one's middle with the bar's own paint. One that something else is drawn over is told as covered.",
       "looks": "page"
     },
     "P902": {
@@ -1324,6 +1324,13 @@
       "name": "The roll route answers",
       "what": "A roll queued through the debug route comes back without an error.",
       "how": "Queues 6-1, rolls, and requires the request to come back without an error."
+    },
+    {
+      "title": "a queued roll leaves the game as the same roll thrown at random does",
+      "key": "REQ-DEBUG/debug.same",
+      "name": "A queued roll is like any other",
+      "what": "A roll queued through the debug route leaves the game exactly as the same roll at random would.",
+      "how": "Throws the opening, a later roll and the computer's roll at random, then the same numbers again from the queue; a field that one fills and the other leaves empty fails, and so does a yes or no, a turn or a phase that differs."
     },
     {
       "title": "the page tags \"{x}\"",

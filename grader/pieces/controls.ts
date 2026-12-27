@@ -60,13 +60,17 @@ export async function coloursAround(page: Page, desk: Page, boxes: Rect[]): Prom
   }, [await shot(page, rule("*", "box-shadow:none")), boxes] as const);
 }
 
+/** The words that name a number: those within reach, and those of its own that stand too far, nearest first. */
+export interface NamedBy { words: string; away: { words: string; px: number }[] }
+
 /**
  * The words that name each number: what stands in its own part of the page with none of
  * the other numbers in it, and what is nearer to it than to any of them. Within `reach`
- * px of it either way. Another named part's words (a button's, the turn's, the message's)
- * are that part's own.
+ * px of it either way; further off they are kept apart, with how far, so a name that is
+ * there is never told as missing. Another named part's words (a button's, the turn's, the
+ * message's) are that part's own.
  */
-export async function namesBeside(page: Page, numbers: string[], others: string[], reach: number): Promise<Record<string, string>> {
+export async function namesBeside(page: Page, numbers: string[], others: string[], reach: number): Promise<Record<string, NamedBy>> {
   return page.evaluate(([all, not, far]) => {
     const at = (n: string) => document.querySelector<HTMLElement>(`[data-testid="${n}"]`);
     const here = all.flatMap((n) => { const el = at(n); return el ? [{ n, el, box: el.getBoundingClientRect() }] : []; });
@@ -89,11 +93,12 @@ export async function namesBeside(page: Page, numbers: string[], others: string[
     return Object.fromEntries(here.map(({ n, el, box }) => {
       let own: Element = el;
       while (own.parentElement && own.parentElement !== document.body && !here.some((o) => o.n !== n && own.parentElement!.contains(o.el))) own = own.parentElement;
-      const mine = free.filter((t) => {
-        const d = gap(t.box, box);
-        return d <= far && ((own !== el && own.contains(t.el)) || el.contains(t.el) || here.every((o) => gap(t.box, o.box) >= d));
+      const mine = free.flatMap((t) => {
+        const px = gap(t.box, box);
+        return (own !== el && own.contains(t.el)) || el.contains(t.el) || here.every((o) => gap(t.box, o.box) >= px) ? [{ words: t.words, px }] : [];
       });
-      return [n, mine.map((t) => t.words).join(" ")];
+      const away = mine.filter((t) => t.px > far).sort((a, b) => a.px - b.px).slice(0, 6).map((t) => ({ words: t.words, px: Math.round(t.px) }));
+      return [n, { words: mine.filter((t) => t.px <= far).map((t) => t.words).join(" "), away }];
     }));
   }, [numbers, others, reach] as const);
 }

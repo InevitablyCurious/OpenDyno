@@ -154,6 +154,7 @@
     "REQ-DEBUG/debug.setState": 3,
     "REQ-DEBUG/debug.roll": 3,
     "REQ-DEBUG/debug.roll.error": 3,
+    "REQ-DEBUG/debug.same": 3,
     "REQ-RENDER/die": 3,
     "REQ-TESTID/die": 3,
     "REQ-RENDER/die-reload": 3,

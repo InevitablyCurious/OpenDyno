@@ -39,6 +39,7 @@ Turn flow the server drives: `/api/ai` advances the computer's turn using `choos
 
 - Doubling cube state: the cube is `{value, owner}`, and **`owner: null` is how we represent a centered cube** — a new game starts `{value: 1, owner: null}`. `canDouble` reports whether the human may offer a double at this exact moment.
 - An offered double changes nothing on the cube until it's taken.
+- A request at the wrong moment changes nothing: a second roll in a turn, a roll or a move out of turn, or a step for the computer on the player's turn.
 - The computer's double messages are plain words: when it offers a double the message says it is offering; when it answers a double the message says it accepts or declines — never a win percentage, a pip count, or its reasoning.
 
 Debug seam — gated by env `DEBUG_API=1`; when `DEBUG_API` is not `1` these routes behave as unknown endpoints (404). It exists so a game can be driven into a known position with known dice:

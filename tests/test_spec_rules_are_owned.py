@@ -285,6 +285,7 @@ OWNED = {
     'Each score and pip count has its name beside it, no more than 40 px away, saying what it is and whose it is, like "Your score" or "Computer\'s pips".': "P612",
     "Each die is drawn as a filled square in its side's colour, with its number or dots on it.": "F61",
     "An offered double changes nothing on the cube until it's taken.": "G24",
+    "A request at the wrong moment changes nothing: a second roll in a turn, a roll or a move out of turn, or a step for the computer on the player's turn.": "G13",
     "The computer's double messages are plain words: when it offers a double the message says it is offering; when it answers a double the message says it accepts or declines — never a win percentage, a pip count, or its reasoning.": "F49",
     "The computer's turn is paced so a player can follow it: about a second after you click End Turn its dice roll, they stay readable for about a second before the first move, then each further move follows about half a second after the last.": "F62",
     'The cube\'s owner reads "Center", "Yours" or "Computer\'s".': "P606",
