@@ -37,7 +37,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { solveFontSize, TUI_COLS } from "./panels/tui.js";
+import { solveFontSize, tuiHostWidthForHeight, TUI_COLS, TUI_ROWS } from "./panels/tui.js";
 
 /** The measured advance, in px of width per px of font size, per character. */
 const RATIO = 0.6023;
@@ -126,4 +126,19 @@ test("a container or font that could not be measured yields no answer", () => {
     assert.equal(solveFontSize(bad, RATIO), null, `avail ${bad}`);
     assert.equal(solveFontSize(574, bad), null, `ratio ${bad}`);
   }
+});
+
+test("all 40 rows are inside the card, at any height it can have", () => {
+  // A browser rounds a font's ascent and its descent to whole pixels, each on its
+  // own (Menlo, which this board draws in: 0.928 and 0.236 of the size). Scaled by
+  // one ratio instead, 40 rows came out up to 18 px too tall, and at one window
+  // height in six the card cut off the agent's status line (2026-12-26).
+  const rowAt = (font) => Math.round(0.928 * font) + Math.round(0.236 * font);
+  for (let height = 290; height <= 760; height += 1) {
+    const font = solveFontSize(tuiHostWidthForHeight(height, RATIO, rowAt), RATIO);
+    assert.ok(TUI_ROWS * rowAt(font) <= height, `${font}px draws ${TUI_ROWS * rowAt(font)}px into ${height}px`);
+    // And not merely safe: two steps up would no longer fit.
+    if (font < 15.8) assert.ok(TUI_ROWS * rowAt(font + 0.2) > height, `${height}px: ${font}px is too small`);
+  }
+  for (const bad of [0, -1, NaN, null]) assert.equal(tuiHostWidthForHeight(bad, RATIO, rowAt), null);
 });

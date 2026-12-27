@@ -290,40 +290,50 @@ const FIT_STEP = 0.1;
 let fittedFor = -1;
 /** Advance width per character, per px of font size. Measured once, cached. */
 let advanceRatio = 0;
-/** Row height per px of font size (xterm's cell height at lineHeight 1). */
-let heightRatio = 0;
+/** Row height in px (xterm's cell height at lineHeight 1) by font size. Measured once each. */
+const rowHeights = new Map();
 
-/**
- * Measure the resolved font's advance and row height with a DOM span, as xterm
- * does, at a large probe size. Returns the advance ratio (0 when unmeasurable).
- */
-function measureAdvance() {
-  if (advanceRatio) return advanceRatio;
-  const probeSize = 100;
+/** The size of `text` in the terminal's font, measured with a DOM span. */
+function measureText(text, fontSize) {
   const el = document.createElement("span");
   el.style.cssText =
     `position:absolute;left:-9999px;top:0;visibility:hidden;white-space:pre;`
     + `font-family:${(getComputedStyle(document.documentElement).getPropertyValue("--font") || "monospace").trim()};`
-    + `font-size:${probeSize}px;line-height:normal;letter-spacing:0`;
-  el.textContent = "M".repeat(TUI_COLS);
+    + `font-size:${fontSize}px;line-height:normal;letter-spacing:0`;
+  el.textContent = text;
   document.body.appendChild(el);
   const box = el.getBoundingClientRect();
   el.remove();
-  if (!box.width) return 0;
-  advanceRatio = box.width / TUI_COLS / probeSize;
-  heightRatio = box.height / probeSize;
+  return box;
+}
+
+/** The advance ratio, at a large probe size (0 when unmeasurable). */
+function measureAdvance() {
+  if (!advanceRatio) advanceRatio = measureText("M".repeat(TUI_COLS), 100).width / TUI_COLS / 100;
   return advanceRatio;
 }
 
 /**
- * The host width, in px, at which the font that fits the HEIGHT (all 40 rows in
- * `hostHeightPx`) is also the font that fits the WIDTH — so the card can be sized
- * from its height and the terminal fills it both ways. Null before the font can
- * be measured. Pure given the measured ratios; exported for tests.
+ * One row's height at a font size. Measured, never scaled: the browser rounds a
+ * font's ascent and its descent to whole pixels, so 40 rows came out up to 18 px
+ * taller than a ratio said, and the card cut off the agent's status line.
  */
-export function tuiHostWidthForHeight(hostHeightPx, adv = measureAdvance(), rowRatio = heightRatio) {
-  if (!(hostHeightPx > 0) || !(adv > 0) || !(rowRatio > 0)) return null;
-  const font = Math.min(FONT_MAX, Math.max(FONT_MIN, hostHeightPx / (TUI_ROWS * rowRatio)));
+function measureRow(font) {
+  if (!rowHeights.has(font)) rowHeights.set(font, measureText("M", font).height);
+  return rowHeights.get(font);
+}
+
+/**
+ * The host width, in px, at which the largest font that fits the HEIGHT (all 40
+ * rows in `hostHeightPx`) is also the font that fits the WIDTH — so the card can
+ * be sized from its height and the terminal fills it both ways. Null before the
+ * font can be measured. Pure given the two measurements; exported for tests.
+ */
+export function tuiHostWidthForHeight(hostHeightPx, adv = measureAdvance(), rowAt = measureRow) {
+  if (!(hostHeightPx > 0) || !(adv > 0)) return null;
+  // No row is lower than its font size, so the search starts there.
+  let font = Math.min(FONT_MAX, Math.max(FONT_MIN, Math.floor((hostHeightPx / TUI_ROWS) * 10) / 10));
+  while (font > FONT_MIN && TUI_ROWS * rowAt(font) > hostHeightPx) font = Math.round((font - FIT_STEP) * 10) / 10;
   return Math.ceil((TUI_COLS * adv * font) / FIT_MARGIN);
 }
 

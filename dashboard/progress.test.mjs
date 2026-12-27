@@ -174,13 +174,16 @@ test("PROGRESS: a block tells its own facts when it is pointed at", () => {
     rows: [["fixing", "5 min"], ["checks failing", "4"], ["context", "30% to 30%"], ["compacted", "30% to 9%"]],
   });
   assert.deepEqual(blockFacts(m, 2).rows[1], ["checks failing", "none, passed"]);
-  assert.deepEqual(blockFacts(m, 4).rows[1], ["checks failing", "not checked yet"]);
+  assert.deepEqual(blockFacts(m, 4).rows[1], ["checks", "not run yet"]);
   assert.equal(blockFacts(m, 9), null);
   const own = progressModel(view(small({ cuts: [{ at: 700, took: 3, before: 80, after: 20, failed: false, who: "harness" }, { at: 800, took: 3, before: 82, after: null, failed: true, who: "opendyno" }] })), NOW);
   assert.deepEqual(blockFacts(own, 1).rows.slice(3), [["agent compacted", "80% to 20%"], ["compaction", "failed"]]);
   const after = progressModel(view(small({ cuts: [{ at: 1210, took: 9, before: 72, after: 12, failed: false, who: "opendyno" }] })), NOW);
   assert.deepEqual(blockFacts(after, 2).rows.at(-1), ["compacted", "72% to 12%"], "one made between two tries is told by the try it followed");
   assert.equal(blockFacts(after, 3).rows.some(([k]) => k === "compacted"), false);
+  // One line each: the card is 27 characters wide.
+  const rows = [m, own, after].flatMap((x) => x.blocks.flatMap((_, i) => blockFacts(x, i).rows));
+  for (const [k, v] of rows) assert.ok(`${k} ${v}`.length <= 27, `${k} ${v}`);
 });
 
 test("PROGRESS: the pointer finds the nearest block", () => {

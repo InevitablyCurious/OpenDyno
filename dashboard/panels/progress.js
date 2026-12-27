@@ -132,7 +132,7 @@ export function blockFacts(m, i) {
   const b = m.blocks[i];
   if (!b) return null;
   const rows = [[b.kind === "build" ? "building" : "fixing", short(b.to - b.from)]];
-  rows.push(["checks failing", b.graded ? (b.passed ? "none, passed" : String(b.failed ?? "not recorded")) : "not checked yet"]);
+  rows.push(b.graded ? ["checks failing", b.passed ? "none, passed" : String(b.failed ?? "not recorded")] : ["checks", "not run yet"]);
   const full = m.t.context.filter(([s]) => s >= b.from && s <= b.to).map((p) => p[1]);
   if (full.length) rows.push(["context", `${Math.round(full[0])}% to ${Math.round(Math.max(...full))}%`]);
   // One made between two tries belongs to the try it followed.
