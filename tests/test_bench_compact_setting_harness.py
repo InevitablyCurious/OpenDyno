@@ -12,6 +12,10 @@ import json
 import os
 import subprocess
 import sys
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +25,7 @@ from harness.worker_image import pinned_opencode_version
 REPO = Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "scripts" / "bench_compact_setting.py"
 DOCKERFILE_DIR = REPO / "images" / "worker"
-MODEL = "testrouter/vendor/model"
+MODEL = "local-llm-proxy/model"
 CONTEXT = 262_144
 OUTPUT = 32_768
 SELF_LINE = CONTEXT - min(OUTPUT, 32_000)
@@ -35,49 +39,59 @@ def _load_script() -> Any:
     return module
 
 
-def _routers_file(tmp_path: Path) -> Path:
-    path = tmp_path / "routers.local.json"
-    path.write_text(
-        json.dumps(
-            {
-                "testrouter": {
-                    "label": "Test Router",
-                    "base_url": "https://models.example.com/v1",
-                    "env_var": "TESTROUTER_KEY",
-                    "models": {
-                        "vendor/model": {
-                            "id": "vendor/model",
-                            "name": "Test Model",
-                            "tool_call": True,
-                            "limit": {"context": CONTEXT, "output": OUTPUT},
-                        }
-                    },
-                }
-            }
-        ),
-        encoding="utf-8",
-    )
-    return path
+@contextmanager
+def _model_proxy() -> Iterator[str]:
+    """The model proxy's list, with one model in it: where the reader finds the window."""
+    row = {
+        "id": "model",
+        "name": "Test Model",
+        "purpose": "test-bench",
+        "context_length": CONTEXT,
+        "max_output_tokens": OUTPUT,
+    }
+    body = json.dumps({"object": "list", "data": [row]}).encode()
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args: Any) -> None:
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}"
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
-def _run_reader(tmp_path: Path, *, compact: str, model: str = MODEL) -> dict[str, Any]:
-    env = os.environ.copy()
-    env["BENCH_ROUTERS_FILE"] = str(_routers_file(tmp_path))
-    env["BENCH_COMPACT_ABOVE"] = compact
-    proc = subprocess.run(
-        [sys.executable, str(SCRIPT), "--json", "--model", model],
-        cwd=REPO,
-        env=env,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+def _run_reader(*, compact: str, model: str = MODEL) -> dict[str, Any]:
+    with _model_proxy() as url:
+        env = os.environ.copy()
+        env["BENCH_CONTROL_PROXY_URL"] = url
+        env["BENCH_PROXY_PURPOSE"] = "test-bench"
+        env["BENCH_COMPACT_ABOVE"] = compact
+        proc = subprocess.run(
+            [sys.executable, str(SCRIPT), "--json", "--model", model],
+            cwd=REPO,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
     assert proc.returncode == 0, proc.stderr
     return json.loads(proc.stdout.strip().splitlines()[-1])
 
 
-def test_healthy_opencode_statement_is_not_blocked(tmp_path: Path) -> None:
-    data = _run_reader(tmp_path, compact="70")
+def test_healthy_opencode_statement_is_not_blocked() -> None:
+    data = _run_reader(compact="70")
     assert data["ok"] is True
     assert data["off"] is False
     assert data["pct"] == 70
@@ -95,8 +109,8 @@ def test_healthy_opencode_statement_is_not_blocked(tmp_path: Path) -> None:
     assert data["warnings"] == []
 
 
-def test_line_at_or_above_the_harness_self_line_is_refused(tmp_path: Path) -> None:
-    data = _run_reader(tmp_path, compact="88")
+def test_line_at_or_above_the_harness_self_line_is_refused() -> None:
+    data = _run_reader(compact="88")
     assert data["blocked"] is True
     assert data["warnings"] == []
     assert [r["item"] for r in data["refusals"]] == ["self_compacts_at"]
@@ -105,8 +119,8 @@ def test_line_at_or_above_the_harness_self_line_is_refused(tmp_path: Path) -> No
     assert f"{SELF_LINE:,}" in message
 
 
-def test_rule_off_still_returns_harness_and_no_refusals(tmp_path: Path) -> None:
-    data = _run_reader(tmp_path, compact="off")
+def test_rule_off_still_returns_harness_and_no_refusals() -> None:
+    data = _run_reader(compact="off")
     assert data["ok"] is True
     assert data["off"] is True
     assert data["pct"] is None
@@ -116,8 +130,8 @@ def test_rule_off_still_returns_harness_and_no_refusals(tmp_path: Path) -> None:
     assert data["warnings"] == []
 
 
-def test_unresolvable_model_still_returns_the_harness_block(tmp_path: Path) -> None:
-    data = _run_reader(tmp_path, compact="off", model="")
+def test_unresolvable_model_still_returns_the_harness_block() -> None:
+    data = _run_reader(compact="off", model="")
     assert data["ok"] is True
     assert data["size"] is None
     assert data["harness"]["name"] == "opencode"

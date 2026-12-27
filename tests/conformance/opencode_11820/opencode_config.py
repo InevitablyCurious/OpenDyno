@@ -36,8 +36,8 @@ SERVER_ENTRY = (
     / "opencode.exe"
 )
 
-MODEL = "pretend/testmodel"
-PROVIDER_ID = "pretend"
+MODEL = "local-llm-proxy/testmodel"
+PROVIDER_ID = "local-llm-proxy"
 MODEL_ID = "testmodel"
 CONTEXT_WINDOW = 262144
 OUTPUT_LIMIT = 32000
@@ -46,10 +46,9 @@ PRETEND_API_KEY = "pretend-conformance-key"
 
 
 def build_opencode_config(base_url: str) -> dict[str, Any]:
-    """The opencode config pointing the ``pretend`` provider at the local server.
+    """The opencode config pointing the ``local-llm-proxy`` provider at the pretend server.
 
-    Matches the shape ``build_worker_opencode_config`` writes for a non
-    ``local-llm-proxy`` provider (cloud branch): top-level ``$schema``,
+    The shape ``build_worker_opencode_config`` writes: top-level ``$schema``,
     ``model`` and an ``@ai-sdk/openai-compatible`` provider block with
     ``options.baseURL`` + ``options.apiKey`` and a model ``limit``.
     """
@@ -79,33 +78,6 @@ def build_opencode_config(base_url: str) -> dict[str, Any]:
     }
 
 
-def build_routers_file_data() -> dict[str, Any]:
-    """The runner-process ``BENCH_ROUTERS_FILE`` that lets harness.model_limits
-    resolve ``pretend/testmodel``'s context/output limits without editing harness.
-
-    ``harness/local_routers.py`` validates ``base_url`` as ``https://<host>/v1``
-    and each model key as ``vendor/model``; this file is read only by the
-    runner's own ``model_limits``/``context_limit_tokens`` calls — opencode
-    itself gets its baseURL from :func:`build_opencode_config`.
-    """
-    return {
-        PROVIDER_ID: {
-            "label": "Pretend",
-            "base_url": "https://127.0.0.1/v1",
-            "env_var": PRETEND_API_KEY_ENV,
-            "models": {
-                MODEL: {
-                    "name": MODEL_ID,
-                    "limit": {
-                        "context": CONTEXT_WINDOW,
-                        "output": OUTPUT_LIMIT,
-                    },
-                }
-            },
-        }
-    }
-
-
 class OpencodeServeProcess:
     """One isolated ``opencode serve`` child process."""
 
@@ -114,7 +86,6 @@ class OpencodeServeProcess:
         self.pretend_base_url = pretend_base_url
         self.workdir = self.root / "workdir"
         self.config_path = self.workdir / "opencode.json"
-        self.routers_path = self.root / "routers.local.json"
         self.log_path = self.root / "opencode-serve.log"
         self.port = 0
         self.proc: subprocess.Popen[bytes] | None = None
@@ -138,9 +109,6 @@ class OpencodeServeProcess:
             json.dumps(build_opencode_config(self.pretend_base_url), indent=2) + "\n",
             encoding="utf-8",
         )
-        self.routers_path.write_text(
-            json.dumps(build_routers_file_data(), indent=2) + "\n", encoding="utf-8"
-        )
         # A tiny file the pretend model's scripted ``read`` tool call can read.
         (self.workdir / "hello.txt").write_text(
             "hello from the conformance workdir\n", encoding="utf-8"
@@ -159,7 +127,6 @@ class OpencodeServeProcess:
                 "TMPDIR": str(self.root / "tmp"),
                 "OPENCODE_CONFIG": str(self.config_path),
                 PRETEND_API_KEY_ENV: PRETEND_API_KEY,
-                "BENCH_ROUTERS_FILE": str(self.routers_path),
             }
         )
         # Never inherit a config override from the operator's shell.

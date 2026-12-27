@@ -11,11 +11,10 @@ from __future__ import annotations
 import os
 import re
 
-from harness.local_routers import LocalRouterError, cloud_provider, router_key_env
 from preflight.core import REPO, Check
 
 
-def check_cloud_key(c: Check, spend_key, router: str = "orcarouter") -> None:
+def check_cloud_key(c: Check, spend_key) -> None:
     """Blocking when --cloud. Mirrors spend_key.resolve_cloud_api_key: env
     ORCAROUTER_API_KEY wins, else the dotenv key file (config/cloud.env,
     override BENCH_CLOUD_KEY_FILE). Reports present + source +
@@ -25,14 +24,13 @@ def check_cloud_key(c: Check, spend_key, router: str = "orcarouter") -> None:
         c.add("cloud key", False, "skipped — harness import failed")
         return
     try:
-        key_env = router_key_env(router)
-        token = spend_key.resolve_cloud_api_key(key_env=key_env)
+        token = spend_key.resolve_cloud_api_key()
     except Exception as exc:  # noqa: BLE001 — SpendKeyError names the checked paths
         c.add("cloud key", False, f"ABSENT — {exc}")
         return
     # Source label follows the module's documented precedence (env export wins).
-    if os.environ.get(key_env, "").strip():
-        source = f"env:{key_env}"
+    if os.environ.get(spend_key.CLOUD_API_KEY_ENV, "").strip():
+        source = f"env:{spend_key.CLOUD_API_KEY_ENV}"
     else:
         source = f"file:{spend_key.resolve_cloud_key_file()}"
     fp = spend_key.key_fingerprint(token)
@@ -60,19 +58,14 @@ def check_cloud_model(c: Check, bench_config, args) -> None:
         return
     router = str(args.router or bench_config.DEFAULT_CLOUD_ROUTER).strip()
     model_key = f"{provider}/{model}"
-    try:
-        block = cloud_provider(router)
-    except LocalRouterError as exc:
-        c.add("cloud model", False, str(exc))
-        return
-    cloud_models = block.get("models", {})
+    cloud_models = bench_config.CLOUD_ORCAROUTER_PROVIDER.get("models", {})
     if model_key not in cloud_models:
         available = sorted(cloud_models)
         sample = ", ".join(available[:8])
         c.add(
             "cloud model",
             False,
-            f"--cloud model {model_key!r} is not in the {block['name']} provider block "
+            f"--cloud model {model_key!r} is not in the OrcaRouter provider block "
             f"({len(available)} accepted keys; e.g. {sample}, … — full list: "
             "harness/config.py CLOUD_ORCAROUTER_PROVIDER). "
             "run_cumulative.py exits 2 for this.",
@@ -105,7 +98,8 @@ def check_local_model(c: Check, bench_config, args) -> None:
     retired = getattr(bench_config, "RETIRED_MODEL_ALIASES", {})
     available = ", ".join(sorted(k for k in registry if k not in retired)) or "none"
     alias = str(args.model or "").strip()
-    alias = alias.removeprefix("local-llm-proxy/")
+    if alias.startswith("local-llm-proxy/"):
+        alias = alias[len("local-llm-proxy/") :]
     if not alias:
         c.add(
             "local model",
@@ -138,7 +132,7 @@ def check_local_model(c: Check, bench_config, args) -> None:
     )
 
 
-_MJS_KEY_RE = re.compile(r'^\s*"([^"]+/[^"]+)":\s*\{', re.MULTILINE)
+_MJS_KEY_RE = re.compile(r'^\s*"([^"]+/[^"]+)":\s*\{', re.M)
 
 
 def _read_mirror_keys() -> set[str]:

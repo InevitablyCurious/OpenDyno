@@ -1065,7 +1065,10 @@ def main(argv: list[str] | None = None) -> int:
         setup_t0 = time.monotonic()
         serve_url = srv.start()
         setup_elapsed = time.monotonic() - setup_t0
-        os.environ["BENCH_ROUTERS_FILE"] = str(srv.routers_path)
+        # The pretend server stands in for the model proxy too: its model list is where
+        # harness.model_limits reads the window (harness/model_catalog.py).
+        os.environ["BENCH_CONTROL_PROXY_URL"] = model.base_url
+        os.environ["BENCH_PROXY_PURPOSE"] = "pretend"
         client = ServeClient(serve_url, timeout=30.0, poll_interval=0.05)
         health = client.health()
         print(

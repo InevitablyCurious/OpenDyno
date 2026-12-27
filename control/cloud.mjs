@@ -10,7 +10,7 @@
 // spend ceiling is mirrored so the confirmation can state it.
 
 import { promises as fs } from "node:fs";
-import { allRouters, localRouters, resolveRouterKey } from "./routers.mjs";
+import { ROUTERS, resolveRouterKey } from "./routers.mjs";
 import { join } from "node:path";
 
 /** The router the slug names (mirrors config.DEFAULT_CLOUD_ROUTER). */
@@ -155,20 +155,9 @@ export const CLOUD_MODELS = {
   "z-ai/glm-5.3-flash": { name: "GLM 5.3 Flash", context: 1000000, output: 128000 },
 };
 
-/** Every model a cell can be routed to: the pinned catalogue, then one's own services. */
-function routedModels(env = process.env) {
-  const own = localRouters(env).flatMap((r) =>
-    Object.entries(r.models).map(([key, m]) => [
-      key,
-      { name: m.name ?? key, context: m.limit?.context, output: m.limit?.output, router: r.id },
-    ]),
-  );
-  return [...Object.entries(CLOUD_MODELS).map(([key, m]) => [key, { ...m, router: DEFAULT_CLOUD_ROUTER }]), ...own];
-}
-
 /** The catalogue as rows, with the provider as its own field. */
-export function cloudCatalog(env = process.env) {
-  return routedModels(env).map(([key, m]) => {
+export function cloudCatalog() {
+  return Object.entries(CLOUD_MODELS).map(([key, m]) => {
     const [provider, model] = splitCloudKey(key);
     return {
       key,
@@ -187,8 +176,7 @@ export function cloudCatalog(env = process.env) {
             "it keeps room for the reply so the provider does not error out, but a compacted run measures a different thing."
           : null,
       // The slug the manifest will record, shown on the confirmation card.
-      router: m.router,
-      slug: `${m.router}/${key}`,
+      slug: `${DEFAULT_CLOUD_ROUTER}/${key}`,
     };
   });
 }
@@ -212,7 +200,7 @@ function splitCloudKey(key) {
  * Can the bench route this model to the cloud, and if not, why — in the
  * standard {ok, code, reason} refusal shape.
  */
-export function resolveCloudModel(key, env = process.env) {
+export function resolveCloudModel(key) {
   const k = String(key ?? "").trim();
   if (!k) {
     return { ok: false, code: "cloud_model_missing", reason: "no cloud model was named" };
@@ -227,14 +215,13 @@ export function resolveCloudModel(key, env = process.env) {
         "the OrcaRouter provider block, and a key of any other shape cannot be composed.",
     };
   }
-  const known = new Map(routedModels(env));
-  const entry = known.get(k);
+  const entry = CLOUD_MODELS[k];
   if (!entry) {
     return {
       ok: false,
       code: "cloud_model_unknown",
       reason:
-        `'${k}' is not in the OrcaRouter provider block. available: ${[...known.keys()].sort().join(", ")}`,
+        `'${k}' is not in the OrcaRouter provider block. available: ${Object.keys(CLOUD_MODELS).sort().join(", ")}`,
     };
   }
   return {
@@ -245,8 +232,7 @@ export function resolveCloudModel(key, env = process.env) {
     name: entry.name,
     context: entry.context,
     output: entry.output,
-    router: entry.router,
-    slug: `${entry.router}/${k}`,
+    slug: `${DEFAULT_CLOUD_ROUTER}/${k}`,
   };
 }
 
@@ -255,26 +241,21 @@ export function resolveCloudModel(key, env = process.env) {
  * the spawned harness inherits), then the file. Never returns the key, only its
  * fingerprint.
  */
-export async function readCloudKey({ benchRoot, env = process.env, router: id = DEFAULT_CLOUD_ROUTER } = {}) {
+export async function readCloudKey({ benchRoot, env = process.env } = {}) {
   // One resolver: the router registry (shared with the Routers panel).
-  const routers = allRouters(env);
-  const router = routers.find((r) => r.id === id) ?? routers[0];
+  const router = ROUTERS.find((r) => r.id === DEFAULT_CLOUD_ROUTER) ?? ROUTERS[0];
   return resolveRouterKey(router, { benchRoot, env });
 }
 
 /** The whole cloud capability, shared by the launch gate and the board. */
 export async function readCloud({ benchRoot, env = process.env } = {}) {
   const key = await readCloudKey({ benchRoot, env });
-  // Each router has a key of its own; a model can start when its router's is there.
-  const keys = new Map([[DEFAULT_CLOUD_ROUTER, key]]);
-  for (const r of localRouters(env)) keys.set(r.id, await resolveRouterKey(r, { benchRoot, env }));
-  const anyKey = [...keys.values()].some((k) => k.present);
   return {
     ok: true,
     contract_version: CLOUD_CONTRACT_VERSION,
     router: DEFAULT_CLOUD_ROUTER,
     providers: cloudProviders(),
-    models: cloudCatalog(env).map((m) => ({ ...m, key_present: keys.get(m.router)?.present === true })),
+    models: cloudCatalog(),
     key,
     // The ceiling travels with the models.
     spend_ceiling_usd: ABSOLUTE_MAX_USD,
@@ -282,8 +263,8 @@ export async function readCloud({ benchRoot, env = process.env } = {}) {
       `the proxy refuses any reservation above $${ABSOLUTE_MAX_USD.toFixed(2)} for a single cell. ` +
       "That is a hard ceiling on one cell, not a budget for the campaign.",
     // The one answer to whether a cloud cell can start.
-    can_start: anyKey,
-    can_start_reason: anyKey ? null : key.reason,
+    can_start: key.present,
+    can_start_reason: key.present ? null : key.reason,
   };
 }
 

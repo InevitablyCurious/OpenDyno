@@ -24,6 +24,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 MODEL_ID = "testmodel"
+CONTEXT_WINDOW = 262144
+OUTPUT_LIMIT = 32000
 
 
 class _ClientGone(Exception):
@@ -216,6 +218,10 @@ class _Handler(BaseHTTPRequestHandler):
                             "object": "model",
                             "created": int(time.time()),
                             "owned_by": "pretend",
+                            # What the model proxy says of each of its models.
+                            "purpose": "pretend",
+                            "context_length": CONTEXT_WINDOW,
+                            "max_output_tokens": OUTPUT_LIMIT,
                         }
                     ],
                 }

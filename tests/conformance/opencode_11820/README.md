@@ -28,9 +28,9 @@ eleven-row table and how an asked compaction is told from opencode's own.
   scripted per row (answer / tool call / HTTP error / mid-stream hang / hang),
   recording every request and its usage.
 - `opencode_config.py` — the isolated opencode config
-  (`@ai-sdk/openai-compatible` provider `pretend/testmodel`, context 262144,
-  output 32000), the runner-process `BENCH_ROUTERS_FILE` that lets
-  `harness.model_limits` resolve `pretend/testmodel`, and the
+  (`@ai-sdk/openai-compatible` provider `local-llm-proxy/testmodel`, context
+  262144, output 32000; `harness.model_limits` reads the same two numbers from
+  the pretend server's model list, as it does from the model proxy's), and the
   `opencode serve` child process (fresh temp root for `HOME`, XDG dirs,
   workdir and `OPENCODE_CONFIG`; free port; process-group cleanup).
 - `runner.py` — starts the pretend model and opencode serves, drives the eleven

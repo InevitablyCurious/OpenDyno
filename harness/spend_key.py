@@ -262,12 +262,8 @@ def resolve_cloud_api_key(
     *,
     env: Mapping[str, str] | None = None,
     key_file: str | os.PathLike[str] | None = None,
-    key_env: str = CLOUD_API_KEY_ENV,
 ) -> str:
-    """Resolve the required cloud API key; raises SpendKeyError if absent.
-
-    ``key_env`` names the router's variable (harness/local_routers.py); the shared
-    settings file holds the pinned router's key only.
+    """Resolve the required OrcaRouter cloud API key; raises SpendKeyError if absent.
 
     Resolution order: explicit process-env export ``ORCAROUTER_API_KEY`` wins,
     then the key file (dotenv format), then the shared settings file
@@ -283,12 +279,12 @@ def resolve_cloud_api_key(
     """
     env_map = os.environ if env is None else env
 
-    from_env = str(env_map.get(key_env, "")).strip()
+    from_env = str(env_map.get(CLOUD_API_KEY_ENV, "")).strip()
     if from_env:
         fp = key_fingerprint(from_env)
         logger.info(
             "spend_key.resolve_cloud_api_key outcome=resolved source=env:%s token_fp=%s",
-            key_env,
+            CLOUD_API_KEY_ENV,
             fp,
         )
         return from_env
@@ -299,7 +295,7 @@ def resolve_cloud_api_key(
         else resolve_cloud_key_file(env=env_map)
     )
     parsed = read_dotenv(kf, env=env_map)
-    from_file = parsed.get(key_env, "").strip()
+    from_file = parsed.get(CLOUD_API_KEY_ENV, "").strip()
     if from_file:
         fp = key_fingerprint(from_file)
         logger.info(
@@ -309,7 +305,7 @@ def resolve_cloud_api_key(
         )
         return from_file
 
-    shared = _shared_config_path(env_map) if key_env == CLOUD_API_KEY_ENV else None
+    shared = _shared_config_path(env_map)
     if shared is not None:
         try:
             with open(shared, encoding="utf-8") as handle:
@@ -324,18 +320,17 @@ def resolve_cloud_api_key(
             )
             return from_shared
 
-    checked = [f"env var {key_env}", f"file {kf}"]
+    checked = [f"env var {CLOUD_API_KEY_ENV}", f"file {kf}"]
     if shared is not None:
         checked.append(f"shared config {shared}")
     message = (
-        f"{'OrcaRouter' if key_env == CLOUD_API_KEY_ENV else key_env} API key not "
-        "found. Checked: " + ", ".join(checked) + ". "
+        "OrcaRouter API key not found. Checked: " + ", ".join(checked) + ". "
         "Set it on the dashboard's Routers panel (the supported route), or run "
-        f"./scripts/store-cloud-key.sh, or export {key_env}."
+        f"./scripts/store-cloud-key.sh, or export {CLOUD_API_KEY_ENV}."
     )
     logger.error(
         "spend_key.resolve_cloud_api_key outcome=missing source=none env_key=%s key_file=%s",
-        key_env,
+        CLOUD_API_KEY_ENV,
         str(kf),
     )
     raise SpendKeyError(message)

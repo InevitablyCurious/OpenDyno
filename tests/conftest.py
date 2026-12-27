@@ -24,12 +24,6 @@ def _isolate_runs_root(tmp_path_factory, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _no_routers_of_ones_own(monkeypatch):
-    """The routers file on this machine never decides a test (harness/local_routers.py)."""
-    monkeypatch.setenv("BENCH_ROUTERS_FILE", "/nonexistent/routers.local.json")
-
-
-@pytest.fixture(autouse=True)
 def _a_faked_worker_counts_as_building(monkeypatch):
     """A test that fakes the worker writes no code, and its build steps are built all the same.
 

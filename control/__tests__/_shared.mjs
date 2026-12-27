@@ -14,10 +14,6 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setCodeInputsProvider } from "../baselines.mjs";
 
-// A machine may describe model services of its own in config/routers.local.json.
-// The tests count the catalogue the repo ships, so they never read that file.
-process.env.BENCH_ROUTERS_FILE = "/nonexistent/routers.json";
-
 export const HERE = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const BENCH = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
