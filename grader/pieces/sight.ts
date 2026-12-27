@@ -11,7 +11,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { expect, test as base, type Browser, type Page } from "@playwright/test";
+import { expect, test as base, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
 import { BASE_URL, PORT, startServer, stopServer } from "../lib/harness.ts";
 import { lookAtCheckers, type CheckerSeen } from "./checkers.ts";
@@ -129,8 +129,10 @@ async function shoot(page: Page, desk: Page, fresh: boolean, until: number): Pro
 }
 
 async function watch(browser: Browser): Promise<Sight> {
+  const windows: BrowserContext[] = [];
   const open = async (viewport: Size) => {
     const context = await browser.newContext({ viewport, baseURL: BASE_URL });
+    windows.push(context);
     return { page: await context.newPage(), desk: await context.newPage() };
   };
   const errors: string[] = [], began = Date.now(), until = began + WINDOWS_S * 1000;
@@ -180,8 +182,11 @@ async function watch(browser: Browser): Promise<Sight> {
     const [was, is] = [sight.screens[size(SCREENS[last])].parts.board, sight.back.parts.board];
     sight.differs = was && is ? await differs(desk, was.picture, is.picture, was.drawn) : 1;
   }
-  // Last, because they change the game the server holds.
+  // Last, because they change the game the server holds; and with every window above closed. A page may
+  // read the game again by itself, and one left open plays on whatever it finds: run 1798364976's took the
+  // computer's turn in a game of ours, and three things were called broken that were right.
   if (PIECE >= INFO_FROM && !sight.still) {
+    await Promise.all(windows.splice(0).map((context) => context.close()));
     const { page: desk } = await open(SCREENS[0]);
     sight.games = await lookAtGames(async () => (await open(SCREENS[0])).page, desk, PIECE >= CHECKERS_FROM, began + GAMES_S * 1000);
   }

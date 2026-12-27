@@ -1,4 +1,4 @@
-import { type Locator, type Page } from "@playwright/test";
+import { type Locator, type Page, type Route } from "@playwright/test";
 import { boardUp, expect, expectPopupShown, hintPositions, nothingMovedByItself, pickUpAPiece, pictureChange, playerClick, playerClickUntilShown, playMoveThroughServer, playTheHint, press, rollAndCheck, seedRolled, settledHintPositions, setupState, test } from "./fixtures.ts";
 import { readColumnBox, readDrawnBoard, readPointBoxes, sampleBoxContrast, sampleBoxStandout, sampleBoxMedianColour, waitForBoardSettled, waitForDiceSettled, diceAppearance, diceBackdropBox, luminance, effectiveDieOpacities, recoverFill, dieBodies, noDiceInWords } from "./board-geometry.ts";
 import {
@@ -2956,6 +2956,13 @@ async function offerRace(
   played: number[],
 ): Promise<{ points: number[]; off: { white: number; black: number }; offered: boolean }> {
   const pipsPlayed = played.reduce((sum, die) => sum + die, 0);
+  // The turns below are played for both sides behind the page. One that reads the game again by itself
+  // would play them too, as run 1798364976's did in games of ours: it can only read meanwhile.
+  const onlyRead = async (route: Route) => {
+    const ask = route.request();
+    if (ask.method() === "GET" || new URL(ask.url()).pathname.replace(/\/$/, "") === "/api/state") await route.continue();
+  };
+  await page.route("**/api/**", onlyRead);
   const offering: Race[] = [];
   for (const leads of [LEADS, EVERY_LEAD]) {
     for (const lead of leads) {
@@ -2977,6 +2984,8 @@ async function offerRace(
   }
   // A server remembers it has offered this game; the check starts clean.
   await postJson(page, "/api/new", {});
+  await page.unroute("**/api/**", onlyRead);
+  await openApp(page);
   const race = offering[Math.floor((offering.length - 1) / 2)] ?? raceAt(LEADS[Math.floor(LEADS.length / 2)]!);
   return { points: race.points, off: race.off, offered: offering.length > 0 };
 }

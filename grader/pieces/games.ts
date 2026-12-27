@@ -17,9 +17,8 @@ import { rest } from "./look.ts";
 /** The parts that say something about the game. */
 export const SAYS = ["pipWhite", "pipBlack", "scoreWhite", "scoreBlack", "cubeVal", "cubeOwner", "turnIndicator", "message"];
 
-/** A look that ran out of time is this machine being slow — never told, never an unmeasured setup item. */
-/** A look that ran out of time: this machine being slow. It is never told; the harness grades again. */
-export const timedOut = (doubt: string | null): boolean => /^(there was no time left|the page was still changing after)/.test(doubt ?? "");
+/** This machine being slow, or a game that somebody else played on: ours, never told. The harness grades again. */
+export const timedOut = (doubt: string | null): boolean => /^(there was no time left|the page was still changing after|the game moved on)/.test(doubt ?? "");
 
 export interface GameSeen {
   api: { points: number[]; bar: Record<string, number>; off: Record<string, number>; pip: { white: number; black: number }; score: { white: number; black: number }; cube: { value: number; owner: string | null }; turn: string; message: string };
@@ -93,8 +92,13 @@ export async function lookAtGames(open: () => Promise<Page>, desk: Page, checker
       const words = await page.locator('[data-testid="checkerCount"]').allInnerTexts();
       one.counts = (await lookAtEach(page, desk, "checkerCount", [], true)).map((c, i) => ({ ...c, words: words[i] ?? "" }));
     }
-    seen.push(one);
     await page.context().close();
+    // The page could only read. A game that isn't as it was set up was played on by somebody else, and
+    // nothing the page shows of it can be held against it.
+    const after = (await fetch(`${BASE_URL}/api/state`, { method: "POST" }).then((r) => r.json()).catch(() => null)) as GameSeen["api"] | null;
+    const stands = (g: GameSeen["api"] | null) => JSON.stringify([g?.points, g?.bar, g?.off, g?.turn, g?.cube, g?.score]);
+    if (stands(after) !== stands(api)) one.doubt = "the game moved on while we looked at it";
+    seen.push(one);
   }
   return seen;
 }

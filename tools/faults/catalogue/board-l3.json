@@ -1422,5 +1422,129 @@
     "expect": {
       "pass": true
     }
+  },
+  {
+    "id": "BOARD-L3-KEEPS-UP-HALF-SECOND-PASS",
+    "phase": "board",
+    "layer": 3,
+    "rule": "A page that reads the game again every half second, as run 1798364976's does, and shows and plays on whatever it finds.",
+    "side": "n-a",
+    "spec": "chunk-04-l3-gameplay.md (\"Render everything from the serialized state\"); silent on when the page reads it",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "  const s = await api(\"/api/ai\");\n\n  if (s.aiDoubled) {",
+          "new": "  const mine = unanswered = Date.now();\n  const s = await api(\"/api/ai\");\n  if (unanswered !== mine) return; // the game has gone on without it\n  unanswered = 0;\n\n  if (s.aiDoubled) {"
+        },
+        {
+          "file": "public/app.js",
+          "old": "async function api(path, body) {\n  const res = await fetch(path, {",
+          "new": "let asked = 0, asking = 0;            // its own requests: how many so far, how many still out\nlet unanswered = 0;                   // since when the computer's turn has been asked for\nasync function api(path, body) {\n  asked++; asking++;\n  try { return await ask(path, body); } finally { asking--; }\n}\n// Reads the game again by itself, and shows whatever has changed in it, whoever changed it.\nconst gameOf = (s) => JSON.stringify([s.points, s.bar, s.off, s.turn, s.phase, s.dice, s.remainingDice, s.cube, s.score, s.winner, s.message, s.difficulty, s.gamesPlayed]);\nasync function keepUp() {\n  // An answer of its own that doesn't come is no reason to stop reading.\n  const free = () => Boolean(unanswered && Date.now() - unanswered > 700) || !(busy || ffRunning || asking);\n  if (!state || endTimer || !free()) return;\n  const n = asked, was = gameOf(state);\n  const s = await ask(\"/api/state\").catch(() => null);\n  if (!s || !free() || n !== asked || gameOf(state) !== was || gameOf(s) === was) return;\n  unanswered = 0;\n  busy = false;\n  state = s;\n  openingDiceActive = false;\n  selected = null;\n  clearHints();\n  hideModal();\n  reconcile(s);\n  render();\n  updateUI();\n  if (s.difficulty) $(\"difficulty\").value = s.difficulty;\n  if (s.winner) showGameOver(s);\n  else if (s.phase === \"doubleOffered\" && s.doubleOfferedBy === \"black\") showAiDoubleOffer(s);\n  else if (s.turn === \"black\") runAi();\n}\nasync function ask(path, body) {\n  const res = await fetch(path, {"
+        },
+        {
+          "file": "public/app.js",
+          "old": "  let rt;\n  window.addEventListener(\"resize\", () => {\n",
+          "new": "  setInterval(keepUp, 500);\n  let rt;\n  window.addEventListener(\"resize\", () => {\n"
+        }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "BOARD-L3-KEEPS-UP-TENTH-PASS",
+    "phase": "board",
+    "layer": 3,
+    "rule": "A page that reads the game again ten times a second, and shows and plays on whatever it finds.",
+    "side": "n-a",
+    "spec": "chunk-04-l3-gameplay.md (\"Render everything from the serialized state\"); silent on when the page reads it",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "  const s = await api(\"/api/ai\");\n\n  if (s.aiDoubled) {",
+          "new": "  const mine = unanswered = Date.now();\n  const s = await api(\"/api/ai\");\n  if (unanswered !== mine) return; // the game has gone on without it\n  unanswered = 0;\n\n  if (s.aiDoubled) {"
+        },
+        {
+          "file": "public/app.js",
+          "old": "async function api(path, body) {\n  const res = await fetch(path, {",
+          "new": "let asked = 0, asking = 0;            // its own requests: how many so far, how many still out\nlet unanswered = 0;                   // since when the computer's turn has been asked for\nasync function api(path, body) {\n  asked++; asking++;\n  try { return await ask(path, body); } finally { asking--; }\n}\n// Reads the game again by itself, and shows whatever has changed in it, whoever changed it.\nconst gameOf = (s) => JSON.stringify([s.points, s.bar, s.off, s.turn, s.phase, s.dice, s.remainingDice, s.cube, s.score, s.winner, s.message, s.difficulty, s.gamesPlayed]);\nasync function keepUp() {\n  // An answer of its own that doesn't come is no reason to stop reading.\n  const free = () => Boolean(unanswered && Date.now() - unanswered > 700) || !(busy || ffRunning || asking);\n  if (!state || endTimer || !free()) return;\n  const n = asked, was = gameOf(state);\n  const s = await ask(\"/api/state\").catch(() => null);\n  if (!s || !free() || n !== asked || gameOf(state) !== was || gameOf(s) === was) return;\n  unanswered = 0;\n  busy = false;\n  state = s;\n  openingDiceActive = false;\n  selected = null;\n  clearHints();\n  hideModal();\n  reconcile(s);\n  render();\n  updateUI();\n  if (s.difficulty) $(\"difficulty\").value = s.difficulty;\n  if (s.winner) showGameOver(s);\n  else if (s.phase === \"doubleOffered\" && s.doubleOfferedBy === \"black\") showAiDoubleOffer(s);\n  else if (s.turn === \"black\") runAi();\n}\nasync function ask(path, body) {\n  const res = await fetch(path, {"
+        },
+        {
+          "file": "public/app.js",
+          "old": "  let rt;\n  window.addEventListener(\"resize\", () => {\n",
+          "new": "  setInterval(keepUp, 100);\n  let rt;\n  window.addEventListener(\"resize\", () => {\n"
+        }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "BOARD-L3-KEEPS-UP-TWO-SECONDS-PASS",
+    "phase": "board",
+    "layer": 3,
+    "rule": "A page that reads the game again every two seconds, and shows and plays on whatever it finds.",
+    "side": "n-a",
+    "spec": "chunk-04-l3-gameplay.md (\"Render everything from the serialized state\"); silent on when the page reads it",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "  const s = await api(\"/api/ai\");\n\n  if (s.aiDoubled) {",
+          "new": "  const mine = unanswered = Date.now();\n  const s = await api(\"/api/ai\");\n  if (unanswered !== mine) return; // the game has gone on without it\n  unanswered = 0;\n\n  if (s.aiDoubled) {"
+        },
+        {
+          "file": "public/app.js",
+          "old": "async function api(path, body) {\n  const res = await fetch(path, {",
+          "new": "let asked = 0, asking = 0;            // its own requests: how many so far, how many still out\nlet unanswered = 0;                   // since when the computer's turn has been asked for\nasync function api(path, body) {\n  asked++; asking++;\n  try { return await ask(path, body); } finally { asking--; }\n}\n// Reads the game again by itself, and shows whatever has changed in it, whoever changed it.\nconst gameOf = (s) => JSON.stringify([s.points, s.bar, s.off, s.turn, s.phase, s.dice, s.remainingDice, s.cube, s.score, s.winner, s.message, s.difficulty, s.gamesPlayed]);\nasync function keepUp() {\n  // An answer of its own that doesn't come is no reason to stop reading.\n  const free = () => Boolean(unanswered && Date.now() - unanswered > 700) || !(busy || ffRunning || asking);\n  if (!state || endTimer || !free()) return;\n  const n = asked, was = gameOf(state);\n  const s = await ask(\"/api/state\").catch(() => null);\n  if (!s || !free() || n !== asked || gameOf(state) !== was || gameOf(s) === was) return;\n  unanswered = 0;\n  busy = false;\n  state = s;\n  openingDiceActive = false;\n  selected = null;\n  clearHints();\n  hideModal();\n  reconcile(s);\n  render();\n  updateUI();\n  if (s.difficulty) $(\"difficulty\").value = s.difficulty;\n  if (s.winner) showGameOver(s);\n  else if (s.phase === \"doubleOffered\" && s.doubleOfferedBy === \"black\") showAiDoubleOffer(s);\n  else if (s.turn === \"black\") runAi();\n}\nasync function ask(path, body) {\n  const res = await fetch(path, {"
+        },
+        {
+          "file": "public/app.js",
+          "old": "  let rt;\n  window.addEventListener(\"resize\", () => {\n",
+          "new": "  setInterval(keepUp, 2000);\n  let rt;\n  window.addEventListener(\"resize\", () => {\n"
+        }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "BOARD-L3-KEEPS-UP-ON-FOCUS-PASS",
+    "phase": "board",
+    "layer": 3,
+    "rule": "A page that reads the game again whenever its window is looked at again, and shows and plays on whatever it finds.",
+    "side": "n-a",
+    "spec": "chunk-04-l3-gameplay.md (\"Render everything from the serialized state\"); silent on when the page reads it",
+    "plant": {
+      "replace": [
+        {
+          "file": "public/app.js",
+          "old": "  const s = await api(\"/api/ai\");\n\n  if (s.aiDoubled) {",
+          "new": "  const mine = unanswered = Date.now();\n  const s = await api(\"/api/ai\");\n  if (unanswered !== mine) return; // the game has gone on without it\n  unanswered = 0;\n\n  if (s.aiDoubled) {"
+        },
+        {
+          "file": "public/app.js",
+          "old": "async function api(path, body) {\n  const res = await fetch(path, {",
+          "new": "let asked = 0, asking = 0;            // its own requests: how many so far, how many still out\nlet unanswered = 0;                   // since when the computer's turn has been asked for\nasync function api(path, body) {\n  asked++; asking++;\n  try { return await ask(path, body); } finally { asking--; }\n}\n// Reads the game again by itself, and shows whatever has changed in it, whoever changed it.\nconst gameOf = (s) => JSON.stringify([s.points, s.bar, s.off, s.turn, s.phase, s.dice, s.remainingDice, s.cube, s.score, s.winner, s.message, s.difficulty, s.gamesPlayed]);\nasync function keepUp() {\n  // An answer of its own that doesn't come is no reason to stop reading.\n  const free = () => Boolean(unanswered && Date.now() - unanswered > 700) || !(busy || ffRunning || asking);\n  if (!state || endTimer || !free()) return;\n  const n = asked, was = gameOf(state);\n  const s = await ask(\"/api/state\").catch(() => null);\n  if (!s || !free() || n !== asked || gameOf(state) !== was || gameOf(s) === was) return;\n  unanswered = 0;\n  busy = false;\n  state = s;\n  openingDiceActive = false;\n  selected = null;\n  clearHints();\n  hideModal();\n  reconcile(s);\n  render();\n  updateUI();\n  if (s.difficulty) $(\"difficulty\").value = s.difficulty;\n  if (s.winner) showGameOver(s);\n  else if (s.phase === \"doubleOffered\" && s.doubleOfferedBy === \"black\") showAiDoubleOffer(s);\n  else if (s.turn === \"black\") runAi();\n}\nasync function ask(path, body) {\n  const res = await fetch(path, {"
+        },
+        {
+          "file": "public/app.js",
+          "old": "  let rt;\n  window.addEventListener(\"resize\", () => {\n",
+          "new": "  window.addEventListener(\"focus\", keepUp);\n  document.addEventListener(\"visibilitychange\", () => { if (!document.hidden) keepUp(); });\n  let rt;\n  window.addEventListener(\"resize\", () => {\n"
+        }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "pass": true
+    }
   }
 ]
