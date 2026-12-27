@@ -83,6 +83,8 @@ def test_no_untold_marker_is_left() -> None:
 #: PLAYER'S step — a piece picked up, a hint clicked, End Turn pressed, the computer's turn
 #: waited for — which the build can get wrong, so it says what it met (STEP lines).
 _OURS = (
+    # How long a game lasts is no fault: our clock ran out on one still being played (F98, 2026-12-27).
+    "the whole game was still being played when our clock ran out",
     "a white and a black piece",
     "paint did not read from the picture",
     "nothing of the panel behind them could be read",

@@ -23,6 +23,7 @@ import {
   isNonDecreasing,
   withinParityBand,
 } from "../lib/acceptance.ts";
+import { answerPart, offerPart, onePerPart } from "../lib/cube-parts.ts";
 
 // The board a test builds, as the other backend files declare it (the grader's tsc found
 // `Board` undeclared here; open issue O-012, 2026-12-01).
@@ -451,6 +452,19 @@ describe("[G12] REQ-CUBE-AI — cube AI accept/decline and offer window threshol
         `[aspect: takepoint] [needs: G40] black ${game.pipCount(board, "black")} pips against white ${game.pipCount(board, "white")} (win chance ${chance(wp)}): your computer ${got === "double" ? "takes" : "turns down"} the player's double on ${difficulty}`,
       ).toBe(expectedTakeAction(wp, difficulty));
     }
+    // One race from each part of the build's own chance, and one at each edge (lib/cube-parts.ts): the
+    // boards above sit round the take points of one formula, and all on one side of a slower one's.
+    for (const difficulty of ["easy", "medium", "hard"] as const) {
+      const parts = onePerPart((race) => ai.winProbability(race, "black"), (c) => answerPart(c, difficulty));
+      for (const race of [...(parts.take ?? []), ...(parts.pass ?? [])]) {
+        const wp = ai.winProbability(race, "black");
+        const got = takeAnswer(race, difficulty);
+        expect(
+          got,
+          `[aspect: takepoint] [needs: G40] black ${game.pipCount(race, "black")} pips against white ${game.pipCount(race, "white")} (win chance ${chance(wp)}): your computer ${got === "double" ? "takes" : "turns down"} the player's double on ${difficulty}`,
+        ).toBe(expectedTakeAction(wp, difficulty));
+      }
+    }
   });
 
   it("[G12] REQ-CUBE-AI — offers only inside hard window, never when blocked/easy/too-good", () => {
@@ -459,6 +473,7 @@ describe("[G12] REQ-CUBE-AI — cube AI accept/decline and offer window threshol
     windowPoints[6] = 10; // white pip 60
     windowPoints[1] = 1; // white pip +1 => total 61
     const windowBoard = bd(windowPoints, { white: 0, black: 0 }, { white: 4, black: 10 });
+    const ourWindowBoard = windowBoard;
 
     const windowMyPip = game.pipCount(windowBoard, "black");
     const windowOppPip = game.pipCount(windowBoard, "white");
@@ -563,6 +578,22 @@ describe("[G12] REQ-CUBE-AI — cube AI accept/decline and offer window threshol
       ).toBe(expectedOfferAction(wp, "medium", true));
     }
 
+    // One race from each part of the build's own chance, and one at each edge (lib/cube-parts.ts). The
+    // boards above were picked for our formula: run 1798355261's rated every one of them below its
+    // window, so a wrong window, or a computer that never offers, would have passed here.
+    const partsOn = (difficulty: "medium" | "hard") =>
+      onePerPart((race) => ai.winProbability(race, "black"), (c) => offerPart(c, difficulty));
+    for (const difficulty of ["hard", "medium", "easy"] as const) {
+      const parts = partsOn(difficulty === "easy" ? "hard" : difficulty);
+      for (const race of [...(parts.offer ?? []), ...(parts["too good"] ?? []), ...(parts.below ?? [])]) {
+        const wp = ai.winProbability(race, "black");
+        const got = ai.shouldAiDouble(race, "black", { value: 1, owner: null }, difficulty).action;
+        const said = `black ${game.pipCount(race, "black")} pips, white ${game.pipCount(race, "white")}: at its own win chance of ${chance(wp)}, your computer ${got === "double" ? "offers" : "holds"} on ${difficulty}`;
+        if (difficulty === "medium") expect(got, `[aspect: mediumoffer] [needs: G40] ${said}`).toBe(expectedOfferAction(wp, difficulty, true));
+        else expect(got, `[brief] [needs: G40] ${said}`).toBe(expectedOfferAction(wp, difficulty, true));
+      }
+    }
+
     // The cube-ownership branch: the computer may not offer when the player
     // holds the cube; when the computer holds it, its offer follows its own
     // win chance under the published window/easy-never policy.
@@ -579,6 +610,8 @@ describe("[G12] REQ-CUBE-AI — cube AI accept/decline and offer window threshol
       }
     };
     for (const difficulty of ["easy", "medium", "hard"] as const) {
+      // A race it would double on, so that a hold is the cube's doing.
+      const windowBoard = partsOn(difficulty === "easy" ? "hard" : difficulty).offer?.[0] ?? ourWindowBoard;
       const playerHolds = cubeOffer(windowBoard, { value: 2, owner: "white" }, difficulty);
       expect(
         playerHolds.action,

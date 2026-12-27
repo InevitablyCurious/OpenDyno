@@ -23,6 +23,7 @@ import {
   leavesOut,
   winnerSaidToDecline,
 } from "../lib/harness.ts";
+import { FURTHEST, offerPart, onePerPart, raceAt, type Race } from "../lib/cube-parts.ts";
 
 type Move = { from: number; to: number; die: number };
 type Board = {
@@ -475,72 +476,76 @@ describe("Backgammon backend server-path integrity", () => {
     expect(hitUndone.bar, "after a hit was taken back the bar was not as it was").toEqual(hitBefore.bar);
   });
 
-  // Races from even to hopeless for black (white falling behind a checker at a
-  // time), each played to the computer's turn through End Turn; the offer from
-  // the middle race the build doubles on, or the last state when none does.
-  const raceLadder = () => {
-    const races: { points: number[]; off: { white: number; black: number } }[] = [];
-    for (let whiteOff = 10; whiteOff >= 0; whiteOff -= 2) {
-      const points = emptyPoints();
-      points[19] = -5; // black 30 pips, ten off
-      points[6] = 15 - whiteOff;
-      races.push({ points, off: { white: whiteOff, black: 10 } });
+  // THE RACES THE COMPUTER DOUBLES ON are the build's own to say: one from the middle of the part its
+  // win chance has it offer in and one at each edge (lib/cube-parts.ts), never a list of ours. Our
+  // longest race was 57 pips; run 1798355261's computer doubles from 76, as the spec lets it, and was
+  // told four times that it never offers.
+  // They are three pips longer than the lead they are played for: the player's 2-1 comes first.
+  const PLAYED = [2, 1];
+  const chanceOf = (board: any): number => ai.winProbability({ points: board.points, bar: board.bar, off: board.off }, "black");
+  const doublesOn = (board: any): boolean => {
+    try {
+      return ai.shouldAiDouble({ points: board.points, bar: board.bar, off: board.off }, "black", { value: 1, owner: null }, "hard")?.action === "double";
+    } catch {
+      return false;
     }
-    return races;
   };
+  const offerRaces = (): Race[] => {
+    const parts = onePerPart(chanceOf, (c) => offerPart(c, "hard"));
+    // None within reach: there is no race to look at an offer in, and that is no fault of the build's.
+    expect(parts.offer?.length ?? 0, "[setup] [needs: G12 G22 G40] no race up to 240 pips ahead is inside the build's own offer window").toBeGreaterThan(0);
+    return parts.offer!.map((race) => raceAt(Math.min(FURTHEST, race.lead + PLAYED[0]! + PLAYED[1]!)));
+  };
+  /** The player's roll played out, every pip of it, and the turn handed over; and what the build's own cube function says of the board the computer then has. */
   const toComputersTurn = async (
-    race: { points: number[]; off: { white: number; black: number } },
+    race: Race,
     cube: { value: number; owner: "white" | "black" | null } = { value: 1, owner: null },
-  ) => {
+  ): Promise<{ play: any; doubles: boolean; lead: number; chance: number }> => {
     await api("/api/new", {});
-    // PLAYED, NOT LOADED: the race is an all-home bear-off (white on the 6,
-    // black on 19), so a 6-5 is played through the moves (off, then 6->1) and
-    // End Turn hands over a turn the build itself finished.
+    // PLAYED, NOT LOADED: End Turn hands over a turn the build itself finished.
     await seedRolled(
-      makeState({ ...race, bar: { white: 0, black: 0 }, cube, difficulty: "hard", winner: null }),
-      [6, 5],
+      makeState({ points: race.points, bar: race.bar, off: race.off, cube, difficulty: "hard", winner: null }),
+      PLAYED,
     );
     let state = await getState();
     for (let guard = 0; guard < 12 && state.turn === "white" && state.phase === "move" && (state.legalMoves?.length ?? 0) > 0; guard++) {
-      const move = state.legalMoves[0];
-      state = await playMove(move);
+      const moves = state.legalMoves as Move[];
+      state = await playMove(moves.find((m) => m.to <= 24 && m.from - m.to === m.die) ?? moves[0]!);
     }
+    const handed = { doubles: doublesOn(state), lead: Number(state.pip?.white) - Number(state.pip?.black), chance: chanceOf(state) };
     let play = await api("/api/endturn", {});
     for (let guard = 0; guard < 12 && play.turn === "black" && play.phase !== "doubleOffered" && !play.winner; guard++) {
       play = await api("/api/ai", {});
     }
-    return play;
+    return { play, ...handed };
   };
-  // Races where the build's own cube function says double with the cube in the
-  // middle: its engine has decided, so a turn with no offer lost it between the
-  // decision and the board. Run 1795273094 (a3, a4): told only "it never offers a
-  // double", the model retuned its win-probability formula twice while its
-  // engine already doubled in races [8, 6] and [6, 4] and the server's turn
-  // handed the move back without the offer.
-  // Every race here is SEEDED through the debug route, so a missing offer waits
-  // on G35 (a seeded turn doubles like a played one): run 1795300047 (a2) kept
-  // an `openingMovePlayed` flag the route can't set, its computer never offered
-  // from a seeded race, and "never offers" was told of a game that offers in play.
-  const engineDoubles = () =>
-    raceLadder().filter((race) => {
-      try {
-        return ai.shouldAiDouble({ ...race, bar: { white: 0, black: 0 } }, "black", { value: 1, owner: null }, "hard")?.action === "double";
-      } catch {
-        return false;
-      }
-    });
+  /** The races the computer was handed, as the team says them. */
+  const racesInWords = (turns: { lead: number; chance: number }[]): string => {
+    const many = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : (xs[0] ?? ""));
+    return `in ${turns.length > 1 ? "races" : "a race"} your computer leads by ${many(turns.map((turn) => String(turn.lead)))} pips, at its own win chance of ${many(turns.map((turn) => String(Math.round(turn.chance * 1000) / 1000)))} on hard`;
+  };
+  /**
+   * The middle race the server offers on, or the last one it was given; and, when it offers on none,
+   * what to say. Its engine decided to double and the turn went by: the offer was lost between the
+   * decision and the board. Run 1795273094 (a3, a4): told only "it never offers a double", the model
+   * retuned its win-probability formula twice while its engine already doubled and the server's turn
+   * handed the move back without the offer. Its engine held inside its own window: it never offers.
+   */
   const offeredRace = async () => {
     const cube: { value: number; owner: "white" | "black" | null } = { value: 1, owner: null };
-    const offering = [];
-    let last: any;
-    for (const race of raceLadder()) {
-      last = await toComputersTurn(race, cube);
-      if (last.phase === "doubleOffered") offering.push(race);
+    const seen = [];
+    for (const race of offerRaces()) {
+      const turn = await toComputersTurn(race, cube);
+      if (turn.play.phase === "doubleOffered") return { play: turn.play, valueBeforeOffer: cube.value, lost: false, races: "" };
+      seen.push(turn);
     }
-    if (offering.length === 0) return { play: last, valueBeforeOffer: cube.value };
+    const lost = seen.filter((turn) => turn.doubles);
+    const races = racesInWords(lost.length ? lost : seen);
     return {
-      play: await toComputersTurn(offering[Math.floor((offering.length - 1) / 2)]!, cube),
+      play: seen[seen.length - 1]!.play,
       valueBeforeOffer: cube.value,
+      lost: lost.length > 0,
+      races,
     };
   };
 
@@ -571,12 +576,13 @@ describe("Backgammon backend server-path integrity", () => {
         return null;
       }
     };
-    for (const race of engineDoubles()) {
+    for (const { points, bar, off } of offerRaces()) {
       await api("/api/new", {});
       await debugSetState(
         makeState({
-          ...race,
-          bar: { white: 0, black: 0 },
+          points,
+          bar,
+          off,
           turn: "white",
           phase: "roll",
           dice: [],
@@ -629,23 +635,23 @@ describe("Backgammon backend server-path integrity", () => {
   // The 2026-11-21 corpus sweep: 5 of 108 servers offered on the player's cube
   // (two had passed every check), while 10 whose cube function ignored the owner
   // guarded it in the server and played right, so the server is what is judged
-  // (G12's own ownership case is untold).
+  // (when the function ignores the owner too, that is the cause, and G12 names it).
   it("[G24] REQ-CUBE-ACCEPT — the computer never doubles on the player's cube", async () => {
     const offeredOnPlayers: number[] = [];
-    for (const race of raceLadder()) {
-      const centred = await toComputersTurn(race);
+    for (const race of offerRaces()) {
+      const { play: centred } = await toComputersTurn(race);
       if (centred.phase !== "doubleOffered") continue;
-      const held = await toComputersTurn(race, { value: 2, owner: "white" });
+      const { play: held, lead } = await toComputersTurn(race, { value: 2, owner: "white" });
       const offered =
         held.phase === "doubleOffered" ||
         held.doubleOfferedBy === "black" ||
         held.cube?.value !== 2 ||
         held.cube?.owner !== "white";
-      if (offered) offeredOnPlayers.push(race.off.white);
+      if (offered) offeredOnPlayers.push(lead);
     }
     expect(
       offeredOnPlayers,
-      "[aspect: cubeheld] with the cube in the player's hands, the computer offered a double",
+      "[aspect: cubeheld] [needs: G12] with the cube in the player's hands, the computer offered a double",
     ).toEqual([]);
   });
 
@@ -659,11 +665,10 @@ describe("Backgammon backend server-path integrity", () => {
     // the build's, so a fixed race sits inside its window for some formulas and
     // below it for others (run 1793743564 round 4 rated black 0.77 here, held
     // by its own rule, and the check read that as a lost offer).
-    const { play, valueBeforeOffer } = await offeredRace();
-    const noOffer =
-      engineDoubles().length > 0
-        ? "[aspect: lost] [needs: G12 G35 G40] the computer's own cube function said double, and its turn never offered it"
-        : "[aspect: never] [needs: G12 G35 G40] the computer never offered a double";
+    const { play, valueBeforeOffer, lost, races } = await offeredRace();
+    const noOffer = lost
+      ? `[aspect: lost] [needs: G12 G35 G40] ${races}, its own cube function says double, and its turn goes by without the offer`
+      : `[aspect: never] [needs: G12 G35 G40] ${races}, it doesn't offer a double`;
     expect(play.phase, noOffer).toBe("doubleOffered");
     const whose = play.cube?.owner === "white" ? "the player's" : play.cube?.owner === "black" ? "the computer's" : "in the middle";
     expect(
@@ -725,11 +730,10 @@ describe("Backgammon backend server-path integrity", () => {
   // the game, worth the cube as it stood before the double (a decline never
   // doubles the cube, so the declined offer pays the pre-offer value).
   it("[G24] REQ-CUBE-ACCEPT — declining the computer's double ends the game", async () => {
-    const { play, valueBeforeOffer } = await offeredRace();
-    const noOffer =
-      engineDoubles().length > 0
-        ? "[aspect: lost] [needs: G12 G35 G40] the computer's own cube function said double, and its turn never offered it"
-        : "[aspect: never] [needs: G12 G35 G40] the computer never offered a double";
+    const { play, valueBeforeOffer, lost, races } = await offeredRace();
+    const noOffer = lost
+      ? `[aspect: lost] [needs: G12 G35 G40] ${races}, its own cube function says double, and its turn goes by without the offer`
+      : `[aspect: never] [needs: G12 G35 G40] ${races}, it doesn't offer a double`;
     expect(play.phase, noOffer).toBe("doubleOffered");
     const beforeBlack = play.score?.black ?? 0;
     const beforeGames = play.gamesPlayed ?? 0;
@@ -758,15 +762,11 @@ describe("Backgammon backend server-path integrity", () => {
   // ladder the build offers in is judged; a build that never offers is G12's and
   // F49's finding, not this one's.
   it("[G24] REQ-CUBE-ACCEPT — the computer doubles before it rolls", async () => {
-    const wouldDouble: number[] = [];
-    for (const race of raceLadder()) {
-      const play = await toComputersTurn(race);
+    const wouldDouble: Awaited<ReturnType<typeof toComputersTurn>>[] = [];
+    for (const race of offerRaces()) {
+      const turn = await toComputersTurn(race), { play } = turn;
       if (play.phase !== "doubleOffered") {
-        try {
-          if (ai.shouldAiDouble({ ...race, bar: { white: 0, black: 0 } }, "black", { value: 1, owner: null }, "hard")?.action === "double") {
-            wouldDouble.push(race.off.white);
-          }
-        } catch {}
+        if (turn.doubles) wouldDouble.push(turn);
         continue;
       }
       // Measured as the player would meet it: the dice already rolled for the
@@ -789,7 +789,7 @@ describe("Backgammon backend server-path integrity", () => {
     // finding (run 1793736621 round 2 let the computer double only in a phase
     // its turn never has, and the player heard only "it doubles at the wrong
     // moments").
-    expect(wouldDouble, "[aspect: lost] [needs: G35 G40] the computer's own cube function said double, and its turn never offered it").toEqual([]);
+    expect(wouldDouble.length, `[aspect: lost] [needs: G35 G40] ${racesInWords(wouldDouble)}, its own cube function says double, and its turn goes by without the offer`).toBe(0);
   });
 
   // A finished game is not the end of the count: /api/new carries gamesPlayed forward.

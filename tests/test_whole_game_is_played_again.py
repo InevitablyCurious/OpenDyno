@@ -36,6 +36,11 @@ ODD = {
     "stepLog": [],
 }
 SETUP = {**ODD, "kind": "setup"}
+STILL_PLAYING = {
+    **ODD,
+    "kind": "clock",
+    "failureText": "still being played after 300000ms (turn=white, phase=roll)",
+}
 
 pytestmark = pytest.mark.skipif(
     not (GRADER / "node_modules/@playwright/test").exists()
@@ -97,6 +102,22 @@ def test_a_play_that_never_started_never_stands_for_one(tmp_path: Path) -> None:
     (tmp_path / "again").mkdir()
     text, plays = _run(tmp_path / "again", [SETUP, WIN])
     assert plays == "2" and re.search(r"\b1 passed\b", text), text[-1500:]
+
+
+def test_a_long_game_is_the_graders_to_look_into(tmp_path: Path) -> None:
+    # The spec leaves the computer's style open, and one that goes by the race alone made our
+    # seed's game 168 turns each: "the game went on without ever ending" was false of it.
+    text, plays = _run(tmp_path, [STILL_PLAYING])
+    assert plays == "1" and re.search(r"\b1 failed\b", text), text[-1500:]
+    assert "[setup] [needs: F62 F77] the whole game was still being played" in text
+    assert "Error: [aspect:" not in text and "without ever ending" not in text
+
+
+def test_the_clock_blames_the_build_only_for_a_board_that_stays_as_it_is() -> None:
+    game = (GRADER / "driver/game.mjs").read_text(encoding="utf-8")
+    still = game.index("still being played after")
+    assert "new Set(stepLog.map((step) => step.points)).size > 1" in game[:still]
+    assert still < game.index("global clock exceeded")
 
 
 def test_the_player_blames_the_build_only_once_the_page_is_open() -> None:

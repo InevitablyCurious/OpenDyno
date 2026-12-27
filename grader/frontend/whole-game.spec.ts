@@ -165,6 +165,8 @@ test("[F98] REQ-WHOLE-GAME — playing a whole game to a winner", () => {
   let faults = 0;
   for (let plays = 1; !won(result) && plays < 5; plays++) {
     console.log(`[F98] whole-game driver, play ${plays}: ` + why(result));
+    // The same dice give the same long game: another play has nothing to add.
+    if (typeof result !== "string" && result.kind === "clock") break;
     if (played(result) && ++faults === 2) break;
     result = play();
   }
@@ -200,6 +202,8 @@ test("[F98] REQ-WHOLE-GAME — playing a whole game to a winner", () => {
   }
 
   const failureText = String(result.failureText ?? "");
+  // How long a game lasts is no fault, and nothing the build should hear of: it is ours to look into.
+  expect(kind === "clock" ? failureText : "", "[setup] [needs: F62 F77] the whole game was still being played when our clock ran out").toBe("");
   if (/\bgame cannot finish\b/.test(failureText)) {
     expect(result.outcome, "[aspect: unfinished] I took my last piece off the board and the game never ended").toBe("win");
     return;

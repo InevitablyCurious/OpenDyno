@@ -394,6 +394,9 @@ _HELPER_MARKERS = {
     # doubles anyway and the turn goes unplayed (2026-11-21). Its users: G30, G39.
     ("backend/server-path-integrity.test.ts", "[aspect: cubeheld]"): ("G30", "G39"),
     ("backend/server-path-integrity.test.ts", "[needs: G25 G40]"): ("G30", "G39"),
+    # offerRaces (server-path-integrity.test.ts): the races inside the build's own
+    # offer window. None within reach is no fault of its own: a grader alarm (2026-12-27).
+    ("backend/server-path-integrity.test.ts", "[needs: G12 G22 G40]"): ("G24", "G35"),
     # choose (gates-14-30.test.ts): a chooser that throws waits on G38, the
     # check that asks it a turn with no move (2026-11-16).
     ("backend/gates-14-30.test.ts", "[needs: G38 G40]"): ("G14",),

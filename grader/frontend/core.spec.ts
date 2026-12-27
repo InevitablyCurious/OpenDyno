@@ -12,6 +12,7 @@ import {
   standsInWords,
   timesInWords,
 } from "./player-words.ts";
+import { EVERY_LEAD, FURTHEST, LEADS, raceAt, type Race } from "../lib/cube-parts.ts";
 import { leavesOut } from "../lib/harness.ts";
 
 type Player = "white" | "black";
@@ -2939,68 +2940,45 @@ async function answersInWords(page: Page): Promise<string> {
   return others.length > 1 ? `the buttons there read ${read}` : `the only button there reads ${read}`;
 }
 
-// The race the hard computer doubles on. The prompt fixes the offer window, not
-// the win-chance formula, so one fixed race sits inside the window for some
-// conforming formulas and above it for others (run 1793645251's build rated
-// black 30 pips with 10 off against 61 with 4 off as certain, held, and the
-// player was told its offer never showed). Each rung white gains a little — a
-// checker from 6 to 1, then one borne off — and the first rung where the build
-// itself offers, through End Turn and its own computer turn, is the race; the
-// first rung is the race these checks always used.
-// With "middle" the race is the middle of the rungs the build offers on: a check
-// that plays a turn of white's before the offer needs room either side of it.
-// Each rung's turn is played (seedRolled + rollPlayedOut), never loaded: for a
-// check that needs that finished turn to stay the player's.
+// The race the hard computer doubles on. The prompt fixes the offer window, not the win-chance
+// formula, so where the window opens is the build's own: 17 pips ahead for ours, 76 for run
+// 1798355261's, and one fixed race is inside it for some formulas and outside for others (run
+// 1793645251 held on ours and was told its offer never showed; run 1793751254 doubled from about
+// 50). The page's checks can only ask the server, so they walk the leads of lib/cube-parts.ts, each
+// half as far again as the one before, through End Turn and the build's own computer turn: the
+// first one it offers on, or with "middle" the middle one, which a check needs that plays a turn of
+// white's before the offer. When none draws one, every third lead there is, before a word is said.
+// Each race's turn is played (seedRolled + rollPlayedOut), never loaded: for a check that needs that
+// finished turn to stay the player's.
 async function offerRace(
   page: Page,
   pick: "first" | "middle" = "first",
   played: number[],
 ): Promise<{ points: number[]; off: { white: number; black: number }; offered: boolean }> {
-  const ladder: { points: number[]; off: { white: number; black: number } }[] = [];
-  let six = 10, one = 1, whiteOff = 4;
-  const rung = () => {
-    const points = emptyPoints();
-    points[6] = six; points[1] = one; points[19] = -5;
-    return { points, off: { white: whiteOff, black: 10 } };
-  };
-  ladder.push(rung());
-  while (six > 0) { six--; one++; ladder.push(rung()); }
-  while (one > 1) { one--; whiteOff++; ladder.push(rung()); }
-  // Then black further ahead than the first rung: white's off checkers back
-  // on the 6, then two at a time out on the 13. A formula that rates black's
-  // 31-pip lead below its doubling point still doubles somewhere here (run
-  // 1793751254 round 3 doubled from about 50 pips, and every check that rode
-  // on this ladder told the player its offer never showed on screen).
-  six = 10; one = 1;
-  for (whiteOff = 3; whiteOff >= 0; whiteOff--) { six++; ladder.push(rung()); }
-  for (const out of [2, 4]) {
-    const r = rung();
-    r.points[6] = six - out; r.points[13] = out;
-    ladder.push(r);
-  }
-  const offering: typeof ladder = [];
-  for (const race of ladder) {
-    await postJson(page, "/api/new", {});
-    // A rung the played roll finishes (the last checkers borne off: the 2026-11-21
-    // sweep's builds that never offered walked the whole ladder into it) is no
-    // race for the check — skipped, never a finding.
-    await seedRolled(page, { ...race, bar: { white: 0, black: 0 }, cube: { value: 1, owner: null }, difficulty: "hard", winner: null, message: "" }, played);
-    if (!turnStillPlayers(await rollPlayedOut(page))) continue;
-    let state: any = await postJson(page, "/api/endturn", {});
-    for (let guard = 0; guard < 12 && state?.turn === "black" && state?.phase !== "doubleOffered" && !state?.winner; guard++) {
-      state = await postJson(page, "/api/ai", {});
+  const pipsPlayed = played.reduce((sum, die) => sum + die, 0);
+  const offering: Race[] = [];
+  for (const leads of [LEADS, EVERY_LEAD]) {
+    for (const lead of leads) {
+      const race = raceAt(Math.min(FURTHEST, lead + pipsPlayed));
+      await postJson(page, "/api/new", {});
+      // A race the played roll finishes is no race for the check: skipped, never a finding.
+      await seedRolled(page, { points: race.points, bar: race.bar, off: race.off, cube: { value: 1, owner: null }, difficulty: "hard", winner: null, message: "" }, played);
+      if (!turnStillPlayers(await rollPlayedOut(page))) continue;
+      let state: any = await postJson(page, "/api/endturn", {});
+      for (let guard = 0; guard < 12 && state?.turn === "black" && state?.phase !== "doubleOffered" && !state?.winner; guard++) {
+        state = await postJson(page, "/api/ai", {});
+      }
+      if (state?.phase === "doubleOffered") {
+        offering.push(race);
+        if (pick === "first") break;
+      }
     }
-    if (state?.phase === "doubleOffered") {
-      offering.push(race);
-      if (pick === "first") break;
-    }
+    if (offering.length) break;
   }
   // A server remembers it has offered this game; the check starts clean.
   await postJson(page, "/api/new", {});
-  // The middle by black's lead, not by ladder order.
-  const whitePips = (r: (typeof ladder)[number]) => r.points.reduce((sum, n, i) => sum + Math.max(0, n) * i, 0);
-  const byLead = [...offering].sort((a, b) => whitePips(a) - whitePips(b));
-  return { ...(byLead[Math.floor((byLead.length - 1) / 2)] ?? ladder[0]!), offered: offering.length > 0 };
+  const race = offering[Math.floor((offering.length - 1) / 2)] ?? raceAt(LEADS[Math.floor(LEADS.length / 2)]!);
+  return { points: race.points, off: race.off, offered: offering.length > 0 };
 }
 
 test("[F49] REQ-DOUBLE-OFFER — the doubling message reads like a person", async ({ page }) => {
@@ -3017,7 +2995,7 @@ test("[F49] REQ-DOUBLE-OFFER — the doubling message reads like a person", asyn
   // no offer for the screen to show. Run 1794873096's computer never doubled
   // until a game had been finished on the server, so a player's first game
   // never saw one — and was told the offer "never shows up on screen".
-  expect(anyOffer, "[aspect: never] [needs: G12 G35] far behind in a race, the computer never offered to double").toBe(true);
+  expect(anyOffer, "[aspect: never] [needs: G12 G24 G35] far behind in a race, the computer never offered to double").toBe(true);
   await playRolledTurn(page, { points, bar: { white: 0, black: 0 }, off, cube: { value: 1, owner: null }, difficulty: "hard", winner: null, message: "" }, [2, 1]);
   await page.reload();
   await boardUp(page, "after I reloaded the page");

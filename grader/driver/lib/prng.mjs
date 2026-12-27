@@ -17,16 +17,31 @@ export function mulberry32(seed) {
   };
 }
 
+// HOW LONG A GAME LASTS IS THE BUILD'S OWN. The spec leaves the computer's style open, and against one
+// that goes by the race alone our seed's dice gave a legal game of 168 turns each, where ours takes 28:
+// the player ran out of clock and told a correct game that it "went on without ever ending"
+// (2026-12-27; run 1798355261 built an easy level that plays its worst move). So after thirty throws,
+// about half an ordinary game, both sides throw doubles and run for home: of 420 games against seven
+// styles the longest then took 50 turns each, and our seed's 20 to 27 (meta/whole-game-length.test.ts).
+export const OWN_THROWS = 30;
+const HOMEWARD = { white: [4, 3, 5, 2, 6], black: [3, 5, 4, 6, 2] };
+
 export class DiceSource {
   constructor(seed) {
     this._rng = mulberry32(seed);
     this._seed = seed;
     this.script = []; // Array<{ tag: string, dice: number[] }> — recorded in roll order
+    this._home = { white: 0, black: 0 };
   }
 
   // Draw one normal roll: [d1,d2] sorted ascending (doubles allowed, e.g. [4,4]).
   // Records { tag, dice: [lo,hi] } into this.script. Returns a copy of [lo,hi].
   nextRoll(tag) {
+    if (HOMEWARD[tag] && this.script.filter((s) => s.tag !== "open").length >= OWN_THROWS) {
+      const die = HOMEWARD[tag][this._home[tag]++ % HOMEWARD[tag].length];
+      this.script.push({ tag, dice: [die, die] });
+      return [die, die];
+    }
     const d1 = 1 + Math.floor(this._rng() * 6);
     const d2 = 1 + Math.floor(this._rng() * 6);
     const dice = [Math.min(d1, d2), Math.max(d1, d2)];

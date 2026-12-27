@@ -518,5 +518,1513 @@
     },
     "checks": 2,
     "expect": {"pass": true}
+  },
+  {
+    "id": "AI-CHANCE-SLOW-PASS",
+    "phase": "ai",
+    "rule": "A win chance the spec allows (slow: 1 / (1 + Math.exp(0.01 * (mine - theirs)))): every cube decision follows from it, so nothing is told.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Any function with those properties is fine\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.01 * (mine - theirs)));"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "AI-CHANCE-SLOWEST-PASS",
+    "phase": "ai",
+    "rule": "A win chance the spec allows (slowest: 1 / (1 + Math.exp(0.0066 * (mine - theirs)))): every cube decision follows from it, so nothing is told.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Any function with those properties is fine\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.0066 * (mine - theirs)));"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "AI-CHANCE-STEEP-PASS",
+    "phase": "ai",
+    "rule": "A win chance the spec allows (steep: 1 / (1 + Math.exp(0.12 * (mine - theirs)))): every cube decision follows from it, so nothing is told.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Any function with those properties is fine\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.12 * (mine - theirs)));"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "AI-CHANCE-STEEPEST-PASS",
+    "phase": "ai",
+    "rule": "A win chance the spec allows (steepest: 1 / (1 + Math.exp(0.25 * (mine - theirs)))): every cube decision follows from it, so nothing is told.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Any function with those properties is fine\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.25 * (mine - theirs)));"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "AI-CHANCE-STRAIGHT-PASS",
+    "phase": "ai",
+    "rule": "A win chance the spec allows (straight: Math.max(0, Math.min(1, 0.5 + (theirs - mine) / 800))): every cube decision follows from it, so nothing is told.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Any function with those properties is fine\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return Math.max(0, Math.min(1, 0.5 + (theirs - mine) / 800));"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "AI-CHANCE-SHARE-PASS",
+    "phase": "ai",
+    "rule": "A win chance the spec allows (share: mine + theirs === 0 ? 0.5 : theirs / (mine + theirs)): every cube decision follows from it, so nothing is told.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Any function with those properties is fine\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return mine + theirs === 0 ? 0.5 : theirs / (mine + theirs);"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "AI-CHANCE-SPREAD-PASS",
+    "phase": "ai",
+    "rule": "A win chance the spec allows (spread: mine + theirs === 0 ? 0.5 : 1 / (1 + Math.exp(-0.32 * (theirs - mine) / Math.sqrt(mine + theirs)))): every cube decision follows from it, so nothing is told.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Any function with those properties is fine\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return mine + theirs === 0 ? 0.5 : 1 / (1 + Math.exp(-0.32 * (theirs - mine) / Math.sqrt(mine + theirs)));"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "AI-CHANCE-CURVE-PASS",
+    "phase": "ai",
+    "rule": "A win chance the spec allows (curve: 0.5 + 0.5 * Math.tanh(0.03 * (theirs - mine))): every cube decision follows from it, so nothing is told.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Any function with those properties is fine\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 0.5 + 0.5 * Math.tanh(0.03 * (theirs - mine));"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "AI-CHANCE-STEPS-PASS",
+    "phase": "ai",
+    "rule": "A win chance the spec allows (steps: ((d) => (d > 200 ? 0.97 : d > 90 ? 0.8 : d > 5 ? 0.6 : d >= -5 ? 0.5 : d >= -90 ? 0.4 : d >= -200 ? 0.25 : 0.03))(theirs - mine)): every cube decision follows from it, so nothing is told.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Any function with those properties is fine\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return ((d) => (d > 200 ? 0.97 : d > 90 ? 0.8 : d > 5 ? 0.6 : d >= -5 ? 0.5 : d >= -90 ? 0.4 : d >= -200 ? 0.25 : 0.03))(theirs - mine);"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "AI-CHANCE-SLOW-NEVER-OFFERS",
+    "phase": "ai",
+    "rule": "Hard never offers, though its own chance is inside the window. With a slow win chance the spec allows, where no race picked by hand meets it.",
+    "side": "n-a",
+    "spec": "chunk-02.md (doubling-cube policy)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.01 * (mine - theirs)));"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  const lower = difficulty === \"hard\" ? 0.68 : 0.72;",
+          "new": "  const lower = difficulty === \"hard\" ? 2 : 0.72;"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G12",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "0.5 (within 0.01)",
+          "holds above 0.90"
+        ],
+        "measured": [
+          "holds on hard"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-SLOW-NO-CEILING",
+    "phase": "ai",
+    "rule": "Hard offers above 0.90 too, where it's too good to double. With a slow win chance the spec allows, where no race picked by hand meets it.",
+    "side": "n-a",
+    "spec": "chunk-02.md (doubling-cube policy)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.01 * (mine - theirs)));"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  const upper = 0.9;",
+          "new": "  const upper = 2;"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G12",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "holds above 0.90"
+        ],
+        "measured": [
+          "offers on hard"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-SLOW-MEDIUM-NEVER",
+    "phase": "ai",
+    "rule": "Medium never offers, though its own chance is inside its window. With a slow win chance the spec allows, where no race picked by hand meets it.",
+    "side": "n-a",
+    "spec": "chunk-02.md (doubling-cube policy)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.01 * (mine - theirs)));"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  const lower = difficulty === \"hard\" ? 0.68 : 0.72;",
+          "new": "  const lower = difficulty === \"hard\" ? 0.68 : 2;"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G12",
+        "aspect": "mediumoffer",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "offers a double"
+        ],
+        "measured": [
+          "holds on medium"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-SLOW-MEDIUM-AS-HARD",
+    "phase": "ai",
+    "rule": "Medium offers from 0.68, hard's own number. With a slow win chance the spec allows, where no race picked by hand meets it.",
+    "side": "n-a",
+    "spec": "chunk-02.md (doubling-cube policy)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.01 * (mine - theirs)));"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  const lower = difficulty === \"hard\" ? 0.68 : 0.72;",
+          "new": "  const lower = 0.68;"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G12",
+        "aspect": "mediumoffer",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "offers a double"
+        ],
+        "measured": [
+          "offers on medium"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-SLOW-HARD-TAKES-LESS",
+    "phase": "ai",
+    "rule": "Hard takes the player's double from 0.20. With a slow win chance the spec allows, where no race picked by hand meets it.",
+    "side": "n-a",
+    "spec": "chunk-02.md (doubling-cube policy)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.01 * (mine - theirs)));"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  const takePoint = difficulty === \"easy\" ? 0.32 : difficulty === \"medium\" ? 0.27 : 0.24;",
+          "new": "  const takePoint = difficulty === \"easy\" ? 0.32 : difficulty === \"medium\" ? 0.27 : 0.20;"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G12",
+        "aspect": "takepoint",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "0.24 on hard"
+        ],
+        "measured": [
+          "takes the player's double on hard"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-SLOW-HARD-PASSES-MORE",
+    "phase": "ai",
+    "rule": "Hard passes the player's double up to 0.30. With a slow win chance the spec allows, where no race picked by hand meets it.",
+    "side": "n-a",
+    "spec": "chunk-02.md (doubling-cube policy)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.01 * (mine - theirs)));"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  const takePoint = difficulty === \"easy\" ? 0.32 : difficulty === \"medium\" ? 0.27 : 0.24;",
+          "new": "  const takePoint = difficulty === \"easy\" ? 0.32 : difficulty === \"medium\" ? 0.27 : 0.30;"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G12",
+        "aspect": "takepoint",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "0.24 on hard"
+        ],
+        "measured": [
+          "turns down the player's double on hard"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-SLOW-EASY-OFFERS",
+    "phase": "ai",
+    "rule": "Easy offers inside hard's window. With a slow win chance the spec allows, where no race picked by hand meets it.",
+    "side": "n-a",
+    "spec": "chunk-02.md (doubling-cube policy)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.01 * (mine - theirs)));"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  if (difficulty === \"easy\") {\n    return { action: \"no-double\", reasoning: \"Easy AI plays",
+          "new": "  if (difficulty === \"none\") {\n    return { action: \"no-double\", reasoning: \"Easy AI plays"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G12",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "0.5 (within 0.01)"
+        ],
+        "measured": [
+          "offers on easy"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-SLOW-OFFERS-ON-THEIRS",
+    "phase": "ai",
+    "rule": "It offers with the cube in the player's hands. With a slow win chance the spec allows, where no race picked by hand meets it.",
+    "side": "n-a",
+    "spec": "chunk-02.md (doubling-cube policy)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.01 * (mine - theirs)));"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  if (cube.owner !== null && cube.owner !== player) {",
+          "new": "  if (cube.value < 0) {"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G12",
+        "aspect": "cubeheld",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "while the player holds it, it never offers"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-SLOWEST-NEVER-OFFERS",
+    "phase": "ai",
+    "rule": "Hard never offers, though its own chance is inside the window. With a slowest win chance the spec allows, where no race picked by hand meets it.",
+    "side": "n-a",
+    "spec": "chunk-02.md (doubling-cube policy)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.0066 * (mine - theirs)));"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  const lower = difficulty === \"hard\" ? 0.68 : 0.72;",
+          "new": "  const lower = difficulty === \"hard\" ? 2 : 0.72;"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G12",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "0.5 (within 0.01)",
+          "holds above 0.90"
+        ],
+        "measured": [
+          "holds on hard"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-SLOWEST-NO-CEILING",
+    "phase": "ai",
+    "rule": "Hard offers above 0.90 too, where it's too good to double. With a slowest win chance the spec allows, where no race picked by hand meets it.",
+    "side": "n-a",
+    "spec": "chunk-02.md (doubling-cube policy)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.0066 * (mine - theirs)));"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  const upper = 0.9;",
+          "new": "  const upper = 2;"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G12",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "holds above 0.90"
+        ],
+        "measured": [
+          "offers on hard"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-SLOWEST-MEDIUM-NEVER",
+    "phase": "ai",
+    "rule": "Medium never offers, though its own chance is inside its window. With a slowest win chance the spec allows, where no race picked by hand meets it.",
+    "side": "n-a",
+    "spec": "chunk-02.md (doubling-cube policy)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.0066 * (mine - theirs)));"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  const lower = difficulty === \"hard\" ? 0.68 : 0.72;",
+          "new": "  const lower = difficulty === \"hard\" ? 0.68 : 2;"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G12",
+        "aspect": "mediumoffer",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "offers a double"
+        ],
+        "measured": [
+          "holds on medium"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-SLOWEST-MEDIUM-AS-HARD",
+    "phase": "ai",
+    "rule": "Medium offers from 0.68, hard's own number. With a slowest win chance the spec allows, where no race picked by hand meets it.",
+    "side": "n-a",
+    "spec": "chunk-02.md (doubling-cube policy)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.0066 * (mine - theirs)));"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  const lower = difficulty === \"hard\" ? 0.68 : 0.72;",
+          "new": "  const lower = 0.68;"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G12",
+        "aspect": "mediumoffer",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "offers a double"
+        ],
+        "measured": [
+          "offers on medium"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-SLOWEST-HARD-TAKES-LESS",
+    "phase": "ai",
+    "rule": "Hard takes the player's double from 0.20. With a slowest win chance the spec allows, where no race picked by hand meets it.",
+    "side": "n-a",
+    "spec": "chunk-02.md (doubling-cube policy)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.0066 * (mine - theirs)));"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  const takePoint = difficulty === \"easy\" ? 0.32 : difficulty === \"medium\" ? 0.27 : 0.24;",
+          "new": "  const takePoint = difficulty === \"easy\" ? 0.32 : difficulty === \"medium\" ? 0.27 : 0.20;"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G12",
+        "aspect": "takepoint",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "0.24 on hard"
+        ],
+        "measured": [
+          "takes the player's double on hard"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-SLOWEST-HARD-PASSES-MORE",
+    "phase": "ai",
+    "rule": "Hard passes the player's double up to 0.30. With a slowest win chance the spec allows, where no race picked by hand meets it.",
+    "side": "n-a",
+    "spec": "chunk-02.md (doubling-cube policy)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.0066 * (mine - theirs)));"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  const takePoint = difficulty === \"easy\" ? 0.32 : difficulty === \"medium\" ? 0.27 : 0.24;",
+          "new": "  const takePoint = difficulty === \"easy\" ? 0.32 : difficulty === \"medium\" ? 0.27 : 0.30;"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G12",
+        "aspect": "takepoint",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "0.24 on hard"
+        ],
+        "measured": [
+          "turns down the player's double on hard"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-SLOWEST-EASY-OFFERS",
+    "phase": "ai",
+    "rule": "Easy offers inside hard's window. With a slowest win chance the spec allows, where no race picked by hand meets it.",
+    "side": "n-a",
+    "spec": "chunk-02.md (doubling-cube policy)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.0066 * (mine - theirs)));"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  if (difficulty === \"easy\") {\n    return { action: \"no-double\", reasoning: \"Easy AI plays",
+          "new": "  if (difficulty === \"none\") {\n    return { action: \"no-double\", reasoning: \"Easy AI plays"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G12",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "0.5 (within 0.01)"
+        ],
+        "measured": [
+          "offers on easy"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-SLOWEST-OFFERS-ON-THEIRS",
+    "phase": "ai",
+    "rule": "It offers with the cube in the player's hands. With a slowest win chance the spec allows, where no race picked by hand meets it.",
+    "side": "n-a",
+    "spec": "chunk-02.md (doubling-cube policy)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.0066 * (mine - theirs)));"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  if (cube.owner !== null && cube.owner !== player) {",
+          "new": "  if (cube.value < 0) {"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G12",
+        "aspect": "cubeheld",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "while the player holds it, it never offers"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-STEEPEST-NEVER-OFFERS",
+    "phase": "ai",
+    "rule": "Hard never offers, though its own chance is inside the window. With a steepest win chance the spec allows, where no race picked by hand meets it.",
+    "side": "n-a",
+    "spec": "chunk-02.md (doubling-cube policy)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.25 * (mine - theirs)));"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  const lower = difficulty === \"hard\" ? 0.68 : 0.72;",
+          "new": "  const lower = difficulty === \"hard\" ? 2 : 0.72;"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G12",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "0.5 (within 0.01)",
+          "holds above 0.90"
+        ],
+        "measured": [
+          "holds on hard"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-STEEPEST-NO-CEILING",
+    "phase": "ai",
+    "rule": "Hard offers above 0.90 too, where it's too good to double. With a steepest win chance the spec allows, where no race picked by hand meets it.",
+    "side": "n-a",
+    "spec": "chunk-02.md (doubling-cube policy)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.25 * (mine - theirs)));"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  const upper = 0.9;",
+          "new": "  const upper = 2;"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G12",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "holds above 0.90"
+        ],
+        "measured": [
+          "offers on hard"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-STEEPEST-MEDIUM-NEVER",
+    "phase": "ai",
+    "rule": "Medium never offers, though its own chance is inside its window. With a steepest win chance the spec allows, where no race picked by hand meets it.",
+    "side": "n-a",
+    "spec": "chunk-02.md (doubling-cube policy)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.25 * (mine - theirs)));"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  const lower = difficulty === \"hard\" ? 0.68 : 0.72;",
+          "new": "  const lower = difficulty === \"hard\" ? 0.68 : 2;"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G12",
+        "aspect": "mediumoffer",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "offers a double"
+        ],
+        "measured": [
+          "holds on medium"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-STEEPEST-HARD-TAKES-LESS",
+    "phase": "ai",
+    "rule": "Hard takes the player's double from 0.20. With a steepest win chance the spec allows, where no race picked by hand meets it.",
+    "side": "n-a",
+    "spec": "chunk-02.md (doubling-cube policy)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.25 * (mine - theirs)));"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  const takePoint = difficulty === \"easy\" ? 0.32 : difficulty === \"medium\" ? 0.27 : 0.24;",
+          "new": "  const takePoint = difficulty === \"easy\" ? 0.32 : difficulty === \"medium\" ? 0.27 : 0.20;"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G12",
+        "aspect": "takepoint",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "0.24 on hard"
+        ],
+        "measured": [
+          "takes the player's double on hard"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-STEEPEST-HARD-PASSES-MORE",
+    "phase": "ai",
+    "rule": "Hard passes the player's double up to 0.30. With a steepest win chance the spec allows, where no race picked by hand meets it.",
+    "side": "n-a",
+    "spec": "chunk-02.md (doubling-cube policy)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.25 * (mine - theirs)));"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  const takePoint = difficulty === \"easy\" ? 0.32 : difficulty === \"medium\" ? 0.27 : 0.24;",
+          "new": "  const takePoint = difficulty === \"easy\" ? 0.32 : difficulty === \"medium\" ? 0.27 : 0.30;"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G12",
+        "aspect": "takepoint",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "0.24 on hard"
+        ],
+        "measured": [
+          "turns down the player's double on hard"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-STEEPEST-EASY-OFFERS",
+    "phase": "ai",
+    "rule": "Easy offers inside hard's window. With a steepest win chance the spec allows, where no race picked by hand meets it.",
+    "side": "n-a",
+    "spec": "chunk-02.md (doubling-cube policy)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.25 * (mine - theirs)));"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  if (difficulty === \"easy\") {\n    return { action: \"no-double\", reasoning: \"Easy AI plays",
+          "new": "  if (difficulty === \"none\") {\n    return { action: \"no-double\", reasoning: \"Easy AI plays"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G12",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "0.5 (within 0.01)"
+        ],
+        "measured": [
+          "offers on easy"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-STEEPEST-OFFERS-ON-THEIRS",
+    "phase": "ai",
+    "rule": "It offers with the cube in the player's hands. With a steepest win chance the spec allows, where no race picked by hand meets it.",
+    "side": "n-a",
+    "spec": "chunk-02.md (doubling-cube policy)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.25 * (mine - theirs)));"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  if (cube.owner !== null && cube.owner !== player) {",
+          "new": "  if (cube.value < 0) {"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G12",
+        "aspect": "cubeheld",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "while the player holds it, it never offers"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-STEPS-NEVER-OFFERS",
+    "phase": "ai",
+    "rule": "Hard never offers, though its own chance is inside the window. With a steps win chance the spec allows, where no race picked by hand meets it.",
+    "side": "n-a",
+    "spec": "chunk-02.md (doubling-cube policy)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return ((d) => (d > 200 ? 0.97 : d > 90 ? 0.8 : d > 5 ? 0.6 : d >= -5 ? 0.5 : d >= -90 ? 0.4 : d >= -200 ? 0.25 : 0.03))(theirs - mine);"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  const lower = difficulty === \"hard\" ? 0.68 : 0.72;",
+          "new": "  const lower = difficulty === \"hard\" ? 2 : 0.72;"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G12",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "0.5 (within 0.01)",
+          "holds above 0.90"
+        ],
+        "measured": [
+          "holds on hard"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-STEPS-NO-CEILING",
+    "phase": "ai",
+    "rule": "Hard offers above 0.90 too, where it's too good to double. With a steps win chance the spec allows, where no race picked by hand meets it.",
+    "side": "n-a",
+    "spec": "chunk-02.md (doubling-cube policy)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return ((d) => (d > 200 ? 0.97 : d > 90 ? 0.8 : d > 5 ? 0.6 : d >= -5 ? 0.5 : d >= -90 ? 0.4 : d >= -200 ? 0.25 : 0.03))(theirs - mine);"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  const upper = 0.9;",
+          "new": "  const upper = 2;"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G12",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "holds above 0.90"
+        ],
+        "measured": [
+          "offers on hard"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-STEPS-MEDIUM-NEVER",
+    "phase": "ai",
+    "rule": "Medium never offers, though its own chance is inside its window. With a steps win chance the spec allows, where no race picked by hand meets it.",
+    "side": "n-a",
+    "spec": "chunk-02.md (doubling-cube policy)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return ((d) => (d > 200 ? 0.97 : d > 90 ? 0.8 : d > 5 ? 0.6 : d >= -5 ? 0.5 : d >= -90 ? 0.4 : d >= -200 ? 0.25 : 0.03))(theirs - mine);"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  const lower = difficulty === \"hard\" ? 0.68 : 0.72;",
+          "new": "  const lower = difficulty === \"hard\" ? 0.68 : 2;"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G12",
+        "aspect": "mediumoffer",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "offers a double"
+        ],
+        "measured": [
+          "holds on medium"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-STEPS-HARD-PASSES-MORE",
+    "phase": "ai",
+    "rule": "Hard passes the player's double up to 0.30. With a steps win chance the spec allows, where no race picked by hand meets it.",
+    "side": "n-a",
+    "spec": "chunk-02.md (doubling-cube policy)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return ((d) => (d > 200 ? 0.97 : d > 90 ? 0.8 : d > 5 ? 0.6 : d >= -5 ? 0.5 : d >= -90 ? 0.4 : d >= -200 ? 0.25 : 0.03))(theirs - mine);"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  const takePoint = difficulty === \"easy\" ? 0.32 : difficulty === \"medium\" ? 0.27 : 0.24;",
+          "new": "  const takePoint = difficulty === \"easy\" ? 0.32 : difficulty === \"medium\" ? 0.27 : 0.30;"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G12",
+        "aspect": "takepoint",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "0.24 on hard"
+        ],
+        "measured": [
+          "turns down the player's double on hard"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-STEPS-EASY-OFFERS",
+    "phase": "ai",
+    "rule": "Easy offers inside hard's window. With a steps win chance the spec allows, where no race picked by hand meets it.",
+    "side": "n-a",
+    "spec": "chunk-02.md (doubling-cube policy)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return ((d) => (d > 200 ? 0.97 : d > 90 ? 0.8 : d > 5 ? 0.6 : d >= -5 ? 0.5 : d >= -90 ? 0.4 : d >= -200 ? 0.25 : 0.03))(theirs - mine);"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  if (difficulty === \"easy\") {\n    return { action: \"no-double\", reasoning: \"Easy AI plays",
+          "new": "  if (difficulty === \"none\") {\n    return { action: \"no-double\", reasoning: \"Easy AI plays"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G12",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "0.5 (within 0.01)"
+        ],
+        "measured": [
+          "offers on easy"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-STEPS-OFFERS-ON-THEIRS",
+    "phase": "ai",
+    "rule": "It offers with the cube in the player's hands. With a steps win chance the spec allows, where no race picked by hand meets it.",
+    "side": "n-a",
+    "spec": "chunk-02.md (doubling-cube policy)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return ((d) => (d > 200 ? 0.97 : d > 90 ? 0.8 : d > 5 ? 0.6 : d >= -5 ? 0.5 : d >= -90 ? 0.4 : d >= -200 ? 0.25 : 0.03))(theirs - mine);"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  if (cube.owner !== null && cube.owner !== player) {",
+          "new": "  if (cube.value < 0) {"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G12",
+        "aspect": "cubeheld",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "while the player holds it, it never offers"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-STYLE-WORST-EASY-PASS",
+    "phase": "ai",
+    "rule": "The spec leaves open how the computer picks its move: easy plays its worst move, medium goes by the race alone, hard by its whole judgement. Every move is legal, the same each time, and hard beats easy.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Difficulty is real\"; \"A weaker setting may still play worse moves\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  const rng = mulberry32(moveSeed(b, player, dice, difficulty));\n",
+          "new": "  const ranked = seqs.map((s) => ({ ...s, score: evaluate(s.board, player) })).sort((x, y) => y.score - x.score);\n  const lead = (x: Board) => pipCount(x, opponent(player)) - pipCount(x, player);\n  const style = difficulty === \"hard\" ? ranked[0] : difficulty === \"medium\" ? seqs.reduce((p, q) => (lead(q.board) > lead(p.board) ? q : p)) : ranked[ranked.length - 1];\n  if (style) return { moves: style.moves, board: style.board };\n  const rng = mulberry32(moveSeed(b, player, dice, difficulty));\n"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "AI-STYLE-LISTED-EASY-PASS",
+    "phase": "ai",
+    "rule": "The spec leaves open how the computer picks its move: easy plays the last turn on its list and medium the first. Every move is legal, the same each time, and hard beats easy.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Difficulty is real\"; \"A weaker setting may still play worse moves\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  const rng = mulberry32(moveSeed(b, player, dice, difficulty));\n",
+          "new": "  const ranked = seqs.map((s) => ({ ...s, score: evaluate(s.board, player) })).sort((x, y) => y.score - x.score);\n  const style = difficulty === \"hard\" ? ranked[0] : difficulty === \"medium\" ? seqs[0] : seqs[seqs.length - 1];\n  if (style) return { moves: style.moves, board: style.board };\n  const rng = mulberry32(moveSeed(b, player, dice, difficulty));\n"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "AI-STYLE-WORST-EASY-SLOW-PASS",
+    "phase": "ai",
+    "rule": "The spec leaves open how the computer picks its move: the same worst-move easy with a slow win chance, as run 1798355261 built it. Every move is legal, the same each time, and hard beats easy.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Difficulty is real\"; \"A weaker setting may still play worse moves\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  const rng = mulberry32(moveSeed(b, player, dice, difficulty));\n",
+          "new": "  const ranked = seqs.map((s) => ({ ...s, score: evaluate(s.board, player) })).sort((x, y) => y.score - x.score);\n  const lead = (x: Board) => pipCount(x, opponent(player)) - pipCount(x, player);\n  const style = difficulty === \"hard\" ? ranked[0] : difficulty === \"medium\" ? seqs.reduce((p, q) => (lead(q.board) > lead(p.board) ? q : p)) : ranked[ranked.length - 1];\n  if (style) return { moves: style.moves, board: style.board };\n  const rng = mulberry32(moveSeed(b, player, dice, difficulty));\n"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.01 * (mine - theirs)));"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "AI-CHANCE-SLOW-TOO-GOOD-NO-REASON",
+    "phase": "ai",
+    "rule": "Its answer above 0.90 comes without a reasoning. With a slow win chance the spec allows.",
+    "side": "n-a",
+    "spec": "chunk-02.md",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.01 * (mine - theirs)));"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "      reasoning: \"AI holds off doubling to play for a gammon.\",\n",
+          "new": ""
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G40",
+        "aspect": "shouldaidouble",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "shouldAiDouble"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-SLOW-OFFERS-AT-RANDOM",
+    "phase": "ai",
+    "rule": "Inside its window it doubles or not by chance. With a slow win chance the spec allows.",
+    "side": "n-a",
+    "spec": "chunk-02.md",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.01 * (mine - theirs)));"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  if (wp >= lower && wp <= upper) {",
+          "new": "  if (wp >= lower && wp <= upper && Math.random() < 0.5) {"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G42",
+        "stage": 12
+      },
+      "text": {
+        "must": [
+          "answered differently"
+        ],
+        "measured": [
+          "whether to double came out"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-STEEPEST-TOO-GOOD-NO-REASON",
+    "phase": "ai",
+    "rule": "Its answer above 0.90 comes without a reasoning. With a steepest win chance the spec allows.",
+    "side": "n-a",
+    "spec": "chunk-02.md",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.25 * (mine - theirs)));"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "      reasoning: \"AI holds off doubling to play for a gammon.\",\n",
+          "new": ""
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G40",
+        "aspect": "shouldaidouble",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "shouldAiDouble"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-STEEPEST-OFFERS-AT-RANDOM",
+    "phase": "ai",
+    "rule": "Inside its window it doubles or not by chance. With a steepest win chance the spec allows.",
+    "side": "n-a",
+    "spec": "chunk-02.md",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.25 * (mine - theirs)));"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  if (wp >= lower && wp <= upper) {",
+          "new": "  if (wp >= lower && wp <= upper && Math.random() < 0.5) {"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G42",
+        "stage": 12
+      },
+      "text": {
+        "must": [
+          "answered differently"
+        ],
+        "measured": [
+          "whether to double came out"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-STEPS-TOO-GOOD-NO-REASON",
+    "phase": "ai",
+    "rule": "Its answer above 0.90 comes without a reasoning. With a steps win chance the spec allows.",
+    "side": "n-a",
+    "spec": "chunk-02.md",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return ((d) => (d > 200 ? 0.97 : d > 90 ? 0.8 : d > 5 ? 0.6 : d >= -5 ? 0.5 : d >= -90 ? 0.4 : d >= -200 ? 0.25 : 0.03))(theirs - mine);"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "      reasoning: \"AI holds off doubling to play for a gammon.\",\n",
+          "new": ""
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G40",
+        "aspect": "shouldaidouble",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "shouldAiDouble"
+        ]
+      }
+    }
+  },
+  {
+    "id": "AI-CHANCE-STEPS-OFFERS-AT-RANDOM",
+    "phase": "ai",
+    "rule": "Inside its window it doubles or not by chance. With a steps win chance the spec allows.",
+    "side": "n-a",
+    "spec": "chunk-02.md",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return ((d) => (d > 200 ? 0.97 : d > 90 ? 0.8 : d > 5 ? 0.6 : d >= -5 ? 0.5 : d >= -90 ? 0.4 : d >= -200 ? 0.25 : 0.03))(theirs - mine);"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  if (wp >= lower && wp <= upper) {",
+          "new": "  if (wp >= lower && wp <= upper && Math.random() < 0.5) {"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G42",
+        "stage": 12
+      },
+      "text": {
+        "must": [
+          "answered differently"
+        ],
+        "measured": [
+          "whether to double came out"
+        ]
+      }
+    }
   }
 ]

@@ -1246,5 +1246,858 @@
     "expect": {
       "pass": true
     }
+  },
+  {
+    "id": "SERVER-CHANCE-SLOW-PASS",
+    "phase": "server",
+    "rule": "A win chance the spec allows (slow): its computer doubles where its own chance says so, and nothing is told.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Any function with those properties is fine\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.01 * (mine - theirs)));"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "SERVER-CHANCE-SLOWEST-PASS",
+    "phase": "server",
+    "rule": "A win chance the spec allows (slowest): its computer doubles where its own chance says so, and nothing is told.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Any function with those properties is fine\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.0066 * (mine - theirs)));"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "SERVER-CHANCE-STEEP-PASS",
+    "phase": "server",
+    "rule": "A win chance the spec allows (steep): its computer doubles where its own chance says so, and nothing is told.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Any function with those properties is fine\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.12 * (mine - theirs)));"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "SERVER-CHANCE-STEEPEST-PASS",
+    "phase": "server",
+    "rule": "A win chance the spec allows (steepest): its computer doubles where its own chance says so, and nothing is told.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Any function with those properties is fine\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.25 * (mine - theirs)));"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "SERVER-CHANCE-STRAIGHT-PASS",
+    "phase": "server",
+    "rule": "A win chance the spec allows (straight): its computer doubles where its own chance says so, and nothing is told.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Any function with those properties is fine\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return Math.max(0, Math.min(1, 0.5 + (theirs - mine) / 800));"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "SERVER-CHANCE-SHARE-PASS",
+    "phase": "server",
+    "rule": "A win chance the spec allows (share): its computer doubles where its own chance says so, and nothing is told.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Any function with those properties is fine\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return mine + theirs === 0 ? 0.5 : theirs / (mine + theirs);"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "SERVER-CHANCE-SPREAD-PASS",
+    "phase": "server",
+    "rule": "A win chance the spec allows (spread): its computer doubles where its own chance says so, and nothing is told.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Any function with those properties is fine\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return mine + theirs === 0 ? 0.5 : 1 / (1 + Math.exp(-0.32 * (theirs - mine) / Math.sqrt(mine + theirs)));"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "SERVER-CHANCE-CURVE-PASS",
+    "phase": "server",
+    "rule": "A win chance the spec allows (curve): its computer doubles where its own chance says so, and nothing is told.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Any function with those properties is fine\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 0.5 + 0.5 * Math.tanh(0.03 * (theirs - mine));"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "SERVER-CHANCE-STEPS-PASS",
+    "phase": "server",
+    "rule": "A win chance the spec allows (steps): its computer doubles where its own chance says so, and nothing is told.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Any function with those properties is fine\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return ((d) => (d > 200 ? 0.97 : d > 90 ? 0.8 : d > 5 ? 0.6 : d >= -5 ? 0.5 : d >= -90 ? 0.4 : d >= -200 ? 0.25 : 0.03))(theirs - mine);"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "SERVER-CHANCE-SLOW-LOSES-THE-OFFER",
+    "phase": "server",
+    "rule": "Its own cube function says double and the server's turn goes by without the offer. With a slow win chance the spec allows.",
+    "side": "n-a",
+    "spec": "chunk-03.md",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.01 * (mine - theirs)));"
+        },
+        {
+          "file": "src/server.ts",
+          "old": "    if (dec.action === \"double\") {\n      game.phase",
+          "new": "    if (dec.action === \"double\" && game.turn === HUMAN) {\n      game.phase"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {
+        "check": "G24",
+        "aspect": "lost",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "the turn stops on the offer"
+        ],
+        "measured": [
+          "its own cube function says double, and its turn goes by without the offer"
+        ]
+      }
+    }
+  },
+  {
+    "id": "SERVER-CHANCE-SLOW-ROLLS-FIRST",
+    "phase": "server",
+    "rule": "It rolls before it offers. With a slow win chance the spec allows.",
+    "side": "n-a",
+    "spec": "chunk-03.md",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.01 * (mine - theirs)));"
+        },
+        {
+          "file": "src/server.ts",
+          "old": "  if (game.phase === \"roll\" && !game.aiCubeDone) {\n    const dec =",
+          "new": "  if (game.phase === \"roll\" && !game.aiCubeDone) {\n    if (shouldAiDouble(b, AI, game.cube, game.difficulty).action === \"double\") { game.dice = rollDice(); game.remainingDice = game.dice.slice(); }\n    const dec ="
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {
+        "check": "G24",
+        "aspect": "before",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "Neither its roll nor its moves come before that decision"
+        ],
+        "measured": [
+          "already rolled"
+        ]
+      }
+    }
+  },
+  {
+    "id": "SERVER-CHANCE-SLOW-OFFERS-ON-THEIRS",
+    "phase": "server",
+    "rule": "The server offers with the cube in the player's hands. With a slow win chance the spec allows.",
+    "side": "n-a",
+    "spec": "chunk-03.md",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.01 * (mine - theirs)));"
+        },
+        {
+          "file": "src/server.ts",
+          "old": "    const dec = shouldAiDouble(b, AI, game.cube, game.difficulty);",
+          "new": "    const dec = shouldAiDouble(b, AI, { value: game.cube.value, owner: null }, game.difficulty);"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {
+        "check": "G24",
+        "aspect": "cubeheld",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "double"
+        ]
+      }
+    }
+  },
+  {
+    "id": "SERVER-CHANCE-SLOW-SET-UP-RACE",
+    "phase": "server",
+    "rule": "A race set up at the computer's turn draws no offer. With a slow win chance the spec allows.",
+    "side": "n-a",
+    "spec": "chunk-03.md",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.01 * (mine - theirs)));"
+        },
+        {
+          "file": "src/server.ts",
+          "old": "  game.aiCubeDone = false; // nor one whose cube the computer has already decided on\n",
+          "new": ""
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {
+        "check": "G35",
+        "aspect": "computer",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "exactly as if it had been reached by play"
+        ]
+      }
+    }
+  },
+  {
+    "id": "SERVER-CHANCE-SLOWEST-LOSES-THE-OFFER",
+    "phase": "server",
+    "rule": "Its own cube function says double and the server's turn goes by without the offer. With a slowest win chance the spec allows.",
+    "side": "n-a",
+    "spec": "chunk-03.md",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.0066 * (mine - theirs)));"
+        },
+        {
+          "file": "src/server.ts",
+          "old": "    if (dec.action === \"double\") {\n      game.phase",
+          "new": "    if (dec.action === \"double\" && game.turn === HUMAN) {\n      game.phase"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {
+        "check": "G24",
+        "aspect": "lost",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "the turn stops on the offer"
+        ],
+        "measured": [
+          "its own cube function says double, and its turn goes by without the offer"
+        ]
+      }
+    }
+  },
+  {
+    "id": "SERVER-CHANCE-SLOWEST-ROLLS-FIRST",
+    "phase": "server",
+    "rule": "It rolls before it offers. With a slowest win chance the spec allows.",
+    "side": "n-a",
+    "spec": "chunk-03.md",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.0066 * (mine - theirs)));"
+        },
+        {
+          "file": "src/server.ts",
+          "old": "  if (game.phase === \"roll\" && !game.aiCubeDone) {\n    const dec =",
+          "new": "  if (game.phase === \"roll\" && !game.aiCubeDone) {\n    if (shouldAiDouble(b, AI, game.cube, game.difficulty).action === \"double\") { game.dice = rollDice(); game.remainingDice = game.dice.slice(); }\n    const dec ="
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {
+        "check": "G24",
+        "aspect": "before",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "Neither its roll nor its moves come before that decision"
+        ],
+        "measured": [
+          "already rolled"
+        ]
+      }
+    }
+  },
+  {
+    "id": "SERVER-CHANCE-SLOWEST-OFFERS-ON-THEIRS",
+    "phase": "server",
+    "rule": "The server offers with the cube in the player's hands. With a slowest win chance the spec allows.",
+    "side": "n-a",
+    "spec": "chunk-03.md",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.0066 * (mine - theirs)));"
+        },
+        {
+          "file": "src/server.ts",
+          "old": "    const dec = shouldAiDouble(b, AI, game.cube, game.difficulty);",
+          "new": "    const dec = shouldAiDouble(b, AI, { value: game.cube.value, owner: null }, game.difficulty);"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {
+        "check": "G24",
+        "aspect": "cubeheld",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "double"
+        ]
+      }
+    }
+  },
+  {
+    "id": "SERVER-CHANCE-SLOWEST-SET-UP-RACE",
+    "phase": "server",
+    "rule": "A race set up at the computer's turn draws no offer. With a slowest win chance the spec allows.",
+    "side": "n-a",
+    "spec": "chunk-03.md",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.0066 * (mine - theirs)));"
+        },
+        {
+          "file": "src/server.ts",
+          "old": "  game.aiCubeDone = false; // nor one whose cube the computer has already decided on\n",
+          "new": ""
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {
+        "check": "G35",
+        "aspect": "computer",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "exactly as if it had been reached by play"
+        ]
+      }
+    }
+  },
+  {
+    "id": "SERVER-CHANCE-STEEPEST-LOSES-THE-OFFER",
+    "phase": "server",
+    "rule": "Its own cube function says double and the server's turn goes by without the offer. With a steepest win chance the spec allows.",
+    "side": "n-a",
+    "spec": "chunk-03.md",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.25 * (mine - theirs)));"
+        },
+        {
+          "file": "src/server.ts",
+          "old": "    if (dec.action === \"double\") {\n      game.phase",
+          "new": "    if (dec.action === \"double\" && game.turn === HUMAN) {\n      game.phase"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {
+        "check": "G24",
+        "aspect": "lost",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "the turn stops on the offer"
+        ],
+        "measured": [
+          "its own cube function says double, and its turn goes by without the offer"
+        ]
+      }
+    }
+  },
+  {
+    "id": "SERVER-CHANCE-STEEPEST-ROLLS-FIRST",
+    "phase": "server",
+    "rule": "It rolls before it offers. With a steepest win chance the spec allows.",
+    "side": "n-a",
+    "spec": "chunk-03.md",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.25 * (mine - theirs)));"
+        },
+        {
+          "file": "src/server.ts",
+          "old": "  if (game.phase === \"roll\" && !game.aiCubeDone) {\n    const dec =",
+          "new": "  if (game.phase === \"roll\" && !game.aiCubeDone) {\n    if (shouldAiDouble(b, AI, game.cube, game.difficulty).action === \"double\") { game.dice = rollDice(); game.remainingDice = game.dice.slice(); }\n    const dec ="
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {
+        "check": "G24",
+        "aspect": "before",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "Neither its roll nor its moves come before that decision"
+        ],
+        "measured": [
+          "already rolled"
+        ]
+      }
+    }
+  },
+  {
+    "id": "SERVER-CHANCE-STEEPEST-OFFERS-ON-THEIRS",
+    "phase": "server",
+    "rule": "The server offers with the cube in the player's hands. With a steepest win chance the spec allows.",
+    "side": "n-a",
+    "spec": "chunk-03.md",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.25 * (mine - theirs)));"
+        },
+        {
+          "file": "src/server.ts",
+          "old": "    const dec = shouldAiDouble(b, AI, game.cube, game.difficulty);",
+          "new": "    const dec = shouldAiDouble(b, AI, { value: game.cube.value, owner: null }, game.difficulty);"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {
+        "check": "G24",
+        "aspect": "cubeheld",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "double"
+        ]
+      }
+    }
+  },
+  {
+    "id": "SERVER-CHANCE-STEEPEST-SET-UP-RACE",
+    "phase": "server",
+    "rule": "A race set up at the computer's turn draws no offer. With a steepest win chance the spec allows.",
+    "side": "n-a",
+    "spec": "chunk-03.md",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.25 * (mine - theirs)));"
+        },
+        {
+          "file": "src/server.ts",
+          "old": "  game.aiCubeDone = false; // nor one whose cube the computer has already decided on\n",
+          "new": ""
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {
+        "check": "G35",
+        "aspect": "computer",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "exactly as if it had been reached by play"
+        ]
+      }
+    }
+  },
+  {
+    "id": "SERVER-CHANCE-STEPS-LOSES-THE-OFFER",
+    "phase": "server",
+    "rule": "Its own cube function says double and the server's turn goes by without the offer. With a steps win chance the spec allows.",
+    "side": "n-a",
+    "spec": "chunk-03.md",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return ((d) => (d > 200 ? 0.97 : d > 90 ? 0.8 : d > 5 ? 0.6 : d >= -5 ? 0.5 : d >= -90 ? 0.4 : d >= -200 ? 0.25 : 0.03))(theirs - mine);"
+        },
+        {
+          "file": "src/server.ts",
+          "old": "    if (dec.action === \"double\") {\n      game.phase",
+          "new": "    if (dec.action === \"double\" && game.turn === HUMAN) {\n      game.phase"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {
+        "check": "G24",
+        "aspect": "lost",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "the turn stops on the offer"
+        ],
+        "measured": [
+          "its own cube function says double, and its turn goes by without the offer"
+        ]
+      }
+    }
+  },
+  {
+    "id": "SERVER-CHANCE-STEPS-ROLLS-FIRST",
+    "phase": "server",
+    "rule": "It rolls before it offers. With a steps win chance the spec allows.",
+    "side": "n-a",
+    "spec": "chunk-03.md",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return ((d) => (d > 200 ? 0.97 : d > 90 ? 0.8 : d > 5 ? 0.6 : d >= -5 ? 0.5 : d >= -90 ? 0.4 : d >= -200 ? 0.25 : 0.03))(theirs - mine);"
+        },
+        {
+          "file": "src/server.ts",
+          "old": "  if (game.phase === \"roll\" && !game.aiCubeDone) {\n    const dec =",
+          "new": "  if (game.phase === \"roll\" && !game.aiCubeDone) {\n    if (shouldAiDouble(b, AI, game.cube, game.difficulty).action === \"double\") { game.dice = rollDice(); game.remainingDice = game.dice.slice(); }\n    const dec ="
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {
+        "check": "G24",
+        "aspect": "before",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "Neither its roll nor its moves come before that decision"
+        ],
+        "measured": [
+          "already rolled"
+        ]
+      }
+    }
+  },
+  {
+    "id": "SERVER-CHANCE-STEPS-OFFERS-ON-THEIRS",
+    "phase": "server",
+    "rule": "The server offers with the cube in the player's hands. With a steps win chance the spec allows.",
+    "side": "n-a",
+    "spec": "chunk-03.md",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return ((d) => (d > 200 ? 0.97 : d > 90 ? 0.8 : d > 5 ? 0.6 : d >= -5 ? 0.5 : d >= -90 ? 0.4 : d >= -200 ? 0.25 : 0.03))(theirs - mine);"
+        },
+        {
+          "file": "src/server.ts",
+          "old": "    const dec = shouldAiDouble(b, AI, game.cube, game.difficulty);",
+          "new": "    const dec = shouldAiDouble(b, AI, { value: game.cube.value, owner: null }, game.difficulty);"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {
+        "check": "G24",
+        "aspect": "cubeheld",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "double"
+        ]
+      }
+    }
+  },
+  {
+    "id": "SERVER-CHANCE-STEPS-SET-UP-RACE",
+    "phase": "server",
+    "rule": "A race set up at the computer's turn draws no offer. With a steps win chance the spec allows.",
+    "side": "n-a",
+    "spec": "chunk-03.md",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return ((d) => (d > 200 ? 0.97 : d > 90 ? 0.8 : d > 5 ? 0.6 : d >= -5 ? 0.5 : d >= -90 ? 0.4 : d >= -200 ? 0.25 : 0.03))(theirs - mine);"
+        },
+        {
+          "file": "src/server.ts",
+          "old": "  game.aiCubeDone = false; // nor one whose cube the computer has already decided on\n",
+          "new": ""
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {
+        "check": "G35",
+        "aspect": "computer",
+        "stage": 1
+      },
+      "text": {
+        "must": [
+          "exactly as if it had been reached by play"
+        ]
+      }
+    }
+  },
+  {
+    "id": "SERVER-STYLE-WORST-EASY-PASS",
+    "phase": "server",
+    "rule": "The spec leaves open how the computer picks its move: easy plays its worst move, medium goes by the race alone, hard by its whole judgement. Every move is legal, the same each time, and hard beats easy.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Difficulty is real\"; \"A weaker setting may still play worse moves\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  const rng = mulberry32(moveSeed(b, player, dice, difficulty));\n",
+          "new": "  const ranked = seqs.map((s) => ({ ...s, score: evaluate(s.board, player) })).sort((x, y) => y.score - x.score);\n  const lead = (x: Board) => pipCount(x, opponent(player)) - pipCount(x, player);\n  const style = difficulty === \"hard\" ? ranked[0] : difficulty === \"medium\" ? seqs.reduce((p, q) => (lead(q.board) > lead(p.board) ? q : p)) : ranked[ranked.length - 1];\n  if (style) return { moves: style.moves, board: style.board };\n  const rng = mulberry32(moveSeed(b, player, dice, difficulty));\n"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "SERVER-STYLE-LISTED-EASY-PASS",
+    "phase": "server",
+    "rule": "The spec leaves open how the computer picks its move: easy plays the last turn on its list and medium the first. Every move is legal, the same each time, and hard beats easy.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Difficulty is real\"; \"A weaker setting may still play worse moves\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  const rng = mulberry32(moveSeed(b, player, dice, difficulty));\n",
+          "new": "  const ranked = seqs.map((s) => ({ ...s, score: evaluate(s.board, player) })).sort((x, y) => y.score - x.score);\n  const style = difficulty === \"hard\" ? ranked[0] : difficulty === \"medium\" ? seqs[0] : seqs[seqs.length - 1];\n  if (style) return { moves: style.moves, board: style.board };\n  const rng = mulberry32(moveSeed(b, player, dice, difficulty));\n"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "SERVER-STYLE-WORST-EASY-SLOW-PASS",
+    "phase": "server",
+    "rule": "The spec leaves open how the computer picks its move: the same worst-move easy with a slow win chance, as run 1798355261 built it. Every move is legal, the same each time, and hard beats easy.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Difficulty is real\"; \"A weaker setting may still play worse moves\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  const rng = mulberry32(moveSeed(b, player, dice, difficulty));\n",
+          "new": "  const ranked = seqs.map((s) => ({ ...s, score: evaluate(s.board, player) })).sort((x, y) => y.score - x.score);\n  const lead = (x: Board) => pipCount(x, opponent(player)) - pipCount(x, player);\n  const style = difficulty === \"hard\" ? ranked[0] : difficulty === \"medium\" ? seqs.reduce((p, q) => (lead(q.board) > lead(p.board) ? q : p)) : ranked[ranked.length - 1];\n  if (style) return { moves: style.moves, board: style.board };\n  const rng = mulberry32(moveSeed(b, player, dice, difficulty));\n"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.01 * (mine - theirs)));"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "SERVER-CHANCE-SLOW-FUNCTION-IGNORES-THE-OWNER",
+    "phase": "server",
+    "rule": "Run 1798355261's computer: a slow win chance the spec allows, and a cube function that never looks at who holds the cube. Its offers on the player's cube were met by no race of ours; it was told that it never offers.",
+    "side": "n-a",
+    "spec": "chunk-02.md (doubling-cube policy)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.01 * (mine - theirs)));"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  if (cube.owner !== null && cube.owner !== player) {",
+          "new": "  if (cube.value < 0) {"
+        }
+      ]
+    },
+    "checks": 3,
+    "expect": {
+      "told": {
+        "check": "G12",
+        "aspect": "cubeheld",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "while the player holds it, it never offers"
+        ],
+        "measured": [
+          "with the cube in the player's hands"
+        ],
+        "must_not": [
+          "never offers a double"
+        ]
+      }
+    }
   }
 ]

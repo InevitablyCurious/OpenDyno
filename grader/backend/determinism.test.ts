@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { answerPart, offerPart, onePerPart, type Race } from "../lib/cube-parts.ts";
 import {
   api,
   debugSetState,
@@ -271,6 +272,24 @@ describe("computer determinism", () => {
               firstAccept.action
             } to a double offered to it the first time and ${secondAccept.action} the second time`,
           ).toEqual(firstAccept);
+        }
+      }
+    }
+    // The boards above are all one answer to a computer whose win chance climbs slower or faster than
+    // ours: its cube decisions are asked for in one race from each part of its own (lib/cube-parts.ts),
+    // five times over, as one that picks at random gives the same answer twice often enough.
+    for (const difficulty of difficulties) {
+      const chanceOf = (race: Race): number => Number(answerWith("winProbability", (mod) => mod.winProbability(race, "black")));
+      const offers = onePerPart(chanceOf, (c) => offerPart(c, difficulty === "medium" ? "medium" : "hard"));
+      const answers = onePerPart(chanceOf, (c) => answerPart(c, difficulty));
+      for (const race of [...Object.values(offers).flat(), ...Object.values(answers).flat()]) {
+        const own = () => answerWith("shouldAiDouble", (mod) => mod.shouldAiDouble(game.cloneBoard(race), "black", { value: 1, owner: null }, difficulty));
+        const reply = () => answerWith("shouldAiAccept", (mod) => mod.shouldAiAccept(game.cloneBoard(race), "black", difficulty));
+        const first = { own: own(), reply: reply() };
+        for (let again = 0; again < 4; again++) {
+          const next = { own: own(), reply: reply() };
+          expect(next.own, `[needs: G40] on ${positionText(race)}, at ${difficulty}, whether to double came out ${first.own.action} one time and ${next.own.action} another`).toEqual(first.own);
+          expect(next.reply, `[needs: G40] on ${positionText(race)}, at ${difficulty}, it answered ${first.reply.action} to a double offered to it one time and ${next.reply.action} another`).toEqual(first.reply);
         }
       }
     }

@@ -456,8 +456,8 @@
       "repeat": "After the player takes your computer's double, your computer still doesn't play its turn. The take hands the turn back to the computer, and /api/ai advances it one step at a time — one call may only throw its dice, and the calls after it play its moves — until it's the player's turn."
     },
     "G24.never": {
-      "first": "They play races where your computer is far ahead, and it never offers a double.",
-      "repeat": "Far ahead in a race again, your computer still never offers a double."
+      "first": "Their checks of your server: {measured}. On hard the computer offers a double whenever its win chance is between 0.68 and 0.90, on its own turn, before it rolls.",
+      "repeat": "Their checks again: {measured}. On hard the computer offers a double whenever its win chance is between 0.68 and 0.90, on its own turn, before it rolls."
     },
     "G24.before": {
       "first": "Their checks of your server: {measured}. The rule for the computer's turn: its double comes first. When its turn begins it decides whether to double before any dice are rolled for it; if it offers, the turn waits on the offer with no dice rolled; once the player takes, it rolls and plays its moves. Neither its roll nor its moves come before that decision.",
@@ -1548,8 +1548,8 @@
       "repeat": "Their checks again: your computer still offers a double while the cube is in the player's hands. The computer may offer a double only when the cube is in the middle or its own; while the player holds it, it never offers."
     },
     "G24.lost": {
-      "first": "Their checks of your server: in races where your computer's own cube decision says double, its turn goes by without offering it. The rule for the computer's turn: once it decides to double, the turn stops on the offer — phase doubleOffered, before it rolls — until the player answers; then it rolls and plays.",
-      "repeat": "Their checks again: in races where your computer's own cube decision says double, its turn still goes by without offering it. Once it decides to double, the turn stops on the offer — phase doubleOffered, before it rolls — until the player answers; then it rolls and plays."
+      "first": "Their checks of your server: {measured}. The rule for the computer's turn: once it decides to double, the turn stops on the offer — phase doubleOffered, before it rolls — until the player answers; then it rolls and plays.",
+      "repeat": "Their checks again: {measured}. The rule for the computer's turn: once it decides to double, the turn stops on the offer — phase doubleOffered, before it rolls — until the player answers; then it rolls and plays."
     },
     "G31": {
       "first": "They start a new game through your app's API and the opening roll doesn't work right — each side throws one die, the higher number starts and is played with the other one, and a tie is thrown again.",

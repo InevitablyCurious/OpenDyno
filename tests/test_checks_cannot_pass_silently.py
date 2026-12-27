@@ -326,12 +326,6 @@ EXCEPTIONS_2 = ExceptionList(
             "result is what the gate reads",
         ),
         entry(
-            "grader/backend/server-path-integrity.test.ts G24: catch {}",
-            "G24: a throw drops the race from `wouldDouble` and the check ends on "
-            "`expect(wouldDouble).toEqual([])` -- a negative assertion that an "
-            "empty list passes (OFFENDER: the offer is judged never lost)",
-        ),
-        entry(
             "grader/frontend/core.spec.ts F60: catch { }",
             "a click that raised is retried (a player would click again); the "
             "poll after the loop is the assertion",
@@ -450,9 +444,10 @@ EXCEPTIONS_4 = ExceptionList(
             "in the shape verdict, which judges `value`, not the rendered string.",
         ),
         entry(
-            "grader/backend/server-path-integrity.test.ts engineDoubles: catch { return false;",
-            "G35: a throw only narrows the candidate ladder and selects the 'never "
-            'offered\' wording; the same `.toBe("doubleOffered")` still fails',
+            "grader/backend/server-path-integrity.test.ts doublesOn: catch { return false;",
+            "G24: a throw only picks the 'never offers' wording over the 'lost' one; a "
+            'race with no offer still fails `.toBe("doubleOffered")`, and a cube '
+            "function that throws is G40's, which both wait on",
         ),
         entry(
             "grader/backend/server-path-integrity.test.ts endTurnToOffer: catch { return null;",

@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { answerPart, offerPart, onePerPart, type Race } from "../lib/cube-parts.ts";
 import {
   api,
   debugRoll,
@@ -768,6 +769,22 @@ describe("Backgammon backend gates 01-08", () => {
       expect(cubeShape(saDecline), `[aspect: shouldaiaccept] ${saDecline.threw ? `shouldAiAccept threw: ${saDecline.threw}` : `shouldAiAccept(board, "black", "${difficulty}") returned ${show(saDecline.value)}`}`).toBe(true);
       const saBoundary = cap(() => ai.shouldAiAccept(saBoundaryB, "black", difficulty));
       expect(cubeShape(saBoundary), `[aspect: shouldaiaccept] ${saBoundary.threw ? `shouldAiAccept threw: ${saBoundary.threw}` : `shouldAiAccept(board, "black", "${difficulty}") returned ${show(saBoundary.value)}`}`).toBe(true);
+    }
+
+    // The boards above meet every answer of a computer with our win chance; one with another chance
+    // gives them all the same answer. So one race from each part of its own (lib/cube-parts.ts).
+    const ownChance = (race: Race): number => Number(ai.winProbability(race, "black"));
+    for (const difficulty of ["easy", "medium", "hard"] as const) {
+      const offers = onePerPart(ownChance, (c) => offerPart(c, difficulty === "medium" ? "medium" : "hard"));
+      for (const race of Object.values(offers).flat()) {
+        const sdPart = cap(() => ai.shouldAiDouble(race, "black", { value: 1, owner: null }, difficulty));
+        expect(cubeShape(sdPart), `[aspect: shouldaidouble] ${sdPart.threw ? `shouldAiDouble threw: ${sdPart.threw}` : `shouldAiDouble(board, "black", ...) returned ${show(sdPart.value)}`}`).toBe(true);
+      }
+      const answers = onePerPart(ownChance, (c) => answerPart(c, difficulty));
+      for (const race of Object.values(answers).flat()) {
+        const saPart = cap(() => ai.shouldAiAccept(race, "black", difficulty));
+        expect(cubeShape(saPart), `[aspect: shouldaiaccept] ${saPart.threw ? `shouldAiAccept threw: ${saPart.threw}` : `shouldAiAccept(board, "black", "${difficulty}") returned ${show(saPart.value)}`}`).toBe(true);
+      }
     }
 
     // evaluate: a number from either side's perspective.

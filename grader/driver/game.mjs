@@ -651,9 +651,11 @@ export async function playGame(options) {
 
     while (true) {
       if (Date.now() - startedAt > maxWallMs) {
-        fail(
-          `global clock exceeded ${maxWallMs}ms (turn=${s?.turn ?? "?"}, phase=${s?.phase ?? "?"})`,
-        );
+        const where = `${maxWallMs}ms (turn=${s?.turn ?? "?"}, phase=${s?.phase ?? "?"})`;
+        // The pieces still move: a long game, and our clock that ran out, not the build. Turns that
+        // go round over a board that stays as it is never end, however long the clock.
+        if (new Set(stepLog.map((step) => step.points)).size > 1) fail(`still being played after ${where}`, "clock");
+        fail(`global clock exceeded ${where}`);
       }
       s = await rt.readState(baseUrl);
       notePhase(s);
@@ -805,7 +807,9 @@ export async function playGame(options) {
       // grader rebuild with no step taken, and the reason was thrown away).
       !opened || e?.kind === "setup" || /^HARNESS INFRA/.test(failureText)
         ? "setup"
-        : "build";
+        : e?.kind === "clock"
+          ? "clock"
+          : "build";
     if (workDir) {
       if (page) failureArtifacts.screenshot = await captureScreenshot(page, workDir);
       failureArtifacts.stepsFile = writeJson(workDir, "steps.json", stepLog);

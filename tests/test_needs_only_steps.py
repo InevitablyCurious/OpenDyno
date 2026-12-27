@@ -265,6 +265,8 @@ PINNED: dict[frozenset[str], tuple[str, tuple[str, ...]]] = {
             "after the hit the move is reported as a hit",
             "after the hit the point white left is empty",
             "after the hit white is on that point",
+            "on , at , it answered to a double offered to it one time and another",
+            "on , at , whether to double came out one time and another",
             "on , with at , it answered to a double offered to it the first time and the second time",
             "on , with at , it answered to a double the first time and the second time",
             "on , with at , it chose the first time and the second time",

@@ -264,7 +264,7 @@
     "G24": {
       "name": "Accepting the computer's double",
       "what": "Accepting the computer's double makes the cube 2 and owned by the player.",
-      "how": "Reaches a race the computer doubles in by play — white rolls 6-5, plays it out through /api/move and ends the turn — accepts the offer through the response endpoint, and asserts the cube is value 2 owner white in both the response and persisted state; then steps the computer's turn: it must not offer again on the player's cube ([aspect: again]) and must move ([aspect: plays]). On a later turn, in each race where the server offers with the cube in the middle, it must not offer with the cube the player's ([aspect: cubeheld]).",
+      "how": "Takes three races its own win chance has the computer offer in, one from the middle of that part and one at each edge (lib/cube-parts.ts), and reaches each by play — white rolls 2-1, plays it out through /api/move and ends the turn — accepts the offer through the response endpoint, and asserts the cube is value 2 owner white in both the response and persisted state; then steps the computer's turn: it must not offer again on the player's cube ([aspect: again]) and must move ([aspect: plays]). On a later turn, in each race where the server offers with the cube in the middle, it must not offer with the cube the player's ([aspect: cubeheld]).",
       "looks": "code"
     },
     "G25": {
@@ -516,7 +516,7 @@
     "F49": {
       "name": "Plain double offer",
       "what": "When the computer offers a double the message says so in plain words, not its win percentage, pip counts, or reasoning.",
-      "how": "A race the hard computer doubles in, found by stepping the build's own server through a ladder of races — none drawing an offer is told as the computer never offering ([aspect: never]): after End Turn, something on screen — the message area or any pop-up — must say it is doubling ([aspect: shown]), and that text must not show win chances, pip counts or reasoning; then requires buttons reading Accept (or Take) and Decline (or Pass) to answer it ([aspect: answer]).",
+      "how": "A race the hard computer doubles in, found by stepping the build's own server through races from 2 to 237 pips ahead (lib/cube-parts.ts); none drawing an offer waits on G24, whose finding it is ([aspect: never]): after End Turn, something on screen — the message area or any pop-up — must say it is doubling ([aspect: shown]), and that text must not show win chances, pip counts or reasoning; then requires buttons reading Accept (or Take) and Decline (or Pass) to answer it ([aspect: answer]).",
       "looks": "page"
     },
     "F50": {
@@ -624,7 +624,7 @@
     "F67": {
       "name": "A computer double stops Fast Forward until you answer",
       "what": "If the computer offers a double while Fast Forward is running, the play-out stops and stays stopped; after you answer the double it still stays stopped until you click Fast Forward again.",
-      "how": "In a browser, played through twice — once carrying on before the player rolls and once after: reaches a race the hard computer doubles in by walking the build's own ladder of races (offerRace) and playing white's 2-1 turn out (playRolledTurn), then clicks Fast Forward. Requires the offer on screen wherever the page shows it ([aspect: offer]), the button not reading Pause 1.5 s later ([aspect: stopped]), and a button to take the double ([aspect: answer]); after taking it, the turn back with the player ([aspect: frozen], waits on G20), the position unchanged from 2 s to 5 s after ([aspect: stays]), the button showing again ([aspect: back]) and reading Fast Forward ([aspect: label], waits on F64); then clicks Fast Forward again and requires the position to change ([aspect: carry]).",
+      "how": "In a browser, played through twice — once carrying on before the player rolls and once after: reaches a race the hard computer doubles in by asking the build's own server (offerRace, lib/cube-parts.ts) and playing white's 2-1 turn out (playRolledTurn), then clicks Fast Forward. Requires the offer on screen wherever the page shows it ([aspect: offer]), the button not reading Pause 1.5 s later ([aspect: stopped]), and a button to take the double ([aspect: answer]); after taking it, the turn back with the player ([aspect: frozen], waits on G20), the position unchanged from 2 s to 5 s after ([aspect: stays]), the button showing again ([aspect: back]) and reading Fast Forward ([aspect: label], waits on F64); then clicks Fast Forward again and requires the position to change ([aspect: carry]).",
       "looks": "page"
     },
     "F68": {
@@ -696,7 +696,7 @@
     "F90": {
       "name": "Taking the computer's double, the game plays on",
       "what": "When the computer offers a double during play and the player accepts, the computer plays its turn and the turn comes back to the player.",
-      "how": "In a browser: a race the build itself doubles on, the middle of the rungs that draw an offer (each rung's white turn played out), re-seeded at the player's roll; queues 2-1 and presses Roll, plays it through the hints, clicks End Turn, waits for the page's own computer turn to offer (waits on F49), clicks Accept, and within 20 s requires the turn back with white or the game over.",
+      "how": "In a browser: a race the build itself doubles on, the middle of those that draw an offer (each one's white turn played out), re-seeded at the player's roll; queues 2-1 and presses Roll, plays it through the hints, clicks End Turn, waits for the page's own computer turn to offer (waits on F49), clicks Accept, and within 20 s requires the turn back with white or the game over.",
       "looks": "page"
     },
     "G35": {
@@ -762,7 +762,7 @@
     "F98": {
       "name": "Playing: the whole game",
       "what": "A whole game played through the page from the opening roll to a declared winner, with every roll, move and board read refereed against the server's own state.",
-      "how": "Runs the committed whole-game driver against the target: it queues deterministic dice, clicks like a player, and referees every roll and move against POST /api/state. The gate passes only when the game reaches a declared winner and the win pop-up shows; a game that stops partway, or bears off without a winner, fails with the turn, the dice and what differed.",
+      "how": "Runs the committed whole-game driver against the target: it queues deterministic dice (after thirty throws, doubles that bring both sides home, as how well the computer plays, and so how long a game lasts, is the build's own), clicks like a player, and referees every roll and move against POST /api/state. The gate passes only when the game reaches a declared winner and the win pop-up shows; a game that stops partway, or bears off without a winner, fails with the turn, the dice and what differed.",
       "looks": "page"
     },
     "P101": {

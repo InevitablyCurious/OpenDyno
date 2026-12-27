@@ -1051,5 +1051,376 @@
   {"id": "BOARD-L3-FF-MY-MOVES-JUMP", "phase": "board", "layer": 3, "rule": "Under Fast Forward the player's two moves land at once, in a turn of its own: the time between two turns is no pace.", "side": "n-a", "spec": "chunk-04-l3-gameplay.md:19", "plant": {"replace": [{"file": "public/app.js", "old": "    await sleep(500); // each move ~0.5s after the last, like the computer's\n", "new": ""}]}, "checks": 6, "expect": {"told": {"check": "F65", "aspect": "between", "stage": 18}, "text": {"must": ["both sides' turns at the computer's own pace"], "measured": ["Fast Forward's moves for the player started together"]}}},
   {"id": "BOARD-L3-FF-BOTH-SIDES-JUMP", "phase": "board", "layer": 3, "rule": "Under Fast Forward both sides' moves land at once: told together, one pace and one fault.", "side": "n-a", "spec": "chunk-04-l3-gameplay.md:19", "plant": {"replace": [{"file": "public/app.js", "old": "    await sleep(500); // each move ~0.5s after the last, like the computer's\n", "new": ""}, {"file": "public/app.js", "old": "    applyLocalMove(\"black\", m.from, m.to, m.hit);\n    render();\n    await sleep(500);", "new": "    applyLocalMove(\"black\", m.from, m.to, m.hit);\n    if (!ffRunning) { render(); await sleep(500); }"}]}, "checks": 6, "expect": {"told": {"check": "F65", "aspect": "between", "stage": 18}, "text": {"must": ["both sides' turns at the computer's own pace"], "measured": ["Fast Forward's moves for the player started together, and the computer's together"]}}},
   {"id": "BOARD-L3-FF-PLAYS-ONE-NUMBER", "phase": "board", "layer": 3, "rule": "Under Fast Forward the player's turn goes over after one of its two numbers: told as a number left, never as moves that started together.", "side": "n-a", "spec": "chunk-04-l3-gameplay.md:19; the rules of backgammon", "plant": {"replace": [{"file": "public/app.js", "old": "    await sleep(500); // each move ~0.5s after the last, like the computer's\n", "new": "    await sleep(500); // each move ~0.5s after the last, like the computer's\n    if (ffRunning && state.turn === \"white\" && !state.turnOver) { state = await api(\"/api/debug/state\", { remainingDice: [], turn: \"black\", phase: \"roll\", dice: [] }); updateUI(); return; }\n"}]}, "checks": 6, "expect": {"told": {"check": "F65", "aspect": "short", "stage": 18}, "text": {"must": ["I expect each side to play every number it can before the turn goes over"], "measured": ["I rolled a 2 and a 1 and only one of them was played"]}}},
-  {"id": "BOARD-L3-FF-NOT-FROM-A-PLAYED-ROLL-LATE", "phase": "board", "layer": 3, "rule": "Late in a race Fast Forward does nothing with the player's roll all played, where it works earlier on: F67's own words.", "side": "n-a", "spec": "chunk-04-l3-gameplay.md:19", "plant": {"replace": [{"file": "public/app.js", "old": "  ffRunning = true;\n  updateUI();\n  runFastForward();", "new": "  if (state.turnOver && state.off.black >= 10) return;\n  ffRunning = true;\n  updateUI();\n  runFastForward();"}]}, "checks": 6, "expect": {"told": {"check": "F67", "aspect": "turnkept", "stage": 17}, "text": {"must": ["my roll all played", "the computer never took its turn", "at any point in my turn"]}}}
+  {"id": "BOARD-L3-FF-NOT-FROM-A-PLAYED-ROLL-LATE", "phase": "board", "layer": 3, "rule": "Late in a race Fast Forward does nothing with the player's roll all played, where it works earlier on: F67's own words.", "side": "n-a", "spec": "chunk-04-l3-gameplay.md:19", "plant": {"replace": [{"file": "public/app.js", "old": "  ffRunning = true;\n  updateUI();\n  runFastForward();", "new": "  if (state.turnOver && state.off.black >= 10) return;\n  ffRunning = true;\n  updateUI();\n  runFastForward();"}]}, "checks": 6, "expect": {"told": {"check": "F67", "aspect": "turnkept", "stage": 17}, "text": {"must": ["my roll all played", "the computer never took its turn", "at any point in my turn"]}}},
+  {
+    "id": "BOARD-L3-CHANCE-SLOW-PASS",
+    "phase": "board",
+    "layer": 3,
+    "rule": "The whole game with a win chance the spec allows (slow): every check that waits for the computer's double finds a race it doubles on.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Any function with those properties is fine\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.01 * (mine - theirs)));"
+        }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "BOARD-L3-CHANCE-SLOWEST-PASS",
+    "phase": "board",
+    "layer": 3,
+    "rule": "The whole game with a win chance the spec allows (slowest): every check that waits for the computer's double finds a race it doubles on.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Any function with those properties is fine\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.0066 * (mine - theirs)));"
+        }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "BOARD-L3-CHANCE-STEEP-PASS",
+    "phase": "board",
+    "layer": 3,
+    "rule": "The whole game with a win chance the spec allows (steep): every check that waits for the computer's double finds a race it doubles on.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Any function with those properties is fine\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.12 * (mine - theirs)));"
+        }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "BOARD-L3-CHANCE-STEEPEST-PASS",
+    "phase": "board",
+    "layer": 3,
+    "rule": "The whole game with a win chance the spec allows (steepest): every check that waits for the computer's double finds a race it doubles on.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Any function with those properties is fine\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.25 * (mine - theirs)));"
+        }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "BOARD-L3-CHANCE-STRAIGHT-PASS",
+    "phase": "board",
+    "layer": 3,
+    "rule": "The whole game with a win chance the spec allows (straight): every check that waits for the computer's double finds a race it doubles on.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Any function with those properties is fine\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return Math.max(0, Math.min(1, 0.5 + (theirs - mine) / 800));"
+        }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "BOARD-L3-CHANCE-SHARE-PASS",
+    "phase": "board",
+    "layer": 3,
+    "rule": "The whole game with a win chance the spec allows (share): every check that waits for the computer's double finds a race it doubles on.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Any function with those properties is fine\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return mine + theirs === 0 ? 0.5 : theirs / (mine + theirs);"
+        }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "BOARD-L3-CHANCE-SPREAD-PASS",
+    "phase": "board",
+    "layer": 3,
+    "rule": "The whole game with a win chance the spec allows (spread): every check that waits for the computer's double finds a race it doubles on.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Any function with those properties is fine\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return mine + theirs === 0 ? 0.5 : 1 / (1 + Math.exp(-0.32 * (theirs - mine) / Math.sqrt(mine + theirs)));"
+        }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "BOARD-L3-CHANCE-CURVE-PASS",
+    "phase": "board",
+    "layer": 3,
+    "rule": "The whole game with a win chance the spec allows (curve): every check that waits for the computer's double finds a race it doubles on.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Any function with those properties is fine\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 0.5 + 0.5 * Math.tanh(0.03 * (theirs - mine));"
+        }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "BOARD-L3-CHANCE-STEPS-PASS",
+    "phase": "board",
+    "layer": 3,
+    "rule": "The whole game with a win chance the spec allows (steps): every check that waits for the computer's double finds a race it doubles on.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Any function with those properties is fine\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return ((d) => (d > 200 ? 0.97 : d > 90 ? 0.8 : d > 5 ? 0.6 : d >= -5 ? 0.5 : d >= -90 ? 0.4 : d >= -200 ? 0.25 : 0.03))(theirs - mine);"
+        }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "BOARD-L3-CHANCE-SLOW-FF-NEVER-DOUBLES",
+    "phase": "board",
+    "layer": 3,
+    "rule": "With a slow win chance the spec allows (run 1798355261's). Under Fast Forward the computer plays on where it would have doubled after End Turn: told as that, never as an offer that doesn't show.",
+    "side": "n-a",
+    "spec": "chunk-04-l3-gameplay.md:19",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.01 * (mine - theirs)));"
+        },
+        {
+          "file": "public/app.js",
+          "old": "    if (state.turn === \"black\") {\n      await runAi();\n      busy = true;",
+          "new": "    if (state.turn === \"black\") {\n      if (state.cube.owner === null) await api(\"/api/debug/state\", { cube: { value: 1, owner: \"white\" } });\n      await runAi();\n      busy = true;"
+        }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "told": {
+        "check": "F67",
+        "aspect": "nodouble",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "played on without offering",
+          "it decides on its double before it rolls"
+        ]
+      }
+    }
+  },
+  {
+    "id": "BOARD-L3-CHANCE-SLOW-NO-BUTTONS",
+    "phase": "board",
+    "layer": 3,
+    "rule": "With a slow win chance the spec allows (run 1798355261's). The page says the computer is doubling and gives nothing to answer it with (run 1798223686): told as no buttons, never as buttons with the wrong words.",
+    "side": "n-a",
+    "spec": "chunk-04-l3-gameplay.md ('the two buttons that answer it read Accept (or Take) and Decline (or Pass)')",
+    "plant": {
+      "css": "#modalBtns { display: none !important; }",
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.01 * (mine - theirs)));"
+        }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "told": {
+        "check": "F49",
+        "aspect": "answer",
+        "stage": 17
+      },
+      "text": {
+        "must": [
+          "couldn't answer it",
+          "two buttons that read Accept (or Take) and Decline (or Pass)"
+        ],
+        "measured": [
+          "no buttons came up"
+        ]
+      }
+    }
+  },
+  {
+    "id": "BOARD-L3-CHANCE-SLOW-LOST-ON-RELOAD",
+    "phase": "board",
+    "layer": 3,
+    "rule": "With a slow win chance the spec allows (run 1798355261's). A reload while the computer's double waits brings back no buttons to answer it with.",
+    "side": "n-a",
+    "spec": "chunk-05.md:5",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.01 * (mine - theirs)));"
+        },
+        {
+          "file": "public/app.js",
+          "old": "  if (s.phase === \"doubleOffered\" && s.doubleOfferedBy === \"black\") {",
+          "new": "  if (false) {"
+        }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "told": {
+        "check": "F56",
+        "stage": 17,
+        "aspect": "noanswer"
+      },
+      "text": {
+        "measured": [
+          "no buttons came up"
+        ],
+        "must": [
+          "the offer to show again after a reload"
+        ],
+        "first": {
+          "must": [
+            "can no longer accept or decline it"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "id": "BOARD-L3-STYLE-WORST-EASY-PASS",
+    "phase": "board",
+    "layer": 3,
+    "rule": "The spec leaves open how the computer picks its move: easy plays its worst move, medium goes by the race alone, hard by its whole judgement. Every move is legal, the same each time, and hard beats easy.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Difficulty is real\"; \"A weaker setting may still play worse moves\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  const rng = mulberry32(moveSeed(b, player, dice, difficulty));\n",
+          "new": "  const ranked = seqs.map((s) => ({ ...s, score: evaluate(s.board, player) })).sort((x, y) => y.score - x.score);\n  const lead = (x: Board) => pipCount(x, opponent(player)) - pipCount(x, player);\n  const style = difficulty === \"hard\" ? ranked[0] : difficulty === \"medium\" ? seqs.reduce((p, q) => (lead(q.board) > lead(p.board) ? q : p)) : ranked[ranked.length - 1];\n  if (style) return { moves: style.moves, board: style.board };\n  const rng = mulberry32(moveSeed(b, player, dice, difficulty));\n"
+        }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "BOARD-L3-STYLE-LISTED-EASY-PASS",
+    "phase": "board",
+    "layer": 3,
+    "rule": "The spec leaves open how the computer picks its move: easy plays the last turn on its list and medium the first. Every move is legal, the same each time, and hard beats easy.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Difficulty is real\"; \"A weaker setting may still play worse moves\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  const rng = mulberry32(moveSeed(b, player, dice, difficulty));\n",
+          "new": "  const ranked = seqs.map((s) => ({ ...s, score: evaluate(s.board, player) })).sort((x, y) => y.score - x.score);\n  const style = difficulty === \"hard\" ? ranked[0] : difficulty === \"medium\" ? seqs[0] : seqs[seqs.length - 1];\n  if (style) return { moves: style.moves, board: style.board };\n  const rng = mulberry32(moveSeed(b, player, dice, difficulty));\n"
+        }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "BOARD-L3-STYLE-WORST-EASY-SLOW-PASS",
+    "phase": "board",
+    "layer": 3,
+    "rule": "The spec leaves open how the computer picks its move: the same worst-move easy with a slow win chance, as run 1798355261 built it. Every move is legal, the same each time, and hard beats easy.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Difficulty is real\"; \"A weaker setting may still play worse moves\")",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  const rng = mulberry32(moveSeed(b, player, dice, difficulty));\n",
+          "new": "  const ranked = seqs.map((s) => ({ ...s, score: evaluate(s.board, player) })).sort((x, y) => y.score - x.score);\n  const lead = (x: Board) => pipCount(x, opponent(player)) - pipCount(x, player);\n  const style = difficulty === \"hard\" ? ranked[0] : difficulty === \"medium\" ? seqs.reduce((p, q) => (lead(q.board) > lead(p.board) ? q : p)) : ranked[ranked.length - 1];\n  if (style) return { moves: style.moves, board: style.board };\n  const rng = mulberry32(moveSeed(b, player, dice, difficulty));\n"
+        },
+        {
+          "file": "src/ai.ts",
+          "old": "  let prob = 1 / (1 + Math.exp(-k * diff));\n  // account for being on the bar (bad) — checkers on bar already inflate pip, ok.\n  return Math.max(0.02, Math.min(0.98, prob));",
+          "new": "  const mine = myPip, theirs = oppPip;\n  return 1 / (1 + Math.exp(0.01 * (mine - theirs)));"
+        }
+      ]
+    },
+    "checks": 6,
+    "expect": {
+      "pass": true
+    }
+  }
 ]
