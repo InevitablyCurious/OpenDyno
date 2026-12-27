@@ -5,7 +5,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { appendFile, copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { appendFile, copyFile, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -222,6 +222,131 @@ test("TIMELINE: a resumed run is graded first, and a build handed over again is 
     const t = await r.timeline();
     assert.deepEqual(t.tries.map((x) => [x.kind, x.from, x.to]), [["build", 0, 30], ["fix", 31, 90]]);
     assert.deepEqual(t.open, { phase: 4, kind: "build", from: 91 });
+  });
+});
+
+// ── a run resumed from a save ────────────────────────────────────────────────
+
+const SUBJECT = "local/router/omlx/model";
+/** Several runs under one root, each a tree of its own: `cells[tree]` writes it, `read(tree)` is its timeline. */
+async function withRuns(fn) {
+  const runsRoot = await mkdtemp(join(tmpdir(), "timeline-"));
+  const lines = (rows) => rows.map((r) => JSON.stringify(r)).join("\n") + "\n";
+  const dirOf = (tree, seq = 0) => join(runsRoot, tree, SUBJECT, "variantA", `cell-000${seq}`);
+  const write = async (tree, live, { steps = [], from = null, attempt = null, seq = 0, saves = {} } = {}) => {
+    const cell = dirOf(tree, seq);
+    await mkdir(cell, { recursive: true });
+    await appendFile(join(cell, "live.jsonl"), lines(live));
+    if (steps.length) await appendFile(join(runsRoot, tree, SUBJECT, "agent-events.jsonl"), lines(steps));
+    if (from) await writeFile(join(cell, "resume.json"), JSON.stringify({ resumed_from: from, checkpoint_attempt: attempt }));
+    for (const [cp, wall_ts] of Object.entries(saves)) {
+      await mkdir(join(cell, "checkpoints", cp), { recursive: true });
+      await writeFile(join(cell, "checkpoints", cp, "cp.json"), JSON.stringify({ attempt: Number(cp.slice(3)), wall_ts }));
+    }
+  };
+  const read = async (tree, seq = 0) =>
+    (await readCell({ runsRoot, benchRoot: BENCH, cell: { run_dir: `${tree}/${SUBJECT}`, sequence_index: seq } })).patch.timeline;
+  const save = (tree, cp, seq = 0) => join(dirOf(tree, seq), "checkpoints", cp);
+  try {
+    await fn({ runsRoot, write, read, save, move: (tree, to) => mkdir(join(runsRoot, to), { recursive: true }).then(() => rename(join(runsRoot, tree), join(runsRoot, to, tree))) });
+  } finally {
+    await rm(runsRoot, { recursive: true, force: true });
+  }
+}
+const try_ = (n, s, p, kind, failed, more = {}) => grade(s, p, kind, failed, { attempt: n, ...more });
+/** Phase 1 passes on its second try; phase 2 is tried three times, the last one after the save. */
+const FIRST = [
+  ...START,
+  phase(0, 1, "build"), try_(1, 100, 1, "build", 5), phase(100, 1, "troubleshooting"), try_(2, 160, 1, "troubleshooting", 0),
+  phase(160, 2, "build"), { kind: "compaction", ts: at(200), size_before: 800, duration_ms: 10_000, line: 70, status: "done", who: "opendyno" },
+  try_(3, 300, 2, "build", 4), { kind: "pause.start", ts: at(300) }, { kind: "pause.end", ts: at(330) },
+  phase(330, 2, "troubleshooting"), try_(4, 400, 2, "troubleshooting", 3), { kind: "cell.end", ts: at(420), outcome: "stopped", terminal_reason: "stopped" },
+];
+const FIRST_STEPS = [...step(10, 90, 100, 300), ...step(110, 190, 400, 800), ...step(210, 290, 100, 200), ...step(340, 390, 210, 250)];
+/** An hour later: the save graded again, then two tries. */
+const AGAIN = [
+  { kind: "run.start", ts: at(4000) }, { kind: "cell.start", ts: at(4000), session_id: "ses_b" },
+  phase(4005, 2, "build"), try_(1, 4020, 2, "build", 2, { session_id: "ses_b" }), { kind: "pause.start", ts: at(4020) }, { kind: "pause.end", ts: at(4030) },
+  phase(4030, 2, "troubleshooting"), try_(2, 4130, 2, "troubleshooting", 1, { session_id: "ses_b" }), phase(4130, 2, "troubleshooting"),
+];
+
+test("RESUMED: the run it came from stands in front, up to the save, and its first grade is the save's", async () => {
+  await withRuns(async ({ write, read, save }) => {
+    await write("1700000000", FIRST, { steps: FIRST_STEPS });
+    await write("1700004000", AGAIN, { from: save("1700000000", "cp-03"), attempt: 3, steps: step(4040, 4120, 50, 150, "ses_b") });
+    const t = await read("1700004000");
+    assert.deepEqual(
+      t.tries.map((x) => [x.phase, x.kind, x.from, x.to, x.failed]),
+      // Try 4 was made after the save and thrown away with it; the save's 4 failing are 2 by the grade it got again.
+      [[1, "build", 0, 100, 5], [1, "fix", 100, 160, 0], [2, "build", 160, 300, 2], [2, "fix", 300, 400, 1]],
+    );
+    assert.deepEqual(t.open, { phase: 2, kind: "fix", from: 400 });
+    assert.equal(t.started, at(0));
+    assert.deepEqual(t.waits, [{ at: 300, waited: 3720 }, { at: 300, waited: 10 }], "where it was taken up again is a wait");
+    // The clock the panel counts on: now, less the start, less what was no work.
+    assert.equal((at(4150) - t.started - t.waited_ms) / 1000, 420);
+    assert.deepEqual(t.context.at(-1), [390, 15]);
+    assert.deepEqual(t.context.filter(([s]) => s === 300), [[300, 20], [300, 5]], "the new session starts where the save was made");
+    assert.ok(t.context.every(([s], i) => i === 0 || s >= t.context[i - 1][0]) && !t.context.some(([, p]) => p === 25), "nothing from after the save");
+    assert.deepEqual(t.cuts.map((c) => [c.at, c.before]), [[190, 80]]);
+    assert.equal(t.outcome, null, "how the run before ended is not how this one did");
+    assert.deepEqual(t.phases.map((p) => p.n), [1, 2]);
+  });
+});
+
+test("RESUMED: until its save is graded again it rests where the save was made", async () => {
+  await withRuns(async ({ write, read, save }) => {
+    await write("1700000000", FIRST);
+    await write("1700004000", AGAIN.slice(0, 3), { from: save("1700000000", "cp-03"), attempt: 3 });
+    const before = await read("1700004000");
+    assert.deepEqual([before.tries.length, before.tries.at(-1).failed, before.open], [3, 4, null]);
+    await write("1700004000", AGAIN.slice(3));
+    assert.equal((await read("1700004000")).tries.length, 4, "and it goes on by itself");
+  });
+});
+
+test("RESUMED: a run resumed from a resumed run carries them all, wherever a reset has moved them", async () => {
+  await withRuns(async ({ write, read, save, move }) => {
+    await write("1700000000", FIRST);
+    await write("1700004000", AGAIN, { from: save("1700000000", "cp-03"), attempt: 3 });
+    const third = [{ kind: "run.start", ts: at(9000) }, phase(9000, 2, "build"), try_(1, 9010, 2, "build", 0), phase(9010, 3, "build"), try_(2, 9110, 3, "build", 7)];
+    await write("1700009000", third, { from: save("1700004000", "cp-02"), attempt: 2 });
+    await move("1700000000", "backups/1700004000");
+    await move("1700004000", "backups/1700009000");
+    const t = await read("1700009000");
+    assert.deepEqual(t.tries.map((x) => [x.phase, x.to, x.failed]), [[1, 100, 5], [1, 160, 0], [2, 300, 2], [2, 400, 0], [3, 500, 7]]);
+    assert.ok(t.tries[3].passed, "the save passed when it was graded again");
+  });
+});
+
+test("RESUMED: from the cell beside it, and still so once both have moved", async () => {
+  await withRuns(async ({ write, read, save, move, runsRoot }) => {
+    await write("1700000000", FIRST);
+    await write("1700000000", AGAIN, { from: save("1700000000", "cp-03"), attempt: 3, seq: 1 });
+    assert.equal((await read("1700000000", 1)).tries.length, 4);
+    await move("1700000000", "backups/1700005000");
+    const { patch } = await readCell({ runsRoot, benchRoot: BENCH, cell: { run_dir: `backups/1700005000/1700000000/${SUBJECT}`, sequence_index: 1 } });
+    assert.equal(patch.timeline.tries.length, 4);
+  });
+});
+
+test("RESUMED: a run that broke off before its last grade was written down ends with the save", async () => {
+  await withRuns(async ({ write, read, save }) => {
+    const broken = [...FIRST.slice(0, 6), phase(160, 2, "build"), { kind: "cell.end", ts: at(330), outcome: "crashed" }];
+    await write("1700000000", broken, { saves: { "cp-03": at(290) } });
+    await write("1700004000", AGAIN, { from: save("1700000000", "cp-03"), attempt: 3 });
+    const t = await read("1700004000");
+    assert.deepEqual(t.tries.map((x) => [x.phase, x.from, x.to, x.failed]), [[1, 0, 100, 5], [1, 100, 160, 0], [2, 160, 290, 2], [2, 290, 390, 1]]);
+  });
+});
+
+test("RESUMED: from a run that is gone, or round in a circle, it is its own run alone", async () => {
+  await withRuns(async ({ write, read, save }) => {
+    await write("1700004000", AGAIN, { from: save("1700000000", "cp-03"), attempt: 3 });
+    assert.deepEqual([(await read("1700004000")).tries.length, (await read("1700004000")).started], [2, at(4000)]);
+    await write("1700006000", FIRST, { from: save("1700007000", "cp-01"), attempt: 1 });
+    await write("1700007000", FIRST, { from: save("1700006000", "cp-01"), attempt: 1 });
+    assert.ok((await read("1700006000")).tries.length >= 4);
   });
 });
 

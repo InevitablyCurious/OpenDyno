@@ -12,15 +12,22 @@
 // gap with the work squeezed beside it. The waits are listed, so the panel can
 // mark them, and the clock times of both ends are given as they are.
 //
+// A RUN RESUMED FROM A SAVE CARRIES THE RUN IT CAME FROM (the operator, 2026-12-27:
+// "a resumed from snapshot start always loads the history from that run"). Its cell
+// says which save (resume.json); the run it names is read the same way, cut where
+// that save was made, and put in front, and so on back to the first. Tries made
+// after the save were thrown away with it and are not shown. The first grade of a
+// resumed run is of the save's own code: it is that try's result, not a new try.
+//
 // What nobody recorded is null, or an empty list — never a guess. A run from
 // before the context was recorded has `context: []`.
 
 import { open } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 
 import { int, str } from "../contract.mjs";
 import { agentEventsPath } from "../../agent-events.mjs";
-import { cellLiveStreamPath, readJson, statOrNull } from "./_runtime.mjs";
+import { cellLiveStreamPath, listDir, readJson, statOrNull } from "./_runtime.mjs";
 
 export const id = "timeline";
 /** What readCell adds to one cell's view. */
@@ -32,6 +39,8 @@ export function describe() {
 /** The kinds the fold reads; the rest of a 6 MB stream is skipped before JSON.parse. */
 const LIVE_KINDS = ['"run.start"', '"cell.start"', '"phase.start"', '"attempt.end"', '"pause.', '"compaction"', '"cell.end"'];
 const STEP_KINDS = ['"message.part.updated:step-', '"session.compacted"'];
+
+const LIVE = "live.jsonl";
 
 /** Runs kept folded in memory; an evicted one is read again from the top. */
 const MAX_RUNS = 64;
@@ -101,6 +110,7 @@ function newRun(livePath, eventsPath) {
     challenge: null,
     stated: false, // fingerprint.json has been read
     planned: null, plannedAt: 0, // the plan's phase count, and how many names it was checked against
+    past: undefined, // the run it was resumed from, as history() gives it; null: it started from zero
     busy: Promise.resolve(),
   };
 }
@@ -129,6 +139,7 @@ function foldLive(run, r) {
     }
     case "attempt.end": {
       run.tries.push({
+        attempt: int(r.attempt),
         phase: phase ?? run.open?.phase ?? null,
         kind: KIND[r.phase_kind] ?? run.open?.kind ?? null,
         // A resumed run is graded before it works: that try began where the run did.
@@ -308,14 +319,103 @@ export function timelineOf(run, total) {
   };
 }
 
-export async function readCell(ctx) {
-  const path = await cellLiveStreamPath(ctx.runsRoot, ctx.cell);
-  if (!path || !(await statOrNull(path))?.isFile()) {
-    return { ok: false, reason: "no live.jsonl yet — written from cell start" };
-  }
+// ── the run it was resumed from ──────────────────────────────────────────────
 
+/** Where a cell named in a resume record is now: a tree reset moves whole runs into the backups. */
+async function cellNow(runsRoot, said, mine) {
+  const there = async (dir) => ((await statOrNull(join(dir, LIVE)))?.isFile() ? dir : null);
+  const rel = /(?:^|\/)(\d+\/(?:local|cloud)\/.+)$/.exec(said)?.[1] ?? null;
+  // A cell resumed from its neighbour moves together with it.
+  const beside = rel !== null && dirname(mine).endsWith(dirname(rel)) ? join(dirname(mine), basename(said)) : null;
+  const found = (await there(said)) ?? (beside && (await there(beside))) ?? (rel && (await there(join(runsRoot, rel))));
+  if (found || rel === null) return found;
+  for (const ent of await listDir(join(runsRoot, "backups"))) {
+    const dir = await there(join(runsRoot, "backups", ent.name, rel));
+    if (dir) return dir;
+  }
+  return null;
+}
+
+/** The run this one was resumed from, up to the save it took: { t, at }, or null. */
+async function pastOf(run, ctx, livePath, seen) {
+  const said = await readJson(join(dirname(livePath), "resume.json"));
+  const save = str(said?.resumed_from);
+  if (save === null) return run.tries.length ? null : undefined; // not written yet, or never
+  const cell = await cellNow(ctx.runsRoot, dirname(dirname(save)), dirname(livePath));
+  if (cell === null) return null;
+  const path = join(cell, LIVE);
+  if (seen.has(path)) return null;
+  const before = await history(ctx, path, relative(ctx.runsRoot, dirname(dirname(cell))), new Set([...seen, path]));
+  if (before === null) return null;
+  const made = await readJson(join(cell, "checkpoints", basename(save), "cp.json"));
+  return before.upTo(int(said.checkpoint_attempt) ?? int(made?.attempt), int(made?.wall_ts));
+}
+
+/** `past` cut at the save, then `own`, on one axis. */
+function joined(past, own, run) {
+  const { t, at } = past;
+  const regrade = own.tries[0] ?? null;
+  // Its own work starts when the save has been graded again.
+  const zero = regrade?.to ?? null;
+  const on = (sec) => Math.round(10 * (at + Math.max(0, sec - (zero ?? sec)))) / 10;
+  const began = regrade ? run.tries[0].end : run.started;
+  const kept = t.tries.filter((x) => x.to <= at);
+  if (regrade && kept.length) kept.push({ ...kept.pop(), failed: regrade.failed, passed: regrade.passed });
+  const later = (xs, key) => (regrade ? xs.filter((x) => x[key] >= zero) : []);
+  const before = t.context.filter(([s]) => s <= at);
+  const since = regrade ? own.context.filter(([s]) => s >= zero).map(([s, p]) => [on(s), p]) : [];
+  // A new session starts empty, at the save: straight down there, not a slope to its first step.
+  const drop = before.length && since.length ? [[at, before.at(-1)[1]], [at, since[0][1]]] : [];
+  const waits = t.waits.filter((w) => w.at < at);
+  // By the clock: from the save to its grade in this run.
+  const gap = Math.round((began - t.started) / 1000 - at - waits.reduce((sum, w) => sum + w.waited, 0));
+  return {
+    ...own,
+    started: t.started,
+    end: own.end === null ? null : on(own.end),
+    // Everything that was no work: from the first run's start to now, less what the axis holds.
+    waited_ms: began - t.started - Math.round(at * 1000) + own.waited_ms,
+    total: own.total ?? t.total,
+    line: own.line ?? t.line,
+    window: own.window ?? t.window,
+    phases: [...new Map([...t.phases, ...own.phases].map((p) => [p.n, p])).values()].sort((a, b) => a.n - b.n),
+    tries: [...kept, ...own.tries.slice(1).map((x) => ({ ...x, from: on(x.from), to: on(x.to) }))],
+    open: regrade && own.open ? { ...own.open, from: on(own.open.from) } : null,
+    waits: [
+      ...waits,
+      { at, waited: Math.max(0, gap) },
+      ...later(own.waits, "at").map((w) => ({ ...w, at: on(w.at) })),
+    ],
+    context: [...before, ...drop, ...since],
+    cuts: [...t.cuts.filter((c) => c.at < at), ...later(own.cuts, "at").map((c) => ({ ...c, at: on(c.at) }))],
+  };
+}
+
+/** A run and every run before it: `t`, and `upTo` a save of this run's own, { t, at }. */
+async function history(ctx, path, runDir, seen) {
+  const run = await follow(ctx, path, runDir);
+  if (run.started === null) return null;
+  if (run.past === undefined) run.past = await pastOf(run, ctx, path, seen);
+  const own = timelineOf(run, run.total ?? run.planned);
+  const past = run.past ?? null;
+  const t = past ? joined(past, own, run) : own;
+  const upTo = (attempt, madeAt) => {
+    const i = attempt === null ? -1 : run.tries.findIndex((x) => x.attempt === attempt);
+    // Joined, its first grade is the last try of the run before.
+    if (i >= 0) return { t, at: (past ? t.tries[t.tries.length - run.tries.length + i] : t.tries[i]).to };
+    // The save is made before the grade is written down. A run that broke off in between
+    // has that try still open: it ended with the save, and the next run's grade is its result.
+    if (madeAt === null || !t.open) return null;
+    const at = Math.max(t.open.from, Math.round((madeAt - t.started - t.waited_ms) / 100) / 10);
+    return { t: { ...t, open: null, tries: [...t.tries, { ...t.open, to: at, failed: null, passed: false }] }, at };
+  };
+  return { t, upTo };
+}
+
+/** One run, read up to now. */
+async function follow(ctx, path, runDir) {
   const anew = () => {
-    const r = newRun(path, agentEventsPath(ctx.runsRoot, ctx.cell.run_dir));
+    const r = newRun(path, agentEventsPath(ctx.runsRoot, runDir));
     folded.delete(path);
     folded.set(path, r);
     if (folded.size > MAX_RUNS) folded.delete(folded.keys().next().value);
@@ -331,11 +431,19 @@ export async function readCell(ctx) {
   });
   run.busy = turn.catch(() => {});
   await turn;
-
-  if (run.started === null) return { ok: false, reason: "live.jsonl holds no record of the run yet" };
-  if (run.total === null && run.plannedAt !== run.names.size) {
+  if (run.started !== null && run.total === null && run.plannedAt !== run.names.size) {
     run.planned = await plannedTotal(ctx.benchRoot, run.challenge, run.names);
     run.plannedAt = run.names.size;
   }
-  return { ok: true, patch: { timeline: timelineOf(run, run.total ?? run.planned) } };
+  return run;
+}
+
+export async function readCell(ctx) {
+  const path = await cellLiveStreamPath(ctx.runsRoot, ctx.cell);
+  if (!path || !(await statOrNull(path))?.isFile()) {
+    return { ok: false, reason: "no live.jsonl yet — written from cell start" };
+  }
+  const all = await history(ctx, path, ctx.cell.run_dir, new Set([path]));
+  if (all === null) return { ok: false, reason: "live.jsonl holds no record of the run yet" };
+  return { ok: true, patch: { timeline: all.t } };
 }
