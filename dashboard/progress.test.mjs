@@ -67,7 +67,8 @@ test("PROGRESS, a real run: every try is a block, every pass a tick, every compa
 test("PROGRESS says it in one line and hardly another word", () => {
   const w = words(html(small()));
   assert.deepEqual(w.slice(0, 4), ["PROGRESS", "Fixing phase 2 of 14", "3 checks failing", "40 min"]);
-  assert.ok(w.length <= 14, `the operator asked for almost no text; this is ${w.length}: ${w.join(" | ")}`);
+  assert.ok(w.length <= 11, `the operator asked for almost no text; this is ${w.length}: ${w.join(" | ")}`);
+  assert.doesNotMatch(/prog-bar">([\s\S]*?)<\/div>/.exec(html(small()))[1], />[^<]/, "and none of it on the bar");
   assert.deepEqual(w.filter((x) => /Engine|The buttons/.test(x)), ["The buttons"], "only the phase it is in is named");
   assert.equal(count(html(small()), "prog-here"), 1, "and set apart from the ones before it");
   assert.equal(count(html(small({ tries: [], open: { phase: 1, kind: "build", from: 2.5 } })), "prog-here is-all"), 1, "with none before it, there is nothing to set it apart from");

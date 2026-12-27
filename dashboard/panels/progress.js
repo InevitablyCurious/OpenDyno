@@ -3,11 +3,13 @@
 // The picture is one axis of WORKING time, drawn from board.timeline
 // (control/board/sources/timeline.mjs), which states every value used here:
 //   · the bar: every try, blue while a phase is first built, red while it is fixed;
-//     tries nearly touch, phases stand a little apart. ALWAYS FULL LENGTH, from the
-//     first second on (the operator, 2026-12-26: "it shouldn't start and grow"):
-//     its left end is the first try, its right end is the try being worked on
-//     now, and what came before draws together as the run goes on. Between two
-//     tries it rests at the last one's end. With no data yet it is an empty outline
+//     tries nearly touch, phases stand a little apart. NO WORDS ON IT (the operator,
+//     2026-12-27: they sat on "arbitrarily chosen" blocks): the headline's dot and
+//     a block's card say what a colour is. ALWAYS FULL LENGTH, from the first second
+//     on (2026-12-26: "it shouldn't start and grow"): its left end is the first try,
+//     its right end is the try being worked on now, and what came before draws
+//     together as the run goes on. Between two tries it rests at the last one's end.
+//     With no data yet it is an empty outline
 //   · above it, how full the context was at every step. A green line is a
 //     compaction, as long as what it freed; the dashed line is where the rule
 //     compacts, drawn only when the run has such a rule
@@ -221,14 +223,9 @@ function chartHtml(m) {
   const pct = (s) => f(m.share(s));
   const place = (from, to, trimL, trimR) => `left:calc(${pct(from)}% + ${trimL}px);width:calc(${f(m.share(to) - m.share(from))}% - ${trimL + trimR}px)`;
 
-  // The two colours are said once each, inside the widest block of their kind.
-  const widest = (kind) => m.blocks.reduce((w, b, i) => (b.graded && b.kind === kind && (w < 0 || b.to - b.from > m.blocks[w].to - m.blocks[w].from) ? i : w), -1);
-  const said = { [widest("build")]: "building", [widest("fix")]: "fixing" };
-
   const bar = m.blocks
     .map((b, i) =>
-      `<span class="prog-block ${b.kind === "build" ? "is-build" : "is-fix"}${b.graded ? "" : " is-open"}" style="${place(b.from, b.to, b.first && i > 0 ? 2.5 : 0, i < m.blocks.length - 1 ? 1.5 : 0)}">` +
-      `${said[i] ? `<b class="prog-word">${said[i]}</b>` : ""}</span>`)
+      `<span class="prog-block ${b.kind === "build" ? "is-build" : "is-fix"}${b.graded ? "" : " is-open"}" style="${place(b.from, b.to, b.first && i > 0 ? 2.5 : 0, i < m.blocks.length - 1 ? 1.5 : 0)}"></span>`)
     .join("");
   const waits = t.waits
     .filter((w) => w.waited >= WAIT_SHOWN_S)

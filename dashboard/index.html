@@ -1707,18 +1707,18 @@ a:hover{color:var(--type)}
 
 /* How full it is right now, at the right end: the bar's end is always now. */
 .prog-dot{position:absolute;right:-4px;width:9px;height:9px;margin-top:-4.5px;border-radius:50%;background:var(--type);box-shadow:0 0 0 2px var(--bg-2)}
-.prog-full{position:absolute;right:9px;font:700 12.5px/16px var(--font);color:var(--type);text-shadow:0 0 3px var(--bg-2),0 0 3px var(--bg-2),0 0 5px var(--bg-2)}
+.prog-full{position:absolute;right:9px;font:700 12.5px/16px var(--font);color:var(--type)}
+/* The line can run behind the words of its own band. */
+.prog-full,.prog-ctx .prog-tag{text-shadow:0 0 3px var(--bg-2),0 0 3px var(--bg-2),0 0 5px var(--bg-2)}
 
 .prog-bar{position:relative;height:26px;overflow-x:clip}
-.prog-block{position:absolute;top:0;bottom:0;min-width:2px;border-radius:3px;overflow:hidden;display:flex;align-items:center;justify-content:center;container-type:inline-size}
+.prog-block{position:absolute;top:0;bottom:0;min-width:2px;border-radius:3px}
 .prog-block.is-build,.prog-mark.is-build{background:var(--building)}
 .prog-block.is-fix,.prog-mark.is-fix{background:var(--fixing)}
 /* Not checked yet: the same colour at half strength, dashed round. */
 .prog-block.is-open{border:1.5px dashed var(--building);background:color-mix(in srgb,var(--building) 45%,transparent)}
 .prog-block.is-fix.is-open{border-color:var(--fixing);background:color-mix(in srgb,var(--fixing) 45%,transparent)}
 .prog-block.is-empty{left:0;width:100%;border:1.5px dashed color-mix(in srgb,var(--quiet) 40%,transparent)}
-.prog-word{font:700 12px/1 var(--font);color:var(--bg)}
-@container (max-width:72px){.prog-word{display:none}}
 /* The run stood still here, waiting on the operator; the axis leaves the time out. */
 .prog-wait{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--warn)}
 
