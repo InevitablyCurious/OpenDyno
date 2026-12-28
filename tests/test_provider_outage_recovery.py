@@ -170,7 +170,7 @@ class TestRecoveryIsWired:
         ).read_text(encoding="utf-8")
         assert "or is_provider_outage" in src
         assert "prompt_to_send = _PROVIDER_RECOVERY_NUDGE" in src
-        assert "self._provider_backoff(backoff_s)" in src
+        assert "self._wait_for_service(" in src
 
     def test_backoff_is_injectable_so_tests_never_sleep(self):
         from harness.adapters.challenge import ChallengeRunner

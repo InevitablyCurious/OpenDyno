@@ -94,6 +94,8 @@ class _FakeServeClient:
         # {"info_error": ...}  -> a relay-killed turn as opencode 1.18.x
         #                         persists it (bare step-start, no text, the
         #                         signature in info.error.data.message);
+        #                         with "status": n it is a refused request,
+        #                         its HTTP status in info.error.data.statusCode;
         # {"step_finish": r}   -> the appended assistant message also carries a
         #                         step-finish part with reason r (truncation);
         # {"error_part": ...}  -> the appended assistant message also carries
@@ -207,6 +209,8 @@ class _FakeServeClient:
                     "data": {"message": terminal["info_error"]},
                 },
             }
+            if terminal.get("status"):
+                info["error"]["data"]["statusCode"] = terminal["status"]
             self._messages.append({"info": info, "parts": [{"type": "step-start"}]})
             return
         scripted = (

@@ -79,6 +79,7 @@ from .constants import (
     DEFAULT_TURN_STALL_TIMEOUT_S,
     REASON_OBSERVATION_LOST,
     REASON_TOOL_CALL_TIMEOUT,
+    SERVICE_WAIT_LIMIT_S,
     TRUNCATION_EVIDENCE_FILENAME,
     TURN_TERMINAL_CAP_CUTOFF,
     TURN_TERMINAL_GUARD_ABORT,
@@ -161,7 +162,13 @@ class ServeMixin:
         # context is and compacts above the line (harness/compaction_driver.py).
         # Off: nothing is asked and nothing is done.
         context_window = model_limits(self.model)["context"]
-        self._compact_before_send(harness, session_id, run_label=run_label)
+        self._compact_before_send(
+            harness,
+            session_id,
+            run_label=run_label,
+            active_cell=active_cell,
+            phase_label=phase_label,
+        )
 
         # THE PHASE OPENS HERE, and this is the one place every scoring attempt
         # passes through. Build chunks and feedback/troubleshoot rounds both
@@ -1016,9 +1023,9 @@ class ServeMixin:
                         prompt_to_send = _STALL_RECOVERY_NUDGE
                     elif is_provider_outage:
                         prompt_to_send = _PROVIDER_RECOVERY_NUDGE
-                        # Hold off before asking again. Re-prompting a provider
-                        # that just said it was unavailable only spends another
-                        # turn to hear the same thing.
+                        # Hold off until it takes a request again. Re-prompting a
+                        # provider that just said it was unavailable only spends
+                        # another turn to hear the same thing.
                         provider_outages += 1
                         backoff_s = _provider_backoff_seconds(provider_outages)
                         self._progress(
@@ -1028,7 +1035,13 @@ class ServeMixin:
                             f"outage={provider_outages} backoff_s={backoff_s:.0f} "
                             f"session_id={session_id}"
                         )
-                        self._provider_backoff(backoff_s)
+                        self._wait_for_service(
+                            active_cell,
+                            first_wait_s=backoff_s,
+                            session_id=session_id,
+                            run_label=run_label,
+                            phase_label=phase_label,
+                        )
                     else:
                         prompt_to_send = _FINALIZE_RECOVERY_NUDGE
                     # Advance the classification window PAST the kill just
@@ -1485,26 +1498,96 @@ class ServeMixin:
             )
         recorded[session_id] = len(found)
 
+    def _wait_for_service(
+        self,
+        active_cell: DockerCell,
+        *,
+        first_wait_s: float,
+        session_id: str,
+        run_label: str,
+        phase_label: dict[str, Any] | None,
+    ) -> bool:
+        """Wait until the model's service takes a request; True if it was off.
+
+        A service that is off says nothing about the model, so nothing is graded
+        and nothing is sent: the agent's session stays as it is, the wait is a
+        pause on the run's clock like any other, and one token is asked for until
+        one comes. Off past SERVICE_WAIT_LIMIT_S, the cell ends as a transport
+        failure. A cell that can't ask (a test fake) waits the first wait only.
+        """
+        self._provider_backoff(first_wait_s)
+        answers = getattr(active_cell, "model_answers", None)
+        if answers is None or answers():
+            return False
+        live = getattr(self, "_live", None)
+        about = {
+            "cell_seq": getattr(self, "_cell_seq", None),
+            "session_id": session_id,
+            "pause_kind": "service",
+            **(phase_label or {}),
+        }
+        if live is not None:
+            live.emit("pause.start", **about)
+        began, waited_s, asked = time.monotonic(), 0.0, 1
+        try:
+            while waited_s < SERVICE_WAIT_LIMIT_S:
+                asked += 1
+                wait_s = _provider_backoff_seconds(asked)
+                self._provider_backoff(wait_s)
+                waited_s += wait_s
+                back = answers()
+                self._progress(
+                    f"PROGRESS run_label={run_label} step=service-wait "
+                    f"status={'back' if back else 'off'} waited_s={waited_s:.0f} "
+                    f"session_id={session_id}"
+                )
+                if back:
+                    return True
+            raise ServeTransportError(
+                f"the model's service took no request for {waited_s / 3600:.0f} hours"
+            )
+        finally:
+            held_s = time.monotonic() - began
+            self._paused_seconds = getattr(self, "_paused_seconds", 0.0) + held_s
+            if live is not None:
+                live.emit("pause.end", held_s=round(held_s, 3), **about)
+
     def _compact_before_send(
-        self, harness: HarnessAdapter, session_id: str, *, run_label: str
+        self,
+        harness: HarnessAdapter,
+        session_id: str,
+        *,
+        run_label: str,
+        active_cell: DockerCell,
+        phase_label: dict[str, Any] | None = None,
     ) -> None:
         """Apply the rule once, before a message goes out.
 
         A compaction that failed twice ends the run and the message is never sent;
-        so does a finished turn whose size the harness didn't give. The live record
-        is written when it is over, with how long it took.
+        so does a finished turn whose size the harness didn't give. One that failed
+        because the model's service was off is asked for again when it is back. The
+        live record is written when it is over, with how long it took.
         """
         line = getattr(self, "_compact_line", None)
         if line is None:
             return
-        began = time.monotonic()
-        try:
-            outcome = compact_if_needed(harness, session_id, line)
-        except TurnSizeMissing as exc:
-            raise CompactionFailureError("turn_size_missing") from exc
-        if outcome.status == NOT_NEEDED:
-            return
-        done = outcome.status == "completed"
+        while True:
+            began = time.monotonic()
+            try:
+                outcome = compact_if_needed(harness, session_id, line)
+            except TurnSizeMissing as exc:
+                raise CompactionFailureError("turn_size_missing") from exc
+            if outcome.status == NOT_NEEDED:
+                return
+            done = outcome.status == "completed"
+            if done or not self._wait_for_service(
+                active_cell,
+                first_wait_s=0,
+                session_id=session_id,
+                run_label=run_label,
+                phase_label=phase_label,
+            ):
+                break
         live = getattr(self, "_live", None)
         if live is not None:
             live.emit(

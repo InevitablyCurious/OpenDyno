@@ -229,6 +229,11 @@ _PROVIDER_RECOVERY_NUDGE = _PACK.nudge("nudges/connection.md")
 # longer than the schedule is ridden out at the cap rather than giving up.
 PROVIDER_BACKOFF_SCHEDULE_S = (15.0, 30.0, 60.0, 120.0)
 
+# How long a run waits, clock stopped, for a model service that is off. A service
+# that is on for part of the day comes back within one; past it the cell ends as a
+# transport failure, never as a grade.
+SERVICE_WAIT_LIMIT_S = 24 * 3600.0
+
 
 # ── TERMINATING RECOVERY BUDGET (WO-COMPACTION-RESTORE C5A, 2026-09-03) ────
 #

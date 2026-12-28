@@ -52,6 +52,8 @@ keys default safely):
   ``Session.Event.Error`` — it does NOT write an "error" part. ``error_parts``
   stays for forward/backward shape tolerance; ``info_errors`` is the
   operative count on 1.18.x.
+- ``service_refusals``: how many of those carry an HTTP status by which the
+  model's service refused the request (:func:`is_service_refusal`).
 - ``error_texts``: bounded list of bounded error strings (at most
   ``_MAX_ERROR_TEXTS`` entries, each truncated to ``_MAX_ERROR_TEXT_CHARS``),
   collected from both "error" parts (``message``/``text``) and assistant
@@ -183,6 +185,23 @@ PROVIDER_UNAVAILABLE_SIGNATURES = (
     "502 bad gateway",
     "503 service",
 )
+
+# A REFUSED REQUEST IS THE SERVICE'S, WHATEVER WORDS IT USES (2026-12-27). A model
+# service that went off for the night answered the next request 401 with the body
+# "login". No signature above knows that word, so the turn read as finished and a
+# half-made test edit was graded as the model's work. The status decides instead:
+# every refusal is the service's, except the ones that are about the request itself.
+REQUEST_FAULT_STATUSES = frozenset({400, 402, 413, 422})
+
+
+def is_service_refusal(status: Any) -> bool:
+    """True when an HTTP status says the model's service did not take the request."""
+    return (
+        isinstance(status, int)
+        and status >= 400
+        and status not in REQUEST_FAULT_STATUSES
+    )
+
 
 # Bounds for the captured error text (enough to classify, never a transcript
 # dump): at most this many entries, each truncated to this many chars.
@@ -345,6 +364,7 @@ def extract_transcript_metrics(
     cap_cutoffs = 0
     error_parts = 0
     info_errors = 0
+    service_refusals = 0
     guard_aborted_turns = 0
     finalize_timeouts = 0
     error_texts: list[str] = []
@@ -373,6 +393,7 @@ def extract_transcript_metrics(
             if isinstance(err, dict):
                 info_errors += 1
                 err_data = err.get("data") if isinstance(err.get("data"), dict) else {}
+                service_refusals += is_service_refusal(err_data.get("statusCode"))
                 # TYPE FIRST, THEN PROSE. The relay stamps a machine-readable
                 # `type`/`code` on every terminal it raises; the message is
                 # human text that can be reworded upstream without notice.
@@ -470,6 +491,7 @@ def extract_transcript_metrics(
         "last_finish": step_finish_reasons[-1] if step_finish_reasons else None,
         "error_parts": error_parts,
         "info_errors": info_errors,
+        "service_refusals": service_refusals,
         "guard_aborted_turns": guard_aborted_turns,
         "finalize_timeouts": finalize_timeouts,
         "error_texts": error_texts,
@@ -509,6 +531,8 @@ def classify_transport_anomaly(metrics: dict) -> tuple:
             # truncation reading below (an outage usually ALSO leaves a
             # truncation part behind, and "the stream stopped" would hide why).
             return TERMINAL_TRANSPORT_ERROR, REASON_PROVIDER_UNAVAILABLE
+    if metrics.get("service_refusals", 0) > 0:
+        return TERMINAL_TRANSPORT_ERROR, REASON_PROVIDER_UNAVAILABLE
     if metrics.get("provider_truncations", 0) > 0 or metrics.get("cap_cutoffs", 0) > 0:
         return TERMINAL_TRUNCATED, REASON_STREAM_INCOMPLETE
     if metrics.get("error_parts", 0) > 0 or metrics.get("info_errors", 0) > 0:

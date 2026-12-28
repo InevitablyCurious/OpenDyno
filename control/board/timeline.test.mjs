@@ -149,6 +149,20 @@ test("TIMELINE: waiting on the operator takes no width, and an open wait is stat
   });
 });
 
+test("TIMELINE: a service that goes off in the middle of a try takes no width from it either, and is named", async () => {
+  await withRun(async (r) => {
+    await r.live([...START, phase(0, 1, "build"), { kind: "pause.start", ts: at(40), pause_kind: "service" }]);
+    let t = await r.timeline();
+    assert.deepEqual([t.waiting_since, t.waiting_for], [at(40), "service"]);
+    await r.live([{ kind: "pause.end", ts: at(64840), pause_kind: "service" }, grade(64900, 1, "build", 3)]);
+    t = await r.timeline();
+    assert.deepEqual([t.waiting_since, t.waiting_for, t.waits], [null, null, [{ at: 40, waited: 64800 }]]);
+    assert.deepEqual([t.tries[0].from, t.tries[0].to], [0, 100], "eighteen hours off, a hundred seconds worked");
+    await r.live([{ kind: "pause.start", ts: at(64900), pause_kind: "round" }]);
+    assert.equal((await r.timeline()).waiting_for, "round");
+  });
+});
+
 test("TIMELINE: a compaction is placed where it began, in the record's new shape and in the old one", async () => {
   await withRun(async (r) => {
     await r.live([...START, phase(0, 1, "build"), grade(200, 1, "build", 1),

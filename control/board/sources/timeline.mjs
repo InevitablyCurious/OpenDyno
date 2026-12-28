@@ -102,7 +102,7 @@ function newRun(livePath, eventsPath) {
     names: new Map(), // phase number -> name
     tries: [], // graded tries, in order
     open: null, // the try being worked on
-    waits: [], waiting: null,
+    waits: [], waiting: null, waiting_for: null,
     cuts: [], // compactions, as they were written down
     made: [], // the steps that made them
     steps: [], stepStart: new Map(), // session -> when its current step began
@@ -153,10 +153,12 @@ function foldLive(run, r) {
     }
     case "pause.start":
       run.waiting ??= ts;
+      run.waiting_for = r.pause_kind ?? null;
       return;
     case "pause.end":
       if (run.waiting !== null) run.waits.push({ start: run.waiting, end: ts });
       run.waiting = null;
+      run.waiting_for = null;
       return;
     case "compaction": {
       // Written when it is done, with how long it took; before that change,
@@ -314,6 +316,7 @@ export function timelineOf(run, total) {
     open: run.open ? { phase: run.open.phase, kind: run.open.kind, from: sec(run.open.start) } : null,
     waits: run.waits.map((w) => ({ at: sec(w.start), waited: Math.round((w.end - w.start) / 1000) })),
     waiting_since: run.waiting,
+    waiting_for: run.waiting_for,
     context,
     cuts,
   };

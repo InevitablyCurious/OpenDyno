@@ -121,7 +121,7 @@ function sentence(m) {
     if (t.outcome === "passed") return { tone: "pass", words: num(t.total) ? `All ${t.total} phases passed` : "Every phase passed" };
     return { tone: "off", words: [ENDED[t.outcome] ?? "Ended", at && `in ${at}`].filter(Boolean).join(" ") };
   }
-  if (m.waiting) return { pill: "Waiting on you", words: at };
+  if (m.waiting) return { pill: t.waiting_for === "service" ? "Model's service is off" : "Waiting on you", words: at };
   if (m.stalled) return { tone: "bad", words: ["No sign of life", at && `in ${at}`].filter(Boolean).join(" ") };
   if (!at) return { tone: "off", words: "Starting" };
   if (m.grading) return { tone: "grade", words: `Checking ${at}` };

@@ -98,6 +98,7 @@ from harness.serve_transport import (
     classify_step_finish_reason,
     classify_transport_anomaly,
     extract_transcript_metrics,
+    is_service_refusal,
     parse_busy_status,
     set_read_retry_observer,
 )

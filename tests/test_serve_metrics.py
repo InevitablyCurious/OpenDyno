@@ -215,6 +215,7 @@ def test_extract_transcript_metrics_empty():
         "last_finish": None,
         "error_parts": 0,
         "info_errors": 0,
+        "service_refusals": 0,
         "guard_aborted_turns": 0,
         "finalize_timeouts": 0,
         "error_texts": [],

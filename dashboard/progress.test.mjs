@@ -82,6 +82,7 @@ test("PROGRESS: the line of words, for every way a run can stand", () => {
   assert.equal(say(small(), "running", { run: { state: "running", phase: "backend" } }), "Checking phase 2 of 14");
   assert.equal(say(small(), "stalled"), "No sign of life in phase 2 of 14");
   assert.deepEqual(words(html(small({ waiting_since: NOW - 1000 }))).slice(1, 3), ["Waiting on you", "phase 2 of 14"]);
+  assert.deepEqual(words(html(small({ waiting_since: NOW - 1000, waiting_for: "service" }))).slice(1, 3), ["Model's service is off", "phase 2 of 14"]);
   assert.equal(say(ended("stopped"), "complete"), "Stopped in phase 2 of 14");
   assert.equal(say(ended("crashed"), "failed"), "Crashed in phase 2 of 14");
   assert.equal(say(ended("error_cap"), "complete"), "Ended in phase 2 of 14");

@@ -21,6 +21,7 @@ from harness.egress import (
     EGRESS_VARIANT_UPSTREAM_ENV,
     EGRESS_NETWORK,
 )
+from harness.serve_transport import is_service_refusal
 from harness.spend_key import resolve_cloud_api_key
 
 
@@ -52,6 +53,22 @@ WORKER_NETWORK = "bench-net"
 # harness reads them from the run_dir. Bind-mounted into the sidecar only
 # (writable despite --read-only: the mount is not part of the container root).
 LOOP_KILL_MARKER_DIRNAME = "loop-kill-markers"
+
+# Asks the worker's model for one token and prints the HTTP status, or 0 when
+# nothing answered. A model that is still loading can take a minute.
+_MODEL_ANSWERS_TIMEOUT_S = 120
+_MODEL_ANSWERS_JS = """
+const c = JSON.parse(require("fs").readFileSync(process.env.OPENCODE_CONFIG, "utf8"));
+const [provider, ...model] = c.model.split("/");
+const o = c.provider[provider].options;
+const key = String(o.apiKey ?? "").replace(/^\\{env:(.+)\\}$/, (_, name) => process.env[name] ?? "");
+fetch(`${o.baseURL}/chat/completions`, {
+  method: "POST",
+  headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+  body: JSON.stringify({ model: model.join("/"), max_tokens: 1, messages: [{ role: "user", content: "Say ok" }] }),
+  signal: AbortSignal.timeout(%d),
+}).then((r) => console.log(r.status), () => console.log(0));
+""" % (_MODEL_ANSWERS_TIMEOUT_S * 1000)
 
 _LOG = logging.getLogger(__name__)
 
@@ -591,6 +608,29 @@ class DockerCell:
             "exit_code": state.get("ExitCode"),
             "detail": state.get("Status"),
         }
+
+    def model_answers(self) -> bool:
+        """Does the worker's model take a request right now? One token, sent the
+        way the worker sends its own: from its container, with its own settings.
+
+        An answer about the request itself (:func:`is_service_refusal`) still
+        means the service is there. A worker that is gone answers True: waiting
+        would not bring it back, and the drive finds and names a dead worker.
+        """
+        try:
+            done = subprocess.run(  # noqa: S603 - fixed argv
+                self.exec_argv(["node", "-e", _MODEL_ANSWERS_JS]),
+                capture_output=True,
+                text=True,
+                timeout=_MODEL_ANSWERS_TIMEOUT_S + 15,
+                check=False,
+            )
+            status = int(done.stdout.strip() or 0) if done.returncode == 0 else 0
+        except (OSError, ValueError, subprocess.SubprocessError):
+            status = 0
+        if status > 0:
+            return not is_service_refusal(status)
+        return not self.worker_state().get("running", True)
 
     def kill_worker_processes(self) -> None:
         if not self.container_name:
