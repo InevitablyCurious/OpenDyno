@@ -122,7 +122,7 @@ def main() -> int:
         text = line_text(None, size or 0)
         tokens = None
     elif size is None:
-        text = f"{setting.line}%"
+        text = f"new phases, and above {setting.line}%"
         tokens = None
     else:
         text = line_text(setting.line, size)
@@ -151,12 +151,9 @@ def main() -> int:
     if setting.line is None:
         print(f"compaction: off, set in {setting.source}")
     elif size is None:
-        print(f"compaction: above {setting.line}%, set in {setting.source}")
+        print(f"compaction: {text}, set in {setting.source}")
     else:
-        print(
-            f"compaction: above {setting.line}% of {size} ({tokens} tokens), "
-            f"set in {setting.source}"
-        )
+        print(f"compaction: {text} ({tokens} tokens), set in {setting.source}")
     return 0
 
 

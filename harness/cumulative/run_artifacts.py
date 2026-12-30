@@ -143,7 +143,7 @@ class RunManifest:
     challenge: str = ""
     roster_fingerprint: str | None = None
     # The compaction line IN FORCE plus the model's context window, as the cell
-    # actually ran it — e.g. "70% of 262144", or "off". A record that does not
+    # actually ran it — e.g. "new phases, and above 70% of 262144", or "off". A record that does not
     # say the line it ran under cannot be compared with another run.
     compact: str = "off"
     # PLAN BEFORE WORK, as the cell actually ran it. Recorded for the same reason

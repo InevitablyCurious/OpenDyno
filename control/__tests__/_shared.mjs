@@ -31,7 +31,7 @@ export const FIXTURE_FP = {
   grader_hash: "g".repeat(64),
   model: "fixture-model",
   challenge: "backgammon",
-  compaction: "70% of 262144",
+  compaction: "new phases, and above 70% of 262144",
   scaffold_hash: "s".repeat(64),
   golden_hash: "o".repeat(64),
   worker_image: { image_id: "sha256:fixture", created: "2026-09-01T00:00:00Z" },

@@ -99,7 +99,7 @@ def test_a_high_line_with_tiny_used_does_not_compact() -> None:
 
 
 def test_line_text_and_line_tokens() -> None:
-    assert line_text(70, 262144) == "70% of 262144"
+    assert line_text(70, 262144) == "new phases, and above 70% of 262144"
     assert line_text(None, 262144) == "off"
     assert line_tokens(70, 262144) == 183500
 

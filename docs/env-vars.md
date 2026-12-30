@@ -22,7 +22,7 @@ benchmark use, or a cloud router key. The README's quick start shows both.
 | BENCH_LAUNCHD_LABEL | (unset) | the launchd job the control plane runs as; set, the board's refresh button can restart it | control/tools.mjs |
 | BENCH_ENV_FILE | config/bench.env | a file of settings loaded before a run | harness/benv.py |
 | BENCH_DOTENV | `.env` | the file model keys are read from | harness/spend_key.py |
-| BENCH_COMPACT_ABOVE | 70 | the context-fill percentage (whole number 1–99) above which OpenDyno compacts the session before the next message; `off` never compacts; any other value (empty included) refuses the start | harness/compact_setting.py, scripts/bench_compact_setting.py, control/routes/run.mjs |
+| BENCH_COMPACT_ABOVE | 70 | OpenDyno compacts the session before every new build phase, and inside a phase only above this context-fill percentage (whole number 1–99); `off` never compacts; any other value (empty included) refuses the start | harness/compact_setting.py, scripts/bench_compact_setting.py, control/routes/run.mjs |
 | BENCH_MAX_STEPS_PER_ATTEMPT | no cap | the most agent steps in one attempt (a positive whole number) | scripts/run_cumulative/runner.py |
 | BENCH_TURN_STALL_TIMEOUT_S | 600 | how long a turn may go silent before it's called stalled | harness/adapters/challenge/constants.py |
 | BENCH_ALLOW_MISSING_RUN_CONTEXT | off | let a cell start without its run context instead of refusing | harness/cumulative/run_context.py |

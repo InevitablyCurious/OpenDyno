@@ -47,11 +47,11 @@ test("COMPACT: a local model as the board names it is not refused, and .env sets
     assert.equal(byDefault.blocked, false, JSON.stringify(byDefault.refusals));
     assert.deepEqual(
       [byDefault.line_text, byDefault.line_tokens, byDefault.source],
-      ["70% of 262144", 183500, "default"],
+      ["new phases, and above 70% of 262144", 183500, "default"],
     );
     env("BENCH_COMPACT_ABOVE=50\n");
     const set = await resolveCompactSetting({ kind: "local", model: "some-model" });
-    assert.deepEqual([set.line_text, set.source], ["50% of 262144", ".env"]);
+    assert.deepEqual([set.line_text, set.source], ["new phases, and above 50% of 262144", ".env"]);
     env("BENCH_COMPACT_ABOVE=off\n");
     const off = await resolveCompactSetting({ kind: "local", model: "some-model" });
     assert.deepEqual([off.off, off.blocked], [true, false]);

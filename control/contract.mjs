@@ -167,8 +167,8 @@ export function confirmationToken({ model, variant, org, kind, compact, devPause
 const compactionLine = (compact) =>
   compact === "off"
     ? "compaction: OFF — the session is never compacted by OpenDyno"
-    : `compaction: ABOVE ${compact}% — the session is compacted before the next message ` +
-      `once the context passes ${compact}% full`;
+    : `compaction: ABOVE ${compact}% — the session is compacted before every new build phase; ` +
+      `inside a phase only once the context passes ${compact}% full`;
 
 /**
  * The restatement shown before START, composed by the server so the words read

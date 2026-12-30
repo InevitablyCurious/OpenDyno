@@ -2,13 +2,15 @@
 
 ## What this is
 
-OpenDyno owns the compaction rule: when the session is too full, compact it before the next message goes out. A
+OpenDyno owns the compaction rule: when to compact the session before the next message goes out. A
 harness — opencode today, Hermes, Pi or another later — plugs in behind one small contract. The harness states what
 it is and what it can do, and exposes a few operations the rule can call. The rule never reads the harness's own
 message shapes, field names, error names or event names; it only asks the contract. This page says what a harness
 must state, what it must do, and how to prove it.
 
-The rule itself is short. Compact when the context is strictly over the line:
+The rule itself is short. A new build phase always starts compacted. Inside a phase (a problem to fix, a step
+handed over again, a roll-back) the agent keeps what it has tried, so compact only when the context is strictly over
+the line:
 
 ```
 used × 100 > line × size

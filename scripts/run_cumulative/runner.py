@@ -658,7 +658,7 @@ class RealSessionRunner:
                 template_hash=self._compute_task_template_hash(),
                 challenge=default_spec().name,
                 roster_fingerprint=None,
-                # The compaction line in force + window ("70% of 262144", or
+                # The compaction line in force + window ("new phases, and above 70% of 262144", or
                 # "off"). An off run needs no window, so it makes no limit
                 # lookup.
                 compact=(

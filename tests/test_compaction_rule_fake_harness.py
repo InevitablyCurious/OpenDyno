@@ -298,6 +298,6 @@ def test_rule_off_unreported_self_compactions_is_a_warning_not_blocked() -> None
 
 def test_line_fingerprint_is_same_value_for_same_percentage_and_window() -> None:
     assert line_text(70, WINDOW) == line_text(70, WINDOW)
-    assert line_text(70, WINDOW) == "70% of 262144"
+    assert line_text(70, WINDOW) == "new phases, and above 70% of 262144"
     assert line_text(70, WINDOW) != line_text(71, WINDOW)
     assert line_text(70, WINDOW) != line_text(70, 200_000)

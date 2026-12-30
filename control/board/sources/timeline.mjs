@@ -204,9 +204,12 @@ function foldStep(run, row) {
   run.steps.push({ session: row.session_id, start: run.stepStart.get(row.session_id) ?? at, end: at, sent: int(row.context.sent) ?? used, used });
 }
 
-/** The rule the run compacts by and the window it counts in: "70% of 262144", or "off". */
+/**
+ * The rule the run compacts by and the window it counts in: "new phases, and above
+ * 70% of 262144", or "off". A run from before 2026-12-28 says only "70% of 262144".
+ */
 function foldRule(run, text) {
-  const m = /^(\d+)% of (\d+)$/.exec(text ?? "");
+  const m = /^(?:new phases, and above )?(\d+)% of (\d+)$/.exec(text ?? "");
   if (!m) return;
   run.line ??= Number(m[1]);
   run.window ??= Number(m[2]);

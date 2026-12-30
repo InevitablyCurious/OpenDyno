@@ -204,6 +204,13 @@ test("TIMELINE: the rule and the window are known from the fingerprint, before a
     assert.deepEqual(t.context, [[5, 9], [20, 15]]);
   });
   await withRun(async (r) => {
+    await r.print({ challenge: "backgammon", compaction: "new phases, and above 60% of 1000" });
+    await r.live([...START, phase(0, 1, "build")]);
+    await r.steps(step(5, 20, 90, 150));
+    const t = await r.timeline();
+    assert.deepEqual([t.line, t.context], [60, [[5, 9], [20, 15]]], "the rule as it is written since 2026-12-28");
+  });
+  await withRun(async (r) => {
     await r.print({ compaction: "off" });
     await r.live([...START, phase(0, 1, "build"), grade(9, 1, "build", 0)]);
     assert.equal((await r.timeline()).line, null, "no rule, no line");

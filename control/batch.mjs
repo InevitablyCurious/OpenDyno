@@ -54,7 +54,7 @@ export const FINGERPRINT_INPUTS = [
   { name: "challenge", reason: "which task was measured" },
   {
     name: "compaction",
-    reason: "the compaction line in force (e.g. 70% of 262144, or off)",
+    reason: "the compaction rule in force (e.g. new phases, and above 70% of 262144, or off)",
   },
   { name: "scaffold_hash", reason: "the starter files" },
   { name: "golden_hash", reason: "the reference solution" },

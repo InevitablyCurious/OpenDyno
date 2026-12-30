@@ -109,6 +109,7 @@ class ServeMixin:
         kill_hook: Callable[[], None] | None = None,
         attempt: int | None = None,
         compaction_watermark: int | None = None,
+        new_phase: bool = False,
     ) -> _OpencodeRunStats:
         """Drive ONE scoring attempt through the persistent opencode serve.
 
@@ -159,8 +160,8 @@ class ServeMixin:
         # ── THE ONE COMPACTION CHECK, AT THE SEND POINT ─────────────────────
         #
         # Before any message goes out, the rule asks the harness how full the
-        # context is and compacts above the line (harness/compaction_driver.py).
-        # Off: nothing is asked and nothing is done.
+        # context is, and compacts for a new build phase or above the line
+        # (harness/compaction_driver.py). Off: nothing is asked and nothing is done.
         context_window = model_limits(self.model)["context"]
         self._compact_before_send(
             harness,
@@ -168,6 +169,7 @@ class ServeMixin:
             run_label=run_label,
             active_cell=active_cell,
             phase_label=phase_label,
+            new_phase=new_phase,
         )
 
         # THE PHASE OPENS HERE, and this is the one place every scoring attempt
@@ -1334,7 +1336,9 @@ class ServeMixin:
                 context_peak_tokens=sum_context_peak,
             )
 
-        def _drive(phase: str, prompt: str) -> _OpencodeRunStats:
+        def _drive(
+            phase: str, prompt: str, *, new_phase: bool = False
+        ) -> _OpencodeRunStats:
             nonlocal \
                 sum_input, \
                 sum_output, \
@@ -1359,6 +1363,7 @@ class ServeMixin:
                 prior_cost_usd=prior_cost_usd + sum_cost,
                 kill_hook=kill_hook,
                 attempt=1,
+                new_phase=new_phase,
             )
             sum_input += stats.input_tokens
             sum_output += stats.output_tokens
@@ -1407,7 +1412,9 @@ class ServeMixin:
                 "finalize_timeout_turns": 0,
             }
             code_before = code_state() if code_state is not None else None
-            stats = _drive(phase, chunk_prompt)
+            # Only its first message opens a phase. A step handed over again is still
+            # the same phase, and the agent keeps what it has read.
+            stats = _drive(phase, chunk_prompt, new_phase=True)
             while (
                 stats.exit_code == 0
                 and stats.killed_reason is None
@@ -1560,6 +1567,7 @@ class ServeMixin:
         run_label: str,
         active_cell: DockerCell,
         phase_label: dict[str, Any] | None = None,
+        new_phase: bool = False,
     ) -> None:
         """Apply the rule once, before a message goes out.
 
@@ -1574,7 +1582,9 @@ class ServeMixin:
         while True:
             began = time.monotonic()
             try:
-                outcome = compact_if_needed(harness, session_id, line)
+                outcome = compact_if_needed(
+                    harness, session_id, line, new_phase=new_phase
+                )
             except TurnSizeMissing as exc:
                 raise CompactionFailureError("turn_size_missing") from exc
             if outcome.status == NOT_NEEDED:
@@ -1597,6 +1607,7 @@ class ServeMixin:
                 status="done" if done else "failed",
                 size_before=outcome.used_before,
                 line=line,
+                new_phase=new_phase,
                 duration_ms=int((time.monotonic() - began) * 1000),
             )
         self._progress(

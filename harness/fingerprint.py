@@ -128,7 +128,7 @@ def cell_fingerprint(
     equal to itself.
 
     ``compaction`` is the value in force plus window — the string
-    ``"70% of 262144"``, or ``"off"`` — recorded verbatim.
+    ``"new phases, and above 70% of 262144"``, or ``"off"`` — recorded verbatim.
     """
     task_dir = Path(task_dir)
     values: dict[str, Any] = {

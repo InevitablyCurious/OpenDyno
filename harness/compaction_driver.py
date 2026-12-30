@@ -52,11 +52,11 @@ def _not_needed_reason(used: int | None, size: int | None, line: int | None) -> 
 
 
 def compact_if_needed(
-    harness: HarnessAdapter, session: str, line: int | None
+    harness: HarnessAdapter, session: str, line: int | None, *, new_phase: bool = False
 ) -> CompactionOutcome:
-    """The send-point check: read context(), compare to ``line``, compact only if over."""
+    """The send-point check: read context(), compact for a new phase or over ``line``."""
     context = harness.context(session)
-    if not should_compact(context.used, context.size, line):
+    if not should_compact(context.used, context.size, line, new_phase=new_phase):
         return CompactionOutcome(
             NOT_NEEDED,
             0,
@@ -64,5 +64,5 @@ def compact_if_needed(
             context.used,
         )
     outcome = compact_with_retry(harness, session)
-    # The size that crossed the line, not what a second attempt found.
+    # The size it was compacted from, not what a second attempt found.
     return replace(outcome, used_before=context.used)

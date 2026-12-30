@@ -535,7 +535,7 @@ function compactLine(c, error) {
     : "";
   return line({
     glyph: "·",
-    text: `compaction: above ${c.line_text}${tokens}, ${where}`,
+    text: `compaction: ${c.line_text}${tokens}, ${where}`,
     kind: "ghost",
   });
 }
