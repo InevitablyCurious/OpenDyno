@@ -37,7 +37,7 @@ const num = (v) => typeof v === "number" && Number.isFinite(v);
 // ── words ────────────────────────────────────────────────────────────────────
 
 /** 8700 -> "2 h 25 min". */
-function worked(sec) {
+export function worked(sec) {
   const m = Math.round(sec / 60);
   if (m < 1) return "under a minute";
   return [m >= 60 && `${Math.floor(m / 60)} h`, (m < 60 || m % 60) && `${m % 60} min`].filter(Boolean).join(" ");
@@ -114,7 +114,7 @@ export function progressModel(view, now = Date.now()) {
 }
 
 /** The one line of words: `tone` colours its dot, `pill` is said in amber before it. */
-function sentence(m) {
+export function sentence(m) {
   const { t } = m;
   const at = m.phase === null ? "" : `phase ${m.phase}${num(t.total) ? ` of ${t.total}` : ""}`;
   if (!m.live) {

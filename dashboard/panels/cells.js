@@ -1,43 +1,27 @@
-// PANEL: CELLS — the run strip, and what the rest of the board is showing.
+// PANEL: CELLS — the run strip: a small live view of every run, and which one the
+// rest of the board is showing.
 //
-// ── WHY A STRIP AND NOT A DROPDOWN ──────────────────────────────────────────
+// ── WHAT A CARD SAYS ────────────────────────────────────────────────────────
 //
-// Every label that distinguishes a run elsewhere on this board is identical
-// across the cells of one batch: same model, same variant, same run_dir. A
-// <select> of four entries reading "qwen3.6 · off" is not a control, it is
-// four indistinguishable rows.
+// Runs go side by side, so the strip has to answer three things for each without
+// a click: where it is, whether it gets anywhere, and whether it needs the
+// operator. A card is PROGRESS in small, from the same model (panels/progress.js
+// progressModel, sentence): the run's name and its one line of words, the checks
+// still failing, the time it has worked, and its bar. The operator picked this over
+// a row of figures (2026-12-28); the figures it had are in the card's tooltip.
 //
-// What actually differs is outcome and health — so each run gets a card
-// carrying its identity (model, then tree + sequence index: runs of several
-// models go side by side in one tree), its status, and the measurements it
-// stated. The strip spans the CURRENT tree plus every
-// ARCHIVED run (board.runs, built by control/board/sources/runs.mjs, newest
-// tree first); selecting a card re-renders the board beneath it against that
-// run. An archived run's per-cell view is not on the board: board.js fetches
-// it from /api/run-view once per page load and keeps it outside the board.
+// The strip lists the runs of the current tree (board.runs, built by
+// control/board/sources/runs.mjs). Picking a card re-renders the board beneath it
+// against that run.
 //
-// ── SIX THINGS, STATED ───────────────────────────────────────────────────────
+// ── A RUN THAT ENDED IS STILL SELECTABLE ────────────────────────────────────
 //
-// A card shows exactly: the status header (dot + identity + tag), problems
-// (identity deltas +broke / −fixed when stated, else before → after), peak
-// context / window, turns, loop errors, and stalled/limit errors. A field no
-// artifact recorded is null and renders
-// "not recorded" — never 0, never derived. No progress bar, no meta line, no
-// median marker: the card is a measurement record, not a chart.
-//
-// ── A VOID RUN IS STILL SELECTABLE ──────────────────────────────────────────
-//
-// It is dimmed and marked, never hidden and never removed. A run that died is
-// exactly where an operator finds out WHY it died, and a strip that quietly
-// dropped its failures would present four samples with the confidence of six.
-//
-// ── EVERY STATE CLASS IS cc- PREFIXED ────────────────────────────────────────
-//
-// The board ships ONE global stylesheet, and a bare state class here (`live`)
-// once matched the live PANEL rule, which gave a 6px dot 12px of padding and
-// blew it to 26px. Every state class this panel emits carries the cc- prefix.
+// It is dimmed, never hidden and never removed. A run that died is exactly where
+// an operator finds out WHY it died, and a strip that quietly dropped its
+// failures would present four samples with the confidence of six.
 
-import { clip, esc, nul } from "../board.js";
+import { esc, nul } from "../board.js";
+import { progressModel, sentence, worked } from "./progress.js";
 
 /** The selected run's cellKey `${run_dir}::${sequence_index}`, or null for
  *  "follow the live cell". */
@@ -78,129 +62,68 @@ export function activeCell(board) {
   return list.find((c) => c.status === "live") ?? list[0];
 }
 
-/** Status → dot class, tag class, tag text, card class. The card's whole
- *  state vocabulary; the producer's enum is these four. */
-const STATUS = {
-  live: { dot: "cc-live", tag: "t-live", text: "LIVE", card: "" },
-  scored: { dot: "cc-scored", tag: "t-scored", text: "SCORED", card: "" },
-  void: { dot: "cc-void", tag: "t-void", text: "VOID", card: "cc-is-void" },
-  harness_error: { dot: "cc-harness", tag: "t-harness", text: "HARNESS ERROR", card: "cc-is-harness" },
-};
-
-/**
- * A status the vocabulary does not know is still drawn — verbatim, undotted,
- * as a designed absence. Never guessed as one of the four.
- */
-function statusOf(c) {
-  return (
-    STATUS[c.status] ?? {
-      dot: "cc-unknown",
-      tag: "t-unknown",
-      text: c.status === null || c.status === undefined ? "UNOBSERVED" : esc(String(c.status)).toUpperCase(),
-      card: "",
-    }
-  );
-}
-
-/**
- * The short tree label of a run_dir: the leading segment for a current run,
- * the inner tree id of "backups/<stamp>/<oldTreeId>/…" for an archived one.
- * A 9-11-digit epoch tree id (the same predicate as isTreeId in
- * control/tree.mjs — the browser cannot import it) shortens to its last five
- * digits; anything else is shown clipped. No identity is invented: no usable
- * segment, no tree label.
- */
-function treeLabel(runDir) {
-  const parts = String(runDir ?? "").split("/");
-  const seg = parts[0] === "backups" ? parts[2] : parts[0];
-  if (!seg) return null;
-  return /^\d{9,11}$/.test(seg) ? seg.slice(-5) : clip(seg, 8);
-}
-
-/** "local-llm-proxy/fern-30b-a-bench" → "fern-30b-a-bench"; null stays null. */
+/** "local-llm-proxy/fern-30b-a-bench" → "fern-30b-a"; null stays null. */
 function modelName(model) {
-  return String(model ?? "").split("/").pop() || null;
+  return String(model ?? "").split("/").pop().replace(/-bench$/, "") || null;
 }
 
-/** Context tokens as the card states them: 262144 → "262k". */
+/** Context tokens as the tooltip states them: 262144 → "262k". */
 function compact(n) {
   return n >= 1000 ? `${Math.round(n / 1000)}k` : String(n);
 }
 
-/** One label/value row. Labels are this file's own literals; value HTML comes
- *  from statedPair/statedNum/problemsDelta (which escape nothing user-made —
- *  numbers only) or from nul(), the single null renderer. */
-function field(label, valueHtml) {
-  return `<span class="cc-f"><b class="cc-fl">${label}</b><span class="cc-fv">${valueHtml}</span></span>`;
+/** The run's address, and its figures: only those somebody recorded. */
+function tooltip(c) {
+  const has = Number.isFinite;
+  return [
+    cellKeyOf(c),
+    has(c.problems_before) && has(c.problems_after) && `problems ${c.problems_before} → ${c.problems_after}`,
+    has(c.context_peak) && has(c.context_window) && `most context ${compact(c.context_peak)} of ${compact(c.context_window)}`,
+    has(c.loop_errors) && `loop errors ${c.loop_errors}`,
+    has(c.stalled_limit_errors) && `stalls or limits ${c.stalled_limit_errors}`,
+  ].filter(Boolean).join("\n");
 }
 
-/** A stated number, or the one rendering of null: never 0, never derived. */
-function statedNum(v) {
-  return Number.isFinite(v) ? `<span class="snum">${v}</span>` : nul("not recorded");
+const f = (n) => String(Math.round(n * 100) / 100);
+
+/** The run's bar in small: the same blocks at the same places, full length at any age. */
+function bar(m) {
+  return m.blocks
+    .map((b) =>
+      `<i class="cc-block ${b.kind === "build" ? "is-build" : "is-fix"}${b.graded ? "" : " is-open"}" style="left:${f(m.share(b.from))}%;width:calc(${f(m.share(b.to) - m.share(b.from))}% - 1px)"></i>`)
+    .join("");
 }
 
-/** Two stated numbers as one value; either null ⇒ the whole field is
- *  "not recorded" — a half-stated pair is not half-rendered. */
-function statedPair(a, b, fmt, join) {
-  return Number.isFinite(a) && Number.isFinite(b)
-    ? `<span class="snum">${fmt(a)} ${join} ${fmt(b)}</span>`
-    : nul("not recorded");
+function card(c, board, now) {
+  const key = cellKeyOf(c);
+  const live = c.status === "live";
+  const own = board.by_cell?.[key];
+  const m = progressModel({ timeline: own?.timeline, run: { ...own?.run, state: own?.run?.state ?? (live ? "running" : null) } }, now);
+  const said = m ? sentence(m) : { tone: "off", words: live ? "Starting" : "No record" };
+  const name = modelName(c.model);
+  // Cells of one batch share the model: the cell number tells them apart.
+  const twins = board.runs.list.filter((x) => modelName(x.model) === name).length > 1;
+  const seq = twins && Number.isInteger(c.sequence_index) ? `<span class="cc-seq">s${String(c.sequence_index).padStart(4, "0")}</span>` : "";
+  const failing = m?.failing > 0 ? `${m.failing} failing` : "";
+  const on = key === cellKeyOf(activeCell(board));
+  return (
+    `<button class="cellcard${live ? "" : " is-over"}${on ? " on" : ""}" data-cell-pick="${esc(key)}" aria-pressed="${on}" title="${esc(tooltip(c))}">` +
+    `<span class="cc-name"><i class="prog-state" data-tone="${said.pill ? "wait" : said.tone}"></i><b>${name ? esc(name) : nul("model unobserved")}</b>${seq}</span>` +
+    `<b class="cc-failing">${failing}</b>` +
+    `<span class="cc-say">${said.pill ? `<b class="prog-pill">${esc(said.pill)}</b>` : ""}<span>${esc(said.words)}</span></span>` +
+    `<span class="cc-time">${m ? worked(m.upTo) : ""}</span>` +
+    `<span class="cc-bar">${m ? bar(m) : ""}</span></button>`
+  );
 }
 
-/** Problems as IDENTITY, not arithmetic: what this run BROKE (+N, red) and
- *  what it FIXED (−N, green), each exactly as stated. A swap renders BOTH
- *  (+3 −3) — a net count would call it zero and hide it. Falls back to the
- *  stated before → after pair when the identity fields are absent, or when
- *  nothing changed (both zero: the pair is the honest statement then). */
-function problemsDelta(c) {
-  const fixed = c.problems_fixed;
-  const broke = c.problems_broke;
-  if (Number.isFinite(fixed) && Number.isFinite(broke) && (fixed > 0 || broke > 0)) {
-    const parts = [];
-    if (broke > 0) parts.push(`<span class="cc-delta bad">+${broke}</span>`);
-    if (fixed > 0) parts.push(`<span class="cc-delta good">−${fixed}</span>`);
-    return parts.join(" ");
-  }
-  return statedPair(c.problems_before, c.problems_after, String, "→");
-}
-
-function card(c, activeKey) {
-  const st = statusOf(c);
-  const on = cellKeyOf(c) === activeKey;
-  const seq = Number.isInteger(c.sequence_index) ? `s${String(c.sequence_index).padStart(4, "0")}` : null;
-  const tree = treeLabel(c.run_dir);
-  const model = modelName(c.model);
-  const id = [tree, seq].filter(Boolean).map(esc).join("·") || nul("unnamed");
-  return `
-    <button class="cellcard${st.card ? ` ${st.card}` : ""}${on ? " on" : ""}" data-cell-pick="${esc(cellKeyOf(c))}"
-            aria-pressed="${on ? "true" : "false"}" title="${esc(cellKeyOf(c))} — ${st.text}">
-      <span class="cc-head">
-        <span class="cc-dot ${st.dot}"></span>
-        ${model ? `<span class="cc-id">${esc(model)}</span><span class="cc-tree">${id}</span>` : `<span class="cc-id">${id}</span>`}
-        <span class="cc-tag ${st.tag}">${st.text}</span>
-      </span>
-      <span class="cc-fields">
-        ${field("problems", problemsDelta(c))}
-        ${field("peak ctx", statedPair(c.context_peak, c.context_window, compact, "/"))}
-        ${field("turns", statedNum(c.turns))}
-        ${field("loop errors", statedNum(c.loop_errors))}
-        ${field("stall/limit", statedNum(c.stalled_limit_errors))}
-      </span>
-    </button>`;
-}
-
-export function renderCells(board) {
-  const runs = board?.runs;
-  const list = runs?.list ?? [];
+export function renderCells(board, now = Date.now()) {
+  const list = board?.runs?.list ?? [];
   // The strip ALWAYS renders — one run is the board's ordinary state, and
   // zero runs is a designed absence it states, not a hidden section.
-  const active = activeCell(board);
-  const activeKey = active ? cellKeyOf(active) : null;
-
   return `
-    <section class="cells" aria-label="runs, current and archived">
+    <section class="cells" aria-label="runs">
       <div class="cells-scroll">
-        ${list.length ? list.map((c) => card(c, activeKey)).join("") : `<span class="note">${nul("no runs recorded")}</span>`}
+        ${list.length ? list.map((c) => card(c, board, now)).join("") : `<span class="note">${nul("no runs recorded")}</span>`}
       </div>
     </section>`;
 }

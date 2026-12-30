@@ -523,18 +523,15 @@ a:hover{color:var(--type)}
 </style>
 <style id="panelcss">
 /* panel CSS is appended below — see the second style block */
-/* THE RUN STRIP. Sits between the topbar and the first row of panels: one
-   card per run — the current tree's cells, then every archived run — and how
-   the operator says which one the board is about. Cards are 192px — ~26
-   characters of JetBrains Mono at 10px, which is what every line inside is
-   written to. A card that wraps loses a row, so the width is a budget, not a
-   preference. */
+/* THE RUN STRIP. Sits between the topbar and PROGRESS: a small live view of each
+   run, and how the operator says which one the board is about (panels/cells.js).
+   Three fill the width; more squeeze up to 300px a card, then scroll. */
 .cells{display:flex;align-items:center;gap:10px;min-width:0}
 /* Horizontal scroll with snap: cards settle on their own edge instead of
    stopping mid-card. The right-edge fade is the "more this way" cue and is a
    gradient to the canvas colour, so the strip reads as running under the edge
    rather than as a border. */
-.cells-scroll{position:relative;flex:1;min-width:0;display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--fg) 14%,transparent) transparent;
+.cells-scroll{position:relative;flex:1;min-width:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(300px,calc((100% - 20px)/3));gap:10px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--fg) 14%,transparent) transparent;
   --fade-l:0px;--fade-r:34px;
   -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 var(--fade-l),#000 calc(100% - var(--fade-r)),transparent 100%);
   mask-image:linear-gradient(90deg,transparent 0,#000 var(--fade-l),#000 calc(100% - var(--fade-r)),transparent 100%)}
@@ -547,53 +544,29 @@ a:hover{color:var(--type)}
 .cells-scroll::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--fg) 14%,transparent);border-radius:var(--radius-pill)}
 .cells-scroll:hover::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--fg) 26%,transparent)}
 .cells-scroll::-webkit-scrollbar-track{background:transparent}
-.cellcard{flex:0 0 auto;scroll-snap-align:start;display:flex;flex-direction:column;gap:2px;white-space:nowrap;
-  background:transparent;border:1px solid var(--border);border-left:3px solid var(--sc,var(--border-strong));border-radius:var(--radius-md);
-  padding:3px 12px 4px 9px;font:400 11px var(--font);color:var(--fg);text-align:left;cursor:pointer;
+/* Rows: 17 its name and what still fails · 3 · 17 its one line and its time · 6 ·
+   8 its bar. */
+.cellcard{scroll-snap-align:start;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 16px;
+  padding:8px 12px 10px;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface-raised);
+  font:400 12.5px/17px var(--font);color:var(--quiet);text-align:left;white-space:nowrap;cursor:pointer;
   transition:border-color .12s ease,background .12s ease}
-.cellcard:hover{border-color:var(--border-strong);background:color-mix(in srgb,var(--fg) 4%,transparent)}
+.cellcard:hover{border-color:var(--border-strong)}
 .cellcard:focus-visible{outline:none;box-shadow:0 0 0 2px var(--focus-ring)}
-.cellcard.on{border-color:var(--accent) var(--accent) var(--accent) var(--sc,var(--accent));background:color-mix(in srgb,var(--accent) 7%,transparent)}
-/* A void or harness-errored run is dimmed, never hidden: it is where the
-   operator finds out why it died, and a strip that dropped its failures would
-   overstate itself. */
-.cellcard.cc-is-void{border-color:color-mix(in srgb,var(--warn) 30%,transparent);opacity:.85}
-.cellcard.cc-is-harness{border-color:color-mix(in srgb,var(--danger) 30%,transparent);opacity:.85}
-.cc-head{display:flex;align-items:center;gap:5px;min-width:0}
-.cc-id{color:var(--type);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cc-tree{color:var(--comment);font-size:10px;white-space:nowrap}
-.cc-dot{width:6px;height:6px;border-radius:50%;background:var(--fg);flex:0 0 auto}
-/* live/scored filled; void/harness-error hollow — the states stay distinct in
-   greyscale, not by hue alone. */
-.cc-dot.cc-live{background:var(--check)}
-.cc-dot.cc-scored{background:var(--fg)}
-.cc-dot.cc-void{background:transparent;border:1px solid var(--warn)}
-.cc-dot.cc-harness{background:transparent;border:1px solid var(--danger)}
-.cc-dot.cc-unknown{background:transparent;border:1px solid var(--comment)}
-.cc-tag{font-size:10px;letter-spacing:.04em;white-space:nowrap;flex:0 0 auto}
-.cc-tag.t-live{color:var(--check)}
-.cc-tag.t-scored{color:var(--check)}
-.cc-tag.t-void{color:var(--warn)}
-.cc-tag.t-harness{color:var(--danger)}
-.cc-tag.t-unknown{color:var(--comment)}
-/* THE SIX-FIELD RECORD — label/value rows. Values reuse the .snum treatment
-   (bold, --type) scoped down to card size (.cc-fv .snum is 10.5px, not
-   --fs-metric); a null flows through the single .null renderer as
-   "not recorded". Labels are the --comment terminal voice. */
-/* TWO LINES PER RUN. Line one: who it is and how it ended; line two: the
-   figures. The left rule carries the status colour so a long scroll can be read
-   by colour alone, and the problems figure is the one that stands out. */
-.cellcard:has(.cc-dot.cc-live){--sc:var(--check)}
-.cellcard:has(.cc-dot.cc-scored){--sc:var(--fg)}
-.cellcard:has(.cc-dot.cc-void){--sc:var(--warn)}
-.cellcard:has(.cc-dot.cc-harness){--sc:var(--danger)}
-.cc-fields{display:flex;gap:12px}
-.cc-f:first-child .cc-fv{font-weight:700}
-.cc-f:first-child .cc-fv .snum{color:var(--type)}
-.cc-f{display:flex;align-items:baseline;gap:6px}
-.cc-fl{font:700 10px var(--font);letter-spacing:.06em;color:var(--comment);white-space:nowrap}
-.cc-fv{font:400 10px var(--font);color:var(--dim);text-align:right;white-space:nowrap}
-.cc-fv .snum{font-size:10.5px;line-height:1.6}
+.cellcard.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--bg-2))}
+/* A run that ended is dimmed, never hidden: it is where the operator finds out
+   why it died, and a strip that dropped its failures would overstate itself. */
+.cellcard.is-over{opacity:.62}
+.cellcard.is-over.on{opacity:1}
+.cc-name,.cc-say{display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden}
+.cc-name b{min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--type)}
+.cc-seq{font-size:11px}
+.cc-failing{color:var(--type)}
+.cc-failing,.cc-time{text-align:right}
+.cellcard .prog-state{width:9px;height:9px}
+.cellcard .prog-pill{padding:0 8px;line-height:17px}
+.cc-bar{grid-column:1/-1;position:relative;height:8px;margin-top:3px;border-radius:2px;overflow:hidden}
+.cc-block{position:absolute;top:0;bottom:0;min-width:1px;border-radius:2px}
+.cc-block.is-open{opacity:.5}
 @media (prefers-reduced-motion:reduce){.cellcard{transition:none}}
 /* ONE ROW, ONE HEIGHT. panels/fit.js solves --rowh so the cells strip, PROGRESS
    and this row share one screen, and --axes-cols so the TUI card is exactly as
@@ -1448,11 +1421,6 @@ a:hover{color:var(--type)}
 .live{display:flex;flex-direction:column;gap:8px;min-width:0}
 .live-feed{display:flex;flex-direction:column;gap:8px;min-width:0}
 .live-feed{min-height:0}
-/* Run-card problems as identity deltas (+broke red / −fixed green): a regression
-   is never green, a fix is never red. */
-.cc-delta{color:var(--type)}
-.cc-delta.good{color:var(--check)}
-.cc-delta.bad{color:var(--danger)}
 /* ── EVENT FEED ───────────────────────────────────────────────────────────
    Collapsed rows are a constant 34px. An EXPANDED row (.evrow.open — click
    reveals the captured text) is deliberately taller, and safe: the trim
@@ -1679,6 +1647,7 @@ a:hover{color:var(--type)}
 .prog-state[data-tone="grade"]{background:var(--ok)}
 .prog-state[data-tone="pass"]{background:var(--accent)}
 .prog-state[data-tone="bad"]{background:var(--danger)}
+.prog-state[data-tone="wait"]{background:var(--warn)}
 .prog-state[data-tone="off"]{border-radius:3px}
 /* The one state that needs the operator is the one that shouts. */
 .prog-pill{padding:0 14px;line-height:29px;border-radius:var(--radius-pill);background:var(--warn);color:var(--bg)}
@@ -1714,8 +1683,8 @@ a:hover{color:var(--type)}
 
 .prog-bar{position:relative;height:26px;overflow-x:clip}
 .prog-block{position:absolute;top:0;bottom:0;min-width:2px;border-radius:3px}
-.prog-block.is-build,.prog-mark.is-build{background:var(--building)}
-.prog-block.is-fix,.prog-mark.is-fix{background:var(--fixing)}
+.prog-block.is-build,.prog-mark.is-build,.cc-block.is-build{background:var(--building)}
+.prog-block.is-fix,.prog-mark.is-fix,.cc-block.is-fix{background:var(--fixing)}
 /* Not checked yet: the same colour at half strength, dashed round. */
 .prog-block.is-open{border:1.5px dashed var(--building);background:color-mix(in srgb,var(--building) 45%,transparent)}
 .prog-block.is-fix.is-open{border-color:var(--fixing);background:color-mix(in srgb,var(--fixing) 45%,transparent)}
