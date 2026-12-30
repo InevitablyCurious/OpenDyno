@@ -22,11 +22,13 @@ OFF = "off"
 UNLIMITED: Literal["unlimited"] = "unlimited"
 MIN_HELPERS = 1
 MAX_HELPERS = 8
-#: How many may work at once in a run with a setup that has helpers, if nobody says.
-SETUP_HELPERS = 3
 
 #: How many may work at once, in a run with helpers.
 HelpersAtOnce = int | Literal["unlimited"]
+
+#: The same if nobody says, for a setup that has helpers: it runs as it does without
+#: OpenDyno, where only the harness can have a limit.
+SETUP_HELPERS: HelpersAtOnce = UNLIMITED
 
 _BAD_HELPERS = (
     "BENCH_HELPERS={value} is not allowed — 'off', a whole number 1–8, or 'unlimited'"

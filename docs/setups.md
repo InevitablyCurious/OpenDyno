@@ -52,6 +52,8 @@ Today a run can use opencode. Pi and Hermes are next.
   choose at the start.
 - **Helpers may start helpers,** two levels deep. For a third level opencode needs `"experimental": { "subagent_depth": 3 }`
   in `opencode.json`.
+- **All helpers may work at once,** unless the start names a number: **Helpers at once** on the START screen, or `HELPERS=3`.
+  Take a small one if they run on a model on your own computer.
 - **Nobody answers in a run.** A lead that waits for your go gets the same step again, and that costs turns.
 
 ## install.sh

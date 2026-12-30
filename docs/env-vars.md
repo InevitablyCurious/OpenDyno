@@ -30,8 +30,8 @@ have a working default. A run also needs a model; it is chosen when the run is s
 | BENCH_ALLOW_MISSING_RUN_CONTEXT | off | let a cell start without its run context instead of refusing | harness/cumulative/run_context.py |
 
 `BENCH_COMPACT_ABOVE` is read from the process environment first, then the repo `.env`, then the default 70.
-`BENCH_HELPERS` is read the same way: process environment first, then the repo `.env`, then off, or 3 for a run whose
-setup has helpers.
+`BENCH_HELPERS` is read the same way: process environment first, then the repo `.env`, then off, or `unlimited` for a
+run whose setup has helpers.
 What a start asks for (**Helpers at once** on the START screen, `HELPERS=` on the command line) goes before both.
 
 ## Models and keys

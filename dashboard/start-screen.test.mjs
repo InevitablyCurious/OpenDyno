@@ -197,7 +197,7 @@ test("helpers at once: the usual number stands there until one is chosen, and on
 });
 
 const READY = { ready: true, holds: true, lines: [], notes: [], arrived: ["`codegraph` with 4 tools", "helper `gather`"] };
-const LOOP = { name: "my-loop", problem: null, harness: "opencode", helpers: [{ id: "gather" }], usual_helpers: "3", check: READY, checking: null };
+const LOOP = { name: "my-loop", problem: null, harness: "opencode", helpers: [{ id: "gather" }], usual_helpers: "unlimited", check: READY, checking: null };
 async function withModel() {
   await click("tab", "custom");
   await type("custom.base_url", "http://h/v1");

@@ -14,7 +14,7 @@ const PYTHON = `#!/bin/sh
 case "$1" in
   *bench_compact_setting.py) cat > "$SPY/compact-card.json"; if [ -n "$COMPACT_ANSWER" ]; then echo "$COMPACT_ANSWER"; else echo '{"ok":true,"off":false,"pct":70}'; fi ;;
   *check_setup.py) shift; case "$1" in --*) exec "$REAL_PY" "$REPO/scripts/check_setup.py" --root "$HOME" "$@" ;; *) exec "$NODE" "$HOME/check.mjs" "$@" ;; esac ;;
-  *bench_helpers_setting.py) cat > /dev/null; case "$*" in *--setup-has-helpers*) usual=3 ;; *) usual=off ;; esac; case "\${BENCH_HELPERS:-$usual}" in off) echo '{"ok":true,"off":true,"value":null}' ;; *) echo "{\\"ok\\":true,\\"off\\":false,\\"value\\":\\"\${BENCH_HELPERS:-$usual}\\"}" ;; esac ;;
+  *bench_helpers_setting.py) cat > /dev/null; case "$*" in *--setup-has-helpers*) usual=unlimited ;; *) usual=off ;; esac; case "\${BENCH_HELPERS:-$usual}" in off) echo '{"ok":true,"off":true,"value":null}' ;; *) echo "{\\"ok\\":true,\\"off\\":false,\\"value\\":\\"\${BENCH_HELPERS:-$usual}\\"}" ;; esac ;;
   *run_cumulative.py)
     n=$(ls "$SPY" | grep -c argv); for a in "$@"; do echo "$a"; done > "$SPY/argv-$n"; env | grep ^BENCH_ | sort > "$SPY/env-$n"
     [ -n "$DIES" ] && { echo "$DIES" >&2; exit 2; }
@@ -256,7 +256,8 @@ test("a setup: helpers run on their own models, and it starts only as it was che
   const body = { model: custom(priced), tools: "my-loop", spend_limit: 5 };
   const seen = await post("/api/run/preview", body);
   assert.match(seen.restatement, /^tools: my-loop\n  gather runs on test-router\/big\/model\nspend limit/m);
-  assert.match(seen.restatement, /^helpers: up to 3 at once$/m);
+  assert.match(seen.restatement, /^helpers: as many at once as the agent starts$/m);
+  assert.equal((await listed("my-loop")).usual_helpers, "unlimited", "and that is what stands on the screen");
   assert.equal((await start(body)).code, "setup_unchecked");
 
   assert.deepEqual(await checked("my-loop").then((c) => [c.ready, c.holds]), [true, true]);

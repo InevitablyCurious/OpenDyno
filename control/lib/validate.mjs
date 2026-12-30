@@ -31,7 +31,7 @@ export async function readHarnesses() {
 }
 
 /** How many helpers a setup that brings some may use if nobody says (harness/helpers_setting.py). */
-const SETUP_HELPERS = "3";
+const SETUP_HELPERS = "unlimited";
 
 /** What a start gets that doesn't say how many helpers: BENCH_HELPERS as the harness reads it. */
 export async function usualHelpers({ setupHasHelpers = false } = {}) {

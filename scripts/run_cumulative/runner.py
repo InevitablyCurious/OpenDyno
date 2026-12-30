@@ -1472,8 +1472,8 @@ def _build_real_runner(
     # config/bench.env must never become a second place it is set from.
     setting = resolve_compact_above()
     # The helpers setting is resolved the same way, before load_bench_env(), for
-    # the same reason: BENCH_HELPERS is process env, then repo .env, then off, or 3
-    # for a setup that has helpers.
+    # the same reason: BENCH_HELPERS is process env, then repo .env, then off, or
+    # unlimited for a setup that has helpers.
     setup: SetupInfo | None = getattr(args, "setup_info", None)
     helpers_setting = resolve_helpers_setting(
         setup_has_helpers=setup is not None and bool(setup.helpers)

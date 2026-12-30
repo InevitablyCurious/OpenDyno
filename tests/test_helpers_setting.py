@@ -301,7 +301,7 @@ def test_reader_capability_fields_refuse_a_harness_with_no_helpers() -> None:
 # ── a setup that brings helpers ──────────────────────────────────────────────
 
 
-def test_a_setup_with_helpers_gets_three_and_cant_do_without(tmp_path: Path) -> None:
+def test_a_setup_with_helpers_has_no_limit_and_cant_do_without(tmp_path: Path) -> None:
     nothing = tmp_path / "absent.env"
 
     def of(env: dict[str, str]) -> HelpersSetting:
@@ -309,7 +309,7 @@ def test_a_setup_with_helpers_gets_three_and_cant_do_without(tmp_path: Path) -> 
             env=env, dotenv_path=nothing, setup_has_helpers=True
         )
 
-    assert of({}) == HelpersSetting(3, "default")
+    assert of({}) == HelpersSetting(UNLIMITED, "default")
     assert of({HELPERS_ENV: "5"}) == HelpersSetting(5, "environment")
     assert of({HELPERS_ENV: "unlimited"}) == HelpersSetting(UNLIMITED, "environment")
     with pytest.raises(ValueError, match="this setup has helpers"):
@@ -323,7 +323,7 @@ def test_the_reader_says_the_same_to_the_control_plane(tmp_path: Path) -> None:
     env.pop(HELPERS_ENV, None)
     argv = [sys.executable, str(SCRIPT), "--json", "--setup-has-helpers"]
     said = subprocess.run(argv, cwd=REPO, env=env, capture_output=True, text=True)
-    assert json.loads(said.stdout.strip().splitlines()[-1])["value"] == 3
+    assert json.loads(said.stdout.strip().splitlines()[-1])["value"] == UNLIMITED
     env[HELPERS_ENV] = "off"
     said = subprocess.run(argv, cwd=REPO, env=env, capture_output=True, text=True)
     answer = json.loads(said.stdout.strip().splitlines()[-1])
