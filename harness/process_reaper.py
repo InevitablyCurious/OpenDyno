@@ -328,7 +328,13 @@ class ProcessReaper:
             return []
         try:
             out = subprocess.run(
-                [docker, "ps", "-aq", "--filter", f"name=-{self.run_identity}$"],
+                [
+                    *(docker, "ps", "-aq"),
+                    *("--filter", f"name=-{self.run_identity}$"),
+                    # A grade's container, when the stop came while docker was still
+                    # creating it: too early for the grade to take it away itself.
+                    *("--filter", f"name=^bench-grade-{self.run_identity}-"),
+                ],
                 capture_output=True,
                 text=True,
                 timeout=15,

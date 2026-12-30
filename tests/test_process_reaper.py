@@ -246,7 +246,9 @@ def test_cell_container_sweep_is_scoped_to_run_identity(monkeypatch):
     removed = reaper._remove_cell_containers()
 
     assert removed == []
-    assert calls == [["/fake/docker", "ps", "-aq", "--filter", "name=-abc123$"]]
+    names = [argv for argv in calls[0] if argv.startswith("name=")]
+    assert calls[0][:3] == ["/fake/docker", "ps", "-aq"] and len(calls) == 1
+    assert names == ["name=-abc123$", "name=^bench-grade-abc123-"]
 
 
 def test_cell_container_sweep_without_run_identity_sweeps_nothing(monkeypatch):
