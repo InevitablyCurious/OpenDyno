@@ -24,8 +24,11 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 from typing import Any
 from urllib.parse import quote
+
+REPO = Path(__file__).resolve().parents[1]
 
 CONTROL = f"http://127.0.0.1:{os.environ.get('BENCH_CONTROL_PORT') or 8718}"
 BOARD = f"http://localhost:{os.environ.get('BENCH_DASH_PORT') or 8717}"
@@ -76,6 +79,16 @@ def ask(path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
         raise Refused(
             f"OpenDyno doesn't answer at {CONTROL}. Run make start first."
         ) from exc
+
+
+def at_home() -> None:
+    """The OpenDyno that answers has to be this one: another looks in its own folder."""
+    root = Path(ask("/api/capabilities")["bench_root"]).resolve()
+    if root != REPO:
+        raise Refused(
+            f"The OpenDyno that runs here works in {root}, and this is {REPO}.\n"
+            "Use make over there. To have both, see what make start says here."
+        )
 
 
 def number(settings: dict[str, str], name: str) -> float | int | None:
@@ -298,6 +311,7 @@ def main(argv: list[str]) -> int:
         )
         return 2
     try:
+        at_home()
         data, words = COMMANDS[name](settings)
     except Refused as no:
         if as_json:

@@ -126,6 +126,7 @@ A command that is refused ends with exit code 1 and says why; a setting it doesn
 | It says | Do this |
 |---|---|
 | `OpenDyno doesn't answer at ...` | `make start` |
+| `The OpenDyno that runs here works in ...` | there are two on this computer. Use `make` in the folder it names |
 | `... needs a key: X is not set yet` | put `X=...` into `.env`. No restart needed |
 | `... doesn't accept the key X` | the key is wrong, or out of credit |
 | `... doesn't answer at ...` | the model's server is off, or the address is wrong. Try `curl <URL>/models` |

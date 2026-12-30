@@ -200,6 +200,17 @@ def ours(port: int, path: str, sign: str) -> bool | None:
         return None
 
 
+def another_one(port: int = CONTROL_PORT) -> Path | None:
+    """The folder of an OpenDyno that runs here already, when it isn't this one."""
+    try:
+        url = f"http://127.0.0.1:{port}/api/capabilities"
+        with urllib.request.urlopen(url, timeout=5) as answer:
+            root = Path(json.load(answer)["bench_root"]).resolve()
+    except (OSError, ValueError, KeyError, TypeError):
+        return None  # nothing there, or no OpenDyno
+    return None if root == REPO else root
+
+
 SERVICES = (
     # name, port, the program, where it is asked, what only ours says, its setting
     (
@@ -292,6 +303,14 @@ def stop() -> int:
 
 def start(browser: bool) -> int:
     say("Starting OpenDyno")
+    if root := another_one():
+        # Its service would answer for this folder too, and look for everything in its own.
+        raise Stop(
+            f"OpenDyno is on this computer already and runs, in {root}. Use that one.\n\n"
+            "To have both, give this one ports and containers of its own, in front of "
+            f"every make command here:\n\n  BENCH_CONTROL_PORT={CONTROL_PORT + 10} "
+            f"BENCH_DASH_PORT={BOARD_PORT + 10} BENCH_IMAGE_PREFIX=opendyno2 make start"
+        )
     needed = missing()
     if not needed and (disk := short_of_disk()):
         needed.append(disk)

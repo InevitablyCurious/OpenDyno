@@ -15,7 +15,7 @@ The first start builds two containers and takes ten to twenty minutes. Most agen
 runs in the background here. Read `start.log` now and then. It is done when it says `The board is at http://...`.
 
 If something is missing on this computer, such as Docker, it says what. Put that right and run `make start` again: it goes on
-where it was.
+where it was. If OpenDyno runs on this computer already, it says in which folder. Use that one, unless they want a second.
 
 ## 2. Find their system
 

@@ -26,7 +26,8 @@ def command(monkeypatch):
         def _answer(self) -> None:
             size = int(self.headers.get("content-length") or 0)
             body = json.loads(self.rfile.read(size)) if size else None
-            self.server.asked.append((self.path, body))
+            if self.path != "/api/capabilities":
+                self.server.asked.append((self.path, body))
             status, answer = self.server.answers[self.path.split("?")[0]]
             out = answer if isinstance(answer, bytes) else json.dumps(answer).encode()
             self.send_response(status)
@@ -42,6 +43,7 @@ def command(monkeypatch):
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     server.asked = []
     server.answers = {
+        "/api/capabilities": (200, {"bench_root": str(SCRIPT.parents[1])}),
         "/api/run/preview": (200, {"token": "t1", "restatement": "what it will do"}),
         "/api/preflight": (200, {"verdict": "go", "checks": []}),
         "/api/run/start": (200, {"run": "1/openrouter/m/run-1::0", "log_path": "l"}),
@@ -73,6 +75,17 @@ def test_it_asks_checks_and_starts_exactly_what_was_shown(command, capsys) -> No
     assert "what it will do" in said
     assert "Started: 1/openrouter/m/run-1::0" in said
     assert "make run-stop RUN=1/openrouter/m/run-1::0" in said
+
+
+def test_an_opendyno_in_another_folder_is_never_asked_for_this_one(
+    command, capsys
+) -> None:
+    elsewhere = {"bench_root": "/somewhere/OpenDyno"}
+    command.server.answers["/api/capabilities"] = (200, elsewhere)
+    for argv in (["check", "TOOLS=x"], ["run", "MODEL=openrouter/a/m"], ["runs"]):
+        assert command.main(argv) == 1
+    assert command.server.asked == []
+    assert "works in /somewhere/OpenDyno" in capsys.readouterr().err
 
 
 def test_an_address_of_your_own_brings_its_size_and_prices(command) -> None:

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import http.server
+import json
 import subprocess
 import sys
 import threading
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -79,6 +81,24 @@ def test_a_service_that_runs_is_not_started_again(program, capsys) -> None:
     page.text = b"<title>OpenDyno</title>"
     assert start.serve("board", port, "no/such.mjs", "/", "OpenDyno", "X") is False
     assert "already running" in capsys.readouterr().out
+
+
+def test_an_opendyno_in_another_folder_is_named_before_anything_is_built(
+    program, monkeypatch
+) -> None:
+    """Its service answers here too, and would look for this folder's setups in its own."""
+    port, page = program
+    ask = partial(start.another_one, port)
+    monkeypatch.setattr(start, "another_one", ask)
+    built: list[str] = []
+    monkeypatch.setattr(start, "missing", lambda: built.append("asked") or ["x"])
+    page.text = json.dumps({"bench_root": "/somewhere/OpenDyno"}).encode()
+    with pytest.raises(start.Stop) as said:
+        start.start(browser=False)
+    assert "in /somewhere/OpenDyno. Use that one." in str(said.value) and not built
+    for own in (json.dumps({"bench_root": str(start.REPO)}), "hello", "{}"):
+        page.text = own.encode()
+        assert ask() is None
 
 
 def test_a_port_somebody_else_uses_is_named_with_the_way_out(program) -> None:
