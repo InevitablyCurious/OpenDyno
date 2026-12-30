@@ -2,7 +2,7 @@
 
 # See how much your agent setup saves you
 
-Compare your setup with one agent alone, or one setup with another. OpenDyno gives both sides the same big job, a few times each, and hands you the receipt.
+Compare your setup with one agent alone, or one setup with another. OpenDyno gives every run the same big job and tells you what it cost. Put the two side by side, and you see what you save.
 
 **Made for you if**
 
@@ -16,7 +16,7 @@ Compare your setup with one agent alone, or one setup with another. OpenDyno giv
 2. **Your baseline first, a few times.** Take whatever you want to compare against: one agent alone, the setup you use today, or somebody else's. A model's temperature makes every run turn out a little differently, so a few runs show what's normal.
 3. **Then your change, a few times too.** A cheaper helper, a new skill, another memory, or a whole different setup. Everything else stays the same.
 4. **Fixed like in real life.** When something is off, the agent hears what a player would say: *"I clicked my checker on the bar and no hints appeared."* It fixes that and goes on until the whole game works.
-5. **Compared, average against average.** Every agent and every helper is counted to the last token, each at its own model's price. What's left is the difference your change makes.
+5. **Counted to the last token.** Every agent and every helper, each at its own model's price. Put your runs beside your baseline's, and what's left is the difference your change makes.
 
 ## Why you can trust the number
 
@@ -66,11 +66,11 @@ No number stands alone. Each one belongs to an agent, a model and a step, so you
 | **Time** | every step, with pauses and waiting left out |
 | **Tries and failing checks** | every one of the 14 steps |
 
-- **Same conditions, or no comparison.** Each run writes down what it depended on: the model, the harness version, the grader, the prompts, the clean-up rule, the containers and the code. Only runs where all of that matches are averaged.
+- **Every result says what it ran on.** The model and its price, the harness version, the grader, the prompts, the clean-up rule, the containers and the code go into one fingerprint. Same fingerprint, same conditions.
 - **Luck is measured too.** The same setup never builds the same game twice. A few runs on each side show how far results lie apart by themselves, and a real saving is bigger than that.
 - **Nothing is thrown away.** Every event, every report and the code of every try stay on your machine. Open any try and play it.
 
-[What a run records, and where](docs/architecture.md)
+[What a run records, and where](docs/architecture.md) · [How to compare two setups](docs/comparing.md)
 
 </details>
 
@@ -118,7 +118,7 @@ Every version passes the same tests on the real program before it joins this lis
 **Your models**
 
 - **Local:** LM Studio, Ollama, oMLX, vLLM, llama.cpp
-- **Cloud:** every model on OrcaRouter
+- **Cloud:** every model on OpenRouter and OrcaRouter, or any other API that speaks the OpenAI format
 - **Both together:** a big cloud model in the lead, cheap or local ones as helpers
 
 **Your machine**
@@ -154,7 +154,7 @@ my-loop/
   .env                your key, and a model for each helper
 ```
 
-`make check` tries every part and tells you in plain words what doesn't fit. Then press **+ RUN** and pick `my-loop`.
+`make check` tries every part and tells you in plain words what doesn't fit. Then press **START** and pick `my-loop`.
 
 Want to try a cheaper helper? Change its line in `.env`, run again, and compare the receipts.
 
