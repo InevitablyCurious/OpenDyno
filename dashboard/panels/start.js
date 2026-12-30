@@ -1,5 +1,5 @@
-// THE START SCREEN — one screen for one run: which model, which harness, which tools,
-// and maybe a spend limit. Everything it knows comes from the control plane
+// THE START SCREEN — one screen for one run: which model, which harness, how many helpers,
+// which tools, and maybe a spend limit. Everything it knows comes from the control plane
 // (/api/providers, /api/models), and the same start works from a terminal:
 // "Copy as command" writes it down (docs/run.md).
 //
@@ -19,6 +19,8 @@ const NUMBERS = [
 ];
 /** The ones that are coming; what can be chosen today is what /api/providers names. */
 const COMING = ["Hermes", "Pi"];
+/** How many helpers may work at once. */
+const HELPERS = [["off", "None"], ...["1", "2", "3", "4", "5", "6", "7", "8"].map((n) => [n, n])];
 /** The model list under the search field never grows past this many rows. */
 const SHOWN = 60;
 
@@ -31,6 +33,9 @@ const ui = {
   providers: null,
   keyNames: [],
   harnesses: [],
+  // null: not chosen here, so the run gets the usual ones.
+  helpers: null,
+  usualHelpers: "off",
   provider: null,
   lists: {},
   model: null,
@@ -95,6 +100,7 @@ async function loadProviders() {
     ui.providers = out.providers;
     ui.keyNames = out.key_names;
     ui.harnesses = out.harnesses;
+    ui.usualHelpers = out.helpers;
     // The first one that could start right away, else the first.
     if (!provider()) ui.provider = (ui.providers.find((p) => !p.key || p.key_source) ?? ui.providers[0])?.id ?? null;
     void loadModels();
@@ -136,6 +142,7 @@ function request() {
       ? { base_url: ui.custom.base_url.trim(), id: ui.custom.id.trim(), key: customKey(), ...numbersOf(ui.custom) }
       : { provider: ui.provider, id: ui.model ?? "" },
     harness: "opencode",
+    ...(ui.helpers === null ? {} : { helpers: ui.helpers }),
     spend_limit: ui.limit === "" ? null : Number(ui.limit),
     ...(ui.challenge ? { challenge: ui.challenge } : {}),
   };
@@ -154,12 +161,12 @@ function priced() {
 }
 
 /** The same start as one line for a terminal. */
-export function commandFor({ model: m, harness, spend_limit, challenge }) {
+export function commandFor({ model: m, harness, helpers, spend_limit, challenge }) {
   const quote = (v) => (/^[\w@%+:,./-]+$/.test(String(v)) ? String(v) : `'${String(v).replaceAll("'", `'\\''`)}'`);
   const parts = m.base_url !== undefined
     ? [["URL", m.base_url], ["MODEL", m.id], ["KEY", m.key], ["CONTEXT", m.context], ["PRICE_IN", m.price.in], ["PRICE_OUT", m.price.out], ["PRICE_CACHE_READ", m.price.cache_read], ["PRICE_CACHE_WRITE", m.price.cache_write]]
     : [["MODEL", `${m.provider}/${m.id}`]];
-  parts.push(["HARNESS", harness], ["LIMIT", spend_limit], ["CHALLENGE", challenge]);
+  parts.push(["HARNESS", harness], ["HELPERS", helpers], ["LIMIT", spend_limit], ["CHALLENGE", challenge]);
   return ["make run", ...parts.filter(([, v]) => v !== null && v !== undefined && v !== "").map(([k, v]) => `${k}=${quote(v)}`)].join(" ");
 }
 
@@ -182,6 +189,7 @@ const ACTS = {
   add: (t) => { ui.adding = ui.adding === t.dataset.value ? null : t.dataset.value; ui.draft = {}; ui.key = ""; ui.error = null; ui.picking = false; },
   "key-open": () => { ui.keyOpen = !ui.keyOpen; ui.key = ""; },
   challenge: (t) => { ui.challenge = t.dataset.value; },
+  helpers: (t) => { ui.helpers = t.dataset.value; ui.command = null; },
   close: () => closeStart(),
   async "save-key"() {
     const out = await saveKey(provider().key ?? keyNameFor(provider().name));
@@ -309,7 +317,7 @@ const input = (name, value, { type = "text", hint = "", mode = "" } = {}) =>
   `<input class="st-in" type="${type}" data-start-field="${name}" value="${esc(value ?? "")}" placeholder="${esc(hint)}" ${mode ? `inputmode="${mode}"` : ""} autocomplete="off" spellcheck="false">`;
 const button = (act, text, { value = null, cls = "st-b", off = false, title = "" } = {}) =>
   `<button type="button" class="${cls}" data-start="${act}"${value === null ? "" : ` data-value="${esc(value)}"`}${off || ui.busy ? " disabled" : ""}${title ? ` title="${esc(title)}"` : ""}>${esc(ui.busy === act ? "…" : text)}</button>`;
-const choice = (act, options, chosen) => `<div class="st-seg">${options.map(([value, text, can = true, title = ""]) =>
+const choice = (act, options, chosen, cls = "st-seg") => `<div class="${cls}">${options.map(([value, text, can = true, title = ""]) =>
   `<button type="button" class="st-c${value === chosen ? " on" : ""}" aria-pressed="${value === chosen}" data-start="${act}" data-value="${esc(value)}"${can ? "" : " disabled"}${title ? ` title="${esc(title)}"` : ""}>${esc(text)}</button>`).join("")}</div>`;
 const row = (title, inner) => `<section class="st-row"><h3 class="st-h">${esc(title)}</h3>${inner}</section>`;
 
@@ -435,6 +443,7 @@ export function renderStart(board) {
       ...ui.harnesses.map((h) => [h.id, [h.name, h.version].filter(Boolean).join(" ")]),
       ...COMING.map((name) => [name, name, false, "not yet"]),
     ], "opencode"))}
+    ${row("Helpers at once", choice("helpers", HELPERS, ui.helpers ?? ui.usualHelpers, "st-seg st-many"))}
     ${row("Tools", choice("tools", [["none", "None"], ["folder", "My folder", false, "not yet"]], "none"))}
     ${challengeRow()}
     ${row("Spend limit", `<div class="st-limit"><span class="st-l">$</span>${input("limit", ui.limit, { hint: priced() ? "no limit" : "needs prices", mode: "decimal" })}</div>`)}

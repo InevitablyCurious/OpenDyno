@@ -6,6 +6,7 @@ import { readFile, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { findChallenge } from "../challenges.mjs";
 import { confirmationToken, restatement, refuse } from "../contract.mjs";
+import { readKey } from "../env-file.mjs";
 import { hasPrice, modelCard } from "../providers.mjs";
 import { substrateRefreshInFlight } from "../tooljobs.mjs";
 import { BENCH_ROOT } from "../state.mjs";
@@ -31,6 +32,19 @@ const HARNESSES = ["opencode"];
 /** The same, with the version the worker image pins, for the start screen. */
 export async function readHarnesses() {
   return [{ id: "opencode", name: "opencode", version: await pinnedOpencodeVersion() }];
+}
+
+/** What a start gets that doesn't say how many helpers: BENCH_HELPERS as the harness reads it. */
+export async function usualHelpers() {
+  return (await readKey("BENCH_HELPERS", { benchRoot: BENCH_ROOT })) ?? "off";
+}
+
+/** How many helpers may work at once: what the request says, or null for the usual. */
+function readHelpers(raw) {
+  if (raw === undefined || raw === null || raw === "") return { asked: null };
+  const asked = String(raw).toLowerCase();
+  if (asked === "off" || /^[1-8]$/.test(asked)) return { asked };
+  return { refused: refuse("helpers", "helpers at once is a whole number from 1 to 8, or off") };
 }
 
 /** Dollars a run may cost, or null for no limit. */
@@ -61,10 +75,10 @@ function settingRefusal(setting, what, allowBlocked) {
 }
 
 /**
- * Check a start request. `settings(card)` reads the compaction and helpers settings
- * for the model that was asked for. `devPause` is the SERVER's dev mode, never a
- * request field; it is part of the token, so a preview shown in one mode cannot
- * start a run in the other.
+ * Check a start request. `settings(card, { helpers })` reads the compaction and helpers
+ * settings for the model and the helpers that were asked for. `devPause` is the SERVER's
+ * dev mode, never a request field; it is part of the token, so a preview shown in one
+ * mode cannot start a run in the other.
  */
 export async function validateStart(
   payload,
@@ -82,6 +96,8 @@ export async function validateStart(
   const { card } = chosen;
   const { spendLimit, refused } = readSpendLimit(payload?.spend_limit, card);
   if (refused) return refused;
+  const { asked, refused: noHelpers } = readHelpers(payload?.helpers);
+  if (noHelpers) return noHelpers;
 
   // A rebuild that changes what a run would be measured with must finish first.
   // The preview may be read meanwhile.
@@ -94,7 +110,7 @@ export async function validateStart(
     );
   }
 
-  const { compactSetting, helperSetting } = await settings(card);
+  const { compactSetting, helperSetting } = await settings(card, { helpers: asked });
   const unfit = settingRefusal(compactSetting, "compact", allowBlockedCapability)
     ?? settingRefusal(helperSetting, "helper", allowBlockedCapability);
   if (unfit) return unfit;

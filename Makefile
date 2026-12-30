@@ -10,7 +10,7 @@ stop:
 
 # One run, all of them, stopping one, and what can be run: docs/run.md. Only what was
 # typed after the command is handed on, never a setting that happens to be in the shell.
-TYPED = $(foreach v,MODEL URL KEY CONTEXT OUTPUT PRICE_IN PRICE_OUT PRICE_CACHE_READ PRICE_CACHE_WRITE HARNESS TOOLS LIMIT CHALLENGE PREVIEW RUN PROVIDER FIND JSON,$(if $(findstring command line,$(origin $(v))),'$(v)=$($(v))'))
+TYPED = $(foreach v,MODEL URL KEY CONTEXT OUTPUT PRICE_IN PRICE_OUT PRICE_CACHE_READ PRICE_CACHE_WRITE HARNESS HELPERS TOOLS LIMIT CHALLENGE PREVIEW RUN PROVIDER FIND JSON,$(if $(findstring command line,$(origin $(v))),'$(v)=$($(v))'))
 
 run runs run-stop providers models:
 	@python3 scripts/run.py $@ $(TYPED)

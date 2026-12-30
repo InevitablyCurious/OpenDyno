@@ -55,10 +55,12 @@ def command(monkeypatch):
 
 
 def test_it_asks_checks_and_starts_exactly_what_was_shown(command, capsys) -> None:
-    assert command.main(["run", "MODEL=openrouter/a/m", "LIMIT=20"]) == 0
+    typed = ["run", "MODEL=openrouter/a/m", "HELPERS=3", "LIMIT=20"]
+    assert command.main(typed) == 0
     wanted = {
         "model": {"provider": "openrouter", "id": "a/m"},
         "harness": "opencode",
+        "helpers": "3",
         "tools": None,
         "spend_limit": 20,
     }

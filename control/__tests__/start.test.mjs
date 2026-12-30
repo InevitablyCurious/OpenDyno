@@ -13,7 +13,7 @@ import { BENCH } from "./_shared.mjs";
 const PYTHON = `#!/bin/sh
 case "$1" in
   *bench_compact_setting.py) cat > "$SPY/compact-card.json"; if [ -n "$COMPACT_ANSWER" ]; then echo "$COMPACT_ANSWER"; else echo '{"ok":true,"off":false,"pct":70}'; fi ;;
-  *bench_helpers_setting.py) cat > /dev/null; echo '{"ok":true,"off":true,"value":null}' ;;
+  *bench_helpers_setting.py) cat > /dev/null; case "\${BENCH_HELPERS:-off}" in off) echo '{"ok":true,"off":true,"value":null}' ;; *) echo "{\\"ok\\":true,\\"off\\":false,\\"value\\":$BENCH_HELPERS}" ;; esac ;;
   *run_cumulative.py)
     n=$(ls "$SPY" | grep -c argv); for a in "$@"; do echo "$a"; done > "$SPY/argv-$n"; env | grep ^BENCH_ | sort > "$SPY/env-$n"
     [ -n "$DIES" ] && { echo "usage: nope" >&2; exit 2; }
@@ -107,6 +107,24 @@ test("the same model several times at once: each start gets its own folder and l
   assert.notEqual(both[0].log_path, both[1].log_path);
 });
 
+test("helpers: what a start asks for goes before .env, and .env is what the others get", async () => {
+  const other = await serve({ BENCH_HELPERS: "2" });
+  const ran = async (helpers, at) => {
+    const n = readdirSync(spy).filter((f) => f.startsWith("env-")).length;
+    const body = { model: custom({ id: `h-${helpers ?? "usual"}` }), helpers };
+    const { restatement } = await post("/api/run/preview", body, at);
+    assert.equal((await start(body, at)).ok, true);
+    return [/^helpers: (.*)$/m.exec(restatement)[1], /^BENCH_HELPERS=(.*)$/m.exec(readFileSync(join(spy, `env-${n}`), "utf8"))[1]];
+  };
+  try {
+    assert.equal((await fetch(`${base}/api/providers`).then((r) => r.json())).helpers, "off");
+    assert.equal((await fetch(`${other.url}/api/providers`).then((r) => r.json())).helpers, "2");
+    assert.deepEqual(await ran(3, base), ["up to 3 at once", "3"]);
+    assert.deepEqual(await ran(undefined, other.url), ["up to 2 at once", "2"]);
+    assert.deepEqual(await ran("off", other.url), ["off, the agent works alone", "off"]);
+  } finally { other.stop(); }
+});
+
 test("Provider List: a key typed in lands in .env and never comes back", async () => {
   const body = { model: { provider: "test-router", id: "big/model" } };
   const without = await post("/api/run/preview", body);
@@ -144,6 +162,8 @@ test("refusals: each says in words what is wrong, and nothing is left behind", a
     [{ model: custom(), spend_limit: 5 }, "spend_limit", /needs the model's price/],
     [{ model: custom(priced), spend_limit: "a lot" }, "spend_limit", /dollars above 0/],
     [{ model: custom(), harness: "pi" }, "harness_unknown", /can't be used yet/],
+    [{ model: custom(), helpers: 9 }, "helpers", /from 1 to 8, or off/],
+    [{ model: custom(), helpers: "many" }, "helpers", /from 1 to 8, or off/],
     [{ model: custom(), tools: "~/my-loop" }, "tools_unsupported", /can't be used yet/],
     [{ model: { provider: "nobody", id: "m" } }, "provider_unknown", /no provider "nobody"/],
   ];
@@ -162,7 +182,7 @@ test("the token belongs to what was shown: any change refuses the start", async 
   const body = { model: custom(priced), spend_limit: 20 };
   const { token } = await post("/api/run/preview", body);
   for (const changed of [
-    { ...body, spend_limit: 21 }, { ...body, spend_limit: null },
+    { ...body, spend_limit: 21 }, { ...body, spend_limit: null }, { ...body, helpers: 3 },
     { ...body, model: custom({ ...priced, context: 1000 }) }, { ...body, model: custom({ price: { in: 2, out: 11 } }) },
     { ...body, model: custom({ ...priced, base_url: "http://localhost:1234/v1" }) }, { ...body, model: custom({ ...priced, id: "other" }) },
   ]) {

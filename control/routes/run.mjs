@@ -63,12 +63,12 @@ function parseCellKey(raw) {
  * answer (a library may greet on stdout); no readable answer is a refusal, never a
  * guessed default.
  */
-async function askSetting(script, card) {
+async function askSetting(script, card, asked = {}) {
   const stdout = await new Promise((done) => {
     const child = execFile(
       PYTHON,
       [join(BENCH_ROOT, "scripts", script), "--json", "--model-card", "-"],
-      { cwd: BENCH_ROOT, timeout: 30000 },
+      { cwd: BENCH_ROOT, timeout: 30000, env: { ...process.env, ...asked } },
       (_err, out) => done(String(out ?? "")),
     );
     child.stdin.on("error", () => {});
@@ -85,11 +85,11 @@ async function askSetting(script, card) {
   return { ok: false, reason: `${script} gave no readable answer` };
 }
 
-/** The compaction and the helpers setting for one model. */
-export async function readSettings(card) {
+/** The compaction and the helpers setting for one model; `helpers` is what the start asks for, null = the usual. */
+export async function readSettings(card, { helpers = null } = {}) {
   const [compactSetting, helperSetting] = await Promise.all([
     askSetting("bench_compact_setting.py", card),
-    askSetting("bench_helpers_setting.py", card),
+    askSetting("bench_helpers_setting.py", card, helpers === null ? {} : { BENCH_HELPERS: helpers }),
   ]);
   return { compactSetting, helperSetting };
 }

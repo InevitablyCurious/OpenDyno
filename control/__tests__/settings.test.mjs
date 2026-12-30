@@ -16,7 +16,7 @@ const card = {
 };
 
 /** The settings with this text as the .env. */
-async function withEnv(text) {
+async function withEnv(text, asked) {
   const dir = mkdtempSync(join(tmpdir(), "settings-"));
   const names = ["BENCH_DOTENV", "BENCH_COMPACT_ABOVE", "BENCH_HELPERS"];
   const before = Object.fromEntries(names.map((k) => [k, process.env[k]]));
@@ -24,7 +24,7 @@ async function withEnv(text) {
   process.env.BENCH_DOTENV = join(dir, ".env");
   writeFileSync(process.env.BENCH_DOTENV, text);
   try {
-    return await readSettings(card);
+    return await readSettings(card, asked);
   } finally {
     for (const [k, v] of Object.entries(before)) v === undefined ? delete process.env[k] : (process.env[k] = v);
     rmSync(dir, { recursive: true, force: true });
@@ -50,4 +50,12 @@ test("a value that makes no sense is refused by its own reason, never guessed", 
   assert.equal(bad.compactSetting.ok, false);
   assert.match(bad.compactSetting.reason, /BENCH_COMPACT_ABOVE=200/);
   assert.match(bad.helperSetting.reason, /BENCH_HELPERS=nine.*whole number 1–8/);
+});
+
+test("what a start asks for goes before .env, for the helpers only", async () => {
+  const three = await withEnv("BENCH_COMPACT_ABOVE=50\nBENCH_HELPERS=off\n", { helpers: "3" });
+  assert.deepEqual([three.helperSetting.off, three.helperSetting.value, three.helperSetting.blocked], [false, 3, false]);
+  assert.equal(three.compactSetting.line_text, "new phases, and above 50% of 262144");
+  const none = await withEnv("BENCH_HELPERS=3\n", { helpers: "off" });
+  assert.equal(none.helperSetting.off, true);
 });

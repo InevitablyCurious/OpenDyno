@@ -27,14 +27,15 @@ change an old result. Cost is every token at those prices. Thinking counts as ou
 price or, where the provider names none, what input costs. Without a price the cost stays empty and everything else is
 measured as usual.
 
-Two settings hold for every run and are part of its fingerprint. `BENCH_COMPACT_ABOVE`: a whole number from 1 to 99, or `off`,
-default 70. OpenDyno cleans up the session's context before every new step, and inside a step once the context is fuller than
-that; `off` never does. `BENCH_HELPERS`: `off` (the default) or how many helper agents may work at once, 1 to 8.
+Two settings in `.env` hold for every run and are part of its fingerprint. `BENCH_COMPACT_ABOVE`: a whole number from 1 to 99,
+or `off`, default 70. OpenDyno cleans up the session's context before every new step, and inside a step once the context is
+fuller than that; `off` never does. `BENCH_HELPERS`: `off` (the default) or how many helper agents may work at once, 1 to 8. A
+start can say otherwise, with **Helpers at once** on the START screen or `HELPERS=` on the command line.
 
 ## Running
 
-- **START** opens one screen: the model, the harness, the tools, and a spend limit if you want one. **Copy as command** gives
-  the same start for a terminal ([run.md](run.md)).
+- **START** opens one screen: the model, the harness, the helpers, the tools, and a spend limit if you want one. **Copy as
+  command** gives the same start for a terminal ([run.md](run.md)).
 - **One start is one run,** in a folder of its own, with one result. Several can go at once, also of the same model.
 - **A spend limit** ends the run once it has cost that much, helpers and clean-ups included. OpenDyno looks every half
   minute and can only count calls that are finished, so a run can go over by the calls it is in the middle of. What it did

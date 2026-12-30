@@ -14,7 +14,7 @@ import { writeKey } from "../env-file.mjs";
 import { readResults } from "../results.mjs";
 import { readRunState } from "../runstate.mjs";
 import { BENCH_ROOT, RUNS_ROOT } from "../state.mjs";
-import { readHarnesses } from "../lib/validate.mjs";
+import { readHarnesses, usualHelpers } from "../lib/validate.mjs";
 import { sendJson, readBody } from "../lib/http.mjs";
 
 const here = { benchRoot: BENCH_ROOT };
@@ -23,11 +23,12 @@ const answer = (res, out) => sendJson(res, out.ok ? 200 : 400, out);
 
 export const routes = [
   // What a start can choose from: the Provider List, each with where its key is set (never
-  // the key), the key names a custom API can use, and the harnesses.
+  // the key), the key names a custom API can use, the harnesses, and how many helpers a
+  // start gets that doesn't say.
   {
     method: "GET",
     path: "/api/providers",
-    handle: async (req, res) => sendJson(res, 200, { ...(await readProviders(here)), harnesses: await readHarnesses() }),
+    handle: async (req, res) => sendJson(res, 200, { ...(await readProviders(here)), harnesses: await readHarnesses(), helpers: await usualHelpers() }),
   },
   // "+": add a provider, or change one added before.
   { method: "POST", path: "/api/providers", handle: async (req, res) => answer(res, await addProvider(await body(req), here)) },

@@ -15,6 +15,7 @@ const MODELS = {
   box: [{ id: "local-model", name: "local-model", context: null, output: null, price: none, own: false }],
 };
 let calls, providers, answers;
+let usual = "off";
 
 beforeEach(async () => {
   calls = [];
@@ -28,7 +29,7 @@ beforeEach(async () => {
     calls.push([opts?.method ?? "GET", path, body]);
     const route = path.split("?")[0];
     const out = answers[route]?.(body)
-      ?? (route === "/api/providers" && !body ? { ok: true, providers, key_names: ["MY_KEY"], harnesses: [{ id: "opencode", name: "opencode", version: "2.7.0" }] }
+      ?? (route === "/api/providers" && !body ? { ok: true, providers, key_names: ["MY_KEY"], harnesses: [{ id: "opencode", name: "opencode", version: "2.7.0" }], helpers: usual }
         : route === "/api/models" && !body ? { ok: true, models: MODELS[new URL(path, "http://x").searchParams.get("provider")] ?? [], error: null }
           : route === "/api/challenges" ? { challenges: [{ id: "backgammon", name: "backgammon", ready: true }] }
             : { ok: true });
@@ -163,6 +164,30 @@ test("START: what was asked for in the preview is what is started, nothing more"
   // The last two rows come from the board's own view of this run.
   const seen = renderStart({ by_cell: { "t/custom/q/run-1::0": { run: { session_id: "s", phase: "p" } } } });
   assert.equal(seen.match(/ck-row ck-pass/g).length, 4);
+});
+
+test("helpers at once: the usual number stands there until one is chosen, and only a choice is sent", async () => {
+  const pressed = () => /aria-pressed="true" data-start="helpers" data-value="(\w+)"/.exec(screen())[1];
+  usual = "2";
+  openStart();
+  await settled();
+  usual = "off";
+  assert.equal(pressed(), "2");
+  await click("tab", "custom");
+  await type("custom.base_url", "http://h/v1");
+  await type("custom.id", "m");
+  answers["/api/run/preview"] = () => ({ ok: false, reason: "stop here" });
+  await click("go");
+  await click("command");
+  assert.match(text(), /make run URL=http:\/\/h\/v1 MODEL=m HARNESS=opencode /);
+  await click("helpers", "4");
+  assert.equal(pressed(), "4");
+  await click("go");
+  await click("command");
+  assert.match(text(), /HARNESS=opencode HELPERS=4 /);
+  await click("helpers", "off");
+  await click("go");
+  assert.deepEqual(sent("/api/run/preview").map((b) => b.helpers), [undefined, "4", "off"]);
 });
 
 test("wrong input never reaches the checks: it is said beside the fields", async () => {

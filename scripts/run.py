@@ -39,7 +39,7 @@ PRICES = {
 SETTINGS = {
     "run": {
         *("MODEL", "URL", "KEY", "CONTEXT", "OUTPUT", *PRICES),
-        *("HARNESS", "TOOLS", "LIMIT", "CHALLENGE", "PREVIEW"),
+        *("HARNESS", "HELPERS", "TOOLS", "LIMIT", "CHALLENGE", "PREVIEW"),
     },
     "runs": set(),
     "run-stop": {"RUN"},
@@ -117,6 +117,7 @@ def wanted(settings: dict[str, str]) -> dict[str, Any]:
     return {
         "model": model,
         "harness": settings.get("HARNESS") or "opencode",
+        "helpers": settings.get("HELPERS") or None,
         "tools": settings.get("TOOLS") or None,
         "spend_limit": number(settings, "LIMIT"),
         **({"challenge": settings["CHALLENGE"]} if settings.get("CHALLENGE") else {}),

@@ -30,6 +30,7 @@ have a working default. A run also needs a model; it is chosen when the run is s
 
 `BENCH_COMPACT_ABOVE` is read from the process environment first, then the repo `.env`, then the default 70.
 `BENCH_HELPERS` is read the same way: process environment first, then the repo `.env`, then off.
+What a start asks for (**Helpers at once** on the START screen, `HELPERS=` on the command line) goes before both.
 
 ## The variant
 

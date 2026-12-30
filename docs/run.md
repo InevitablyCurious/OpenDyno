@@ -51,6 +51,7 @@ make run URL=https://llm.example.com/v1 KEY=EXAMPLE_API_KEY MODEL=big-model CONT
 | `PRICE_CACHE_READ`, `PRICE_CACHE_WRITE` | no | the same for text the model has seen before. Left out, it costs what input costs |
 | `LIMIT` | no | dollars. The run stops once its finished calls have cost this much; the call it is in then can still come on top. Needs `PRICE_IN` and `PRICE_OUT`, or a listed model with prices |
 | `HARNESS` | no | `opencode`, the only one today |
+| `HELPERS` | no | how many helper agents may work at once, `1` to `8`, or `off`. Left out, `BENCH_HELPERS` in `.env` says it; without that line it's off |
 | `CHALLENGE` | no | which game to build, if you added one of your own ([challenges](../challenges/README.md)) |
 | `PREVIEW=1` | no | say what the run would do and stop there |
 | `JSON=1` | no | answer with data instead of words. Works with every command on this page |
@@ -71,8 +72,8 @@ Started: 1798601854/openrouter/anthropic-claude-sonnet-5-6/run-1::0
 
 The name after `Started` is the run. You can start several at once; each is on its own.
 
-Two more settings hold for every run and live in `.env`: `BENCH_COMPACT_ABOVE` (when the context is cleaned up) and
-`BENCH_HELPERS` (how many helper agents may work at once). [env-vars.md](env-vars.md) has them all.
+One more setting holds for every run and lives in `.env`: `BENCH_COMPACT_ABOVE`, when the context is cleaned up.
+[env-vars.md](env-vars.md) has them all.
 
 ## Follow it, stop it, read the result
 
