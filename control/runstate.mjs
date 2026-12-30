@@ -115,14 +115,24 @@ export function parseHarnessArgv(cmd) {
 }
 
 /**
- * Every bench harness process on this machine, with its process group and
+ * Does this harness belong to ANOTHER OpenDyno folder on the same machine? Its
+ * manifest is then in that folder's runs/. Such a run is not on this board, and a
+ * stop here must never reach it. A command line that names no full path cannot
+ * say, and counts as this folder's.
+ */
+export function ofAnotherFolder(cmd, runsRoot) {
+  return Boolean(runsRoot) && /--manifest\s+\//.test(cmd) && !cmd.includes(`${runsRoot}/`);
+}
+
+/**
+ * Every bench harness process of this folder, with its process group and
  * the cell address parsed from its argv. One scanner shared by the run-state
  * enumeration and stopRun. A harness this control plane spawned leads its own
  * group and can be signalled as a group; a CLI-launched one sits in the
  * operator's shell group, so callers must check before kill(-pgid).
  * null when the scan itself failed — inconclusive is not an empty list.
  */
-export async function findHarnessProcs({ runDir } = {}) {
+export async function findHarnessProcs({ runDir, runsRoot } = {}) {
   let stdout;
   try {
     ({ stdout } = await execFileAsync("ps", ["-axww", "-o", "pid=,pgid=,command="], {
@@ -143,7 +153,7 @@ export async function findHarnessProcs({ runDir } = {}) {
     const cmd = m[3];
     // Only a harness process counts: tail, grep or an editor mentioning the run
     // directory is a bystander, not a live cell.
-    if (!HARNESS_SCRIPT.test(cmd)) continue;
+    if (!HARNESS_SCRIPT.test(cmd) || ofAnotherFolder(cmd, runsRoot)) continue;
     const addr = parseHarnessArgv(cmd);
     // Bound to this run: the harness carries its manifest path on argv.
     (runDir && cmd.includes(runDir) ? bound : other).push({
@@ -447,10 +457,10 @@ export function terminalFrom(text) {
  */
 export async function readRunState({ runsRoot, launchers = liveRuns(), scan = findHarnessProcs, heartbeatProbe = cellHeartbeatAge }) {
   // ── (i) One process scan for the whole pass ── no runDir filter, so every
-  // harness on the machine lands in `other` and one scan serves both the
+  // harness of this folder lands in `other` and one scan serves both the
   // reconcile and the orphan enumeration. null (the scan failed) stays null:
   // inconclusive is not an empty list.
-  const scanResult = await scan();
+  const scanResult = await scan({ runsRoot });
   const harnesses = scanResult ? [...scanResult.bound, ...scanResult.other] : null;
   const harnessByPid = new Map((harnesses ?? []).map((h) => [h.pid, h]));
 

@@ -4,13 +4,15 @@
 // field on the record is ignored even when the side file is absent: the reader
 // has no record path at all, only the side file (or null).
 
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { cellServePassword } from "../runstate.mjs";
+import { cellServePassword, findHarnessProcs, ofAnotherFolder } from "../runstate.mjs";
 
 const RECORD_PASSWORD = "record-must-never-supply-the-password";
 
@@ -52,4 +54,35 @@ test("cellServePassword is null when the side file is absent, even if cell.start
     null,
     "no side file means no password — never a fallback to cell.start",
   );
+});
+
+test("a run of another OpenDyno folder is not this board's, and no stop here can reach it", () => {
+  const cmd = (folder) => `python ${folder}/scripts/run_cumulative.py --manifest ${folder}/runs/1/p/m/run-1/manifest.json run`;
+  const mine = "/home/me/My Projects/OpenDyno";
+  assert.equal(ofAnotherFolder(cmd(mine), `${mine}/runs`), false);
+  assert.equal(ofAnotherFolder(cmd("/home/me/other/OpenDyno"), `${mine}/runs`), true);
+  // A copy kept INSIDE this folder is another folder too.
+  assert.equal(ofAnotherFolder(cmd(`${mine}/dev/copy/OpenDyno`), `${mine}/runs`), true);
+  // Nothing on the line says where it belongs: it counts as this folder's.
+  assert.equal(ofAnotherFolder("python scripts/run_cumulative.py run", `${mine}/runs`), false);
+  assert.equal(ofAnotherFolder("python scripts/run_cumulative.py --manifest runs/1/p/m/run-1/manifest.json run", `${mine}/runs`), false);
+});
+
+test("the scan of this machine leaves another folder's run out", async (t) => {
+  const [here, there] = ["here", "there"].map((n) => mkdtempSync(join(tmpdir(), `scan-${n}-`)));
+  const procs = [here, there].map((root) => {
+    const script = join(root, "run_cumulative.py");
+    writeFileSync(script, "process.stdout.write('up'); setInterval(() => {}, 1000);\n");
+    return spawn(process.execPath, [script, "--manifest", join(root, "runs", "1", "p", "m", "run-1", "manifest.json")], { stdio: ["ignore", "pipe", "ignore"] });
+  });
+  t.after(() => {
+    for (const p of procs) p.kill();
+    for (const root of [here, there]) rmSync(root, { recursive: true, force: true });
+  });
+  await Promise.all(procs.map((p) => once(p.stdout, "data")));
+  const found = await findHarnessProcs({ runsRoot: join(here, "runs") });
+  const pids = [...found.bound, ...found.other].map((p) => p.pid);
+  assert.ok(pids.includes(procs[0].pid), "this folder's run is found");
+  assert.ok(!pids.includes(procs[1].pid), "another folder's run is not");
+  assert.equal(found.other.find((p) => p.pid === procs[0].pid).run_dir, "1/p/m/run-1");
 });

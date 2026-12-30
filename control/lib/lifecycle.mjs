@@ -134,7 +134,7 @@ export async function planStop(runs, {
     const key = r.run_dir ?? "";
     if (scanned.has(key)) continue;
     scanned.add(key);
-    const procs = await scan({ runDir: r.run_dir });
+    const procs = await scan({ runDir: r.run_dir, runsRoot: RUNS_ROOT });
     if (procs === null) { scanFailed = true; continue; }
     for (const p of procs.bound) if (!targets.has(p.pid)) targets.set(p.pid, { pid: p.pid, pgid: p.pgid, own: false });
     if (!r.run_dir && runs.length === 1) {
