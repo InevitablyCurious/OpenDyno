@@ -1,10 +1,8 @@
 """No direct injection: the harness has NO injection mechanism at all.
 
-The variant reaches the worker through the plugin substrate (worker-side recall
-auto-inject), never through the harness prompt path. These tests pin that
-absence: chunk prompts are the raw on-disk bytes, `run_cell` forwards only
-cell identity into `_run_cell_impl`, and the removed seam's symbols do not
-reappear in the source.
+These tests pin that absence: chunk prompts are the raw on-disk bytes,
+`run_cell` forwards only cell identity into `_run_cell_impl`, and the removed
+seam's symbols do not reappear in the source.
 """
 
 import inspect
@@ -22,12 +20,11 @@ from harness.prompt_pack import PromptPack
 TASK_DIR = (Path(__file__).resolve().parents[1] / "task" / "backgammon").resolve()
 
 
-def _make_runner(tmp_path: Path, *, variant: str = "b") -> ChallengeRunner:
+def _make_runner(tmp_path: Path) -> ChallengeRunner:
     return ChallengeRunner(
         task_dir=TASK_DIR,
         work_root=tmp_path / "work-root",
         model="openrouter/anthropic/claude-opus-4.8",
-        variant=variant,
         progress=lambda _line: None,
     )
 
@@ -58,7 +55,7 @@ def test_run_cell_forwards_cell_identity_and_no_variant(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    runner = _make_runner(tmp_path, variant="b")
+    runner = _make_runner(tmp_path)
     captured: dict[str, object] = {}
 
     # The fake's signature no longer ACCEPTS the removed injection kwarg: if
@@ -91,7 +88,7 @@ def test_run_cell_forwards_cell_identity_and_no_variant(
             attempt_reports=[],
             worktree=str(run_dir / "worktree"),
             session_id="sid-no-direct-injection",
-            variant="b",
+            variant="a",
             model=runner.model,
         )
 
@@ -123,6 +120,4 @@ def test_challenge_source_has_no_direct_injection_seam() -> None:
         assert seam_param not in source
         assert seam_helper not in source
 
-    # The harness also never writes variant state into the worktree as a file.
-    assert "OKP_MEMORY.md" not in prompt_source
     assert "write_text(" not in prompt_source

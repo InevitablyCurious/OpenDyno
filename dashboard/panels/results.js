@@ -36,7 +36,7 @@ function line(r) {
     <button type="button" class="rs-line${open.has(r.run) ? " open" : ""}" data-k="${esc(r.run)}" data-result="${esc(r.run)}" aria-expanded="${open.has(r.run)}">
       <span>${when(r.started_at)}</span>
       <span class="rs-model">${shown(r.model, String)}<small>${esc(r.provider ?? "")}</small></span>
-      <span>${shown(r.harness, (h) => h.replace("@", " "))}</span>
+      <span class="rs-model">${shown(r.harness, (h) => h.replace("@", " "))}<small>${esc(r.setup ? `with ${r.setup}` : "")}</small></span>
       <span>${outcome(r)}</span>
       <span class="rs-cost">${shown(r.cost_usd, (n) => `$${n < 0.1 && n > 0 ? n.toFixed(3) : n.toFixed(2)}`)}</span>
       <span>${shown(r.tokens, tok)}</span>

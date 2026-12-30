@@ -115,7 +115,6 @@ class SessionPhase(str, enum.Enum):
 
 class PhaseGroup(str, enum.Enum):
     A_BASELINE = "a_baseline"
-    B = "b"
 
 
 class WalkGateName(str, enum.Enum):
@@ -279,11 +278,7 @@ class ProgressVector:
         )
 
     def to_dict(self) -> dict[str, Any]:
-        excluded_seams = (
-            CONSTRUCTION_DEFERRED_TELEMETRY_SEAMS
-            if self.variant != "b"
-            else frozenset()
-        )
+        excluded_seams = CONSTRUCTION_DEFERRED_TELEMETRY_SEAMS
         missing_telemetry_seams = _normalize_missing_telemetry_seams(
             self.missing_telemetry_seams,
             seam_values={

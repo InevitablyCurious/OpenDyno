@@ -7,7 +7,7 @@ The board's tool drawer (the menu button) shows two kinds of tool:
   plane**, **Refresh board**), one for each part that keeps running old code
   after an edit. Preflight names the one to press.
 - **Custom** — served by a separate custom-tools service that you run: for
-  example a variant's own operations, such as restarting its server. The benchmark ships none of them and knows none of
+  example a tool's own operations, such as restarting its server. The benchmark ships none of them and knows none of
   them by name.
 
 ## Attaching a service
@@ -22,7 +22,7 @@ BENCH_TOOLS_URL=http://127.0.0.1:8720 node control/server.mjs
 
 - **It runs the same with or without the service.** Preflight never consults
   the service and no run depends on it. Checking and testing the custom tools —
-  and any variant behind them — is the service's job, not the
+  and any tool behind them — is the service's job, not the
   benchmark's.
 - **Unset:** the drawer shows only the built-in tools.
 - **Set, but unreachable or not answering this contract:** the drawer shows one

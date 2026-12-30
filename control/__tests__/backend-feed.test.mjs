@@ -267,7 +267,7 @@ test("BACKEND FEED: the requested cell yields exactly its own rows", async () =>
   const { readBackendFeed } = await import("../backend-feed.mjs");
   const root = mkdtempSync(join(tmpdir(), "bench-bfeed-keyed-"));
   const cellA = join(root, "runs", "cumulative", "variantA", "cell-0000");
-  const cellB = join(root, "runs", "cumulative", "variantB", "cell-0001");
+  const cellB = join(root, "runs", "cumulative", "variantA", "cell-0001");
   mkdirSync(cellA, { recursive: true });
   mkdirSync(cellB, { recursive: true });
   const J = (o) => `${JSON.stringify(o)}\n`;

@@ -33,6 +33,9 @@ const ui = {
   providers: null,
   keyNames: [],
   harnesses: [],
+  // ── Tools ── the folders in setups/, and the one the run works with (null: none).
+  setups: [],
+  tools: null,
   // null: not chosen here, so the run gets the usual ones.
   helpers: null,
   usualHelpers: "off",
@@ -71,6 +74,7 @@ export function openStart() {
   launchDone();
   refreshChallenges();
   void loadProviders();
+  void loadSetups();
 }
 
 export function closeStart() {
@@ -110,6 +114,15 @@ async function loadProviders() {
   repaint();
 }
 
+/** The setups, and again while one of them is being checked. */
+async function loadSetups() {
+  const out = await ask("/api/setups");
+  if (out.ok) ui.setups = out.setups ?? [];
+  if (!setup()) ui.tools = null;
+  repaint();
+  if (ui.open && ui.setups.some((s) => s.checking)) setTimeout(loadSetups, 1000);
+}
+
 async function loadModels({ again = false } = {}) {
   const id = ui.provider;
   if (!id || (ui.lists[id]?.models && !again)) return;
@@ -125,6 +138,9 @@ const provider = () => ui.providers?.find((p) => p.id === ui.provider) ?? null;
 const list = () => ui.lists[ui.provider] ?? { loading: true, models: [] };
 const model = () => list().models?.find((m) => m.id === ui.model) ?? null;
 const custom = () => ui.tab === "custom";
+const setup = () => ui.setups.find((s) => s.name === ui.tools) ?? null;
+/** How many helpers a run gets that doesn't choose: a setup with helpers brings its own number. */
+const usual = () => setup()?.usual_helpers ?? ui.usualHelpers;
 
 /** The name a typed key gets in .env: "LM Studio" → LM_STUDIO_API_KEY. */
 const keyNameFor = (name) => `${String(name).toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "MODEL"}_API_KEY`;
@@ -143,6 +159,7 @@ function request() {
       : { provider: ui.provider, id: ui.model ?? "" },
     harness: "opencode",
     ...(ui.helpers === null ? {} : { helpers: ui.helpers }),
+    ...(ui.tools === null ? {} : { tools: ui.tools }),
     spend_limit: ui.limit === "" ? null : Number(ui.limit),
     ...(ui.challenge ? { challenge: ui.challenge } : {}),
   };
@@ -161,12 +178,12 @@ function priced() {
 }
 
 /** The same start as one line for a terminal. */
-export function commandFor({ model: m, harness, helpers, spend_limit, challenge }) {
+export function commandFor({ model: m, harness, helpers, tools, spend_limit, challenge }) {
   const quote = (v) => (/^[\w@%+:,./-]+$/.test(String(v)) ? String(v) : `'${String(v).replaceAll("'", `'\\''`)}'`);
   const parts = m.base_url !== undefined
     ? [["URL", m.base_url], ["MODEL", m.id], ["KEY", m.key], ["CONTEXT", m.context], ["PRICE_IN", m.price.in], ["PRICE_OUT", m.price.out], ["PRICE_CACHE_READ", m.price.cache_read], ["PRICE_CACHE_WRITE", m.price.cache_write]]
     : [["MODEL", `${m.provider}/${m.id}`]];
-  parts.push(["HARNESS", harness], ["HELPERS", helpers], ["LIMIT", spend_limit], ["CHALLENGE", challenge]);
+  parts.push(["HARNESS", harness], ["HELPERS", helpers], ["TOOLS", tools], ["LIMIT", spend_limit], ["CHALLENGE", challenge]);
   return ["make run", ...parts.filter(([, v]) => v !== null && v !== undefined && v !== "").map(([k, v]) => `${k}=${quote(v)}`)].join(" ");
 }
 
@@ -190,6 +207,12 @@ const ACTS = {
   "key-open": () => { ui.keyOpen = !ui.keyOpen; ui.key = ""; },
   challenge: (t) => { ui.challenge = t.dataset.value; },
   helpers: (t) => { ui.helpers = t.dataset.value; ui.command = null; },
+  tools: (t) => { ui.tools = t.dataset.value || null; ui.command = null; },
+  async check() {
+    const out = await ask("/api/setups/check", { name: ui.tools });
+    if (!out.ok) return void (ui.error = out.reason);
+    await loadSetups();
+  },
   close: () => closeStart(),
   async "save-key"() {
     const out = await saveKey(provider().key ?? keyNameFor(provider().name));
@@ -240,7 +263,7 @@ const ACTS = {
     // Wrong input is said here, beside the fields; only a start that could go shows the list.
     const seen = await ask("/api/run/preview", wanted);
     if (!seen.ok) return void (ui.error = seen.reason);
-    await launchRun({ ...wanted, graderWorkerTarget: graderWorkerTarget() }, repaint);
+    await launchRun({ ...wanted, graderWorkerTarget: graderWorkerTarget() }, repaint, seen.setup);
   },
 };
 
@@ -428,6 +451,25 @@ function customApi() {
     ${note("Dollars per million tokens. Prices can stay empty.")}`;
 }
 
+/** What a setup is worth right now: checked and ready, wrong, or not known. */
+function setupLine(s) {
+  if (s.checking) return note(`Checking: ${s.checking.step} …`);
+  const again = button("check", s.check ? "check again" : "check it", { cls: "st-x" });
+  const fresh = s.check?.holds;
+  if (s.problem) return `<p class="st-note st-warn">${esc(s.problem)} ${again}</p>`;
+  if (!fresh) return `<p class="st-note">${s.check ? "Changed since its last check. " : ""}START checks it first, or ${again}</p>`;
+  if (!s.check.ready) return `${s.check.lines.map((line) => note(line, "st-warn")).join("")}<p class="st-note">${again}</p>`;
+  return `<p class="st-note"><span class="st-ok">✓</span> Ready: ${esc(s.check.arrived.join(", ").replaceAll("`", ""))}</p>${
+    s.helpers.length ? note(s.helpers.map((h) => `${h.id} runs on ${h.model ?? "the model above"}`).join(", ")) : ""}`;
+}
+
+function toolsRow() {
+  const s = setup();
+  const options = ui.setups.map((x) => [x.name, x.name, !x.harness || x.harness === "opencode", x.harness && x.harness !== "opencode" ? `made for ${x.harness}` : ""]);
+  const none = ui.setups.length ? [] : [["folder", "My folder", false, "put one into setups/ first: docs/setups.md says how"]];
+  return `${choice("tools", [["", "None"], ...options, ...none], ui.tools ?? "")}${s ? setupLine(s) : ""}`;
+}
+
 function challengeRow() {
   const ready = readyChallenges();
   if (ready.length < 2) return "";
@@ -443,8 +485,8 @@ export function renderStart(board) {
       ...ui.harnesses.map((h) => [h.id, [h.name, h.version].filter(Boolean).join(" ")]),
       ...COMING.map((name) => [name, name, false, "not yet"]),
     ], "opencode"))}
-    ${row("Helpers at once", choice("helpers", HELPERS, ui.helpers ?? ui.usualHelpers, "st-seg st-many"))}
-    ${row("Tools", choice("tools", [["none", "None"], ["folder", "My folder", false, "not yet"]], "none"))}
+    ${row("Helpers at once", choice("helpers", HELPERS, ui.helpers ?? usual(), "st-seg st-many"))}
+    ${row("Tools", toolsRow())}
     ${challengeRow()}
     ${row("Spend limit", `<div class="st-limit"><span class="st-l">$</span>${input("limit", ui.limit, { hint: priced() ? "no limit" : "needs prices", mode: "decimal" })}</div>`)}
     ${ui.error ? `<p class="st-err" role="alert">${esc(ui.error)}</p>` : ""}

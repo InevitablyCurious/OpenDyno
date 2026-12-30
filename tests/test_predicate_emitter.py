@@ -86,12 +86,16 @@ class TestWalkV1:
         (tmp_path / "link.ts").symlink_to(tmp_path / "a.ts")
         assert walk_manifest(tmp_path)[1] == before
 
-    def test_gitignore_is_refused_rather_than_guessed(self, tmp_path):
-        # A quietly divergent hash is worse than a refusal.
-        (tmp_path / "a.ts").write_text("x")
-        (tmp_path / ".gitignore").write_text("*.log\n")
-        with pytest.raises(NotImplementedError):
-            walk_manifest(tmp_path)
+    def test_a_gitignore_is_a_file_like_any_other(self, tmp_path):
+        """It used to cost the project its hash, and with it every save (12-29)."""
+        (tmp_path / "a.log").write_text("x")
+        before = walk_manifest(tmp_path)[1]
+        (tmp_path / "sub").mkdir()
+        (tmp_path / "sub" / ".gitignore").write_text("*.log\n")
+        files, after = walk_manifest(tmp_path)
+        assert [f["path"] for f in files] == ["a.log", "sub/.gitignore"]
+        assert after != before
+        assert walk_manifest(tmp_path, frozenset({"sub"}))[1] == before
 
 
 def _write_run(tmp_path, rows, gates, worktree_files=(("src/a.ts", "x"),)):

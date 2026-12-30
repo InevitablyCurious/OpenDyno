@@ -1,21 +1,25 @@
 """The worker's opencode settings, and its session title.
 
-The settings have the opencode 2.7.0 shape: `permissions` is a list of
-{action, resource, effect} rules, `providers` holds one block (`package`, `env`,
-`settings`, model `capabilities` / `compatibility`), `plugins` is a list, and
-`compaction.background` is off. The model is whatever the run's card says
-(harness/model_card.py): one standard endpoint, whoever serves it.
+The settings have the opencode 2.7.0 shape. ``permissions`` is a list of rules where the
+last match wins. ``providers`` has one block for each provider the run's models come
+from, at the sidecar's address and without a key: the sidecar puts it in
+(harness/egress.py). ``agents`` gives every agent of a setup the model of its card.
+
+A setup's own settings are read by opencode itself, from its folder; these come on top
+of them (OPENCODE_CONFIG_CONTENT, docker_worker.py).
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
-from harness.model_card import ModelCard, card_for
-from harness.model_key import WORKER_KEY_ENV
+from harness.model_card import ModelCard, agent_models, all_cards, card_for
 
 # The opencode 2.7.0 provider package for an OpenAI-compatible endpoint.
 OPENAI_COMPATIBLE_PACKAGE = "@opencode/ai/providers/openai-compatible"
+#: Stands where a key would: the container never has one, the sidecar puts it in.
+NO_KEY_HERE = "not-in-this-container"
 
 
 def _model_block(card: ModelCard) -> dict[str, Any]:
@@ -63,9 +67,15 @@ def build_worker_opencode_config(
     gates_dir: str,
     golden_dir: str,
     session_id: str | None = None,
-    plugin_entry: str | None = None,
     helpers: int | None = None,
+    base_urls: Mapping[str, str] | None = None,
+    has_setup: bool = False,
 ) -> dict[str, Any]:
+    """The settings of a run whose lead works on ``model``.
+
+    ``base_urls`` says where each provider is reached from the container. With one
+    provider ``model_base_url`` is enough.
+    """
     helpers_on = helpers is not None
     config: dict[str, Any] = {
         "$schema": "https://opencode.ai/config.json",
@@ -77,12 +87,6 @@ def build_worker_opencode_config(
         # its default (on).
         "compaction": {"background": False},
     }
-    # The variant plugin is listed ONLY in a variant B cell, by the entry file the
-    # image baked (docker_worker.baked_plugin): listing it is what turns the variant
-    # on, and an opencode.json pointing at a file the image never baked kills the
-    # worker at boot.
-    if plugin_entry:
-        config["plugins"] = [plugin_entry]
     # 2.7.0 permissions are an ordered list of {action, resource, effect}; a
     # later matching rule wins over an earlier wildcard allow. The shell bans
     # (gates_dir, golden_dir, report.mjs, run.mjs) replace the old `bash` rules;
@@ -107,9 +111,8 @@ def build_worker_opencode_config(
         # limit of its own, so "allow" would start them all at once). Helpers
         # may start helpers of their own: `subagent_depth` is left unset, so
         # opencode's default applies and HelperGate, which counts helpers at
-        # every level, is the concurrency authority. No `model` is set on any
-        # agent: a helper uses the model its setup gives it, defaulting to the
-        # lead's. Every other ban above stays in force.
+        # every level, is the concurrency authority. Every other ban above
+        # stays in force, for a setup's agents too.
         {
             "action": "subagent",
             "resource": "*",
@@ -124,31 +127,47 @@ def build_worker_opencode_config(
     # caller's progress line and is not written into the config.
     _ = session_id
 
-    card = card_for(model)
-    settings: dict[str, Any] = {"apiKey": f"{{env:{WORKER_KEY_ENV}}}"}
-    if model_base_url is not None:
-        settings["baseURL"] = model_base_url
+    lead = card_for(model)
+    cards = {card.full_name: card for card in [lead, *all_cards()]}
+    providers: dict[str, Any] = {}
     # NOTE: Never force tool_choice="required" here. Moonshot/kimi rejects it (hard 400),
     # and harness policy is to allow normal tool autonomy.
-    model_block = _model_block(card)
-    if reasoning_effort is not None:
-        _set_reasoning_effort(model_block, reasoning_effort)
-    config["providers"] = {
-        card.provider: {
-            "name": card.provider_name,
-            "package": OPENAI_COMPATIBLE_PACKAGE,
-            "env": [WORKER_KEY_ENV],
-            "settings": settings,
-            "models": {card.model: model_block},
+    for card in cards.values():
+        # One block for each provider, under its own name, with all its models: that is
+        # how opencode names a model in its records, and so how its tokens find the
+        # card with their price.
+        if card.provider not in providers:
+            url = (base_urls or {}).get(card.provider)
+            if url is None and card.provider == lead.provider:
+                url = model_base_url
+            settings: dict[str, Any] = {"apiKey": NO_KEY_HERE}
+            if url is not None:
+                settings["baseURL"] = url
+            providers[card.provider] = {
+                "name": card.provider_name,
+                "package": OPENAI_COMPATIBLE_PACKAGE,
+                "settings": settings,
+                "models": {},
+            }
+        block = _model_block(card)
+        if reasoning_effort is not None and card is lead:
+            _set_reasoning_effort(block, reasoning_effort)
+        providers[card.provider]["models"][card.model] = block
+    config["providers"] = providers
+    if has_setup:
+        # Whatever model the setup's own files name for an agent or a side job: the
+        # run's cards decide, and only their providers exist in here.
+        config["small_model"] = model
+        config["agents"] = {
+            agent: {"model": name} for agent, name in agent_models().items()
         }
-    }
     return config
 
 
 def bench_session_title(variant: str, cell_ts: int) -> str:
     """Deterministic, identifiable OpenCode session title for a bench cell.
 
-    Format: ``bench-<variant a|b>-<cell_ts>``. ``cell_ts`` is
+    Format: ``bench-<variant>-<cell_ts>``. ``cell_ts`` is
     the epoch second captured ONCE at cell start, so the title is stable
     across every attempt and resume of that cell and lands verbatim in the
     exported session DB (``session.title``) for the prod dashboard.

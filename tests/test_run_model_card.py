@@ -68,7 +68,7 @@ def test_a_spend_limit_needs_a_price(monkeypatch, capsys, tmp_path) -> None:
     path = tmp_path / "card.json"
     path.write_text(json.dumps(make_card().to_dict()), encoding="utf-8")
     args = ("--model-card", str(path), "--spend-limit")
-    assert "needs the model's prices" in _refusal(
+    assert "needs the prices of local-llm-proxy/qwen3.6-35b-a3b-bench" in _refusal(
         monkeypatch, capsys, *args, "20", "state"
     )
     assert "above 0" in _refusal(monkeypatch, capsys, *args, "0", "state")

@@ -7,7 +7,7 @@ import json
 import pytest
 
 from harness.adapters.challenge import build_worker_opencode_config
-from harness.model_card import ModelCardError, use_card
+from harness.model_card import ModelCardError, use_card, use_cards
 from tests._model_card import TEST_MODEL, make_card
 
 
@@ -22,13 +22,13 @@ def _config(model: str, **over):
     )
 
 
-def test_the_model_is_reached_through_the_sidecar_with_the_key_by_name() -> None:
+def test_the_model_is_reached_through_the_sidecar_and_no_key_is_in_there() -> None:
     config = _config(TEST_MODEL)
     assert config["model"] == TEST_MODEL
     assert list(config["providers"]) == ["local-llm-proxy"]
     provider = config["providers"]["local-llm-proxy"]
     assert provider["settings"] == {
-        "apiKey": "{env:BENCH_MODEL_API_KEY}",
+        "apiKey": "not-in-this-container",
         "baseURL": "http://bench-egress-1:4545/v1",
     }
     assert "openai-compatible" in provider["package"]
@@ -66,3 +66,43 @@ def test_the_key_itself_never_gets_into_the_settings(monkeypatch) -> None:
 def test_settings_for_another_model_than_the_runs_are_refused() -> None:
     with pytest.raises(ModelCardError, match="not for 'openrouter/a/b'"):
         _config("openrouter/a/b")
+
+
+def test_every_agent_of_a_setup_gets_its_own_model_under_its_own_name() -> None:
+    """One block for each provider with all its models: that is the name opencode writes
+    into its records, and by it the tokens find their price."""
+    lead = make_card("openrouter/anthropic/claude-sonnet-5.6")
+    cheap = make_card("openrouter/deepseek/deepseek-v4")
+    local = make_card("lm-studio/qwen3.6:35b")
+    agents = {
+        "doc-master": cheap.full_name,
+        "impl/code-writer": local.full_name,
+        "manager": lead.full_name,
+    }
+    use_cards(lead, [cheap, local], agents)
+    config = _config(
+        lead.full_name,
+        base_urls={
+            "openrouter": "http://s:4545/api/v1",
+            "lm-studio": "http://s:4546/v1",
+        },
+        has_setup=True,
+        reasoning_effort="high",
+    )
+    assert config["model"] == config["small_model"] == lead.full_name
+    assert config["agents"] == {name: {"model": m} for name, m in agents.items()}
+    assert {p: b["settings"]["baseURL"] for p, b in config["providers"].items()} == {
+        "openrouter": "http://s:4545/api/v1",
+        "lm-studio": "http://s:4546/v1",
+    }
+    models = config["providers"]["openrouter"]["models"]
+    assert set(models) == {lead.model, cheap.model}
+    effort = {
+        m: b["capabilities"]["reasoning"].get("effort") for m, b in models.items()
+    }
+    assert effort == {lead.model: ["high"], cheap.model: None}
+
+
+def test_an_agent_without_a_card_for_its_model_is_refused() -> None:
+    with pytest.raises(ModelCardError, match="the model of gather"):
+        use_cards(make_card(), [], {"gather": "a/b"})

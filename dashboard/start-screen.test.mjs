@@ -14,12 +14,13 @@ const MODELS = {
   ],
   box: [{ id: "local-model", name: "local-model", context: null, output: null, price: none, own: false }],
 };
-let calls, providers, answers;
+let calls, providers, answers, setups;
 let usual = "off";
 
 beforeEach(async () => {
   calls = [];
   answers = {};
+  setups = [];
   providers = [
     { id: "router", name: "Router", base_url: "https://r/v1", key: "ROUTER_API_KEY", key_source: null, own: false },
     { id: "box", name: "My Box", base_url: "http://localhost:1/v1", key: null, key_source: null, own: true },
@@ -31,6 +32,7 @@ beforeEach(async () => {
     const out = answers[route]?.(body)
       ?? (route === "/api/providers" && !body ? { ok: true, providers, key_names: ["MY_KEY"], harnesses: [{ id: "opencode", name: "opencode", version: "2.7.0" }], helpers: usual }
         : route === "/api/models" && !body ? { ok: true, models: MODELS[new URL(path, "http://x").searchParams.get("provider")] ?? [], error: null }
+          : route === "/api/setups" ? { ok: true, setups }
           : route === "/api/challenges" ? { challenges: [{ id: "backgammon", name: "backgammon", ready: true }] }
             : { ok: true });
     return { ok: out.ok !== false, status: 200, json: async () => out };
@@ -188,6 +190,84 @@ test("helpers at once: the usual number stands there until one is chosen, and on
   await click("helpers", "off");
   await click("go");
   assert.deepEqual(sent("/api/run/preview").map((b) => b.helpers), [undefined, "4", "off"]);
+});
+
+const READY = { ready: true, holds: true, lines: [], notes: [], arrived: ["`codegraph` with 4 tools", "helper `gather`"] };
+const LOOP = { name: "my-loop", problem: null, harness: "opencode", helpers: [{ id: "gather" }], usual_helpers: "3", check: READY, checking: null };
+async function withModel() {
+  await click("tab", "custom");
+  await type("custom.base_url", "http://h/v1");
+  await type("custom.id", "m");
+}
+
+test("tools: your folders stand there by name, with what is known about each", async () => {
+  // Nothing in setups/ yet: the screen says where it goes.
+  assert.match(screen(), /data-value="folder" disabled title="put one into setups\/ first/);
+  setups = [LOOP, { ...LOOP, name: "for-pi", harness: "pi" }, { ...LOOP, name: "half", problem: "install.sh is missing", check: null }];
+  openStart();
+  await settled();
+  assert.match(screen(), /data-value="for-pi" disabled title="made for pi"/);
+  const pressed = () => /aria-pressed="true" data-start="helpers" data-value="(\w+)"/.exec(screen())[1];
+  const before = pressed();
+  await click("tools", "my-loop");
+  assert.match(text(), /✓ Ready: codegraph with 4 tools, helper gather gather runs on the model above/);
+  // A setup with helpers brings its own usual number; one that was chosen by hand stays.
+  if (before !== "off") assert.equal(pressed(), before);
+  setups = [{ ...LOOP, check: { ...READY, holds: false } }];
+  openStart();
+  await settled();
+  assert.match(text(), /Changed since its last check\. START checks it first, or check again/);
+  setups = [{ ...LOOP, check: { ...READY, ready: false, lines: ["its tool `x` doesn't start: no"] } }];
+  openStart();
+  await settled();
+  assert.match(text(), /its tool `x` doesn&#39;t start: no|its tool `x` doesn't start: no/);
+  setups = [{ ...LOOP, problem: "install.sh is missing" }];
+  openStart();
+  await settled();
+  assert.match(text(), /install\.sh is missing/);
+  await withModel();
+  await click("command");
+  assert.match(text(), /TOOLS=my-loop/);
+  await click("tools", "");
+  await click("command");
+  assert.doesNotMatch(text(), /TOOLS=/);
+});
+
+test("START with a folder: one that isn't checked as it is now is checked first", async () => {
+  setups = [{ ...LOOP, check: null }];
+  openStart();
+  await settled();
+  await click("tools", "my-loop");
+  await withModel();
+  answers["/api/run/preview"] = () => ({ ok: true, token: "t", setup: { name: "my-loop", check: setups[0].check } });
+  answers["/api/preflight"] = () => ({ verdict: "go", checks: [] });
+  answers["/api/run/start"] = () => ({ ok: true, run: "t/r::0" });
+  answers["/api/setups/check"] = () => { setups = [{ ...LOOP, check: { ...READY, ready: false, lines: ["the skill `x` never reaches the model"] } }]; return { ok: true }; };
+  await click("go");
+  assert.match(text(), /Tools the skill `x` never reaches the model/);
+  assert.deepEqual(sent("/api/run/start"), [], "what isn't ready doesn't start");
+
+  // Known to be wrong as it is now: said at once, without checking again.
+  calls = [];
+  await click("close");
+  openStart();
+  await settled();
+  await click("go");
+  assert.match(text(), /Tools the skill `x` never/);
+  assert.deepEqual(sent("/api/setups/check"), []);
+
+  setups = [{ ...LOOP, check: { ...READY, holds: false } }];
+  answers["/api/setups/check"] = () => { setups = [LOOP]; return { ok: true }; };
+  await click("close");
+  openStart();
+  await settled();
+  await click("go");
+  assert.match(text(), /Tools my-loop: everything arrives.*Start the run is going/);
+  assert.equal(sent("/api/run/start")[0].tools, "my-loop");
+  await click("close");
+  openStart();
+  await settled();
+  await click("tools", "");
 });
 
 test("wrong input never reaches the checks: it is said beside the fields", async () => {

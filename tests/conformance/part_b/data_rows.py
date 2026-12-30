@@ -18,6 +18,8 @@ Run with::
 from __future__ import annotations
 
 import json
+import os
+import pwd
 import re
 import subprocess
 import sys
@@ -1555,7 +1557,18 @@ def row_o15_helper() -> dict[str, Any]:
 
 # ── O16 helper: forbidden strings / old doors / person+machine paths ────────
 # Built from pieces so this scanner's own source never matches its grep.
-_O16_PERSON_RE = "je" + "rry" + "|" + "je" + "rrysmith" + "|" + "/Us" + "ers/"
+
+
+def _names_of_whoever_runs_this() -> list[str]:
+    """Taken from the computer, so the project never holds one, not even in pieces."""
+    me = pwd.getpwuid(os.getuid())
+    return sorted({n for n in (me.pw_name, *me.pw_gecos.split()) if len(n) > 3})
+
+
+#: Nobody's name and no folder of anybody's computer belongs in the project.
+_O16_PERSON_RE = "|".join(
+    (*map(re.escape, _names_of_whoever_runs_this()), "/Users/[a-z]")
+)
 _O16_FROZEN_PREFIXES = ("grader/", "task/", "images/grader/")
 
 

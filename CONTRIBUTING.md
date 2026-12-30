@@ -46,7 +46,7 @@ most of them.
 ## Other ways in
 
 - **Put a harness on the dyno** and share the result: what changed, the fingerprints, the runs.
-  [docs/variants.md](docs/variants.md).
+  Your tools go in as a folder: [docs/setups.md](docs/setups.md).
 - **Write a new challenge.** Start from [challenges/TEMPLATE](challenges/TEMPLATE/README.md). A good challenge
   is something capable developers know how to build, big enough to need real work, and checkable without
   judgement.

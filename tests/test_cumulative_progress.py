@@ -413,7 +413,8 @@ def test_progress_vector_reports_absent_contention_seams() -> None:
         assert seam in persisted_seams
 
 
-def test_progress_vector_to_dict_reports_unresolved_late_on_seams() -> None:
+def test_progress_vector_to_dict_never_reports_late_on_seams() -> None:
+    """The retired B-only branch is gone: to_dict excludes the construction-deferred seams for every variant."""
     progress = ProgressVector(
         problems_before=1,
         problems_after=0,
@@ -428,9 +429,9 @@ def test_progress_vector_to_dict_reports_unresolved_late_on_seams() -> None:
 
     seams = progress.to_dict()["missing_telemetry_seams"]
 
-    assert "consumer_injected_count" in seams
-    assert "accepted_count" in seams
-    assert "extraction_candidate_count" in seams
+    assert "consumer_injected_count" not in seams
+    assert "accepted_count" not in seams
+    assert "extraction_candidate_count" not in seams
 
 
 def test_progress_vector_still_reports_genuinely_absent_immediate_seam() -> None:

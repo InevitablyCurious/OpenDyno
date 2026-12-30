@@ -14,7 +14,7 @@ REPO = Path(__file__).resolve().parents[2]
 
 # THE ONE SANCTIONED REBUILD. Named identically everywhere a check tells an
 # operator to rebuild, because it is the only build that records what the image
-# was made from — see harness/worker_image.py.
+# layers were made from — see harness/container_images.py.
 REBUILD_CMD = "press Refresh worker in the ☰ menu"
 
 

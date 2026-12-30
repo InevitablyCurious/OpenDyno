@@ -33,9 +33,7 @@ from harness.harness_contract import (
 )
 from harness.helpers_setting import resolve_helpers_setting
 from harness.model_card import read_card, use_card
-from harness.worker_image import pinned_opencode_version
-
-_WORKER_DIR = _REPO_ROOT / "images" / "worker"
+from harness.harness_versions import OPENCODE_VERSION
 
 # What opencode 2.7.0 states about its helpers (RESEARCH-HELPERS B1/D7): the
 # helpers run in the background / detached and outlive the lead's turn, their
@@ -67,7 +65,7 @@ def _harness_statement(model: str) -> HarnessStatement:
     unknown the statement still reports the harness's fixed capabilities with
     ``self_compacts_at=None`` so the verdict never crashes the control plane.
     """
-    version = pinned_opencode_version(_WORKER_DIR)
+    version = OPENCODE_VERSION
     try:
         stmt = OpencodeHarness(None, model=model, version=version).statement
     except Exception:  # noqa: BLE001 — an unresolvable model has no self line
@@ -126,6 +124,11 @@ def main() -> int:
         metavar="FILE",
         help="the run's model card, '-' reads it from standard input (optional)",
     )
+    ap.add_argument(
+        "--setup-has-helpers",
+        action="store_true",
+        help="the run's setup brings helpers of its own",
+    )
     args = ap.parse_args()
 
     try:
@@ -134,7 +137,7 @@ def main() -> int:
             card = read_card(args.model_card)
             use_card(card)
             model = card.full_name
-        setting = resolve_helpers_setting()
+        setting = resolve_helpers_setting(setup_has_helpers=args.setup_has_helpers)
         compact = resolve_compact_above()
     except ValueError as exc:
         if args.json:

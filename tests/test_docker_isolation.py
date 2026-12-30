@@ -24,7 +24,8 @@ from harness.adapters.docker_worker import (
     image_exists,
     worker_image_fingerprint,
 )
-from harness.variant_slot import is_secret_name
+from harness.container_images import BOX_IMAGE
+from harness.egress import ModelRoute
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -39,6 +40,7 @@ REQUIRES_DOCKER = pytest.mark.skipif(
 
 TEST_MODEL_UPSTREAM = "http://host.docker.internal:8789"
 TEST_MODEL_KEY = "test-ephemeral-token"
+TEST_ROUTES = (ModelRoute(4545, TEST_MODEL_UPSTREAM, TEST_MODEL_KEY),)
 
 
 def _run(
@@ -172,8 +174,7 @@ def _started_cell(worktree: Path, *, variant: str) -> DockerCell:
             worktree=worktree,
             variant=variant,
             container_name=_unique_container_name(),
-            model_upstream=TEST_MODEL_UPSTREAM,
-            model_key=TEST_MODEL_KEY,
+            routes=TEST_ROUTES,
             serve_host_port=_cell_serve_host_port(),
         )
     )
@@ -240,16 +241,6 @@ def _worktree_listing(cell: DockerCell) -> set[str]:
     return out
 
 
-def _container_env(cell: DockerCell) -> dict[str, str]:
-    env_map: dict[str, str] = {}
-    for line in _run(cell.exec_argv(["printenv"]), timeout_s=30).stdout.splitlines():
-        if "=" not in line:
-            continue
-        key, value = line.split("=", 1)
-        env_map[key] = value
-    return env_map
-
-
 def _contains_pair(argv: list[str], left: str, right: str) -> bool:
     for idx, item in enumerate(argv[:-1]):
         if item == left and argv[idx + 1] == right:
@@ -257,18 +248,46 @@ def _contains_pair(argv: list[str], left: str, right: str) -> bool:
     return False
 
 
-def test_a_cell_without_a_key_for_its_endpoint_is_refused(tmp_path: Path) -> None:
+def _capture_docker_runs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> list[tuple[list[str], dict[str, str]]]:
+    """Record each `docker run` argv and subprocess env (rm calls tolerated)."""
+    runs: list[tuple[list[str], dict[str, str]]] = []
+
+    def _fake_run(
+        argv: list[str], **kwargs: object
+    ) -> subprocess.CompletedProcess[str]:
+        if len(argv) >= 2 and argv[0] == "docker" and argv[1] == "run":
+            env_payload = kwargs.get("env", {})
+            assert isinstance(env_payload, dict)
+            runs.append((list(argv), dict(env_payload)))
+            return subprocess.CompletedProcess(
+                argv, 0, stdout="fake-container-id\n", stderr=""
+            )
+        if len(argv) >= 2 and argv[0] == "docker" and argv[1] == "rm":
+            return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+        raise AssertionError(f"unexpected docker invocation: {argv!r}")
+
+    monkeypatch.setattr(
+        "harness.adapters.docker_worker.ensure_network", lambda *_, **__: None
+    )
+    monkeypatch.setattr("harness.adapters.docker_worker._host_uid", lambda: 501)
+    monkeypatch.setattr("harness.adapters.docker_worker._host_gid", lambda: 20)
+    monkeypatch.setattr("harness.adapters.docker_worker.subprocess.run", _fake_run)
+    return runs
+
+
+def test_a_cell_without_a_way_to_its_model_is_refused(tmp_path: Path) -> None:
     cell = DockerCell(
         DockerCellConfig(
-            worktree=tmp_path / "missing-key-worktree",
+            worktree=tmp_path / "no-route-worktree",
             variant="a",
-            container_name="bench-cell-missing-key",
-            model_upstream=TEST_MODEL_UPSTREAM,
-            model_key=None,
+            container_name="bench-cell-no-route",
+            egress_host="bench-egress-no-route",
         )
     )
 
-    with pytest.raises(ValueError, match="no key for its model endpoint"):
+    with pytest.raises(ValueError, match="no route to a model"):
         cell.__enter__()
 
 
@@ -279,8 +298,7 @@ def test_exec_argv_includes_stdin_forwarding_flag(tmp_path: Path) -> None:
             worktree=tmp_path / "exec-argv-worktree",
             variant="a",
             container_name=container_name,
-            model_upstream=TEST_MODEL_UPSTREAM,
-            model_key=TEST_MODEL_KEY,
+            routes=TEST_ROUTES,
         )
     )
 
@@ -290,64 +308,44 @@ def test_exec_argv_includes_stdin_forwarding_flag(tmp_path: Path) -> None:
     assert cmd[6:] == ["opencode", "run", "--help"]
 
 
-def test_the_worker_gets_the_endpoints_key_by_name_never_in_argv(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
+def test_the_keys_go_to_our_own_sidecar_and_nowhere_else(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    another_host_key = "sk-local-host-test-key"
-    captured: dict[str, object] = {}
-
-    def _fake_run(
-        argv: list[str], **kwargs: object
-    ) -> subprocess.CompletedProcess[str]:
-        if len(argv) >= 2 and argv[0] == "docker" and argv[1] == "run":
-            captured["argv"] = list(argv)
-            env_payload = kwargs.get("env", {})
-            assert isinstance(env_payload, dict)
-            captured["env"] = dict(env_payload)
-            return subprocess.CompletedProcess(
-                argv, 0, stdout="fake-container-id\n", stderr=""
-            )
-        if len(argv) >= 2 and argv[0] == "docker" and argv[1] == "rm":
-            return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
-        raise AssertionError(f"unexpected docker invocation: {argv!r}")
-
-    monkeypatch.setenv("BENCH_MODEL_API_KEY", another_host_key)
-    monkeypatch.setattr(
-        "harness.adapters.docker_worker.ensure_network", lambda *_: None
+    """Never in a command line (every process list shows those), never in the agent's
+    container, and never in an image that somebody's install.sh could have changed."""
+    runs = _capture_docker_runs(monkeypatch)
+    routes = (
+        ModelRoute(4545, "https://openrouter.ai", "key-of-the-lead"),
+        ModelRoute(4546, "http://host.docker.internal:11434", None),
+        ModelRoute(4547, "https://example.com", "key-of-a-helper"),
     )
-    monkeypatch.setattr("harness.adapters.docker_worker._host_uid", lambda: 501)
-    monkeypatch.setattr("harness.adapters.docker_worker._host_gid", lambda: 20)
-    monkeypatch.setattr("harness.adapters.docker_worker.subprocess.run", _fake_run)
-
     cell = DockerCell(
         DockerCellConfig(
-            worktree=tmp_path / "argv-key-worktree",
+            worktree=tmp_path / "keys-worktree",
             variant="a",
-            container_name="bench-cell-argv-key",
-            model_upstream=TEST_MODEL_UPSTREAM,
-            model_key=TEST_MODEL_KEY,
+            container_name="bench-cell-keys",
+            image="opendyno-setup:somebody-elses",
+            egress_host="bench-egress-keys",
+            routes=routes,
         )
     )
-
     try:
         cell.__enter__()
     finally:
         cell.teardown()
 
-    assert "argv" in captured
-    assert "env" in captured
-    run_argv = captured["argv"]
-    run_env = captured["env"]
-    assert isinstance(run_argv, list)
-    assert isinstance(run_env, dict)
-
-    assert _contains_pair(run_argv, "-e", "BENCH_MODEL_API_KEY")
-    assert all(not part.startswith("BENCH_MODEL_API_KEY=") for part in run_argv)
-    for key in (TEST_MODEL_KEY, another_host_key):
-        assert all(key not in part for part in run_argv)
-
-    assert run_env.get("BENCH_MODEL_API_KEY") == TEST_MODEL_KEY
+    (sidecar_argv, sidecar_env), (worker_argv, worker_env) = runs
+    assert _contains_pair(sidecar_argv, "-e", "BENCH_UPSTREAMS")
+    assert json.loads(sidecar_env["BENCH_UPSTREAMS"]) == [
+        {"port": r.port, "origin": r.origin, "key": r.key} for r in routes
+    ]
+    assert BOX_IMAGE in sidecar_argv
+    assert "opendyno-setup:somebody-elses" not in sidecar_argv
+    assert "opendyno-setup:somebody-elses" in worker_argv
+    for key in ("key-of-the-lead", "key-of-a-helper"):
+        assert not any(key in part for part in [*sidecar_argv, *worker_argv])
+        assert not any(key in str(value) for value in worker_env.values())
+        assert key not in repr(cell.config)
 
 
 def test_egress_sidecar_mounts_loop_kill_marker_dir(
@@ -384,8 +382,7 @@ def test_egress_sidecar_mounts_loop_kill_marker_dir(
             worktree=worktree,
             variant="a",
             container_name="bench-cell-loop-kill-marker",
-            model_upstream=TEST_MODEL_UPSTREAM,
-            model_key=TEST_MODEL_KEY,
+            routes=TEST_ROUTES,
             egress_host="bench-egress-loop-kill-marker",
         )
     )
@@ -443,8 +440,7 @@ def test_kill_worker_processes_is_a_noop_preserving_serve_without_container_rm(
             worktree=tmp_path / "process-kill-worktree",
             variant="a",
             container_name=container_name,
-            model_upstream=TEST_MODEL_UPSTREAM,
-            model_key=TEST_MODEL_KEY,
+            routes=TEST_ROUTES,
         ),
         progress=progress_lines.append,
     )
@@ -480,8 +476,7 @@ def test_force_kill_still_tears_down_with_docker_rm_f(
             worktree=tmp_path / "force-kill-worktree",
             variant="a",
             container_name=container_name,
-            model_upstream=TEST_MODEL_UPSTREAM,
-            model_key=TEST_MODEL_KEY,
+            routes=TEST_ROUTES,
         ),
         progress=progress_lines.append,
     )
@@ -538,8 +533,7 @@ def test_teardown_captures_worker_logs_before_container_rm(
             worktree=tmp_path / "capture-order-worktree",
             variant="a",
             container_name=container_name,
-            model_upstream=TEST_MODEL_UPSTREAM,
-            model_key=TEST_MODEL_KEY,
+            routes=TEST_ROUTES,
             worker_logs_dir=worker_logs_dir,
         ),
         progress=progress_lines.append,
@@ -613,8 +607,7 @@ def test_teardown_cp_failure_is_logged_and_rm_still_runs(
             worktree=tmp_path / "capture-failure-worktree",
             variant="a",
             container_name=container_name,
-            model_upstream=TEST_MODEL_UPSTREAM,
-            model_key=TEST_MODEL_KEY,
+            routes=TEST_ROUTES,
             worker_logs_dir=worker_logs_dir,
         ),
         progress=progress_lines.append,
@@ -660,8 +653,7 @@ def test_teardown_skips_capture_when_worker_logs_dir_is_none(
             worktree=tmp_path / "capture-skip-worktree",
             variant="a",
             container_name=container_name,
-            model_upstream=TEST_MODEL_UPSTREAM,
-            model_key=TEST_MODEL_KEY,
+            routes=TEST_ROUTES,
             worker_logs_dir=None,
         ),
         progress=progress_lines.append,
@@ -771,17 +763,11 @@ def test_fresh_cell_isolation_between_distinct_worktrees(tmp_path: Path) -> None
 
 
 @REQUIRES_DOCKER
-def test_no_seed_keystore_corpus_env_or_mounts_in_either_variant(
+def test_no_seed_keystore_corpus_env_or_mounts(
     tmp_path_factory: pytest.TempPathFactory,
 ) -> None:
-    """Neither variant may see identity seed, keystore, or corpus material — not
-    as container env, not as a mount source. Generic isolation, asserted for
-    the B and A variant alike.
-
-    The env check is the GENERAL credential-shape rule
-    (``harness.variant_slot.is_secret_name``), not a list of one project's brand
-    names: any name shaped like identity or secret material is refused, so a
-    rename cannot quietly weaken the guard."""
+    """The cell may not see identity seed, keystore, or corpus material as a
+    mount source. Generic isolation."""
     _require_worker_image()
 
     # A NEUTRAL tmp dir, never `tmp_path`: pytest names `tmp_path` after the
@@ -789,92 +775,16 @@ def test_no_seed_keystore_corpus_env_or_mounts_in_either_variant(
     # "corpus") its mount assertions forbid, so the worktree path tripped its
     # own check.
     root = tmp_path_factory.mktemp("isolation")
-    worktree_variant_b = root / "worktree-variant-b"
-    worktree_variant_a = root / "worktree-variant-a"
-    worktree_variant_b.mkdir(parents=True, exist_ok=True)
-    worktree_variant_a.mkdir(parents=True, exist_ok=True)
+    worktree = root / "worktree"
+    worktree.mkdir(parents=True, exist_ok=True)
 
-    with _started_cell(worktree_variant_b, variant="b") as b_cell:
-        b_env = _container_env(b_cell)
-        # OPENCODE_SERVER_PASSWORD is the harness's own per-cell random serve
-        # secret (2.7.0 requires it; never an operator credential). It is the
-        # one credential-shaped name a cell carries; every other env name must
-        # still pass the shape rule.
-        for env_name in (name for name in b_env if name != "OPENCODE_SERVER_PASSWORD"):
-            assert not is_secret_name(env_name), (
-                f"variant B cell env carries credential-shaped name {env_name!r}"
-            )
-
-        mounts_b = _inspect_mounts(b_cell.container_name)
-        _assert_mounts_are_only_worktree_and_settings(mounts_b, worktree_variant_b)
-
-        for mount in mounts_b:
+    with _started_cell(worktree, variant="a") as cell:
+        mounts = _inspect_mounts(cell.container_name)
+        _assert_mounts_are_only_worktree_and_settings(mounts, worktree)
+        for mount in mounts:
             source_text = str(mount.get("Source", "")).lower()
             assert "keystore" not in source_text
             assert "corpus" not in source_text
-
-    with _started_cell(worktree_variant_a, variant="a") as a_cell:
-        a_env = _container_env(a_cell)
-        for env_name in (name for name in a_env if name != "OPENCODE_SERVER_PASSWORD"):
-            assert not is_secret_name(env_name), (
-                f"variant A cell env carries credential-shaped name {env_name!r}"
-            )
-
-        mounts_a = _inspect_mounts(a_cell.container_name)
-        _assert_mounts_are_only_worktree_and_settings(mounts_a, worktree_variant_a)
-        for mount in mounts_a:
-            source_text = str(mount.get("Source", "")).lower()
-            assert "keystore" not in source_text
-            assert "corpus" not in source_text
-
-
-def test_credential_shape_rule_supersedes_the_old_brand_deny_list() -> None:
-    """The isolation guard must be a credential-SHAPE rule, never weaker than
-    the literal brand list it replaced.
-
-    The old guard named one project's secret env vars and asserted their
-    absence; renaming them left it passing vacuously. This pins the general
-    rule two ways: every name the old deny-list refused is still refused (so
-    the new rule is a superset, including under other brands), and the names a
-    cell legitimately forwards are not refused (so it does not over-catch).
-    Pure unit — no docker, no image, so CI always exercises it.
-    """
-    refused = (
-        # The old literal deny-list, kept as regression cases.
-        "OKP_IDENTITY_SEED_HEX",
-        "OKP_KEYSTORE_PATH",
-        "OKP_CORPUS_PATH",
-        "OKP_CORPUS_FILE",
-        "OKP_SEED",
-        # Same shapes under other brands: the rule must not depend on "OKP".
-        "EXAMPLE_KEYSTORE_PATH",
-        "EXAMPLE_SEED",
-        "EXAMPLE_CORPUS_PATH",
-        "ACME_IDENTITY_SEED_HEX",
-        "MY_MNEMONIC",
-        "SOME_PASSPHRASE",
-        "CORPUS_PATH",
-        "PRIVATE_KEY",
-    )
-    for env_name in refused:
-        assert is_secret_name(env_name), (
-            f"credential-shaped name must be refused as cell env: {env_name!r}"
-        )
-
-    forwarded = (
-        "BENCH_MODEL_API_KEY",
-        "OPENROUTER_API_KEY",
-        "HONCHO_API_KEY",
-        "HONCHO_BASE_URL",
-        "HONCHO_WORKSPACE_ID",
-        "OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX",
-        "AUTH_USE_AUTH",
-        "LLM_OPENAI_API_KEY",
-    )
-    for env_name in forwarded:
-        assert not is_secret_name(env_name), (
-            f"legitimately forwarded setting must not be refused: {env_name!r}"
-        )
 
 
 @REQUIRES_DOCKER
@@ -906,17 +816,14 @@ def test_image_and_run_argv_do_not_embed_secrets(tmp_path: Path) -> None:
         ["docker", "history", "--no-trunc", WORKER_IMAGE], timeout_s=30
     ).stdout
     red_flags = (
-        "BENCH_MODEL_API_KEY=",
         "OKP_IDENTITY_SEED_HEX=",
         "OKP_KEYSTORE_PATH=",
         "OKP_SEED=",
-        "--build-arg BENCH_MODEL_API_KEY",
     )
     for marker in red_flags:
         assert marker not in history_out
 
     for env_name in (
-        "BENCH_MODEL_API_KEY",
         "OKP_IDENTITY_SEED_HEX",
         "OKP_KEYSTORE_PATH",
     ):
@@ -930,14 +837,12 @@ def test_image_and_run_argv_do_not_embed_secrets(tmp_path: Path) -> None:
         worktree=worktree,
         variant="a",
         container_name="bench-cell-argv-check",
-        model_upstream=TEST_MODEL_UPSTREAM,
-        model_key=TEST_MODEL_KEY,
+        routes=TEST_ROUTES,
     )
     run_argv = _build_run_argv(
         config=cfg, worktree=worktree, uid=1000, gid=1000, variant="a"
     )
-    assert _contains_pair(run_argv, "-e", "BENCH_MODEL_API_KEY")
-    assert all(not part.startswith("BENCH_MODEL_API_KEY=") for part in run_argv)
+    assert not any(TEST_MODEL_KEY in part for part in run_argv)
 
 
 def test_gate_oracle_runs_in_its_own_image_never_the_cell_s() -> None:
@@ -1033,8 +938,7 @@ def test_run_argv_makes_home_and_tmp_writable_tmpfs_mode_1777() -> None:
         worktree=Path("/tmp/argv-mode-check"),
         variant="a",
         container_name="bench-cell-mode-check",
-        model_upstream=TEST_MODEL_UPSTREAM,
-        model_key=TEST_MODEL_KEY,
+        routes=TEST_ROUTES,
     )
     argv = _build_run_argv(
         config=cfg, worktree=cfg.worktree, uid=501, gid=20, variant="a"
@@ -1059,8 +963,7 @@ def test_run_argv_redirects_xdg_state_into_writable_home_and_loads_per_cell_conf
         worktree=Path("/tmp/argv-xdg-check"),
         variant="a",
         container_name="bench-cell-xdg-check",
-        model_upstream=TEST_MODEL_UPSTREAM,
-        model_key=TEST_MODEL_KEY,
+        routes=TEST_ROUTES,
     )
     argv = _build_run_argv(
         config=cfg, worktree=cfg.worktree, uid=501, gid=20, variant="a"

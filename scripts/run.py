@@ -5,6 +5,7 @@
     make run URL=http://localhost:11434/v1 MODEL=qwen3.6:35b CONTEXT=131072
     make runs                          every run and its result
     make run-stop RUN=<name>           stop one, with the name make runs shows
+    make check TOOLS=my-loop           does everything in setups/my-loop arrive?
     make providers                     the Provider List, and which keys are set
     make models PROVIDER=openrouter FIND=claude
 
@@ -20,6 +21,7 @@ import json
 import math
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 from typing import Any
@@ -43,6 +45,7 @@ SETTINGS = {
     },
     "runs": set(),
     "run-stop": {"RUN"},
+    "check": {"TOOLS"},
     "providers": set(),
     "models": {"PROVIDER", "FIND"},
 }
@@ -124,11 +127,58 @@ def wanted(settings: dict[str, str]) -> dict[str, Any]:
     }
 
 
+def _setups() -> dict[str, dict[str, Any]]:
+    return {s["name"]: s for s in ask("/api/setups")["setups"]}
+
+
+def _said(setup: dict[str, Any]) -> str:
+    """How a setup's last check came out, in words."""
+    check = setup["check"]
+    if not check or not check["holds"]:
+        return setup["problem"] or "not checked as it is now"
+    if check["ready"]:
+        return "READY: " + (", ".join(check["arrived"]) or "nothing in it")
+    return "NOT READY\n" + "\n".join(f"  {line}" for line in check["lines"])
+
+
+def checked(name: str) -> dict[str, Any]:
+    """Check a setup, say on the way what is going on, and return it with its result."""
+    ask("/api/setups/check", {"name": name})
+    step = None
+    while (going := _setups()[name]["checking"]) is not None:
+        if going["step"] != step:
+            step = going["step"]
+            print(f"{name}: {step} …", file=sys.stderr, flush=True)
+        time.sleep(1)
+    return _setups()[name]
+
+
+def check(settings: dict[str, str]) -> tuple[Any, str]:
+    name = settings.get("TOOLS")
+    if not name:
+        setups = _setups()
+        lines = [f"{n}: {_said(s)}" for n, s in setups.items()]
+        return list(setups.values()), "\n".join(lines) or (
+            "No setups yet. docs/setups.md says how to make one."
+        )
+    setup = checked(name)
+    notes = "".join(f"\nnote: {note}" for note in setup["check"]["notes"])
+    if not setup["check"]["ready"]:
+        raise Refused(_said(setup) + notes)
+    return setup, _said(setup) + notes
+
+
 def run(settings: dict[str, str]) -> tuple[Any, str]:
     request = wanted(settings)
     seen = ask("/api/run/preview", request)
     if settings.get("PREVIEW"):
         return seen, seen["restatement"]
+    if (setup := seen.get("setup")) and not (setup["check"] or {}).get("holds"):
+        setup = checked(setup["name"])
+    if setup and not setup["check"]["ready"]:
+        raise Refused(
+            f"{setup['name']} is " + "\n".join(["NOT READY", *setup["check"]["lines"]])
+        )
     ready = ask("/api/preflight", {"model": request["model"]})
     if ready.get("verdict") != "go":
         failed = [c for c in ready.get("checks", []) if c.get("status") == "fail"]
@@ -170,7 +220,8 @@ def runs(_settings: dict[str, str]) -> tuple[Any, str]:
         minutes = "" if r["seconds"] is None else f"{round(r['seconds'] / 60)} min"
         numbers = ", ".join(filter(None, [cost, tokens, turns, minutes]))
         lines.append(
-            f"{r['run']}\n  {r['model']} on {r['harness'] or '?'}: {_outcome(r)}\n"
+            f"{r['run']}\n  {r['model']} on {r['harness'] or '?'}"
+            f"{' with ' + r['setup'] if r['setup'] else ''}: {_outcome(r)}\n"
             f"  {numbers}\n  fingerprint {r['fingerprint'] or 'not recorded'}"
         )
     return results, "\n\n".join(lines) or "No runs yet."
@@ -223,6 +274,7 @@ COMMANDS = {
     "run": run,
     "runs": runs,
     "run-stop": run_stop,
+    "check": check,
     "providers": providers,
     "models": models,
 }

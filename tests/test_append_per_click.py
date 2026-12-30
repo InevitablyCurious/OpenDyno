@@ -2,8 +2,8 @@
 
 A run's identity is its cell — variant, model, provider pin — not a position in a
 schedule someone planned before the work existed. So nothing here counts
-rounds: N cells of one configuration is N clicks, and a B cell is ONE
-measurement per trigger.
+rounds: N cells of one configuration is N clicks, and the one run variant is
+``"a"``.
 
 The append ordinal (``sequence_index``) is the log's length, which makes it
 contiguous and 0-based for free — the invariant every cell address depends on
@@ -50,25 +50,25 @@ def test_the_model_and_pin_come_from_the_roster_entry() -> None:
         RosterEntry(model="p/a", role="candidate", provider_pin="pinned-provider")
     ]
 
-    appended = append_session(entries, existing=[], variant="b")
+    appended = append_session(entries, existing=[], variant="a")
 
     assert (appended.model, appended.provider_pin) == ("p/a", "pinned-provider")
     assert appended.roster_index == 0
 
 
-def test_the_variant_is_the_callers_choice_at_click_time() -> None:
+def test_the_variant_is_a_and_anything_else_is_refused() -> None:
     a = append_session(roster("p/a"), existing=[], variant="a")
-    b = append_session(roster("p/a"), existing=[], variant="b")
-
     assert (a.variant, a.phase_group) == ("a", "a_baseline")
-    assert (b.variant, b.phase_group) == ("b", "b")
-    # Nothing about the A cell constrains where a B cell may go.
-    both = append_session(roster("p/a"), existing=[a], variant="b")
-    assert both.sequence_index == 1
+
+    with pytest.raises(ValueError, match="variant must be one of"):
+        append_session(roster("p/a"), existing=[], variant="b")
+
+    second = append_session(roster("p/a"), existing=[a], variant="a")
+    assert second.sequence_index == 1
 
 
-@pytest.mark.parametrize("bad", ["", "rounds", None, "both"])
-def test_a_variant_that_is_not_a_or_b_fails_loudly(bad: Any) -> None:
+@pytest.mark.parametrize("bad", ["b", "", "rounds", None, "both"])
+def test_a_variant_that_is_not_a_fails_loudly(bad: Any) -> None:
     with pytest.raises(ValueError, match="variant must be one of"):
         append_session(roster("p/a"), existing=[], variant=bad)
 
@@ -117,13 +117,11 @@ def _sequencer(tmp_path: Path, runner: _SeqRunner) -> CumulativeSequencer:
     )
 
 
-def test_a_b_a_a_b_appends_five_cells_and_counts_three_a_two_b(
-    tmp_path: Path,
-) -> None:
+def test_five_a_clicks_append_five_cells(tmp_path: Path) -> None:
     """The click sequence the campaign is actually driven by."""
     runner = _SeqRunner()
     sequencer = _sequencer(tmp_path, runner)
-    variants = ["a", "b", "a", "a", "b"]
+    variants = ["a", "a", "a", "a", "a"]
 
     for expected_index, variant in enumerate(variants):
         appended = sequencer.append_cell(variant)
@@ -139,12 +137,7 @@ def test_a_b_a_a_b_appends_five_cells_and_counts_three_a_two_b(
     assert [record["sequence_index"] for record in records] == [0, 1, 2, 3, 4]
     assert [record["variant"] for record in records] == variants
     assert {record["phase"] for record in records} == {"DONE"}
-
-    a_cells = [record for record in records if record["variant"] == "a"]
-    b_cells = [record for record in records if record["variant"] == "b"]
-    assert (len(a_cells), len(b_cells)) == (3, 2)
-    # A B cell counts itself once: nothing pre-allocated a budget for it.
-    assert len({record["sequence_index"] for record in b_cells}) == 2
+    assert {record["phase_group"] for record in records} == {"a_baseline"}
 
     assert sequencer.state()["totals"] == {
         "sessions": 5,
@@ -164,12 +157,12 @@ def test_one_click_appends_exactly_one_cell(tmp_path: Path) -> None:
     assert len(manifest["session_records"]) == 1
 
 
-def test_nothing_counts_rounds_so_a_long_b_variant_is_never_refused(
+def test_nothing_counts_rounds_so_a_long_run_is_never_refused(
     tmp_path: Path,
 ) -> None:
-    """A B variant follows the standard method for ANY number of rounds.
+    """A run follows the standard method for ANY number of rounds.
 
-    There is no plan whose length could cap the variant and no budget to run out
+    There is no plan whose length could cap the run and no budget to run out
     of: each of these 64 clicks appends its own cell and runs it. 64 is far
     beyond any historical limit — the point is that no code path counts rounds.
     """
@@ -177,7 +170,7 @@ def test_nothing_counts_rounds_so_a_long_b_variant_is_never_refused(
     sequencer = _sequencer(tmp_path, runner)
 
     for expected_index in range(64):
-        appended = sequencer.append_cell("b")
+        appended = sequencer.append_cell("a")
         assert appended.sequence_index == expected_index
         assert sequencer.step_until_done()["status"] == "done"
 

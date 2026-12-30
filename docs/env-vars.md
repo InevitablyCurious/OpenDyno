@@ -29,21 +29,9 @@ have a working default. A run also needs a model; it is chosen when the run is s
 | BENCH_ALLOW_MISSING_RUN_CONTEXT | off | let a cell start without its run context instead of refusing | harness/cumulative/run_context.py |
 
 `BENCH_COMPACT_ABOVE` is read from the process environment first, then the repo `.env`, then the default 70.
-`BENCH_HELPERS` is read the same way: process environment first, then the repo `.env`, then off.
+`BENCH_HELPERS` is read the same way: process environment first, then the repo `.env`, then off, or 3 for a run whose
+setup has helpers.
 What a start asks for (**Helpers at once** on the START screen, `HELPERS=` on the command line) goes before both.
-
-## The variant
-
-The older way to bring a change in, not offered by the start screen any more. [variants.md](variants.md) explains each one.
-
-| Name | Default | What it does | Read in |
-|---|---|---|---|
-| BENCH_PLUGIN_DIR | (unset: no plugin) | the plugin package baked into the worker image; variant B cells refuse to start without one | harness/worker_image.py |
-| BENCH_VARIANT_UPSTREAM | (unset) | the change's server, as the cell's sidecar reaches it (`scheme://host:port`) | harness/variant_slot.py, images/sidecar/egress-sidecar.js |
-| BENCH_VARIANT_ENV | (unset) | a file of the plugin's own `NAME=value` settings, handed to variant B cells by name | harness/variant_slot.py |
-| BENCH_VARIANT_READY_CMD | (unset) | a host command that exits 0 once the change's background work is done | harness/variant_hooks.py |
-| BENCH_VARIANT_READY_TIMEOUT_S | 1800 | how long the ready command may keep failing before the next cell is refused | harness/variant_hooks.py |
-| BENCH_VARIANT_COST_CMD | (unset) | a host command printing the change's running counters as one JSON object | harness/variant_hooks.py |
 
 ## Models and keys
 
@@ -107,5 +95,5 @@ The older way to bring a change in, not offered by the start screen any more. [v
 
 The worker and grader images set the usual runtime switches for opencode, Node, npm, apt and Playwright
 (`OPENCODE_CONFIG`, `OPENCODE_CONFIG_DIR`, `XDG_CONFIG_HOME`, `NODE_PATH`, `PLAYWRIGHT_BROWSERS_PATH`,
-`NPM_CONFIG_*`, `DEBIAN_FRONTEND`). See `images/worker/Dockerfile` and `images/grader/Dockerfile`; they are not
+`NPM_CONFIG_*`, `DEBIAN_FRONTEND`). See `images/box/Dockerfile`, `images/harness/Dockerfile` and `images/grader/Dockerfile`; they are not
 meant to be changed.

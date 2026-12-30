@@ -87,6 +87,7 @@ def test_the_inputs_carry_the_names_control_fingerprint_mjs_reads(
         allowed_models=("model-b", "model-a"),
         harness_version="2.7.0",
         model_card={"base_url": "http://x/v1", "price": {"in": 1.0}},
+        setup={"name": "my-loop", "digest": "d", "agents": {}, "cards": []},
     )
     src = (REPO / "control" / "fingerprint.mjs").read_text(encoding="utf-8")
     block = src[
@@ -95,7 +96,7 @@ def test_the_inputs_carry_the_names_control_fingerprint_mjs_reads(
         )
     ]
     names = re.findall(r'name: "([a-z_]+)"', block)
-    assert len(names) == 20
+    assert len(names) == 21
     assert sorted(values) == sorted(names)
     # The later inputs are pinned HERE, literally, as well as by the parity
     # assert above: parity alone would still pass if both files dropped one of
@@ -114,6 +115,7 @@ def test_the_inputs_carry_the_names_control_fingerprint_mjs_reads(
         "helper_models",
         "harness_version",
         "model_card",
+        "setup",
     } <= set(values)
     assert values["model_card"] == {"base_url": "http://x/v1", "price": {"in": 1.0}}
     assert values["helpers"] == "3"

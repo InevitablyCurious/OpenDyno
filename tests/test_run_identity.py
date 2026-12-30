@@ -27,6 +27,7 @@ import harness.adapters.docker_worker as docker_worker
 import harness.egress
 import harness.grader_run
 from harness.adapters.docker_worker import DockerCell, DockerCellConfig
+from harness.egress import ModelRoute
 
 #: One fixed label, two run-instances of the same model — the dangerous case:
 #: every name derived from the label ALONE would collide.
@@ -36,8 +37,9 @@ IDENTITY_B = "bbbb2222bbbb"
 
 REPORT_PATH = Path("/runs/a/cell-0000/attempt-1-report.json")
 
-TEST_MODEL_UPSTREAM = "http://host.docker.internal:8789"
-TEST_MODEL_KEY = "test-ephemeral-token"
+TEST_ROUTES = (
+    ModelRoute(4545, "http://host.docker.internal:8789", "test-ephemeral-token"),
+)
 
 
 def _container_name(label: str, run_identity: str) -> str:
@@ -51,8 +53,7 @@ def _cell_config(tmp_path: Path, run_identity: str) -> DockerCellConfig:
         worktree=tmp_path / f"worktree-{run_identity}",
         variant="a",
         container_name=_container_name(LABEL, run_identity),
-        model_upstream=TEST_MODEL_UPSTREAM,
-        model_key=TEST_MODEL_KEY,
+        routes=TEST_ROUTES,
     )
 
 

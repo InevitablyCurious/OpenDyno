@@ -370,6 +370,8 @@ export async function read(ctx) {
   // A card's run-level manifest.json is read once per run_dir: the cells of one
   // campaign share it, and `system_epoch`/`class` are properties of the run.
   const runManifestCache = new Map();
+  // The cell's fingerprint.json (its `values.setup` names the setup).
+  const fingerprintCache = new Map();
   const cards = [];
   for (const b of visible) {
     const modelDir = b.run_dir ? join(ctx.runsRoot, b.run_dir) : null;
@@ -448,6 +450,12 @@ export async function read(ctx) {
     const cellDir = b.live_path ? dirname(b.live_path) : null;
     const cost = await readV2Cost(cellDir);
     const epoch = str(systemEpoch);
+    // The setup the cell ran under, stated by the harness in fingerprint.json;
+    // absent (old run, or a live cell not yet fingerprinted) is null, never invented.
+    const fingerprint = cellDir
+      ? await memo(fingerprintCache, cellDir, () => readJson(join(cellDir, "fingerprint.json")))
+      : null;
+    const setup = str(fingerprint?.values?.setup?.name);
 
     cards.push({
       sort_key: b.sort_key,
@@ -462,6 +470,7 @@ export async function read(ctx) {
         // walk, which is what makes the lane disappear instead of shrinking.
         class: classifyRun({ relative: b.run_dir, systemEpoch: epoch }),
         model: b.model ?? man?.model ?? null,
+        setup,
         variant: b.variant ?? man?.variant ?? null,
         status,
         problems_before: man?.problems_before ?? graded?.first ?? null,

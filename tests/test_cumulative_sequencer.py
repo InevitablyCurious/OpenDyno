@@ -161,11 +161,11 @@ def test_step_until_done_walks_the_appended_cell_to_done(tmp_path: Path) -> None
     assert records[0]["complete_gate"] is True
 
 
-def test_a_b_a_a_b_walks_all_five_cells_to_done(tmp_path: Path) -> None:
+def test_five_clicked_cells_all_walk_to_done(tmp_path: Path) -> None:
     """Each click appends its own cell and runs to DONE; the log keeps the order."""
     runner = FakeRunner()
     sequencer = _make_sequencer(tmp_path, runner=runner)
-    variants = ["a", "b", "a", "a", "b"]
+    variants = ["a", "a", "a", "a", "a"]
 
     for expected_index, variant in enumerate(variants):
         appended = sequencer.append_cell(variant)
@@ -280,12 +280,12 @@ def test_gate_halt_on_the_next_clicked_cell_stops_that_cell_only(
     runner = FakeRunner(walk_gates_by_sequence={1: [_failing_walk_gate(ordinal=4)]})
     sequencer = _make_sequencer(tmp_path, runner=runner)
 
-    # First click: a clean A-baseline cell.
+    # First click: a clean cell.
     sequencer.append_cell("a")
     assert sequencer.step_until_done()["status"] == "done"
 
-    # Second click: a B cell whose walk gate stops it.
-    sequencer.append_cell("b")
+    # Second click: another cell whose walk gate stops it.
+    sequencer.append_cell("a")
     halted = sequencer.step_until_done()
 
     assert runner.phase_trace == [

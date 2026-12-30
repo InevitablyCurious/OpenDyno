@@ -32,14 +32,14 @@ class BenchmarkWave:
 
     ``tier`` is UNKNOWN/UNORDERED until registry evidence establishes bands;
     never invent a tier or ordering. ``models`` are the model slugs in this
-    wave (arbitrary interleaving supported). ``variants`` names the A/B
-    variants this wave exercises.
+    wave (arbitrary interleaving supported). ``variants`` names the variant
+    this wave exercises (defaults to the single supported variant ``"a"``).
     """
 
     wave_id: str
     models: tuple[str, ...]
     tier: str = "UNKNOWN"  # UNKNOWN/UNORDERED until registry evidence (D-BENCH-CONTRACT-2026-07 §10)
-    variants: tuple[str, ...] = ("a", "b")
+    variants: tuple[str, ...] = ("a",)
 
     def validate(self) -> None:
         """Validate this wave's structure. Raises RuntimeError on violation."""
@@ -60,6 +60,10 @@ class BenchmarkWave:
                 f"wave {self.wave_id!r} tier {self.tier!r} not in "
                 f"{{UNKNOWN, UNORDERED, CEILING, BRACKET, FLOOR}}"
             )
+        # ("a", "b") stays accepted here: harness/rosters.py still carries
+        # ("a", "b") on the default schedule wave and the frozen ladder rung
+        # (ladder_roster_fingerprint hashes the rung's variants), so narrowing
+        # this validation would reject the frozen roster data.
         for variant in self.variants:
             if variant not in ("a", "b"):
                 raise RuntimeError(
@@ -144,7 +148,7 @@ def parse_benchmark_schedule(payload: dict[str, Any]) -> BenchmarkSchedule:
             wave_id=str(w_raw.get("wave_id", "")).strip(),
             models=tuple(str(m) for m in w_raw.get("models", [])),
             tier=str(w_raw.get("tier", "UNKNOWN")) if w_raw.get("tier") else "UNKNOWN",
-            variants=tuple(str(m) for m in w_raw.get("variants", ("a", "b"))),
+            variants=tuple(str(m) for m in w_raw.get("variants", ("a",))),
         )
         wave.validate()  # validates in-place
         waves.append(wave)

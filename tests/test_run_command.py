@@ -150,6 +150,7 @@ def _row(**over: Any) -> dict[str, Any]:
         "run": "1/openrouter/m/run-1::0",
         "model": "a/m",
         "harness": "opencode@2.7.0",
+        "setup": None,
         "running": False,
         "passed": False,
         "ending": None,

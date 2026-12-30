@@ -116,6 +116,7 @@ export function emptyBoard() {
 
     run: {
       model: null,
+      setup: null,
       variant: null, // "b" | "a" | null
       cell_label: null,
       started_at: null,

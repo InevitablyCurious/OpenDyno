@@ -25,6 +25,7 @@ grading.py's grader_run imports.
 from __future__ import annotations
 
 import math
+import subprocess
 import tempfile
 import threading
 import time
@@ -51,6 +52,7 @@ from harness.harness_contract import (
 )
 from harness.helpers_gate import HelperGate
 from harness.helpers_watch import HelperWatch
+from harness.tool_dirs import note_tool_dirs
 from harness.serve_client import (
     COMPACTIONS_BEFORE_GRADE_WAIT_REASON,
     LOOP_KILL_WAIT_REASON,
@@ -137,6 +139,32 @@ _HELPER_METRIC_KEYS = (
     "cache_read_tokens",
     "cache_write_tokens",
 )
+
+# Where the persistent `opencode serve` writes its log INSIDE the worker cell
+# (docker_worker.DockerCell.start_serve: `--print-logs >/tmp/opencode-serve.log`).
+# The setup MCP wait reads it to learn each server's tool count.
+SERVE_LOG_CONTAINER_PATH = "/tmp/opencode-serve.log"
+# The project directory inside the cell.
+CONTAINER_WORKTREE = "/work"
+# How long the FIRST message of a session waits for the setup's MCP servers.
+MCP_WAIT_TIMEOUT_S = 60.0
+
+
+def _serve_log_reader(active_cell: Any) -> Callable[[], str]:
+    """Reads the log of the cell's ``opencode serve``: how many tools a server of the
+    setup offers is said nowhere else."""
+
+    def read() -> str:
+        done = subprocess.run(
+            active_cell.exec_argv(["cat", SERVE_LOG_CONTAINER_PATH]),
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+        return done.stdout or ""
+
+    return read
 
 
 def _shell_id_of(job: dict[str, Any]) -> str | None:
@@ -551,6 +579,33 @@ class ServeMixin:
             serve_client,
             model=self.model,
             version=getattr(self, "_harness_version", "unknown"),
+        )
+
+    def _wait_for_the_setup(
+        self,
+        active_cell: Any,
+        serve_client: Any,
+        *,
+        run_label: str,
+        before: frozenset[str],
+    ) -> None:
+        """Hold the run until the setup's tool servers are up.
+
+        opencode sends a message without waiting for them, and an agent without its
+        tools goes on as if it had none. One that doesn't come up, or offers nothing,
+        ends the run with its name (:meth:`ServeClient.wait_for_mcp`). What the tools
+        have written into the project by then, beside what was there ``before``, is
+        theirs: noted here, ahead of the first message and of the first save.
+        """
+        serve_client.wait_for_mcp(
+            location_directory=CONTAINER_WORKTREE,
+            timeout_s=MCP_WAIT_TIMEOUT_S,
+            log_reader=_serve_log_reader(active_cell),
+        )
+        theirs = note_tool_dirs(Path(active_cell.config.worktree), before=before)
+        self._progress(
+            f"PROGRESS run_label={run_label} step=setup-ready "
+            f"tool_dirs={','.join(sorted(theirs)) or 'none'}"
         )
 
     def _run_opencode_serve(

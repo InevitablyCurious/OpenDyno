@@ -1,0 +1,275 @@
+"""A run with somebody's tools: whose model, whose key, whose price, whose files."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from harness.adapters.challenge import ChallengeRunner
+from harness.adapters.challenge.telemetry import _snapshot_state_hash
+from harness.adapters.docker_worker import _build_run_argv, _serve_launch_script
+from harness.egress import ModelRoute
+from harness.model_card import ModelCardError, Price, read_cards, use_cards
+from harness.serve_client import ServeClient, ServeClientError
+from harness.setup import SetupInUse, what_changed
+from harness.snapshot import capture_snapshot
+from harness.tool_dirs import dot_dirs, note_tool_dirs, tool_dirs
+from scripts.run_cumulative import runner as run_mod
+from tests._model_card import make_card
+from tests.test_resume_from_checkpoint import _resumed_runner, _scaffold_checkpoint
+from tests.test_spend_limit import _call, _Client
+
+TASK_DIR = Path(__file__).resolve().parents[1] / "task" / "backgammon"
+LEAD = make_card("cloud/big", key="CLOUD_KEY", price={"in": 2, "out": 10})
+CHEAP = make_card("cloud/small", key="CLOUD_KEY", price={"in": 0.1, "out": 0.4})
+LOCAL = make_card("box/tiny", key=None, base_url="http://localhost:1234/v1")
+AGENTS = {"gather": "cloud/small", "doc-master": "box/tiny", "manager": "cloud/big"}
+MINE = SetupInUse("my-loop", "d1", "opendyno-setup:x", "http://localhost:8000/mcp")
+
+
+@pytest.fixture
+def cards() -> None:
+    use_cards(LEAD, [CHEAP, LOCAL], AGENTS)
+
+
+def _runner(tmp_path: Path, **over: Any) -> ChallengeRunner:
+    return ChallengeRunner(
+        task_dir=TASK_DIR,
+        work_root=tmp_path / "work",
+        model=LEAD.full_name,
+        price=LEAD.price,
+        **over,
+    )
+
+
+# ── models, keys, prices ─────────────────────────────────────────────────────
+
+
+def test_one_way_out_for_each_provider_with_its_own_key(cards, monkeypatch) -> None:
+    monkeypatch.setenv("CLOUD_KEY", "from-opendyno")
+    urls, routes = run_mod._ways_out("id", [LEAD, CHEAP, LOCAL], None)
+    assert [(r.port, r.origin, r.key) for r in routes] == [
+        (4545, "http://host.docker.internal:4545", "from-opendyno"),
+        (4546, "http://host.docker.internal:1234", None),
+    ]
+    assert set(urls) == {"cloud", "box"}
+    assert urls["box"].endswith(":4546/v1")
+    # A key in the setup's own .env goes first: it is the one its author meant.
+    setup = SimpleNamespace(env={"CLOUD_KEY": "from-the-setup"})
+    assert run_mod._ways_out("id", [LEAD], setup)[1][0].key == "from-the-setup"
+
+
+def test_every_helper_costs_what_its_own_model_costs(cards, tmp_path: Path) -> None:
+    runner = _runner(tmp_path, setup=MINE)
+    client = _Client()
+    client.children_ids = ["h1"]
+
+    def answered(model: str) -> list[dict[str, Any]]:
+        provider, _, name = model.partition("/")
+        said = _call(input=1_000_000)
+        return [{**said, "model": {"providerID": provider, "id": name}}]
+
+    client.messages_by_session = {"ses": answered("cloud/big")}
+    client.messages_by_session["h1"] = answered("cloud/small")
+    assert runner._spent_usd(client, "ses") == pytest.approx(2.1)
+    # One model without a price: what the run costs can't be told, and isn't guessed.
+    client.messages_by_session["h1"] = answered("box/tiny")
+    assert runner._spent_usd(client, "ses") is None
+
+
+def test_the_bill_has_each_model_at_its_price(cards) -> None:
+    used = {"input_tokens": 1_000_000, "output_tokens": 0}
+    phases = {"total": {"models": {"cloud/big": used, "cloud/small": used}}}
+    total = run_mod._priced(phases, LEAD)["total"]
+    assert total["cost_usd"] == pytest.approx(2.1)
+    phases["total"]["models"]["box/tiny"] = used
+    assert run_mod._priced(phases, LEAD)["total"]["cost_usd"] is None
+
+
+def test_the_cards_come_from_the_run_folder(tmp_path: Path) -> None:
+    path = tmp_path / "model-cards.json"
+    path.write_text(json.dumps({"agents": AGENTS, "cards": [CHEAP.to_dict()]}))
+    assert read_cards(path) == ([CHEAP], AGENTS)
+    with pytest.raises(ModelCardError, match="cannot read the model cards"):
+        read_cards(tmp_path / "nothing.json")
+
+
+# ── the container ────────────────────────────────────────────────────────────
+
+
+def test_the_container_of_a_run_with_a_setup(cards, tmp_path: Path) -> None:
+    routes = [ModelRoute(4545, "http://host.docker.internal:4545", "sk-x")]
+    runner = _runner(tmp_path, setup=MINE, routes=routes, base_urls={"cloud": "u"})
+    worktree = tmp_path / "cell" / "worktree"
+    worktree.mkdir(parents=True)
+    config = runner._build_cell_config(
+        worktree=worktree, container_name="c", egress_host="bench-egress-1"
+    )
+    assert (config.image, config.has_setup) == (MINE.image, True)
+    # The server outside: the sidecar knows the way, the tools know the sidecar.
+    assert config.tools_upstream == "http://host.docker.internal:8000"
+    assert config.tools_url == "http://bench-egress-1:4560/mcp"
+    argv = _build_run_argv(config=config, worktree=worktree, uid=1, gid=1, variant="a")
+    assert "UPSTREAM=http://bench-egress-1:4560/mcp" in argv
+    assert not any("sk-x" in part for part in argv)
+
+
+def test_a_setup_that_cant_be_put_in_its_place_ends_the_start() -> None:
+    with_setup = _serve_launch_script(4096, has_setup=True)
+    assert "/opt/bench/setup/." in with_setup and "exit 97" in with_setup
+    assert "/opt/bench/setup" not in _serve_launch_script(4096, has_setup=False)
+
+
+# ── the tools' servers ───────────────────────────────────────────────────────
+
+
+def _server(name: str, status: str, error: str | None = None) -> dict[str, Any]:
+    return {"name": name, "status": {"status": status, "error": error}}
+
+
+@pytest.mark.parametrize(
+    ("listed", "log", "said"),
+    [
+        ([], "", []),
+        ([_server("x", "disabled")], "", []),
+        ([_server("x", "connected")], 'mcp connected" server=x tools=3', []),
+        ([_server("x", "connected")], "", ["starts but offers nothing"]),
+        (
+            [_server("x", "failed", "ENOENT nope\nat y")],
+            "",
+            ["doesn't start: ENOENT nope"],
+        ),
+        ([_server("x", "pending")], "", ["isn't up after 1 seconds"]),
+    ],
+)
+def test_what_is_wrong_with_a_tool_server(monkeypatch, listed, log, said) -> None:
+    client = ServeClient("http://127.0.0.1:1")
+    monkeypatch.setattr(client, "get_json", lambda _path: {"data": listed})
+    ask: dict[str, Any] = {
+        "location_directory": "/work",
+        "log_reader": lambda: log,
+        "timeout_s": 1,
+        "settle_s": 0.0,
+    }
+    offered, wrong = client.tool_servers(**ask)
+    assert len(wrong) == len(said) and all(a in b for a, b in zip(said, wrong))
+    if said:
+        with pytest.raises(
+            ServeClientError, match="the setup isn't ready: its tool `x`"
+        ):
+            client.wait_for_mcp(**ask)
+    elif log:
+        assert offered == {"x": 3}
+
+
+def test_one_that_comes_up_late_is_waited_for(monkeypatch) -> None:
+    client = ServeClient("http://127.0.0.1:1")
+    states = iter(["pending", "pending", "connected"])
+    monkeypatch.setattr(
+        client, "get_json", lambda _path: {"data": [_server("x", next(states))]}
+    )
+    offered, wrong = client.tool_servers(
+        location_directory="/work",
+        log_reader=lambda: 'mcp connected" server=x tools=1',
+        settle_s=0.0,
+        poll_interval_s=0.0,
+    )
+    assert (offered, wrong) == ({"x": 1}, [])
+
+
+# ── what tools write for themselves ──────────────────────────────────────────
+
+
+def test_a_tools_own_folder_is_no_part_of_the_work(tmp_path: Path) -> None:
+    """Not saved, not in the code's identity, and no change when only it changes."""
+    worktree = tmp_path / "cell" / "worktree"
+    (worktree / ".git").mkdir(parents=True)
+    (worktree / ".github").mkdir()
+    (worktree / "a.js").write_text("1")
+    before = dot_dirs(worktree)
+    clean = _snapshot_state_hash(worktree)
+
+    index = worktree / ".codegraph"
+    index.mkdir()
+    (index / ".gitignore").write_text("*")
+    (index / "db").write_text("1")
+    assert note_tool_dirs(worktree, before=before) == {".codegraph"}
+    assert tool_dirs(worktree) == {".codegraph"}
+    assert _snapshot_state_hash(worktree) == clean
+    (index / "db").write_text("2")
+    assert _snapshot_state_hash(worktree) == clean
+
+    # Whatever the agent makes itself is its work, a dot in front or not.
+    (worktree / ".mine").mkdir()
+    (worktree / ".mine" / "x").write_text("x")
+    changed = _snapshot_state_hash(worktree)
+    assert changed != clean
+    saved = capture_snapshot(
+        worktree=worktree,
+        snapshot_root=tmp_path / "saves",
+        snapshot_id="s",
+        state_hash=changed,
+        state_alg="walk-v1",
+        provenance={},
+        excluded=tool_dirs(worktree),
+    )
+    assert saved is not None
+    assert {p.name for p in (saved / "tree").iterdir()} == {".github", ".mine", "a.js"}
+
+
+# ── the same setup after a stop ──────────────────────────────────────────────
+
+
+def _identity(**over: Any) -> dict[str, Any]:
+    use_cards(LEAD, [CHEAP], {"gather": "cloud/small"})
+    said = MINE.identity(
+        agents={"gather": "cloud/small"}, cards=[LEAD.identity(), CHEAP.identity()]
+    )
+    return {**said, **over}
+
+
+@pytest.mark.parametrize(
+    ("then", "now", "said"),
+    [
+        (None, None, None),
+        ({}, {}, None),
+        (None, {}, "the save was made without a setup"),
+        ({}, None, "the save was made with the setup my-loop"),
+        ({}, {"name": "other"}, "with the setup my-loop, not with other"),
+        ({}, {"digest": "d2"}, "my-loop has changed since: its folder or install.sh"),
+        ({}, {"agents": {"gather": "a/b"}}, "another model since then for gather"),
+        ({}, {"cards": []}, "the address, size or price of a model has changed"),
+    ],
+)
+def test_what_has_changed_since_a_save(then, now, said) -> None:
+    before = None if then is None else _identity(**then)
+    after = None if now is None else _identity(**now)
+    found = what_changed(before, after)
+    assert found is None if said is None else said in found
+
+
+def test_a_save_goes_on_only_with_the_setup_it_was_made_with(
+    tmp_path: Path, monkeypatch
+) -> None:
+    cp = _scaffold_checkpoint(tmp_path, build_phase=1)
+    path = cp.parent.parent / "fingerprint.json"
+    recorded = json.loads(path.read_text())
+    use_cards(make_card(), [], {"gather": make_card().full_name})
+    same = MINE.identity(
+        agents={"gather": make_card().full_name}, cards=[make_card().identity()]
+    )
+    recorded["values"]["setup"] = same
+    path.write_text(json.dumps(recorded))
+    _resumed_runner(tmp_path, monkeypatch, cp, setup=MINE)
+    other = SetupInUse("my-loop", "d2", "opendyno-setup:y")
+    for setup, why in ((other, "has changed since"), (None, "with the setup my-loop")):
+        with pytest.raises(ValueError, match=f"can't be resumed: .*{why}"):
+            _resumed_runner(tmp_path, monkeypatch, cp, setup=setup)
+
+
+def test_a_price_is_optional() -> None:
+    assert Price().cost_usd({"input_tokens": 1}) is None

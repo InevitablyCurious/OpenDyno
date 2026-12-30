@@ -313,3 +313,34 @@ def test_reader_capability_fields_refuse_a_harness_with_no_helpers() -> None:
     assert fields["refusals"][0]["message"] == (
         "this harness has no helpers — set BENCH_HELPERS=off to run it"
     )
+
+
+# ── a setup that brings helpers ──────────────────────────────────────────────
+
+
+def test_a_setup_with_helpers_gets_three_and_cant_do_without(tmp_path: Path) -> None:
+    nothing = tmp_path / "absent.env"
+
+    def of(env: dict[str, str]) -> HelpersSetting:
+        return resolve_helpers_setting(
+            env=env, dotenv_path=nothing, setup_has_helpers=True
+        )
+
+    assert of({}) == HelpersSetting(3, "default")
+    assert of({HELPERS_ENV: "5"}) == HelpersSetting(5, "environment")
+    with pytest.raises(ValueError, match="this setup has helpers"):
+        of({HELPERS_ENV: "off"})
+    with pytest.raises(ValueError, match="BENCH_HELPERS=9 is not allowed"):
+        of({HELPERS_ENV: "9"})
+
+
+def test_the_reader_says_the_same_to_the_control_plane(tmp_path: Path) -> None:
+    env = {**os.environ, "BENCH_DOTENV": str(tmp_path / "absent.env")}
+    env.pop(HELPERS_ENV, None)
+    argv = [sys.executable, str(SCRIPT), "--json", "--setup-has-helpers"]
+    said = subprocess.run(argv, cwd=REPO, env=env, capture_output=True, text=True)
+    assert json.loads(said.stdout.strip().splitlines()[-1])["value"] == 3
+    env[HELPERS_ENV] = "off"
+    said = subprocess.run(argv, cwd=REPO, env=env, capture_output=True, text=True)
+    answer = json.loads(said.stdout.strip().splitlines()[-1])
+    assert answer["ok"] is False and "this setup has helpers" in answer["reason"]

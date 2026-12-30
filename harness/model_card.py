@@ -29,7 +29,7 @@ import math
 import os
 import re
 import sys
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -37,6 +37,8 @@ from urllib.parse import urlsplit
 
 #: Where a run keeps its card, beside its ``manifest.json``.
 CARD_FILENAME = "model-card.json"
+#: With a setup, beside it: which agent runs on which model, and the other cards.
+CARDS_FILENAME = "model-cards.json"
 
 #: The answer length to plan with when the endpoint names none.
 _DEFAULT_OUTPUT_TOKENS = 32_000
@@ -218,6 +220,18 @@ def _base_url(value: str) -> str:
     return value.rstrip("/")
 
 
+def read_cards(
+    path: str | os.PathLike[str] | None,
+) -> tuple[list[ModelCard], dict[str, str]]:
+    """A run's other cards and which agent runs on which model (``model-cards.json``)."""
+    try:
+        raw = json.loads(Path(path or "").read_text(encoding="utf-8"))
+        cards = [ModelCard.from_dict(entry) for entry in raw["cards"]]
+        return cards, {str(k): str(v) for k, v in raw["agents"].items()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise ModelCardError(f"cannot read the model cards {path}: {exc}") from exc
+
+
 def read_card(path: str | os.PathLike[str]) -> ModelCard:
     """The card in a file; ``-`` reads it from standard input."""
     try:
@@ -232,29 +246,65 @@ def read_card(path: str | os.PathLike[str]) -> ModelCard:
     return ModelCard.from_dict(raw)
 
 
-# One run is one process with one model, so its card is known process-wide.
-_current: ModelCard | None = None
+# One run is one process. It works on the lead's model and, with a setup, on a model for
+# each helper, so its cards are known process-wide.
+_cards: dict[str, ModelCard] = {}
+_model_of_agent: dict[str, str] = {}
+_lead: str | None = None
+
+
+def use_cards(
+    lead: ModelCard,
+    others: Sequence[ModelCard] = (),
+    agents: Mapping[str, str] | None = None,
+) -> None:
+    """Name the models this process works on: the lead's, the others', and which agent
+    of the setup runs on which (``{agent: full name}``)."""
+    global _lead
+    cards = {card.full_name: card for card in [lead, *others]}
+    for agent, model in (agents or {}).items():
+        if model not in cards:
+            raise ModelCardError(f"no model card for {model!r}, the model of {agent}")
+    _cards.clear()
+    _cards.update(cards)
+    _model_of_agent.clear()
+    _model_of_agent.update(agents or {})
+    _lead = lead.full_name
 
 
 def use_card(card: ModelCard | None) -> None:
-    """Name the model this process works on. The command line does, once."""
-    global _current
-    _current = card
+    """Name the one model this process works on."""
+    global _lead
+    if card is not None:
+        return use_cards(card)
+    _cards.clear()
+    _model_of_agent.clear()
+    _lead = None
 
 
 def current_card() -> ModelCard:
-    if _current is None:
+    """The lead's card."""
+    if _lead is None:
         raise ModelCardError(
             "no model card: a run names its model with --model-card <file>"
         )
-    return _current
+    return _cards[_lead]
 
 
 def card_for(model: str) -> ModelCard:
-    """The current card, refused when it is another model's."""
-    card = current_card()
-    if card.full_name != model:
-        raise ModelCardError(
-            f"the model card is for {card.full_name!r}, not for {model!r}"
-        )
-    return card
+    """The card of a model this run works on."""
+    current_card()  # says so when there is none at all
+    if model not in _cards:
+        known = ", ".join(repr(name) for name in _cards)
+        raise ModelCardError(f"the model card is for {known}, not for {model!r}")
+    return _cards[model]
+
+
+def all_cards() -> list[ModelCard]:
+    """Every card of the run, the lead's first."""
+    return list(_cards.values())
+
+
+def agent_models() -> dict[str, str]:
+    """The setup's agents and the model each runs on."""
+    return dict(_model_of_agent)

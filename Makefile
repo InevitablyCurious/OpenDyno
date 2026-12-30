@@ -1,4 +1,4 @@
-.PHONY: start stop run runs run-stop providers models test test-fast test-file test-name test-slowest test-all
+.PHONY: start stop run runs run-stop check providers models test test-fast test-file test-name test-slowest test-all
 
 # Everything OpenDyno needs, then the board in your browser. Does only what isn't done yet.
 start:
@@ -8,11 +8,11 @@ start:
 stop:
 	@python3 scripts/start.py --stop
 
-# One run, all of them, stopping one, and what can be run: docs/run.md. Only what was
+# One run, all of them, stopping one, checking your tools, and what can be run: docs/run.md. Only what was
 # typed after the command is handed on, never a setting that happens to be in the shell.
 TYPED = $(foreach v,MODEL URL KEY CONTEXT OUTPUT PRICE_IN PRICE_OUT PRICE_CACHE_READ PRICE_CACHE_WRITE HARNESS HELPERS TOOLS LIMIT CHALLENGE PREVIEW RUN PROVIDER FIND JSON,$(if $(findstring command line,$(origin $(v))),'$(v)=$($(v))'))
 
-run runs run-stop providers models:
+run runs run-stop check providers models:
 	@python3 scripts/run.py $@ $(TYPED)
 
 test:

@@ -166,7 +166,7 @@ export async function describeBackup(runsRoot, id) {
     }
   }
 
-  const runLogs = names.filter((n) => /^(a|b)-cell-.*\.log$/.test(n) || /^cell-.*\.log$/.test(n)).length;
+  const runLogs = names.filter((n) => /^a-cell-.*\.log$/.test(n) || /^cell-.*\.log$/.test(n)).length;
   const { bytes, truncated } = await dirBytes(dir);
   const check = await checkBackup(dir);
 

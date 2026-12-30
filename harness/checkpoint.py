@@ -9,8 +9,7 @@ of per-attempt unified diffs.
 
 Identity comes from the caller: ``state_hash`` is the walk-v1 hash of the
 LIVE worktree, and the captured tree is never hashed here. A falsy hash means
-the tree was unhashable (the nested-``.gitignore`` guard already refused
-upstream), so :func:`capture_snapshot` declines and the check-point is
+the tree was unhashable, so :func:`capture_snapshot` declines and the check-point is
 cleanly absent — nothing is written and ``None`` comes back for the caller to
 notice.
 
@@ -58,6 +57,7 @@ def record_checkpoint(
     wall_ts: int | None = None,
     build_phase: int | None = None,
     layer: int | None = None,
+    excluded: frozenset[str] = frozenset(),
 ) -> dict | None:
     """Capture attempt ``attempt``'s check-point and diff it against the previous.
 
@@ -78,7 +78,8 @@ def record_checkpoint(
     ``state_hash`` is the caller-supplied walk-v1 hash of the LIVE worktree;
     the captured tree is never hashed here. A falsy hash makes
     :func:`capture_snapshot` refuse and this function return ``None`` having
-    written nothing. The first check-point has no previous entry to diff
+    written nothing. ``excluded`` names folders at the top that aren't the agent's
+    (harness/tool_dirs.py). The first check-point has no previous entry to diff
     against and gets no diff. Every path recorded in ``index.json`` is
     relative to ``run_dir`` (so it starts with ``checkpoints/``).
 
@@ -113,6 +114,7 @@ def record_checkpoint(
                 "build_phase": build_phase,
                 "layer": layer,
             },
+            excluded=excluded,
         )
         if cp_dir is None:
             return None

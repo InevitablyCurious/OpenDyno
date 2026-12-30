@@ -28,7 +28,7 @@ test("RUNDIR: the capture never spans whitespace", () => {
   // crossed from one path into another, and it can only ever name a directory
   // that does not exist.
   const lines = [
-    "a=/r/runs/snapshots/1/tree b=/r/runs/2000000000/s/p/m/variantB/cell-0000/worktree",
+    "a=/r/runs/snapshots/1/tree b=/r/runs/2000000000/s/p/m/variantA/cell-0000/worktree",
     "/r/runs/snapshots/1/tree /r/runs/2000000000/s/p/m/sessions/x",
     "old=/r/runs/1999999999/a/b/c/d/variantA/ new=/r/runs/2000000000/s/p/m/variantA/",
   ];

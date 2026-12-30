@@ -1,29 +1,22 @@
-#!/usr/bin/env node
 /*
- * bench egress sidecar — stdlib-only HTTP reverse proxy.
+ * egress-sidecar — the one way out of a cell. The contract is harness/egress.py.
  *
- * Baked into the worker image at /opt/bench/egress-sidecar.js and run in a
- * dedicated sidecar container attached to BOTH the --internal worker network
- * (bench-internal) and the routable bench network. The worker has zero
- * internet route; it reaches the model, and the variant's server when the
- * run has one, ONLY through this proxy.
+ * It listens on plain HTTP and forwards, each port to one place:
+ *   4545, 4546, …  the addresses the run's models live at: $BENCH_UPSTREAMS, a JSON
+ *                  list of {"port", "origin", "key"}
+ *   4560           the server the setup's tools need: $BENCH_TOOLS_UPSTREAM, only
+ *                  when the setup names one
+ *   4096           into the cell: its own server, for the harness and the live view
+ *                  ($BENCH_INGRESS_CELL_HOST)
  *
- * Port -> upstream map (MUST match harness/egress.py exactly):
- *   4545 -> $BENCH_MODEL_UPSTREAM               (the run's model endpoint; TLS
- *            to it starts here)
- *   4560 -> $BENCH_VARIANT_UPSTREAM              (the variant's server; only
- *            when BENCH_VARIANT_UPSTREAM is set — variant B runs)
- *   4096 -> http://<cell container name>:4096  (ingress forward, WO-25; only
- *            when BENCH_INGRESS_CELL_HOST is set — see UPSTREAMS mutation below)
+ * THE KEYS LIVE HERE and never in the cell. A route with a key gets
+ * `authorization: Bearer <key>` whatever the cell sent; one without passes the
+ * request on as it came.
  *
- * Forwards method + path + headers (Host rewritten to the upstream host, SNI
- * set for the https upstream), streams request bodies upstream, and pipes
- * responses back (status + headers + body) so chunked/SSE streaming works.
- * Upstream failure -> 502 with a short body. Stdlib only (node:http/https/fs/
- * path, and node:fs in ./loop-kill-scanner.cjs) — response bytes are OBSERVED
- * for relay loop-kill signatures (best-effort marker file), and variant-route
- * traffic is COUNTED (best-effort variant-route.json); the response pipe stays
- * byte-transparent.
+ * Method, path and headers go on as they are (Host names the upstream), bodies stream
+ * both ways, a dead upstream is a 502. Node's own modules only. Responses of the
+ * model routes are watched for a relay's loop-kill signature (loop-kill-scanner.cjs);
+ * not a byte of them changes.
  */
 "use strict";
 
@@ -31,7 +24,6 @@ const fs = require("node:fs");
 const http = require("node:http");
 const https = require("node:https");
 const net = require("node:net");
-const path = require("node:path");
 const { createLoopKillScanner, writeLoopKillMarker } =
   require("./loop-kill-scanner.cjs");
 
@@ -66,43 +58,27 @@ function upstreamOf(origin, extra) {
   };
 }
 
-// Model route (port 4545 -> the run's endpoint): contract in harness/egress.py.
-const MODEL_PORT = 4545;
-const MODEL_UPSTREAM = (process.env.BENCH_MODEL_UPSTREAM || "").trim();
-if (MODEL_UPSTREAM) UPSTREAMS[MODEL_PORT] = upstreamOf(MODEL_UPSTREAM, { scan: true });
-
-// Variant route (port 4560 -> the variant's server): contract in
-// harness/egress.py. BENCH_VARIANT_UPSTREAM is the server's origin as the sidecar
-// sees it (scheme://host:port), e.g. http://host.docker.internal:8000. Set for
-// variant B runs only; unset, the port does not exist. No `scan`: it carries the
-// variant plugin's traffic, not model output. `count`: its traffic is counted.
-const VARIANT_PORT = 4560;
-const VARIANT_UPSTREAM = (process.env.BENCH_VARIANT_UPSTREAM || "").trim();
-if (VARIANT_UPSTREAM) UPSTREAMS[VARIANT_PORT] = upstreamOf(VARIANT_UPSTREAM, { count: true });
-
-// VARIANT-ROUTE TRAFFIC, the outside evidence that a variant B cell's plugin
-// reached its server at all. A plugin that cannot reach its server usually carries
-// on without it, and the cell would then run as a control cell under a B label.
-// Counted per sidecar (one per cell) and rewritten after every request into the
-// marker dir the harness already reads (harness/adapters/challenge/
-// variant_record.py); best-effort, like the loop-kill marker.
-const VARIANT_ROUTE_FILE = "variant-route.json";
-const variantTraffic = {
-  requests: 0, // requests the plugin sent
-  answered: {}, // responses by status class ("2xx", "4xx", ...)
-  unreachable: 0, // the server could not be reached (the plugin got a 502)
-  bytes_sent: 0, // request body bytes, plugin -> variant server
-  bytes_received: 0, // response body bytes, variant server -> plugin
-};
-
-function writeVariantTraffic() {
-  if (!MARKER_DIR) return; // disabled
+// The model routes. Never echo the variable: it holds the keys.
+function modelRoutes(text) {
+  let entries;
   try {
-    fs.writeFileSync(path.join(MARKER_DIR, VARIANT_ROUTE_FILE), JSON.stringify(variantTraffic));
+    entries = JSON.parse(text);
   } catch {
-    // best-effort: swallow write errors, keep forwarding
+    throw new Error("BENCH_UPSTREAMS is not valid JSON");
   }
+  if (!Array.isArray(entries)) throw new Error("BENCH_UPSTREAMS is not a list of {port, origin, key}");
+  return entries.map(({ port, origin, key } = {}) => {
+    if (!Number.isInteger(port) || port < 1 || port > 65535 || typeof origin !== "string") {
+      throw new Error(`BENCH_UPSTREAMS: a route needs a port and an origin (port ${port})`);
+    }
+    return [port, upstreamOf(origin, { scan: true, ...(key ? { key: String(key) } : {}) })];
+  });
 }
+if (process.env.BENCH_UPSTREAMS) Object.assign(UPSTREAMS, Object.fromEntries(modelRoutes(process.env.BENCH_UPSTREAMS)));
+
+// The setup's own server. No `scan`: what comes back is no model's answer.
+const TOOLS_PORT = 4560;
+if (process.env.BENCH_TOOLS_UPSTREAM) UPSTREAMS[TOOLS_PORT] = upstreamOf(process.env.BENCH_TOOLS_UPSTREAM);
 
 // Ingress forward (host :4096 -> cell :4096): contract in harness/egress.py.
 // BENCH_INGRESS_CELL_HOST is the cell's container name, resolved by Docker embedded DNS at request time.
@@ -136,11 +112,7 @@ function filterHeaders(headers) {
   return out;
 }
 
-function badGateway(clientRes, err, up) {
-  if (up && up.count) {
-    variantTraffic.unreachable += 1;
-    writeVariantTraffic();
-  }
+function badGateway(clientRes, err) {
   if (clientRes.headersSent) {
     clientRes.destroy();
     return;
@@ -157,6 +129,7 @@ function badGateway(clientRes, err, up) {
 function forward(up, clientReq, clientRes) {
   const headers = filterHeaders(clientReq.headers);
   headers.host = up.hostHeader ?? up.host; // rewrite Host to the upstream host
+  if (up.key) headers.authorization = `Bearer ${up.key}`;
 
   // Loop-kill observation: one scanner per request, at most one marker per
   // response, and ONLY on a model-wire port (see UPSTREAMS `scan`).
@@ -188,30 +161,15 @@ function forward(up, clientReq, clientRes) {
   const proxyReq = lib.request(options);
   proxyReq.setTimeout(0); // long model streams: no socket timeout
 
-  if (up.count) {
-    variantTraffic.requests += 1;
-    clientReq.on("data", (chunk) => {
-      variantTraffic.bytes_sent += chunk.length;
-    });
-  }
-
   proxyReq.on("response", (proxyRes) => {
     clientRes.writeHead(proxyRes.statusCode, filterHeaders(proxyRes.headers));
     clientRes.flushHeaders(); // start streaming immediately (SSE)
     proxyRes.on("error", () => clientRes.destroy()); // truncated upstream
     // observe only (model wire only) — the pipe stays byte-transparent
     if (scanner) proxyRes.on("data", (chunk) => scanner.feed(chunk));
-    if (up.count) {
-      const statusClass = `${Math.trunc(proxyRes.statusCode / 100)}xx`;
-      variantTraffic.answered[statusClass] = (variantTraffic.answered[statusClass] || 0) + 1;
-      proxyRes.on("data", (chunk) => {
-        variantTraffic.bytes_received += chunk.length;
-      });
-      proxyRes.on("end", writeVariantTraffic);
-    }
     proxyRes.pipe(clientRes);
   });
-  proxyReq.on("error", (err) => badGateway(clientRes, err, up));
+  proxyReq.on("error", (err) => badGateway(clientRes, err));
 
   clientReq.on("error", () => proxyReq.destroy());
   clientReq.on("aborted", () => proxyReq.destroy());
@@ -234,7 +192,9 @@ function listen(port, up) {
 }
 
 async function main() {
-  if (!UPSTREAMS[MODEL_PORT]) throw new Error("BENCH_MODEL_UPSTREAM is not set: this run has no model endpoint");
+  if (!Object.values(UPSTREAMS).some((up) => up.scan)) {
+    throw new Error("BENCH_UPSTREAMS names no model route: this run has no model endpoint");
+  }
   await Promise.all(
     Object.entries(UPSTREAMS).map(([port, up]) => listen(Number(port), up)),
   );
@@ -254,4 +214,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { UPSTREAMS, upstreamOf, forward, listen, main, variantTraffic, VARIANT_ROUTE_FILE };
+module.exports = { UPSTREAMS, upstreamOf, forward, listen, main };

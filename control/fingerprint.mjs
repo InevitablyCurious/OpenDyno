@@ -68,11 +68,12 @@ export const FINGERPRINT_INPUTS = [
     name: "harness_version",
     reason: "the running harness version behind the harness@version input — helpers on only",
   },
+  { name: "setup", reason: "the person's tools: name, files, and which agent ran on which model — with a setup only" },
 ];
 
 /**
  * Inputs whose ABSENCE is a recorded fact, not a gap. Runs from before the model card
- * have no `model_card`; Python writes `helpers`
+ * have no `model_card`, a run without a setup has no `setup`; Python writes `helpers`
  * and the four helper fields (`helper_kind`, `helper_levels`, `helper_models`,
  * `harness_version`) only when the helpers setting is on
  * (harness/fingerprint.py), so a helpers-off cell and every cell recorded
@@ -86,6 +87,7 @@ const OPTIONAL_INPUTS = new Set([
   "helper_levels",
   "helper_models",
   "harness_version",
+  "setup",
 ]);
 
 /**

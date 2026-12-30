@@ -118,15 +118,15 @@ test("selection is the cellKey; the picked card is marked, and a stale pick fall
   assert.equal(activeCell(noLive).sequence_index, 0, "with nothing live the first card leads");
 });
 
-test("runs side by side are told apart: by their model, and cells of one batch by their number", () => {
+test("runs side by side are told apart: by their model, their folder of tools, and their number", () => {
   // Three models in one tree are three run folders, each with its own cell 0:
   // the cards all read "00001·s0000".
   setSelectedCell(null);
   const models = ["local-llm-proxy/fern-30b-a-bench", "fern-30b-b-bench", "fern-30b-c-bench"];
   const three = models.map((model, i) => card({ model, run_dir: `1799000001/local/x/${i}`, status: i ? "live" : "void" }));
   assert.deepEqual(cards(renderCells(boardWith(three, three.map(() => timeline())), NOW)).map((h) => words(h)[0]), ["fern-30b-a", "fern-30b-b", "fern-30b-c"]);
-  const batch = [0, 1].map((sequence_index) => card({ sequence_index }));
-  assert.deepEqual(cards(renderCells(boardWith(batch, batch.map(() => timeline())), NOW)).map((h) => words(h).slice(0, 2)), [["m", "s0000"], ["m", "s0001"]]);
+  const same = [[1, null], [2, null], [3, "my-loop"]].map(([n, setup]) => card({ run_dir: `1799000001/local/m/run-${n}`, setup }));
+  assert.deepEqual(cards(renderCells(boardWith(same, same.map(() => timeline())), NOW)).map((h) => words(h).slice(0, 2)), [["m", "run 1"], ["m", "run 2"], ["m", "my-loop"]]);
   assert.match(only(card({ model: null }), timeline()), /model unobserved/);
 });
 

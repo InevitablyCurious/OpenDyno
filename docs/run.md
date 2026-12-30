@@ -51,7 +51,8 @@ make run URL=https://llm.example.com/v1 KEY=EXAMPLE_API_KEY MODEL=big-model CONT
 | `PRICE_CACHE_READ`, `PRICE_CACHE_WRITE` | no | the same for text the model has seen before. Left out, it costs what input costs |
 | `LIMIT` | no | dollars. The run stops once its finished calls have cost this much; the call it is in then can still come on top. Needs `PRICE_IN` and `PRICE_OUT`, or a listed model with prices |
 | `HARNESS` | no | `opencode`, the only one today |
-| `HELPERS` | no | how many helper agents may work at once, `1` to `8`, or `off`. Left out, `BENCH_HELPERS` in `.env` says it; without that line it's off |
+| `HELPERS` | no | how many helper agents may work at once, `1` to `8`, or `off`. Left out, `BENCH_HELPERS` in `.env` says it; without that line it's off, or 3 for `TOOLS` with helpers, which can't do without |
+| `TOOLS` | no | your own tools: the name of a folder in `setups/` ([setups.md](setups.md)). Its helpers run on the models its `.env` names |
 | `CHALLENGE` | no | which game to build, if you added one of your own ([challenges](../challenges/README.md)) |
 | `PREVIEW=1` | no | say what the run would do and stop there |
 | `JSON=1` | no | answer with data instead of words. Works with every command on this page |
@@ -63,6 +64,8 @@ It ends when the run is going, not when it is done: a whole run takes hours.
 model: anthropic/claude-sonnet-5.6 from OpenRouter (https://openrouter.ai/api/v1)
 context: 1,000,000 tokens
 price per million tokens: in $2, out $10, cache read $0.1, cache write $2.5
+harness: opencode
+tools: none
 spend limit: the run stops at $20
 clean-up: before every new step, and inside a step once the context is more than 70% full
 helpers: off, the agent works alone
@@ -74,6 +77,17 @@ The name after `Started` is the run. You can start several at once; each is on i
 
 One more setting holds for every run and lives in `.env`: `BENCH_COMPACT_ABOVE`, when the context is cleaned up.
 [env-vars.md](env-vars.md) has them all.
+
+## With your own tools
+
+```bash
+make check                     # every folder in setups/, and whether it is ready
+make check TOOLS=my-loop       # try every part of one; costs nothing, about half a minute
+make run MODEL=openrouter/anthropic/claude-sonnet-5.6 TOOLS=my-loop
+```
+
+[setups.md](setups.md) says what goes into the folder and what to do about each thing the check can say. `make run` checks
+a folder first when it isn't checked as it is now, and starts nothing while something is wrong.
 
 ## Follow it, stop it, read the result
 
@@ -88,6 +102,7 @@ A run is over when `make runs` no longer says `running`. What it used and cost i
 | Field | What it is |
 |---|---|
 | `run` | its name |
+| `setup` | the folder in `setups/` it worked with, or `null` |
 | `running` | still going |
 | `passed` | the whole game is built and every check is green |
 | `step`, `steps` | the last step that passed, and how many there are |
@@ -117,7 +132,8 @@ A command that is refused ends with exit code 1 and says why; a setting it doesn
 | `there is no provider "..."` | `make providers` lists them. Anything else goes with `URL=` |
 | `... has no model "..."` | `make models PROVIDER=... FIND=...` |
 | `how many tokens fit into the model at once?` | add `CONTEXT=`; the number is on the model's page or in its server's settings |
-| `a spend limit needs the model's price` | add `PRICE_IN=` and `PRICE_OUT=`, or leave `LIMIT` out |
+| `a spend limit needs the price of ...` | add `PRICE_IN=` and `PRICE_OUT=`, or leave `LIMIT` out. With `TOOLS`, every helper's model needs a price too |
+| `my-loop is NOT READY` | the lines below it say what is wrong: [setups.md](setups.md#the-check) |
 | `Not ready for a run: worker image / grader image ...` | `make start` rebuilds what is outdated |
 | `Not ready for a run: control plane / board ...` | `make stop`, then `make start` |
 | `'...' is running and changes what a run is measured with` | a rebuild is going on. Wait for it, then start again |

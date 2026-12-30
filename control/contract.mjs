@@ -93,10 +93,13 @@ export const STALL_THRESHOLD_S = 900;
 // words and a token for exactly that; the start has to bring the token back.
 
 /** Everything that changes what a run does or costs, in one line. */
-export function confirmationToken({ card, spendLimit = null, compact, helpers, devPause = false, resume = null }) {
+export function confirmationToken({ card, harness, setup = null, challenge = null, spendLimit = null, compact, helpers, devPause = false, resume = null }) {
   const { provider, base_url, model, context, output, price } = card;
   const parts = [
     `model=${JSON.stringify([provider, base_url, model, context, output, price.in, price.out, price.cache_read, price.cache_write])}`,
+    `harness=${harness}`,
+    `tools=${setup ? JSON.stringify([setup.name, setup.agents]) : "none"}`,
+    `challenge=${challenge ?? "default"}`,
     `limit=${spendLimit ?? "none"}`,
     `compact=${compact ?? "off"}`,
     `helpers=${helpers ?? "off"}`,
@@ -119,11 +122,16 @@ function priceLine({ price }) {
 }
 
 /** What a start will do, in words, composed here so the words read are the words acted on. */
-export function restatement({ card, spendLimit = null, compact = "off", helpers = "off", devPause = false, resume = null }) {
+export function restatement({ card, harness, setup = null, spendLimit = null, compact = "off", helpers = "off", devPause = false, resume = null }) {
+  // Whose model isn't the lead's: that is what a setup saves money with.
+  const own = Object.entries(setup?.agents ?? {}).filter(([, model]) => model !== `${card.provider}/${card.model}`);
   return [
     `model: ${card.model} from ${card.provider_name} (${card.base_url})`,
     `context: ${card.context.toLocaleString("en-US")} tokens`,
     priceLine(card),
+    `harness: ${harness}`,
+    `tools: ${setup ? setup.name : "none"}`,
+    ...own.map(([agent, model]) => `  ${agent} runs on ${model}`),
     spendLimit === null ? "spend limit: none" : `spend limit: the run stops at ${dollars(spendLimit)}`,
     compact === "off"
       ? "clean-up: off, the context is never compacted by OpenDyno"

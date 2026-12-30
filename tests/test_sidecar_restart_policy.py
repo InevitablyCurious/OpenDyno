@@ -23,10 +23,11 @@ from harness.adapters.docker_worker import (
     _build_run_argv,
     _build_sidecar_argv,
 )
-from harness.egress import EGRESS_VARIANT_UPSTREAM_ENV
+from harness.egress import ModelRoute
 
-TEST_MODEL_UPSTREAM = "http://host.docker.internal:8789"
-TEST_MODEL_KEY = "test-ephemeral-token"
+TEST_ROUTES = (
+    ModelRoute(4545, "http://host.docker.internal:8789", "test-ephemeral-token"),
+)
 
 
 def _egress_cfg(*, worktree: Path, variant: str = "a") -> DockerCellConfig:
@@ -34,8 +35,7 @@ def _egress_cfg(*, worktree: Path, variant: str = "a") -> DockerCellConfig:
         worktree=worktree,
         variant=variant,
         container_name="bench-cell-sidecar-restart",
-        model_upstream=TEST_MODEL_UPSTREAM,
-        model_key=TEST_MODEL_KEY,
+        routes=TEST_ROUTES,
         egress_host="bench-egress-sidecar-restart",
     )
 
@@ -58,21 +58,6 @@ def test_sidecar_argv_has_no_restart_policy(tmp_path: Path) -> None:
     assert "--name" in argv
     assert cfg.egress_host in argv
     assert "-p" in argv
-
-
-def test_sidecar_argv_keeps_the_variant_b_upstream_route(tmp_path: Path) -> None:
-    """The variant upstream branch moved with the block and must still fire."""
-    cfg = _egress_cfg(worktree=tmp_path / "worktree-b", variant="b")
-    cfg.variant_upstream = "http://variant.internal:9000"
-
-    argv = _build_sidecar_argv(
-        config=cfg, loop_kill_marker_dir=Path("/tmp/fake-run/loop-kill-markers")
-    )
-
-    assert any(
-        part == f"{EGRESS_VARIANT_UPSTREAM_ENV}={cfg.variant_upstream}" for part in argv
-    ), f"variant B sidecar argv lost its upstream route: {argv!r}"
-    assert "--restart" not in argv
 
 
 def test_cell_argv_has_no_restart_policy(tmp_path: Path) -> None:

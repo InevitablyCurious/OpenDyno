@@ -1,6 +1,6 @@
 """The TWO producers of a cell's variant directory must agree byte for byte.
 
-A cell is WRITTEN under ``<runs>/<variantA|variantB|variantUNKNOWN>/cell-NNNN``
+A cell is WRITTEN under ``<runs>/<variantA|variantUNKNOWN>/cell-NNNN``
 by ``scripts/run_cumulative/paths.py:_variant_dir`` and READ back through
 ``harness/outcomes/predicate_emitter.py:_variant_dir``. They are separate
 implementations — the harness never imports from ``scripts/`` — so a rename that
@@ -29,10 +29,10 @@ from harness.outcomes.predicate_emitter import (  # noqa: E402
 )
 
 # The third bucket is deliberate: a variant that did not resolve must never be
-# filed under one of the two real arms.
+# filed under the real arm. "b" is no longer a run variant, so it is unknown.
 CASES = (
     ("a", "variantA"),
-    ("b", "variantB"),
+    ("b", "variantUNKNOWN"),
     ("z", "variantUNKNOWN"),
 )
 

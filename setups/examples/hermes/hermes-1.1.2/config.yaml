@@ -1,0 +1,11 @@
+mcp_servers:
+  codegraph:
+    command: sh
+    args: ["-c", "cd /work; codegraph init >/dev/null 2>&1; exec codegraph serve --mcp"]
+plugins:
+  enabled: [opening-rule]
+memory:
+  memory_enabled: true
+delegation:
+  max_concurrent_children: 3
+  oneshot_max_children: 3

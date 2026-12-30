@@ -17,12 +17,13 @@ from typing import Any, Callable
 from harness import config
 from harness.cumulative.progress import progress_from_cell_result
 from harness.free_port import resolve_serve_host_port
-from harness.model_card import ModelCardError, read_card, use_card
+from harness.model_card import ModelCardError, read_card, read_cards, use_cards
 from harness.orphan_sweep import sweep_orphans
 from harness.process_reaper import (
     ProcessReaper,
     run_reaper_unconditional,
 )
+from harness.setup import SetupError, resolve_setup
 
 # Re-imported INTO this namespace so the conductor functions below resolve their
 # bare-name calls here — which is what makes ``monkeypatch.setattr(run_cumulative,
@@ -155,6 +156,21 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--setup",
+        default=None,
+        metavar="NAME",
+        help="The setup the run works with: a folder in setups/ (docs/setups.md).",
+    )
+    parser.add_argument(
+        "--model-cards",
+        default=None,
+        metavar="FILE",
+        help=(
+            "With --setup: which model each of its agents runs on, and the cards of "
+            "the models that aren't the lead's. The control plane writes it."
+        ),
+    )
+    parser.add_argument(
         "--spend-limit",
         type=float,
         default=None,
@@ -173,13 +189,9 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     )
     run_parser.add_argument(
         "--variant",
-        choices=["a", "b"],
+        choices=["a"],
         required=True,
-        help=(
-            "The variant of the ONE cell this launch appends: 'a' adds a point to "
-            "the baseline floor, 'b' takes one measurement against it. "
-            "Every click appends exactly one cell; nothing is precomputed."
-        ),
+        help="Always 'a': the name of a run's own folder comes from it.",
     )
     # ── OPERATOR PAUSE BETWEEN GRADES (WO-PAUSE-AFTER-GRADE) ────────────────
     #
@@ -309,17 +321,23 @@ def main() -> int:
     args = parser.parse_args()
     try:
         card = read_card(args.model_card)
+        others, agents = [], {}
+        args.setup_info = None
+        if args.setup is not None:
+            args.setup_info = resolve_setup(REPO_ROOT, args.setup)
+            others, agents = read_cards(args.model_cards)
+        use_cards(card, others, agents)
         if args.spend_limit is not None:
             if not args.spend_limit > 0:
                 raise ModelCardError("--spend-limit is dollars above 0")
-            if card.price.cost_usd({}) is None:
-                raise ModelCardError(
-                    "--spend-limit needs the model's prices for input and output: "
-                    "without them nobody can tell when the limit is reached"
-                )
-    except ModelCardError as exc:
+            for each in [card, *others]:
+                if each.price.cost_usd({}) is None:
+                    raise ModelCardError(
+                        f"--spend-limit needs the prices of {each.full_name} for input "
+                        "and output: without them nobody can tell when it is reached"
+                    )
+    except (ModelCardError, SetupError) as exc:
         parser.error(str(exc))
-    use_card(card)
 
     # R-37 no-silent-ops: configure root logging so harness PROGRESS lines are
     # actually emitted on the run/resume paths. Without this, no basicConfig

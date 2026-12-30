@@ -25,8 +25,8 @@ from pathlib import Path
 
 from .constants import _GRADER_DIR
 from harness.adapters.docker_worker import worker_config_host_dir
-from harness.egress import EGRESS_VARIANT_PORT
-from harness.variant_slot import variant_settings, variant_upstream, redacted
+
+from harness.egress import EGRESS_TOOLS_PORT, model_upstream, through_the_sidecar
 
 from .piece_git import git_init_worktree
 from .worker_config import build_worker_opencode_config
@@ -36,11 +36,6 @@ class BootstrapMixin:
     def _write_worker_permission_config(self, *, worktree: Path) -> None:
         gates_dir = str(_GRADER_DIR.resolve())
         golden_dir = str((self.task_dir / "golden").resolve())
-        # The variant plugin is loaded in variant B cells only: listing it is what
-        # switches the variant on. The baked plugin is stashed by the Docker variant
-        # beside the image-identity probe.
-        baked = getattr(self, "_baked_plugin", None)
-        plugin_entry = baked.entry if (self.variant == "b" and baked) else None
         helpers = getattr(self, "_helpers", None)
         config = build_worker_opencode_config(
             model=self.model,
@@ -49,8 +44,9 @@ class BootstrapMixin:
             gates_dir=gates_dir,
             golden_dir=golden_dir,
             session_id=self.session_id,
-            plugin_entry=plugin_entry,
             helpers=helpers,
+            base_urls=getattr(self, "_base_urls", None),
+            has_setup=getattr(self, "_setup", None) is not None,
         )
         session_header_set = bool(self.session_id)
         provider_id, _, model_id = self.model.partition("/")
@@ -108,64 +104,34 @@ class BootstrapMixin:
             variant=self.variant,
             container_name=container_name,
         )
+        setup = getattr(self, "_setup", None)
+        if setup is not None:
+            cell_config.image = setup.image
+            cell_config.has_setup = True
+            if setup.upstream:
+                cell_config.tools_upstream = model_upstream(setup.upstream)
+                cell_config.tools_url = through_the_sidecar(
+                    egress_host, setup.upstream, EGRESS_TOOLS_PORT
+                )
         cell_config.session_db_host_path = session_db_dir
         # Must exist before `docker run`, or Docker creates the mount source
         # itself; the file inside is written once the container is up.
         worker_config_host_dir(worktree).mkdir(parents=True, exist_ok=True)
         cell_config.output_token_max = self.max_output_tokens
-        cell_config.model_upstream = self.model_upstream
-        cell_config.model_key = self.model_key
+        cell_config.routes = self._routes
         # When set, docker_worker runs this cell on the --internal egress
         # network and launches the sidecar of this name; empty = legacy path.
         cell_config.egress_host = egress_host
         cell_config.worker_logs_dir = worktree.parent / "worker-logs"
         cell_config.serve_host_port = self.serve_host_port
         cell_config.serve_container_port = self.serve_container_port
-        if self.variant == "b":
-            # The variant's server, reached through the sidecar's variant
-            # route — or directly on the legacy bridge path, which has no sidecar.
-            upstream = variant_upstream()
-            if not upstream:
-                variant_url = ""  # a variant that keeps its state in files
-            elif egress_host:
-                variant_url = f"http://{egress_host}:{EGRESS_VARIANT_PORT}"
-            else:
-                variant_url = upstream
-            cell_config.variant_upstream = upstream
-            cell_config.variant_env = variant_settings(variant_url)
-            # Recorded with the cell (variant_record.py), secrets masked.
-            self._variant_config = {
-                "upstream": upstream or None,
-                "variant_url": variant_url or None,
-                "settings": redacted(cell_config.variant_env),
-            }
-            self._progress(
-                f"PROGRESS step=variant-config upstream={upstream or 'none'} "
-                f"variant_url={variant_url or 'none'} "
-                f"settings={self._variant_config['settings']}"
-            )
         return cell_config
 
     def _init_worktree_git(self, *, worktree: Path) -> None:
         # opencode resolves the session worktree by walking up from --dir /work
         # looking for .git; with no .git at/above the bind-mount root it falls
         # back to "/". git-init the seeded worktree so every session resolves
-        # worktree=/work — the project a variant plugin is handed.
+        # worktree=/work — the project the model is handed.
         if not git_init_worktree(worktree):
             raise RuntimeError(f"git init failed for worktree {worktree}")
         self._progress(f"PROGRESS step=worktree-git-init path={worktree}")
-
-    def _prepare_variant(self, *, worktree: Path) -> bool:
-        """Both variants start from the same worktree. Returns True for an A cell.
-
-        The variant is switched on in the cell's opencode config (only a variant-B
-        cell lists the baked plugin — _write_worker_permission_config), never by
-        files in the worktree: the model sees the worktree, so anything put there
-        for one variant only would be a difference between the variants beyond the
-        variant itself.
-        """
-        pure = self.variant != "b"
-        self._progress(
-            f"PROGRESS step=variant variant={self.variant} pure={str(pure).lower()}"
-        )
-        return pure

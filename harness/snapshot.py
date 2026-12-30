@@ -30,6 +30,7 @@ def capture_snapshot(
     state_hash: str | None,
     state_alg: str,
     provenance: dict[str, Any],
+    excluded: frozenset[str] = frozenset(),
 ) -> Path | None:
     """Copy ``worktree`` into ``<snapshot_root>/<snapshot_id>/``.
 
@@ -37,6 +38,8 @@ def capture_snapshot(
     :data:`SNAPSHOT_EXCLUDED` (exclusion is by top-level name only; everything
     else is copied recursively, structure preserved), and ``snapshot.json`` —
     written last — holds the identity fields followed by ``provenance``.
+    ``excluded`` names folders at the top that aren't the agent's
+    (harness/tool_dirs.py): they stay out too.
 
     Returns the snapshot directory, or ``None`` when the state hash is null or
     anything failed; a failed capture best-effort removes its partial directory
@@ -51,7 +54,7 @@ def capture_snapshot(
         tree = dest / "tree"
         tree.mkdir(parents=True)
         for entry in entries:
-            if entry.name in SNAPSHOT_EXCLUDED:
+            if entry.name in SNAPSHOT_EXCLUDED or entry.name in excluded:
                 continue
             if entry.is_dir():
                 shutil.copytree(entry, tree / entry.name)

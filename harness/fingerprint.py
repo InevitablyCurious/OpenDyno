@@ -111,6 +111,7 @@ def cell_fingerprint(
     allowed_models: tuple[str, ...] | None = None,
     harness_version: str | None = None,
     model_card: Mapping[str, Any] | None = None,
+    setup: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The fingerprint inputs, keyed exactly as control/fingerprint.mjs names them.
 
@@ -133,7 +134,8 @@ def cell_fingerprint(
     each is appended only when ``helpers`` is not None and the value is not
     None, so a helpers-off fingerprint stays byte-identical.
 
-    ``model_card`` is :meth:`harness.model_card.ModelCard.identity`: the address the
+    ``setup`` is :meth:`harness.setup.SetupInUse.identity`: the person's tools and who ran
+    on what. ``model_card`` is :meth:`harness.model_card.ModelCard.identity`: the address the
     model was served at, its context size and its prices.
     """
     task_dir = Path(task_dir)
@@ -177,6 +179,8 @@ def cell_fingerprint(
         values["harness_version"] = str(harness_version)
     if model_card is not None:
         values["model_card"] = dict(model_card)
+    if setup is not None:
+        values["setup"] = dict(setup)
     return values
 
 

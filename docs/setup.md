@@ -41,7 +41,6 @@ and gives one result. How to compare several is in [comparing.md](comparing.md).
 | [comparing.md](comparing.md) | How to compare runs yourself, and what the fingerprint tells you. |
 | [architecture.md](architecture.md) | The parts, a cell from start to finish, where a run writes. |
 | [problem-speak.md](problem-speak.md) | How a failed check becomes the words the agent reads, and the rules every line follows. |
-| [variants.md](variants.md) | The older way to bring a change in. Its replacement, a tools folder, is being built. |
 | [operating.md](operating.md) | Running, stopping, resuming, dev mode, reset and restore. |
 | [live-stream.md](live-stream.md) | The per-cell event record. |
 | [env-vars.md](env-vars.md) | Every setting, with the line that reads it. |
@@ -56,12 +55,12 @@ harness/     runs a cell through the phases and records everything
 grader/      the checks and the problem-speak lines
 task/        the bundled backgammon challenge: scaffold, spec chunks, reference build
 challenges/  the template for writing your own challenge
-variants/    example variant kits
 control/     the control plane, the only process that writes
 dashboard/   the board, read-only
 images/      worker and grader containers, network sidecar
+setups/      your own tools, one folder each; examples/ to copy from
 scripts/     entry points: preflight, rebuild, run
 tools/       fault-plant suite and class matrices for auditing the grader
 tests/       the instrument's own guards
-docs/        how it's built, the problem-speak rules, operating it, variants
+docs/        how it's built, the problem-speak rules, operating it
 ```

@@ -39,9 +39,28 @@ export function remedyPlan(failed) {
   return { remedies: [...byTool.values()], unfixable };
 }
 
-/** Checks first, then the preview for its token, then the start; stops at the first no. */
-export async function launchRun(wanted, repaint) {
-  const mine = (launch = { model: wanted.model.id, checks: { state: ROW.going }, start: { state: ROW.waiting }, run: null });
+/** Check a setup and wait for the end of it: what is wrong with it, or null. */
+async function checkSetup(name, tell) {
+  const went = await post("/api/setups/check", { name });
+  if (!went.ok) return went.reason;
+  for (;;) {
+    const s = (await fetch("/api/setups").then((r) => r.json())).setups?.find((x) => x.name === name);
+    if (!s) return `${name} is gone`;
+    if (!s.checking) return s.check?.ready ? null : (s.check?.lines ?? ["the check gave no answer"]).join("\n");
+    tell(s.checking.step);
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+}
+
+/**
+ * Checks first, then the setup if it isn't checked as it is now, then the preview for its
+ * token, then the start; stops at the first no.
+ */
+export async function launchRun(wanted, repaint, setup = null) {
+  const mine = (launch = {
+    model: wanted.model.id, checks: { state: ROW.going }, start: { state: ROW.waiting }, run: null,
+    ...(setup ? { tools: { state: ROW.waiting } } : {}),
+  });
   const step = (name, state, detail) => { mine[name] = { state, detail }; repaint(); };
   repaint();
   try {
@@ -53,6 +72,13 @@ export async function launchRun(wanted, repaint) {
       return step("checks", ROW.bad, failed.map((c) => `${c.id ?? c.name}: ${c.detail ?? "failed"}`).join(" · "));
     }
     step("checks", ROW.ok, `${(pf.checks ?? []).length} passed`);
+    if (setup) {
+      step("tools", ROW.going);
+      const known = setup.check?.holds ? setup.check : null;
+      const wrong = known ? (known.ready ? null : known.lines.join("\n")) : await checkSetup(setup.name, (s) => step("tools", ROW.going, s));
+      if (wrong !== null) return step("tools", ROW.bad, wrong);
+      step("tools", ROW.ok, `${setup.name}: everything arrives`);
+    }
     step("start", ROW.going);
     const seen = await post("/api/run/preview", wanted);
     if (!seen.ok) return step("start", ROW.bad, seen.reason);
@@ -61,7 +87,7 @@ export async function launchRun(wanted, repaint) {
     mine.run = went.run;
     step("start", ROW.ok, "the run is going");
   } catch (err) {
-    step(mine.checks.state === ROW.going ? "checks" : "start", ROW.bad, String(err?.message ?? err));
+    step(["checks", "tools", "start"].find((name) => mine[name]?.state === ROW.going) ?? "start", ROW.bad, String(err?.message ?? err));
   }
 }
 
@@ -77,6 +103,7 @@ export function launchRows(board) {
   };
   return [
     { label: "Checks", ...launch.checks },
+    ...(launch.tools ? [{ label: "Tools", ...launch.tools }] : []),
     { label: "Start", ...launch.start },
     { label: "Agent ready", ...seen(view.session_id, null, "its container is starting") },
     { label: "Model answers", ...seen(view.phase, null, "the first answer can take a while") },

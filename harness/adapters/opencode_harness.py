@@ -176,6 +176,14 @@ def _newest_assistant(messages) -> dict | None:
     return None
 
 
+def answered_by(messages) -> str | None:
+    """The model that wrote a session's newest answer, as ``provider/model``."""
+    newest = _newest_assistant(messages or [])
+    if newest is None:
+        return None
+    return _model_label(newest.get("model")) or _model_label(newest)
+
+
 def _newest_used(messages) -> int | None:
     """The size of the newest finished request, or None before the first one.
 
@@ -493,11 +501,7 @@ class OpencodeHarness:
             if ended is None:
                 ended = part_ended
         error = error_text or None
-        model = (
-            _model_label(assistant.get("model")) or _model_label(assistant)
-            if assistant is not None
-            else None
-        )
+        model = answered_by(messages)
         # A helper's size is its OWN model's context window; a helper that runs
         # the lead's model (or whose model is unknown) keeps the lead's window.
         if isinstance(model, str) and model and model != self._model:

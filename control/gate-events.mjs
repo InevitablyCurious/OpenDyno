@@ -189,7 +189,7 @@ async function cellLaunchLog(runsRoot, runDir, sequenceIndex) {
   for (const base of treeRoot ? [treeRoot, runsRoot] : [runsRoot]) {
     for (const ent of await listDir(base)) {
       if (!ent.isFile() || !ent.name.endsWith(suffix)) continue;
-      if (!/^(a|b)-cell-|^cell-/.test(ent.name)) continue;
+      if (!/^a-cell-|^cell-/.test(ent.name)) continue;
       const path = join(base, ent.name);
       const st = await statOrNull(path);
       if (st?.isFile()) {

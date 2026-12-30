@@ -145,7 +145,7 @@ The board opens in your browser.
 
 **2. Add your tools**
 
-Put your setup in one folder, made for the harness version you want to test:
+Put your setup in one folder inside `setups/`, made for the harness version you want to test:
 
 ```
 my-loop/
@@ -154,7 +154,7 @@ my-loop/
   .env                your key, and a model for each helper
 ```
 
-`make check` tries every part and tells you in plain words what doesn't fit. Then press **START** and pick `my-loop`.
+`make check TOOLS=my-loop` tries every part and tells you in plain words what doesn't fit ([how](docs/setups.md)). Then press **START** and pick `my-loop`.
 
 Want to try a cheaper helper? Change its line in `.env`, run again, and compare the receipts.
 

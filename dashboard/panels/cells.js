@@ -101,9 +101,12 @@ function card(c, board, now) {
   const m = progressModel({ timeline: own?.timeline, run: { ...own?.run, state: own?.run?.state ?? (live ? "running" : null) } }, now);
   const said = m ? sentence(m) : { tone: "off", words: live ? "Starting" : "No record" };
   const name = modelName(c.model);
-  // Cells of one batch share the model: the cell number tells them apart.
-  const twins = board.runs.list.filter((x) => modelName(x.model) === name).length > 1;
-  const seq = twins && Number.isInteger(c.sequence_index) ? `<span class="cc-seq">s${String(c.sequence_index).padStart(4, "0")}</span>` : "";
+  // The folder of tools it works with; and where one model runs more than once, which run
+  // this is (each start has a folder of its own, .../run-3).
+  const twins = board.runs.list.filter((x) => modelName(x.model) === name && (x.setup ?? null) === (c.setup ?? null)).length > 1;
+  const number = twins ? /\/run-(\d+)$/.exec(c.run_dir ?? "")?.[1] : null;
+  const which = [c.setup, number && `run ${number}`].filter(Boolean).join(", ");
+  const seq = which ? `<span class="cc-seq">${esc(which)}</span>` : "";
   const failing = m?.failing > 0 ? `${m.failing} failing` : "";
   const on = key === cellKeyOf(activeCell(board));
   return (

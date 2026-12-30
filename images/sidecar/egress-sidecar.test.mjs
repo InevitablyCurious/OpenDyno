@@ -24,7 +24,7 @@ const MARKER_DIR = process.env.BENCH_LOOP_KILL_MARKER_DIR;
 
 const { createRequire } = await import("node:module");
 const require = createRequire(import.meta.url);
-const { upstreamOf, listen, variantTraffic, VARIANT_ROUTE_FILE } = require("./egress-sidecar.js");
+const { upstreamOf, listen } = require("./egress-sidecar.js");
 
 // A stub upstream that answers every request with a body carrying the
 // loop-kill signature — exactly what opencode's message list replays.
@@ -107,47 +107,59 @@ test("(c) a scanned port with no session header still cannot forge 'unknown'", a
   assert.deepEqual(markers, ["loop-kill-unknown.json"]);
 });
 
+const HERE = path.dirname(new URL(import.meta.url).pathname);
+const EMPTY = { BENCH_UPSTREAMS: "", BENCH_TOOLS_UPSTREAM: "", BENCH_INGRESS_CELL_HOST: "", BENCH_INGRESS_PORT: "" };
+const routes = (...list) => JSON.stringify(list);
+
 /** The sidecar's map as a run would get it, from a process of its own. */
 async function mapWith(env) {
   const { execFileSync } = await import("node:child_process");
   return JSON.parse(
     execFileSync(process.execPath, ["-e", 'console.log(JSON.stringify(require("./egress-sidecar.js").UPSTREAMS));'], {
-      cwd: path.dirname(new URL(import.meta.url).pathname),
-      env: { ...process.env, BENCH_MODEL_UPSTREAM: "", BENCH_VARIANT_UPSTREAM: "", ...env },
+      cwd: HERE, env: { ...process.env, ...EMPTY, ...env },
     }).toString(),
   );
 }
 
-test("(d) the run's own endpoint is the one model route, and the only one scanned", async () => {
+/** What it says when it can't start. */
+async function refusal(env) {
+  const { spawnSync } = await import("node:child_process");
+  const out = spawnSync(process.execPath, ["egress-sidecar.js"], { cwd: HERE, env: { ...process.env, ...EMPTY, ...env }, timeout: 10_000 });
+  assert.equal(out.status, 1);
+  return out.stderr.toString();
+}
+
+test("(d) one route for each address the run's models live at, each with its own key", async () => {
   const map = await mapWith({
-    BENCH_MODEL_UPSTREAM: "https://openrouter.ai",
-    BENCH_VARIANT_UPSTREAM: "http://host.docker.internal:8000",
+    BENCH_UPSTREAMS: routes(
+      { port: 4545, origin: "https://openrouter.ai", key: "key-one" },
+      { port: 4546, origin: "http://host.docker.internal:11434", key: null },
+    ),
+    BENCH_TOOLS_UPSTREAM: "http://host.docker.internal:8000",
     BENCH_INGRESS_CELL_HOST: "bench-cell-x",
   });
   assert.deepEqual(map[4545], {
-    proto: "https", host: "openrouter.ai", port: 443, hostHeader: "openrouter.ai", scan: true,
+    proto: "https", host: "openrouter.ai", port: 443, hostHeader: "openrouter.ai", scan: true, key: "key-one",
   });
-  // 4560 (variant) and 4096 (ingress forward) carry other traffic and must stay unscanned.
-  assert.deepEqual(Object.keys(map).filter((port) => map[port].scan), ["4545"]);
-
-  const local = await mapWith({ BENCH_MODEL_UPSTREAM: "http://host.docker.internal:11434" });
-  assert.deepEqual(Object.keys(local), ["4545"]);
-  assert.equal(local[4545].port, 11434);
-  assert.equal(local[4545].hostHeader, "host.docker.internal:11434");
+  assert.deepEqual(map[4546], {
+    proto: "http", host: "host.docker.internal", port: 11434, hostHeader: "host.docker.internal:11434", scan: true,
+  });
+  // The tools' server and the way into the cell carry no model's answers and get no key.
+  assert.deepEqual(map[4560], { proto: "http", host: "host.docker.internal", port: 8000, hostHeader: "host.docker.internal:8000" });
+  assert.deepEqual(Object.keys(map).filter((port) => map[port].scan), ["4545", "4546"]);
 });
 
-test("(k) without an endpoint the sidecar says so and stops", async () => {
-  const { spawnSync } = await import("node:child_process");
-  const out = spawnSync(process.execPath, ["egress-sidecar.js"], {
-    cwd: path.dirname(new URL(import.meta.url).pathname),
-    env: { ...process.env, BENCH_MODEL_UPSTREAM: "", BENCH_INGRESS_CELL_HOST: "" },
-    timeout: 10_000,
-  });
-  assert.equal(out.status, 1);
-  assert.match(out.stderr.toString(), /BENCH_MODEL_UPSTREAM is not set/);
+test("(k) without a model route, or with a broken list, it says so and stops, and shows no key", async () => {
+  assert.match(await refusal({}), /names no model route/);
+  assert.match(await refusal({ BENCH_TOOLS_UPSTREAM: "http://h:1" }), /names no model route/);
+  assert.match(await refusal({ BENCH_UPSTREAMS: routes({ port: 0, origin: "http://h" }) }), /needs a port and an origin/);
+  const broken = await refusal({ BENCH_UPSTREAMS: '[{"port": 4545, "key": "never-shown"' });
+  assert.match(broken, /BENCH_UPSTREAMS is not valid JSON/);
+  assert.doesNotMatch(broken, /never-shown/);
 });
 
-test("(l) path, key and Host reach the endpoint", async () => {
+/** One POST through a proxy over a stub upstream; returns what the upstream saw. */
+async function probeAuthorization(upstreamExtra, clientAuthorization) {
   let got = null;
   const upstream = http.createServer((req, res) => {
     got = { url: req.url, key: req.headers.authorization, host: req.headers.host };
@@ -155,116 +167,69 @@ test("(l) path, key and Host reach the endpoint", async () => {
   });
   await new Promise((r) => upstream.listen(0, "127.0.0.1", r));
   const origin = `http://127.0.0.1:${upstream.address().port}`;
-  const proxy = await listen(0, upstreamOf(origin, { scan: true }));
+  const proxy = await listen(0, upstreamOf(origin, upstreamExtra));
   try {
     await new Promise((resolve, reject) => {
       const req = http.request(
-        { host: "127.0.0.1", port: proxy.address().port, method: "POST", path: "/api/v1/chat/completions", headers: { authorization: "Bearer k" } },
+        {
+          host: "127.0.0.1",
+          port: proxy.address().port,
+          method: "POST",
+          path: "/api/v1/chat/completions",
+          headers: clientAuthorization === undefined ? {} : { authorization: clientAuthorization },
+        },
         (res) => res.resume().on("end", resolve),
       );
       req.on("error", reject);
       req.end("{}");
     });
-    assert.deepEqual(got, { url: "/api/v1/chat/completions", key: "Bearer k", host: origin.slice("http://".length) });
+    return { got, origin };
   } finally {
     proxy.close();
     upstream.close();
   }
-});
-
-test("(g) the variant route exists only when the run names a variant server", async () => {
-  assert.equal((await mapWith({}))[4560], undefined);
-  assert.deepEqual((await mapWith({ BENCH_VARIANT_UPSTREAM: "http://host.docker.internal:8000" }))[4560], {
-    proto: "http",
-    host: "host.docker.internal",
-    port: 8000,
-    hostHeader: "host.docker.internal:8000",
-    count: true,
-  });
-});
-
-function post(port, body) {
-  return new Promise((resolve, reject) => {
-    const req = http.request(
-      { host: "127.0.0.1", port, path: "/v3/workspaces/w/sessions", method: "POST" },
-      (res) => {
-        let out = "";
-        res.on("data", (c) => (out += c));
-        res.on("end", () => resolve({ status: res.statusCode, body: out }));
-      },
-    );
-    req.on("error", reject);
-    req.end(body);
-  });
 }
 
-function resetVariantTraffic() {
-  Object.assign(variantTraffic, {
-    requests: 0,
-    answered: {},
-    unreachable: 0,
-    bytes_sent: 0,
-    bytes_received: 0,
+test("(l) path, INJECTED key and Host reach the endpoint", async () => {
+  // The worker carries no real key: it may send a placeholder (or nothing).
+  // When the upstream has a key, the sidecar OVERWRITES authorization with it.
+  const { got, origin } = await probeAuthorization(
+    { scan: true, key: "test-injected-key" },
+    "Bearer worker-placeholder",
+  );
+  assert.deepEqual(got, {
+    url: "/api/v1/chat/completions",
+    key: "Bearer test-injected-key",
+    host: origin.slice("http://".length),
   });
-  fs.rmSync(path.join(MARKER_DIR, VARIANT_ROUTE_FILE), { force: true });
-}
 
-test("(h) variant-route traffic is counted and written for the harness", async () => {
-  resetVariantTraffic();
-  const reply = JSON.stringify({ id: "ses_1" });
-  const upstream = await stubUpstream(reply);
-  const proxy = await listen(0, {
-    proto: "http",
-    host: "127.0.0.1",
-    port: upstream.address().port,
-    count: true,
-  });
-  try {
-    const sent = JSON.stringify({ messages: [{ content: "hello" }] });
-    const res = await post(proxy.address().port, sent);
-    assert.equal(res.body, reply, "the pipe must stay byte-transparent");
-    await new Promise((r) => setImmediate(r));
-    const counted = JSON.parse(
-      fs.readFileSync(path.join(MARKER_DIR, VARIANT_ROUTE_FILE), "utf8"),
-    );
-    assert.deepEqual(counted, {
-      requests: 1,
-      answered: { "2xx": 1 },
-      unreachable: 0,
-      bytes_sent: Buffer.byteLength(sent),
-      bytes_received: Buffer.byteLength(reply),
-    });
-  } finally {
-    proxy.close();
-    upstream.close();
-  }
+  // No client authorization at all is still filled in by the sidecar.
+  const bare = await probeAuthorization({ scan: true, key: "test-injected-key" });
+  assert.equal(bare.got.key, "Bearer test-injected-key");
 });
 
-test("(i) a variant server that cannot be reached is counted as unreachable", async () => {
-  resetVariantTraffic();
+test("(l2) an upstream with NO key leaves the worker's authorization untouched", async () => {
+  const { got } = await probeAuthorization({ scan: true }, "Bearer worker-key");
+  assert.equal(got.key, "Bearer worker-key");
+});
+
+test("(g) without a setup that names a server, there is no such route", async () => {
+  assert.deepEqual(Object.keys(await mapWith({ BENCH_UPSTREAMS: routes({ port: 4545, origin: "http://h:1" }) })), ["4545"]);
+});
+
+test("(i) a server that can't be reached is a 502", async () => {
   const closed = await stubUpstream("");
   const deadPort = closed.address().port;
   await new Promise((r) => closed.close(r)); // nothing listens there now
-  const proxy = await listen(0, { proto: "http", host: "127.0.0.1", port: deadPort, count: true });
+  const proxy = await listen(0, { proto: "http", host: "127.0.0.1", port: deadPort });
   try {
-    const res = await post(proxy.address().port, "{}");
-    assert.equal(res.status, 502);
-    const counted = JSON.parse(
-      fs.readFileSync(path.join(MARKER_DIR, VARIANT_ROUTE_FILE), "utf8"),
-    );
-    assert.equal(counted.requests, 1);
-    assert.equal(counted.unreachable, 1);
-    assert.deepEqual(counted.answered, {});
+    const status = await new Promise((resolve, reject) => {
+      http.get({ host: "127.0.0.1", port: proxy.address().port, path: "/" }, (res) => { res.resume(); resolve(res.statusCode); }).on("error", reject);
+    });
+    assert.equal(status, 502);
   } finally {
     proxy.close();
   }
-});
-
-test("(j) a port without count writes no traffic file", async () => {
-  resetVariantTraffic();
-  const markers = await markersAfterRequest({ scan: false, sessionId: null });
-  assert.deepEqual(markers, []);
-  assert.equal(variantTraffic.requests, 0);
 });
 
 test("(e) the ingress forward is registered without scan", async () => {

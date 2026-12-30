@@ -80,11 +80,11 @@ export function normalizeMessage(record, index) {
  * Every cell session folder under a run that has a sidecar, newest first
  * (listing order only — selection is by sequence_index, never by recency).
  */
-const CELL_CONTAINERS = ["variantA", "variantB", "variantUNKNOWN", "sessions"];
+const CELL_CONTAINERS = ["variantA", "sessions"];
 
 async function sessionDirs(runPath) {
   const rows = [];
-  // Both layouts: variant{A,B}/ in the tree, sessions/ in older campaigns.
+  // Both layouts: variantA/ in the tree, sessions/ in older campaigns.
   for (const container of CELL_CONTAINERS) {
     const base = join(runPath, container);
     for (const ent of await listDir(base)) {
@@ -132,7 +132,7 @@ export async function readFeedback({ runsRoot, runDir, sequenceIndex = null, lim
       unwired: ["user-events"],
       unwired_reasons: {
         "user-events":
-          `no worktree.user-events.jsonl under runs/${target.name}/{variantA,variantB} — the sidecar is created ` +
+          `no worktree.user-events.jsonl under runs/${target.name}/variantA — the sidecar is created ` +
           "when the first prompt is sent to the model, so this is the normal state before a cell starts",
       },
     };

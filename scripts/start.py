@@ -53,7 +53,11 @@ from preflight.images import check_attach_client, check_grader_image, check_imag
 c = Check()
 for check in (check_image, check_grader_image, check_attach_client):
     check(c)
-print(json.dumps({row[0]: row[1] for row in c.rows}))
+rows = {row[0]: row[1] for row in c.rows}
+# One step builds both of the agent's images: the box, and the harness on it.
+if "box image" in rows:
+    rows["worker image"] = rows["box image"] and rows["harness image"]
+print(json.dumps(rows))
 """
 
 

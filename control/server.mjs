@@ -40,6 +40,7 @@ import { routes as eventRoutes } from "./routes/events.mjs";
 import { routes as wallRoutes } from "./routes/wall.mjs";
 import { routes as boardRoutes, startBoardLoops } from "./routes/board.mjs";
 import { routes as screenshotRoutes } from "./routes/screenshot.mjs";
+import { routes as setupRoutes } from "./routes/setups.mjs";
 
 // Import-time side effects (event subscription, persist timer, shutdown
 // handlers), in their original order.
@@ -55,7 +56,8 @@ for (const r of [
   ...treeRoutes,
   ...archiveRoutes,
   ...toolRoutes,
-...challengeRoutes,
+  ...setupRoutes,
+  ...challengeRoutes,
   ...eventRoutes,
   ...wallRoutes,
   ...screenshotRoutes,

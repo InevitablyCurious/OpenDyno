@@ -47,9 +47,10 @@ def _no_wait_for_the_second_look(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _a_model_card():
+def _a_model_card(monkeypatch):
     """Every test runs on one model card. A test about another model names it itself:
     ``use_card(make_card("provider/model"))``."""
+    monkeypatch.setenv("TEST_MODEL_KEY", "the-endpoints-key")
     from harness.model_card import use_card
     from tests._model_card import make_card
 

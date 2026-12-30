@@ -1,0 +1,282 @@
+"""One setup folder, read: ``setups/<name>/`` (docs/setups.md).
+
+    setups/<name>/
+      <harness>-<version>/   the person's tools, laid out as that harness expects them
+      install.sh             the programs they need
+      .env                   a model for each helper; a key OpenDyno's own .env lacks;
+                             the one server outside the container (UPSTREAM)
+
+This is the only reader. The control plane asks for the same answer through
+``scripts/check_setup.py --describe``, so board, command line and run never disagree
+about what is in the folder. Nothing in it is ever changed.
+
+Of ``.env`` only the model lines and the names of the keys are ever shown or stored.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from harness.dotenv import read_dotenv
+from harness.egress import TOOLS_UPSTREAM_ENV
+from harness.harness_versions import VERSIONS
+
+SETUPS_DIR = "setups"
+#: The setups that ship with OpenDyno, to copy from. Not a setup itself.
+EXAMPLES_DIR = "examples"
+ENV_FILE_NAME = ".env"
+INSTALL_FILE_NAME = "install.sh"
+
+#: ``opencode-2.7.0``: a harness and its version. Any other folder beside it is the
+#: person's own and none of our business.
+HARNESS_FOLDER = re.compile(r"([a-z]+)-(\d+(?:\.\d+)+)")
+
+#: opencode's own agents that lead or do side jobs: a setup may configure them, and
+#: none of them is a helper.
+_OPENCODE_NO_HELPERS = frozenset({"build", "plan", "title", "summary", "compaction"})
+#: Hermes gives all its helpers one model.
+_HERMES_HELPERS = "helpers"
+
+_KEY_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:KEY|TOKEN)", re.IGNORECASE)
+
+
+class SetupError(ValueError):
+    """A setup that can't be used; the message says why, in words for its author."""
+
+
+@dataclass(frozen=True)
+class Helper:
+    """A helper of the setup: what its harness calls it, and its line in ``.env``."""
+
+    id: str
+    key: str
+
+
+def model_line(helper_id: str) -> str:
+    """``impl/code-writer`` -> ``IMPL_CODE_WRITER_MODEL``."""
+    return re.sub(r"[^A-Z0-9]", "_", helper_id.upper()) + "_MODEL"
+
+
+@dataclass(frozen=True)
+class SetupInfo:
+    name: str
+    dir: Path
+    folder: Path
+    harness: str
+    version: str
+    install_sh: Path
+    #: Who gets work from the lead, each with a model line of its own.
+    helpers: tuple[Helper, ...]
+    #: Agents that lead, or do side jobs: they run on the lead's model.
+    others: tuple[str, ...]
+    env: Mapping[str, str] = field(repr=False)
+
+    @property
+    def models(self) -> dict[str, str]:
+        """``{helper id: provider/model}`` for the helpers with a line in ``.env``."""
+        return {h.id: self.env[h.key] for h in self.helpers if self.env.get(h.key)}
+
+    @property
+    def upstream(self) -> str | None:
+        """The server outside the container the tools need, as the person wrote it."""
+        return self.env.get(TOOLS_UPSTREAM_ENV) or None
+
+    def describe(self) -> dict[str, Any]:
+        """What may be shown and stored: no value of ``.env`` but the model lines."""
+        models = self.models
+        return {
+            "name": self.name,
+            "harness": self.harness,
+            "version": self.version,
+            "helpers": [
+                {"id": h.id, "key": h.key, "model": models.get(h.id)}
+                for h in self.helpers
+            ],
+            "others": list(self.others),
+            "keys": sorted(
+                k for k, v in self.env.items() if v and _KEY_NAME.fullmatch(k)
+            ),
+            "outside_server": self.upstream is not None,
+        }
+
+
+def read_settings(path: Path) -> dict[str, Any]:
+    """A harness's JSON settings, comments and trailing commas allowed; {} if none."""
+    if not path.is_file():
+        return {}
+    text = path.read_text(encoding="utf-8", errors="replace")
+    # Strings are matched first, so nothing inside one is taken for a comment.
+    text = re.sub(
+        r'("(?:\\.|[^"\\])*")|//[^\n]*|/\*.*?\*/',
+        lambda m: m[1] or "",
+        text,
+        flags=re.DOTALL,
+    )
+    text = re.sub(
+        r'("(?:\\.|[^"\\])*")|,(\s*[}\]])',
+        lambda m: m[1] or m[2],
+        text,
+        flags=re.DOTALL,
+    )
+    try:
+        data = json.loads(text)
+    except ValueError as exc:
+        raise SetupError(f"{path.name} can't be read: {exc}") from exc
+    return data if isinstance(data, dict) else {}
+
+
+def _front_matter(path: Path) -> dict[str, str]:
+    """The plain ``name: value`` lines at the top of a markdown file."""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    head = re.match(r"\ufeff?---\s*\n(.*?)\n---", text, re.DOTALL)
+    found = re.findall(r"^(\w+):[ \t]*(\S.*)$", head[1], re.M) if head else []
+    return {k: v.strip().strip("'\"") for k, v in found}
+
+
+def _opencode_agents(folder: Path) -> tuple[list[str], list[str]]:
+    """The setup's helpers, and its other agents, by the names opencode gives them."""
+    said: dict[str, Mapping[str, Any]] = {}
+    for name in ("opencode.json", "opencode.jsonc"):
+        settings = read_settings(folder / name)
+        for key in ("agent", "agents"):
+            agents = settings.get(key)
+            for agent, about in (agents if isinstance(agents, dict) else {}).items():
+                said[agent] = about if isinstance(about, dict) else {}
+    for base in (folder / "agent", folder / "agents"):
+        for path in sorted(base.rglob("*.md")) if base.is_dir() else ():
+            if "node_modules" in path.parts or not path.is_file():
+                continue
+            agent = path.relative_to(base).with_suffix("").as_posix()
+            said[agent] = {**said.get(agent, {}), **_front_matter(path)}
+    helpers, others = [], []
+    for agent, about in sorted(said.items()):
+        if str(about.get("disable", about.get("disabled", ""))).lower() == "true":
+            continue
+        leads = about.get("mode") == "primary" or agent in _OPENCODE_NO_HELPERS
+        (others if leads else helpers).append(agent)
+    return helpers, others
+
+
+def _agents(folder: Path, harness: str) -> tuple[list[str], list[str]]:
+    if harness == "opencode":
+        return _opencode_agents(folder)
+    if harness == "pi":
+        return sorted(p.stem for p in (folder / "agents").glob("*.md")), []
+    if harness == "hermes":
+        return [_HERMES_HELPERS], []
+    return [], []
+
+
+def harness_folders(setup_dir: Path) -> list[Path]:
+    """Every folder in the setup that is named after a harness and its version."""
+    return sorted(
+        p
+        for p in setup_dir.iterdir()
+        if p.is_dir() and HARNESS_FOLDER.fullmatch(p.name)
+    )
+
+
+def resolve_setup(repo_root: Path, name: str) -> SetupInfo:
+    """``<repo_root>/setups/<name>/``, or :class:`SetupError` saying what is missing."""
+    if not name or name != Path(name).name or name.startswith("."):
+        raise SetupError(
+            f"{name!r} is no setup: name one folder in {SETUPS_DIR}/, like my-loop"
+        )
+    setup_dir = Path(repo_root) / SETUPS_DIR / name
+    if not setup_dir.is_dir() or name == EXAMPLES_DIR:
+        raise SetupError(f"there is no setup {name}: {SETUPS_DIR}/{name} is missing")
+    folders = harness_folders(setup_dir)
+    if len(folders) != 1:
+        raise SetupError(
+            "it needs one folder named after its harness and version, like "
+            f"opencode-2.7.0; there are {len(folders)}"
+        )
+    [folder] = folders
+    harness, version = HARNESS_FOLDER.fullmatch(folder.name).groups()  # type: ignore[union-attr]
+    if f"{harness} {version}" not in VERSIONS:
+        validated = ", ".join(VERSIONS)
+        raise SetupError(
+            f"it is made for {harness} {version}, which OpenDyno hasn't validated; "
+            f"validated are {validated}"
+        )
+    install_sh = setup_dir / INSTALL_FILE_NAME
+    if not install_sh.is_file():
+        raise SetupError(
+            f"{INSTALL_FILE_NAME} is missing. It can be empty if the tools need no programs"
+        )
+    helpers, others = _agents(folder, harness)
+    return SetupInfo(
+        name=name,
+        dir=setup_dir,
+        folder=folder,
+        harness=harness,
+        version=version,
+        install_sh=install_sh,
+        helpers=tuple(Helper(h, model_line(h)) for h in helpers),
+        others=tuple(others),
+        env=read_dotenv(setup_dir / ENV_FILE_NAME, env={}),
+    )
+
+
+def list_setups(repo_root: Path) -> list[str]:
+    """The names of the setups that are there, whether they can be used or not."""
+    base = Path(repo_root) / SETUPS_DIR
+    if not base.is_dir():
+        return []
+    return sorted(
+        p.name
+        for p in base.iterdir()
+        if p.is_dir() and not p.name.startswith(".") and p.name != EXAMPLES_DIR
+    )
+
+
+@dataclass(frozen=True)
+class SetupInUse:
+    """A setup as one run works with it."""
+
+    name: str
+    digest: str
+    image: str
+    #: The server outside the container its tools need, as the person wrote it.
+    upstream: str | None = None
+
+    def identity(
+        self, *, agents: Mapping[str, str], cards: list[dict[str, Any]]
+    ) -> dict[str, Any]:
+        """What the run's fingerprint says about it: the files, and who runs on what."""
+        return {
+            "name": self.name,
+            "digest": self.digest,
+            "agents": dict(sorted(agents.items())),
+            "cards": sorted(cards, key=lambda c: (c["provider"], c["model"])),
+        }
+
+
+def what_changed(
+    then: Mapping[str, Any] | None, now: Mapping[str, Any] | None
+) -> str | None:
+    """Why a run can't go on from a save made with ``then``, or None if it can."""
+    if then == now:
+        return None
+    if not then or not now:
+        made = f"with the setup {then['name']}" if then else "without a setup"
+        return f"the save was made {made}"
+    if then["name"] != now["name"]:
+        return (
+            f"the save was made with the setup {then['name']}, not with {now['name']}"
+        )
+    if then["digest"] != now["digest"]:
+        return f"the setup {now['name']} has changed since: its folder or {INSTALL_FILE_NAME}"
+    other = sorted(
+        agent
+        for agent in {*then["agents"], *now["agents"]}
+        if then["agents"].get(agent) != now["agents"].get(agent)
+    )
+    if other:
+        return "another model since then for " + ", ".join(other)
+    return "the address, size or price of a model has changed since"

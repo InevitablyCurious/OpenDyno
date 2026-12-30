@@ -28,7 +28,6 @@ def _build_real_session_runner(module: Any, tmp_path: Path) -> Any:
         runs_dir=tmp_path / "runs",
         repo_root=repo_root,
         card=make_card("openrouter/tencent/hy3"),
-        model_key="the-endpoints-key",
     )
 
 

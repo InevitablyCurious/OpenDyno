@@ -1,8 +1,10 @@
 """Resolution of the one helpers flag: ``BENCH_HELPERS``.
 
 Process environment wins, then the repo ``.env`` (or the file ``BENCH_DOTENV``
-names), then off (``None``). A value present but invalid RAISES — an explicitly
-set bad value is a mistake, never a silent fall back to the default.
+names), then off (``None``), or :data:`SETUP_HELPERS` for a setup that brings helpers.
+A value present but invalid RAISES — an explicitly set bad value is a mistake, never a
+silent fall back to the default. So does ``off`` for a setup with helpers: it would
+measure half of what its author built.
 """
 
 from __future__ import annotations
@@ -18,8 +20,14 @@ HELPERS_ENV = "BENCH_HELPERS"
 OFF = "off"
 MIN_HELPERS = 1
 MAX_HELPERS = 8
+#: How many may work at once in a run with a setup that has helpers, if nobody says.
+SETUP_HELPERS = 3
 
 _BAD_HELPERS = "BENCH_HELPERS={value} is not allowed — 'off' or a whole number 1–8"
+_SETUP_NEEDS_HELPERS = (
+    "this setup has helpers, so helpers can't be off: choose how many may work at once, "
+    "1 to 8"
+)
 
 
 @dataclass(frozen=True)
@@ -51,18 +59,23 @@ def resolve_helpers_setting(
     *,
     env: Mapping[str, str] | None = None,
     dotenv_path: str | os.PathLike[str] | None = None,
+    setup_has_helpers: bool = False,
 ) -> HelpersSetting:
-    """Resolve ``BENCH_HELPERS``: process env, then repo ``.env``, then off."""
+    """Resolve ``BENCH_HELPERS``: process env, then repo ``.env``, then the default."""
     env_map = os.environ if env is None else env
 
+    def said(value: str, source: str) -> HelpersSetting:
+        count = parse_helpers_setting(value)
+        if count is None and setup_has_helpers:
+            raise ValueError(_SETUP_NEEDS_HELPERS)
+        return HelpersSetting(count, source)
+
     if HELPERS_ENV in env_map:
-        return HelpersSetting(
-            parse_helpers_setting(env_map[HELPERS_ENV]), "environment"
-        )
+        return said(env_map[HELPERS_ENV], "environment")
 
     env_file = resolve_dotenv_path(env=env_map, dotenv_path=dotenv_path)
     dot = read_dotenv(env_file, env=env_map)
     if HELPERS_ENV in dot:
-        return HelpersSetting(parse_helpers_setting(dot[HELPERS_ENV]), ".env")
+        return said(dot[HELPERS_ENV], ".env")
 
-    return HelpersSetting(None, "default")
+    return HelpersSetting(SETUP_HELPERS if setup_has_helpers else None, "default")

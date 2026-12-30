@@ -17,6 +17,7 @@ import { endRecord, listRecords, writeRecord } from "./cell-registry.mjs";
  * @property {string} run_id          control-plane run id — the ledger key
  * @property {number} sequence_index  0: every start has a folder of its own
  * @property {string} model           as its provider names it
+ * @property {string|null} setup      the setup name, or null for a no-setup run
  * @property {string} provider
  * @property {'a'|'b'} variant
  * @property {string|null} manifest_arg

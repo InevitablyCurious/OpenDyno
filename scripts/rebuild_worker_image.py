@@ -1,19 +1,24 @@
 #!/usr/bin/env python3
-"""Rebuild bench-worker:v1 from images/worker — the one sanctioned way.
+"""Rebuild the worker's image layers from images/box and images/harness.
 
-A bare ``docker build`` still produces a working image, but it records nothing
-about what it was built from, and preflight then has to report the image as
-unverifiable. This computes the source digest (harness/worker_image.py) and bakes
-it in, so the freshness check has something CONTENT-based to compare against
-instead of a timestamp docker never moves on a cache hit.
+THE WORKER IS THREE LAYERS stacked by Docker: box -> harness -> setup (the
+setup layer lives in harness/setup_image.py and is built per operator setup).
+This script builds the first two:
+
+    box      opendyno-box:v1                        generic job needs only
+    harness  opendyno-harness:<harness>-<version>   one proven harness version
+
+The box is built (and only built) when its image is missing or its baked source
+digest differs from the source on disk. The harness images are then built for
+every proven version in harness/harness_versions.VERSIONS.
+
+Each build bakes the digest of its own source (harness/container_images.py) as
+a label, so the freshness check has something CONTENT-based to compare against
+instead of a timestamp docker never moves on a cache hit. Same bytes on disk ->
+same digest; a single changed byte -> a different one.
 
 Output is docker's own, streamed through unchanged: the build log is the only
 evidence of what happened, and rewriting it would hide which layer failed.
-
-The plugin tree to bake in comes from ``BENCH_PLUGIN_DIR`` (the seam every
-consumer reads, so the builder and the freshness check agree on what this
-installation builds), and ``--plugin-dir <path>`` overrides it for a one-off
-build. With neither, the build is vanilla — which is what a bare clone gets.
 """
 
 from __future__ import annotations
@@ -28,103 +33,84 @@ REPO = Path(__file__).resolve().parent.parent
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from harness.worker_image import (  # noqa: E402
-    ENV_PLUGIN_DIR,
-    IMAGE,
-    build_argv,
-    configured_plugin_dir,
-    plugin_entry,
-    plugin_identity,
-    source_digest,
+from harness.container_images import (  # noqa: E402
+    BOX_IMAGE,
+    box_build_argv,
+    box_image_digest,
+    box_source_digest,
+    harness_build_argv,
+    harness_image_name,
+    harness_source_digest,
 )
+from harness.harness_versions import VERSIONS  # noqa: E402
+
+
+def _run_build(argv: list[str], image: str) -> int:
+    """Run one docker build; on failure say the image was NOT replaced."""
+    code = subprocess.run(argv, cwd=REPO, check=False).returncode
+    if code != 0:
+        print(
+            f"\ndocker build exited {code} — the image was NOT replaced ({image})",
+            file=sys.stderr,
+        )
+    return code
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=f"Rebuild {IMAGE} from images/worker.")
-    parser.add_argument(
-        "--plugin-dir",
-        type=Path,
-        default=None,
-        help="plugin tree (must contain package.json) to inject as the bench-plugin-context build context",
-    )
-    plugin_dir: Path | None = parser.parse_args().plugin_dir
-
-    # ── THE SEAM IS THE DEFAULT; THE FLAG IS AN OVERRIDE ────────────────────
-    #
-    # The board's Refresh worker button invokes this script with NO arguments,
-    # so before the seam existed, pressing it replaced a plugin-bearing image
-    # with a vanilla one. Nothing said so: the label flipped to
-    # `plugin_present=0`, and opencode swallows a missing plugin without a word,
-    # so the next B cell would simply have no extraction tool and no error.
-    #
-    # Reading the seam here means the button, the dev Makefile and preflight all
-    # answer the same question — "what does this installation build?" — and a
-    # bare clone with the seam unset still builds vanilla, which is correct.
-    from_seam = False
-    if plugin_dir is None:
-        plugin_dir = configured_plugin_dir()
-        from_seam = plugin_dir is not None
-
-    if plugin_dir is not None and not (plugin_dir / "package.json").is_file():
-        where = (
-            f"{ENV_PLUGIN_DIR}={plugin_dir}"
-            if from_seam
-            else f"--plugin-dir {plugin_dir}"
+    parser = argparse.ArgumentParser(
+        description=(
+            f"Rebuild the worker's box ({BOX_IMAGE}) and harness image layers "
+            "from images/box and images/harness."
         )
-        print(f"{where} has no package.json — not a plugin tree", file=sys.stderr)
-        return 2
-
-    # The file opencode will load, read from the package itself. Refuse here,
-    # before docker runs: a plugin that does not load fails silently in a cell.
-    entry = None
-    if plugin_dir is not None:
-        try:
-            entry = plugin_entry(plugin_dir)
-        except ValueError as exc:
-            print(exc, file=sys.stderr)
-            return 2
+    )
+    parser.parse_args()
 
     if shutil.which("docker") is None:
-        print("docker is not on PATH — cannot build the worker image", file=sys.stderr)
+        print("docker is not on PATH — cannot build the worker images", file=sys.stderr)
         return 2
 
-    worker_dir = REPO / "images" / "worker"
-    if not (worker_dir / "Dockerfile").is_file():
-        print(f"no Dockerfile at {worker_dir / 'Dockerfile'}", file=sys.stderr)
-        return 2
+    box_dir = REPO / "images" / "box"
+    harness_dir = REPO / "images" / "harness"
+    for dockerfile in (box_dir / "Dockerfile", harness_dir / "Dockerfile"):
+        if not dockerfile.is_file():
+            print(f"no Dockerfile at {dockerfile}", file=sys.stderr)
+            return 2
 
-    digest = source_digest(worker_dir, plugin_dir)
-    print(f"building {IMAGE} from {worker_dir}")
-    if plugin_dir is not None:
-        print(
-            f"injecting plugin context from {plugin_dir}"
-            + (f" (via {ENV_PLUGIN_DIR})" if from_seam else "")
-        )
-        print(f"plugin {plugin_identity(plugin_dir)}, loaded from {entry}")
+    # ── LAYER 1: BOX ────────────────────────────────────────────────────────
+    # Only rebuild when the image is missing or its baked label disagrees with
+    # the source on disk: the box is shared by every harness version, so an
+    # unchanged box must not be rebuilt out from under them.
+    want_box = box_source_digest()
+    baked_box = box_image_digest()
+    if baked_box == want_box:
+        print(f"box {BOX_IMAGE} — current (source digest {want_box[:12]})")
     else:
-        # SAY WHEN A BUILD IS VANILLA. A dev machine that has lost the seam
-        # builds a plugin-less image that looks identical from the outside, and
-        # the failure only surfaces as a cell with no extraction tool.
-        print(f"no plugin configured ({ENV_PLUGIN_DIR} unset) — building vanilla")
-    print(
-        f"source digest {digest[:12]}"
-        + (" (plugin-inclusive)" if plugin_dir is not None else "")
-    )
-    sys.stdout.flush()
+        if baked_box is None:
+            why = "not built"
+        elif not baked_box:
+            why = "no source digest"
+        else:
+            why = f"{baked_box[:12]} → {want_box[:12]}"
+        print(f"box {BOX_IMAGE} — building ({why})")
+        sys.stdout.flush()
+        code = _run_build(box_build_argv(), BOX_IMAGE)
+        if code != 0:
+            return code
 
-    code = subprocess.run(
-        build_argv(worker_dir, plugin_dir=plugin_dir), cwd=REPO, check=False
-    ).returncode
-    if code != 0:
+    # ── LAYER 2: HARNESS (one image per proven version) ─────────────────────
+    for entry in VERSIONS.values():
+        image = harness_image_name(entry.harness, entry.version)
+        want = harness_source_digest(entry.harness, entry.version)
         print(
-            f"\ndocker build exited {code} — the image was NOT replaced",
-            file=sys.stderr,
+            f"harness {entry.harness}-{entry.version} {image} — building "
+            f"(source digest {want[:12]})"
         )
-        return code
+        sys.stdout.flush()
+        code = _run_build(harness_build_argv(entry.harness, entry.version), image)
+        if code != 0:
+            return code
 
-    print(
-        f"\n{IMAGE} now carries source digest {digest[:12]} — preflight will read it back"
-    )
+    print("\nworker layers rebuilt — preflight will read their digests back")
     return 0
 
 

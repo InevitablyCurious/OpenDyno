@@ -156,18 +156,17 @@ def _prune_runs_retention(runs_root: Path, *, keep: int = 2) -> dict[str, Any]:
 
 
 def _variant_dir(variant: str) -> str:
-    """The cell container for one A/B variant.
+    """The cell container for one variant.
 
     Cells used to sit flat under ``<campaign>/sessions/``, which meant the ONE
-    fact an operator most wants to see on disk — was this the baseline variant or
-    the measurement variant — was legible only by parsing a run label. Under the
-    benchmark tree they are split at the directory level, so an A baseline and its B
-    measurement are two folders a human can point at.
+    fact an operator most wants to see on disk — the variant the cell belongs to
+    — was legible only by parsing a run label. Under the benchmark tree they are
+    split at the directory level under ``variantA``.
 
     The campaign home stays ABOVE this split, and deliberately: one manifest
-    carries the whole campaign — every clicked cell, in both variants, as one
-    append log (see ``cumulative/ordering.py:append_session``) — so hoisting
-    the variant any higher would split one manifest across two directories.
+    carries the whole campaign — every clicked cell, as one append log (see
+    ``cumulative/ordering.py:append_session``) — so hoisting the variant any
+    higher would split one manifest across two directories.
 
     ``harness/outcomes/predicate_emitter.py`` carries the same mapping for the
     same directory names, duplicated there because ``scripts/`` is not an
@@ -175,12 +174,10 @@ def _variant_dir(variant: str) -> str:
     agree byte for byte.
     """
     token = str(variant or "").strip().lower()
-    if token == "b":
-        return "variantB"
     if token == "a":
         return "variantA"
-    # Never silently folded into one of the two real variants: a cell whose
-    # variant did not resolve is a cell whose variant is unknown, and filing it
-    # under a variant it may not belong to would corrupt the contrast this bench
-    # exists to measure.
+    # Never silently folded into the real variant: a cell whose variant did not
+    # resolve is a cell whose variant is unknown, and filing it under a variant
+    # it may not belong to would corrupt the contrast this bench exists to
+    # measure.
     return "variantUNKNOWN"

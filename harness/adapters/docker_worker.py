@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 import base64
 import hashlib
 import json
@@ -17,18 +17,25 @@ from typing import Any, Callable
 import urllib.error
 import urllib.request
 
+from harness.container_images import BOX_IMAGE, harness_image_name
 from harness.egress import (
     EGRESS_INGRESS_CELL_HOST_ENV,
     EGRESS_INGRESS_PORT_ENV,
-    EGRESS_MODEL_UPSTREAM_ENV,
-    EGRESS_VARIANT_UPSTREAM_ENV,
     EGRESS_NETWORK,
+    EGRESS_TOOLS_UPSTREAM_ENV,
+    EGRESS_UPSTREAMS_ENV,
+    TOOLS_UPSTREAM_ENV,
+    ModelRoute,
+    routes_json,
 )
+from harness.harness_versions import OPENCODE_VERSION
 from harness.serve_transport import is_service_refusal
-from harness.model_key import WORKER_KEY_ENV
+from harness.setup_image import SETUP_STAGE_DIR
 
 
-WORKER_IMAGE = "bench-worker:v1"
+# Proven-harness default: the runner resolves the real image per
+# harness/version/setup; setup images come later (harness/container_images.py).
+WORKER_IMAGE = harness_image_name("opencode", OPENCODE_VERSION)
 
 # ── CELL RESOURCE BOUNDS ────────────────────────────────────────────────────
 #
@@ -180,118 +187,6 @@ def image_exists(tag: str = WORKER_IMAGE) -> bool:
     return worker_image_fingerprint(tag) is not None
 
 
-PLUGIN_PRESENT_LABEL = "bench.worker.plugin_present"
-
-
-def image_plugin_present(tag: str = WORKER_IMAGE) -> bool:
-    """True when the image's ``bench.worker.plugin_present`` label is exactly "1".
-
-    The worker Dockerfile bakes this label when the variant plugin package
-    (BENCH_PLUGIN_DIR) is injected into the image (dev build); a vanilla image
-    carries "0" or no label at all. Missing docker CLI, a failed probe, or an
-    absent label all read as False: a per-cell config that omits the plugin
-    paths is a healthy vanilla outcome, while one pointing at plugin files the
-    image never baked kills the worker at opencode boot.
-    """
-
-    cmd = [
-        "docker",
-        "image",
-        "inspect",
-        tag,
-        "--format",
-        f'{{{{index .Config.Labels "{PLUGIN_PRESENT_LABEL}"}}}}',
-    ]
-    try:
-        completed = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-    except FileNotFoundError:
-        _LOG.error(
-            "docker_worker.image_plugin_present_failed tag=%s err=docker CLI not found in PATH",
-            tag,
-        )
-        return False
-    except Exception as exc:  # noqa: BLE001 - label probe must not raise.
-        _LOG.error("docker_worker.image_plugin_present_failed tag=%s err=%s", tag, exc)
-        return False
-
-    if completed.returncode != 0:
-        detail = _result_detail(completed) or f"exit={completed.returncode}"
-        _LOG.warning(
-            "docker_worker.image_plugin_present_absent tag=%s detail=%s", tag, detail
-        )
-        return False
-
-    present = completed.stdout.strip() == "1"
-    _LOG.info(
-        "docker_worker.image_plugin_present tag=%s present=%s",
-        tag,
-        str(present).lower(),
-    )
-    return present
-
-
-#: Where the worker Dockerfile links the installed variant plugin package, and
-#: the labels that name its entry file (relative to PLUGIN_ROOT) and name@version.
-PLUGIN_ROOT = "/opt/bench-plugin"
-PLUGIN_ENTRY_LABEL = "bench.worker.plugin_entry"
-PLUGIN_ID_LABEL = "bench.worker.plugin_id"
-
-
-@dataclass(frozen=True)
-class BakedPlugin:
-    """The variant plugin an image carries: the file opencode loads, and its name@version."""
-
-    entry: str
-    identity: str
-
-
-def baked_plugin(tag: str = WORKER_IMAGE) -> BakedPlugin | None:
-    """The variant plugin baked into the image, read from its labels; None if vanilla.
-
-    A missing docker CLI, a failed probe, or an image built before the entry label
-    existed all read as None. The caller decides what that means: an A cell
-    needs no plugin, and a variant B cell refuses to start without one, rather
-    than run as an A cell under a B label.
-    """
-    labels = (PLUGIN_PRESENT_LABEL, PLUGIN_ENTRY_LABEL, PLUGIN_ID_LABEL)
-    fmt = "|".join(f'{{{{index .Config.Labels "{label}"}}}}' for label in labels)
-    try:
-        completed = subprocess.run(
-            ["docker", "image", "inspect", tag, "--format", fmt],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-    except Exception as exc:  # noqa: BLE001 - label probe must not raise.
-        _LOG.error("docker_worker.baked_plugin_failed tag=%s err=%s", tag, exc)
-        return None
-    if completed.returncode != 0:
-        detail = _result_detail(completed) or f"exit={completed.returncode}"
-        _LOG.warning("docker_worker.baked_plugin_absent tag=%s detail=%s", tag, detail)
-        return None
-    values = [
-        "" if value.strip() == "<no value>" else value.strip()
-        for value in completed.stdout.strip().split("|")
-    ]
-    present, entry, identity = (values + ["", "", ""])[:3]
-    if present != "1" or not entry:
-        _LOG.info("docker_worker.baked_plugin tag=%s plugin=none", tag)
-        return None
-    plugin = BakedPlugin(entry=f"{PLUGIN_ROOT}/{entry}", identity=identity or "unknown")
-    _LOG.info(
-        "docker_worker.baked_plugin tag=%s plugin=%s entry=%s",
-        tag,
-        plugin.identity,
-        plugin.entry,
-    )
-    return plugin
-
-
 def ensure_network(name: str = WORKER_NETWORK, *, internal: bool = False) -> None:
     """Ensure the benchmark network exists (idempotent).
 
@@ -348,10 +243,16 @@ class DockerCellConfig:
     # model/MCP/hub only via the sidecar container of this name. Empty (default)
     # keeps the legacy bridge-network path with direct host.docker.internal reach.
     egress_host: str = ""
-    # The run's model endpoint (harness/model_card.py): its origin as the sidecar
-    # sees it, and the key the worker sends (harness/model_key.py).
-    model_upstream: str = ""
-    model_key: str | None = None
+    # Where the run's models live, each address with its key. They go to the sidecar
+    # and never into the worker's container.
+    routes: tuple[ModelRoute, ...] = ()
+    # The server a setup's tools need outside: its origin as the sidecar sees it, and
+    # the address the tools find in their environment (UPSTREAM). Both or neither.
+    tools_upstream: str = ""
+    tools_url: str = ""
+    # Whether the image carries a setup (harness/setup_image.py) that has to be put
+    # in the harness's own place before it starts.
+    has_setup: bool = False
     home_dir: str = "/home/worker"
     output_token_max: int | None = None
     worker_logs_dir: Path | None = None
@@ -363,14 +264,6 @@ class DockerCellConfig:
     # the cell is on the --internal network where -p is silently dropped.
     serve_host_port: int = 8719
     serve_container_port: int = 4096
-    # VARIANT — set on variant B cells only (harness/variant_slot.py); empty on A
-    # cells, which therefore have no route to the variant and no variant settings.
-    # variant_upstream opens the sidecar's variant route (harness/egress.py).
-    # variant_env is the variant plugin's own settings, passed into the worker BY
-    # NAME (bare `-e NAME`, values in the docker CLI env) so a key in them never
-    # appears in argv, `docker inspect` or a failure message.
-    variant_upstream: str = ""
-    variant_env: dict[str, str] = field(default_factory=dict)
 
 
 class DockerCell:
@@ -403,19 +296,16 @@ class DockerCell:
 
     def __enter__(self) -> DockerCell:
         mode = self.config.variant.strip().lower()
-        if mode not in {"a", "b"}:
-            raise ValueError("DockerCellConfig.variant must be 'a' or 'b'")
+        if mode != "a":
+            raise ValueError("DockerCellConfig.variant must be 'a'")
 
         worktree = Path(self.config.worktree).expanduser().resolve()
         worktree.mkdir(parents=True, exist_ok=True)
         if self.config.session_db_host_path is not None:
             self.config.session_db_host_path.mkdir(parents=True, exist_ok=True)
 
-        # The key of the run's endpoint. An endpoint that needs none still gets
-        # harness.model_key.NO_KEY, so an empty one is always a mistake.
-        model_key = (self.config.model_key or "").strip()
-        if not model_key:
-            raise ValueError("the cell got no key for its model endpoint")
+        if self.config.egress_host and not self.config.routes:
+            raise ValueError("the cell got no route to a model")
 
         self._progress(f"PROGRESS docker-network ensure name={self.config.network}")
         ensure_network(self.config.network)
@@ -441,7 +331,7 @@ class DockerCell:
                 config=self.config, loop_kill_marker_dir=loop_kill_marker_dir
             )
             self._progress(
-                f"PROGRESS egress-sidecar start name={self.config.egress_host} image={self.config.image}"
+                f"PROGRESS egress-sidecar start name={self.config.egress_host} image={BOX_IMAGE}"
             )
             try:
                 # Stale-name guard: the sidecar name is run-unique, so this
@@ -457,6 +347,13 @@ class DockerCell:
                 )
                 started_sidecar = subprocess.run(
                     sidecar_cmd,
+                    # The keys travel in the environment of the docker command, which
+                    # argv only names: nothing that lists processes or logs a failed
+                    # command shows them.
+                    env={
+                        **os.environ,
+                        EGRESS_UPSTREAMS_ENV: routes_json(self.config.routes),
+                    },
                     capture_output=True,
                     text=True,
                     check=False,
@@ -475,7 +372,7 @@ class DockerCell:
                     f"rc={started_sidecar.returncode} detail={detail}"
                 )
                 raise RuntimeError(
-                    f"docker run failed name={self.config.egress_host} image={self.config.image} "
+                    f"docker run failed name={self.config.egress_host} image={BOX_IMAGE} "
                     f"rc={started_sidecar.returncode} detail={detail}"
                 )
 
@@ -499,9 +396,6 @@ class DockerCell:
         )
 
         run_env = os.environ.copy()
-        run_env[WORKER_KEY_ENV] = model_key
-        # The variant plugin's settings: argv names them, this env holds the values.
-        run_env.update(self.config.variant_env)
         # Per-cell serve password: 2.7.0 rejects every door without it (HTTP
         # Basic user `opencode`). The value rides the docker CLI child env only
         # (bare `-e OPENCODE_SERVER_PASSWORD` in argv), never argv or logs.
@@ -528,7 +422,7 @@ class DockerCell:
         self._progress(
             "PROGRESS docker-run start "
             f"name={self.container_name} image={self.config.image} mount={mount} "
-            f"variant={mode} key_len={len(model_key)} uid_gid={uid}:{gid}"
+            f"variant={mode} uid_gid={uid}:{gid}"
         )
 
         try:
@@ -695,14 +589,10 @@ class DockerCell:
         # set OPENCODE_SERVER_PASSWORD in the container env, which this docker
         # exec inherits. The literal never appears in the command or argv.
         self._ensure_serve_password()
-        script = (
-            f"OPENCODE_CONFIG={WORKER_CONFIG_CONTAINER_FILE} nohup opencode serve "
-            f"--hostname 0.0.0.0 --port {container_port} "
-            "--print-logs >/tmp/opencode-serve.log 2>&1 & echo $!"
-        )
+        script = _serve_launch_script(container_port, has_setup=self.config.has_setup)
         try:
             started = subprocess.run(
-                self.exec_argv(["sh", "-lc", script]),
+                self.exec_argv(["sh", "-c", script]),
                 capture_output=True,
                 text=True,
                 check=False,
@@ -1400,6 +1290,36 @@ WORKER_CONFIG_CONTAINER_DIR = "/etc/opencode"
 WORKER_CONFIG_CONTAINER_FILE = f"{WORKER_CONFIG_CONTAINER_DIR}/opencode.json"
 
 
+#: The exit code that says the setup couldn't be put in its place.
+SETUP_NOT_PLACED = 97
+
+
+def _serve_launch_script(container_port: int, *, has_setup: bool) -> str:
+    """The shell script that puts the setup in its place and starts ``opencode serve``.
+
+    The settings are handed over twice, as the file and as OPENCODE_CONFIG_CONTENT: in
+    2.7.0 only the second wins over what an agent's own file says, so the run's models
+    and what the benchmark forbids hold for a setup's agents too.
+
+    A setup that can't be copied ends the start: without it the run would go on as one
+    without tools, and nobody would notice.
+    """
+    place = (
+        f'mkdir -p "$OPENCODE_CONFIG_DIR" && '
+        f'cp -R {SETUP_STAGE_DIR}/. "$OPENCODE_CONFIG_DIR/" 1>&2 || '
+        f"exit {SETUP_NOT_PLACED}; "
+        if has_setup
+        else ""
+    )
+    return (
+        f"{place}"
+        f'OPENCODE_CONFIG_CONTENT="$(cat {WORKER_CONFIG_CONTAINER_FILE})" '
+        f"OPENCODE_CONFIG={WORKER_CONFIG_CONTAINER_FILE} nohup opencode serve "
+        f"--hostname 0.0.0.0 --port {container_port} "
+        "--print-logs >/tmp/opencode-serve.log 2>&1 & echo $!"
+    )
+
+
 def worker_config_host_dir(worktree: Path) -> Path:
     """Host directory holding a cell's opencode.json, beside its worktree."""
     return Path(worktree).expanduser().resolve().parent / "worker-config"
@@ -1454,22 +1374,20 @@ def _build_sidecar_argv(
         f"{loop_kill_marker_dir}:/bench-markers",
         "-e",
         "BENCH_LOOP_KILL_MARKER_DIR=/bench-markers",
-        # The model route. The origin is not a secret.
+        # The model routes hold the keys: named here, handed over in the environment
+        # of the docker command (DockerCell.__enter__).
         "-e",
-        f"{EGRESS_MODEL_UPSTREAM_ENV}={config.model_upstream}",
+        EGRESS_UPSTREAMS_ENV,
     ]
-    # Variant route: opened only when the cell names a variant server,
-    # which only variant B cells do. The origin is not a secret.
-    if config.variant_upstream:
+    if config.tools_upstream:
         sidecar_cmd.extend(
-            [
-                "-e",
-                f"{EGRESS_VARIANT_UPSTREAM_ENV}={config.variant_upstream}",
-            ]
+            ["-e", f"{EGRESS_TOOLS_UPSTREAM_ENV}={config.tools_upstream}"]
         )
     sidecar_cmd.extend(
         [
-            config.image,
+            # Our own image, never the setup's: whoever wrote a setup's install.sh
+            # could change what is in there, and this container holds the keys.
+            BOX_IMAGE,
             "node",
             "/opt/bench/egress-sidecar.js",
         ]
@@ -1574,11 +1492,9 @@ def _build_run_argv(
             f"OPENCODE_CONFIG_DIR={config.home_dir}/.config/opencode",
             "-e",
             f"OPENCODE_CONFIG={WORKER_CONFIG_CONTAINER_FILE}",
-            # The endpoint's key and the per-cell serve password: bare `-e NAME`
-            # makes docker read the value from the docker CLI process env (set by
-            # DockerCell.__enter__), so neither appears in argv or a failure detail.
-            "-e",
-            WORKER_KEY_ENV,
+            # The per-cell serve password: bare `-e NAME` makes docker read the
+            # value from the docker CLI process env (set by DockerCell.__enter__),
+            # so it never appears in argv or a failure detail.
             "-e",
             "OPENCODE_SERVER_PASSWORD",
             # Where our shell asks whether a command was started in the
@@ -1592,10 +1508,8 @@ def _build_run_argv(
         ]
     )
 
-    # The variant plugin's settings (variant B cells), bare `-e NAME` like the
-    # endpoint's key: docker reads each value from the docker CLI process env.
-    for name in sorted(config.variant_env):
-        run_cmd.extend(["-e", name])
+    if config.tools_url:
+        run_cmd.extend(["-e", f"{TOOLS_UPSTREAM_ENV}={config.tools_url}"])
 
     if config.session_db_host_path is not None:
         host_session_db = Path(config.session_db_host_path).expanduser().resolve()
@@ -1622,7 +1536,10 @@ def _build_run_argv(
                 "--tmpfs",
                 f"{config.home_dir}/.local:mode=1777,size=1g",
                 "-v",
-                f"{volume_name}:{config.home_dir}/.local/share/opencode:rw",
+                # nocopy: Docker fills a new volume from the image's folder at that
+                # path and gives it that folder's owner, and the worker, who runs as
+                # the operator, could not write its log any more.
+                f"{volume_name}:{config.home_dir}/.local/share/opencode:rw,nocopy",
             ]
         )
         host_session_db.mkdir(parents=True, exist_ok=True)

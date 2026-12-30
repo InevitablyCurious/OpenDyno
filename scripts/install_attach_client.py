@@ -1,7 +1,7 @@
 """Install the host-side opencode mirror client the board's terminal mirror uses.
 
 The mirror runs ``opencode --server <URL> --session <ID>`` with ``@opencode/cli``
-at the version images/worker/Dockerfile pins, linked as the mirror binary, so the
+at the version the runs use, linked as the mirror binary, so the
 mirror's client and the cell's serve are always the same opencode. Run again
 after the pin changes; preflight warns while the installed client and the pin
 disagree.
@@ -23,11 +23,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-from harness.worker_image import (
-    ATTACH_CLIENT_DIR,
-    attach_client_version,
-    pinned_opencode_version,
-)
+from harness.harness_versions import OPENCODE_VERSION
+from harness.worker_image import ATTACH_CLIENT_DIR, attach_client_version
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -41,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     target_dir = args.target_dir if args.target_dir is not None else ATTACH_CLIENT_DIR
     client_bin = target_dir / "opencode"
-    version = pinned_opencode_version(REPO / "images" / "worker")
+    version = OPENCODE_VERSION
     target_dir.mkdir(parents=True, exist_ok=True)
     # --ignore-scripts, stated rather than inherited: the package's postinstall
     # only links its platform package's binary, which is done below instead.

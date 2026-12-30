@@ -28,6 +28,7 @@ import sqlite3
 import time
 
 from harness.outcomes.predicate_emitter import walk_manifest
+from harness.tool_dirs import tool_dirs
 
 from .constants import _SPEC
 
@@ -46,7 +47,7 @@ def _snapshot_state_hash(worktree: Path) -> str | None:
     no snapshot, never as some other attempt's hash.
     """
     try:
-        return walk_manifest(worktree)[1]
+        return walk_manifest(worktree, tool_dirs(worktree))[1]
     except Exception:
         return None
 

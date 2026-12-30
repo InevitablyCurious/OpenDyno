@@ -46,6 +46,8 @@ from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Iterable, Iterator
 
+from harness.tool_dirs import tool_dirs
+
 SCHEMA_VERSION = 1
 RECORD_TYPE = "predicate_outcome"
 STATE_ALG = "walk-v1"
@@ -92,30 +94,23 @@ def sha256_hex(data: bytes) -> str:
 #
 # The rules that matter for agreement: repo-relative '/'-separated paths, byte
 # sorted; symlinks never followed and never hashed; `.git` always ignored.
+# `.gitignore` files are ordinary files here — no ignore-rule semantics are
+# applied, so the same tree always hashes to the same manifest.
 
 
 def walk_manifest(
     repo_root: str | os.PathLike[str],
+    excluded: frozenset[str] = frozenset(),
 ) -> tuple[list[dict[str, str]], str]:
     """Return (files, manifest_hash) for a worktree.
 
-    Note this implements the ``.git``-only ignore case, which is what a graded
-    bench worktree needs. A worktree carrying its own ``.gitignore`` is
-    rejected loudly rather than hashed under rules this does not implement —
-    a quietly divergent hash is worse than a refusal.
+    Every regular file outside ``.git`` counts, a ``.gitignore`` and what it names
+    too: a file that exists is part of the tree. ``excluded`` names folders at the top
+    that aren't the agent's (harness/tool_dirs.py).
     """
     root = Path(repo_root).resolve()
     if not root.is_dir():
         raise NotADirectoryError(f"worktree not found: {root}")
-
-    stray_ignores = [
-        p for p in root.rglob(".gitignore") if ".git" not in p.relative_to(root).parts
-    ]
-    if stray_ignores:
-        raise NotImplementedError(
-            "worktree contains .gitignore files; walk-v1 ignore rules are not "
-            f"implemented in the bench emitter: {[str(p.relative_to(root)) for p in stray_ignores]}"
-        )
 
     files: list[dict[str, str]] = []
 
@@ -126,13 +121,13 @@ def walk_manifest(
             if entry.is_symlink():
                 continue
             if entry.is_dir(follow_symlinks=False):
-                if rel == ".git" or rel.startswith(".git/"):
+                if rel == ".git" or rel.startswith(".git/") or rel in excluded:
                     continue
                 visit(abs_path)
                 continue
             if not entry.is_file(follow_symlinks=False):
                 continue
-            if rel == ".git" or rel.startswith(".git/"):
+            if rel == ".git" or rel.startswith(".git/") or rel in excluded:
                 continue
             files.append({"path": rel, "sha256": sha256_hex(abs_path.read_bytes())})
 
@@ -289,7 +284,7 @@ STATE_BINDING_MISSING = "worktree_missing"  # cell worktree not found at all
 
 
 def _variant_dir(variant: object) -> str:
-    """The cell container name for one A/B variant.
+    """The cell container name for one variant.
 
     The SECOND producer of these directory names: ``scripts/run_cumulative/
     paths.py:_variant_dir`` is the first. They must agree byte for byte, since a
@@ -302,8 +297,6 @@ def _variant_dir(variant: object) -> str:
     token = str(variant or "").strip().lower()
     if token == "a":
         return "variantA"
-    if token == "b":
-        return "variantB"
     # A cell whose variant did not resolve is a cell whose variant is unknown,
     # and filing it under a variant it may not belong to would corrupt the
     # contrast this bench exists to measure.
@@ -394,7 +387,9 @@ def emit_for_run(
                         run, row.get("variant"), row.get("sequence_index")
                     )
                     state_hashes[key] = (
-                        "" if worktree is None else walk_manifest(worktree)[1]
+                        ""
+                        if worktree is None
+                        else walk_manifest(worktree, tool_dirs(Path(worktree)))[1]
                     )
                 state_hash = state_hashes[key]
                 binding = (

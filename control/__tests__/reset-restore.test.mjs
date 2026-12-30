@@ -63,7 +63,7 @@ test("RESET: every surface the board reads IS swept", () => {
     "cumulative-kimi-kimi-k2-5",
     "cumulative-minimax-minimax-m3",
     "a-cell-20260820T154843.log",
-    "b-cell-20260820T154843.log",
+    "cell-20260820T154843.log",
     "master",
     "failed",
     "failed-starts",
@@ -139,7 +139,7 @@ async function benchWithHistory(runs, { now = 1787310000_000 } = {}) {
   const tree = await mintTree(runs, { now });
   const dir = join(runs, tree.active, "local", "local-llm-proxy", "omlx", "model-a");
   mkdirSync(join(dir, "variantA", "cell-0000"), { recursive: true });
-  mkdirSync(join(dir, "variantB", "cell-0001"), { recursive: true });
+  mkdirSync(join(dir, "variantA", "cell-0001"), { recursive: true });
   writeFileSync(
     join(dir, "manifest.json"),
     JSON.stringify({
@@ -147,15 +147,15 @@ async function benchWithHistory(runs, { now = 1787310000_000 } = {}) {
       task: "backgammon-cumulative-primary",
       seed: 20260709,
       // The append log of clicks. A backup's counts come from the CELL
-      // DIRECTORIES under variantA/ and variantB/, never from this.
+      // DIRECTORIES under variantA/, never from this.
       schedule: [
         { variant: "a", model: "orcarouter/kimi/kimi-k2.5", sequence_index: 0 },
-        { variant: "b", model: "orcarouter/kimi/kimi-k2.5", sequence_index: 1 },
+        { variant: "a", model: "orcarouter/kimi/kimi-k2.5", sequence_index: 1 },
       ],
     }),
   );
   // Each cell's own stamp, which is where a reader finds its variant and model.
-  for (const [seq, variant] of [[0, "a"], [1, "b"]]) {
+  for (const [seq, variant] of [[0, "a"], [1, "a"]]) {
     writeFileSync(
       join(dir, `variant${String(variant).toUpperCase()}`, `cell-000${seq}`, "live.jsonl"),
       `${JSON.stringify({ kind: "cell.start", cell_seq: seq, variant, model: "orcarouter/kimi/kimi-k2.5" })}\n`,
@@ -191,8 +191,8 @@ test("RESTORE: the list describes a backup by its CONTENT, not just its timestam
     assert.deepEqual([...new Set(b.results.flatMap((r) => r.models))], ["orcarouter/kimi/kimi-k2.5"]);
     assert.equal(b.counts.results, 1);
     assert.equal(b.counts.run_logs, 1);
-    assert.equal(b.results[0].cells_a, 1);
-    assert.equal(b.results[0].cells_b, 1);
+    assert.equal(b.results[0].cells_a, 2);
+    assert.equal(b.results[0].cells_b, 0);
     assert.ok(b.bytes > 0);
     assert.equal(b.check.ok, true);
     // The id IS the moment, so the two can never disagree.
@@ -214,13 +214,13 @@ test("RESTORE: a backup's cell counts come from the cell DIRECTORIES, never the 
     const tree = await mintTree(runs, { now: 1787330000_000 });
     const dir = join(runs, tree.active, "local", "local-llm-proxy", "omlx", "model-a");
     mkdirSync(join(dir, "variantA", "cell-0000"), { recursive: true });
-    mkdirSync(join(dir, "variantB", "cell-0001"), { recursive: true });
+    mkdirSync(join(dir, "variantA", "cell-0001"), { recursive: true });
     writeFileSync(join(dir, "manifest.json"), JSON.stringify({
       created_at: "2026-08-21T00:00:00Z",
       // Renumbered: these indices address no cell dir below.
-      schedule: [{ sequence_index: 90, variant: "a" }, { sequence_index: 91, variant: "b" }],
+      schedule: [{ sequence_index: 90, variant: "a" }, { sequence_index: 91, variant: "a" }],
     }));
-    for (const [seq, variant] of [[0, "a"], [1, "b"]]) {
+    for (const [seq, variant] of [[0, "a"], [1, "a"]]) {
       writeFileSync(
         join(dir, `variant${String(variant).toUpperCase()}`, `cell-000${seq}`, "live.jsonl"),
         `${JSON.stringify({ kind: "cell.start", cell_seq: seq, variant, model: "local-llm-proxy/model-a" })}\n`,
@@ -231,8 +231,8 @@ test("RESTORE: a backup's cell counts come from the cell DIRECTORIES, never the 
     const list = await listBackups(runs);
     const r = list[0].results[0];
     assert.equal(r.cells, 2, "two cells on disk is two cells, whatever the log says");
-    assert.equal(r.cells_a, 1);
-    assert.equal(r.cells_b, 1);
+    assert.equal(r.cells_a, 2);
+    assert.equal(r.cells_b, 0);
     assert.deepEqual(r.models, ["local-llm-proxy/model-a"], "each cell names the model it ran");
   } finally {
     rmSync(root, { recursive: true, force: true });

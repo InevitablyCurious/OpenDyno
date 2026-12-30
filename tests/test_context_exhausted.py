@@ -103,8 +103,7 @@ def test_the_worker_config_turns_off_background_compaction_only() -> None:
     on; 2.7.0's background summary pass is off.
 
     The build's compaction is the harness's own ``compact`` call, which needs no
-    config. And the variant plugin is the only plugin listed: the worker-fired
-    self-compact plugin is gone with the sentinel it armed on.
+    config.
     """
     config = build_worker_opencode_config(
         model=QWEN,
@@ -112,23 +111,12 @@ def test_the_worker_config_turns_off_background_compaction_only() -> None:
         model_base_url=None,
         gates_dir="/g",
         golden_dir="/x",
-        plugin_entry="/opt/bench/memory-plugin.js",
     )
     assert config["compaction"] == {"background": False}, (
         "auto-compaction stays at opencode's default (ON); only the 2.7.0 "
         "background summary pass is switched off"
     )
     assert "auto" not in config["compaction"]
-    assert config["plugins"] == ["/opt/bench/memory-plugin.js"], (
-        "the variant plugin is the only plugin listed — no worker self-compact plugin"
-    )
-    assert "plugins" not in build_worker_opencode_config(
-        model=QWEN,
-        reasoning_effort=None,
-        model_base_url=None,
-        gates_dir="/g",
-        golden_dir="/x",
-    ), "a variant A cell lists no plugin at all"
 
 
 # ── the drive ───────────────────────────────────────────────────────────────

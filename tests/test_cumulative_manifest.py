@@ -41,7 +41,7 @@ def _sample_manifest() -> CumulativeManifest:
     roster = _sample_roster()
     computed_roster_hash = roster_hash(roster)
     schedule = []
-    for variant in ("a", "b"):
+    for variant in ("a",):
         schedule.append(append_session(roster, existing=schedule, variant=variant))
     records = [
         SessionRecord(

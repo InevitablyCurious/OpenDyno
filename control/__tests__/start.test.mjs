@@ -13,12 +13,24 @@ import { BENCH } from "./_shared.mjs";
 const PYTHON = `#!/bin/sh
 case "$1" in
   *bench_compact_setting.py) cat > "$SPY/compact-card.json"; if [ -n "$COMPACT_ANSWER" ]; then echo "$COMPACT_ANSWER"; else echo '{"ok":true,"off":false,"pct":70}'; fi ;;
-  *bench_helpers_setting.py) cat > /dev/null; case "\${BENCH_HELPERS:-off}" in off) echo '{"ok":true,"off":true,"value":null}' ;; *) echo "{\\"ok\\":true,\\"off\\":false,\\"value\\":$BENCH_HELPERS}" ;; esac ;;
+  *check_setup.py) shift; case "$1" in --*) exec "$REAL_PY" "$REPO/scripts/check_setup.py" --root "$HOME" "$@" ;; *) exec "$NODE" "$HOME/check.mjs" "$@" ;; esac ;;
+  *bench_helpers_setting.py) cat > /dev/null; case "$*" in *--setup-has-helpers*) usual=3 ;; *) usual=off ;; esac; case "\${BENCH_HELPERS:-$usual}" in off) echo '{"ok":true,"off":true,"value":null}' ;; *) echo "{\\"ok\\":true,\\"off\\":false,\\"value\\":\${BENCH_HELPERS:-$usual}}" ;; esac ;;
   *run_cumulative.py)
     n=$(ls "$SPY" | grep -c argv); for a in "$@"; do echo "$a"; done > "$SPY/argv-$n"; env | grep ^BENCH_ | sort > "$SPY/env-$n"
-    [ -n "$DIES" ] && { echo "usage: nope" >&2; exit 2; }
+    [ -n "$DIES" ] && { echo "$DIES" >&2; exit 2; }
     sleep 5 ;;
 esac
+`;
+
+/** The check without its container: what the control plane knows is wrong is all that can be. */
+const CHECK = `
+import { execFileSync } from "node:child_process"; import { mkdirSync, writeFileSync } from "node:fs";
+const [name, ...rest] = process.argv.slice(2); const lines = rest.filter((a) => a !== "--wrong");
+const about = JSON.parse(execFileSync(process.env.REAL_PY, [process.env.REPO + "/scripts/check_setup.py", "--root", process.env.HOME, "--about", name]));
+console.error("trying every part");
+const result = { name, state: about.state, ready: !lines.length, when: "now", lines, notes: [], arrived: ["helper"] };
+mkdirSync(process.env.HOME + "/data/setup-checks", { recursive: true }); writeFileSync(process.env.HOME + "/data/setup-checks/" + name + ".json", JSON.stringify(result));
+console.log(JSON.stringify(result)); process.exit(lines.length ? 1 : 0);
 `;
 
 let root, spy, base, provider, service;
@@ -27,7 +39,7 @@ const freePort = () => new Promise((r) => { const s = createServer(); s.listen(0
 async function serve(env = {}) {
   const port = await freePort();
   const child = spawn(process.execPath, [join(BENCH, "control", "server.mjs"), "--port", String(port), "--bench-root", root], {
-    env: { PATH: process.env.PATH, HOME: root, BENCH_CONTROL_PYTHON: join(root, "fakepy"), BENCH_CONTROL_STARTUP_MS: "700", SPY: spy, ...env },
+    env: { PATH: process.env.PATH, HOME: root, BENCH_CONTROL_PYTHON: join(root, "fakepy"), BENCH_CONTROL_STARTUP_MS: "700", SPY: spy, REPO: BENCH, REAL_PY: join(BENCH, ".venv", "bin", "python"), NODE: process.execPath, ...env },
     stdio: "ignore",
   });
   const url = `http://127.0.0.1:${port}`;
@@ -53,6 +65,7 @@ before(async () => {
   mkdirSync(join(root, "runs"));
   cpSync(join(BENCH, "config", "providers.json"), join(root, "config", "providers.json"));
   writeFileSync(join(root, "fakepy"), PYTHON, { mode: 0o755 });
+  writeFileSync(join(root, "check.mjs"), CHECK);
   provider = createServer((req, res) => res.end(JSON.stringify({ data: [
     { id: "big/model", context_length: 1000, pricing: { prompt: "0.000002", completion: "0.00001" }, supported_parameters: ["tools"] },
     { id: "bare" },
@@ -159,12 +172,13 @@ test("refusals: each says in words what is wrong, and nothing is left behind", a
     [{ model: custom({ base_url: "localhost:11434" }) }, "address", /starts with http/],
     [{ model: custom({ context: null }) }, "context", /how many tokens/],
     [{ model: custom({ key: "MY_KEY" }) }, "key_missing", /MY_KEY is not set yet/],
-    [{ model: custom(), spend_limit: 5 }, "spend_limit", /needs the model's price/],
+    [{ model: custom(), spend_limit: 5 }, "spend_limit", /needs the price of qwen3\.6:35b/],
     [{ model: custom(priced), spend_limit: "a lot" }, "spend_limit", /dollars above 0/],
     [{ model: custom(), harness: "pi" }, "harness_unknown", /can't be used yet/],
     [{ model: custom(), helpers: 9 }, "helpers", /from 1 to 8, or off/],
     [{ model: custom(), helpers: "many" }, "helpers", /from 1 to 8, or off/],
-    [{ model: custom(), tools: "~/my-loop" }, "tools_unsupported", /can't be used yet/],
+    [{ model: custom(), tools: "~/my-loop" }, "setup_problem", /name one folder in setups/],
+    [{ model: custom(), tools: "nobody" }, "setup_problem", /there is no setup nobody/],
     [{ model: { provider: "nobody", id: "m" } }, "provider_unknown", /no provider "nobody"/],
   ];
   for (const [body, code, words] of cases) {
@@ -205,11 +219,89 @@ test("a harness that can't do what the settings ask: shown in the preview, refus
 });
 
 test("a run that dies right after its start is said to have died, with the end of its log", async () => {
-  const other = await serve({ DIES: "1" });
-  try {
-    const out = await start({ model: custom({ id: "dies" }) }, other.url);
-    assert.equal(out.code, "launch_crashed");
-    assert.match(out.log_tail, /usage: nope/);
-    assert.ok(existsSync(out.log_path), "its log stays");
-  } finally { other.stop(); }
+  for (const [last, said] of [["usage: nope", /ended \d+ms after its start/], ["x\nValueError: This save can't be resumed: why.", /^This save can't be resumed: why\.$/]]) {
+    const other = await serve({ DIES: last });
+    try {
+      const out = await start({ model: custom({ id: "dies" }) }, other.url);
+      assert.equal(out.code, "launch_crashed");
+      assert.match(out.reason, said);
+      assert.ok(out.log_tail.includes(last));
+      assert.ok(existsSync(out.log_path), "its log stays");
+    } finally { other.stop(); }
+  }
+});
+
+// ── with somebody's tools ───────────────────────────────────────────────────
+
+/** A setup like the example, with this .env. */
+function setup(name, env, harness = "opencode") {
+  cpSync(join(BENCH, "setups", "examples", harness), join(root, "setups", name), { recursive: true });
+  writeFileSync(join(root, "setups", name, ".env"), env);
+}
+const listed = async (name) => (await fetch(`${base}/api/setups`).then((r) => r.json())).setups.find((s) => s.name === name);
+async function checked(name) {
+  assert.equal((await post("/api/setups/check", { name })).ok, true);
+  for (let i = 0; i < 200; i += 1) {
+    const s = await listed(name);
+    if (!s.checking) return s.check;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw new Error("the check never ended");
+}
+
+test("a setup: helpers run on their own models, and it starts only as it was checked", async () => {
+  await post("/api/keys", { name: "TEST_API_KEY", key: "sk-x" });
+  setup("my-loop", "GATHER_MODEL=test-router/big/model\n");
+  const body = { model: custom(priced), tools: "my-loop", spend_limit: 5 };
+  const seen = await post("/api/run/preview", body);
+  assert.match(seen.restatement, /^tools: my-loop\n  gather runs on test-router\/big\/model\nspend limit/m);
+  assert.match(seen.restatement, /^helpers: up to 3 at once$/m);
+  assert.equal((await start(body)).code, "setup_unchecked");
+
+  assert.deepEqual(await checked("my-loop").then((c) => [c.ready, c.holds]), [true, true]);
+  const n = readdirSync(spy).filter((f) => f.startsWith("argv-")).length;
+  const went = await start(body);
+  assert.equal(went.ok, true, JSON.stringify(went));
+  const dir = join(root, "runs", went.run_dir);
+  const argv = readFileSync(join(spy, `argv-${n}`), "utf8");
+  assert.ok(argv.includes(`--setup\nmy-loop\n--model-cards\n${join(dir, "model-cards.json")}\n`), argv);
+  const { agents, cards } = JSON.parse(readFileSync(join(dir, "model-cards.json"), "utf8"));
+  // By the names the harness knows them: that is what makes the model theirs.
+  assert.deepEqual(agents, { gather: "test-router/big/model", implement: "custom/qwen3.6:35b" });
+  assert.deepEqual(cards.map((c) => [c.provider, c.model, c.price.in]), [["test-router", "big/model", 2]]);
+
+  // One more word in a file, and what was checked is no longer what would run.
+  writeFileSync(join(root, "setups", "my-loop", "opencode-2.7.0", "AGENTS.md"), "other rules");
+  assert.equal((await start(body)).code, "setup_unchecked");
+});
+
+test("a setup's own .env may bring the key, and no answer ever shows it", async () => {
+  await post("/api/providers", { name: "Other", base_url: `http://127.0.0.1:${provider.address().port}/v1`, key: "OTHER_API_KEY" });
+  setup("keyed", "GATHER_MODEL=other/big/model\n");
+  const missing = await checked("keyed");
+  assert.deepEqual([missing.ready, missing.lines], [false, ["GATHER_MODEL: Other needs a key: OTHER_API_KEY is not set yet"]]);
+  setup("keyed", "GATHER_MODEL=other/big/model\nOTHER_API_KEY=sk-only-here\n");
+  assert.equal((await checked("keyed")).ready, true);
+  const seen = await post("/api/run/preview", { model: custom(), tools: "keyed" });
+  assert.equal(seen.ok, true, seen.reason);
+  for (const shown of [seen, await listed("keyed")]) assert.ok(!JSON.stringify(shown).includes("sk-only-here"));
+});
+
+test("a setup that doesn't fit: each reason in words, on the list and at the start", async () => {
+  setup("ghost", "GATHER_MODEL=test-router/nobody\nIMPLEMENT_MODEL=small\n");
+  setup("for-pi", "", "pi");
+  setup("half", "");
+  rmSync(join(root, "setups", "half", "install.sh"));
+  const cases = [
+    [{ tools: "ghost" }, "setup_models", /GATHER_MODEL: Test Router has no model "nobody"\nIMPLEMENT_MODEL: write it as provider\/model/],
+    [{ tools: "for-pi" }, "setup_harness", /made for pi, and this start is on opencode/],
+    [{ tools: "half" }, "setup_problem", /install\.sh is missing/],
+  ];
+  for (const [over, code, words] of cases) {
+    const out = await post("/api/run/preview", { model: custom(), ...over });
+    assert.equal(out.code, code, JSON.stringify(out));
+    assert.match(out.reason, words);
+  }
+  assert.match((await listed("half")).problem, /install\.sh is missing/);
+  assert.equal((await listed("examples")), undefined);
 });

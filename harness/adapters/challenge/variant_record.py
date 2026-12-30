@@ -1,26 +1,11 @@
 """One record per cell of what the variant did, measured from outside the variant.
 
-Written to ``<run_dir>/variant.json`` for every real cell, in BOTH variants, so a
-B cell is always read against A cells measured the same way:
+Written to ``<run_dir>/variant.json`` for every real cell:
 
 - ``first_prompt_tokens``: the size of the cell's first model request (input +
   cache read + cache write of the first assistant message, as opencode counts
-  it). Both variants send the same task, so what a B cell's first request carries
-  beyond the A range is what the variant put in front of the model.
-- ``tool_calls``: tool calls by name, so a variant tool the model chose to call
-  shows up beside the work tools.
-
-And for a variant B cell only:
-
-- ``plugin``: the baked plugin's name@version; ``variant_config``: where it was
-  pointed (settings redacted — harness/variant_slot.py).
-- ``variant_route``: the sidecar's count of the plugin's requests to its server
-  and how they ended (images/sidecar/egress-sidecar.js). No requests, or none
-  answered, means the cell ran without the variant it was labelled with.
-- ``ready_before`` / ``ready_after``: the waits for the variant to finish
-  its background work (harness/variant_hooks.py), outside the cell's wall time.
-- ``cost_before`` / ``cost_after`` / ``cost``: the variant's own running
-  counters around the cell, and what they grew by.
+  it).
+- ``tool_calls``: tool calls by name.
 
 None of it changes how a cell runs or is graded; a value that could not be
 read is null, never zero.
@@ -35,15 +20,9 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from harness.variant_hooks import cost_delta, read_cost, wait_until_ready
-
-from ..docker_worker import LOOP_KILL_MARKER_DIRNAME
-
 _LOG = logging.getLogger(__name__)
 
 VARIANT_RECORD_FILENAME = "variant.json"
-#: Written by the egress sidecar into the cell's marker dir.
-VARIANT_ROUTE_FILENAME = "variant-route.json"
 
 
 def _rows(
@@ -176,43 +155,13 @@ def compaction_timestamps(
     return stamps
 
 
-def read_variant_route(run_dir: Path) -> dict[str, Any] | None:
-    """The sidecar's variant-route traffic count; None when it wrote none."""
-    path = run_dir / LOOP_KILL_MARKER_DIRNAME / VARIANT_ROUTE_FILENAME
-    try:
-        value = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return None
-    return value if isinstance(value, dict) else None
-
-
-def _said(ready: dict[str, Any] | None) -> str:
-    if ready is None:
-        return "check=none"
-    return f"ready={str(ready['ready']).lower()} waited_s={ready['waited_s']}"
-
-
 class VariantRecordMixin:
     """Brackets a cell (ChallengeRunner.run_cell) with the variant measurements."""
 
     def _variant_begin(self, *, run_label: str) -> None:
-        """Before the cell: wait for the variant to be ready, read its counters.
-
-        Raises VariantNotReady (harness/variant_hooks.py) when the variant
-        is still busy after the timeout: the cell would otherwise start against
-        a variant that has not finished digesting the cells before it.
-        """
-        self._variant_record: dict[str, Any] | None = None
-        self._variant_config: dict[str, Any] | None = None
-        record: dict[str, Any] = {"variant": self.variant}
-        if self.variant == "b":
-            record["ready_before"] = wait_until_ready()
-            record["cost_before"] = read_cost()
-            self._progress(
-                f"PROGRESS run_label={run_label} step=variant-ready when=before "
-                f"{_said(record['ready_before'])}"
-            )
-        self._variant_record = record
+        """Before the cell: open the record for this cell."""
+        _ = run_label
+        self._variant_record: dict[str, Any] = {"variant": self.variant}
 
     def _variant_finish(
         self,
@@ -221,7 +170,7 @@ class VariantRecordMixin:
         run_dir: Path,
         session_id: str | None = None,
     ) -> None:
-        """After the cell: measure delivery, wait for the variant, take the cost.
+        """After the cell: measure delivery for this cell.
 
         ``session_id`` is the LEAD's session id: the two per-session figures
         (first prompt, tool calls) are read for that session alone, so a helper's
@@ -237,16 +186,6 @@ class VariantRecordMixin:
             session_db, session_id=session_id
         )
         record["tool_calls"] = tool_calls_by_name(session_db, session_id=session_id)
-        if self.variant == "b":
-            baked = getattr(self, "_baked_plugin", None)
-            record["plugin"] = baked.identity if baked else None
-            record["variant_config"] = getattr(self, "_variant_config", None)
-            record["variant_route"] = read_variant_route(run_dir)
-            # Not raised here: the cell already ran and was graded. A variant
-            # system still busy now stops the NEXT cell, in _variant_begin.
-            record["ready_after"] = wait_until_ready(raise_on_timeout=False)
-            record["cost_after"] = read_cost()
-            record["cost"] = cost_delta(record.get("cost_before"), record["cost_after"])
         try:
             (run_dir / VARIANT_RECORD_FILENAME).write_text(
                 json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8"
@@ -259,16 +198,8 @@ class VariantRecordMixin:
                 f"error=write-failed detail={exc.__class__.__name__}"
             )
             return
-        route = record.get("variant_route") or {}
         self._progress(
             f"PROGRESS run_label={run_label} step=variant-record "
             f"variant={self.variant} "
-            f"first_prompt_tokens={record['first_prompt_tokens']} "
-            + (
-                f"route_requests={route.get('requests', 0)} "
-                f"route_unreachable={route.get('unreachable', 0)} "
-                f"{_said(record['ready_after'])}"
-                if self.variant == "b"
-                else "route=none"
-            )
+            f"first_prompt_tokens={record['first_prompt_tokens']}"
         )

@@ -10,8 +10,8 @@ runs/<tree>/<provider>/<model>/run-<n>/variantA/cell-0000/live.jsonl
 in `ChallengeRunner.run_cell` via `LiveStream.for_run(run_dir)`, where
 `run_dir` is the cell directory. This file said `runs/<run-id>/live.jsonl` until
 2026-08-29, and both dashboard readers believed it: they joined the filename
-onto the CAMPAIGN directory (the one holding `manifest.json`, one level above
-the variant), opened a path that never exists, and reported *"no live.jsonl yet"* for
+onto the campaign directory (the one holding `manifest.json`, above the cell),
+opened a path that never exists, and reported *"no live.jsonl yet"* for
 the entire life of every run — a reason indistinguishable from a run that never
 wrote one. **Readers must resolve the path, never construct it**;
 `control/board/sources/_runtime.mjs::cellLiveStreamPath` is the one resolver,
@@ -32,8 +32,8 @@ gate wall to one update per cell.
 
 ## The contract is backend-neutral
 
-The stream is the same for both variants and for any change put on the dyno: a reader never needs to know
-what variant B brought in to read a cell's record.
+The stream is the same for any change put on the dyno: a reader never needs to know
+what was changed to read a cell's record.
 
 ## Envelope
 
@@ -241,6 +241,6 @@ Python callers inside the harness can use `harness.live_stream.LiveStream`
    number of backends interleave whole lines instead of shredding each other's.
 4. **`session_id` is on the first line of a cell.** It is the join key for every
    consumer, and consumers guessing it is the exact defect this replaces.
-5. **The stream lives with the run artifacts, never inside a variant's own state
-   directory** — hosting it there would make variant A go dark and stop the two
-   variants being comparable on the one surface meant to compare them.
+5. **The stream lives with the run artifacts, never inside a change's own state
+   directory** — hosting it there would make the cell go dark and hide the one
+   surface meant to show it while it runs.

@@ -17,12 +17,11 @@ from pathlib import Path
 from typing import Any
 
 from harness.harness_contract import SELF_UNREPORTED, HarnessStatement
-from harness.worker_image import pinned_opencode_version
+from harness.harness_versions import OPENCODE_VERSION
 from tests._model_card import make_card
 
 REPO = Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "scripts" / "bench_compact_setting.py"
-DOCKERFILE_DIR = REPO / "images" / "worker"
 MODEL = "local-llm-proxy/model"
 CONTEXT = 262_144
 OUTPUT = 32_768
@@ -68,7 +67,7 @@ def test_healthy_opencode_statement_is_not_blocked() -> None:
     assert data["size"] == CONTEXT
     assert data["harness"] == {
         "name": "opencode",
-        "version": pinned_opencode_version(DOCKERFILE_DIR),
+        "version": OPENCODE_VERSION,
         "reports_size": True,
         "can_compact": True,
         "self_compaction": "reported",
@@ -120,7 +119,7 @@ def test_rule_off_with_unreported_self_compaction_warns_through_the_reader() -> 
     module = _load_script()
     stmt = HarnessStatement(
         name="opencode",
-        version=pinned_opencode_version(DOCKERFILE_DIR),
+        version=OPENCODE_VERSION,
         reports_size=True,
         can_compact=True,
         self_compaction=SELF_UNREPORTED,

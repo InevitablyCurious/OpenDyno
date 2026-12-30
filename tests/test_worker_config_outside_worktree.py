@@ -6,6 +6,7 @@ folders. Run 1789474325's model opened /work/opencode.json and read them.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from harness.adapters.challenge import ChallengeRunner
@@ -28,6 +29,7 @@ def test_settings_file_is_written_outside_the_worktree(tmp_path: Path) -> None:
 
     written = worker_config_host_dir(worktree) / "opencode.json"
     assert written.is_file()
+    assert json.loads(written.read_text(encoding="utf-8"))["model"] == TEST_MODEL
     assert written.parent == worktree.parent / "worker-config"
     assert not (worktree / "opencode.json").exists()
     assert list(worktree.iterdir()) == []

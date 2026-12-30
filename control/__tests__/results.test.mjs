@@ -61,6 +61,16 @@ test("the fingerprint changes with every input, and prices are one of them", () 
   assert.notEqual(code({}), code(card({ in: 1 })));
   assert.notEqual(code({}), code({ grader_hash: "x" }));
   assert.equal(code({}), computeFingerprint(Object.fromEntries(Object.entries(FIXTURE_FP).reverse())).hash, "the order it was written in doesn't matter");
+  assert.equal(code({}), "4cb7eb0e0fe907dcf3cd24c9d1374ed414e93763d8843eb2412de600cd4ab56e", "a no-setup run keeps the code it had before the setup inputs existed");
+});
+
+test("a setup is part of the code, and a run without one keeps the code it had", () => {
+  const base = computeFingerprint(FIXTURE_FP);
+  assert.equal("setup" in base.values, false);
+  const mine = { name: "my-loop", digest: "d", agents: { gather: "p/m" }, cards: [] };
+  const withSetup = computeFingerprint({ ...FIXTURE_FP, setup: mine });
+  assert.notEqual(withSetup.hash, base.hash);
+  assert.notEqual(computeFingerprint({ ...FIXTURE_FP, setup: { ...mine, agents: { gather: "p/other" } } }).hash, withSetup.hash);
 });
 
 test("a model's own name may have slashes", () => {

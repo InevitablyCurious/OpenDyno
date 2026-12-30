@@ -38,7 +38,7 @@ const ARCHIVED_RUN = `backups/${STAMP}/${OLD_TREE}/local/local-llm-proxy/omlx/mo
 /** The card contract: EXACTLY these keys, in this order, on every card. */
 const CARD_KEYS = [
   "run_dir", "sequence_index", "benchmark_id", "cell", "archived", "class",
-  "model", "variant", "status", "problems_before", "problems_after",
+  "model", "setup", "variant", "status", "problems_before", "problems_after",
   "problems_fixed", "problems_broke", "context_peak", "context_window",
   "turns", "loop_errors", "stalled_limit_errors", "system_epoch", "cost",
 ];
@@ -247,6 +247,7 @@ test("runs source: each card carries EXACTLY the contract keys, with the stated 
       archived: false,
       class: "living",
       model: "m-current",
+      setup: null,
       variant: "a",
       status: "scored",
       problems_before: 23,
@@ -273,6 +274,7 @@ test("runs source: each card carries EXACTLY the contract keys, with the stated 
       archived: false,
       class: "legacy",
       model: null,
+      setup: null,
       variant: "a",
       status: "harness_error",
       problems_before: null,
@@ -423,6 +425,23 @@ test("runs source: a swap the counts hide — 3 → 3, but one gate fixed and on
     assert.equal(current.problems_after, 3, "the counts are unchanged — that is the whole problem");
     assert.equal(current.problems_fixed, 1, "A failed in the first attempt, not the last");
     assert.equal(current.problems_broke, 1, "D failed in the last attempt, not the first");
+  } finally {
+    rmSync(runsRoot, { recursive: true, force: true });
+  }
+});
+
+test("runs source: the card names the cell's setup from its fingerprint.json", async () => {
+  const runsRoot = fixture();
+  try {
+    const cellDir = join(runsRoot, CURRENT_RUN, "variantA", "cell-0000");
+    writeFileSync(
+      join(cellDir, "fingerprint.json"),
+      JSON.stringify({ values: { setup: { name: "fleet", digest: "x" } } }),
+    );
+    const res = await read({ runsRoot, benchRoot: runsRoot });
+    const [current, legacy] = fixtureCards(res.patch.runs.list);
+    assert.equal(current.setup, "fleet", "the cell's fingerprint states the setup name");
+    assert.equal(legacy.setup, null, "no fingerprint.json is no setup, never invented");
   } finally {
     rmSync(runsRoot, { recursive: true, force: true });
   }

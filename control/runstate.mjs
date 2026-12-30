@@ -102,7 +102,7 @@ export function parseHarnessArgv(cmd) {
     const m = /\/runs\/(.+)\/manifest\.json$/.exec(manifest[1]);
     if (m) run_dir = m[1];
   }
-  const variant = /--variant\s+(a|b)/.exec(s);
+  const variant = /--variant\s+(a)\b/.exec(s);
   const model = /--model\s+(\S+)/.exec(s);
   return {
     run_dir,
@@ -179,7 +179,7 @@ export function runDirOf(text) {
   // 1. Anchored on the cell container, the one segment the harness names.
   //    [^\s]: a log line can carry two /runs/ paths (seeding), and the capture
   //    must not cross from one into the other.
-  const anchored = /\/runs\/([^\s]+?)\/(?:sessions|variantA|variantB|variantUNKNOWN)\//.exec(s);
+  const anchored = /\/runs\/([^\s]+?)\/(?:sessions|variantA)\//.exec(s);
   if (anchored) return anchored[1];
 
   // 2. A run folder under its tree (run-folder.mjs).
@@ -212,7 +212,7 @@ async function cellLogCandidates(runsRoot) {
   for (const base of treeRoot ? [treeRoot, runsRoot] : [runsRoot]) {
     for (const ent of await listDir(base)) {
       if (!ent.isFile() || !ent.name.endsWith(".log")) continue;
-      if (!/^(a|b)-cell-|^cell-/.test(ent.name)) continue;
+      if (!/^a-cell-|^cell-/.test(ent.name)) continue;
       const p = join(base, ent.name);
       const st = await statOrNull(p);
       if (st?.isFile()) {
@@ -250,7 +250,7 @@ export async function logPathForRunDir(runsRoot, runDir) {
   for (const base of bases) {
     for (const ent of await listDir(base)) {
       if (!ent.isFile() || !ent.name.endsWith(".log")) continue;
-      if (!/^(a|b)-cell-|^cell-/.test(ent.name)) continue;
+      if (!/^a-cell-|^cell-/.test(ent.name)) continue;
       const p = join(base, ent.name);
       const st = await statOrNull(p);
       if (!st?.isFile()) continue;

@@ -196,7 +196,7 @@ test("BACKEND FEED: logPathForRunDir resolves a past run's log by run_dir", asyn
       "step=worktree-git-init path=/x/runs/my-run/variantA/cell-0000/worktree\n",
     );
     writeFileSync(
-      join(root, "b-cell-2.log"),
+      join(root, "a-cell-2.log"),
       "step=worktree-git-init path=/x/runs/other-run/variantA/cell-0000/worktree\n",
     );
     assert.equal(await logPathForRunDir(root, "my-run"), join(root, "a-cell-1.log"));
@@ -248,7 +248,7 @@ test("BACKEND FEED: both halves resolve for a past run via readBackendFeed", asy
 const CELL_RUN_DIR = "1788717847/local/local-llm-proxy/omlx/qwen3-6-35b-a3b-bench";
 
 // Build a two-cell fixture run under `root`: cell-0000 (variantA, ses_A) and
-// cell-0001 (variantB, ses_B), each with its own live.jsonl (cell.start first —
+// cell-0001 (variantA, ses_B), each with its own live.jsonl (cell.start first —
 // the record cellSessionId/cellServeUrl read — then non-heartbeat records with
 // DISTINCT event values so a leaked cell is provable), plus a run-level
 // agent-events.jsonl mixing both sessions' rows.
@@ -265,11 +265,11 @@ function writeCellFixture(root) {
       J({ v: 1, ts: 3, kind: "notice", source: "a", event: "a-notice", level: "info" }),
   );
 
-  const cellB = join(runRoot, "variantB", "cell-0001");
+  const cellB = join(runRoot, "variantA", "cell-0001");
   mkdirSync(cellB, { recursive: true });
   writeFileSync(
     join(cellB, "live.jsonl"),
-    J({ v: 1, ts: 1, kind: "cell.start", session_id: "ses_B", cell_seq: 1, variant: "b", serve_host_port: 8101, serve_url: "http://127.0.0.1:8101" }) +
+    J({ v: 1, ts: 1, kind: "cell.start", session_id: "ses_B", cell_seq: 1, variant: "a", serve_host_port: 8101, serve_url: "http://127.0.0.1:8101" }) +
       J({ v: 1, ts: 3, kind: "notice", source: "a", event: "b-notice", level: "info" }),
   );
 

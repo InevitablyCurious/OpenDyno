@@ -65,18 +65,20 @@ function builtinTools(benchRoot) {
       id: "worker-image-rebuild",
       name: "Refresh worker",
       blurb:
-        "After editing images/worker, images/sidecar or the opencode plugin. The worker " +
-        "image the model runs in is built once; until it is rebuilt, every run uses the old one.",
+        "After editing images/box, images/harness or images/sidecar. The containers the " +
+        "agent works in are built once; until they are rebuilt, every run uses the old ones.",
       seams: [
-        "rebuilds the worker image from images/worker, images/sidecar and the plugin",
-        "stamps it with a fingerprint of those files, which preflight compares with the disk",
+        "rebuilds the box and every harness on it from images/box, images/harness and images/sidecar",
+        "stamps them with a fingerprint of those files, which preflight compares with the disk",
+        "a setup's container is built anew by the next check or run that uses it",
       ],
       args: [],
       // Changing the worker mid-run would change what is being measured.
       refuse_while_running: true,
       invoke: pythonScript(benchRoot, "rebuild_worker_image.py"),
       preconditions: [
-        needsFile(join(benchRoot, "images", "worker", "Dockerfile"), "the worker Dockerfile"),
+        needsFile(join(benchRoot, "images", "box", "Dockerfile"), "the box Dockerfile"),
+        needsFile(join(benchRoot, "images", "harness", "Dockerfile"), "the harness Dockerfile"),
         needsFile(join(benchRoot, "scripts", "rebuild_worker_image.py"), "the rebuild script"),
         needsFile(controlPython(benchRoot), "the python that runs the rebuild"),
       ],

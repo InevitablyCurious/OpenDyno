@@ -1,0 +1,4 @@
+name: opening-rule
+version: "1.0"
+description: Tells the backgammon rule for the opening roll.
+provides_tools: [opening_rule]

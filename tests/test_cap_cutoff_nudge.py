@@ -36,7 +36,6 @@ from harness.adapters.challenge.constants import (
 from harness.context_budget import OPENCODE_OUTPUT_TOKEN_CAP
 from harness.live_stream import LiveStream
 from tests._serve_drive_fakes import (
-    TASK_DIR,
     _FakeCell,
     _FakeServeClient,
     _ZERO_METRICS,
@@ -144,19 +143,6 @@ def _drive(
         attempt=1,
     )
     return stats, live_path
-
-
-def _make_runner_mode(tmp_path: Path, variant: str) -> ChallengeRunner:
-    """The shared _make_runner, variant-parameterized: the drive must not branch
-    on variant (RC-4), and this constructs both variants identically."""
-    return ChallengeRunner(
-        task_dir=TASK_DIR,
-        work_root=tmp_path / "work-root",
-        model="local-llm-proxy/qwen3.6-35b-a3b-bench",
-        variant=variant,
-        completion_grace_s=2,
-        compact_line=None,
-    )
 
 
 # ── 1. STAND BACK: a cap cut-off is graded, never nudged ────────────────────
@@ -358,19 +344,17 @@ def test_length_below_the_cap_stays_a_provider_truncation(
     assert anomaly["retried"] is False
 
 
-# ── 6. VARIANT / BUILD-PATH PARITY ──────────────────────────────────────────
+# ── 6. BUILD-PATH / REPAIR-PATH PARITY ──────────────────────────────────────
 
 
 @pytest.mark.parametrize("phase", ["initial-chunk-1", "feedback-1"])
-@pytest.mark.parametrize("variant", ["a", "b"])
-def test_cap_cutoff_behaviour_is_identical_across_variants_and_paths(
-    tmp_path: Path, phase: str, variant: str
+def test_cap_cutoff_behaviour_is_identical_across_build_and_repair_paths(
+    tmp_path: Path, phase: str
 ) -> None:
-    """RC-4: there is NO variant branch and NO build/repair branch. The identical
-    cut-off produces the identical stats and notice under the build path
-    (initial-chunk-1) and the repair path (feedback-1), under variants a and b.
-    This pins the absence."""
-    runner = _make_runner_mode(tmp_path, variant)
+    """RC-4: there is NO build/repair branch. The identical cut-off produces the
+    identical stats and notice under the build path (initial-chunk-1) and the
+    repair path (feedback-1). This pins the absence."""
+    runner = _make_runner(tmp_path)
     client = _FakeServeClient()
     client.assistant_terminal_script = [_length_at_cap()]
     client.metrics_script = [

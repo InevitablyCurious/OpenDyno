@@ -150,7 +150,6 @@ def _build_runner(
     runner._task = "backgammon"
     runner._repo_root = tmp_path
     runner._card = make_card("openrouter/tencent/hy3")
-    runner._model_key = "the-endpoints-key"
     runner._spend_limit_usd = None
     runner._progress = lambda message: None
     runner._run_identity = "test-run-identity"

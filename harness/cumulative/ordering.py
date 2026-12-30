@@ -23,7 +23,7 @@ from collections.abc import Sequence
 
 from .types import PhaseGroup, RosterEntry, ScheduledSession
 
-VARIANTS: tuple[str, ...] = ("a", "b")
+VARIANTS: tuple[str, ...] = ("a",)
 
 
 def _require_non_empty_roster(roster: list[RosterEntry]) -> None:
@@ -44,10 +44,10 @@ def append_session(
     model and provider pin. The pin is the roster entry's, never inferred from
     the model slug, so the cell records the provider the campaign was pinned to.
 
-    The variant is the operator's choice at click time: an A cell is a point of
-    the baseline floor, a B cell is one measurement against it. Neither variant
-    replicates here — N of a configuration is N clicks, and the log records each
-    one as its own cell.
+    The variant is fixed to ``"a"``: the bench runs one variant, and a click
+    that names anything else fails loudly rather than appending a cell outside
+    the campaign's vocabulary. Cells do not replicate here — N of a
+    configuration is N clicks, and the log records each one as its own cell.
     """
     _require_non_empty_roster(roster)
     mode = str(variant or "").strip().lower()
@@ -60,9 +60,7 @@ def append_session(
         model=entry.model,
         provider_pin=entry.provider_pin,
         variant=mode,
-        phase_group=(
-            PhaseGroup.A_BASELINE.value if mode == "a" else PhaseGroup.B.value
-        ),
+        phase_group=PhaseGroup.A_BASELINE.value,
         roster_index=0,
     )
 

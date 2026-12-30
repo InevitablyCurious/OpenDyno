@@ -72,6 +72,7 @@ from __future__ import annotations
 import copy
 import http.client
 import json
+import re
 import threading
 import time
 import urllib.error
@@ -164,6 +165,11 @@ _MAX_MESSAGE_PAGES = 1000
 
 #: A cursor no command's output reaches (:meth:`ServeClient.shell_output_size`).
 _PAST_ANY_OUTPUT = 10**12
+
+# A setup's tool (MCP) servers. 2.7.0 starts them beside everything else and fills
+# /api/mcp as it goes: the list counts once it had this long and none is pending.
+_MCP_SETTLE_S = 2.5
+_MCP_POLL_S = 0.2
 
 #: How long :meth:`ServeClient.abort` spends making sure a cancelled helper's
 #: wake is aborted and dropped, and how often it looks (seconds).
@@ -330,6 +336,15 @@ class DeltaCounter:
             self._count += 1
 
 
+def _tools_offered(log_text: str, server: str) -> int:
+    """How many tools a server offers. Only opencode's log says it (2.7.0):
+    ``mcp connected" server=<name> tools=<n>``."""
+    said = re.findall(
+        rf'mcp connected" server={re.escape(server)} tools=(\d+)', log_text
+    )
+    return int(said[-1]) if said else 0
+
+
 class ServeClient:
     """Thin stdlib-urllib client for a running ``opencode serve`` (2.7.0).
 
@@ -372,7 +387,7 @@ class ServeClient:
 
     # ── session lifecycle ───────────────────────────────────────────────────
 
-    def create_session(self, title: str | None = None) -> str:
+    def create_session(self, title: str | None = None, agent: str | None = None) -> str:
         """POST /api/session -> return the created session id.
 
         The response is ``{"data": {"id": "ses_...", ...}}``. ``title`` (when
@@ -381,6 +396,8 @@ class ServeClient:
         and opencode assigns its default title.
         """
         body: dict[str, Any] = {"title": title} if title is not None else {}
+        if agent is not None:
+            body["agent"] = agent
         payload = _http_json(
             "POST",
             self._url("/api/session"),
@@ -1048,6 +1065,68 @@ class ServeClient:
             time.sleep(0.5)
             models = _as_list(unwrap_data(_fetch()))
         return models
+
+    # ── setup MCP servers ───────────────────────────────────────────────────
+
+    def tool_servers(
+        self,
+        *,
+        location_directory: str,
+        log_reader: Callable[[], str],
+        timeout_s: float = 60.0,
+        settle_s: float = _MCP_SETTLE_S,
+        poll_interval_s: float = _MCP_POLL_S,
+    ) -> tuple[dict[str, int], list[str]]:
+        """Wait for a setup's tool servers; then what each offers, and what is wrong.
+
+        Two faults go unnoticed otherwise, since opencode sends its messages all the
+        same: a server that isn't up, and one that is up and offers nothing.
+        """
+        quoted = urllib.parse.quote(location_directory, safe="")
+        path = f"/api/mcp?location%5Bdirectory%5D={quoted}"
+        started = time.monotonic()
+        while True:
+            servers = _as_list(
+                unwrap_data(_retry_read(lambda: self.get_json(path), what="mcp"))
+            )
+            waited = time.monotonic() - started
+            states = {
+                str(s.get("name") or s.get("id")): s.get("status") or {}
+                for s in servers
+                if isinstance(s, dict)
+            }
+            pending = [n for n, st in states.items() if st.get("status") == "pending"]
+            if (waited >= settle_s and not pending) or waited >= timeout_s:
+                break
+            time.sleep(poll_interval_s)
+        offered: dict[str, int] = {}
+        wrong: list[str] = []
+        log = log_reader()
+        for name, state in states.items():
+            if state.get("status") == "disabled":
+                continue
+            offered[name] = _tools_offered(log, name)
+            if state.get("status") == "pending":
+                wrong.append(
+                    f"its tool `{name}` isn't up after {timeout_s:.0f} seconds"
+                )
+            elif state.get("status") != "connected":
+                why = str(state.get("error") or state.get("status")).strip()
+                wrong.append(
+                    f"its tool `{name}` doesn't start: {why.splitlines()[0][:200]}"
+                )
+            elif not offered[name]:
+                wrong.append(
+                    f"its tool `{name}` starts but offers nothing. Does it look at "
+                    f"{location_directory}?"
+                )
+        return offered, wrong
+
+    def wait_for_mcp(self, **kwargs: Any) -> None:
+        """:meth:`tool_servers`, and a :class:`ServeClientError` if one isn't right."""
+        _, wrong = self.tool_servers(**kwargs)
+        if wrong:
+            raise ServeClientError("the setup isn't ready: " + "; ".join(wrong))
 
     def context_usage(self, session_id: str) -> dict:
         """GET /api/experimental/session/{sid}/context/usage -> unwrapped usage."""

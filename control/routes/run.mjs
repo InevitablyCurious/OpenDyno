@@ -63,12 +63,12 @@ function parseCellKey(raw) {
  * answer (a library may greet on stdout); no readable answer is a refusal, never a
  * guessed default.
  */
-async function askSetting(script, card, asked = {}) {
+async function askSetting(script, card, { env = {}, argv = [] } = {}) {
   const stdout = await new Promise((done) => {
     const child = execFile(
       PYTHON,
-      [join(BENCH_ROOT, "scripts", script), "--json", "--model-card", "-"],
-      { cwd: BENCH_ROOT, timeout: 30000, env: { ...process.env, ...asked } },
+      [join(BENCH_ROOT, "scripts", script), "--json", "--model-card", "-", ...argv],
+      { cwd: BENCH_ROOT, timeout: 30000, env: { ...process.env, ...env } },
       (_err, out) => done(String(out ?? "")),
     );
     child.stdin.on("error", () => {});
@@ -86,10 +86,13 @@ async function askSetting(script, card, asked = {}) {
 }
 
 /** The compaction and the helpers setting for one model; `helpers` is what the start asks for, null = the usual. */
-export async function readSettings(card, { helpers = null } = {}) {
+export async function readSettings(card, { helpers = null, setupHasHelpers = false } = {}) {
   const [compactSetting, helperSetting] = await Promise.all([
     askSetting("bench_compact_setting.py", card),
-    askSetting("bench_helpers_setting.py", card, helpers === null ? {} : { BENCH_HELPERS: helpers }),
+    askSetting("bench_helpers_setting.py", card, {
+      env: helpers === null ? {} : { BENCH_HELPERS: helpers },
+      argv: setupHasHelpers ? ["--setup-has-helpers"] : [],
+    }),
   ]);
   return { compactSetting, helperSetting };
 }
@@ -133,6 +136,8 @@ export const routes = [
         resume: check.resume ? { checkpoint: check.resume.rel, phase: check.resume.phase } : null,
         challenge: check.challenge?.id ?? null,
         harness: compact.harness ?? null,
+        // The setup with the model of each agent, and how its last check came out.
+        setup: check.setup && { name: check.setup.name, agents: check.setup.agents, check: check.setup.check },
         // Why a start would be refused, in the harness's own words; [] = it would go.
         refusals: [...(compact.refusals ?? []), ...(helpers.refusals ?? [])],
         warnings: [...(compact.warnings ?? []), ...(helpers.warnings ?? [])],
@@ -155,7 +160,7 @@ export const routes = [
         devPause: (await resolveDevMode({ benchRoot: BENCH_ROOT })).enabled === true,
       });
       if (!check.ok) return sendJson(res, 409, check);
-      const { card, spendLimit, compact, helpers, devPause, challenge, graderWorkerTarget, resume } = check;
+      const { card, spendLimit, compact, helpers, devPause, challenge, graderWorkerTarget, resume, setup } = check;
 
       // ── PREPARE ── folder, card, log and the counters' zero are written before the
       // spawn, so a run that dies at startup still leaves a record that it was tried.
@@ -167,6 +172,7 @@ export const routes = [
         folder = await newRunFolder(card, RUNS_ROOT);
         const cardPath = join(folder.dir, "model-card.json");
         await writeFile(cardPath, JSON.stringify(card, null, 2) + "\n");
+        if (setup) await writeFile(join(folder.dir, "model-cards.json"), JSON.stringify({ agents: setup.agents, cards: setup.cards }, null, 2) + "\n");
         // The log goes inside the tree, so retiring the tree retires it too.
         ({ fh, logPath } = await openLaunchLog(join(RUNS_ROOT, folder.tree)));
         await captureStatsBaseline({ logPath });
@@ -180,6 +186,7 @@ export const routes = [
       // Argv array, no shell. The main parser's flags come before the subcommand.
       const manifest = join(folder.dir, "manifest.json");
       const argv = [RUN_SCRIPT, "--manifest", manifest, "--model-card", join(folder.dir, "model-card.json")];
+      if (setup) argv.push("--setup", setup.name, "--model-cards", join(folder.dir, "model-cards.json"));
       if (spendLimit !== null) argv.push("--spend-limit", String(spendLimit));
       argv.push("run", "--variant", VARIANT);
       if (devPause) argv.push("--pause-after-grade");
@@ -222,6 +229,7 @@ export const routes = [
         run_id: runId,
         sequence_index: 0,
         model: card.model,
+        setup: setup?.name ?? null,
         provider: card.provider,
         variant: VARIANT,
         manifest_arg: manifest,
@@ -240,9 +248,11 @@ export const routes = [
       const liveness = await confirmAlive(pid, { logPath, windowMs: STARTUP_MS });
       if (!liveness.ok) {
         recordCellEnded(runId, folder.run_dir, { reason: "startup failed", log_tail: liveness.log_tail ?? null });
+        // The harness says why in its last line. A refusal of its own is meant to be read.
+        const why = /\n(?:\w+\.)*\w*Error: ([^\n]+)\s*$/.exec(liveness.log_tail ?? "")?.[1];
         return sendJson(res, 500, refuse(
           "launch_crashed",
-          `the run ended ${liveness.elapsed_ms}ms after its start (see the end of its log)`,
+          why ?? `the run ended ${liveness.elapsed_ms}ms after its start (see the end of its log)`,
           { pid, log_path: logPath, log_tail: liveness.log_tail ?? null },
         ));
       }

@@ -4,11 +4,13 @@ from pathlib import Path
 
 from harness.adapters.challenge import ChallengeRunner
 from harness.adapters.docker_worker import DockerCellConfig, _build_run_argv
+from harness.egress import ModelRoute
 
 
 TASK_DIR = (Path(__file__).resolve().parents[1] / "task" / "backgammon").resolve()
-TEST_MODEL_UPSTREAM = "http://host.docker.internal:8789"
-TEST_MODEL_KEY = "test-ephemeral-token"
+TEST_ROUTES = (
+    ModelRoute(4545, "http://host.docker.internal:8789", "test-ephemeral-token"),
+)
 
 
 def _contains_pair(argv: list[str], left: str, right: str) -> bool:
@@ -16,16 +18,6 @@ def _contains_pair(argv: list[str], left: str, right: str) -> bool:
         if item == left and argv[idx + 1] == right:
             return True
     return False
-
-
-def _build_variant_b_cfg(*, worktree: Path) -> DockerCellConfig:
-    return DockerCellConfig(
-        worktree=worktree,
-        variant="b",
-        container_name="bench-cell-session-db-b",
-        model_upstream=TEST_MODEL_UPSTREAM,
-        model_key=TEST_MODEL_KEY,
-    )
 
 
 def test_run_argv_session_db_mount_present_when_configured_variant_a(
@@ -37,8 +29,7 @@ def test_run_argv_session_db_mount_present_when_configured_variant_a(
         worktree=worktree,
         variant="a",
         container_name="bench-cell-session-db-a",
-        model_upstream=TEST_MODEL_UPSTREAM,
-        model_key=TEST_MODEL_KEY,
+        routes=TEST_ROUTES,
         session_db_host_path=session_db,
     )
 
@@ -52,7 +43,7 @@ def test_run_argv_session_db_mount_present_when_configured_variant_a(
     assert _contains_pair(
         argv,
         "-v",
-        "bench-cell-session-db-a-session-db:/home/worker/.local/share/opencode:rw",
+        "bench-cell-session-db-a-session-db:/home/worker/.local/share/opencode:rw,nocopy",
     )
     # The host path must NOT appear as a bind source: that is the defect.
     assert not any(
@@ -66,40 +57,13 @@ def test_run_argv_session_db_mount_present_when_configured_variant_a(
     assert _contains_pair(argv, "--tmpfs", "/home/worker/.local:mode=1777,size=1g")
 
 
-def test_run_argv_session_db_mount_present_when_configured_variant_b(
-    tmp_path: Path,
-) -> None:
-    worktree = tmp_path / "worktree-b"
-    session_db = tmp_path / "session-db-b"
-    cfg = _build_variant_b_cfg(worktree=worktree)
-    cfg.session_db_host_path = session_db
-
-    argv = _build_run_argv(config=cfg, worktree=worktree, uid=501, gid=20, variant="b")
-
-    # Volume-backed on the B variant too: the variants must stay byte-identical
-    # in topology, and the B variant is the one whose extraction result depends on
-    # this DB being sound.
-    assert _contains_pair(
-        argv,
-        "-v",
-        "bench-cell-session-db-b-session-db:/home/worker/.local/share/opencode:rw",
-    )
-    assert not any(
-        str(session_db.resolve()) in item
-        and "/home/worker/.local/share/opencode" in item
-        for item in argv
-    ), "session DB must never be bind-mounted from the macOS filesystem"
-    assert _contains_pair(argv, "--tmpfs", "/home/worker/.local:mode=1777,size=1g")
-
-
 def test_run_argv_session_db_mount_absent_when_none(tmp_path: Path) -> None:
     worktree = tmp_path / "worktree-none"
     cfg = DockerCellConfig(
         worktree=worktree,
         variant="a",
         container_name="bench-cell-session-db-none",
-        model_upstream=TEST_MODEL_UPSTREAM,
-        model_key=TEST_MODEL_KEY,
+        routes=TEST_ROUTES,
         session_db_host_path=None,
     )
 
@@ -143,8 +107,7 @@ def test_serve_port_publishes_to_loopback_only() -> None:
         worktree=TASK_DIR,
         variant="a",
         container_name="bench-cell-loopback-publish",
-        model_upstream=TEST_MODEL_UPSTREAM,
-        model_key=TEST_MODEL_KEY,
+        routes=TEST_ROUTES,
     )
     argv = _build_run_argv(
         config=config, worktree=TASK_DIR, uid=501, gid=20, variant="a"

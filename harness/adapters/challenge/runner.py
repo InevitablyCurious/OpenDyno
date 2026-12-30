@@ -38,6 +38,7 @@ import shutil
 import subprocess
 import time
 import uuid
+from collections.abc import Mapping, Sequence
 from functools import partial
 from pathlib import Path
 from typing import Any, Callable
@@ -51,8 +52,9 @@ from harness.checkpoint import (
     seed_worktree_from_checkpoint,
 )
 from harness.compaction_rule import line_text
+from harness.container_images import harness_source_digest
 from harness.context_budget import CONTEXT_EXHAUSTED, model_limits
-from harness.egress import egress_container_name
+from harness.egress import EGRESS_MODEL_PORT, ModelRoute, egress_container_name
 from harness.harness_contract import (
     HELPER_KIND_BACKGROUND,
     HarnessStatement,
@@ -63,8 +65,8 @@ from harness.fingerprint import (
     git_status_dirty,
     write_cell_fingerprint,
 )
-from harness.harness_versions import refusal_text
-from harness.model_card import Price, card_for
+from harness.harness_versions import OPENCODE_VERSION, refusal_text
+from harness.model_card import Price, agent_models, all_cards, card_for
 from harness.live_stream import Heartbeat, LiveStream
 from harness.outcomes.predicate_emitter import STATE_ALG
 from harness.runner import AgentRunner
@@ -74,12 +76,8 @@ from harness.serve_client import (
     ServeClientError,
     founder_attach_command,
 )
-from harness.worker_image import (
-    pinned_opencode_version,
-)
-from harness.worker_image import (
-    source_digest as worker_source_digest,
-)
+from harness.setup import SetupInUse, what_changed
+from harness.tool_dirs import dot_dirs, tool_dirs
 
 from ...cell_isolation import (
     assert_clean_worktree,
@@ -89,7 +87,6 @@ from ...prompt_pack import Phase, PromptPack, phase_label
 from ..docker_worker import (
     WORKER_IMAGE,
     ImageFingerprint,
-    baked_plugin,
 )
 from ..mapping import write_session_mapping
 from ..transcript import write_session_transcript
@@ -533,6 +530,12 @@ class ChallengeRunner(
         model_base_url: str | None = None,
         model_key: str | None = None,
         model_upstream: str = "",
+        # A setup's helpers may run on models of other providers: where each provider
+        # is reached from the container, and the sidecar's routes there. The three
+        # above are the short way to say the same for one model.
+        base_urls: Mapping[str, str] | None = None,
+        routes: Sequence[ModelRoute] | None = None,
+        setup: SetupInUse | None = None,
         session_id: str | None = None,
         agent: str = "build",
         logger: Any = None,
@@ -594,6 +597,7 @@ class ChallengeRunner(
         # A RESUMED CELL IS NOT A MEASUREMENT: it skips the work before the
         # check-point, so it is only allowed with the operator pause (dev mode)
         # and it writes `resume.json` into its run dir to say what it is.
+        self._setup = setup
         self.resume_checkpoint: dict | None = None
         self.resume_phase: int | None = None
         if resume_checkpoint is not None:
@@ -613,20 +617,23 @@ class ChallengeRunner(
                 recorded = json.loads(
                     (source_cell / "fingerprint.json").read_text(encoding="utf-8")
                 )
-                harness_record = recorded.get("values", {}).get("harness")
-            except (OSError, ValueError, AttributeError):
-                harness_record = None
+                recorded_values = dict(recorded.get("values", {}))
+            except (OSError, ValueError, AttributeError, TypeError):
+                recorded_values = {}
+            harness_record = recorded_values.get("harness")
             recorded_version = (
                 harness_record.rsplit("@", 1)[-1]
                 if isinstance(harness_record, str) and harness_record
                 else None
             )
-            current_version = pinned_opencode_version(_REPO_ROOT / "images" / "worker")
-            if not recorded_version or recorded_version != current_version:
+            if not recorded_version or recorded_version != OPENCODE_VERSION:
                 raise ValueError(
                     "This run was made on an older opencode and cannot be "
                     "resumed — start a new run."
                 )
+            changed = what_changed(recorded_values.get("setup"), self._setup_identity())
+            if changed is not None:
+                raise ValueError(f"This save can't be resumed: {changed}.")
             phase_k = (
                 resume_phase if resume_phase is not None else meta.get("build_phase")
             )
@@ -718,11 +725,13 @@ class ChallengeRunner(
             else:
                 resolved_reasoning_effort = None
         self.reasoning_effort = resolved_reasoning_effort
-        # The run's model endpoint: its URL as the worker calls it (the sidecar),
-        # the key the worker sends, and the origin the sidecar forwards to.
+        # Where the run's models are: as the worker calls them (the sidecar), and the
+        # sidecar's own routes with their keys.
         self.model_base_url = None if model_base_url is None else str(model_base_url)
-        self.model_key = None if model_key is None else str(model_key)
-        self.model_upstream = str(model_upstream)
+        self._base_urls = dict(base_urls or {})
+        self._routes = tuple(
+            routes or [ModelRoute(EGRESS_MODEL_PORT, str(model_upstream), model_key)]
+        )
         # Live-view topology: fixed serve ports for the persistent per-cell opencode
         # serve, defaulted from env consistent with config.RunConfig.
         self.serve_host_port = int(os.environ.get("BENCH_SERVE_HOST_PORT") or "8719")
@@ -749,8 +758,8 @@ class ChallengeRunner(
         self._progress_cb = progress or _default_progress
         self._repo_root = _REPO_ROOT
 
-        if self.variant not in {"a", "b"}:
-            raise ValueError("variant must be 'a' or 'b'")
+        if self.variant != "a":
+            raise ValueError("variant must be 'a'")
         if int(token_cap) < 1:
             raise ValueError("token_cap must be >= 1")
         if int(completion_grace_s) < 1:
@@ -785,6 +794,14 @@ class ChallengeRunner(
         # last attempt.end said 192,334). Reset when each cell's session opens.
         self._cell_context_peak: int | None = None
 
+    def _setup_identity(self) -> dict[str, Any] | None:
+        """The setup as the fingerprint says it, or None for a run without one."""
+        if self._setup is None:
+            return None
+        return self._setup.identity(
+            agents=agent_models(), cards=[card.identity() for card in all_cards()]
+        )
+
     def _record_checkpoint(
         self,
         *,
@@ -806,6 +823,7 @@ class ChallengeRunner(
             run_id=str(run_label),
             build_phase=build_phase,
             layer=layer,
+            excluded=tool_dirs(worktree),
         )
         if entry is None:
             live = getattr(self, "_live", None)
@@ -912,9 +930,8 @@ class ChallengeRunner(
         # raises before it starts accumulating.
         self._paused_seconds = 0.0
         try:
-            # The variant measurements bracket the cell, outside its wall time
-            # (variant_record.py): a variant B cell waits for the variant
-            # to finish its background work, before and after.
+            # First-prompt tokens and tool calls, read outside the cell's wall time
+            # (variant_record.py).
             self._variant_begin(run_label=run_label)
             result = self._run_cell_impl(
                 run_label=run_label,
@@ -1165,8 +1182,6 @@ class ChallengeRunner(
                 f"phase={self.resume_phase} result=exact"
             )
 
-        pure = self._prepare_variant(worktree=worktree)
-
         session_id: str | None = None
         input_tokens_total = 0
         output_tokens_total = 0
@@ -1264,7 +1279,11 @@ class ChallengeRunner(
                 "Docker required for isolated worker; "
                 f"docker preflight failed: {docker_detail}"
             )
-        worker_image_identity = worker_image_fingerprint()
+        worker_image_identity = (
+            worker_image_fingerprint()
+            if self._setup is None
+            else worker_image_fingerprint(self._setup.image)
+        )
         if worker_image_identity is None:
             raise RuntimeError(
                 "Docker worker image missing. "
@@ -1285,10 +1304,8 @@ class ChallengeRunner(
         # than the running containers. Any failure to read one raises: a cell
         # whose fingerprint is incomplete cannot join a baseline, so it must
         # not run at all (no silent fallback).
-        worker_digest = worker_source_digest(self._repo_root / "images" / "worker")
-        self._harness_version = pinned_opencode_version(
-            self._repo_root / "images" / "worker"
-        )
+        self._harness_version = OPENCODE_VERSION
+        worker_digest = harness_source_digest(_HARNESS_NAME, OPENCODE_VERSION)
         harness = f"{_HARNESS_NAME}@{self._harness_version}"
         grader_image_input = {
             "image": grader_image_mod.IMAGE,
@@ -1302,11 +1319,13 @@ class ChallengeRunner(
             # The harness statement is not built yet at this point (the serve
             # client comes later), so the pinned opencode facts are stated here:
             # helpers are background (they outlive the lead's turn), two levels
-            # deep, and restricted to the lead's own model.
+            # deep, and restricted to the models of the run's cards.
             helper_fields = {
                 "helper_kind": HELPER_KIND_BACKGROUND,
                 "helper_levels": 2,
-                "allowed_models": (self.model,),
+                "allowed_models": tuple(
+                    dict.fromkeys([self.model, *(c.full_name for c in all_cards())])
+                ),
                 "harness_version": self._harness_version,
             }
         write_cell_fingerprint(
@@ -1328,32 +1347,10 @@ class ChallengeRunner(
                 grader_image=grader_image_input,
                 helpers=self._helpers,
                 model_card=card_for(self.model).identity(),
+                setup=self._setup_identity(),
                 **helper_fields,
             ),
         )
-        # Read the image-baked variant plugin ONCE per cell, next to the image
-        # identity probe, and stash it on self: a variant-B cell's opencode.json
-        # lists its entry file. It travels via self because all three call
-        # sites must keep the exact spelling
-        # `_write_worker_permission_config(worktree=worktree)` — the ordering
-        # guard in test_challenge_serve_source_guards.py indexes on that literal.
-        #
-        # A variant-B cell on an image with no plugin would run with no variant
-        # under a B label. Refuse it here, before anything is launched.
-        self._baked_plugin = baked_plugin()
-        if self.variant == "b" and self._baked_plugin is None:
-            raise RuntimeError(
-                f"variant-B cell, but {WORKER_IMAGE} has no variant plugin baked in. "
-                "Set BENCH_PLUGIN_DIR to the plugin package and rebuild the worker "
-                "image (scripts/rebuild_worker_image.py)."
-            )
-        self._progress(
-            f"PROGRESS run_label={run_label} step=variant-plugin "
-            f"variant={self.variant} plugin="
-            f"{self._baked_plugin.identity if self._baked_plugin else 'none'} "
-            f"loaded={str(self.variant == 'b').lower()}"
-        )
-
         sanitized_label = re.sub(r"[^a-zA-Z0-9_.-]", "-", run_label)
         container_name = f"bench-cell-{sanitized_label}-{run_identity}"
         stale_rm = subprocess.run(
@@ -1393,11 +1390,14 @@ class ChallengeRunner(
         )
         self._progress(
             f"PROGRESS run_label={run_label} step=worker-isolation isolation=docker "
-            f"image={WORKER_IMAGE} image_id={worker_image_identity.image_id} "
+            f"image={self._setup.image if self._setup else WORKER_IMAGE} "
+            f"image_id={worker_image_identity.image_id} "
             f"image_created={worker_image_identity.created} variant={self.variant} "
             f"container={container_name}"
         )
         self._init_worktree_git(worktree=worktree)
+        # What is there before the setup's tools start is no folder of theirs.
+        dot_dirs_before = dot_dirs(worktree)
         cell_config = self._build_cell_config(
             worktree=worktree,
             container_name=container_name,
@@ -1452,9 +1452,7 @@ class ChallengeRunner(
             # cannot read) STOPS the cell loudly, both values shown — a stale or
             # misbuilt serve must never run silently. Mirrors the grader-image
             # latch above (`_assert_grader_image_current_once`).
-            confirmed_version = pinned_opencode_version(
-                self._repo_root / "images" / "worker"
-            )
+            confirmed_version = OPENCODE_VERSION
             harness = OpencodeHarness(
                 self._serve_client,
                 model=self.model,
@@ -1489,6 +1487,13 @@ class ChallengeRunner(
                     "cannot run without it"
                 ) from exc
             self._cell_session_id = cell_session_id
+            if self._setup is not None:
+                self._wait_for_the_setup(
+                    active_cell,
+                    self._serve_client,
+                    run_label=run_label,
+                    before=dot_dirs_before,
+                )
             # The unmeasured flow's operator pause reads the cell context from
             # the runner instance (`self._active_cell`, `self._run_label`, and
             # `self._cell_session_id` above). Set once, before every graded
@@ -1569,7 +1574,7 @@ class ChallengeRunner(
             task_prompt = pack.whole_spec()
             self._progress(
                 f"PROGRESS run_label={run_label} step=worker-launch-start mode=real model={self.model} "
-                f"pure={pure} prompt_chars={len(task_prompt)} prompt_chunks={len(phases)} "
+                f"prompt_chars={len(task_prompt)} prompt_chunks={len(phases)} "
                 "prompt_delivery=stdin"
             )
             if phases:

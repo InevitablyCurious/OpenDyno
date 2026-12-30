@@ -17,7 +17,7 @@ export const HERE = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const BENCH = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 /** The cell containers a campaign home holds (scripts/run_cumulative/paths.py). */
-const CELL_CONTAINERS = ["variantA", "variantB", "variantUNKNOWN"];
+const CELL_CONTAINERS = ["variantA"];
 
 /**
  * What every fixture run records it ran on (harness/fingerprint.py writes the

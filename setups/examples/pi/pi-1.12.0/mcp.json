@@ -1,0 +1,1 @@
+{ "mcpServers": { "codegraph": { "command": "sh", "args": ["-c", "cd /work; codegraph init >/dev/null 2>&1; exec codegraph serve --mcp"] } } }

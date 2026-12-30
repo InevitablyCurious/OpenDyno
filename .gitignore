@@ -87,9 +87,6 @@ challenges/*
 
 # Secret material — never commit
 *.env
-# Exception: the variant-B settings file is a tracked artifact of the kit, not a
-# secret (its values are placeholders). Without this, `git add -A` drops it.
-!variants/honcho/*.env
 *.pem
 *.key
 
@@ -101,3 +98,10 @@ tools/faults/.work/
 
 # Docs tooling scratch (check map + gap report) — never committed.
 tools/docs/.work/
+
+# Setups: a person's own tools, never committed. The examples are ours; their .env holds
+# model names and no key.
+setups/*
+!setups/examples/
+!setups/examples/**/.env
+data/setup-checks/

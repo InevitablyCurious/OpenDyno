@@ -6,52 +6,53 @@ Single source of truth for the worker/egress-sidecar network contract
 Contract:
 - The worker container runs on EGRESS_NETWORK, a Docker network created with
   ``--internal``: it has ZERO internet route and no direct host access.
-- The worker reaches the model API, and the variant's server in a
-  variant B run, ONLY through a per-run egress sidecar container whose name is
+- The worker reaches its models, and the one server a setup may name, ONLY
+  through a per-run egress sidecar container whose name is
   ``egress_container_name(run_label)``. The sidecar is attached to BOTH
   EGRESS_NETWORK and the routable bench network.
-- The sidecar forwards its listening ports to allowlisted upstreams (the
-  port->upstream map is duplicated verbatim in
-  images/sidecar/egress-sidecar.js, which this module defines the contract
-  for):
-    EGRESS_MODEL_PORT       (4545) -> the origin in EGRESS_MODEL_UPSTREAM_ENV
-                                      (the run's model endpoint, from its
-                                      model card)
-    EGRESS_VARIANT_PORT     (4560) -> the origin in EGRESS_VARIANT_UPSTREAM_ENV
-                                      (the variant's server; only when
-                                      set, which only variant B cells do)
+- The sidecar forwards its listening ports to what the run names, nothing else
+  (images/sidecar/egress-sidecar.js reads the same two variables):
+    EGRESS_MODEL_PORT, and the ports after it: one per address the run's models
+        live at, from EGRESS_UPSTREAMS_ENV, a JSON list of
+        {"port", "origin", "key"}
+    EGRESS_TOOLS_PORT: the server the setup's tools need, from
+        EGRESS_TOOLS_UPSTREAM_ENV; only when the setup names one
 - Ingress forward (WO-25): when EGRESS_INGRESS_CELL_HOST_ENV is set, the
   sidecar additionally listens on EGRESS_INGRESS_PORT_ENV and forwards to the
   named cell container's serve port, so host :8719 reaches the cell's
   live-view `opencode serve` while the cell stays internal-only.
 - Worker-facing URLs are plain HTTP to the sidecar; TLS to the endpoint starts
   at the sidecar.
+- The sidecar holds the keys, never the worker container: it puts each route's
+  key into the request on the way out. A route without a key passes the request
+  on as it came.
 
 Stdlib only by design: importable from any harness context without deps.
 """
 
 import hashlib
 import ipaddress
+import json
+from collections.abc import Iterable
+from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 EGRESS_NETWORK = "bench-internal"
 
-# Model route: the sidecar listens on EGRESS_MODEL_PORT and forwards to the one
-# endpoint of the run, whose origin (scheme://host[:port], as the sidecar sees
-# it) it reads from this env var. There is no default: a run without an endpoint
-# has no way out.
+# The first model route; the run's other addresses take the ports after it.
 EGRESS_MODEL_PORT = 4545
-EGRESS_MODEL_UPSTREAM_ENV = "BENCH_MODEL_UPSTREAM"
+# Every model route with its key. The value holds keys: it goes to the sidecar by
+# name, never in a command line.
+EGRESS_UPSTREAMS_ENV = "BENCH_UPSTREAMS"
 
 # What a container calls the machine it runs on.
 _HOST_FROM_A_CONTAINER = "host.docker.internal"
 
-# Variant route: the sidecar listens on EGRESS_VARIANT_PORT and forwards to the
-# variant's server, whose origin (scheme://host:port, as the sidecar sees
-# it, e.g. http://host.docker.internal:8000) it reads from this env var. The
-# harness sets it on variant B cells only, so an A cell has no route to the variant.
-EGRESS_VARIANT_PORT = 4560
-EGRESS_VARIANT_UPSTREAM_ENV = "BENCH_VARIANT_UPSTREAM"
+# The server a setup's tools need outside the container (UPSTREAM= in its .env), and
+# what the tools find its address under inside: the same name.
+EGRESS_TOOLS_PORT = 4560
+EGRESS_TOOLS_UPSTREAM_ENV = "BENCH_TOOLS_UPSTREAM"
+TOOLS_UPSTREAM_ENV = "UPSTREAM"
 
 # Ingress forward (WO-25): the sidecar publishes host serve_host_port -> the
 # cell's serve_container_port, so the live-view `opencode serve` stays reachable
@@ -59,6 +60,22 @@ EGRESS_VARIANT_UPSTREAM_ENV = "BENCH_VARIANT_UPSTREAM"
 # images/sidecar/egress-sidecar.js via env (names MUST match the JS literals).
 EGRESS_INGRESS_CELL_HOST_ENV = "BENCH_INGRESS_CELL_HOST"
 EGRESS_INGRESS_PORT_ENV = "BENCH_INGRESS_PORT"
+
+
+@dataclass(frozen=True)
+class ModelRoute:
+    """A port of the sidecar, the address it leads to, and that address's key."""
+
+    port: int
+    origin: str
+    key: str | None = field(default=None, repr=False)
+
+
+def routes_json(routes: Iterable[ModelRoute]) -> str:
+    """The value of EGRESS_UPSTREAMS_ENV. It holds the keys."""
+    return json.dumps(
+        [{"port": r.port, "origin": r.origin, "key": r.key} for r in routes]
+    )
 
 
 def egress_container_name(run_label: str) -> str:
@@ -77,7 +94,7 @@ def _is_this_machine(host: str) -> bool:
 
 
 def model_upstream(base_url: str) -> str:
-    """The endpoint's origin as the sidecar sees it.
+    """An address's origin (scheme://host[:port]) as the sidecar sees it.
 
     A server on this machine is ``localhost`` to the person who wrote the address
     down, and ``host.docker.internal`` to a container.
@@ -92,7 +109,13 @@ def model_upstream(base_url: str) -> str:
     return f"{parts.scheme}://{host}{port}"
 
 
-def worker_model_base_url(run_label: str, base_url: str) -> str:
-    """The model's base URL as the worker calls it: the sidecar, same path."""
-    path = urlsplit(base_url).path.rstrip("/")
-    return f"http://{egress_container_name(run_label)}:{EGRESS_MODEL_PORT}{path}"
+def through_the_sidecar(sidecar: str, address: str, port: int) -> str:
+    """An address as the worker calls it: the sidecar's port, same path."""
+    return f"http://{sidecar}:{port}{urlsplit(address).path.rstrip('/')}"
+
+
+def worker_model_base_url(
+    run_label: str, base_url: str, port: int = EGRESS_MODEL_PORT
+) -> str:
+    """The model's base URL as the worker calls it."""
+    return through_the_sidecar(egress_container_name(run_label), base_url, port)

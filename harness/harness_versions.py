@@ -9,13 +9,10 @@ and a test pins the two equal so they cannot drift.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
 
-from harness.worker_image import pinned_opencode_version
-
-_OPENCODE_VERSION = pinned_opencode_version(
-    Path(__file__).resolve().parents[1] / "images" / "worker"
-)
+#: The opencode version every run and the board's own client use. The one place it is
+#: said: the images, the control plane (control/lib/validate.mjs) and the docs read it.
+OPENCODE_VERSION = "2.7.0"
 
 
 @dataclass(frozen=True)
@@ -25,6 +22,7 @@ class ProvenVersion:
     harness: str
     version: str
     source: str
+    source_spec: str
     source_checksum: str | None
     helper_kind: str
     helper_levels: int | None
@@ -36,10 +34,11 @@ class ProvenVersion:
 
 #: The proven versions, keyed f"{harness} {version}" (exact key lookup).
 VERSIONS: dict[str, ProvenVersion] = {
-    f"opencode {_OPENCODE_VERSION}": ProvenVersion(
+    f"opencode {OPENCODE_VERSION}": ProvenVersion(
         harness="opencode",
-        version=_OPENCODE_VERSION,
-        source=f"npm @opencode/cli@{_OPENCODE_VERSION}",
+        version=OPENCODE_VERSION,
+        source=f"npm @opencode/cli@{OPENCODE_VERSION}",
+        source_spec=f"@opencode/cli@{OPENCODE_VERSION}",
         source_checksum=(
             "sha512-tPsF4X3FBAcdcfKIanxLFDG8xv7N+zbMDErWo1/U+EqgKrwxbj5bF9km0MY4R"
             "he+RvUk26TBXRtGe/D4vq2AEA=="
@@ -78,6 +77,7 @@ VERSIONS: dict[str, ProvenVersion] = {
             "pi-coding-agent 1.12.0 + the maker's examples/extensions/subagent "
             "(no add-ons by others)"
         ),
+        source_spec="@earendil-works/pi-coding-agent@1.12.0",
         source_checksum=(
             "sha512-DI7YaoRnLoudJD1Foj+eN1aqTuXowMkM8Biix+IAstlSNPOMSdcESqQO8/"
             "YGLenf/JZOBzt5Cgc4FZs+ZANtXQ=="
@@ -108,6 +108,24 @@ VERSIONS: dict[str, ProvenVersion] = {
 def proven_version(harness: str, version: str) -> ProvenVersion | None:
     """The proven entry for exactly ``harness`` ``version``, or None."""
     return VERSIONS.get(f"{harness} {version}")
+
+
+def npm_pin(harness: str, version: str) -> tuple[str, str]:
+    """The npm package@version and its registry integrity for a proven version.
+
+    A harness image pins ``NPM_SPEC`` and checks ``NPM_CHECKSUM`` against the
+    registry's ``dist.integrity`` before installing anything (see
+    ``images/harness/Dockerfile``). Raises when the version is not proven or
+    records no checksum — there is nothing to verify the install against.
+    """
+    entry = proven_version(harness, version)
+    if entry is None:
+        raise ValueError(f"harness version {harness} {version} is not proven")
+    if entry.source_checksum is None:
+        raise ValueError(
+            f"harness version {harness} {version} records no source_checksum"
+        )
+    return entry.source_spec, entry.source_checksum
 
 
 def refusal_text(harness: str, version: str) -> str | None:
@@ -192,6 +210,7 @@ def registry_json() -> dict:
 __all__ = [
     "VERSIONS",
     "ProvenVersion",
+    "npm_pin",
     "proven_version",
     "refusal_text",
     "registry_docs",

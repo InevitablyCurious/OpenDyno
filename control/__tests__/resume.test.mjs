@@ -16,7 +16,7 @@ const CARD = {
 };
 import { resolveResume } from "../lib/validate.mjs";
 
-// The version images/worker/Dockerfile pins today — the source cell's recorded
+// The version harness/harness_versions.py pins today — the source cell's recorded
 // harness fingerprint must match it for a resume to be allowed.
 const CURRENT_HARNESS = "opencode@2.7.0";
 

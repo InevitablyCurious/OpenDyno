@@ -403,8 +403,8 @@ export function resultOf(cell, { running = false } = {}) {
     provider: cell.provider,
     model: cell.model,
     harness: str(cell.fingerprint?.harness),
-    // A folder for tools comes with its own item; until then there are none.
-    tools: null,
+    // The folder in setups/ whose tools it worked with.
+    setup: str(cell.fingerprint?.setup?.name),
     running,
     passed: cell.verdict === "PASS",
     terminal_reason: cell.terminal_reason,

@@ -8,22 +8,18 @@ import { findChallenge } from "../challenges.mjs";
 import { confirmationToken, restatement, refuse } from "../contract.mjs";
 import { readKey } from "../env-file.mjs";
 import { hasPrice, modelCard } from "../providers.mjs";
+import { readSetup, setupModels } from "../setups.mjs";
 import { substrateRefreshInFlight } from "../tooljobs.mjs";
 import { BENCH_ROOT } from "../state.mjs";
 
-const OPENCODE_ARG = "ARG OPENCODE_VERSION=";
-
-/** The opencode version the worker Dockerfile pins, or null when it pins none. */
+/** The opencode version the runs use, from the one place that says it; null when it isn't there. */
 async function pinnedOpencodeVersion() {
   try {
-    const dockerfile = join(BENCH_ROOT, "images", "worker", "Dockerfile");
-    for (const line of (await readFile(dockerfile, "utf8")).split(/\r?\n/)) {
-      if (line.startsWith(OPENCODE_ARG)) return line.slice(OPENCODE_ARG.length).trim();
-    }
+    const text = await readFile(join(BENCH_ROOT, "harness", "harness_versions.py"), "utf8");
+    return /^OPENCODE_VERSION = "([^"]+)"/m.exec(text)?.[1] ?? null;
   } catch {
-    /* no worker Dockerfile = no pin to compare against */
+    return null;
   }
-  return null;
 }
 
 /** The harnesses a run can use today. */
@@ -34,9 +30,12 @@ export async function readHarnesses() {
   return [{ id: "opencode", name: "opencode", version: await pinnedOpencodeVersion() }];
 }
 
+/** How many helpers a setup that brings some may use if nobody says (harness/helpers_setting.py). */
+const SETUP_HELPERS = "3";
+
 /** What a start gets that doesn't say how many helpers: BENCH_HELPERS as the harness reads it. */
-export async function usualHelpers() {
-  return (await readKey("BENCH_HELPERS", { benchRoot: BENCH_ROOT })) ?? "off";
+export async function usualHelpers({ setupHasHelpers = false } = {}) {
+  return (await readKey("BENCH_HELPERS", { benchRoot: BENCH_ROOT })) ?? (setupHasHelpers ? SETUP_HELPERS : "off");
 }
 
 /** How many helpers may work at once: what the request says, or null for the usual. */
@@ -48,14 +47,15 @@ function readHelpers(raw) {
 }
 
 /** Dollars a run may cost, or null for no limit. */
-function readSpendLimit(raw, card) {
+function readSpendLimit(raw, cards) {
   if (raw === undefined || raw === null || raw === "") return { spendLimit: null };
   const limit = Number(raw);
   if (!Number.isFinite(limit) || limit <= 0) {
     return { refused: refuse("spend_limit", "the spend limit is dollars above 0, like 20, or empty") };
   }
-  if (!hasPrice(card)) {
-    return { refused: refuse("spend_limit", "a spend limit needs the model's price for in and out: without them nobody can tell when it is reached") };
+  const unknown = cards.find((card) => !hasPrice(card));
+  if (unknown) {
+    return { refused: refuse("spend_limit", `a spend limit needs the price of ${unknown.model} for in and out: without them nobody can tell when it is reached`) };
   }
   return { spendLimit: limit };
 }
@@ -75,8 +75,8 @@ function settingRefusal(setting, what, allowBlocked) {
 }
 
 /**
- * Check a start request. `settings(card, { helpers })` reads the compaction and helpers
- * settings for the model and the helpers that were asked for. `devPause` is the SERVER's
+ * Check a start request. `settings(card, { helpers, setupHasHelpers })` reads the
+ * compaction and helpers settings for what was asked for. `devPause` is the SERVER's
  * dev mode, never a request field; it is part of the token, so a preview shown in one
  * mode cannot start a run in the other.
  */
@@ -88,13 +88,21 @@ export async function validateStart(
   if (!HARNESSES.includes(harness)) {
     return refuse("harness_unknown", `"${harness}" can't be used yet. Possible today: ${HARNESSES.join(", ")}`);
   }
-  if (payload?.tools) {
-    return refuse("tools_unsupported", "a tools folder can't be used yet: leave tools empty");
-  }
   const chosen = await modelCard(payload?.model, { benchRoot: BENCH_ROOT });
   if (!chosen.ok) return refuse(chosen.code, chosen.reason);
   const { card } = chosen;
-  const { spendLimit, refused } = readSpendLimit(payload?.spend_limit, card);
+  let setup = null;
+  if (payload?.tools) {
+    const found = await readSetup(payload.tools);
+    if (!found.ok) return found;
+    if (found.setup.harness !== harness) {
+      return refuse("setup_harness", `${found.setup.name} is made for ${found.setup.harness}, and this start is on ${harness}`);
+    }
+    const { agents, cards, wrong } = await setupModels(found.setup, card);
+    if (wrong.length) return refuse("setup_models", wrong.join("\n"));
+    setup = { ...found.setup, agents, cards };
+  }
+  const { spendLimit, refused } = readSpendLimit(payload?.spend_limit, [card, ...(setup?.cards ?? [])]);
   if (refused) return refused;
   const { asked, refused: noHelpers } = readHelpers(payload?.helpers);
   if (noHelpers) return noHelpers;
@@ -110,7 +118,7 @@ export async function validateStart(
     );
   }
 
-  const { compactSetting, helperSetting } = await settings(card, { helpers: asked });
+  const { compactSetting, helperSetting } = await settings(card, { helpers: asked, setupHasHelpers: Boolean(setup?.helpers.length) });
   const unfit = settingRefusal(compactSetting, "compact", allowBlockedCapability)
     ?? settingRefusal(helperSetting, "helper", allowBlockedCapability);
   if (unfit) return unfit;
@@ -135,7 +143,14 @@ export async function validateStart(
   const target = Number(payload?.graderWorkerTarget);
   const graderWorkerTarget = Number.isFinite(target) && target > 0 && target <= 1 ? target : null;
 
-  const run = { card, harness, spendLimit, compact, helpers, devPause, resume };
+  // A setup starts only as it was checked. The preview is shown all the same.
+  if (setup && requireConfirm) {
+    const { check } = setup;
+    if (!check?.holds) return refuse("setup_unchecked", `${setup.name} hasn't been checked as it is now: make check TOOLS=${setup.name}`);
+    if (!check.ready) return refuse("setup_not_ready", `${setup.name} isn't ready:\n${check.lines.join("\n")}`);
+  }
+
+  const run = { card, harness, spendLimit, compact, helpers, devPause, resume, setup, challenge: challenge?.id ?? null };
   const token = confirmationToken(run);
   if (requireConfirm && payload?.confirm !== token) {
     return refuse(
@@ -144,7 +159,7 @@ export async function validateStart(
       { expected_token: token, restatement: restatement(run) },
     );
   }
-  return { ok: true, ...run, token, restatement: restatement(run), compactSetting, helperSetting, challenge, graderWorkerTarget };
+  return { ...run, ok: true, token, restatement: restatement(run), compactSetting, helperSetting, challenge, graderWorkerTarget };
 }
 
 /**

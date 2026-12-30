@@ -117,6 +117,8 @@ export async function read(ctx) {
       chunk: { current: log.chunk, total },
       turns: log.turns,
       provider: verdict?.provider ?? rec?.provider ?? null,
+      // The setup name from the run's result or its launch record, or null.
+      setup: verdict?.setup ?? rec?.setup ?? null,
       // From the run's result, never re-derived.
       problems: verdict?.problems ?? null,
     };

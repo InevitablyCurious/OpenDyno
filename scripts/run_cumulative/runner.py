@@ -17,7 +17,7 @@ import subprocess
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 
 from harness.adapters.challenge import ERROR_CAP_PER_TYPE, ErrorCapExceeded
 from harness.benv import load_bench_env
@@ -37,12 +37,25 @@ from harness.cumulative.run_artifacts import (
     write_scorecard,
 )
 from harness.cumulative.types import SessionRecord
-from harness.egress import model_upstream, worker_model_base_url
+from harness.egress import (
+    EGRESS_MODEL_PORT,
+    ModelRoute,
+    model_upstream,
+    worker_model_base_url,
+)
 from harness.helpers_setting import resolve_helpers_setting
-from harness.model_card import CARD_FILENAME, ModelCard
+from harness.model_card import (
+    CARD_FILENAME,
+    CARDS_FILENAME,
+    ModelCard,
+    agent_models,
+    all_cards,
+)
 from harness.model_key import resolve_model_key
 from harness.preflight import verify_worker_model_acceptance
 from harness.proxy_meter import SpendMeter, resolve_spend_db_dsn
+from harness.setup import SetupInfo, SetupInUse
+from harness.setup_image import copy_setup, ensure_setup_image, setup_digest
 
 from .cost_from_disk import derive_cost_from_disk, derive_cost_meta
 from .paths import (
@@ -115,6 +128,34 @@ def _cell_outcome(result: Any) -> str:
     return "passed" if progress_from_cell_result(result).full_green else "failed"
 
 
+def _key_for(card: ModelCard, setup: SetupInfo | None) -> str | None:
+    """A card's key: from the setup's own ``.env`` if it has it, else as for any run."""
+    if card.key is None:
+        return None
+    own = setup.env.get(card.key, "").strip() if setup is not None else ""
+    return own or resolve_model_key(card.key)
+
+
+def _ways_out(
+    run_identity: str, cards: Sequence[ModelCard], setup: SetupInfo | None
+) -> tuple[dict[str, str], list[ModelRoute]]:
+    """Where each provider of the run is reached from inside the cell, and the sidecar's
+    routes there, each with its key."""
+    base_urls: dict[str, str] = {}
+    routes: list[ModelRoute] = []
+    for card in cards:
+        if card.provider in base_urls:
+            continue
+        port = EGRESS_MODEL_PORT + len(routes)
+        base_urls[card.provider] = worker_model_base_url(
+            run_identity, card.base_url, port
+        )
+        routes.append(
+            ModelRoute(port, model_upstream(card.base_url), _key_for(card, setup))
+        )
+    return base_urls, routes
+
+
 def _priced(phases: dict[str, Any], card: ModelCard | None) -> dict[str, Any]:
     """The same buckets, with dollars: each model's tokens at that model's price.
 
@@ -122,12 +163,14 @@ def _priced(phases: dict[str, Any], card: ModelCard | None) -> dict[str, Any]:
     price leaves the bucket's cost ``None``: a total that quietly left a model
     out would read as cheaper than it was.
     """
+    cards = [*all_cards(), *([] if card is None else [card])]
+    prices = {c.full_name: c.price for c in cards}
 
     def bucket(raw: dict[str, Any]) -> dict[str, Any]:
         models = {}
         costs: list[float | None] = []
         for name, part in (raw.get("models") or {}).items():
-            price = card.price if card is not None and name == card.full_name else None
+            price = prices.get(name)
             cost = None if price is None else price.cost_usd(part)
             costs.append(cost)
             models[name] = {
@@ -400,7 +443,7 @@ class RealSessionRunner:
         runs_dir: Path,
         repo_root: Path,
         card: ModelCard,
-        model_key: str,
+        setup: SetupInfo | None = None,
         spend_limit_usd: float | None = None,
         run_manifest_base_path: str | None = None,
         seed: int | None = None,
@@ -419,7 +462,7 @@ class RealSessionRunner:
         self._repo_root = repo_root
         # The run's model: its endpoint, size and prices, and the key it wants.
         self._card = card
-        self._model_key = model_key
+        self._setup = setup
         # Dollars this run may cost; None = no limit.
         self._spend_limit_usd = spend_limit_usd
         # The compaction line, as resolved at launch (BENCH_COMPACT_ABOVE, or
@@ -1252,19 +1295,20 @@ class RealSessionRunner:
 
         max_steps_per_attempt = getattr(self, "_max_steps_per_attempt", None)
         max_steps_source = getattr(self, "_max_steps_per_attempt_source", "default")
+        setup = getattr(self, "_setup", None)
+        base_urls, routes = _ways_out(
+            state.run_identity, [self._card] if setup is None else all_cards(), setup
+        )
 
         runner_kwargs: dict[str, Any] = {
             "task_dir": self._task_dir,
             "work_root": state.run_dir,
             "model": session.model,
             "variant": session.variant,
-            # The cell has no internet route: it calls its model through its own
+            # The cell has no internet route: it calls its models through its own
             # egress sidecar, whose name derives from THIS cell's identity.
-            "model_base_url": worker_model_base_url(
-                state.run_identity, self._card.base_url
-            ),
-            "model_upstream": model_upstream(self._card.base_url),
-            "model_key": self._model_key,
+            "base_urls": base_urls,
+            "routes": routes,
             "price": self._card.price,
             "spend_limit_usd": getattr(self, "_spend_limit_usd", None),
             "logger": _LOG,
@@ -1292,6 +1336,16 @@ class RealSessionRunner:
         }
         if max_steps_per_attempt is not None:
             runner_kwargs["max_steps_per_attempt"] = max_steps_per_attempt
+        if setup is not None:
+            image = ensure_setup_image(setup)
+            runner_kwargs["setup"] = SetupInUse(
+                name=setup.name,
+                digest=setup_digest(setup),
+                image=image,
+                upstream=setup.upstream,
+            )
+            # What the run worked with stays with it, whatever happens to the folder.
+            copy_setup(setup, state.run_dir / "setup", folder=setup.folder.name)
 
         _LOG.info(
             "run_cumulative.pacing max_steps_per_attempt=%s "
@@ -1418,18 +1472,30 @@ def _build_real_runner(
     # config/bench.env must never become a second place it is set from.
     setting = resolve_compact_above()
     # The helpers setting is resolved the same way, before load_bench_env(), for
-    # the same reason: BENCH_HELPERS is process env, then repo .env, then off.
-    helpers_setting = resolve_helpers_setting()
+    # the same reason: BENCH_HELPERS is process env, then repo .env, then off, or 3
+    # for a setup that has helpers.
+    setup: SetupInfo | None = getattr(args, "setup_info", None)
+    helpers_setting = resolve_helpers_setting(
+        setup_has_helpers=setup is not None and bool(setup.helpers)
+    )
     load_bench_env()
     layout.runs_dir.mkdir(parents=True, exist_ok=True)
 
     repo_root = REPO_ROOT
-    model_key = resolve_model_key(card.key)
-    verify_worker_model_acceptance(models=[card.full_name], logger=_LOG)
-    # The card stays with the run: a price that changes later never rewrites it.
+    cards = [card] if setup is None else all_cards()
+    for each in cards:
+        _key_for(each, setup)  # a key that is missing ends the run here, by its name
+    verify_worker_model_acceptance(models=[c.full_name for c in cards], logger=_LOG)
+    # The cards stay with the run: a price that changes later never rewrites them.
     (layout.runs_dir / CARD_FILENAME).write_text(
         json.dumps(card.to_dict(), indent=2) + "\n", encoding="utf-8"
     )
+    if setup is not None:
+        others = [c.to_dict() for c in cards if c.full_name != card.full_name]
+        (layout.runs_dir / CARDS_FILENAME).write_text(
+            json.dumps({"agents": agent_models(), "cards": others}, indent=2) + "\n",
+            encoding="utf-8",
+        )
 
     # Generated ONCE per run-instance in main() and stashed on args, so the
     # reaper and this runner share the SAME identity suffix. getattr: absent on
@@ -1445,7 +1511,7 @@ def _build_real_runner(
         runs_dir=layout.runs_dir.resolve(),
         repo_root=repo_root,
         card=card,
-        model_key=model_key,
+        setup=setup,
         spend_limit_usd=getattr(args, "spend_limit", None),
         run_manifest_base_path=str(layout.manifest_path),
         seed=int(args.seed),

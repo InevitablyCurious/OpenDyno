@@ -3,10 +3,20 @@
 from __future__ import annotations
 
 import hashlib
+import json
+from pathlib import Path
 
 import pytest
 
-from harness.egress import model_upstream, worker_model_base_url
+from harness.egress import (
+    EGRESS_TOOLS_PORT,
+    EGRESS_TOOLS_UPSTREAM_ENV,
+    EGRESS_UPSTREAMS_ENV,
+    ModelRoute,
+    model_upstream,
+    routes_json,
+    worker_model_base_url,
+)
 
 
 @pytest.mark.parametrize(
@@ -38,3 +48,21 @@ def test_the_worker_calls_its_own_sidecar_with_the_endpoints_path() -> None:
     assert (
         worker_model_base_url("run-1", "http://localhost:80") == f"http://{name}:4545"
     )
+
+
+def test_the_sidecar_reads_what_the_harness_writes() -> None:
+    js = (
+        Path(__file__).resolve().parents[1] / "images" / "sidecar" / "egress-sidecar.js"
+    )
+    text = js.read_text(encoding="utf-8")
+    for name in (EGRESS_UPSTREAMS_ENV, EGRESS_TOOLS_UPSTREAM_ENV):
+        assert f"process.env.{name}" in text
+    assert f"TOOLS_PORT = {EGRESS_TOOLS_PORT};" in text
+
+
+def test_a_route_shows_its_key_to_nobody_but_the_sidecar() -> None:
+    route = ModelRoute(4545, "https://openrouter.ai", "sk-secret")
+    assert "sk-secret" not in repr(route)
+    assert json.loads(routes_json([route])) == [
+        {"port": 4545, "origin": "https://openrouter.ai", "key": "sk-secret"}
+    ]

@@ -33,9 +33,7 @@ from harness.harness_contract import (
     check_capabilities,
 )
 from harness.model_card import read_card, use_card
-from harness.worker_image import pinned_opencode_version
-
-_WORKER_DIR = _REPO_ROOT / "images" / "worker"
+from harness.harness_versions import OPENCODE_VERSION
 
 
 def _context_size(model: str) -> tuple[int | None, str]:
@@ -55,7 +53,7 @@ def _harness_statement(model: str) -> HarnessStatement:
     unknown the statement still reports the harness's fixed capabilities with
     ``self_compacts_at=None`` so the verdict never crashes the control plane.
     """
-    version = pinned_opencode_version(_WORKER_DIR)
+    version = OPENCODE_VERSION
     try:
         return OpencodeHarness(None, model=model, version=version).statement
     except Exception:  # noqa: BLE001 — an unresolvable model has no self line

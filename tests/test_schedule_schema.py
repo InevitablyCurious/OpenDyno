@@ -56,7 +56,7 @@ class TestBenchmarkWave:
             models=("model-a", "model-b"),
         )
         assert wave.tier == "UNKNOWN"
-        assert wave.variants == ("a", "b")
+        assert wave.variants == ("a",)
         # validate() should not raise
         wave.validate()
 
@@ -94,7 +94,7 @@ class TestBenchmarkWave:
         """A wave with an unknown variant raises."""
         with pytest.raises(RuntimeError, match="has unknown variant"):
             BenchmarkWave(
-                wave_id="w", models=("m",), variants=("b", "a", "experimental")
+                wave_id="w", models=("m",), variants=("a", "experimental")
             ).validate()
 
 
@@ -139,7 +139,7 @@ class TestBenchmarkSchedule:
     def test_no_a_wave_raises(self) -> None:
         """A schedule without any 'a' wave raises."""
         sched = BenchmarkSchedule(
-            waves=(BenchmarkWave(wave_id="w1", models=("a",), variants=("b",)),),
+            waves=(BenchmarkWave(wave_id="w1", models=("a",), variants=()),),
         )
         with pytest.raises(RuntimeError, match="must include at least one wave"):
             sched.validate()
@@ -155,12 +155,21 @@ class TestBenchmarkSchedule:
         with pytest.raises(RuntimeError, match="duplicate wave_id"):
             sched.validate()
 
+    def test_frozen_default_schedule_validates(self) -> None:
+        """harness/rosters.py still carries ("a", "b") on the default wave.
+
+        That roster data is frozen (ladder_roster_fingerprint hashes the ladder
+        rung's variants), so it must stay valid until the campaign archive
+        point; narrowing wave variant validation would reject it.
+        """
+        _default_benchmark_schedule().validate()
+
     def test_to_dict_round_trips(self) -> None:
         """to_dict() produces a dict that parse_benchmark_schedule can reconstruct."""
         original = BenchmarkSchedule(
             waves=(
                 BenchmarkWave(wave_id="w1", models=("m1", "m2"), tier="BRACKET"),
-                BenchmarkWave(wave_id="w2", models=("m3",), variants=("b",)),
+                BenchmarkWave(wave_id="w2", models=("m3",), variants=("a",)),
             ),
             schema_version=42,
         )
@@ -170,7 +179,7 @@ class TestBenchmarkSchedule:
         assert reconstructed.waves[0].models == ("m1", "m2")
         assert reconstructed.waves[0].tier == "BRACKET"
         assert reconstructed.waves[1].wave_id == "w2"
-        assert reconstructed.waves[1].variants == ("b",)
+        assert reconstructed.waves[1].variants == ("a",)
         assert reconstructed.schema_version == 42
 
 
@@ -222,7 +231,7 @@ class TestParseBenchmarkSchedule:
         }
         sched = parse_benchmark_schedule(payload)
         assert sched.waves[0].tier == "UNKNOWN"
-        assert sched.waves[0].variants == ("a", "b")
+        assert sched.waves[0].variants == ("a",)
 
 
 # ---------------------------------------------------------------------------
@@ -388,18 +397,16 @@ class TestArbitraryInterleavings:
         assert sched.all_models() == ("model-x",)
 
     def test_mixed_variants(self) -> None:
-        """Waves can have different variants."""
+        """Waves may state the variant explicitly or take the 'a' default."""
         sched = BenchmarkSchedule(
             waves=(
-                BenchmarkWave(wave_id="a-only", models=("m1",), variants=("a",)),
-                BenchmarkWave(wave_id="both", models=("m2",), variants=("a", "b")),
-                BenchmarkWave(wave_id="b-only", models=("m3",), variants=("b",)),
+                BenchmarkWave(wave_id="explicit", models=("m1",), variants=("a",)),
+                BenchmarkWave(wave_id="default", models=("m2",)),
             ),
         )
         sched.validate()
         assert sched.waves[0].variants == ("a",)
-        assert sched.waves[1].variants == ("a", "b")
-        assert sched.waves[2].variants == ("b",)
+        assert sched.waves[1].variants == ("a",)
 
     def test_large_interleaving(self) -> None:
         """A large interleaving with many waves validates."""

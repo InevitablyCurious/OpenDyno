@@ -13,7 +13,7 @@ Setting OpenDyno up by hand, step by step, and a map of the docs: [setup.md](set
 | `control/` | The control plane (`:8718`), the only process that reads run files or changes anything: start, stop, pause, resume, reset, rebuild. |
 | `dashboard/` | The board (`:8717`), read-only; every panel reads from the control plane. |
 | `images/` | The worker image (the agent's harness) and the grader image; the network sidecar that is a cell's only way out. |
-| `variants/` | Example kits for variant B. |
+| `setups/` | A person's own tools, one folder each ([setups.md](setups.md)); `examples/` to copy from. |
 | `tools/` | The fault-plant suite (`tools/faults/`, one command `python3 -m tools.faults`) that plants each spec fault into a copy of the golden game, grades it with the real grader under that phase's own check selection, and asserts the right check tells first — 109 data rows across the three backend phases (engine/AI/server), 68 board rows (opt-in `--phase board`), plus a default-collected pytest fast tier (engine+AI) — and the class-matrix tool for auditing the grader. |
 
 ## A cell, start to finish

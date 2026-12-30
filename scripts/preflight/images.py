@@ -11,19 +11,19 @@ from preflight.core import REBUILD_CMD, REPO, Check
 
 
 def check_image(c: Check) -> None:
-    """Is the worker image built from the source on disk?
+    """Are the worker's image layers built from the source on disk?
 
-    ASKED AS A CONTENT QUESTION, not a timestamp one. This check used to compare
-    the newest mtime under images/worker against the image's .Created, and it
-    could not be cleared: re-saving a file without changing a byte bumps its
-    mtime, the rebuild is a full cache hit, the image id and its creation time
-    never move, and the check stays red through every rebuild. The operator
-    presses REBUILD, a real build succeeds, and nothing changes — indistinguish-
-    able from a dead button.
+    THE WORKER IS THREE LAYERS stacked by Docker — box -> harness -> setup —
+    and freshness is asked PER LAYER.
 
-    So the build bakes a digest of its own source (harness/worker_image.py) and
-    this reads it back. The vendored opencode plugin is baked in at build time,
-    so a genuinely stale image runs stale plugin code with nothing to say so.
+    ASKED AS A CONTENT QUESTION, not a timestamp one: the build bakes a digest
+    of its own source (harness/container_images.py) into the layer's image as a
+    label, and this reads it back. A timestamp check could not be cleared —
+    re-saving a file without changing a byte bumps its mtime, a content-
+    identical rebuild is a full cache hit, and nothing the check can see moves.
+
+    Each missing/stale layer is its own row naming the layer, so an operator
+    knows which layer the single Refresh worker remedy will rebuild.
     """
     if shutil.which("docker") is None:
         c.add("worker image", False, "docker not on PATH")
@@ -35,60 +35,95 @@ def check_image(c: Check) -> None:
 
     if str(REPO) not in sys.path:
         sys.path.insert(0, str(REPO))
-    from harness.worker_image import (
-        IMAGE,
-        configured_plugin_dir,
-        image_digest,
-        source_digest,
+    from harness.container_images import (
+        BOX_IMAGE,
+        box_image_digest,
+        box_source_digest,
+        harness_image_digest,
+        harness_image_name,
+        harness_source_digest,
     )
+    from harness.harness_versions import OPENCODE_VERSION
 
-    baked = image_digest(IMAGE)
-    if baked is None:
+    # ── LAYER 1: BOX ────────────────────────────────────────────────────────
+    # The shared base every harness stacks on: generic job needs only.
+    want_box = box_source_digest()
+    baked_box = box_image_digest()
+    if baked_box is None:
         c.add(
-            "worker image",
+            "box image",
             False,
-            f"{IMAGE} is not built — {REBUILD_CMD}",
+            f"{BOX_IMAGE} is not built — {REBUILD_CMD}",
             remedy=TOOL_WORKER_REBUILD,
         )
-        return
-
-    # THE QUESTION IS "would this installation build this image", not "would a
-    # vanilla build produce it". The plugin is baked in at build time and is part
-    # of the source digest, so a checker that ignores the seam flags every
-    # plugin-bearing image as stale — which it did, on every dev build, blocking
-    # a preflight that had nothing actually wrong with it. Unset seam (a bare
-    # clone) still asks the vanilla question, unchanged.
-    plugin_dir = configured_plugin_dir()
-    want = source_digest(REPO / "images" / "worker", plugin_dir=plugin_dir)
-    if not baked:
-        # Built by a bare `docker build`, which records nothing about its source.
-        # Reported as its own case: "we cannot tell" is not "it is current".
+    elif not baked_box:
+        # Built by a bare `docker build`, which records nothing about its
+        # source. "We cannot tell" is not "it is current".
         c.add(
-            "worker image",
+            "box image",
             False,
-            f"{IMAGE} carries no source digest — it was not built by the rebuild "
-            f"path, so nothing recorded what it was built from — {REBUILD_CMD}",
+            f"{BOX_IMAGE} carries no source digest — it was not built by the "
+            f"rebuild path, so nothing recorded what it was built from — {REBUILD_CMD}",
             remedy=TOOL_WORKER_REBUILD,
         )
-        return
+    elif baked_box != want_box:
+        c.add(
+            "box image",
+            False,
+            f"needs a refresh: the box source changed since {BOX_IMAGE} was "
+            f"built ({baked_box[:12]} → {want_box[:12]}) — {REBUILD_CMD}",
+            remedy=TOOL_WORKER_REBUILD,
+        )
+    else:
+        c.add(
+            "box image",
+            True,
+            f"{BOX_IMAGE} current ({want_box[:12]}) — matches images/box and "
+            "images/sidecar byte for byte",
+        )
 
-    ok = baked == want
-    # NAME WHICH BUILD WAS COMPARED. "Stale" against the wrong question is the
-    # failure this check just had, and an operator reading it could not tell.
-    flavour = (
-        "with the configured plugin" if plugin_dir else "vanilla (no plugin configured)"
-    )
-    c.add(
-        "worker image",
-        ok,
-        (
-            f"needs a refresh: the worker source changed since it was built "
-            f"({baked[:12]} → {want[:12]}, {flavour}) — {REBUILD_CMD}"
-            if not ok
-            else f"built from source {baked[:12]} — matches images/worker byte for byte, {flavour}"
-        ),
-        remedy=TOOL_WORKER_REBUILD,
-    )
+    # ── LAYER 2: HARNESS (opencode 2.7.0) ──────────────────────────────────
+    # The worker runs the pinned opencode harness layer on top of the box.
+    harness, version = "opencode", OPENCODE_VERSION
+    harness_image = harness_image_name(harness, version)
+    want_harness = harness_source_digest(harness, version)
+    baked_harness = harness_image_digest(harness, version)
+    if baked_harness is None:
+        c.add(
+            "harness image",
+            False,
+            f"{harness_image} (harness {harness} {version}) is not built — "
+            f"{REBUILD_CMD}",
+            remedy=TOOL_WORKER_REBUILD,
+        )
+    elif not baked_harness:
+        c.add(
+            "harness image",
+            False,
+            f"{harness_image} (harness {harness} {version}) carries no source "
+            "digest — it was not built by the rebuild path, so nothing recorded "
+            f"what it was built from — {REBUILD_CMD}",
+            remedy=TOOL_WORKER_REBUILD,
+        )
+    elif baked_harness != want_harness:
+        c.add(
+            "harness image",
+            False,
+            f"needs a refresh: the harness source changed since {harness_image} "
+            f"({harness} {version}) was built "
+            f"({baked_harness[:12]} → {want_harness[:12]}) — {REBUILD_CMD}",
+            remedy=TOOL_WORKER_REBUILD,
+        )
+    else:
+        c.add(
+            "harness image",
+            True,
+            f"{harness_image} ({harness} {version}) current "
+            f"({want_harness[:12]}) — matches images/harness byte for byte",
+        )
+
+    # A setup's own image is no row here: its tag names what is in it, so it can't be
+    # stale, and a run that needs it builds it (harness/setup_image.py).
 
 
 def check_grader_image(c: Check) -> None:
@@ -210,6 +245,14 @@ def check_serve_drive_image(c: Check) -> None:
     # Function-local: remedy id is a literal in the entry (see check_image).
     from bench_preflight import TOOL_WORKER_REBUILD
 
+    if str(REPO) not in sys.path:
+        sys.path.insert(0, str(REPO))
+    from harness.container_images import harness_image_name
+    from harness.harness_versions import OPENCODE_VERSION
+
+    # The sidecar scripts live in the box layer; the harness layer FROMs the
+    # box, so reading them from the worker's harness image proves both layers.
+    image = harness_image_name("opencode", OPENCODE_VERSION)
     proc = subprocess.run(
         [
             "docker",
@@ -217,7 +260,7 @@ def check_serve_drive_image(c: Check) -> None:
             "--rm",
             "--entrypoint",
             "cat",
-            "bench-worker:v1",
+            image,
             "/opt/bench/egress-sidecar.js",
         ],
         capture_output=True,
@@ -261,13 +304,13 @@ def check_attach_client(c: Check) -> None:
     """
     if str(REPO) not in sys.path:
         sys.path.insert(0, str(REPO))
+    from harness.harness_versions import OPENCODE_VERSION
     from harness.worker_image import (
         ATTACH_CLIENT_BIN,
         attach_client_version,
-        pinned_opencode_version,
     )
 
-    want = pinned_opencode_version(REPO / "images" / "worker")
+    want = OPENCODE_VERSION
     fix = ".venv/bin/python scripts/install_attach_client.py"
     if not ATTACH_CLIENT_BIN.exists():
         c.add(
