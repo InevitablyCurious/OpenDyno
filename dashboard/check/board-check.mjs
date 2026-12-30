@@ -77,9 +77,11 @@ async function checkTarget(browser, base) {
   // Some lists fill in a beat after their step appears; give them 5s.
   const shows = (selector) =>
     page.waitForSelector(selector, { timeout: 5000 }).then(() => true, () => false);
-  const expectFetched = (path, what) => {
-    const hits = requests.filter((r) => r.path === path);
-    if (!hits.length) problems.push(`${what} never asked for its data (${path})`);
+  // An answer can take a moment too: the list of backups grows with every reset.
+  const expectFetched = async (path, what) => {
+    const answered = () => requests.some((r) => r.path === path);
+    for (let i = 0; i < 25 && !answered(); i += 1) await page.waitForTimeout(200);
+    if (!answered()) problems.push(`${what} never asked for its data (${path})`);
   };
 
   // ── the board ─────────────────────────────────────────────────────────────
@@ -103,12 +105,12 @@ async function checkTarget(browser, base) {
     const names = await page.locator(`[${attr}]`).evaluateAll((els, a) => els.map((e) => e.getAttribute(a)), attr);
     for (const n of names) await click(`[${attr}="${n}"]`, `the ${n} tab`);
   }
-  expectFetched("/api/stats", "the results stats strip");
-  expectFetched("/api/backend-feed", "the backend feed");
+  await expectFetched("/api/stats", "the results stats strip");
+  await expectFetched("/api/backend-feed", "the backend feed");
 
   // Custom tools drawer.
   if (await click("[data-tools-open]", "the tools menu")) {
-    expectFetched("/api/tools", "the tools menu");
+    await expectFetched("/api/tools", "the tools menu");
     await page.keyboard.press("Escape");
     await settle();
     if (await page.locator("[data-tools-close]").count()) await click("[data-tools-close]", "the tools close button");
@@ -116,8 +118,8 @@ async function checkTarget(browser, base) {
 
   // The START screen, both ways to name a model. START itself is never pressed.
   if (await click("[data-start-open]", "the START button")) {
-    expectFetched("/api/providers", "the Provider List");
-    expectFetched("/api/models", "the models of a provider");
+    await expectFetched("/api/providers", "the Provider List");
+    await expectFetched("/api/models", "the models of a provider");
     if (!(await shows('[data-start-field="provider"]'))) problems.push("the Provider List lists no provider");
     // A model chosen with the keyboard closes the list behind it.
     if (await click('[data-start="pick"]', "the model field")) {
@@ -133,24 +135,24 @@ async function checkTarget(browser, base) {
   }
 
   if (await click("[data-restore-open]", "the RESTORE button")) {
-    expectFetched("/api/backups", "the restore dialog");
+    await expectFetched("/api/backups", "the restore dialog");
     await click("[data-restore-cancel]", "the restore cancel button");
   }
   if (await click("[data-reset-open]", "the RESET button")) {
-    expectFetched("/api/tree/reset/preview", "the reset dialog");
+    await expectFetched("/api/tree/reset/preview", "the reset dialog");
     await click("[data-reset-cancel]", "the reset cancel button");
   }
 
   // ── the history page ──────────────────────────────────────────────────────
   await page.goto(`${base}/history`, { waitUntil: "domcontentloaded" });
   await settle(2000);
-  expectFetched("/api/history", "the history page");
-  expectFetched("/api/play", "the history page's now-playing line");
+  await expectFetched("/api/history", "the history page");
+  await expectFetched("/api/play", "the history page's now-playing line");
   // A fresh machine has no runs; when there are some, opening one must load it.
   if (await page.locator("[data-run]").count()) {
     await page.locator("[data-run]").first().click();
     await settle(1500);
-    expectFetched("/api/history/checkpoints", "a history row");
+    await expectFetched("/api/history/checkpoints", "a history row");
   }
 
   await page.close();
