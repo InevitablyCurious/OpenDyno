@@ -3,11 +3,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 import logging
 import statistics
-from typing import Any
-
-import psycopg
+from typing import TYPE_CHECKING, Any
 
 from harness.contention import ContentionCovariates
+
+if TYPE_CHECKING:
+    import psycopg
 
 
 logger = logging.getLogger(__name__)
@@ -33,6 +34,10 @@ class SpendMeter:
         self._connect_timeout_s = connect_timeout_s
 
     def _connect(self) -> psycopg.Connection[Any]:
+        # The one package OpenDyno needs beyond Python itself, and only here: a run
+        # without a spend database never asks for it.
+        import psycopg
+
         return psycopg.connect(self._dsn, connect_timeout=self._connect_timeout_s)
 
     def contention_covariates(

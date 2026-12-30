@@ -1,5 +1,10 @@
 # Setting it up by hand
 
+`make start` does all of this for you, and skips what is done already. `make stop` ends it. Its logs are in
+`runs/.start/`. Another port: `BENCH_DASH_PORT=8727 BENCH_CONTROL_PORT=8728 make start`.
+
+By hand:
+
 Needs Git, Docker Compose v2, Python 3.11+, Node 22+, and a model — local behind an OpenAI-compatible proxy, or cloud through OrcaRouter.
 
 ```bash

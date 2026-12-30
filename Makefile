@@ -1,4 +1,12 @@
-.PHONY: test test-fast test-file test-name test-slowest test-all
+.PHONY: start stop test test-fast test-file test-name test-slowest test-all
+
+# Everything OpenDyno needs, then the board in your browser. Does only what isn't done yet.
+start:
+	@python3 scripts/start.py
+
+# Ends the two services make start started.
+stop:
+	@python3 scripts/start.py --stop
 
 test:
 	@TIMESTAMP=$$(date +%Y%m%dT%H%M%S) && \
