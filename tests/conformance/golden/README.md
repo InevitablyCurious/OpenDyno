@@ -138,8 +138,7 @@ and that no output contains a forbidden version string.
 ## Re-running against opencode 2.7.0
 
 The rig targets opencode 2.7.0: it starts whatever binary `OPENCODE_BIN_PATH` points
-at (default: the bundled 2.7.0 binary at
-`<repo>/../programs/opencode-2.7.0/node_modules/@opencode/cli-darwin-arm64/bin/opencode`).
+at (default: the 2.7.0 binary installed at `<repo>/.attach-client/opencode`).
 
 1. The default binary is the 2.7.0 host binary above; no path needs to be supplied.
    To use another build, set `OPENCODE_BIN_PATH` to it.

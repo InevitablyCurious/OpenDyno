@@ -105,7 +105,7 @@ def test_healthy_opencode_statement_is_not_blocked() -> None:
         "can_compact": True,
         "self_compaction": "reported",
         "self_compacts_at": SELF_LINE,
-        "helpers": "none",
+        "helpers": "detached",
         "helpers_at_once": None,
         "helper_context": "live",
         "helper_view": "screen",

@@ -122,6 +122,47 @@ test("the mirror opens the cell's session with the cell's own password", (t) => 
   assert.ok(!a.command.includes("pw-a"), "the password is not on the command line");
 });
 
+test("an inherited env password can never supply the mirror's password", (t) => {
+  // No environment path may supply the password: the capture's password is the
+  // cell's own (from the run's serve-password side file), and mirrorEnv is spread
+  // AFTER ...process.env so OPENCODE_PASSWORD/OPENCODE_SERVER_PASSWORD from the
+  // parent are always overwritten.
+  const WRONG = "env-password-must-never-be-used";
+  const CELL_PW = "cell-own-password";
+  const saved = {
+    OPENCODE_PASSWORD: process.env.OPENCODE_PASSWORD,
+    OPENCODE_SERVER_PASSWORD: process.env.OPENCODE_SERVER_PASSWORD,
+  };
+  t.after(() => {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  });
+  process.env.OPENCODE_PASSWORD = WRONG;
+  process.env.OPENCODE_SERVER_PASSWORD = WRONG;
+
+  const m = makeMirror();
+  t.after(() => m.shutdown());
+
+  m.pollFor("run-a", "ses_a", "http://127.0.0.1:9123", CELL_PW);
+  const c = m.captures.get("run-a");
+  assert.equal(c.password, CELL_PW, "the capture carries the cell's password");
+  assert.deepEqual(
+    [c.env.OPENCODE_PASSWORD, c.env.OPENCODE_SERVER_PASSWORD],
+    [CELL_PW, CELL_PW],
+    "the spawned child env carries the CELL's password, not the inherited env value",
+  );
+  assert.notEqual(c.env.OPENCODE_PASSWORD, WRONG);
+  assert.notEqual(c.env.OPENCODE_SERVER_PASSWORD, WRONG);
+  assert.equal(
+    c.command,
+    `stty rows 40 cols 130 2>/dev/null; exec '${HARMLESS_BIN}' --server 'http://127.0.0.1:9123' --session 'ses_a'`,
+  );
+  assert.ok(!c.command.includes(WRONG), "the env password never reaches the command line");
+  assert.ok(!c.command.includes(CELL_PW), "nor does the cell's password — it goes only via the child env");
+});
+
 test("without a password nothing is attached, and it says so", (t) => {
   const m = makeMirror();
   t.after(() => m.shutdown());

@@ -4,9 +4,8 @@ Proves the opencode adapter contract (`OpencodeHarness` over `ServeClient`)
 against the REAL pinned opencode **2.7.0** binary, driven against a scripted
 local OpenAI-format pretend model — no real model, no network, no cost.
 
-The binary defaults to
-`../programs/opencode-2.7.0/node_modules/@opencode/cli-darwin-arm64/bin/opencode`
-beside this repo; override it with `OPENCODE_270_BIN`.
+The binary defaults to `.attach-client/opencode` in this repo (installed by
+`scripts/install_attach_client.py`); override it with `OPENCODE_BIN_PATH`.
 
 ## Run (one command)
 

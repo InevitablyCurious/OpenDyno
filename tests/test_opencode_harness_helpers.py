@@ -37,6 +37,7 @@ class FakeServeClient:
 
     def __init__(self):
         self.children_result: list[str] = []
+        self.children_by_session: dict[str, list[str]] = {}
         self.jobs_result: list | Exception = []
         self.messages: dict[str, list | Exception] = {}
         self.busy: set[str] = set()
@@ -48,7 +49,11 @@ class FakeServeClient:
 
     def children(self, session_id: str) -> list[str]:
         self.children_calls.append(session_id)
-        return list(self.children_result)
+        if session_id in self.children_by_session:
+            return list(self.children_by_session[session_id])
+        if session_id == LEAD:
+            return list(self.children_result)
+        return []
 
     def session_busy(self, session_id: str) -> bool:
         return session_id in self.busy
@@ -147,7 +152,7 @@ def _fixed_limits(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_statement_declares_background_helpers_watchable_on_screen():
     stmt = _harness(FakeServeClient()).statement
-    assert stmt.helpers == "none"
+    assert stmt.helpers == "detached"
     assert stmt.helpers_at_once is None
     assert stmt.helper_context == "live"
     assert stmt.helper_view == "screen"
@@ -159,12 +164,12 @@ def test_statement_declares_background_helpers_watchable_on_screen():
     assert stmt.can_compact is True
 
 
-def test_statement_refuses_helpers_on_for_part_a():
-    """Part A sets helpers='none', so check_capabilities refuses helpers-on."""
+def test_statement_accepts_helpers_on_detached():
+    """2.7.0 helpers are detached, so check_capabilities accepts helpers-on."""
     stmt = _harness(FakeServeClient()).statement
     verdict = check_capabilities(stmt, pct=70, size=SIZE, helpers=2)
-    assert verdict.blocked is True
-    assert [problem.item for problem in verdict.refusals] == ["helpers"]
+    assert verdict.blocked is False
+    assert verdict.refusals == []
 
 
 # ── state: busy / waiting / idle ────────────────────────────────────────────
@@ -243,7 +248,7 @@ def test_helpers_maps_a_child_and_its_subagent_job_into_a_helper():
             model=QWEN,
         )
     ]
-    assert client.jobs_calls == [(LEAD, False)]
+    assert client.jobs_calls == [(LEAD, False), (HELPER, True)]
 
 
 def test_helpers_derives_name_kind_and_start_from_the_subagent_job():
@@ -284,6 +289,48 @@ def test_a_helper_from_a_subagent_job_is_round_one_level_one():
     assert helper.round == 1
     assert helper.level == 1
     assert helper.parent is None
+
+
+def test_a_helper_with_a_running_shell_job_is_still_working_not_finished():
+    """Row 25: a helper that ended its turn but left background work running."""
+    client = FakeServeClient()
+    client.children_result = [HELPER]
+    client.jobs_result = [
+        _job(HELPER, status="completed"),
+        {
+            "kind": "shell",
+            "id": "sh_1",
+            "sessionID": HELPER,
+            "shellID": "sh_1",
+            "status": "running",
+        },
+    ]
+    client.messages[HELPER] = [
+        _assistant(total=9_500, finish="stop", created=START_MS, completed=DONE_MS)
+    ]
+    (helper,) = _harness(client).helpers(LEAD)
+    assert helper.state == HELPER_WORKING
+    assert helper.ended is None
+
+
+def test_a_helper_with_only_a_completed_shell_job_is_finished():
+    client = FakeServeClient()
+    client.children_result = [HELPER]
+    client.jobs_result = [
+        _job(HELPER, status="completed"),
+        {
+            "kind": "shell",
+            "id": "sh_1",
+            "sessionID": HELPER,
+            "shellID": "sh_1",
+            "status": "completed",
+        },
+    ]
+    client.messages[HELPER] = [
+        _assistant(total=9_500, finish="stop", created=START_MS, completed=DONE_MS)
+    ]
+    (helper,) = _harness(client).helpers(LEAD)
+    assert helper.state == HELPER_FINISHED
 
 
 def test_helpers_preserve_children_order_oldest_first():

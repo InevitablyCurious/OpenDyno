@@ -51,7 +51,8 @@ passes the conformance test (below), never on its word alone.
 
 `helpers` has three meanings: `none` — it has no helpers; `joined` — every helper finishes inside the lead's turn
 (helper_kind `lead-waits`); `detached` — a helper may outlive the lead's turn (helper_kind `background`), and is no
-longer refused — it is allowed once the harness passes the conformance rows. `helpers_at_once`
+longer refused here — the adapter states `helper_kind = background`; proving a detached harness is the
+versions-registry's job (opencode 2.7.0 is proven). `helpers_at_once`
 is the most it lets work at once, or none when no limit is known. `helper_context` says whether a helper's context
 size is reported while it works (`live`), only at the end (`at_end`), or not at all (`none`); anything but `live`
 makes the start screen say not reported. `helper_view` says whether a helper's work is seen live on its screen
@@ -127,9 +128,8 @@ carry it:
 
 | Case | Result |
 |---|---|
-| helpers on, statement `helpers = none` | refused: `this harness has no helpers` |
-| `helpers = detached` with a wait setting | the adapter sets it and reports `joined`; a test failure refuses |
-| helpers with their own folder copy | refused |
+| helpers on, statement `helpers = none` | refused: `this harness has no helpers — set BENCH_HELPERS=off to run it` |
+| helpers on, statement `helpers = detached` (background) | allowed, never refused: the adapter states `helper_kind = background` (opencode 2.7.0 states `helper_levels = 2`); a helper may outlive the lead's turn |
 | `helper_context` is `at_end` or `none` | allowed, with a start-screen note that helpers' context is not reported live |
 
 Helpers may use another model than the lead (Change 2); a model without a price stays "no price" (null), never zero.

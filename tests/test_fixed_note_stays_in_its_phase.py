@@ -1,6 +1,6 @@
 """ "That fixed it" is said in the phase the fix was made in, never carried into a later one.
 
-Jerry, 2026-12-24: "drop it". Run 1798026479 fixed a cube rule in phase 3 and passed
+"drop it". Run 1798026479 fixed a cube rule in phase 3 and passed
 phases 4 to 9; phase 10's first failure then opened with "That fixed it" about the
 cube, above the checkers. The round that passes a phase tells nothing, so the note
 had nowhere to go but the next failure, however many phases later.

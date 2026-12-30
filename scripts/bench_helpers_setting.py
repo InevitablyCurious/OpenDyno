@@ -37,11 +37,12 @@ from harness.worker_image import pinned_opencode_version
 _WORKER_DIR = _REPO_ROOT / "images" / "worker"
 
 # What opencode 2.7.0 states about its helpers (RESEARCH-HELPERS B1/D7): the
-# lead waits for them, its context is reported live, and the start screen shows
-# them. The adapter's statement lands these in parallel; pinning them here means
-# the control plane's verdict reads the canonical statement either way.
+# helpers run in the background / detached and outlive the lead's turn, their
+# context is reported live, and the start screen shows them. The adapter's
+# statement lands these in parallel; pinning them here means the control
+# plane's verdict reads the canonical statement either way.
 _OPENCODE_HELPER_FIELDS = {
-    "helpers": "joined",
+    "helpers": "detached",
     "helpers_at_once": None,
     "helper_context": "live",
     "helper_view": "screen",

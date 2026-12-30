@@ -270,7 +270,7 @@ def test_reader_json_reports_helpers_setting_and_statement() -> None:
     assert data["off"] is False
     assert data["value"] == 3
     assert data["source"] == "environment"
-    assert data["harness"]["helpers"] == "joined"
+    assert data["harness"]["helpers"] == "detached"
     assert data["harness"]["helpers_at_once"] is None
     assert data["harness"]["helper_context"] == "live"
     assert data["harness"]["helper_view"] == "screen"

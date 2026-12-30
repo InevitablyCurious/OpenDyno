@@ -710,7 +710,14 @@ class _GateAwareServeClient(_FakeServeClient):
     def wait_idle_detailed(self, session_id: str, **kwargs: Any) -> tuple[bool, str]:
         # Let the gate thread answer an ask while the family wait is in flight.
         self.answered.wait(timeout=2.0)
-        return super().wait_idle_detailed(session_id, **kwargs)
+        result = super().wait_idle_detailed(session_id, **kwargs)
+        # The admitted helper has finished by the time the family wait returns
+        # idle: the drive's continuous discovery reads the tree again before
+        # settling, and a helper left in busy_sessions forever would keep the
+        # family alive for the rest of the drive. The gate's fresh window still
+        # holds the slot, so the queued ask stays pending.
+        self.busy_sessions.clear()
+        return result
 
 
 def _run_drive(runner: Any, client: Any) -> Any:

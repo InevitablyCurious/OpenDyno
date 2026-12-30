@@ -163,7 +163,7 @@ test("DEVMODE: the toggled state survives a restart", async () => {
 //
 // Seeding produced the first one. Starting at the FIRST `/runs/`, the lazy
 // `.+?` grew across the space and the `dst=` to reach `/variantA/`, capturing
-// `snapshots/<id>/tree dst=/Users/…/<model>`. No such directory exists, so
+// `snapshots/<id>/tree dst=/home/user/…/<model>`. No such directory exists, so
 // `newestLog` rejected the only candidate and returned null, and `readRunState`
 // reported `state:"idle"` while the harness was alive and grading — which the
 // board drew as "SOMETHING FAILED · the process probe no longer sees the

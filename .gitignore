@@ -89,7 +89,7 @@ challenges/*
 *.pem
 *.key
 
-# opencode's working notes (its "hard-won knowledge" files): private, never published (Jerry, 2026-12-02).
+# opencode's working notes (its "hard-won knowledge" files): private, never published.
 INFO.md
 
 # Fault-plant suite scratch (planted copies + cached roster) — never committed.

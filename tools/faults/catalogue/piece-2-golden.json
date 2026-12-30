@@ -153,7 +153,7 @@
     "id": "P2-P211-TRAY-OVER",
     "phase": "piece",
     "side": "n-a",
-    "rule": "The off tray lies on top of the whole right-hand rim; the rim is measured with the tray hidden, so only P211 can say it (Jerry, 12-24).",
+    "rule": "The off tray lies on top of the whole right-hand rim; the rim is measured with the tray hidden, so only P211 can say it.",
     "spec": "task/backgammon/prompts/pieces/01-board-and-side-panel.md P211",
     "plant": {
       "css": ".playfield{overflow:visible}[data-testid=off-tray]{position:relative;z-index:5;margin-right:-14px}"

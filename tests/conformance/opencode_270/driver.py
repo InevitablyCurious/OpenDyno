@@ -41,13 +41,11 @@ from harness.adapters.opencode_harness import OpencodeHarness
 from harness.harness_contract import HarnessAdapter
 from harness.serve_client import ServeClient, ServeClientError
 from harness.serve_transport import (
-    _as_list,
     _basic_auth,
-    _http_json,
-    _retry_read,
     unwrap_data,
 )
 from tests.conformance.shared.driver import BaseDriver, CompactionCounter
+from tests.conformance.shared.host_kill import kill_on_this_machine
 from tests.conformance.shared.pretend_model import PretendModel
 
 EXPECTED_VERSION = "2.7.0"
@@ -55,6 +53,9 @@ DEFAULT_TASK_PERMISSION = "allow"
 # Row 21: the subagent tool writes `<task id="ses_...">` in the result text;
 # the scripted second round reads that id back to reuse the same helper.
 TASK_ID_RE = re.compile(r'<task id=\\*"(ses_[A-Za-z0-9]+)')
+# 2.7.0's subagent tool result names the child session it started/reused:
+# "The subagent is working in the background (sessionID: ses_...)."
+SESSION_ID_RE = re.compile(r'sessionID[:=]\s*\\*"?(ses_[A-Za-z0-9]+)')
 _MESSAGE_PAGE_LIMIT = 50
 _MAX_MESSAGE_PAGES = 1000
 # opencode 2.7.0 rejects a compaction summary that lacks any "##" section
@@ -82,42 +83,11 @@ COMPACTION_SUMMARY_TEMPLATE = (
 
 
 class _ConformanceServeClient(ServeClient):
-    """ServeClient with 2.7.0 cursor paging that does not re-send ``order``.
+    """The shared client, for an opencode that runs on this machine: its process
+    numbers are this machine's, so it may end the commands an abort leaves behind."""
 
-    opencode 2.7.0 rejects ``cursor`` combined with ``order`` (HTTP 400
-    ``InvalidCursorError: Cursor cannot be combined with order``) and returns a
-    non-null ``cursor.next`` even on a one-page transcript, so the shared
-    ``ServeClient.get_messages`` fails its very first read. This subclass sends
-    ``order=asc`` on the first page only and the cursor alone on later pages;
-    everything else is the shared client.
-    """
-
-    def get_messages(self, session_id: str) -> list:
-        quoted = urllib.parse.quote(session_id, safe="")
-        first_url = self._url(
-            f"/api/session/{quoted}/message?order=asc&limit={_MESSAGE_PAGE_LIMIT}"
-        )
-        page_url = self._url(
-            f"/api/session/{quoted}/message?limit={_MESSAGE_PAGE_LIMIT}"
-        )
-        messages: list = []
-        url = first_url
-        for _ in range(_MAX_MESSAGE_PAGES):
-            payload = _retry_read(
-                lambda u=url: _http_json(
-                    "GET", u, timeout=self.timeout, password=self._password
-                ),
-                what=f"get_messages({session_id})",
-            )
-            messages.extend(_as_list(unwrap_data(payload)))
-            cursor_box = payload.get("cursor") if isinstance(payload, dict) else None
-            next_cursor = (
-                cursor_box.get("next") if isinstance(cursor_box, dict) else None
-            )
-            if not next_cursor:
-                return messages
-            url = page_url + f"&cursor={urllib.parse.quote(next_cursor, safe='')}"
-        raise ServeClientError("message pagination did not terminate")
+    def __init__(self, base_url: str, **kwargs: Any) -> None:
+        super().__init__(base_url, kill_pid=kill_on_this_machine, **kwargs)
 
 
 def _parse_version(output: str) -> str:
@@ -317,17 +287,27 @@ class OpencodeDriver(BaseDriver):
     ) -> dict[str, Any]:
         # opencode 2.7.0's helper tool is ``subagent`` (agent, description,
         # prompt); ``subagent_type`` is kept for the shared helper_tool_call
-        # signature.
+        # signature. A follow-up to the same helper passes the shared row's
+        # ``task_id`` as 2.7.0's ``sessionID`` argument (the tool's schema is
+        # additionalProperties:false, and its reuse field is ``sessionID``).
+        task_id = extra.pop("task_id", None)
         arguments: dict[str, Any] = {
             "agent": subagent_type,
             "description": description,
             "prompt": prompt,
         }
+        if task_id:
+            arguments["sessionID"] = task_id
         arguments.update(extra)
         return {"name": self.helper_tool_name, "arguments": arguments}
 
     def helper_id_from_request(self, body: dict[str, Any]) -> str:
-        match = TASK_ID_RE.search(json.dumps(body.get("messages") or []))
+        text = json.dumps(body.get("messages") or [])
+        match = TASK_ID_RE.search(text)
+        if match:
+            return match.group(1)
+        # 2.7.0's subagent result text names the child: "... (sessionID: ses_...)".
+        match = SESSION_ID_RE.search(text)
         return match.group(1) if match else ""
 
     # ── harness expectations (opencode's own values) ────────────────────────
@@ -349,7 +329,33 @@ class OpencodeDriver(BaseDriver):
         }
 
     def compact_retry_count(self) -> int:
-        return 2
+        """2.7.0 does NOT retry a 401/400 model refusal.
+
+        It ends the turn at once with a ``provider.auth`` / ``provider.
+        invalid-request`` assistant error, so its retry policy makes zero
+        attempts (a retried 401 is not a 2.7.0 behaviour; 5xx/timeout errors
+        are the retried class).
+        """
+        return 0
+
+    def background_shell_tool_call(self, command: str, pidfile: Path) -> dict[str, Any]:
+        """2.7.0's own background shell, not a shell ``&``.
+
+        A ``&`` child is orphaned when its foreground shell exits and the
+        engine forgets it entirely (no job, no shellID, no pid) — so a harness
+        could never write it down or kill it. ``background: true`` makes 2.7.0
+        supervise the whole process (job ``kind=shell status=running`` with a
+        ``shellID`` and pid) until it ends. The command writes its own pid
+        (``$$``) before ``exec`` so the pidfile names the running process.
+        """
+        return {
+            "name": self.shell_tool_name,
+            "arguments": {
+                "command": f"sh -c 'echo $$ > {pidfile}; exec {command}'",
+                "background": True,
+                "timeout": 600000,
+            },
+        }
 
     def session_busy(self, session: str) -> bool:
         try:
@@ -357,17 +363,16 @@ class OpencodeDriver(BaseDriver):
         except ServeClientError:
             return True
 
-    def wait_busy(self, session: str, timeout_s: float = 10.0) -> bool:
-        """Confirm the serve picked the prompt up (busy only shows then)."""
-        deadline = time.monotonic() + timeout_s
-        while time.monotonic() < deadline:
-            try:
-                if self.client.session_busy(session):
-                    return True
-            except ServeClientError:
-                pass
-            time.sleep(0.05)
-        return False
+    def wait_busy(
+        self, session: str, timeout_s: float = 10.0, *, since: int | None = None
+    ) -> bool:
+        """Wait for the serve to pick the prompt up; ``since`` counts an immediate answer.
+
+        A refusal (400/401) can end the turn before the first busy poll sees
+        it; :meth:`ServeClient.wait_busy` then treats a NEW assistant message
+        after ``since`` as the pickup.
+        """
+        return self.client.wait_busy(session, timeout_s=timeout_s, since=since)
 
     def wait_idle(self, session: str, timeout_s: float = 15.0) -> bool:
         deadline = time.monotonic() + timeout_s
@@ -377,6 +382,32 @@ class OpencodeDriver(BaseDriver):
                     return True
             except ServeClientError:
                 pass
+            time.sleep(0.05)
+        return False
+
+    def wait_family_idle(self, session: str, timeout_s: float = 30.0) -> bool:
+        """Wait until the lead and every helper's TURN is quiet.
+
+        ``state()`` also counts a leftover background shell job as busy; a
+        settled turn can still leave one behind (row 25). So this waits on the
+        sessions themselves (``session_busy`` of the lead and every durable
+        descendant), with a short settle re-check so a helper's wake of the
+        lead is observed before returning.
+        """
+        deadline = time.monotonic() + timeout_s
+
+        def _quiet() -> bool:
+            try:
+                family = [session, *self.client.descendants(session)]
+                return not any(self.client.session_busy(sid) for sid in family)
+            except ServeClientError:
+                return False
+
+        while time.monotonic() < deadline:
+            if _quiet():
+                time.sleep(0.2)
+                if _quiet():
+                    return True
             time.sleep(0.05)
         return False
 
@@ -867,6 +898,7 @@ __all__ = [
     "COMPACTION_SUMMARY_TEMPLATE",
     "DEFAULT_TASK_PERMISSION",
     "EXPECTED_VERSION",
+    "SESSION_ID_RE",
     "TASK_ID_RE",
     "OpencodeDriver",
 ]

@@ -54,7 +54,7 @@ from harness.compaction_rule import line_text
 from harness.context_budget import CONTEXT_EXHAUSTED, model_limits
 from harness.egress import egress_container_name
 from harness.harness_contract import (
-    HELPER_KIND_LEAD_WAITS,
+    HELPER_KIND_BACKGROUND,
     HarnessStatement,
     check_capabilities,
 )
@@ -1340,11 +1340,12 @@ class ChallengeRunner(
         if self._helpers is not None:
             # The harness statement is not built yet at this point (the serve
             # client comes later), so the pinned opencode facts are stated here:
-            # lead waits for its helpers, one level, no model restriction named.
+            # helpers are background (they outlive the lead's turn), two levels
+            # deep, and restricted to the lead's own model.
             helper_fields = {
-                "helper_kind": HELPER_KIND_LEAD_WAITS,
-                "helper_levels": 1,
-                "allowed_models": None,
+                "helper_kind": HELPER_KIND_BACKGROUND,
+                "helper_levels": 2,
+                "allowed_models": (self.model,),
                 "harness_version": self._harness_version,
             }
         write_cell_fingerprint(
@@ -1666,8 +1667,8 @@ class ChallengeRunner(
                 cell_terminal = False
 
                 for phase in phases:
-                    # "THAT FIXED IT" STAYS IN ITS OWN PHASE (Jerry, 2026-12-24:
-                    # "drop it"). The round that fixed a phase's last complaint
+                    # "THAT FIXED IT" STAYS IN ITS OWN PHASE: "drop it". The round
+                    # that fixed a phase's last complaint
                     # passed, so nothing was told; carried over, the note opened
                     # the next phase that failed, however many phases later (run
                     # 1798026479: a cube rule fixed in phase 3 was reported fixed

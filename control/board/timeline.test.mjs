@@ -418,8 +418,42 @@ test("HELPERS: a finished helper folds to one whole shape", async () => {
       id: "ses_h1", by: null, name: "Write the rules", kind: "general",
       model: null, level: null,
       spans: [{ from: 10, to: 20 }], state: "finished", now: 8, most: 8, why: null,
+      used: 8000, size: 100000, tokens: null,
     }]);
     assert.equal(t.lead_waiting, false);
+  });
+});
+
+test("HELPERS: tokens, used and size are carried raw beside now and most", async () => {
+  await withRun(async (r) => {
+    const tokens = { input: 1200, output: 340, reasoning: 80, cache_read: 9000, cache_write: 150, turns: 4, cost_usd: 0.0123 };
+    const plain = { input: 1, output: 2, reasoning: 0, cache_read: 3, cache_write: 4, turns: 1 };
+    await r.live([...START,
+      helper(10, "ses_h1", { used: 5000, size: 100000, tokens }),
+      helper(20, "ses_h1", { started_at: at(10), state: "finished", ended_at: at(20), used: 8000, size: 100000, tokens }),
+      helper(30, "ses_h2", { tokens: plain })]);
+    const t = await r.timeline();
+    const [h1, h2] = t.helpers;
+    assert.deepEqual([h1.used, h1.size], [8000, 100000], "raw tokens of the newest request and its window");
+    assert.deepEqual(h1.tokens, tokens);
+    assert.deepEqual([h1.now, h1.most], [8, 8], "now and most stay percentages");
+    assert.deepEqual(h2.tokens, plain);
+    assert.equal("cost_usd" in h2.tokens, false, "cost_usd only when the wire had a real number");
+    assert.deepEqual([h2.used, h2.size, h2.now, h2.most], [null, null, null, null]);
+  });
+});
+
+test("HELPERS: a line without tokens keeps the last known counts, and never invents zeros", async () => {
+  await withRun(async (r) => {
+    const tokens = { input: 10, output: 5, reasoning: 0, cache_read: 100, cache_write: 1, turns: 2 };
+    await r.live([...START,
+      helper(10, "ses_h1", { tokens }),
+      helper(20, "ses_h1", { started_at: at(10), state: "finished", ended_at: at(20) }),
+      helper(30, "ses_h2", { used: 500, size: 1000 })]);
+    const [h1, h2] = (await r.timeline()).helpers;
+    assert.deepEqual(h1.tokens, tokens, "a later line with no metrics does not erase what was known");
+    assert.deepEqual([h1.used, h1.size], [null, null], "used and size are unknown");
+    assert.deepEqual([h2.used, h2.size, h2.tokens], [500, 1000, null], "a helper with no tokens says null");
   });
 });
 
@@ -556,8 +590,8 @@ test("RESUMED: the helpers of the run before stand in front of this run's own", 
     await write("1700004000", [...AGAIN, ...againHelpers], { from: save("1700000000", "cp-03"), attempt: 3, steps: step(4040, 4120, 50, 150, "ses_b") });
     const t = await read("1700004000");
     assert.deepEqual(t.helpers, [
-      { id: "ses_h1", by: null, name: "Write the rules", kind: "general", model: null, level: null, spans: [{ from: 100, to: 200 }], state: "finished", now: 20, most: 20, why: null },
-      { id: "ses_h2", by: null, name: "Write the rules", kind: "general", model: null, level: null, spans: [{ from: 310, to: 330 }], state: "finished", now: 30, most: 30, why: null },
+      { id: "ses_h1", by: null, name: "Write the rules", kind: "general", model: null, level: null, spans: [{ from: 100, to: 200 }], state: "finished", now: 20, most: 20, why: null, used: 2000, size: 10000, tokens: null },
+      { id: "ses_h2", by: null, name: "Write the rules", kind: "general", model: null, level: null, spans: [{ from: 310, to: 330 }], state: "finished", now: 30, most: 30, why: null, used: 3000, size: 10000, tokens: null },
     ]);
     assert.equal(t.lead_waiting, null, "the run before's lead_waiting is not this run's");
   });

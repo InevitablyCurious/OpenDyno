@@ -613,6 +613,44 @@ def _part_a_o8_background_20s(state: Any) -> list[dict[str, Any]]:
     return [_background_shell, _write_engine_step(state), _plain_ok()]
 
 
+# ── Part-B row scenario (O1) ────────────────────────────────────────────────
+#
+# Driven by `tests/conformance/part_b/golden_rows.py` via the golden capture
+# rig (`run_capture`). Phase 1's code is written by a HELPER: the lead's first
+# turn calls opencode's `subagent` tool (a `tool_calls` step), which the golden
+# rig's `task_permission="allow"` starts at once; the helper's own conversation
+# (the `[H1]` marker) writes `src/engine.ts` via the real write tool and then
+# answers "ok". 2.7.0 helpers always run in the background, so the lead answers
+# "ok" (repeat) both after the launch and after opencode's synthetic
+# `<background-result kind="subagent">` message wakes it. Not part of the golden
+# reference capture (run_capture.py's SCENARIOS tuple is unchanged).
+
+
+def _part_b_o1_helper_in_phase(state: Any) -> list[dict[str, Any]]:
+    """Phase-1 work delegated to a helper; only opencode's own result is new."""
+    from tests.conformance.opencode_270.driver import OpencodeDriver
+
+    # ``helper_tool_call`` is a method; only the class attribute is read, so an
+    # instance that never started a serve builds the exact ``subagent`` call.
+    helper_call = OpencodeDriver.__new__(OpencodeDriver).helper_tool_call(
+        "Engine writer", "[H1] write engine"
+    )
+    # The helper's conversation has its own queue, keyed by the `[H1]` marker in
+    # its first user message. `set_script_for` touches only the "H1" queue;
+    # `run_capture` then sets the default (None) queue from what we return.
+    state.pretend_model.set_script_for("H1", [_write_engine_step(state), _plain_ok()])
+    return [
+        {
+            "kind": "chat",
+            "content": "",
+            "tool_calls": [helper_call],
+            "usage": {"prompt_tokens": 1000, "completion_tokens": 20},
+            "delay_s": 3.0,
+        },
+        _plain_ok(),
+    ]
+
+
 SCENARIOS: dict[str, ScenarioSpec] = {
     "phase-pass-at-once": ScenarioSpec(
         name="phase-pass-at-once",
@@ -737,6 +775,13 @@ SCENARIOS: dict[str, ScenarioSpec] = {
         stop_after_drive=None,
         script_builder=_part_a_o8_background_20s,
         rig_patches=_patch_part_a_drive_capture,
+    ),
+    # Part-B row (tests/conformance/part_b/golden_rows.py, O1).
+    "part-b-o1-helper-in-phase": ScenarioSpec(
+        name="part-b-o1-helper-in-phase",
+        verdicts=("PASS",),
+        stop_after_drive=None,
+        script_builder=_part_b_o1_helper_in_phase,
     ),
 }
 

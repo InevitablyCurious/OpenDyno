@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { EVENT_RING_MAX, EVENT_RENDER_CAP, GATE_STALL_THRESHOLD_S } from "../contract.mjs";
-import { EventRing, mergeGrading } from "../events.mjs";
+import { EventRing, mergeGrading, mapEvent } from "../events.mjs";
 import { parseGateEvents, gradingStatus } from "../gate-events.mjs";
 
 import { BENCH } from "./_shared.mjs";
@@ -34,6 +34,161 @@ test("a tool's row says which tool it was, though 2.7.0 names it only once", () 
     ],
   );
   assert.equal(ring.calls.size, 0, "a call that is over is forgotten");
+});
+
+// ── withCall against the REAL 2.7.0 event shapes ────────────────────────────
+//
+// 2.7.0 names a tool exactly once, on session.tool.input.started. The call
+// (`called`), its result (`success`) and its failure (`failed`) carry only the
+// call id; success and failed carry no input either. Representative frames,
+// quoted verbatim from the trial `trial-events.txt` / sibling `events.json`
+// (out/opencode-2.7.0 snapshot; not copied into the repo):
+//
+// input.started (carries `name`, no input):
+//   {"id":"evt_2c50beeff001rDM2lqW0dnWVOM","created":1798602223359,"type":"session.tool.input.started","location":{"directory":"/work"},"data":{"sessionID":"ses_d3af98c18ffehex87QoLSJlEQ8","assistantMessageID":"msg_2c50b6860001aKiYOoNZN4DFcC","id":"call_cf5d8fcf","name":"write"},"durable":{"aggregateID":"ses_d3af98c18ffehex87QoLSJlEQ8","seq":117,"version":1}}
+//
+// called (no `name`, carries `input` + `executed:false`):
+//   {"id":"evt_2c50bf5b7001MYlB9KvMb0T4tu","created":1798602225079,"type":"session.tool.called","location":{"directory":"/work"},"data":{"sessionID":"ses_d3af98c18ffehex87QoLSJlEQ8","assistantMessageID":"msg_2c50bef20001V2lOeDxAzYHkim","id":"call_1ed44bfd","input":{"command":"cd /work && node --experimental-strip-types test-engine.ts","timeout":30000},"executed":false},"durable":{"aggregateID":"ses_d3af98c18ffehex87QoLSJlEQ8","seq":133,"version":1}}
+//
+// success (no `name`, no `input`; `content` + `metadata` + `executed:false`):
+//   {"id":"evt_2c50bef07001R6V5G4jSXDY3bj","created":1798602223367,"type":"session.tool.success","location":{"directory":"/work"},"data":{"sessionID":"ses_d3af98c18ffehex87QoLSJlEQ8","assistantMessageID":"msg_2c50b6860001aKiYOoNZN4DFcC","id":"call_cf5d8fcf","content":[{"type":"text","text":"Created file successfully: test-engine.ts"}],"metadata":{"files":[]},"truncated":false},"executed":false},"durable":{"aggregateID":"ses_d3af98c18ffehex87QoLSJlEQ8","seq":123,"version":2}}
+//   (Note: in the actual trial-events.txt line, `truncated:false` sits INSIDE
+//   `metadata` beside `files`, and `executed:false` sits INSIDE `data` — the
+//   test frames below use that real nesting; the huge `files[].patch` is
+//   represented by a short content text since mapEvent/withCall never read it.)
+//
+// failed (no `name`, no `input`; `error{type,message}` + `executed:false`):
+//   {"sessionID":"ses_d3d515b3fffe1GDqOkEyqvq5f3","assistantMessageID":"msg_2c2aea840001JifvERXh7O16e7","id":"call_4_0","error":{"type":"permission.rejected","message":"Permission denied: shell"},"executed":false}
+//   (its name came from a prior input.started with "id":"call_4_0","name":"shell")
+//
+// NOTE: `trial-events.txt` has 42 `input.started` / 42 `called` / 42 `success`
+// and ZERO `session.tool.failed`; the real no-name failed frame is sourced
+// from the sibling `events.json` (lines 708-721).
+
+test("withCall restores the tool name on the real 2.7.0 called, success AND failed frames", () => {
+  const SESSION_A = "ses_d3af98c18ffehex87QoLSJlEQ8";
+  const SESSION_B = "ses_d3d515b3fffe1GDqOkEyqvq5f3";
+
+  // input.started → called → success for call_1ed44bfd ("shell"), verbatim from
+  // trial-events.txt (lines 12, 14, 17; success content abbreviated).
+  const completed = [
+    {
+      id: "evt_2c50bf5af0019ghzTYvuLsfXGS",
+      created: 1798602225071,
+      type: "session.tool.input.started",
+      location: { directory: "/work" },
+      data: { sessionID: SESSION_A, assistantMessageID: "msg_2c50bef20001V2lOeDxAzYHkim", id: "call_1ed44bfd", name: "shell" },
+      durable: { aggregateID: SESSION_A, seq: 129, version: 1 },
+    },
+    {
+      id: "evt_2c50bf5b7001MYlB9KvMb0T4tu",
+      created: 1798602225079,
+      type: "session.tool.called",
+      location: { directory: "/work" },
+      data: {
+        sessionID: SESSION_A,
+        assistantMessageID: "msg_2c50bef20001V2lOeDxAzYHkim",
+        id: "call_1ed44bfd",
+        input: { command: "cd /work && node --experimental-strip-types test-engine.ts", timeout: 30000 },
+        executed: false,
+      },
+      durable: { aggregateID: SESSION_A, seq: 133, version: 1 },
+    },
+    {
+      id: "evt_2c50bf616001jupd4qQpMplFQR",
+      created: 1798602225174,
+      type: "session.tool.success",
+      location: { directory: "/work" },
+      data: {
+        sessionID: SESSION_A,
+        assistantMessageID: "msg_2c50bef20001V2lOeDxAzYHkim",
+        id: "call_1ed44bfd",
+        content: [{ type: "text", text: "SyntaxError [ERR_INVALID_TYPESCRIPT_SYNTAX]" }],
+        metadata: { status: "completed", truncated: false, exit: 1 },
+        executed: false,
+      },
+      durable: { aggregateID: SESSION_A, seq: 135, version: 2 },
+    },
+  ];
+
+  // input.started → failed for call_4_0 ("shell"); the failed data is verbatim
+  // from events.json:708-721, the started frame from trial-events.txt's shape.
+  const failed = [
+    {
+      id: "evt_started_call_4_0",
+      created: 1798562550000,
+      type: "session.tool.input.started",
+      location: { directory: "/work" },
+      data: {
+        sessionID: SESSION_B,
+        assistantMessageID: "msg_2c2aea840001JifvERXh7O16e7",
+        id: "call_4_0",
+        name: "shell",
+      },
+      durable: { aggregateID: SESSION_B, seq: 1, version: 1 },
+    },
+    {
+      type: "session.tool.failed",
+      data: {
+        sessionID: SESSION_B,
+        assistantMessageID: "msg_2c2aea840001JifvERXh7O16e7",
+        id: "call_4_0",
+        error: { type: "permission.rejected", message: "Permission denied: shell" },
+        executed: false,
+      },
+    },
+  ];
+
+  // Control: the raw frames carry NO name — mapEvent alone would say "tool".
+  for (const raw of [completed[1], completed[2], failed[1]]) {
+    assert.equal(mapEvent(raw).name, "tool", `${raw.type} has no name without withCall`);
+  }
+
+  const ring = new EventRing(50);
+
+  // withCall itself: the name is restored on called, success and failed.
+  const restored = [...completed, ...failed].map((raw) => ring.withCall(raw));
+  assert.deepEqual(
+    restored.map((r) => [r.type, r.data?.name ?? "MISSING"]),
+    [
+      ["session.tool.input.started", "shell"],
+      ["session.tool.called", "shell"],
+      ["session.tool.success", "shell"],
+      ["session.tool.input.started", "shell"],
+      ["session.tool.failed", "shell"],
+    ],
+  );
+  // The rest of the frame survives: called's input and success/failed's own fields.
+  assert.equal(restored[1].data.input.command, "cd /work && node --experimental-strip-types test-engine.ts");
+  assert.equal(restored[1].data.executed, false);
+  assert.deepEqual(restored[2].data.content, [{ type: "text", text: "SyntaxError [ERR_INVALID_TYPESCRIPT_SYNTAX]" }]);
+  assert.equal(restored[2].data.executed, false);
+  assert.equal(restored[4].data.error.type, "permission.rejected");
+  assert.equal(restored[4].data.executed, false);
+
+  // Through the ring: mapEvent yields row.name = the tool, never "tool".
+  const ring2 = new EventRing(50);
+  for (const raw of [...completed, ...failed]) ring2.push(raw);
+  assert.deepEqual(
+    ring2.snapshot({}).events.map((e) => [e.type.split(".").pop(), e.name, e.tool, e.detail]),
+    [
+      [
+        "called",
+        "shell",
+        "shell",
+        "cd /work && node --experimental-strip-types test-engine.ts",
+      ],
+      [
+        "success",
+        "shell",
+        "shell",
+        "status completed · cd /work && node --experimental-strip-types test-engine.ts",
+      ],
+      ["failed", "shell", "shell", "permission.rejected: Permission denied: shell"],
+    ],
+  );
+  assert.ok(ring2.snapshot({}).events.every((e) => e.name === "shell"), "no row reads 'tool'");
+  assert.equal(ring2.calls.size, 0, "success and failed both release the remembered call");
 });
 
 test("the same call id in two sessions is two calls, and calls that never end don't pile up", () => {

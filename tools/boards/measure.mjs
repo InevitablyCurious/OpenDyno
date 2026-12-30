@@ -734,7 +734,7 @@ async function main() {
       );
     }
 
-    const require = createRequire("/Users/jerrysmith/Desktop/OpenDyno/grader/package.json");
+    const require = createRequire(path.join(ROOT, "grader", "package.json"));
     const { chromium } = require("@playwright/test");
     browser = await chromium.launch();
     const page = await browser.newPage({ viewport: { width: VIEWPORTS[0][0], height: VIEWPORTS[0][1] } });

@@ -90,6 +90,9 @@ class Driver(Protocol):
     def helper_tool_call(
         self, description: str, prompt: str, **kw: Any
     ) -> dict[str, Any]: ...
+    def background_shell_tool_call(
+        self, command: str, pidfile: Path
+    ) -> dict[str, Any]: ...
     # ── harness expectations the shared rows read ───────────────────────────
     def expected_helper_name(self, description: str, prompt: str) -> str: ...
     def expected_helper_refusals(self) -> list[str]: ...
@@ -97,7 +100,9 @@ class Driver(Protocol):
     def compact_retry_count(self) -> int: ...
     def helper_id_from_request(self, body: dict[str, Any]) -> str: ...
     def session_busy(self, session: str) -> bool: ...
-    def wait_busy(self, session: str, timeout_s: float = 10.0) -> bool: ...
+    def wait_busy(
+        self, session: str, timeout_s: float = 10.0, *, since: int | None = None
+    ) -> bool: ...
     def wait_idle(self, session: str, timeout_s: float = 15.0) -> bool: ...
     def send_and_wait(
         self,
@@ -240,6 +245,23 @@ class BaseDriver:
         arguments.update(kw)
         return {"name": self.helper_tool_name, "arguments": arguments}
 
+    def background_shell_tool_call(self, command: str, pidfile: Path) -> dict[str, Any]:
+        """A shell call that leaves ``command`` running after the tool returns.
+
+        Default: the shell's own ``&`` with the child pid written to
+        ``pidfile``. A harness with a tracked background-shell parameter
+        (opencode 2.7.0 ``background: true``) overrides this so the engine
+        itself knows the job (and its pid) outlives the call.
+        """
+        return {
+            "name": self.shell_tool_name,
+            "arguments": {
+                "command": (
+                    f"{command} >/dev/null 2>&1 & echo $! > {pidfile}; echo started"
+                )
+            },
+        }
+
     # ── harness expectations (defaults are opencode's; each harness overrides) ─
 
     def expected_helper_name(self, description: str, prompt: str) -> str:
@@ -280,7 +302,9 @@ class BaseDriver:
         except Exception:  # noqa: BLE001 - conservative on a failed read
             return True
 
-    def wait_busy(self, session: str, timeout_s: float = 10.0) -> bool:
+    def wait_busy(
+        self, session: str, timeout_s: float = 10.0, *, since: int | None = None
+    ) -> bool:
         deadline = time.monotonic() + timeout_s
         while time.monotonic() < deadline:
             with contextlib.suppress(Exception):
@@ -307,8 +331,12 @@ class BaseDriver:
         compaction_watermark: int | None = None,
     ) -> tuple[bool, bool, str]:
         """Send one prompt, confirm busy, then wait for idle (or a wait reason)."""
+        try:
+            before = len(self.read_messages(session))
+        except Exception:  # noqa: BLE001 - a pre-read is best effort
+            before = None
         self.harness.send(session, prompt)
-        saw_busy = self.wait_busy(session)
+        saw_busy = self.wait_busy(session, since=before)
         reached, reason = self.wait_idle_detailed(
             session, timeout_s=timeout_s, compaction_watermark=compaction_watermark
         )

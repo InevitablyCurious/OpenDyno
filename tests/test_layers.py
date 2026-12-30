@@ -54,14 +54,14 @@ def test_load_layers_reads_the_map() -> None:
     # G49 added (bar entry: every way in + whole turn, 2026-12-10): 179->180.
     # G50 and E10 added (2026-12-10): 180->182. G51 and G52 added: 182->184.
     # P101–P110, P201–P210, P301–P310, P401–P403, P501–P511, P601–P610, P701–P709, P801–P804, P901–P906 added (the nine pieces), F52 gone (P509 has it): 184->256.
-    # 29 old page checks retired, the pieces' own checks say the same (Jerry 12-17), and with them
+    # 29 old page checks retired, the pieces' own checks say the same, and with them
     # the three stages they alone filled (2, 4, 15): 256->227, 20 stages->17.
     # P111 added (the board's frame, 2026-12-19): 227->228.
     # P112, P311 and P611 added (piece checks, 2026-12-21): 228->231.
     # G53 added (the cross-function reference check, 2026-12-22): 231->232.
     # P211 added (the bar and the off tray leave the rim showing, 2026-12-24): 232->233.
     # REQ-STATE/state.afterRoll added (a roll opens the move phase, 2026-12-24): 233->234.
-    # F99 (grey buttons in play) and P612 (names beside the numbers) added (Jerry, 2026-12-24): 234->236.
+    # F99 (grey buttons in play) and P612 (names beside the numbers) added (2026-12-24): 234->236.
     # F100 (the half-played turn, out of F47) added (2026-12-25): 236->237.
     # F101 (Fast Forward from any point in the turn) added (2026-12-25): 237->238.
     # REQ-DEBUG/debug.same added (a queued roll is like any other, 2026-12-26): 238->239.

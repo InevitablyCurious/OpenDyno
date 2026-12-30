@@ -147,24 +147,27 @@ CORE_KINDS = (
     "notice",  # a PROCESS reporting something it did or something done to it
     "compaction",  # written when the compaction is over: who ∈ {"opendyno","harness"}, status ∈ {"done","failed"}, size_before (tokens, an int), line (whole-number percentage int when the rule is on, null when off — the key is ALWAYS present), duration_ms (int ≥ 0)
     "turn.tokens",  # one completed turn's token DELTA + session cumulative
-    "helper",  # one helper round's whole-truth line — written at round start, on state/used/size change, and at end; `session_id` is ALWAYS the lead's, the helper's own id lives in `helper_id`
+    "helper",  # one helper's whole-truth line — emitted once per wait return for EVERY helper (one line per helper each time), not on change; `session_id` is ALWAYS the lead's, the helper's own id lives in `helper_id`, and `tokens` is the helper's own transcript metrics object (five token kinds + turns, cost_usd when known) or absent when unknown
     "piece.commit",  # a piece turn's worktree was committed (model or harness)
     "piece.good",  # a piece phase passed and was tagged/snapshotted good
     "piece.rollback",  # a piece phase broke an earlier one and rolled back
 )
 
 #: THE ``helper`` RECORD. One line per helper ROUND (a helper may be started again
-#: with the same id, and each start is a new round): written at round start, when
-#: ``state``/``used``/``size`` changes, and at end. Each line is the WHOLE TRUTH
-#: about that round, never a difference — the newest line wins, so a lost line is
-#: healed by the next. Callers write it with ``stream.emit("helper", ...)``; the
-#: cell's emit convention adds ``run_id`` and ``cell_seq`` like every other core
-#: kind.
+#: with the same id, and each start is a new round): emitted once per wait return
+#: for every helper — one line per helper each time the wait comes back (idle or
+#: a non-idle terminal), never clock-driven and not only on change. Each line is
+#: the WHOLE TRUTH about that round, never a difference — the newest line wins,
+#: so a lost line is healed by the next. Callers write it with
+#: ``stream.emit("helper", ...)``; the cell's emit convention adds ``run_id`` and
+#: ``cell_seq`` like every other core kind.
 #:
 #:   session_id    the LEAD's session id, NEVER the helper's (a reader would
 #:                 otherwise take the helper for one of the run's own sessions)
 #:   helper_id     the helper's own id
 #:   round         integer, 1 for the first round of this helper
+#:   level         integer depth: 1 = the lead's direct helper, 2 = a helper's
+#:                 helper
 #:   parent_id     id of who started it, or null for the lead's own helper
 #:   name          its task in a few words (<= 60 chars, cut never reworded)
 #:   agent         the harness's word for the type of helper (e.g. "general")
@@ -175,6 +178,12 @@ CORE_KINDS = (
 #:   ended_at      epoch ms, null while working
 #:   used          tokens of the newest completed request, or null
 #:   size          full context window in tokens, or null
+#:   tokens        the helper's own cumulative transcript metrics, or null:
+#:                 an object {input, output, reasoning, cache_read,
+#:                 cache_write, turns} (token counts; turns = assistant turns),
+#:                 plus cost_usd only when the transcript reports a real number
+#:                 for it. Absent (dropped by emit) when the helper's metrics
+#:                 could not be read.
 #:   error         why it failed, or null
 #:   lead_waiting  bool: is the lead waiting for its helpers right now
 #:
@@ -184,6 +193,7 @@ HELPER_FIELDS = (
     "session_id",
     "helper_id",
     "round",
+    "level",
     "parent_id",
     "name",
     "agent",
@@ -193,6 +203,7 @@ HELPER_FIELDS = (
     "ended_at",
     "used",
     "size",
+    "tokens",
     "error",
     "lead_waiting",
 )

@@ -24,6 +24,7 @@ grading.py's grader_run imports.
 
 from __future__ import annotations
 
+import math
 import tempfile
 import threading
 import time
@@ -155,6 +156,85 @@ def _discover_helper_ids(serve_client: Any, session_id: str) -> list[str]:
     ]
 
 
+def _merge_helper_ids(existing: list[str], discovered: list[str]) -> list[str]:
+    """Union helper ids in first-seen order: discovery is continuous.
+
+    A helper can start at ANY moment during a turn (helpers are detached and
+    the lead starts them after the prompt), so every read is newly discovered
+    and merged onto what was already seen. A transient/failed read returns an
+    empty discovery and never forgets an id already known.
+    """
+    merged = [
+        sid for sid in dict.fromkeys(existing or ()) if isinstance(sid, str) and sid
+    ]
+    for sid in discovered or ():
+        if isinstance(sid, str) and sid and sid not in merged:
+            merged.append(sid)
+    return merged
+
+
+def _job_key(job: dict[str, Any]) -> tuple[Any, Any]:
+    """A background job's identity for de-duplicating family reads."""
+    return (job.get("id"), _shell_id_of(job))
+
+
+def _family_running_shell_jobs(
+    serve_client: Any, session_id: str, helper_ids: list[str]
+) -> list[dict[str, Any]]:
+    """Every running background shell job of the lead AND each of its helpers.
+
+    The lead's own read already asks with ``descendants=true``, but a helper's
+    own background command is also read at the helper itself so a helper shell
+    is never lost to the lead's job view. Duplicates are kept once, in
+    first-seen order. A read failure raises to the caller, which decides
+    whether an unreadable family is still busy.
+    """
+    jobs: list[dict[str, Any]] = []
+    seen: set[tuple[Any, Any]] = set()
+    targets = [session_id, *dict.fromkeys(helper_ids or ())]
+    for target in targets:
+        if not isinstance(target, str) or not target:
+            continue
+        for job in serve_client.running_shell_jobs(target):
+            if not isinstance(job, dict):
+                continue
+            key = _job_key(job)
+            if key != (None, None):
+                if key in seen:
+                    continue
+                seen.add(key)
+            jobs.append(job)
+    return jobs
+
+
+def _helper_tokens_record(metrics: Any) -> dict[str, Any] | None:
+    """One helper's own ``tokens`` object from its cumulative metrics read.
+
+    The ``tokens`` field on a ``helper`` live line: the five token kinds plus
+    ``turns``, and ``cost_usd`` only when the metrics carry a real number for
+    it. ``None`` when the read produced no dict (unavailable -> the field is
+    dropped by ``emit``, never written as zeros).
+    """
+    if not isinstance(metrics, dict):
+        return None
+    tokens: dict[str, Any] = {
+        "input": int(metrics.get("input_tokens", 0) or 0),
+        "output": int(metrics.get("output_tokens", 0) or 0),
+        "reasoning": int(metrics.get("reasoning_tokens", 0) or 0),
+        "cache_read": int(metrics.get("cache_read_tokens", 0) or 0),
+        "cache_write": int(metrics.get("cache_write_tokens", 0) or 0),
+        "turns": int(metrics.get("turns", 0) or 0),
+    }
+    cost = metrics.get("cost_usd")
+    if (
+        isinstance(cost, (int, float))
+        and not isinstance(cost, bool)
+        and math.isfinite(cost)
+    ):
+        tokens["cost_usd"] = float(cost)
+    return tokens
+
+
 def _emit_helper_records(
     live: Any,
     harness: Any,
@@ -163,6 +243,7 @@ def _emit_helper_records(
     serve_client: Any = None,
     heartbeat: Any = None,
     cell_seq: int | None = None,
+    tokens_by_helper: dict[str, dict[str, Any]] | None = None,
 ) -> bool:
     """Write one whole-truth ``helper`` line per helper and set lead_waiting.
 
@@ -170,6 +251,12 @@ def _emit_helper_records(
     id is NEVER ``session_id``: that key is always the LEAD's session id, the
     helper's own id lives in ``helper_id``. A failed read is swallowed -- a
     record must never fail the drive.
+
+    ``tokens`` carries the helper's own transcript metrics
+    (:func:`_helper_tokens_record`) when they are known, and is absent when
+    not. ``tokens_by_helper`` lets the caller hand in the per-helper map it
+    already read for the turn so the same helper is not metered twice; when it
+    is absent (or None) the map is read here.
 
     ``lead_waiting`` is True while a helper works and the lead itself is not
     busy. With no helpers the behaviour is exactly as before helpers existed:
@@ -189,6 +276,10 @@ def _emit_helper_records(
             lead_busy = True
     lead_waiting = working and not lead_busy
     if live is not None:
+        if tokens_by_helper is None and serve_client is not None and helpers:
+            _, tokens_by_helper = _helpers_turn_metrics(
+                serve_client, [h.id for h in helpers]
+            )
         for h in helpers:
             live.emit(
                 "helper",
@@ -199,11 +290,14 @@ def _emit_helper_records(
                 parent_id=h.parent,
                 name=h.name,
                 agent=h.kind,
+                model=h.model,
+                level=h.level,
                 state=h.state,
                 started_at=h.started,
                 ended_at=h.ended,
                 used=h.used,
                 size=h.size,
+                tokens=(tokens_by_helper or {}).get(h.id),
                 error=h.error,
                 lead_waiting=lead_waiting,
             )
@@ -216,17 +310,22 @@ def _emit_helper_records(
 
 def _helpers_turn_metrics(
     serve_client: Any, helper_ids: list[str]
-) -> dict[str, int] | None:
-    """Combined transcript metrics of the lead's helpers, or None with none.
+) -> tuple[dict[str, int] | None, dict[str, dict[str, Any]]]:
+    """Combined transcript metrics of the lead's helpers, plus each helper's own.
 
-    Each helper's own cumulative read is summed into a second number on the
-    ``turn.tokens`` record; the lead's delta arithmetic is untouched. A helper
-    whose transcript cannot be read is skipped, never counted as zero.
+    Returns ``(totals, per_helper)``. ``totals`` is the combined sum carried as
+    the second helper number on ``turn.tokens`` (None when no helper transcript
+    is readable); ``per_helper`` maps each readable helper id to its own
+    ``tokens`` record for the ``helper`` live line. Each helper's own
+    cumulative read is summed once; the lead's delta arithmetic is untouched.
+    A helper whose transcript cannot be read is skipped, never counted as
+    zero, and is absent from both results.
     """
     ids = [sid for sid in dict.fromkeys(helper_ids or ()) if sid]
     if not ids:
-        return None
+        return None, {}
     totals = {key: 0 for key in _HELPER_METRIC_KEYS}
+    per_helper: dict[str, dict[str, Any]] = {}
     seen = 0
     for helper_id in ids:
         try:
@@ -238,8 +337,11 @@ def _helpers_turn_metrics(
         seen += 1
         for key in _HELPER_METRIC_KEYS:
             totals[key] += int(metrics.get(key, 0) or 0)
+        tokens = _helper_tokens_record(metrics)
+        if tokens is not None:
+            per_helper[helper_id] = tokens
     if not seen:
-        return None
+        return None, {}
     totals["total_tokens"] = sum(
         totals[key]
         for key in (
@@ -250,7 +352,7 @@ def _helpers_turn_metrics(
             "cache_write_tokens",
         )
     )
-    return totals
+    return totals, per_helper
 
 
 def _wait_family_quiet(
@@ -777,6 +879,15 @@ class ServeMixin:
                 )
                 try:
                     while True:
+                        # CONTINUOUS HELPER DISCOVERY: helpers are detached and
+                        # the lead starts them after the prompt, so a helper
+                        # may appear at ANY moment of the family wait. Re-read
+                        # the tree before every wait so the wait, its delta
+                        # counter and its progress token see every helper.
+                        helper_ids = _merge_helper_ids(
+                            helper_ids,
+                            _discover_helper_ids(serve_client, session_id),
+                        )
                         idle, wait_reason = serve_client.wait_idle_detailed(
                             session_id,
                             stall_timeout_s=DEFAULT_TURN_STALL_TIMEOUT_S,
@@ -791,6 +902,13 @@ class ServeMixin:
                             # family progress/deltas keep a lead waiting on a helper
                             # from being called stalled.
                             helper_ids=helper_ids,
+                        )
+                        # A helper may also have started while the wait ran:
+                        # refresh before the turn-end settle / abort / records
+                        # decide what the family is.
+                        helper_ids = _merge_helper_ids(
+                            helper_ids,
+                            _discover_helper_ids(serve_client, session_id),
                         )
                         # 2.7.0 TURN-END RULE (background commands). A background
                         # command outlives the lead's turn; one that ENDS wakes
@@ -826,6 +944,19 @@ class ServeMixin:
             # terminal -- write one whole-truth line per helper and tell the
             # heartbeat whether the lead is waiting. The lead's session id is
             # `session_id`; a helper's own id never stands in for it.
+            helper_ids = _merge_helper_ids(
+                helper_ids,
+                _discover_helper_ids(serve_client, session_id),
+            )
+            # Per-helper tokens and the combined helper number come from ONE
+            # metrics pass per turn: each helper line carries its own read and
+            # `turn.tokens.helpers` below reuses the same sum.
+            helpers_metrics: dict[str, int] | None = None
+            helper_tokens: dict[str, dict[str, Any]] = {}
+            if live is not None:
+                helpers_metrics, helper_tokens = _helpers_turn_metrics(
+                    serve_client, helper_ids
+                )
             _emit_helper_records(
                 live,
                 harness,
@@ -833,6 +964,7 @@ class ServeMixin:
                 serve_client=serve_client,
                 heartbeat=heartbeat,
                 cell_seq=getattr(self, "_cell_seq", None),
+                tokens_by_helper=helper_tokens,
             )
             # ── TWO COMPACTIONS BEFORE A GRADE ENDS THE CELL (IN-DRIVE) ─────
             #
@@ -907,6 +1039,12 @@ class ServeMixin:
                 # An abort failure is logged but must NOT mask the timeout outcome.
                 # FAMILY ABORT (RESEARCH-HELPERS E step 2): stop each helper,
                 # then the lead, then wait (bounded) for the family to be quiet.
+                # Re-discover first: a helper that started while the wait ran
+                # (or just before the stall) is part of the family to stop too.
+                helper_ids = _merge_helper_ids(
+                    helper_ids,
+                    _discover_helper_ids(serve_client, session_id),
+                )
                 self._abort_family(
                     serve_client,
                     session_id,
@@ -986,8 +1124,9 @@ class ServeMixin:
                     # transcript metrics summed (RESEARCH-HELPERS E step 6).
                     # Cumulative, so the lead's delta arithmetic and
                     # `_token_prev` bookkeeping are untouched; None (dropped by
-                    # emit) with helpers off keeps the old record shape.
-                    helpers_metrics = _helpers_turn_metrics(serve_client, helper_ids)
+                    # emit) with helpers off keeps the old record shape. The
+                    # read was already made above for the helper lines, so the
+                    # same snapshot feeds both (no second metrics pass).
                     label = phase_label or {}
                     live.emit(
                         "turn.tokens",
@@ -1925,11 +2064,19 @@ class ServeMixin:
         quiet_before = False
         tries = 0
         while True:
+            # CONTINUOUS HELPER DISCOVERY: a helper that appears while the turn
+            # is settling is part of the family too, so its busy state and its
+            # own background command both keep the turn from being settled.
+            helper_ids = _merge_helper_ids(
+                helper_ids, _discover_helper_ids(serve_client, session_id)
+            )
             # ORDER MATTERS. A command that ends goes from the job list to the
             # agent's inbox to the active sessions. Asked in that order it is
             # seen in one of them; the other way round it slips through.
             try:
-                running = serve_client.running_shell_jobs(session_id)
+                running = _family_running_shell_jobs(
+                    serve_client, session_id, helper_ids
+                )
                 busy = (
                     serve_client.family_busy(session_id, helper_ids=helper_ids)
                     if helper_ids
@@ -2055,26 +2202,48 @@ class ServeMixin:
         overall_deadline = time.monotonic() + FAMILY_ABORT_QUIET_TIMEOUT_S
 
         def _abort_once() -> None:
+            nonlocal helpers
+            # A helper can start while the abort / wait runs: re-read the tree
+            # so every helper that exists now is stopped and has its shells
+            # captured too.
+            helpers = [
+                hid
+                for hid in _merge_helper_ids(
+                    helpers, _discover_helper_ids(serve_client, session_id)
+                )
+                if hid and hid != session_id
+            ]
             # 2.7.0 ABORT LEAVES SHELLS ALIVE: interrupt + quiet job-cancel stop
             # the agent but NOT the running OS processes. Capture the running
             # shells and their pids BEFORE the abort (the pids are still
-            # discoverable then), and cancel + kill each right after.
+            # discoverable then), for the lead AND every helper, and cancel +
+            # kill each right after.
             shell_jobs: list[tuple[str | None, int | None, str | None]] = []
-            try:
-                for job in serve_client.running_shell_jobs(session_id):
-                    job_id, shell_id = job.get("id"), _shell_id_of(job)
-                    shell_jobs.append(
-                        (
-                            job_id if isinstance(job_id, str) and job_id else None,
-                            serve_client.shell_pid(shell_id) if shell_id else None,
-                            shell_id,
+            seen_jobs: set[tuple[Any, Any]] = set()
+            for target in (session_id, *helpers):
+                try:
+                    jobs = serve_client.running_shell_jobs(target)
+                    for job in jobs:
+                        if not isinstance(job, dict):
+                            continue
+                        key = _job_key(job)
+                        if key != (None, None):
+                            if key in seen_jobs:
+                                continue
+                            seen_jobs.add(key)
+                        job_id, shell_id = job.get("id"), _shell_id_of(job)
+                        shell_jobs.append(
+                            (
+                                job_id if isinstance(job_id, str) and job_id else None,
+                                serve_client.shell_pid(shell_id) if shell_id else None,
+                                shell_id,
+                            )
                         )
+                except Exception as exc:  # noqa: BLE001 - never mask the timeout outcome.
+                    self._progress(
+                        f"PROGRESS run_label={run_label} step=serve-drive phase={phase} "
+                        f"status=shell_jobs_read_failed target_id={target} reason={exc}"
                     )
-            except Exception as exc:  # noqa: BLE001 - never mask the timeout outcome.
-                self._progress(
-                    f"PROGRESS run_label={run_label} step=serve-drive phase={phase} "
-                    f"status=shell_jobs_read_failed reason={exc}"
-                )
             for helper_id in helpers:
                 try:
                     serve_client.abort(helper_id)

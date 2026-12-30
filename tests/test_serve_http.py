@@ -10,6 +10,8 @@ network.
 """
 
 import base64
+import subprocess
+import sys
 import urllib.error
 
 import pytest
@@ -95,13 +97,14 @@ def test_send_prompt_rejects_non_200(monkeypatch):
 
 def test_abort_accepts_2xx(monkeypatch):
     seen = {}
+    json_urls = []
 
     def fake_status(method, url, body=None, timeout=5.0, *, password=None):
         seen.update(method=method, url=url, body=body)
         return 200
 
     def fake_json(method, url, body=None, timeout=5.0, *, password=None):
-        seen["jobs_url"] = url
+        json_urls.append(url)
         return {"data": []}
 
     monkeypatch.setattr("harness.serve_client._http_status", fake_status)
@@ -111,9 +114,106 @@ def test_abort_accepts_2xx(monkeypatch):
     assert seen["method"] == "POST"
     assert seen["body"] is None
     assert seen["url"] == "http://127.0.0.1:4096/api/session/ses_1/interrupt"
-    assert seen["jobs_url"] == (
+    assert (
         "http://127.0.0.1:4096/api/experimental/job?sessionID=ses_1&descendants=true"
-    )
+    ) in json_urls
+
+
+def _a_session_with_a_running_command(monkeypatch, pid: int) -> list[tuple[str, str]]:
+    """A serve whose session left one background command running, as process ``pid``."""
+    inbox = [{"id": "in_1"}]
+    calls: list[tuple[str, str]] = []
+
+    def fake_json(method, url, body=None, timeout=5.0, *, password=None):
+        calls.append((method, url))
+        if "/api/experimental/job" in url:
+            return {
+                "data": [
+                    {
+                        "kind": "shell",
+                        "id": "job_sh_1",
+                        "shellID": "sh_1",
+                        "status": "running",
+                    }
+                ]
+            }
+        if url.endswith("/api/shell/sh_1"):
+            return {"data": {"id": "sh_1", "pid": pid}}
+        if url.endswith("/api/session/ses_1/inbox"):
+            return {"data": list(inbox)}
+        if url.endswith("/api/session/active"):
+            return {"data": {}}
+        return {"data": []}
+
+    def fake_status(method, url, body=None, timeout=5.0, *, password=None):
+        calls.append((method, url))
+        if method == "DELETE" and "/inbox/" in url:
+            inbox.clear()
+            return 204
+        return 204 if method == "POST" else 200
+
+    monkeypatch.setattr("harness.serve_client._http_json", fake_json)
+    monkeypatch.setattr("harness.serve_client._http_status", fake_status)
+    return calls
+
+
+def test_abort_ends_a_running_command_only_through_the_kill_it_was_given(monkeypatch):
+    """2.7.0 interrupt + quiet cancel leave the shell PROCESS alive: read its pid
+    before the cancels, cancel the job, then end the process."""
+    calls = _a_session_with_a_running_command(monkeypatch, 4242)
+    base = "http://127.0.0.1:4096/api"
+    cancel = ("POST", f"{base}/experimental/job/job_sh_1/cancel?quiet=true")
+    ended = []
+
+    def kill(pid: int) -> None:
+        ended.append((pid, cancel in calls))
+
+    assert ServeClient("http://127.0.0.1:4096", kill_pid=kill).abort("ses_1") is None
+    assert ended == [(4242, True)]
+    assert calls.index(("GET", f"{base}/shell/sh_1")) < calls.index(cancel)
+    assert ("DELETE", f"{base}/session/ses_1/inbox/in_1") in calls
+
+
+def test_a_process_number_from_a_container_never_ends_a_program_here(monkeypatch):
+    """In a run opencode sits in a container, and its process numbers are other
+    programs' on this machine. This one stands for somebody's browser."""
+    with subprocess.Popen(
+        [sys.executable, "-c", "input()"], stdin=subprocess.PIPE
+    ) as p:
+        calls = _a_session_with_a_running_command(monkeypatch, p.pid)
+        ServeClient("http://127.0.0.1:4096").abort("ses_1")
+        assert any(url.endswith("/cancel?quiet=true") for _, url in calls)
+        assert not any("/api/shell/" in url for _, url in calls)
+        with pytest.raises(subprocess.TimeoutExpired):
+            p.wait(timeout=0.5)
+        p.communicate(b"\n")
+    assert p.returncode == 0, "it ended by itself, nobody ended it"
+
+
+def test_cancel_inbox_deletes_each_item_and_skips_a_consumed_one(monkeypatch):
+    calls = []
+
+    def fake_json(method, url, body=None, timeout=5.0, *, password=None):
+        return {"data": [{"id": "in_1"}, {"id": "in_2"}]}
+
+    def fake_status(method, url, body=None, timeout=5.0, *, password=None):
+        calls.append((method, url))
+        return 204 if url.endswith("/in_1") else 404
+
+    monkeypatch.setattr("harness.serve_client._http_json", fake_json)
+    monkeypatch.setattr("harness.serve_client._http_status", fake_status)
+    client = ServeClient("http://127.0.0.1:4096")
+    assert client.cancel_inbox("ses_1") == 1
+    assert calls == [
+        (
+            "DELETE",
+            "http://127.0.0.1:4096/api/session/ses_1/inbox/in_1",
+        ),
+        (
+            "DELETE",
+            "http://127.0.0.1:4096/api/session/ses_1/inbox/in_2",
+        ),
+    ]
 
 
 def test_abort_rejects_non_2xx(monkeypatch):

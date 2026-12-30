@@ -320,7 +320,7 @@ def row_4(driver: Driver, row: RowRecorder) -> None:
                 "error_type": "invalid_request_error",
                 "error_code": "refusal",
                 "repeat": True,
-                "delay_s": 0.2,
+                "delay_s": 0.0,
             }
         ]
     )
@@ -598,7 +598,7 @@ def row_7(driver: Driver, row: RowRecorder) -> None:
                 "error_message": "compaction refused (conformance)",
                 "error_type": "invalid_request_error",
                 "repeat": True,
-                "delay_s": 0.1,
+                "delay_s": 0.0,
             },
         ]
     )
@@ -1037,6 +1037,13 @@ def row_13(driver: Driver, row: RowRecorder) -> None:
                     delay_s=0.2,
                 ),
                 _chat_step("All done.", prompt_tokens=20000, delay_s=0.2),
+                # A background helper wakes the lead when it ends.
+                _chat_step(
+                    "Woken by the helper.",
+                    prompt_tokens=20000,
+                    delay_s=0.2,
+                    repeat=True,
+                ),
             ],
             "H1": [
                 _tool_step(
@@ -1149,6 +1156,13 @@ def row_14(driver: Driver, row: RowRecorder) -> None:
                     delay_s=0.2,
                 ),
                 _chat_step("All done.", prompt_tokens=20000, delay_s=0.2),
+                # A background helper wakes the lead when it ends.
+                _chat_step(
+                    "Woken by the helper.",
+                    prompt_tokens=20000,
+                    delay_s=0.2,
+                    repeat=True,
+                ),
             ],
             "H1": [_chat_step("A done", prompt_tokens=1100, delay_s=2.5)],
             "H2": [_chat_step("B done", prompt_tokens=2200, delay_s=0.5)],
@@ -1241,6 +1255,13 @@ def row_15(driver: Driver, row: RowRecorder) -> None:
                     delay_s=0.2,
                 ),
                 _chat_step("All done.", prompt_tokens=20000, delay_s=0.2),
+                # A background helper wakes the lead when it ends.
+                _chat_step(
+                    "Woken by the helper.",
+                    prompt_tokens=20000,
+                    delay_s=0.2,
+                    repeat=True,
+                ),
             ],
             "H1": [_chat_step("A done", prompt_tokens=1100, delay_s=1.0)],
             "H2": [
@@ -1250,7 +1271,7 @@ def row_15(driver: Driver, row: RowRecorder) -> None:
                     "error_message": refusal,
                     "error_type": "invalid_request_error",
                     "repeat": True,
-                    "delay_s": 0.3,
+                    "delay_s": 0.0,
                 }
             ],
             "H3": [_chat_step("C done", prompt_tokens=3300, delay_s=1.5)],
@@ -1335,6 +1356,13 @@ def row_16(driver: Driver, row: RowRecorder) -> None:
                     delay_s=0.2,
                 ),
                 _chat_step("All done.", prompt_tokens=20000, delay_s=0.2),
+                # A background helper wakes the lead when it ends.
+                _chat_step(
+                    "Woken by the helper.",
+                    prompt_tokens=20000,
+                    delay_s=0.2,
+                    repeat=True,
+                ),
             ],
             "H1": [
                 {
@@ -1540,43 +1568,83 @@ def row_18(driver: Driver, row: RowRecorder) -> None:
             "(nothing shows it compacted); it is invisible"
         )
     primer = driver.compaction_primer()
-    driver.model.set_scripts(
-        {
-            None: [
-                _tool_step(
-                    [driver.helper_tool_call("Rules", "[H1] rules")],
-                    prompt_tokens=20000,
-                    delay_s=0.2,
-                ),
-                # The helper's post-compaction continuation loses the [H1]
-                # marker (its first user message becomes "What did we do so
-                # far?"); its own X-Session-Id header is unscripted, so it falls
-                # back to the default queue here.
-                _chat_step(
-                    "A done after compacting.", prompt_tokens=15000, delay_s=0.2
-                ),
-                _chat_step("All done.", prompt_tokens=20000, delay_s=0.2),
-            ],
-            "H1": [
-                {
-                    "content": primer["long_answer"],
-                    "tool_calls": [
-                        {"name": "read", "arguments": {"filePath": "hello.txt"}}
-                    ],
-                    "usage": {
-                        "prompt_tokens": primer["self_compact_tokens"],
-                        "completion_tokens": 0,
-                    },
-                    "delay_s": 0.3,
+    background = driver.harness.statement.helper_kind == "background"
+    if background:
+        # 2.7.0 helpers are background: the lead answers its own turn while
+        # the helper runs, the helper's self-compaction summarises under the
+        # [H1] marker, and its post-compaction continuation (no [H1] marker)
+        # falls back to the default queue; the lead is woken when it ends.
+        lead_steps = [
+            _tool_step(
+                [driver.helper_tool_call("Rules", "[H1] rules")],
+                prompt_tokens=20000,
+                delay_s=0.2,
+            ),
+            _chat_step("All done.", prompt_tokens=20000, delay_s=0.2),
+            _chat_step("A done after compacting.", prompt_tokens=15000, delay_s=0.2),
+            _chat_step(
+                "Woken by the helper.",
+                prompt_tokens=20000,
+                delay_s=0.2,
+                repeat=True,
+            ),
+        ]
+        helper_steps = [
+            {
+                "content": primer["long_answer"],
+                "tool_calls": [
+                    {"name": "read", "arguments": {"filePath": "hello.txt"}}
+                ],
+                "usage": {
+                    "prompt_tokens": primer["self_compact_tokens"],
+                    "completion_tokens": 0,
                 },
-                _chat_step(
-                    "SUMMARY of work",
-                    prompt_tokens=primer["self_compact_tokens"],
-                    delay_s=0.3,
-                ),
-            ],
-        }
-    )
+                "delay_s": 0.3,
+            },
+            _chat_step(
+                "A done.",
+                prompt_tokens=primer["self_compact_tokens"],
+                delay_s=0.2,
+            ),
+            _chat_step(
+                _compaction_summary(primer),
+                prompt_tokens=primer["self_compact_tokens"],
+                delay_s=0.3,
+            ),
+        ]
+    else:
+        lead_steps = [
+            _tool_step(
+                [driver.helper_tool_call("Rules", "[H1] rules")],
+                prompt_tokens=20000,
+                delay_s=0.2,
+            ),
+            # The helper's post-compaction continuation loses the [H1]
+            # marker (its first user message becomes "What did we do so
+            # far?"); its own X-Session-Id header is unscripted, so it falls
+            # back to the default queue here.
+            _chat_step("A done after compacting.", prompt_tokens=15000, delay_s=0.2),
+            _chat_step("All done.", prompt_tokens=20000, delay_s=0.2),
+        ]
+        helper_steps = [
+            {
+                "content": primer["long_answer"],
+                "tool_calls": [
+                    {"name": "read", "arguments": {"filePath": "hello.txt"}}
+                ],
+                "usage": {
+                    "prompt_tokens": primer["self_compact_tokens"],
+                    "completion_tokens": 0,
+                },
+                "delay_s": 0.3,
+            },
+            _chat_step(
+                "SUMMARY of work",
+                prompt_tokens=primer["self_compact_tokens"],
+                delay_s=0.3,
+            ),
+        ]
+    driver.model.set_scripts({None: lead_steps, "H1": helper_steps})
     sid = driver.new_session("conformance-row-18")
     driver.harness.send(sid, "do the work")
     driver.wait_busy(sid, 10.0)
@@ -1671,6 +1739,13 @@ def row_19(driver: Driver, row: RowRecorder) -> None:
                     delay_s=0.2,
                 ),
                 _chat_step("All done.", prompt_tokens=20000, delay_s=0.2),
+                # A background helper wakes the lead when it ends.
+                _chat_step(
+                    "Woken by the helper.",
+                    prompt_tokens=20000,
+                    delay_s=0.2,
+                    repeat=True,
+                ),
             ],
             "H1": [_chat_step("helper done", prompt_tokens=9000, delay_s=20.0)],
         }
@@ -1758,22 +1833,34 @@ def row_20(driver: Driver, row: RowRecorder) -> None:
     """helper streaming 15 s over a 5 s stall limit is not stalled; a silent
     helper is."""
     chunks = ["chunk "] * 30
+    background = driver.harness.statement.helper_kind == "background"
+    lead_steps: list[dict[str, Any]] = [
+        _tool_step(
+            [driver.helper_tool_call("Streamer", "[H1] stream")],
+            prompt_tokens=20000,
+            delay_s=0.2,
+        ),
+        _chat_step("Round one done.", prompt_tokens=20000, delay_s=0.2),
+    ]
+    if background:
+        # A background helper finishing wakes the lead into its own turn
+        # before the row sends its next prompt.
+        lead_steps.append(
+            _chat_step("Woken by the helper.", prompt_tokens=20000, delay_s=0.2)
+        )
+    lead_steps.extend(
+        [
+            _tool_step(
+                [driver.helper_tool_call("Silent", "[H2] silent")],
+                prompt_tokens=20000,
+                delay_s=0.2,
+            ),
+            _chat_step("never", prompt_tokens=20000, delay_s=0.2),
+        ]
+    )
     driver.model.set_scripts(
         {
-            None: [
-                _tool_step(
-                    [driver.helper_tool_call("Streamer", "[H1] stream")],
-                    prompt_tokens=20000,
-                    delay_s=0.2,
-                ),
-                _chat_step("Round one done.", prompt_tokens=20000, delay_s=0.2),
-                _tool_step(
-                    [driver.helper_tool_call("Silent", "[H2] silent")],
-                    prompt_tokens=20000,
-                    delay_s=0.2,
-                ),
-                _chat_step("never", prompt_tokens=20000, delay_s=0.2),
-            ],
+            None: lead_steps,
             "H1": [
                 {
                     "content": "".join(chunks),
@@ -1861,9 +1948,10 @@ def row_20(driver: Driver, row: RowRecorder) -> None:
             ),
             f"streaming helper not finished: {helpers_one}",
         )
+        silent_reasons = ("stalled", "model_silent") if background else ("stalled",)
         row.require(
-            not reached_two and reason_two == "stalled",
-            f"expected the silent helper wait to return 'stalled', got "
+            not reached_two and reason_two in silent_reasons,
+            f"expected the silent helper wait to return one of {silent_reasons}, got "
             f"reached={reached_two} reason={reason_two!r}",
         )
     finally:
@@ -1900,6 +1988,13 @@ def row_21(driver: Driver, row: RowRecorder) -> None:
                 ),
                 second_round,
                 _chat_step("All done.", prompt_tokens=22000, delay_s=0.2),
+                # A background helper wakes the lead when it ends.
+                _chat_step(
+                    "Woken by the helper.",
+                    prompt_tokens=22000,
+                    delay_s=0.2,
+                    repeat=True,
+                ),
             ],
             "H1": [
                 _chat_step("A done once.", prompt_tokens=9000, delay_s=0.5),
@@ -1953,7 +2048,7 @@ def row_21(driver: Driver, row: RowRecorder) -> None:
     row.note(
         f"helpers={[(h.id, h.round, h.state, h.used) for h in helpers]} children={children} "
         f"task_parts={[(p.get('state') or {}).get('status') for p in task_parts]} "
-        f"task_meta_ids={sorted({str(((p.get('state') or {}).get('metadata') or {}).get('sessionId')) for p in task_parts})} "
+        f"task_meta_ids={sorted({str(((p.get('state') or {}).get('metadata') or {}).get('sessionID')) for p in task_parts})} "
         f"h1_requests={len(h1_requests)} helper_assistant_messages={len(helper_assistant)} "
         f"lead_ended={driver.harness.ended(sid).status!r}"
     )
@@ -1985,7 +2080,7 @@ def row_21(driver: Driver, row: RowRecorder) -> None:
             f"task part lacks a completed start/end: {state}",
         )
         row.require(
-            (state.get("metadata") or {}).get("sessionId") == helper.id,
+            (state.get("metadata") or {}).get("sessionID") == helper.id,
             f"task part points at another helper: {state}",
         )
     row.require(
@@ -2015,6 +2110,13 @@ def row_22(driver: Driver, row: RowRecorder) -> None:
                     delay_s=0.2,
                 ),
                 _chat_step("All done.", prompt_tokens=20000, delay_s=0.2),
+                # A background helper wakes the lead when it ends.
+                _chat_step(
+                    "Woken by the helper.",
+                    prompt_tokens=20000,
+                    delay_s=0.2,
+                    repeat=True,
+                ),
             ],
             "H1": [_chat_step("A done", prompt_tokens=1100, delay_s=3.0)],
             "H2": [_chat_step("B done", prompt_tokens=2200, delay_s=0.8)],
@@ -2181,6 +2283,13 @@ def row_24(driver: Driver, row: RowRecorder) -> None:
                     delay_s=0.2,
                 ),
                 _chat_step("All done.", prompt_tokens=20000, delay_s=0.2),
+                # A background helper wakes the lead when it ends.
+                _chat_step(
+                    "Woken by the helper.",
+                    prompt_tokens=20000,
+                    delay_s=0.2,
+                    repeat=True,
+                ),
             ],
             "H1": [
                 _tool_step(
@@ -2189,6 +2298,10 @@ def row_24(driver: Driver, row: RowRecorder) -> None:
                     delay_s=0.2,
                 ),
                 _chat_step("A done.", prompt_tokens=9500, delay_s=0.2),
+                # A background nested helper wakes its parent when it ends.
+                _chat_step(
+                    "H1 woken by H2.", prompt_tokens=9600, delay_s=0.2, repeat=True
+                ),
             ],
             "H2": [_chat_step("B done", prompt_tokens=5000, delay_s=0.2)],
         }
@@ -2301,7 +2414,8 @@ def row_24(driver: Driver, row: RowRecorder) -> None:
 def row_25(driver: Driver, row: RowRecorder) -> None:
     """a helper leaves a background command running and ends: it is written down."""
     pidfile = driver.root / "row25-bg.pid"
-    command = f"sleep 30 >/dev/null 2>&1 & echo $! > {pidfile}; echo started"
+    command = "sleep 30"
+    shell_call = driver.background_shell_tool_call(command, pidfile)
     driver.model.set_scripts(
         {
             None: [
@@ -2311,15 +2425,17 @@ def row_25(driver: Driver, row: RowRecorder) -> None:
                     delay_s=0.2,
                 ),
                 _chat_step("All done.", prompt_tokens=20000, delay_s=0.2),
+                # A background helper wakes the lead when it ends.
+                _chat_step(
+                    "Woken by the helper.",
+                    prompt_tokens=20000,
+                    delay_s=0.2,
+                    repeat=True,
+                ),
             ],
             "H1": [
                 _tool_step(
-                    [
-                        {
-                            "name": driver.shell_tool_name,
-                            "arguments": {"command": command},
-                        }
-                    ],
+                    [shell_call],
                     prompt_tokens=9000,
                     delay_s=0.2,
                 ),
@@ -2382,9 +2498,17 @@ def row_25(driver: Driver, row: RowRecorder) -> None:
 
 
 def row_26(driver: Driver, row: RowRecorder) -> None:
-    """model service refuses a helper for a few requests then recovers: never
-    stalled, never finished/error during the refusal; helper eventually finishes."""
+    """model service refuses a helper (401): a retry harness recovers (N 401s then
+    200, never stalled/error during the refusal), a refuse-at-once harness ends the
+    helper's turn at once (one 401, helper errors, the lead is woken and goes on)."""
     retries = driver.compact_retry_count()
+    refuse_at_once = retries <= 0
+    refusal = {
+        "kind": "error",
+        "status": 401,
+        "error_message": "try later",
+        "delay_s": 0.0,
+    }
     driver.model.set_scripts(
         {
             None: [
@@ -2394,16 +2518,15 @@ def row_26(driver: Driver, row: RowRecorder) -> None:
                     delay_s=0.2,
                 ),
                 _chat_step("All done.", prompt_tokens=20000, delay_s=0.2),
+                # A background helper wakes the lead when it ends.
+                _chat_step(
+                    "Woken by the helper.",
+                    prompt_tokens=20000,
+                    delay_s=0.2,
+                    repeat=True,
+                ),
             ],
-            "H1": [
-                {
-                    "kind": "error",
-                    "status": 401,
-                    "error_message": "try later",
-                    "delay_s": 0.2,
-                }
-                for _ in range(retries)
-            ]
+            "H1": [dict(refusal) for _ in range(1 if refuse_at_once else retries)]
             + [_chat_step("A done.", prompt_tokens=9000, delay_s=0.3)],
         }
     )
@@ -2418,6 +2541,64 @@ def row_26(driver: Driver, row: RowRecorder) -> None:
         if helper_ids:
             break
         time.sleep(0.02)
+
+    if refuse_at_once:
+        reached, reason = driver.wait_idle_detailed(
+            sid,
+            timeout_s=40.0,
+            stall_timeout_s=10.0,
+            progress_interval_s=0.5,
+            helper_ids=helper_ids,
+        )
+        helpers = driver.harness.helpers(sid)
+        ended = driver.harness.ended(sid)
+        state = driver.harness.state(sid)
+        h1_reqs = driver.model.chat_requests(since=base, key="H1")
+        helper = helpers[0] if helpers else None
+        helper_error = helper.error if helper is not None else None
+        row.note(
+            f"refuse-at-once wait=({reached},{reason!r}) h1_requests="
+            f"{[(r.get('response_status'), r.get('kind')) for r in h1_reqs]} "
+            f"helpers={[(h.name, h.state, h.used, h.error) for h in helpers]} "
+            f"state={state!r} lead_ended={ended.status!r}"
+        )
+        row.require(
+            reached and reason == "idle",
+            f"wait during the refusal returned ({reached},{reason!r}) instead of idle",
+        )
+        row.require(
+            reason != "stalled",
+            f"the wait called the refusing helper stalled: {reason!r}",
+        )
+        # The refusal was actually played: ONE 401 answered, never asked again.
+        row.require(
+            [r.get("response_status") for r in h1_reqs] == [401],
+            f"expected exactly one played 401 refusal, got "
+            f"{[r.get('response_status') for r in h1_reqs]}",
+        )
+        row.require(
+            len(h1_reqs) == 1,
+            f"expected no second helper request after the refusal, got {len(h1_reqs)}",
+        )
+        # The helper is NOT a clean finish: its turn ended in error carrying the
+        # refusal, never "finished", never stuck working/unknown.
+        row.require(
+            helper is not None and helper.state == "error",
+            f"expected the helper to end in error, got "
+            f"{None if helper is None else (helper.state, helper.error)}",
+        )
+        row.require(
+            "401" in (helper_error or "") or "provider.auth" in (helper_error or ""),
+            f"helper error did not carry the 401/provider.auth refusal: {helper_error!r}",
+        )
+        # The lead was woken by the helper's error and went on to finish.
+        row.require(
+            ended.status == "finished" and state == "idle",
+            f"expected lead finished/idle after the helper error, got "
+            f"{ended.status!r}/{state!r} ({ended.text})",
+        )
+        return
+
     observations: list[tuple[list[str], bool, str]] = []
     stop = threading.Event()
 
@@ -2531,6 +2712,13 @@ def row_27(driver: Driver, row: RowRecorder) -> None:
                         delay_s=0.2,
                     ),
                     _chat_step("All done.", prompt_tokens=20000, delay_s=0.2),
+                    # A background helper wakes the lead when it ends.
+                    _chat_step(
+                        "Woken by the helper.",
+                        prompt_tokens=20000,
+                        delay_s=0.2,
+                        repeat=True,
+                    ),
                 ],
                 **{
                     f"H{i}": [
@@ -2611,6 +2799,7 @@ def row_27(driver: Driver, row: RowRecorder) -> None:
 
 def row_28(driver: Driver, row: RowRecorder) -> None:
     """totals: served tokens == adapter/transcript figures, every request once."""
+    background = driver.harness.statement.helper_kind == "background"
     driver.model.set_scripts(
         {
             None: [
@@ -2623,6 +2812,13 @@ def row_28(driver: Driver, row: RowRecorder) -> None:
                     delay_s=0.2,
                 ),
                 _chat_step("All done.", prompt_tokens=20000, delay_s=0.2),
+                # A background helper wakes the lead when it ends.
+                _chat_step(
+                    "Woken by the helper.",
+                    prompt_tokens=20000,
+                    delay_s=0.2,
+                    repeat=True,
+                ),
             ],
             "H1": [
                 _tool_step(
@@ -2718,9 +2914,12 @@ def row_28(driver: Driver, row: RowRecorder) -> None:
         lead_key == sid and keys == {sid, "H1", "H2"},
         f"unexpected conversation keys: lead_key={lead_key!r} keys={sorted(keys)} sid={sid}",
     )
+    expected_lead_requests = 2 + (len(helpers) if background else 0)
+    expected_total = expected_lead_requests + 2 + 2
     row.require(
-        len(served) == 6,
-        f"expected 6 served chat requests (2 lead + 2 + 2 helpers), got {len(served)}",
+        len(served) == expected_total,
+        f"expected {expected_total} served chat requests ({expected_lead_requests} lead "
+        f"+ 2 + 2 helpers), got {len(served)}",
     )
     row.require(
         len(lead_figures) == len(served_by_key.get(lead_key, [])),
@@ -3265,6 +3464,13 @@ def row_34(driver: Driver, row: RowRecorder) -> None:
                         delay_s=0.2,
                     ),
                     _chat_step("All done.", prompt_tokens=20000, delay_s=0.2),
+                    # A background helper wakes the lead when it ends.
+                    _chat_step(
+                        "Woken by the helper.",
+                        prompt_tokens=20000,
+                        delay_s=0.2,
+                        repeat=True,
+                    ),
                 ],
                 "H1": [
                     _tool_step(
@@ -3406,6 +3612,15 @@ def row_34(driver: Driver, row: RowRecorder) -> None:
             f"grand total served {served_total} != lead {sum(lead_figures)} + "
             f"helper {sum(helper_figures)}",
         )
+        row.require(
+            ended.status == "finished",
+            f"expected lead ended 'finished', got {ended.status!r} ({ended.text})",
+        )
+        row.require(
+            bool(served) and all(r.get("response_status") == 200 for r in served),
+            "a request in the row was not answered 200 (script exhausted?): "
+            f"{[(r.get('response_status'), r.get('kind')) for r in served]}",
+        )
 
 
 ROWS: list[tuple[int, str, Any]] = [
@@ -3520,7 +3735,7 @@ ROWS: list[tuple[int, str, Any]] = [
     ),
     (
         26,
-        "model refuses a helper (401) then recovers -> wait never stalled, never error, helper finishes",
+        "model service refuses a helper (401): retry harness recovers, refuse-at-once ends the helper turn in error -> refusal played and counted, never stalled, lead goes on",
         row_26,
     ),
     (

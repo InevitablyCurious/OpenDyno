@@ -131,13 +131,42 @@ def _looks_aborted(text: str) -> bool:
     return any(signature in lowered for signature in _ABORTED_SIGNATURES)
 
 
-def _child_entries(children) -> list[tuple[str, dict]]:
-    """``(id, {})`` for each child id the serve listed."""
-    return [
-        (child_id, {})
-        for child_id in children or ()
-        if isinstance(child_id, str) and child_id
-    ]
+def _subagent_parts(messages) -> list[dict]:
+    """The ``subagent`` tool parts in a transcript, oldest first.
+
+    2.7.0 records a helper launch as a tool part on the parent's assistant
+    message: ``name == "subagent"``, the child session id at
+    ``state.metadata.sessionID`` (confirmed on the real 2.7.0 binary) and the
+    task at ``state.input.description`` / ``state.input.agent``.
+    """
+    parts: list[dict] = []
+    for message in messages or []:
+        if not isinstance(message, dict) or message.get("type") != "assistant":
+            continue
+        content = message.get("content")
+        if not isinstance(content, list):
+            continue
+        for entry in content:
+            if (
+                isinstance(entry, dict)
+                and entry.get("type") == "tool"
+                and entry.get("name") == "subagent"
+            ):
+                parts.append(entry)
+    return parts
+
+
+def _part_child_id(part: dict) -> str | None:
+    state = part.get("state")
+    metadata = state.get("metadata") if isinstance(state, dict) else None
+    child = metadata.get("sessionID") if isinstance(metadata, dict) else None
+    return child if isinstance(child, str) and child else None
+
+
+def _part_input(part: dict, key: str):
+    state = part.get("state")
+    inputs = state.get("input") if isinstance(state, dict) else None
+    return inputs.get(key) if isinstance(inputs, dict) else None
 
 
 def _newest_assistant(messages) -> dict | None:
@@ -208,8 +237,9 @@ class OpencodeHarness:
             # 2.7.0 compacts by itself at 85% of the context window.
             self_compacts_at=math.ceil(model_limits(self._model)["context"] * 0.85),
             # 2.7.0 starts helpers in their own child sessions, each a
-            # background job that may outlive the lead's turn.
-            helpers="none",  # Part A: helpers refused; Part B flips to "detached"
+            # background job that outlives the lead's turn; the lead is woken
+            # by a synthetic result message when a helper ends.
+            helpers="detached",
             helpers_at_once=None,  # no limit of its own was found
             helper_context="live",  # the child's newest assistant message tokens
             helper_view="screen",  # watchable via `opencode --server <url> --session H`
@@ -247,33 +277,60 @@ class OpencodeHarness:
         self._serve_client.abort(session)
 
     def helpers(self, session: str) -> list[Helper]:
-        """The lead's helpers, oldest first, from 2.7.0 subagent jobs.
+        """Every helper at every level under ``session``, oldest first.
 
-        The list can be asked at any time and only grows. The lead's
-        non-descendant jobs give each helper's child session id (in discovery
-        order), description, agent and status; each helper's own transcript
-        carries its live state, newest request's tokens and last sign of life.
-        A missing or unreadable child transcript yields an ``unknown`` helper,
-        never a crash.
+        Depth-first: the lead's direct children (level 1, ``parent=None``),
+        each with its own children (level 2, ``parent`` the level-1 helper's
+        id) before the next sibling. ``children()`` is durable past helper
+        completion (2.7.0 drops the job, the transcript keeps the subagent
+        tool part), so the list can be asked at any time and only grows. A
+        missing or unreadable transcript yields an ``unknown`` helper, never a
+        crash; a repeated id is listed once.
         """
-        entries = _child_entries(self._serve_client.children(session))
-        if not entries:
-            return []
-        try:
-            jobs = self._serve_client._jobs(session, descendants=False)
-        except ServeClientError:
-            jobs = []
-        by_child: dict[str, dict] = {}
-        for job in jobs or ():
-            if not isinstance(job, dict) or job.get("kind") != "subagent":
-                continue
-            child_id = job.get("childSessionID")
-            if isinstance(child_id, str) and child_id and child_id not in by_child:
-                by_child[child_id] = job
-        return [
-            self._helper(child_id, by_child.get(child_id) or {})
-            for child_id, _ in entries
-        ]
+        found: list[Helper] = []
+        seen: set[str] = {session}
+
+        def walk(parent_id: str, *, level: int) -> None:
+            try:
+                children = self._serve_client.children(parent_id)
+            except ServeClientError:
+                return
+            fresh: list[str] = []
+            for child in children:
+                if (
+                    isinstance(child, str)
+                    and child
+                    and child not in seen
+                    and child not in fresh
+                ):
+                    fresh.append(child)
+            if not fresh:
+                return
+            try:
+                jobs = self._serve_client._jobs(parent_id, descendants=False)
+            except ServeClientError:
+                jobs = []
+            by_child: dict[str, dict] = {}
+            for job in jobs or ():
+                if not isinstance(job, dict) or job.get("kind") != "subagent":
+                    continue
+                child_id = job.get("childSessionID")
+                if isinstance(child_id, str) and child_id and child_id not in by_child:
+                    by_child[child_id] = job
+            for child_id in fresh:
+                seen.add(child_id)
+                found.append(
+                    self._helper(
+                        child_id,
+                        by_child.get(child_id) or {},
+                        parent=parent_id,
+                        level=level,
+                    )
+                )
+                walk(child_id, level=level + 1)
+
+        walk(session, level=1)
+        return found
 
     def stop_helper(self, session: str, id: str) -> None:
         """Stop ONLY this helper; the lead is told and goes on.
@@ -286,8 +343,50 @@ class OpencodeHarness:
 
     # ── helper translation (opencode's own shapes stay here) ────────────────
 
-    def _helper(self, child_id: str, job: dict) -> Helper:
+    def _shell_jobs_running(self, session_id: str) -> bool:
+        """A ``kind == "shell"`` job with ``status == "running"`` under it?
+
+        A helper that ended its turn while a background command it started is
+        still running is NOT finished: the shell job under its session is live
+        work. Best effort: an unreadable job list reads as none.
+        """
+        try:
+            jobs = self._serve_client._jobs(session_id, descendants=True)
+        except (ServeClientError, AttributeError):
+            return False
+        return any(
+            isinstance(job, dict)
+            and job.get("kind") == "shell"
+            and job.get("status") == "running"
+            for job in jobs or ()
+        )
+
+    def _helper(
+        self, child_id: str, job: dict, *, parent: str | None, level: int
+    ) -> Helper:
+        """Translate ONE helper from its parent's subagent parts and its transcript.
+
+        ``parent`` is the session id of whoever started this child (the lead's
+        id for a level-1 helper); the returned ``Helper.parent`` is ``None``
+        for the lead's direct child and the parent id below it. Every read is
+        wrapped: an unreadable parent transcript falls back to the job / bare
+        one start, and an unreadable child transcript yields an ``unknown``
+        helper; neither ever raises.
+        """
         job = job if isinstance(job, dict) else {}
+        try:
+            parent_messages = (
+                self._serve_client.get_messages(parent) if parent else None
+            )
+        except ServeClientError:
+            parent_messages = None
+        parts: list[dict] = []
+        if parent_messages is not None:
+            parts = [
+                part
+                for part in _subagent_parts(parent_messages)
+                if _part_child_id(part) == child_id
+            ]
         try:
             messages = self._serve_client.get_messages(child_id)
         except ServeClientError:
@@ -297,17 +396,47 @@ class OpencodeHarness:
         except ServeClientError:
             busy = False
 
+        latest_part = parts[-1] if parts else None
         name = (
+            _short_name(_part_input(latest_part, "description"))
+            if latest_part is not None
+            else ""
+        ) or (
             _short_name(job.get("description"))
             or _short_name(job.get("title"))
             or _short_name(job.get("agent"))
         )
-        kind = job.get("agent") or None
-        # 2.7.0 spawns a fresh child session per helper; reuse is a later
-        # concern, so every helper is round one.
-        round_no = 1
+        kind = (
+            job.get("agent")
+            or (_part_input(latest_part, "agent") if latest_part is not None else None)
+            or None
+        )
+        # One round per subagent part the parent started for this child; an
+        # unreadable parent transcript falls back to round one.
+        round_no = max(1, len(parts))
+        # The first start of this child: the first subagent part's launch time
+        # (2.7.0's subagent tool part has top-level ``time.created``), else the
+        # job's own time.
+        part_started = None
+        for part in parts:
+            part_started = _time_value(part, "created")
+            if part_started is not None:
+                break
         job_time = job.get("time") if isinstance(job.get("time"), dict) else {}
-        started = _as_int(job_time.get("started") or job_time.get("created"))
+        started = (
+            part_started
+            if part_started is not None
+            else _as_int(job_time.get("started") or job_time.get("created"))
+        )
+        # 2.7.0's subagent tool part completes when the tool RETURNS (at
+        # launch, since helpers are always background), so it is only the last
+        # resort for ``ended``; the child's own newest assistant completion is
+        # the helper's real end.
+        part_ended = None
+        for part in reversed(parts):
+            part_ended = _time_value(part, "completed")
+            if part_ended is not None:
+                break
 
         assistant = _newest_assistant(messages or []) if messages is not None else None
         err = assistant.get("error") if assistant is not None else None
@@ -323,7 +452,7 @@ class OpencodeHarness:
             helper_state = HELPER_ABORTED
         elif error_text or job_status == "error":
             helper_state = HELPER_ERROR
-        elif busy or job_status == "running":
+        elif busy or job_status == "running" or self._shell_jobs_running(child_id):
             helper_state = HELPER_WORKING
         elif assistant is not None and assistant.get("finish"):
             helper_state = HELPER_FINISHED
@@ -339,11 +468,16 @@ class OpencodeHarness:
             else None
         )
         moved = _newest_moved(messages) if messages is not None else None
-        ended = (
-            None
-            if helper_state == HELPER_WORKING
-            else _newest_time(messages or [], "completed")
-        )
+        if helper_state == HELPER_WORKING:
+            ended = None
+        else:
+            ended = (
+                _newest_time(messages or [], "completed")
+                if messages is not None
+                else None
+            )
+            if ended is None:
+                ended = part_ended
         error = error_text or None
         model = (
             _model_label(assistant.get("model")) or _model_label(assistant)
@@ -365,7 +499,7 @@ class OpencodeHarness:
         return Helper(
             id=child_id,
             round=round_no,
-            parent=None,  # depth 1 only: helpers of the lead
+            parent=None if level <= 1 else parent,
             name=name,
             kind=kind,
             state=helper_state,
@@ -375,7 +509,7 @@ class OpencodeHarness:
             size=size,
             moved=moved,
             error=error,
-            level=1,  # the lead's direct children
+            level=level,
             model=model,
         )
 

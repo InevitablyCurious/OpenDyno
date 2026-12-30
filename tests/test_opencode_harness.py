@@ -410,7 +410,7 @@ def test_statement_reports_opencode_capabilities_and_self_compaction_line():
     assert stmt.can_compact is True
     assert stmt.self_compaction == SELF_REPORTED
     assert stmt.self_compacts_at == math.ceil(SIZE * 0.85)
-    assert stmt.helpers == "none"
+    assert stmt.helpers == "detached"
     assert stmt.helpers_at_once is None
     assert stmt.helper_context == "live"
     assert stmt.helper_view == "screen"

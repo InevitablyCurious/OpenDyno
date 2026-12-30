@@ -11,11 +11,14 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 from harness.adapters.challenge.serve import (
     _discover_helper_ids,
+    _emit_helper_records,
     _helpers_turn_metrics,
+    _merge_helper_ids,
     _wait_family_quiet,
 )
 from harness.live_stream import LiveStream
@@ -106,6 +109,62 @@ def test_drive_passes_helper_ids_to_the_family_wait(tmp_path: Path) -> None:
         "the waiter must be told about the lead's helpers so idle is strict "
         "and a waiting lead is never stalled"
     )
+
+
+def test_a_helper_starting_mid_wait_is_tracked_by_the_family_wait(
+    tmp_path: Path,
+) -> None:
+    """Helpers are detached and start AFTER the prompt: the wait re-discovers
+    the tree so a helper that appears during the family wait is tracked."""
+
+    class _LateHelperClient(_FakeServeClient):
+        def __init__(self) -> None:
+            super().__init__()
+            self.late_id = "ses_late"
+            self.started = False
+            self.wait_helper_ids: list[list[str] | None] = []
+
+        def wait_idle_detailed(self, session_id, *, helper_ids=None, **kwargs):
+            self.wait_helper_ids.append(
+                None if helper_ids is None else list(helper_ids)
+            )
+            result = super().wait_idle_detailed(
+                session_id, helper_ids=helper_ids, **kwargs
+            )
+            if not self.started:
+                self.started = True
+                self.children_ids = [self.late_id]
+                self.messages_by_session[self.late_id] = _finished_child()
+            return result
+
+    runner = _make_runner(tmp_path)
+    client = _LateHelperClient()
+    client.metrics_result = _metrics(1, 10, 5)
+    client.wait_script = [(True, "idle"), (True, "idle")]
+    # The lead reads idle while the late helper is still at work: the settle
+    # re-busies the family, then the wait is re-entered WITH the helper id.
+    client.family_busy_script = [True]
+
+    stats = _run(runner, client)
+
+    assert stats.exit_code == 0
+    assert client.wait_helper_ids == [[], ["ses_late"]], (
+        "the first wait saw no helpers; the re-entered wait is armed with the "
+        "helper discovered mid-wait"
+    )
+    assert (LEAD, ["ses_late"]) in client.family_busy_calls
+    assert len(client.sent_prompts) == 1, "a late helper must not re-send the prompt"
+    assert client.call_sequence.count("wait_idle_detailed") == 2
+
+
+def test_merge_helper_ids_never_forgets_a_known_helper() -> None:
+    assert _merge_helper_ids(["ses_h1"], []) == ["ses_h1"], (
+        "a failed discovery read must never drop an id already seen"
+    )
+    assert _merge_helper_ids(["ses_h1"], ["ses_h1", "ses_h2"]) == [
+        "ses_h1",
+        "ses_h2",
+    ]
 
 
 def test_discover_helper_ids_swallows_a_failed_read() -> None:
@@ -217,6 +276,180 @@ def test_wait_family_quiet_gives_up_at_its_bound() -> None:
     assert _wait_family_quiet(AlwaysBusy(), LEAD, ["ses_h1"], timeout_s=0.03) is False
 
 
+def test_abort_captures_and_kills_every_helpers_shells(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Abort leaves OS processes alive: every helper's running shell — not
+    only the lead's — is captured BEFORE the abort, quiet-cancelled and its
+    pid killed after."""
+    import harness.adapters.challenge.serve as serve_mod
+
+    monkeypatch.setattr(serve_mod, "FAMILY_ABORT_STAY_QUIET_S", 0.0)
+
+    def _shell_job(job_id: str, shell_id: str) -> dict[str, Any]:
+        return {
+            "kind": "shell",
+            "id": job_id,
+            "shellID": shell_id,
+            "status": "running",
+            "command": "python -m http.server",
+        }
+
+    class _FamilyShellClient(_FakeServeClient):
+        def __init__(self) -> None:
+            super().__init__()
+            self.jobs_by_session = {
+                LEAD: [_shell_job("job_lead", "sh_lead")],
+                "ses_h1": [_shell_job("job_h1", "sh_h1")],
+                "ses_h2": [_shell_job("job_h2", "sh_h2")],
+            }
+            self.pids = {"sh_lead": 11, "sh_h1": 22, "sh_h2": 33}
+            self.shell_read_sessions: list[str] = []
+
+        def running_shell_jobs(self, session_id: str) -> list[dict[str, Any]]:
+            self.shell_calls.append("jobs")
+            self.shell_read_sessions.append(session_id)
+            return [dict(job) for job in self.jobs_by_session.get(session_id, [])]
+
+        def shell_pid(self, shell_id: str) -> int | None:
+            self.shell_calls.append("pid")
+            self.shell_pid_calls.append(shell_id)
+            return self.pids.get(shell_id)
+
+    runner = _make_runner(tmp_path)
+    logged: list[str] = []
+    monkeypatch.setattr(runner, "_progress", logged.append)
+    client = _FamilyShellClient()
+    # ses_h2 starts during the abort; discovery must include it too.
+    client.children_ids = ["ses_h1", "ses_h2"]
+    killed: list[int] = []
+
+    runner._abort_family(
+        client,
+        LEAD,
+        ["ses_h1"],
+        run_label="cell-abort-shells",
+        phase="initial",
+        kill_shell=killed.append,
+    )
+
+    assert client.aborted_sessions == ["ses_h1", "ses_h2", LEAD], (
+        "every helper (including one discovered at abort time) is aborted "
+        "before the lead"
+    )
+    assert client.shell_read_sessions == [LEAD, "ses_h1", "ses_h2"], (
+        "the lead's and every helper's running jobs are read before the abort"
+    )
+    assert client.cancelled_jobs == ["job_lead", "job_h1", "job_h2"]
+    assert client.shell_pid_calls == ["sh_lead", "sh_h1", "sh_h2"]
+    assert killed == [11, 22, 33], "no helper shell process is left behind"
+    assert any("status=family_stayed_quiet" in line for line in logged)
+
+
+# ── 2b. helper background commands keep the turn open ────────────────────────
+class _PerSessionShellClient(_FakeServeClient):
+    """Running shells answered per session, scripted by poll."""
+
+    def __init__(self, scripts: dict[str, list[list[dict[str, Any]]]]) -> None:
+        super().__init__()
+        self._scripts = {sid: list(script) for sid, script in scripts.items()}
+        self.shell_read_sessions: list[str] = []
+
+    def running_shell_jobs(self, session_id: str) -> list[dict[str, Any]]:
+        self.shell_calls.append("jobs")
+        self.shell_read_sessions.append(session_id)
+        queue = self._scripts.get(session_id)
+        if queue:
+            return list(queue.pop(0))
+        return []
+
+
+def _settle_with_helpers(
+    tmp_path: Path,
+    monkeypatch,
+    client: _FakeServeClient,
+    helper_ids: list[str],
+    **limits: float,
+) -> tuple[str, list[int], list[str]]:
+    import harness.adapters.challenge.serve as serve_mod
+
+    limits = {
+        "BACKGROUND_SETTLE_POLL_S": 0.001,
+        "BACKGROUND_SETTLE_CONFIRM_S": 0.001,
+        **limits,
+    }
+    for name, value in limits.items():
+        monkeypatch.setattr(serve_mod, name, value)
+    runner = _make_runner(tmp_path)
+    logged: list[str] = []
+    monkeypatch.setattr(runner, "_progress", logged.append)
+    killed: list[int] = []
+    outcome = runner._settle_turn_end(
+        client,
+        LEAD,
+        helper_ids,
+        run_label="cell-settle-h",
+        phase="initial",
+        kill_shell=killed.append,
+    )
+    return outcome, killed, logged
+
+
+def test_a_helpers_background_command_keeps_the_turn_unsettled(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """The lead is quiet, the helper's own background command runs, then it
+    ends and wakes the helper (which wakes the lead): the turn is not over."""
+    helper_job = {
+        "kind": "shell",
+        "id": "job_h_bg",
+        "shellID": "sh_h_bg",
+        "status": "running",
+        "command": "npm start",
+    }
+    client = _PerSessionShellClient({"ses_h1": [[helper_job], []]})
+    client.children_ids = ["ses_h1"]
+    # quiet, still quiet, then the helper's command ended and the family woke.
+    client.family_busy_script = [False, False, True]
+
+    outcome, killed, logged = _settle_with_helpers(
+        tmp_path, monkeypatch, client, ["ses_h1"]
+    )
+
+    assert outcome == "re_busied"
+    assert "ses_h1" in client.shell_read_sessions, (
+        "the helper's own background command must be counted by the settle"
+    )
+    assert any("status=re_busied" in line for line in logged)
+    assert killed == []
+
+
+def test_a_helpers_persistent_server_is_cancelled_and_killed(
+    tmp_path: Path, monkeypatch
+) -> None:
+    helper_job = {
+        "kind": "shell",
+        "id": "job_h_srv",
+        "shellID": "sh_h_srv",
+        "status": "running",
+        "command": "npm start",
+        "persistent": True,
+    }
+    client = _PerSessionShellClient({"ses_h1": [[helper_job]]})
+    client.children_ids = ["ses_h1"]
+    client.shell_pid_result = 55
+
+    outcome, killed, logged = _settle_with_helpers(
+        tmp_path, monkeypatch, client, ["ses_h1"]
+    )
+
+    assert outcome == "settled"
+    assert client.cancelled_jobs == ["job_h_srv"]
+    assert client.cancel_job_quiet_args == [True]
+    assert client.shell_pid_calls == ["sh_h_srv"]
+    assert killed == [55], "the helper's server shell pid is killed after quiet cancel"
+
+
 # ── 3. helper records + lead_waiting ────────────────────────────────────────
 def test_helper_records_carry_the_lead_session_and_each_state(
     tmp_path: Path,
@@ -236,7 +469,15 @@ def test_helper_records_carry_the_lead_session_and_each_state(
         _subagent_job("ses_h2", description="Check the cube", status="completed"),
     ]
     client._jobs = lambda session_id, *, descendants=False: list(jobs)
-    client.messages_by_session["ses_h1"] = _finished_child()
+    client.messages_by_session["ses_h1"] = [
+        {
+            "type": "assistant",
+            "finish": "stop",
+            "content": [],
+            "tokens": {},
+            "model": {"providerID": "local-llm-proxy", "id": "qwen3.6-35b-a3b-bench"},
+        }
+    ]
     client.messages_by_session["ses_h2"] = _finished_child()
 
     stats = _run(runner, client)
@@ -253,9 +494,67 @@ def test_helper_records_carry_the_lead_session_and_each_state(
     assert by_id["ses_h1"]["name"] == "Audit the rules"
     assert by_id["ses_h1"]["agent"] == "general"
     assert by_id["ses_h1"]["round"] == 1
+    assert by_id["ses_h1"]["model"] == "local-llm-proxy/qwen3.6-35b-a3b-bench"
+    assert by_id["ses_h1"]["level"] == 1
     assert by_id["ses_h2"]["state"] == "finished"
     assert by_id["ses_h2"]["name"] == "Check the cube"
+    assert by_id["ses_h2"].get("model") is None, "unknown model is dropped on the wire"
+    assert by_id["ses_h2"]["level"] == 1
     assert heartbeat.lead_waiting_calls == [True]
+
+
+def test_helper_records_carry_level_two_and_its_model(tmp_path: Path) -> None:
+    class _TreeClient(_FakeServeClient):
+        def __init__(self) -> None:
+            super().__init__()
+            self.tree = {LEAD: ["ses_h1"], "ses_h1": ["ses_h2"], "ses_h2": []}
+
+        def children(self, session_id: str) -> list[str]:
+            self.children_calls.append(session_id)
+            return list(self.tree.get(session_id, []))
+
+        def descendants(self, session_id: str) -> list[str]:
+            found: list[str] = []
+            seen = {session_id}
+            queue = [session_id]
+            while queue:
+                parent = queue.pop(0)
+                for child in self.tree.get(parent, []):
+                    if child in seen:
+                        continue
+                    seen.add(child)
+                    found.append(child)
+                    queue.append(child)
+            return found
+
+    runner = _make_runner(tmp_path)
+    live_path = tmp_path / "live.jsonl"
+    runner._live = LiveStream(live_path, run_id="run-h")
+    client = _TreeClient()
+    client.metrics_result = _metrics(1, 10, 5)
+    client.children_ids = ["ses_h1", "ses_h2"]
+    client._jobs = lambda session_id, *, descendants=False: []
+    client.messages_by_session["ses_h1"] = _finished_child()
+    client.messages_by_session["ses_h2"] = [
+        {
+            "type": "assistant",
+            "finish": "stop",
+            "content": [],
+            "tokens": {},
+            "model": {"providerID": "local-llm-proxy", "id": "other-model"},
+        }
+    ]
+
+    stats = _run(runner, client)
+
+    assert stats.exit_code == 0
+    rows = [row for row in _records(live_path) if row.get("kind") == "helper"]
+    by_id = {row["helper_id"]: row for row in rows}
+    assert by_id["ses_h1"]["level"] == 1
+    assert by_id["ses_h1"].get("parent_id") is None
+    assert by_id["ses_h2"]["level"] == 2
+    assert by_id["ses_h2"]["parent_id"] == "ses_h1"
+    assert by_id["ses_h2"]["model"] == "local-llm-proxy/other-model"
 
 
 # ── 4. per-turn helper tokens ───────────────────────────────────────────────
@@ -315,7 +614,155 @@ def test_turn_tokens_carries_the_combined_helper_number(tmp_path: Path) -> None:
 
 
 def test_helpers_turn_metrics_is_none_with_no_helpers() -> None:
-    assert _helpers_turn_metrics(_FakeServeClient(), []) is None
+    assert _helpers_turn_metrics(_FakeServeClient(), []) == (None, {})
+
+
+def test_helpers_turn_metrics_keeps_the_flat_aggregate_and_yields_per_helper() -> None:
+    client = _FakeServeClient()
+    client.metrics_by_session["ses_h1"] = {
+        "turns": 1,
+        "input_tokens": 10,
+        "output_tokens": 5,
+        "reasoning_tokens": 2,
+        "cache_read_tokens": 3,
+        "cache_write_tokens": 4,
+    }
+    client.metrics_by_session["ses_h2"] = {
+        "turns": 2,
+        "input_tokens": 20,
+        "output_tokens": 7,
+        "reasoning_tokens": 1,
+        "cache_read_tokens": 5,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.25,
+    }
+    # A helper whose transcript cannot be read is skipped, never zero-recorded.
+    client.metrics_error = ServeClientError("unreadable")
+
+    totals, per_helper = _helpers_turn_metrics(client, ["ses_h1", "ses_h2", "ses_gone"])
+
+    assert totals == {
+        "turns": 3,
+        "input_tokens": 30,
+        "output_tokens": 12,
+        "reasoning_tokens": 3,
+        "cache_read_tokens": 8,
+        "cache_write_tokens": 4,
+        "total_tokens": 57,
+    }
+    assert per_helper == {
+        "ses_h1": {
+            "input": 10,
+            "output": 5,
+            "reasoning": 2,
+            "cache_read": 3,
+            "cache_write": 4,
+            "turns": 1,
+        },
+        "ses_h2": {
+            "input": 20,
+            "output": 7,
+            "reasoning": 1,
+            "cache_read": 5,
+            "cache_write": 0,
+            "turns": 2,
+            "cost_usd": 0.25,
+        },
+    }
+
+
+def _stub_helper(helper_id: str, *, state: str = "finished") -> SimpleNamespace:
+    return SimpleNamespace(
+        id=helper_id,
+        round=1,
+        parent=None,
+        name=f"helper {helper_id}",
+        kind="general",
+        model="deepseek/deepseek-v4.1-flash",
+        level=1,
+        state=state,
+        started=1_700_000_000_000,
+        ended=1_700_000_001_000,
+        used=10,
+        size=100,
+        error=None,
+    )
+
+
+class _HarnessStub:
+    def __init__(self, helpers: list[SimpleNamespace]) -> None:
+        self._helpers = helpers
+
+    def helpers(self, lead_id: str) -> list[SimpleNamespace]:
+        return list(self._helpers)
+
+
+def test_emit_helper_records_puts_per_helper_tokens_on_the_line(
+    tmp_path: Path,
+) -> None:
+    live_path = tmp_path / "live.jsonl"
+    live = LiveStream(live_path, run_id="run-h")
+    client = _FakeServeClient()
+    client.metrics_by_session["ses_h1"] = {
+        "turns": 2,
+        "input_tokens": 30,
+        "output_tokens": 12,
+        "reasoning_tokens": 3,
+        "cache_read_tokens": 8,
+        "cache_write_tokens": 4,
+        "cost_usd": 0.125,
+    }
+    client.metrics_by_session["ses_h2"] = {
+        "turns": 1,
+        "input_tokens": 10,
+        "output_tokens": 5,
+        "reasoning_tokens": 2,
+        "cache_read_tokens": 3,
+        "cache_write_tokens": 0,
+    }
+    harness = _HarnessStub([_stub_helper("ses_h1"), _stub_helper("ses_h2")])
+
+    _emit_helper_records(live, harness, LEAD, serve_client=client)
+
+    rows = [row for row in _records(live_path) if row.get("kind") == "helper"]
+    by_id = {row["helper_id"]: row for row in rows}
+    assert set(by_id) == {"ses_h1", "ses_h2"}
+    assert by_id["ses_h1"]["tokens"] == {
+        "input": 30,
+        "output": 12,
+        "reasoning": 3,
+        "cache_read": 8,
+        "cache_write": 4,
+        "turns": 2,
+        "cost_usd": 0.125,
+    }
+    assert by_id["ses_h2"]["tokens"] == {
+        "input": 10,
+        "output": 5,
+        "reasoning": 2,
+        "cache_read": 3,
+        "cache_write": 0,
+        "turns": 1,
+    }
+    assert "cost_usd" not in by_id["ses_h2"]["tokens"], (
+        "cost_usd rides only when the metrics carry a real number for it"
+    )
+
+
+def test_emit_helper_records_omits_tokens_when_metrics_unreadable(
+    tmp_path: Path,
+) -> None:
+    live_path = tmp_path / "live.jsonl"
+    live = LiveStream(live_path, run_id="run-h")
+    client = _FakeServeClient()
+    client.metrics_error = ServeClientError("transcript unreadable")
+    harness = _HarnessStub([_stub_helper("ses_h1")])
+
+    _emit_helper_records(live, harness, LEAD, serve_client=client)
+
+    (row,) = [row for row in _records(live_path) if row.get("kind") == "helper"]
+    assert row["helper_id"] == "ses_h1"
+    assert "tokens" not in row, "unknown tokens are dropped, never written as zeros"
 
 
 # ── 4b. a helper's provider outage is not graded ────────────────────────────

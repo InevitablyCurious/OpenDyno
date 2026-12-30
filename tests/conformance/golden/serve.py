@@ -1,8 +1,8 @@
 """Isolated opencode 2.7.0 configuration, state dirs and ``serve`` process.
 
 Host helper for the golden capture rig: it starts the host opencode 2.7.0
-binary (``OPENCODE_BIN_PATH`` overrides the default bundled binary) as an
-isolated ``opencode serve`` child.
+binary (default ``<repo>/.attach-client/opencode``; ``OPENCODE_BIN_PATH``
+overrides it) as an isolated ``opencode serve`` child.
 
 Everything here is confined to a fresh temp root: XDG dirs, HOME, the project
 workdir, the opencode config, and the child process's log all live under it.
@@ -29,16 +29,7 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-OPENCODE_BIN = (
-    REPO_ROOT.parent
-    / "programs"
-    / "opencode-2.7.0"
-    / "node_modules"
-    / "@opencode"
-    / "cli-darwin-arm64"
-    / "bin"
-    / "opencode"
-)
+OPENCODE_BIN = REPO_ROOT / ".attach-client" / "opencode"
 
 MODEL = "local-llm-proxy/testmodel"
 PROVIDER_ID = "local-llm-proxy"
@@ -238,7 +229,9 @@ class OpencodeServeProcess:
         path = resolved_binary()
         if not path.is_file():
             raise RuntimeError(
-                f"opencode binary not found at {path}; set OPENCODE_BIN_PATH to point at one"
+                f"opencode binary not found at {path}; install it with "
+                "scripts/install_attach_client.py (<repo>/.attach-client/opencode) "
+                "or set OPENCODE_BIN_PATH to point at one"
             )
         return path
 

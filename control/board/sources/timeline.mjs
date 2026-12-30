@@ -192,6 +192,26 @@ function foldLive(run, r) {
 }
 
 /**
+ * The wire `tokens` object as the board carries it: the five token kinds plus
+ * `turns`, and `cost_usd` only when the wire sent a real number for it. Null
+ * when the line carried no object at all.
+ */
+function helperTokens(v) {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const t = {
+    input: int(v.input),
+    output: int(v.output),
+    reasoning: int(v.reasoning),
+    cache_read: int(v.cache_read),
+    cache_write: int(v.cache_write),
+    turns: int(v.turns),
+  };
+  const cost = typeof v.cost_usd === "number" && Number.isFinite(v.cost_usd) ? v.cost_usd : null;
+  if (cost !== null) t.cost_usd = cost;
+  return t;
+}
+
+/**
  * A helper's line states it whole: every field is the truth NOW, and a null
  * field is left off the line, not written as 0. `session_id` is the LEAD's id;
  * the helper's own is `helper_id` and never joins `run.sessions`.
@@ -203,7 +223,7 @@ function foldHelper(run, r) {
   const parent = str(r.parent_id);
   let h = run.helpersById.get(id);
   if (!h) {
-    h = { id, by: null, name: null, kind: null, model: null, level: null, firstAt: null, most: null, rounds: new Map() };
+    h = { id, by: null, name: null, kind: null, model: null, level: null, firstAt: null, most: null, tokens: null, rounds: new Map() };
     run.helpersById.set(id, h);
   }
   h.by = parent !== null && parent !== lead ? parent : null;
@@ -211,6 +231,9 @@ function foldHelper(run, r) {
   h.kind = str(r.agent) ?? h.kind;
   h.model = str(r.model) ?? h.model;
   h.level = int(r.level) ?? h.level;
+  // Cumulative transcript metrics: keep the last known counts if a line could
+  // not read them; absent on the first line is unknown, never zero.
+  h.tokens = helperTokens(r.tokens) ?? h.tokens;
   const startedAt = int(r.started_at);
   if (startedAt !== null) h.firstAt = h.firstAt === null ? startedAt : Math.min(h.firstAt, startedAt);
   const round = int(r.round) ?? 1;
@@ -392,6 +415,9 @@ export function timelineOf(run, total) {
           now: cur ? hpct(cur.used, cur.size) : null,
           most: h.most,
           why: cur?.error ?? null,
+          used: cur?.used ?? null,
+          size: cur?.size ?? null,
+          tokens: h.tokens,
         };
       }),
   };

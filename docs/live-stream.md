@@ -69,11 +69,22 @@ a breaking change; readers must tolerate both.
 | `backend` | a backend announces itself | `ns`, `name`, `version` |
 | `heartbeat` | **every 15s while a cell is live** | `phase`, `attempt`, `since_ms` |
 | `compaction` | a compaction is over, written **after** the result | `who`, `status`, `size_before`, `line`, `duration_ms` |
-| `helper` | one helper round starts, changes (`state`/`used`/`size`), or ends | `helper_id`, `round`, `parent_id`, `name`, `agent`, `model` (the model that answered this helper's newest request, as the harness reported it; null = unknown), `level` (1 = the lead's direct helper, 2 = a helper's helper), `state`, `started_at`, `ended_at`, `used`, `size`, `error`, `lead_waiting`; `session_id` is ALWAYS the lead's |
+| `helper` | **once per wait return** — one whole-truth line per helper every time the wait comes back (idle or a non-idle terminal); never clock-driven and not only on change | `helper_id`, `round`, `parent_id`, `name`, `agent`, `model` (the model that answered this helper's newest request, as the harness reported it; null = unknown), `level` (1 = the lead's direct helper, 2 = a helper's helper), `state`, `started_at`, `ended_at`, `used`, `size`, `tokens` (the helper's own transcript metrics `{input, output, reasoning, cache_read, cache_write, turns}`, plus `cost_usd` when known; absent/null when unknown), `error`, `lead_waiting`; `session_id` is ALWAYS the lead's |
 
 `gate.result` is per gate, per attempt, **as it happens** — that is what lets a
 gate wall fill in during a run rather than snapping to a finished state at cell
 end.
+
+> **`helper` is written once per wait return — one line per helper each time.**
+> It is not clock-driven and not only on change: every time the wait comes back
+> (idle or a non-idle terminal), the harness writes one whole-truth line per
+> helper, so `state`/`round`/`used`/`size`/`tokens` changes are captured at each
+> wait return. The newest line wins — a lost line is healed by the next. `tokens`
+> is the helper's own cumulative transcript metrics `{input, output, reasoning,
+> cache_read, cache_write, turns}`, plus `cost_usd` only when the transcript
+> reports a real number; the key is absent (or null) when unknown — never 0 and
+> never a guess. The helper's own id is `helper_id`; `session_id` is always the
+> lead's.
 
 > **`compaction` is written after the result, both kinds.** `who` is `opendyno`
 > (OpenDyno asked for the compaction) or `harness` (the harness compacted
@@ -93,7 +104,8 @@ end.
 > tell at a glance whether a round rewound or just asked for changes.
 
 > **`run.models` is per-model token totals.** Beside `run.tokens` (whole-DB,
-> five categories) and `run.helpers` (the helpers' share), the board's
+> five categories) and `run.helpers` (the helpers' share: the same five
+> categories plus `turns`, null when the cell had no helpers), the board's
 > status-stream source carries `run.models`: the per-model breakdown read
 > verbatim from `cost.json` `phases.total.models` (each model ->
 > `{input_tokens, output_tokens, reasoning_tokens, cache_read_tokens,

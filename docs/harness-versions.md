@@ -13,8 +13,8 @@ A run refuses any harness version not listed here, naming the version and saying
 - Can't do: none recorded
 - Source checksum: sha512-tPsF4X3FBAcdcfKIanxLFDG8xv7N+zbMDErWo1/U+EqgKrwxbj5bF9km0MY4Rhe+RvUk26TBXRtGe/D4vq2AEA==
 - Rows date: 2026-12-29
-- Rows result: 13/13 shared conformance rows (1-12,33) PASS on real 2.7.0; golden re-capture 11 PASS + 1 SKIP (recovery-cap-cutoff, 2.7.0 self-continues), OpenDyno model-facing text byte-identical; Part-A O-rows O1-O16 PASS (O6 24h-outage and O9 in-container no-wake legs at unit/time-injection/seam level, Docker denied; O13 board/mirror at unit/fixture level, control 624 + dashboard 368); helpers not yet conformance-proven (Part B).
-- Note: Part A proven on the real 2.7.0 binary (one agent alone): contract rows, golden re-capture, O-rows O1-O16. Helpers (rows 13-32, 34) are conformance-proven in Part B; helpers stay off until then.
+- Rows result: 34/34 shared conformance rows PASS on real 2.7.0 (rows 1-12,33 single-agent; rows 13-32,34 helpers); golden re-capture unchanged (11 PASS + 1 SKIP recovery-cap-cutoff, 2.7.0 self-continues), OpenDyno model-facing text byte-identical; Part-A O-rows O1-O16 PASS; Part-B helper cases O1-O16 PASS (O1 three-phase golden text byte-identical with a helper in a phase; O2-O10 interactive real-binary drive; O11-O16 real-serve data/board rows); kept item 5 (context size = five-kind sum, no total, reasoning not in output) and item 8 (compaction timing, no-token clean-up is no turn) proven on the real binary; in-container proofs PASS (helper background wake, stop-leaves-no-process, subagent=ask concurrency cap, supervised-shell 90s/background/persistent, kill_shell-by-pid no-wake).
+- Note: Part A proven on the real 2.7.0 binary (one agent alone); Part B helpers (background, 2 levels) conformance-proven end-to-end: O1-O16 helper cases, kept-item 5/8 probes, and the in-container proofs all PASS. Helpers-start refusal removed; a helpers-off harness is still refused.
 
 ## pi 1.12.0
 

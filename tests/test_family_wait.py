@@ -86,7 +86,8 @@ def test_children_parses_ids_and_hits_the_children_route(monkeypatch):
                     {"kind": "subagent", "childSessionID": "ses_h1", "id": "j1"},
                     {"kind": "subagent", "childSessionID": "ses_h2", "id": "j2"},
                 ]
-            }
+            },
+            {"data": []},
         ],
     )
     client = ServeClient("http://127.0.0.1:4096")
@@ -97,12 +98,17 @@ def test_children_parses_ids_and_hits_the_children_route(monkeypatch):
             "http://127.0.0.1:4096/api/experimental/job"
             "?sessionID=ses_lead&descendants=false",
             None,
-        )
+        ),
+        (
+            "GET",
+            "http://127.0.0.1:4096/api/session/ses_lead/message?order=asc&limit=50",
+            None,
+        ),
     ]
 
 
 def test_children_tolerates_a_non_list_payload(monkeypatch):
-    _fake_json(monkeypatch, [{"data": {"not": "a list"}}])
+    _fake_json(monkeypatch, [{"data": {"not": "a list"}}, {"data": []}])
     assert ServeClient("http://127.0.0.1:4096").children("ses_lead") == []
 
 
@@ -118,7 +124,8 @@ def test_children_skips_entries_without_an_id(monkeypatch):
                     {"kind": "subagent", "childSessionID": ""},
                     {"kind": "subagent", "childSessionID": "ses_h1"},
                 ]
-            }
+            },
+            {"data": []},
         ],
     )
     assert ServeClient("http://127.0.0.1:4096").children("ses_lead") == ["ses_h1"]
@@ -137,6 +144,8 @@ def test_children_retries_transient_read_faults(monkeypatch):
 
     def flaky(method, url, body=None, timeout=5.0, *, password=None):
         calls.append(url)
+        if "/message" in url:
+            return {"data": []}
         if len(calls) == 1:
             raise ServeClientError(f"GET {url} failed: {error}") from error
         return {"data": [{"kind": "subagent", "childSessionID": "ses_h1"}]}
@@ -144,7 +153,7 @@ def test_children_retries_transient_read_faults(monkeypatch):
     monkeypatch.setattr("harness.serve_client._http_json", flaky)
     monkeypatch.setattr("harness.serve_client.time.sleep", lambda s: None)
     assert ServeClient("http://127.0.0.1:4096").children("ses_lead") == ["ses_h1"]
-    assert len(calls) == 2, "children is an observation read and retries"
+    assert len(calls) == 3, "children is an observation read and retries"
 
 
 def test_family_busy_is_true_when_a_helper_is_busy(monkeypatch):
@@ -181,6 +190,60 @@ def test_family_busy_is_false_when_the_whole_family_is_quiet(monkeypatch):
     assert client.family_busy("ses_lead", helper_ids=["ses_h1"]) is False
 
 
+def test_family_busy_is_true_when_a_family_member_has_a_running_shell_job(
+    monkeypatch,
+):
+    """Row 25: a leftover background command is live work, so the family is busy."""
+    _fake_json(
+        monkeypatch,
+        [
+            {
+                "data": [
+                    {
+                        "kind": "shell",
+                        "id": "sh_1",
+                        "sessionID": "ses_h1",
+                        "status": "running",
+                    }
+                ]
+            }
+        ],
+    )
+    client = ServeClient("http://127.0.0.1:4096")
+    assert client.family_busy("ses_lead", helper_ids=["ses_h1"]) is True
+
+
+def test_family_busy_ignores_a_shell_job_completed_or_outside_the_family(monkeypatch):
+    _fake_json(
+        monkeypatch,
+        [
+            {
+                "data": [
+                    {
+                        "kind": "shell",
+                        "id": "sh_done",
+                        "sessionID": "ses_h1",
+                        "status": "completed",
+                    },
+                    {
+                        "kind": "shell",
+                        "id": "sh_other",
+                        "sessionID": "ses_other",
+                        "status": "running",
+                    },
+                ]
+            },
+            {"data": []},  # inbox (lead)
+            {"data": {}},  # active (lead)
+            {"data": []},  # inbox (helper)
+            {"data": {}},  # active (helper)
+            {"data": {}},  # final active sweep
+        ],
+    )
+    client = ServeClient("http://127.0.0.1:4096")
+    assert client.family_busy("ses_lead", helper_ids=["ses_h1"]) is False
+
+
 def test_family_busy_is_true_when_the_lead_is_busy(monkeypatch):
     # The old session_busy(iterable) case: the lead itself active in the map.
     _fake_json(monkeypatch, [{"data": []}, {"data": []}, {"data": {"ses_lead": {}}}])
@@ -195,7 +258,9 @@ def test_family_busy_discovers_descendants_when_helpers_not_given(monkeypatch):
         monkeypatch,
         [
             {"data": [{"kind": "subagent", "childSessionID": "ses_h1"}]},
-            {"data": []},  # children(ses_h1)
+            {"data": []},  # lead transcript (no subagent tool parts)
+            {"data": []},  # children(ses_h1) jobs
+            {"data": []},  # ses_h1 transcript
             {"data": []},  # jobs (descendants=true)
             {"data": []},  # inbox (lead)
             {"data": {}},  # active (lead)
@@ -208,7 +273,9 @@ def test_family_busy_discovers_descendants_when_helpers_not_given(monkeypatch):
     assert [c[1] for c in calls] == [
         "http://127.0.0.1:4096/api/experimental/job"
         "?sessionID=ses_lead&descendants=false",
+        "http://127.0.0.1:4096/api/session/ses_lead/message?order=asc&limit=50",
         "http://127.0.0.1:4096/api/experimental/job?sessionID=ses_h1&descendants=false",
+        "http://127.0.0.1:4096/api/session/ses_h1/message?order=asc&limit=50",
         "http://127.0.0.1:4096/api/experimental/job"
         "?sessionID=ses_lead&descendants=true",
         "http://127.0.0.1:4096/api/session/ses_lead/inbox",
@@ -228,19 +295,25 @@ def test_descendants_returns_every_level_deduplicated_without_cycles(monkeypatch
                     {"kind": "subagent", "childSessionID": "ses_h2"},
                 ]
             },
+            {"data": []},  # lead transcript
             {
                 "data": [
                     {"kind": "subagent", "childSessionID": "ses_h2"},
                     {"kind": "subagent", "childSessionID": "ses_g1"},
                 ]
             },
+            {"data": []},  # h1 transcript
             {"data": [{"kind": "subagent", "childSessionID": "ses_lead"}]},
+            {"data": []},  # h2 transcript
             {"data": []},
+            {"data": []},  # g1 transcript
         ],
     )
     client = ServeClient("http://127.0.0.1:4096")
     assert client.descendants("ses_lead") == ["ses_h1", "ses_h2", "ses_g1"]
-    assert len(calls) == 4, "every unique node is asked once; a cycle never loops"
+    assert len([c for c in calls if "/experimental/job" in c[1]]) == 4, (
+        "every unique node is asked once; a cycle never loops"
+    )
 
 
 # ---------------------------------------------------------------------------

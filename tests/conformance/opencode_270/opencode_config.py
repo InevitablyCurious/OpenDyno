@@ -25,17 +25,8 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-DEFAULT_OPENCODE_BIN = (
-    REPO_ROOT.parent
-    / "programs"
-    / "opencode-2.7.0"
-    / "node_modules"
-    / "@opencode"
-    / "cli-darwin-arm64"
-    / "bin"
-    / "opencode"
-)
-OPENCODE_BIN = Path(os.environ.get("OPENCODE_270_BIN") or DEFAULT_OPENCODE_BIN)
+DEFAULT_OPENCODE_BIN = REPO_ROOT / ".attach-client" / "opencode"
+OPENCODE_BIN = Path(os.environ.get("OPENCODE_BIN_PATH") or DEFAULT_OPENCODE_BIN)
 SERVER_ENTRY = OPENCODE_BIN
 EXPECTED_VERSION = "2.7.0"
 

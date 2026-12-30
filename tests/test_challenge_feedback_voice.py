@@ -337,7 +337,7 @@ def test_the_graders_assertion_never_reaches_the_model() -> None:
             "check": "[E08] REQ-SEQ-DEDUP — sequences are distinct by resulting board",
             "observed": (
                 "AssertionError: expected 4 to be 2 // Object.is equality at "
-                "/Users/x/bench/grader/backend/edge/edge-gates.test.ts:171:23"
+                "/home/user/x/bench/grader/backend/edge/edge-gates.test.ts:171:23"
             ),
         }
     ]
@@ -348,7 +348,7 @@ def test_the_graders_assertion_never_reaches_the_model() -> None:
         assert "expected 4 to be 2" not in text, "the assertion reached the model"
         assert "AssertionError" not in text
         assert "Object.is equality" not in text
-        assert "/Users/" not in text
+        assert "/home/user/" not in text
         assert "edge-gates.test.ts" not in text
         assert "I'm still seeing:" not in text
 

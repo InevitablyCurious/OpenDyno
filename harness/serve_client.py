@@ -162,6 +162,11 @@ _MAX_MESSAGE_PAGES = 1000
 #: A cursor no command's output reaches (:meth:`ServeClient.shell_output_size`).
 _PAST_ANY_OUTPUT = 10**12
 
+#: How long :meth:`ServeClient.abort` spends making sure a cancelled helper's
+#: wake is aborted and dropped, and how often it looks (seconds).
+_ABORT_QUIET_TIMEOUT_S = 2.0
+_ABORT_QUIET_POLL_S = 0.02
+
 
 def progress_token_of(messages: list) -> tuple[int, int]:
     """``(messages, content entries)`` for an already-read message list."""
@@ -332,11 +337,17 @@ class ServeClient:
         timeout: float = 5.0,
         poll_interval: float = 2.0,
         password: str | None = None,
+        kill_pid: Callable[[int], None] | None = None,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self.poll_interval = poll_interval
         self._password = password
+        # Ends a process by the number opencode names it with. That number means
+        # something only where opencode itself runs: from a container it belongs to
+        # some OTHER program on this machine. So there is no default, and without
+        # one this client never ends a process.
+        self._kill_pid = kill_pid
 
     def _url(self, path: str) -> str:
         return self.base_url + path
@@ -409,30 +420,157 @@ class ServeClient:
             raise ServeClientError(f"interrupt: expected 2xx, got {status}")
 
     def abort(self, session_id: str) -> None:
-        """Stop the session and cancel every descendant job.
+        """Stop the session and its whole family.
 
-        Interrupts the session, then lists its jobs (``descendants=true``) and
-        cancels each one. Returns None; raises :class:`ServeClientError` on any
-        non-2xx status or transport failure.
+        Interrupts the session, then ends its family. opencode 2.7.0 leaves
+        three things behind that this must handle, in order:
+
+        1. **A running background shell's OS process survives** ``interrupt``
+           and ``cancel?quiet=true``. A client that was given ``kill_pid`` reads
+           each :meth:`shell_pid` BEFORE the cancels (afterwards the serve no
+           longer knows the shell) and ends it after them. Without it the process
+           is the caller's: a run ends it inside the container (``_abort_family``).
+        2. **Cancelling a subagent job ends its child session**, and the child
+           reports a ``<background-result kind="subagent">`` to the parent: that
+           synthetic item is queued on the parent's inbox, wakes it into a new
+           turn, and (left pending) keeps ``session_busy`` true forever. The
+           lead is interrupted and its inbox cancelled until it is quiet twice,
+           so the wake turn is aborted and the queued items dropped.
+        3. **Helper sessions** are aborted by the job cancel; each one is also
+           interrupted best-effort so a helper whose job already dropped is
+           still stopped.
+
+        Returns None; raises :class:`ServeClientError` on a non-2xx status or
+        transport failure for the interrupt or a job cancel (the first fatal
+        answer wins, as before). The shell-pid capture, helper interrupts and
+        inbox drops are best-effort and never mask that error.
         """
+        # 1. Interrupt the lead first: keeps the fail-fast answer on a dead or
+        #    erroring serve, and stops an active lead turn outright.
         self.interrupt(session_id)
+        # 2. Read the shell jobs' OS pids while the serve still knows them.
+        shell_pids = (
+            [] if self._kill_pid is None else self._running_shell_pids(session_id)
+        )
+        self._drop_inbox_best_effort(session_id)
+        # 3. Cancel every descendant job quietly: helpers go aborted and their
+        #    background shells stop.
+        helpers: list[str] = []
         for job in self._jobs(session_id, descendants=True):
             if not isinstance(job, dict):
                 continue
+            if job.get("kind") == "subagent":
+                child = job.get("childSessionID")
+                if isinstance(child, str) and child and child not in helpers:
+                    helpers.append(child)
             job_id = job.get("id")
             if not isinstance(job_id, str) or not job_id:
                 continue
-            url = self._url(
-                f"/api/experimental/job/{urllib.parse.quote(job_id, safe='')}"
-                "/cancel?quiet=true"
-            )
-            status = _http_status(
-                "POST", url, body=None, timeout=self.timeout, password=self._password
-            )
-            if status < 200 or status >= 300:
-                raise ServeClientError(
-                    f"abort: cancel job {job_id} expected 2xx, got {status}"
-                )
+            self.cancel_job(job_id, quiet=True)
+        # 4. Make sure each helper session is aborted (best effort).
+        for helper in helpers:
+            try:
+                self.interrupt(helper)
+            except ServeClientError:
+                pass
+        # 5. Keep interrupting the lead and dropping its inbox until it is
+        #    quiet on two looks: a cancelled helper wakes the lead, and a wake
+        #    turn's model request would replace the abort with its error.
+        self._hold_lead_quiet(session_id)
+        # 6. The quiet cancel leaves the shell PROCESS alive: end it now.
+        for pid in shell_pids:
+            self._kill_pid(pid)
+
+    def _running_shell_pids(self, session_id: str) -> list[int]:
+        """The OS pids of every running background shell under ``session_id``.
+
+        Best effort: an unreadable job list or shell info yields ``[]`` and
+        never raises (the caller is already aborting).
+        """
+        targets: list[int] = []
+        try:
+            jobs = self.running_shell_jobs(session_id)
+        except ServeClientError:
+            return []
+        for job in jobs:
+            shell_id = job.get("shellID") or job.get("id")
+            if not isinstance(shell_id, str) or not shell_id:
+                continue
+            pid = self.shell_pid(shell_id)
+            if isinstance(pid, int) and not isinstance(pid, bool) and pid > 0:
+                targets.append(pid)
+        return targets
+
+    def _hold_lead_quiet(self, session_id: str) -> None:
+        """Interrupt + drop inbox until the lead is quiet on two consecutive looks."""
+        deadline = time.monotonic() + _ABORT_QUIET_TIMEOUT_S
+        quiet = 0
+        while True:
+            try:
+                self.interrupt(session_id)
+            except ServeClientError:
+                pass
+            self._drop_inbox_best_effort(session_id)
+            try:
+                active = session_id in self._active_session_ids()
+            except ServeClientError:
+                active = True
+            try:
+                pending = bool(self._inbox(session_id))
+            except ServeClientError:
+                pending = True
+            if not active and not pending:
+                quiet += 1
+                if quiet >= 2:
+                    return
+            else:
+                quiet = 0
+            if time.monotonic() >= deadline:
+                return
+            time.sleep(_ABORT_QUIET_POLL_S)
+
+    def _drop_inbox_best_effort(self, session_id: str) -> int:
+        """Cancel every pending inbox item; a failure is swallowed."""
+        try:
+            return self.cancel_inbox(session_id)
+        except ServeClientError:
+            return 0
+
+    def cancel_inbox_item(self, session_id: str, inbox_id: str) -> None:
+        """DELETE /api/session/{sid}/inbox/{inbox_id} -> 204.
+
+        Drops one queued item (a synthetic background result, a steer prompt)
+        so it can never wake the session. A write, so never retried; raises
+        :class:`ServeClientError` on a non-204 status or transport failure.
+        """
+        sid = urllib.parse.quote(session_id, safe="")
+        iid = urllib.parse.quote(inbox_id, safe="")
+        url = self._url(f"/api/session/{sid}/inbox/{iid}")
+        status = _http_status(
+            "DELETE", url, body=None, timeout=self.timeout, password=self._password
+        )
+        if status != 204:
+            raise ServeClientError(f"cancel_inbox_item: expected 204, got {status}")
+
+    def cancel_inbox(self, session_id: str) -> int:
+        """Cancel every pending inbox item on ``session_id``; returns the count.
+
+        Each item is deleted through :meth:`cancel_inbox_item`; an item that
+        was already consumed by the session answers 404 and is skipped (the
+        inbox is a moving target). The read of the inbox is retried like the
+        other probes; a failed read raises :class:`ServeClientError`.
+        """
+        cancelled = 0
+        for item in self._inbox(session_id):
+            inbox_id = item.get("id") if isinstance(item, dict) else None
+            if not isinstance(inbox_id, str) or not inbox_id:
+                continue
+            try:
+                self.cancel_inbox_item(session_id, inbox_id)
+            except ServeClientError:
+                continue
+            cancelled += 1
+        return cancelled
 
     def cancel_job(self, job_id: str, *, quiet: bool = True) -> None:
         """POST /api/experimental/job/{id}/cancel[?quiet=true] -> 2xx.
@@ -640,12 +778,23 @@ class ServeClient:
         return session_id in self._active_session_ids()
 
     def children(self, session_id: str) -> list[str]:
-        """The direct child session ids of ``session_id``.
+        """The direct child session ids of ``session_id``, durable past helper end.
 
-        Reads the non-descendant jobs for the session and keeps the
-        ``kind == "subagent"`` entries carrying a truthy ``childSessionID``
-        (deduplicated, in discovery order). A read, so routed through
-        :func:`_retry_read` like the other probes.
+        opencode 2.7.0 DROPS a subagent job from ``/api/experimental/job`` the
+        instant the helper completes, so the live job list alone loses a
+        helper's session id the moment it finishes. The ids therefore come
+        from BOTH:
+
+        (a) the live non-descendant jobs: ``kind == "subagent"`` entries
+            carrying a truthy ``childSessionID``; and
+        (b) the session's OWN transcript: every assistant message's ``content``
+            entry with ``type == "tool"`` and ``name == "subagent"``, whose
+            child session id lives at ``state.metadata.sessionID`` (confirmed
+            against the real 2.7.0 binary).
+
+        Merged and deduplicated in discovery order (jobs first, then
+        transcript). Reads, so routed through :func:`_retry_read` via
+        :meth:`_jobs` and :meth:`get_messages`.
         """
         found: list[str] = []
         for job in self._jobs(session_id, descendants=False):
@@ -654,6 +803,26 @@ class ServeClient:
             child = job.get("childSessionID")
             if isinstance(child, str) and child and child not in found:
                 found.append(child)
+        for message in self.get_messages(session_id):
+            if not isinstance(message, dict) or message.get("type") != "assistant":
+                continue
+            content = message.get("content")
+            if not isinstance(content, list):
+                continue
+            for entry in content:
+                if (
+                    not isinstance(entry, dict)
+                    or entry.get("type") != "tool"
+                    or entry.get("name") != "subagent"
+                ):
+                    continue
+                state = entry.get("state")
+                metadata = state.get("metadata") if isinstance(state, dict) else None
+                child = (
+                    metadata.get("sessionID") if isinstance(metadata, dict) else None
+                )
+                if isinstance(child, str) and child and child not in found:
+                    found.append(child)
         return found
 
     def running_shell_jobs(self, session_id: str) -> list[dict]:
@@ -705,22 +874,27 @@ class ServeClient:
         part of the family too).
 
         Busy when ANY of: a ``kind == "subagent"`` job with ``status ==
-        "running"`` among the lead's jobs (``descendants=true``), a family
-        member is :meth:`session_busy` (active or non-empty inbox), or a family
-        member is in the active session map. Retried reads; a transient fault
-        here must not read as "idle".
+        "running"`` among the lead's jobs (``descendants=true``), a
+        ``kind == "shell"`` job with ``status == "running"`` owned by a family
+        member (a leftover background command), a family member is
+        :meth:`session_busy` (active or non-empty inbox), or a family member is
+        in the active session map. Retried reads; a transient fault here must
+        not read as "idle".
         """
         helpers = (
             list(helper_ids) if helper_ids is not None else self.descendants(lead_id)
         )
         family = [lead_id, *helpers]
+        family_set = set(family)
         for job in self._jobs(lead_id, descendants=True):
-            if (
-                isinstance(job, dict)
-                and job.get("kind") == "subagent"
-                and job.get("status") == "running"
-            ):
+            if not isinstance(job, dict):
+                continue
+            if job.get("kind") == "subagent" and job.get("status") == "running":
                 return True
+            if job.get("kind") == "shell" and job.get("status") == "running":
+                owner = job.get("sessionID")
+                if not isinstance(owner, str) or not owner or owner in family_set:
+                    return True
         for sid in family:
             if self.session_busy(sid):
                 return True

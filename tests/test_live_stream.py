@@ -186,16 +186,27 @@ def test_no_namespace_exports_path_only(tmp_path):
 def test_helper_is_a_core_kind():
     assert "helper" in CORE_KINDS
     assert set(HELPER_STATES) == {"working", "finished", "error", "aborted", "unknown"}
+    assert "tokens" in HELPER_FIELDS
 
 
 def test_helper_record_keeps_lead_session_id_and_helper_id_apart(tmp_path):
     s = LiveStream.for_run(tmp_path, run_id="r1")
+    tokens = {
+        "input": 1200,
+        "output": 340,
+        "reasoning": 56,
+        "cache_read": 789,
+        "cache_write": 12,
+        "turns": 3,
+        "cost_usd": 0.0125,
+    }
     s.emit(
         "helper",
         cell_seq=3,
         session_id="ses_lead",
         helper_id="ses_h",
         round=1,
+        level=1,
         parent_id=None,
         name="Check the doubling cube",
         agent="general",
@@ -205,6 +216,7 @@ def test_helper_record_keeps_lead_session_id_and_helper_id_apart(tmp_path):
         ended_at=None,
         used=41250,
         size=262144,
+        tokens=tokens,
         error=None,
         lead_waiting=True,
     )
@@ -223,6 +235,7 @@ def test_helper_record_keeps_lead_session_id_and_helper_id_apart(tmp_path):
     assert rec["session_id"] == "ses_lead"
     assert rec["helper_id"] == "ses_h"
     assert rec["round"] == 1
+    assert rec["level"] == 1
     assert rec["name"] == "Check the doubling cube"
     assert rec["agent"] == "general"
     assert rec["model"] == "deepseek/deepseek-v4.1-flash"
@@ -230,6 +243,7 @@ def test_helper_record_keeps_lead_session_id_and_helper_id_apart(tmp_path):
     assert rec["started_at"] == 1798487940000
     assert rec["used"] == 41250
     assert rec["size"] == 262144
+    assert rec["tokens"] == tokens
     assert rec["lead_waiting"] is True
 
 
@@ -243,6 +257,7 @@ def test_helper_record_none_fields_are_dropped(tmp_path):
         round=1,
         parent_id=None,
         ended_at=None,
+        tokens=None,
         error=None,
         state="finished",
     )
@@ -250,6 +265,7 @@ def test_helper_record_none_fields_are_dropped(tmp_path):
     assert "parent_id" not in rec
     assert "ended_at" not in rec
     assert "error" not in rec
+    assert "tokens" not in rec
 
 
 # ── heartbeat ────────────────────────────────────────────────────────────────

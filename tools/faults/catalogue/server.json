@@ -1093,7 +1093,7 @@
   {
     "id": "SERVER-OFFER-GIVES-THE-CUBE",
     "phase": "server",
-    "rule": "Run 1798162967's server made the cube the player's the moment the computer offered a double. An offer changes nothing on the cube until it's taken (Jerry, 2026-12-24).",
+    "rule": "Run 1798162967's server made the cube the player's the moment the computer offered a double. An offer changes nothing on the cube until it's taken.",
     "side": "n-a",
     "spec": "chunk-03.md (An offered double changes nothing on the cube until it's taken)",
     "plant": {
