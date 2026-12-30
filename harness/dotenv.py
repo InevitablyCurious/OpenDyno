@@ -1,6 +1,6 @@
 """The ONE dotenv reader for bench configuration.
 
-Every resolver that reads a dotenv file (``harness/spend_key.py`` and
+Every resolver that reads a dotenv file (``harness/model_key.py`` and
 ``harness/compact_setting.py``) goes through this module, so parsing, expansion
 and ``BENCH_DOTENV`` path resolution have exactly one implementation.
 """

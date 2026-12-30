@@ -16,8 +16,8 @@ walls it is plotted beside, so :func:`test_compaction_positions_on_measured_axis
 measures a cell with a known 10s hold: a raw offset would read 29.0s and the
 contract is 19.0s.
 
-NULL IS NOT ZERO. A local model has no dollars and an unrecorded field has no
-value; both are ``None``. ``0`` would read as "priced at nothing" / "measured as
+NULL IS NOT ZERO. A model whose price nobody gave has no dollars and an unrecorded
+field has no value; both are ``None``. ``0`` would read as "priced at nothing" / "measured as
 nothing" in every aggregate, which is a measurement nobody took.
 """
 
@@ -29,15 +29,17 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from tests import cost_fixture
+from tests._model_card import make_card
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "scripts"))
 from run_cumulative import runner as runner_mod
 from run_cumulative.cost_from_disk import derive_cost_from_disk, derive_cost_meta
 
-#: The local bench model the harness serves through the proxy. Its cost is real
-#: but it is not dollars, so its price row is ``None``.
+#: A model served on this machine.
 LOCAL_MODEL = "local-llm-proxy/qwen3.6-35b-a3b-bench"
 #: Phase 4 of the real plan — the first layer. The index is the label's.
 LAYER_INDEX = 4
@@ -107,23 +109,9 @@ def test_compaction_positions_on_measured_axis(tmp_path: Path) -> None:
     assert meta["terminal_reason"] == "stopped"
 
 
-def test_price_null_for_local_model(tmp_path: Path) -> None:
-    """A local model's price is ``None``, and the v2 record says so at the top.
-
-    ``_price_for`` is the only place a price row is attached. A local model is
-    served on this machine: its cost is real but it is not dollars, so a zeroed
-    row would claim a measured price of nothing. The remote table is honoured
-    unchanged — that row is asserted too, so "always None" cannot pass this.
-    """
-    assert runner_mod._price_for(LOCAL_MODEL) is None
-    assert runner_mod._price_for(None) is None
-    assert runner_mod._price_for("z-ai/glm-5.2") == {
-        "input": 1.4,
-        "output": 4.4,
-        "cache_read": 0.26,
-        "cache_write": 1.4,
-    }
-
+def test_the_price_is_the_cards_and_not_known_is_none(tmp_path: Path) -> None:
+    """The record states the price it was worked out with, so a price that changes
+    later never rewrites it. A card without one leaves both ``None``."""
     run_dir = tmp_path / "cell-0000"
     run_dir.mkdir()
     cost_fixture.write_live(
@@ -138,14 +126,65 @@ def test_price_null_for_local_model(tmp_path: Path) -> None:
             },
         ],
     )
-    record = runner_mod._cost_record(
-        outcome="passed", run_dir=run_dir, void={"is_void": False, "reason": None}
+
+    def record(card: Any) -> dict[str, Any]:
+        return runner_mod._cost_record(
+            outcome="passed",
+            run_dir=run_dir,
+            void={"is_void": False, "reason": None},
+            card=card,
+        )
+
+    unknown = record(make_card(LOCAL_MODEL))
+    assert unknown["cost_usd"] is None
+    assert set(unknown["price"].values()) == {None}
+    assert unknown["schema_version"] == 2
+    assert unknown["system_epoch"] == "2026-11-08"
+    assert unknown["provider"] == "local-llm-proxy"
+    priced = record(make_card(LOCAL_MODEL, price={"in": 3, "out": 15}))
+    assert priced["price"] == {
+        "in": 3.0,
+        "out": 15.0,
+        "cache_read": None,
+        "cache_write": None,
+    }
+
+
+def test_every_bucket_costs_what_its_models_cost_together() -> None:
+    """One model without a known price leaves the bucket's cost open: a total that
+    quietly left a model out would read as cheaper than it was."""
+    card = make_card(LOCAL_MODEL, price={"in": 1, "out": 10, "cache_read": 0.1})
+    lead = {
+        "input_tokens": 1_000_000,
+        "output_tokens": 100_000,
+        "reasoning_tokens": 100_000,
+        "cache_read_tokens": 10_000_000,
+        "cache_write_tokens": 0,
+        "turns": 3,
+    }
+    known = {"turns": 3, "models": {LOCAL_MODEL: lead}}
+    other = {"turns": 4, "models": {LOCAL_MODEL: lead, "somewhere/else": lead}}
+    untouched = {"wall_seconds": 5.0}
+    phases = runner_mod._priced(
+        {
+            "build": known,
+            "troubleshooting": untouched,
+            "total": other,
+            "by_phase": {"1": {"name": "Rules", "build": known}},
+        },
+        card,
     )
-    assert record["price"] is None
-    assert record["cost_usd"] is None
-    assert record["schema_version"] == 2
-    assert record["system_epoch"] == "2026-11-08"
-    assert record["provider"] == "local-llm-proxy"
+    assert phases["build"]["cost_usd"] == pytest.approx(1 + 2 + 1)
+    assert phases["build"]["models"][LOCAL_MODEL]["price"]["in"] == 1.0
+    assert phases["build"]["turns"] == 3
+    assert phases["troubleshooting"] == untouched
+    assert phases["total"]["cost_usd"] is None
+    assert phases["total"]["models"][LOCAL_MODEL]["cost_usd"] == pytest.approx(4)
+    assert phases["total"]["models"]["somewhere/else"]["cost_usd"] is None
+    assert phases["by_phase"]["1"]["name"] == "Rules"
+    assert phases["by_phase"]["1"]["build"]["cost_usd"] == pytest.approx(4)
+    free = make_card(LOCAL_MODEL, price={"in": 0, "out": 0})
+    assert runner_mod._priced({"total": known}, free)["total"]["cost_usd"] == 0
 
 
 def test_a_v2_record_always_carries_all_fourteen_keys(tmp_path: Path) -> None:
@@ -158,7 +197,10 @@ def test_a_v2_record_always_carries_all_fourteen_keys(tmp_path: Path) -> None:
     run_dir = tmp_path / "cell-0000"
     run_dir.mkdir()
     record = runner_mod._cost_record(
-        outcome="crashed", run_dir=run_dir, void={"is_void": True, "reason": "crashed"}
+        outcome="crashed",
+        run_dir=run_dir,
+        void={"is_void": True, "reason": "crashed"},
+        card=None,
     )
     assert set(record) == {
         "schema_version",
@@ -190,7 +232,10 @@ def test_unknown_values_are_null_not_zero(tmp_path: Path) -> None:
     run_dir.mkdir()
 
     record = runner_mod._cost_record(
-        outcome="crashed", run_dir=run_dir, void={"is_void": True, "reason": "crashed"}
+        outcome="crashed",
+        run_dir=run_dir,
+        void={"is_void": True, "reason": "crashed"},
+        card=None,
     )
     assert record["model"] is None
     assert record["provider"] is None

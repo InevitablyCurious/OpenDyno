@@ -1,7 +1,7 @@
 """WO-PAUSE-AFTER-GRADE — runner integration tests for the operator pause.
 
 These drive `_run_cell_impl` with the same fake-docker/fake-gate/fake-serve
-harness as test_challenge_budget_stop, stubbing `_run_operator_pause` (or the
+harness as test_challenge_cell_loop, stubbing `_run_operator_pause` (or the
 `_hold_for_operator` hold inside it) so no real node server boots. They assert
 the loop-level contract:
 
@@ -56,7 +56,7 @@ def _make_runner(
     return ChallengeRunner(
         task_dir=TASK_DIR,
         work_root=tmp_path / "work-root",
-        model="local-llm-proxy/okp-bench-worker",
+        model="local-llm-proxy/qwen3.6-35b-a3b-bench",
         progress=progress,
         pause_after_grade=pause_after_grade,
     )
@@ -147,7 +147,7 @@ def _patch_fake_docker(monkeypatch: pytest.MonkeyPatch) -> None:
 
         # The cell-start handshake probes (`_run_cell_impl`): the pinned worker
         # version and the window conftest's model registry declares for
-        # `local-llm-proxy/okp-bench-worker` (262144/32768).
+        # `local-llm-proxy/qwen3.6-35b-a3b-bench` (262144/32768).
         def health(self) -> dict:
             return {"healthy": True, "version": "2.7.0"}
 
@@ -155,7 +155,7 @@ def _patch_fake_docker(monkeypatch: pytest.MonkeyPatch) -> None:
             return [
                 {
                     "providerID": "local-llm-proxy",
-                    "modelID": "okp-bench-worker",
+                    "modelID": "qwen3.6-35b-a3b-bench",
                     "limit": {"context": 262144, "output": 32768},
                 }
             ]

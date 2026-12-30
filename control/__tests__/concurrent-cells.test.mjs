@@ -16,10 +16,8 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { campaignDirName, campaignTargetFor } from "../campaign.mjs";
 import {
   evictRun,
-  inFlightModels,
   liveRuns,
   newRunId,
   recordCellEnded,
@@ -27,7 +25,6 @@ import {
   runCount,
 } from "../run-ledger.mjs";
 import { readRunState } from "../runstate.mjs";
-import { openLaunchLog } from "../routes/run.mjs";
 
 import { HERE } from "./_shared.mjs";
 
@@ -81,8 +78,8 @@ test("RUN STATE: two live runs each block THEMSELVES — can_start is per run, t
   const root = mkdtempSync(join(tmpdir(), "conc-canstart-"));
   try {
     const runs = join(root, "runs");
-    const dirA = campaignDirName("m-a");
-    const dirB = campaignDirName("m-b");
+    const dirA = "cumulative-m-a";
+    const dirB = "cumulative-m-b";
     const logA = writeLiveCell(runs, dirA, "a-cell-a.log");
     const logB = writeLiveCell(runs, dirB, "b-cell-b.log");
 
@@ -128,8 +125,8 @@ test("RUN STATE: multiple live runs are listed NEWEST-STARTED-AT-FIRST, each key
   const root = mkdtempSync(join(tmpdir(), "conc-multi-"));
   try {
     const runs = join(root, "runs");
-    const dirA = campaignDirName("m-a");
-    const dirB = campaignDirName("m-b");
+    const dirA = "cumulative-m-a";
+    const dirB = "cumulative-m-b";
     // A started a minute ago, B just started: the ordering is by started_at,
     // newest first. The log mtimes are set the OTHER way (A's log fresh, B's
     // old) so a regression to mtime ordering would fail.
@@ -180,163 +177,8 @@ test("RUN STATE: multiple live runs are listed NEWEST-STARTED-AT-FIRST, each key
 
 // ── the N-slot ledger ───────────────────────────────────────────────────────
 
-test("RUN-LEDGER: N slots are tracked at once; finishing one frees its model only when it was the last", () => {
-  const recs = [
-    makeLauncher({ model: "m-x", sequence_index: 0 }),
-    makeLauncher({ model: "m-x", sequence_index: 1 }),
-    makeLauncher({ model: "m-y", sequence_index: 2 }),
-    makeLauncher({ model: "m-z", sequence_index: 3 }),
-  ];
-  const N = recs.length;
-  try {
-    for (const r of recs) registerRun(r);
-    assert.equal(runCount(), N, "every concurrent cell holds its own slot");
-    assert.equal(liveRuns().length, N);
-    assert.deepEqual(
-      [...inFlightModels()].sort(),
-      ["m-x", "m-y", "m-z"],
-      "in flight is the DISTINCT models, not one entry per run",
-    );
-
-    // Finish one of the two m-x runs: m-x is STILL in flight — its sibling lives.
-    // The ledger is UNBOUND here (no initLedger in this file): recordCellEnded
-    // has nothing durable to merge → false, but the cache slot is evicted all
-    // the same, which is what these pure-cache assertions read.
-    assert.equal(recordCellEnded(recs[0].run_id, null, { reason: "ended" }), false);
-    assert.equal(runCount(), N - 1);
-    assert.deepEqual([...inFlightModels()].sort(), ["m-x", "m-y", "m-z"]);
-
-    // Finish the UNIQUE m-y run: its model drops out at once, and only it.
-    assert.equal(recordCellEnded(recs[2].run_id, null, { reason: "ended" }), false);
-    assert.equal(runCount(), N - 2);
-    assert.deepEqual(
-      [...inFlightModels()].sort(),
-      ["m-x", "m-z"],
-      "a finished model with no live sibling is no longer in flight; the others are untouched",
-    );
-  } finally {
-    for (const r of recs) evictRun(r.run_id);
-  }
-  assert.equal(runCount(), 0, "module state leaves no residue for the next test");
-});
-
 // ── the cell's ordinal: the campaign log's own length ───────────────────────
-
-test("CAMPAIGN: the target's sequence_index is the recorded log's length — a restart re-derives it, never re-issues it", async () => {
-  const root = mkdtempSync(join(tmpdir(), "conc-ordinal-"));
-  try {
-    const runs = join(root, "runs");
-    const dir = campaignDirName("m-a");
-    mkdirSync(join(runs, dir), { recursive: true });
-    const manifestArg = join(runs, dir, "manifest.json");
-
-    // A fresh campaign: no manifest yet, so this click appends cell 0.
-    const fresh = await campaignTargetFor({ model: "m-a", kind: "local" }, runs);
-    assert.equal(fresh.manifest_arg, manifestArg);
-    assert.equal(fresh.sequence_index, 0, "no recorded log means the first click is ordinal 0");
-
-    // One cell recorded — and a STALE current_index, which is exactly what made
-    // a restart re-issue an index: the control plane used to seed a cursor from
-    // it, and a --sequence-index run never advanced it. The log's own length is
-    // the ordinal the harness will stamp.
-    writeFileSync(manifestArg, JSON.stringify({
-      created_at: "2026-09-20T00:00:00Z",
-      current_index: 0,
-      schedule: [{ sequence_index: 0, variant: "a" }],
-      session_records: [{ sequence_index: 0 }],
-    }));
-
-    const first = await campaignTargetFor({ model: "m-a", kind: "local" }, runs);
-    assert.equal(first.sequence_index, 1, "the next append is the log's length, never a stored counter");
-    assert.equal(
-      (await campaignTargetFor({ model: "m-a", kind: "local" }, runs)).sequence_index,
-      1,
-      "a second read of the same durable state answers the same thing — there is no cursor to carry",
-    );
-
-    // The harness appends; the next click follows the grown log.
-    writeFileSync(manifestArg, JSON.stringify({
-      schedule: [{ sequence_index: 0 }, { sequence_index: 1 }],
-      session_records: [{ sequence_index: 0 }, { sequence_index: 1 }],
-    }));
-    assert.equal(
-      (await campaignTargetFor({ model: "m-a", kind: "local" }, runs)).sequence_index,
-      2,
-      "each click appends one cell and the next click reads the grown log",
-    );
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
 
 // ── two launches in the same second ──────────────────────────────────────────
 
-test("LAUNCH LOG: models started in the same second each get a log of their own", async () => {
-  // Every model's campaign starts at cell 0, and the name carries seconds: the
-  // second start used to append to the first one's log.
-  const dir = mkdtempSync(join(tmpdir(), "launch-log-"));
-  try {
-    const opened = await Promise.all([openLaunchLog(dir, "a", 0), openLaunchLog(dir, "a", 0)]);
-    await Promise.all(opened.map((o) => o.fh.close()));
-    assert.notEqual(opened[0].logPath, opened[1].logPath);
-    for (const { logPath } of opened) assert.match(logPath, /\/a-cell-\d{8}T\d{6}-s0000\.log$/, "the name every reader looks for");
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
 // ── the start endpoint: ONE click = ONE run, source-pinned ───────────────────
-
-test("START: one request launches exactly ONE cell — no concurrency, no cursor, no plan band", () => {
-  const src = readFileSync(join(HERE, "routes", "run.mjs"), "utf8");
-  const start = src.indexOf('path: "/api/run/start"');
-  assert.notEqual(start, -1, "the /api/run/start route disappeared");
-  // The NEXT route after start bounds the slice: there is one path per route
-  // entry, so the following `path:` literal is the handler's end.
-  const end = src.indexOf('path: "/api/run/stop/preview"', start);
-  assert.notEqual(end, -1, "could not find the end of the start handler");
-  const handler = src.slice(start, end);
-
-  // 1. There is no batch: no count is parsed, nothing is refused for one, and
-  //    no loop launches more than the single cell this request is.
-  assert.doesNotMatch(handler, /concurrency/, "the handler must not read a cell count from the payload");
-  assert.doesNotMatch(handler, /bad_concurrency/, "no cell count means no count refusal");
-  assert.doesNotMatch(handler, /for \(let i = 0/, "a request is not a loop over cells");
-
-  // 2. The sequence cursor is gone: the harness appends the cell itself, so the
-  //    launcher allocates nothing and hands over no index or plan size.
-  assert.doesNotMatch(handler, /allocateSequenceIndex/, "the launcher allocates no index");
-  assert.doesNotMatch(handler, /"--sequence-index"/, "the harness assigns its own append ordinal");
-  assert.doesNotMatch(handler, /"--off-replicates"/, "there is no band to plan");
-  assert.doesNotMatch(handler, /"--on-budget"/, "there is no band to grow");
-  assert.doesNotMatch(handler, /offBand|recordedOffBand|no_baseline|on_band_mismatch/,
-    "the recorded-band refusals went with the band");
-
-  // 3. Exactly one process: the argv array is spawned once, as built.
-  const spawns = [...handler.matchAll(/spawn\(PYTHON/g)];
-  assert.equal(spawns.length, 1, `expected exactly one spawn, found ${spawns.length}`);
-  assert.match(handler, /spawn\(PYTHON, argv,/, "the one spawn takes the single argv array");
-  assert.match(
-    handler,
-    /argv\.push\("run", "--variant", variant\)/,
-    "the harness is told the variant and nothing about cell position or compaction",
-  );
-  assert.doesNotMatch(handler, /compactFlag|--compact|--no-compact/,
-    "compaction travels on BENCH_COMPACT_ABOVE, never as a launch flag");
-
-  // 4. One ledger slot, one durable record, keyed on this run's id.
-  assert.equal([...handler.matchAll(/registerRun\(\{/g)].length, 1, "one run, one ledger slot");
-  assert.match(handler, /run_id: runId/, "the slot is keyed on the control-plane run_id");
-  assert.match(handler, /sequence_index: sequenceIndex/, "the record carries the campaign's claim");
-
-  // 5. The response is the single-run shape the dashboard consumer reads — not
-  //    a per-cell runs[] array.
-  assert.match(handler, /sendJson\(res, 200, \{ ok: true, pid, log_path: logPath, tree_error \}\)/);
-  assert.doesNotMatch(handler, /\bruns,\n/, "no runs[] array in the response");
-
-  // 6. The pause is the SERVER's dev mode, never a request field.
-  assert.match(handler, /resolveDevMode\(\{ benchRoot: BENCH_ROOT \}\)/, "dev mode is read server-side");
-  assert.match(handler, /if \(devPause\) argv\.push\("--pause-after-grade"\)/);
-  assert.doesNotMatch(handler, /payload\.pauseAfterGrade/, "the pause never comes off the wire");
-});
-

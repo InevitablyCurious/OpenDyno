@@ -12,8 +12,7 @@
 //  - Binds 127.0.0.1 and has no --host flag; the dashboard is what may face a LAN.
 //  - Refuses writes from web pages and non-loopback Host names (lib/browser-guard.mjs).
 //  - No shell: every process is spawned from an argv array.
-//  - One run per model at a time, refused with a reason, never queued.
-//  - Only bench-eligible models (interactive proxy slots are refused).
+//  - A key goes into .env and never comes back out.
 //  - Every refusal carries its reason.
 //  - The event proxy only GETs /event; it never drives the session.
 //
@@ -30,7 +29,7 @@ import { args, BENCH_ROOT, RUNS_ROOT, PYTHON, initState } from "./state.mjs";
 import { reapPlayContainers } from "./play.mjs";
 import { startLivebuildLoop } from "./livebuild.mjs";
 import { routes as metaRoutes } from "./routes/meta.mjs";
-import { routes as rosterRoutes } from "./routes/roster.mjs";
+import { routes as providerRoutes } from "./routes/providers.mjs";
 import { routes as snapshotRoutes } from "./routes/snapshots.mjs";
 import { routes as runRoutes } from "./routes/run.mjs";
 import { routes as treeRoutes } from "./routes/tree.mjs";
@@ -50,7 +49,7 @@ initState();
 const routes = {};
 for (const r of [
   ...metaRoutes,
-  ...rosterRoutes,
+  ...providerRoutes,
   ...snapshotRoutes,
   ...runRoutes,
   ...treeRoutes,
@@ -101,7 +100,5 @@ server.listen(args.port, "127.0.0.1", () => {
   console.log(`bench control plane → http://127.0.0.1:${args.port}`);
   console.log(`  bench root : ${BENCH_ROOT}`);
   console.log(`  python     : ${PYTHON}${existsSync(PYTHON) ? "" : "  (MISSING)"}`);
-  console.log(`  proxy      : ${args.proxyUrl}`);
-  console.log(`  runtime    : ${args.runtimeUrl}`);
   console.log(`  events     : per running cell, on each cell's own serve port`);
 });

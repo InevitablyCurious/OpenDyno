@@ -574,18 +574,12 @@ def run_capture(
     repo_root = Path(__file__).resolve().parents[3]
     task_dir = repo_root / "task" / "backgammon"
 
-    saved_env = {
-        name: os.environ.get(name)
-        for name in (
-            "BENCH_CONTROL_PROXY_URL",
-            "BENCH_PROXY_PURPOSE",
-            *spec.env,
-        )
-    }
+    saved_env = {name: os.environ.get(name) for name in (*spec.env,)}
     for name, value in spec.env.items():
         os.environ[name] = value
     from harness.adapters.challenge import ChallengeRunner, ServeTransportError
-    from harness.model_catalog import worker_model_registry
+    from harness.model_card import use_card
+    from tests.conformance.shared.card import pretend_card
 
     pretend_model = PretendModel().start()
 
@@ -594,10 +588,7 @@ def run_capture(
     tmp_root = Path(tmp_handle.name)
     state: RigState | None = None
     try:
-        os.environ["BENCH_CONTROL_PROXY_URL"] = pretend_model.base_url
-        os.environ["BENCH_PROXY_PURPOSE"] = "pretend"
-        if hasattr(worker_model_registry, "cache_clear"):
-            worker_model_registry.cache_clear()
+        use_card(pretend_card(pretend_model.base_url))
 
         runner = ChallengeRunner(
             task_dir=task_dir,
@@ -605,7 +596,7 @@ def run_capture(
             model=MODEL,
             variant="a",
             compact_line=spec.compact_line,
-            proxy_base_url=pretend_model.base_url,
+            model_base_url=pretend_model.base_url,
             progress=None,
         )
         state = RigState(
@@ -655,8 +646,7 @@ def run_capture(
                         os.environ.pop(name, None)
                     else:
                         os.environ[name] = old
-                if hasattr(worker_model_registry, "cache_clear"):
-                    worker_model_registry.cache_clear()
+                use_card(None)
                 tmp_handle.cleanup()
 
 

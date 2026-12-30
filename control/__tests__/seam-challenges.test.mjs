@@ -48,14 +48,11 @@ test("CHALLENGES: an unknown id resolves to nothing, for the caller to refuse", 
   assert.equal(await findChallenge(BENCH, ""), null);
 });
 
-test("SEAM: the launch refuses an unknown challenge and pins the campaign", async () => {
-  // Both refusals are the validator's and the route's own words — pinned here
-  // so a rename cannot quietly drop either.
+test("SEAM: the launch refuses an unknown challenge and hands a known one to the run", async () => {
   const { readFileSync } = await import("node:fs");
   const validate = readFileSync(join(BENCH, "control", "lib", "validate.mjs"), "utf8");
   assert.match(validate, /challenge_unknown/);
   assert.match(validate, /challenge_not_runnable/);
   const run = readFileSync(join(BENCH, "control", "routes", "run.mjs"), "utf8");
-  assert.match(run, /challenge_pinned/);
-  assert.match(run, /env\.BENCH_TASK_DIR = challenge\.dir/);
+  assert.match(run, /BENCH_TASK_DIR: challenge\.dir/);
 });

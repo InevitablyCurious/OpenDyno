@@ -25,8 +25,8 @@ from harness.adapters.docker_worker import (
 )
 from harness.egress import EGRESS_VARIANT_UPSTREAM_ENV
 
-TEST_PROXY_BASE_URL = "http://host.docker.internal:8789/api/v1"
-TEST_PROXY_TOKEN = "test-ephemeral-token"
+TEST_MODEL_UPSTREAM = "http://host.docker.internal:8789"
+TEST_MODEL_KEY = "test-ephemeral-token"
 
 
 def _egress_cfg(*, worktree: Path, variant: str = "a") -> DockerCellConfig:
@@ -34,8 +34,8 @@ def _egress_cfg(*, worktree: Path, variant: str = "a") -> DockerCellConfig:
         worktree=worktree,
         variant=variant,
         container_name="bench-cell-sidecar-restart",
-        proxy_base_url=TEST_PROXY_BASE_URL,
-        proxy_token=TEST_PROXY_TOKEN,
+        model_upstream=TEST_MODEL_UPSTREAM,
+        model_key=TEST_MODEL_KEY,
         egress_host="bench-egress-sidecar-restart",
     )
 

@@ -86,7 +86,7 @@ const HARNESS_SCRIPT = /run_cumulative\.py/;
 /**
  * The cell address recoverable from a harness's command line:
  * { run_dir, sequence_index, variant, model }, each null when absent.
- * run_dir comes from the --manifest path, which campaign.mjs builds as
+ * run_dir comes from the --manifest path, which run-folder.mjs builds as
  * <runsRoot>/<run_dir>/manifest.json — so the run_dir is what sits between
  * the runs root and the manifest name. variant comes from --variant, model from
  * --model. sequence_index is always null: the harness assigns it at append
@@ -162,7 +162,7 @@ export async function findHarnessProcs({ runDir } = {}) {
 /**
  * The run directory a cell log writes into, read from the log's own PROGRESS
  * paths. null when the log has not named one yet (early, not orphaned). The run
- * dir is a path (<tree>/<substrate>/<router>/<provider>/<model>), not a name.
+ * dir is a path (<tree>/<provider>/<model>/run-<n>), not a name.
  */
 export function runDirOf(text) {
   const s = String(text ?? "");
@@ -172,8 +172,8 @@ export function runDirOf(text) {
   const anchored = /\/runs\/([^\s]+?)\/(?:sessions|variantA|variantB|variantUNKNOWN)\//.exec(s);
   if (anchored) return anchored[1];
 
-  // 2. Tree-shaped: a fixed five segments under the tree.
-  const tree = /\/runs\/(\d{9,11}\/[^/]+\/[^/]+\/[^/]+\/[^/]+)\//.exec(s);
+  // 2. A run folder under its tree (run-folder.mjs).
+  const tree = /\/runs\/(\d{9,11}\/[^\s/]+\/[^\s/]+\/run-\d+)\//.exec(s);
   if (tree) return tree[1];
 
   // 3. Legacy flat layout: one segment under the runs root.

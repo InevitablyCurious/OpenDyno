@@ -15,6 +15,7 @@ from harness.cumulative.types import PhaseGroup, SessionRecord
 # executes.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import run_cumulative  # noqa: E402
+from tests._model_card import make_card  # noqa: E402
 
 
 def _cell_result() -> Any:
@@ -84,8 +85,9 @@ def _build_runner(module: Any, tmp_path: Path, *, runs_dir: Path | None = None) 
     runner._runs_dir = runs_dir
     runner._task_dir = tmp_path / "task"
     runner._task = "backgammon"
-    runner._proxy_base_url = "http://127.0.0.1:11434/v1"
-    runner._proxy_token = "proxy-token-value"
+    runner._card = make_card("openrouter/tencent/hy3")
+    runner._model_key = "the-endpoints-key"
+    runner._spend_limit_usd = None
     runner._progress = lambda message: None
     runner._repo_root = tmp_path
     runner._run_manifest_base_path = str(runs_dir / "manifest.json")

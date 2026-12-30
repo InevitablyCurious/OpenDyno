@@ -109,7 +109,7 @@ def test_the_worker_config_turns_off_background_compaction_only() -> None:
     config = build_worker_opencode_config(
         model=QWEN,
         reasoning_effort=None,
-        proxy_base_url=None,
+        model_base_url=None,
         gates_dir="/g",
         golden_dir="/x",
         plugin_entry="/opt/bench/memory-plugin.js",
@@ -125,7 +125,7 @@ def test_the_worker_config_turns_off_background_compaction_only() -> None:
     assert "plugins" not in build_worker_opencode_config(
         model=QWEN,
         reasoning_effort=None,
-        proxy_base_url=None,
+        model_base_url=None,
         gates_dir="/g",
         golden_dir="/x",
     ), "a variant A cell lists no plugin at all"
@@ -276,8 +276,8 @@ def _stats(**over: Any) -> _OpencodeRunStats:
 def _cell(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, exhaust_phase: str
 ) -> tuple[Any, dict[str, int], list[str]]:
-    from tests.test_challenge_budget_stop import REAL_CHECK, _patch_fake_docker
-    from tests.test_challenge_budget_stop import _make_runner as make
+    from tests.test_challenge_cell_loop import REAL_CHECK, _patch_fake_docker
+    from tests.test_challenge_cell_loop import _make_runner as make
 
     runner = make(tmp_path)
     _patch_fake_docker(monkeypatch)

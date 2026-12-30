@@ -671,6 +671,33 @@ def test_helpers_turn_metrics_keeps_the_flat_aggregate_and_yields_per_helper() -
     }
 
 
+def test_a_helpers_tokens_are_the_sum_of_its_calls_and_no_price_is_not_free() -> None:
+    """The numbers of a real helper (Qwen on opencode 2.7.0): five calls, 9,472 input
+    tokens together, 5,140 of them in the largest one."""
+    client = _FakeServeClient()
+    client.metrics_by_session["ses_h1"] = {
+        "turns": 5,
+        "input_tokens": 5_140,
+        "output_tokens": 415,
+        "reasoning_tokens": 159,
+        "cache_read_tokens": 23_849,
+        "cache_write_tokens": 0,
+        "billed": {
+            "input_tokens": 9_472,
+            "output_tokens": 415,
+            "reasoning_tokens": 159,
+            "cache_read_tokens": 23_849,
+            "cache_write_tokens": 0,
+        },
+        "cost_usd": 0.0,
+    }
+    totals, per_helper = _helpers_turn_metrics(client, ["ses_h1"])
+    assert totals["input_tokens"] == per_helper["ses_h1"]["input"] == 9_472
+    assert totals["turns"] == per_helper["ses_h1"]["turns"] == 5
+    assert totals["total_tokens"] == 9_472 + 415 + 159 + 23_849
+    assert "cost_usd" not in per_helper["ses_h1"]
+
+
 def _stub_helper(helper_id: str, *, state: str = "finished") -> SimpleNamespace:
     return SimpleNamespace(
         id=helper_id,

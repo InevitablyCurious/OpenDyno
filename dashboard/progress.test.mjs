@@ -86,6 +86,7 @@ test("PROGRESS: the line of words, for every way a run can stand", () => {
   assert.equal(say(ended("stopped"), "complete"), "Stopped in phase 2 of 14");
   assert.equal(say(ended("crashed"), "failed"), "Crashed in phase 2 of 14");
   assert.equal(say(ended("error_cap"), "complete"), "Ended in phase 2 of 14");
+  assert.equal(say({ ...ended("failed"), reason: "spend_limit" }, "complete"), "Spend limit, phase 2 of 14");
   assert.equal(say(ended("passed"), "complete"), "All 14 phases passed");
   assert.equal(say(small({ tries: small().tries.slice(0, 3), open: null })), "Passed phase 1 of 14");
   assert.equal(say(small({ open: null })), "Fixing phase 2 of 14", "its checks failed: the next thing is the fix, not a pass");

@@ -10,6 +10,7 @@ from pathlib import Path
 
 from harness.adapters.challenge import ChallengeRunner
 from harness.adapters.docker_worker import worker_config_host_dir
+from tests._model_card import TEST_MODEL
 
 TASK_DIR = Path(__file__).resolve().parents[1] / "task" / "backgammon"
 
@@ -20,7 +21,7 @@ def test_settings_file_is_written_outside_the_worktree(tmp_path: Path) -> None:
     runner = ChallengeRunner(
         task_dir=TASK_DIR,
         work_root=tmp_path / "work-root",
-        model="openrouter/anthropic/claude-opus-4.8",
+        model=TEST_MODEL,
     )
 
     runner._write_worker_permission_config(worktree=worktree)

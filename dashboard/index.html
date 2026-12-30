@@ -6,25 +6,15 @@
 <title>OpenDyno</title>
 <!--
 ─────────────────────────────────────────────────────────────────────────────
- BENCH BOARD v2 — LONGITUDINAL FRAME
+ OPENDYNO BOARD
 
- ONE QUESTION THIS BOARD ANSWERS:
-   does a growing memory corpus make the SAME local model finish the SAME
-   build in fewer turns, fewer tokens and less time — and at which B run
-   does that stop being true?
+ One run at a time on screen: how far it is, what it does, what is still wrong, and
+ what it cost. Every run keeps one line in RUNS. The board never sets two runs
+ against each other: that is the work of whoever ran them (docs/comparing.md).
 
-   IT USED TO SAY "at what corpus size". The board cannot answer that: the
-   producer of the per-cell corpus delta was deleted in the recall-only pivot
-   (2026-08-14) and nothing on disk carries the corpus level at recall time.
-   The curve is indexed by B RUN, which is a fact the board holds. Restoring
-   a corpus axis is new instrumentation — not a re-render.
-
- TWO AXES, NEVER BLENDED (hard rule):
-   CORRECTNESS  phases passed, checks failing → PROGRESS
-   EFFICIENCY   turns · tokens · wall time    → BASELINES
- They are never multiplied, averaged or collapsed into a score. A B run CAN be faster AND worse — the last A cell
- was FAIL with 25 failed gates — and a layout that makes faster-and-worse read
- as a win is a broken layout.
+ TWO AXES, NEVER BLENDED:
+   CORRECTNESS  steps passed, checks failing    → PROGRESS, RUNS
+   EFFICIENCY   cost · turns · tokens · time    → RUNS
 
  JSON CONTRACT v2.0 — what this board consumes. Diff against contract.mjs and
  against what the backend actually emits.
@@ -35,9 +25,8 @@
                  chunk{current,total}, attempt{current,max}, turns,
                  session_turns, tokens{input,output}, state,
                  session_id, log_silent_s, terminal_status }
-   stack:      { id, baseline, runs[], metrics{turns,tokens,seconds}, state }
-                 baseline = the ONE A cell. n=1 BY DESIGN, never a
-                 distribution. runs[] = B cells in sequence order.
+   results:    [{ run, provider, model, harness, step, steps, passed, cost_usd,
+                 tokens, turns, seconds, fingerprint, ... }]
    provenance: { attestation, policy_version, policy_anchor_status,
                  worker_image_fp, leader_fp, corpus, seed }
    wall:       { gates:[{id,req,title,a,b,...}], totals:{a,b} }
@@ -276,28 +265,6 @@ a:hover{color:var(--type)}
    checked occasionally and glanced past the rest of the time. */
 .tag.dim{color:var(--dim);border-color:var(--hairline);font-weight:400;letter-spacing:.06em}
 
-/* ── WO-CHUNKVIS-1: the build strip ──────────────────────────────────────
-   Which of the five build chunks landed. Display only; nothing gates on it.
-
-   NO OFF-HUE HERE, DELIBERATELY. `--danger` is reserved for gate failure,
-   regression and a LAN-exposed hold. A chunk
-   that died is none of those — it is a build fact, not a verdict — so the
-   states separate by WEIGHT and RULE instead, which also keeps them legible
-   in greyscale the way every other rule-based mark on this board is. */
-.bc-strip{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:5px}
-.bc-kick{font:700 10px var(--font);letter-spacing:.16em;color:var(--dim)}
-.bc{font:400 11.5px var(--font);letter-spacing:.04em;white-space:nowrap;color:var(--dim)}
-.bc.complete{color:var(--check)}
-/* The one that broke: full weight plus a rule under it, so it is findable at a
-   glance in a column of otherwise dim ticks. */
-.bc.died{color:var(--fg);font-weight:700;border-bottom:2px solid var(--fg);padding-bottom:1px}
-.bc.not_reached{color:var(--dim)}
-/* The claim contradicted by the file it owns. Words carry this, not colour. */
-.bc-warn{
-  font:400 11px/1.5 var(--font);color:var(--fg);
-  border-left:2px solid var(--fg);padding-left:7px;margin-top:4px;
-}
-
 /* segmented control — the curve's metric + scope switches */
 .seg{display:flex;border:1px solid var(--border-strong);border-radius:var(--radius-sm);overflow:hidden;flex:none}
 .seg button{
@@ -346,7 +313,7 @@ a:hover{color:var(--type)}
 .btn.destroy{color:var(--danger);border-color:var(--danger)}
 .btn.destroy:hover:not(:disabled){background:var(--danger);color:var(--bg)}
 .btn.sm{font-size:11px;padding:3px 8px}
-/* THE SELECTED SOURCE. Marks the ONE baseline row whose record the DATA FEED
+/* THE SELECTED SOURCE. Marks the one row whose record the DATA FEED
    card is showing, so "which record am I reading" is answerable from the list
    as well as from the card. Filled rather than outlined — it is a state, not an
    offer, and it is the control that returns the card to the live cell. */
@@ -433,13 +400,8 @@ a:hover{color:var(--type)}
   max-width:46ch;
 }
 
-/* ── LAUNCH CHECKLIST (BASELINE · 4) ─────────────────────────────────────────
-   The glyph carries the state and colour only reinforces it, so the list reads
-   in greyscale and without colour vision. `unobserved` is deliberately NOT
-   green: a row nobody measured must never look like a row that passed. */
-.ck-head{display:block;font:700 11px var(--font);letter-spacing:.16em;color:var(--dim);margin:0 0 12px}
-.ck-head.ok{color:var(--accent)}
-.ck-head.bad{color:var(--danger)}
+/* ── THE LAUNCH ── the glyph carries the state and colour only reinforces it, so the
+   list reads in greyscale and without colour vision. */
 .ck-list{display:flex;flex-direction:column;gap:2px}
 .ck-row{
   display:grid;grid-template-columns:16px minmax(140px,auto) 1fr;
@@ -451,7 +413,7 @@ a:hover{color:var(--type)}
 .ck-pass{color:var(--accent)}
 .ck-fail{color:var(--danger)}
 .ck-pending{color:var(--dim)}
-.ck-unobs{color:var(--dim)}
+
 /* The only moving thing on the card, and only while a row is actually working. */
 .ck-spin{
   width:10px;height:10px;border-radius:50%;
@@ -464,9 +426,9 @@ a:hover{color:var(--type)}
 .ck-label{font:400 13px var(--font);color:var(--type)}
 .ck-row.ck-pending .ck-label{color:var(--dim)}
 .ck-row.ck-running .ck-label{color:var(--type)}
-.ck-row.ck-unobserved .ck-label{color:var(--dim)}
+
 .ck-row.ck-pass .ck-label{color:var(--type)}
-.ck-src{font:400 11px var(--font);color:var(--dim);white-space:nowrap}
+
 .ck-detail{grid-column:2 / -1;font:400 11.5px/1.5 var(--font);color:var(--dim);word-break:break-word}
 .ck-row.ck-fail .ck-detail{color:var(--danger)}
 
@@ -479,19 +441,7 @@ a:hover{color:var(--type)}
   border:1px solid var(--border-strong);border-radius:var(--radius-sm)}
 .fx-head{font:700 10px var(--font);letter-spacing:.16em;color:var(--dim)}
 .fx-row{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
-/* the challenge step: one row per challenge, unrunnable ones shown with why */
-.cl-row{display:flex;align-items:flex-start;gap:9px;padding:8px 10px;border:1px solid var(--line);border-radius:4px;margin-bottom:6px;cursor:pointer}
-.cl-row.on{border-color:var(--ok);background:var(--panel2)}
-.cl-row.blocked{cursor:not-allowed;opacity:.62}
-.cl-row:focus-visible{outline:2px solid var(--ok);outline-offset:1px}
-.cl-dot{color:var(--dim);line-height:1.35}
-.cl-row.on .cl-dot{color:var(--ok)}
-.cl-body{display:flex;flex-direction:column;gap:2px;min-width:0}
-.cl-name{font:600 12px var(--font);color:var(--fg)}
-.cl-tag{font:500 10px var(--font);letter-spacing:.08em;color:var(--dim)}
-.cl-meta{font:400 11px var(--font);color:var(--dim);overflow-wrap:anywhere}
-.cl-note{font:400 11px var(--font);color:var(--dim);padding:6px 0}
-.cl-note.bad{color:var(--bad)}
+
 /* Which checks this one press repairs — a stale image trips several at once. */
 .fx-fixes{font:400 10.5px/1.55 var(--font);color:var(--dim)}
 /* A tool that cannot run says why, right here. Shown rather than hidden: a
@@ -681,16 +631,6 @@ a:hover{color:var(--type)}
 .ledger-lead{display:flex;flex-direction:column;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--hairline)}
 .muted-box{padding:8px 10px;border:1px solid var(--danger);border-radius:var(--radius-sm)}
 
-/* THE FREEZE REFUSAL. Rendered where the click happened, because a refusal the
-   operator cannot see is a swallowed error no matter where it was logged. The
-   server's own prose is shown verbatim — this surface never paraphrases it. */
-.freeze-refusal{display:flex;flex-direction:column;gap:5px;padding:10px 12px;border:1px solid var(--danger);border-radius:var(--radius-md)}
-.fr-head{font:700 10.5px var(--font);letter-spacing:.16em;color:var(--danger)}
-.fr-code{font:700 12px var(--font);color:var(--fg)}
-.fr-reason{font:400 var(--fs-body)/1.5 var(--font);color:var(--fg);white-space:pre-line}
-.fr-note{font:400 11.5px/1.45 var(--font);color:var(--dim)}
-
-
 /* CONTROL PLANE UNREACHABLE. Full-width, directly under the top bar, because
    it invalidates every write control on the board at once. Stated before the
    operator clicks rather than as a failure afterwards. */
@@ -712,90 +652,7 @@ a:hover{color:var(--type)}
    for a definition. */
 .modal-title{font:700 var(--fs-ident)/1.4 var(--font);color:var(--type)}
 
-/* ── THE [+ BASELINE] FLOW ─────────────────────────────────────────────────
-   Three steps, then the launch. ONE FRAME ON SCREEN AT A TIME — the design
-   sheet lays them side by side because it is a specimen of the sequence, not a
-   specimen of the dialog.
-
-   NARROWER THAN .modal, and fixed-height. At 920px a five-line question spans
-   the screen and the two controls drift to opposite corners, which reads as a
-   form rather than as a step. The min-height is what stops the footer jumping
-   as frames of different lengths replace each other: a BACK button that moves
-   between clicks gets misclicked, and on this flow a misclick costs the
-   operator their place in a three-step sequence. */
-.cmodal{width:min(620px,calc(100vw - 48px));padding:0}
-.cframe{display:flex;flex-direction:column;gap:11px;padding:var(--pad);min-height:420px}
-.chead{display:flex;align-items:baseline;gap:9px}
-/* The step label is the operator's position in the sequence. It is the
-   brightest thing in the header for that reason — "which of three am I on" is
-   the question a multi-step dialog most often fails to answer. */
-.cstep{font:700 10px var(--font);letter-spacing:.16em;color:var(--type)}
-.cframe.final .cstep{color:var(--check)}
-.cbranch{font:400 11px var(--font);color:var(--dim);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cclose{font:400 11px var(--font);color:var(--dim);background:none;border:none;cursor:pointer;padding:2px 4px}
-.cclose:hover{color:var(--fg)}
-
-.ctitle{font:700 14px/1.35 var(--font);color:var(--type)}
-.cbody{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0}
-.cnote{font:400 11.5px/1.5 var(--font);color:var(--dim)}
-.cframe.final{border-top:2px solid var(--check)}
-
-/* ONE SELECTABLE LINE, and the four states are distinguished by BORDER STYLE
-   as well as colour, so the flow is usable in greyscale and by a viewer with
-   colour vision deficiency — the same rule the variant vocabulary follows. */
-.cline{display:flex;align-items:baseline;gap:9px;border:1px solid var(--border);border-radius:var(--radius-sm);padding:7px 10px;min-width:0}
-.cline.off{cursor:pointer}
-.cline.off:hover{border-color:var(--border-strong);background:color-mix(in srgb, var(--fg) 4%, transparent)}
-.cline.on{border-color:var(--check);background:var(--bg-2);cursor:pointer}
-/* DEAD IS DIM AND UNHOVERABLE — it must not read as a control awaiting a click.
-   Its `meta` line carries the refusal, which is why the line is kept at all
-   rather than being hidden: the reason is the thing the operator needs. */
-.cline.dead{border-color:var(--hairline);color:var(--dim);cursor:not-allowed}
-.cline.ghost{border-style:dashed;border-color:var(--border)}
-.cglyph{flex:none;font:400 11.5px var(--font);color:var(--dim);width:12px}
-.cline.on .cglyph{color:var(--check)}
-.cline.dead .cglyph{color:var(--hairline)}
-.ctext{flex:1;display:flex;flex-direction:column;gap:1px;min-width:0}
-.ct{font:400 12.5px/1.35 var(--font);color:var(--fg);overflow-wrap:anywhere}
-.cline.dead .ct{color:var(--dim)}
-.cm{font:400 10.5px/1.4 var(--font);color:var(--dim);overflow-wrap:anywhere}
-
-/* THE MODEL LIST SCROLLS, THE FRAME DOES NOT. A dialog whose own height tracks
-   its longest list makes the footer controls move between steps. */
-.clist{display:flex;flex-direction:column;gap:5px;max-height:230px;overflow-y:auto;overscroll-behavior:contain;min-width:0}
-.cfilters{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.csearch,.cprov{font:400 12px var(--font);color:var(--fg);background:var(--bg);border:1px solid var(--border-strong);border-radius:var(--radius-sm);padding:6px 9px}
-.csearch{flex:1;min-width:140px}
-.cshown{font:400 10.5px var(--font);color:var(--dim);white-space:nowrap}
-
-/* THE KEY REPORT. Bordered like a statement, never like a field — there is no
-   input here and the block exists partly to make that obvious. */
-.ckey{display:flex;flex-direction:column;gap:3px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);padding:8px 10px;margin-top:4px}
-.ckey.on{border-color:var(--check)}
-.ckey.bad{border-color:var(--danger)}
-.ckey-head{font:700 10px var(--font);letter-spacing:.14em;color:var(--fg)}
-.ckey.bad .ckey-head{color:var(--danger)}
-.ckey-body{font:400 11.5px/1.45 var(--font);color:var(--fg);overflow-wrap:anywhere}
-.ckey-note{font:400 10.5px/1.45 var(--font);color:var(--dim)}
-
-/* THE FOOTER. BACK left, CTA right, and the CTA is the only filled control on
-   the frame — dismissing or retreating costs nothing, so neither may compete
-   visually with the choice that spends hours or freezes a file forever. */
-.cfoot{display:flex;align-items:center;gap:10px;padding-top:10px;border-top:1px solid var(--hairline)}
-.cback{font:400 11px var(--font);color:var(--dim);background:none;border:none;cursor:pointer;padding:4px 2px}
-.cback:hover{color:var(--fg)}
-.cta{font:700 10.5px var(--font);letter-spacing:.12em;color:var(--bg);background:var(--fg);border:1px solid var(--fg);border-radius:var(--radius-sm);padding:7px 12px;cursor:pointer}
-.cta.final{background:var(--check);border-color:var(--check);box-shadow:0 0 18px var(--glow)}
-/* DISABLED IS UNFILLED AND DASHED — it must not read as a button awaiting a
-   click, and the frame's own note says what it is waiting for. */
-.cta:disabled{background:transparent;color:var(--dim);border:1px dashed var(--border-strong);box-shadow:none;cursor:not-allowed}
-
-/* ── RUN CONTROL, RAISED ON ITS OWN ────────────────────────────────────────
-   The run control used to render ONLY inside the deleted profile inspector, so
-   the CONFIRM button and every refusal were unreachable unless a profile existed —
-   which is why [+ baseline] armed a run that could never be confirmed. It now
-   has its own dialog, raised only while there is something to confirm or a
-   refusal to read. Narrow, because it is one decision. */
+/* A dialog that asks one question. Narrow, because it is one decision. */
 .rmodal{width:min(640px,calc(100vw - 48px))}
 
 /* A CLOUD CELL IS BILLED, AND THE CONTROL THAT STARTS IT SAYS SO. Ruled top and
@@ -886,11 +743,9 @@ a:hover{color:var(--type)}
    Design 5b. Four states: idle · blocked (with the reason ON the control) ·
    live (confirm, naming what is abandoned) · starting (bounded counter). */
 
-.rrow{display:grid;grid-template-columns:74px minmax(0,1fr);gap:12px;align-items:center}
 /* A pinned subject is a STATEMENT, not a disabled select. It is drawn as text
    with its reason attached, so it never reads as a control awaiting unlock. */
 
-.rrow label{font:700 10.5px var(--font);letter-spacing:.16em;color:var(--dim)}
 /* A narrow-context advisory on a cloud model. It is a caveat, not a refusal:
    the model is offered and armable, and this states what the operator is
    accepting. Warm rather than red for that reason. */
@@ -908,9 +763,7 @@ a:hover{color:var(--type)}
    this one keeps the server's restatement on screen next to the button that
    acts on it, so the words and the click cannot drift apart. */
 /* RESET — the one destructive control on the board, so it is the one red button.
-   It sits in the BASELINES header beside [+ BASELINE]: that row is where an
-   operator changes what the bench holds, and pairing "add" with "clear" there
-   beats hiding the clear in the top bar. */
+   It sits in the head of RUNS: that card is what it clears. */
 .btn.blreset{color:var(--danger);border-color:var(--danger)}
 .btn.blreset:hover:not(:disabled){background:var(--danger);color:var(--bg);border-color:var(--danger)}
 .btn.blreset:disabled{color:var(--dim);border-color:var(--hairline);background:transparent}
@@ -930,8 +783,7 @@ a:hover{color:var(--type)}
 .rmodal .rm-wait{font:400 11.5px var(--font);color:var(--dim);padding:10px 0}
 .rmodal .rm-foot{display:flex;gap:8px;justify-content:flex-end;margin-top:2px}
 
-/* RESTORE — the history list. Sits left of [+ BASELINE] so the row reads
-   undo · add · clear. Amber rather than red: it recovers data, it never clears
+/* RESTORE — the history list. Amber rather than red: it recovers data, it never clears
    any, and colouring it like the destructive control would misstate that. */
 .btn.blrestore{color:var(--warn,#e0b34d);border-color:var(--warn,#e0b34d)}
 .btn.blrestore:hover:not(:disabled){background:var(--warn,#e0b34d);color:var(--bg);border-color:var(--warn,#e0b34d)}
@@ -1203,12 +1055,8 @@ a:hover{color:var(--type)}
 .delta.worse{color:var(--danger)}
 
 .ledger-empty{padding:18px;border:1px dashed var(--border-strong);border-radius:var(--radius-md);font:400 12.5px/1.6 var(--font);color:var(--dim)}
-/* THE STATS STRIP. It LEADS the card now — the baselines table sits under it,
-   the reverse of the order they used to be drawn in. The treatment is the same
-   one inverted: a 2px rule and the rounded bleed move to the BOTTOM and TOP of
-   the block respectively, so the block still reads as a readout rather than a
-   peer row. The --bg ground against its peers' --bg-2 is what does most of
-   that work and is unchanged. */
+/* THE STATS STRIP leads the card, the runs sit under it. The --bg ground against its
+   peers' --bg-2 is what makes the block read as a readout rather than a peer row. */
 .ledger-lead{background:var(--bg);border-bottom:2px solid var(--fg);border-top:0;margin:calc(var(--pad) * -1) calc(var(--pad) * -1) 0;padding:12px var(--pad);border-radius:var(--radius-xl) var(--radius-xl) 0 0}
 /* EFFICIENCY and CORRECTNESS headline numbers — same size, side by side,
    never combined. The hard rule made typographic. */
@@ -1235,118 +1083,86 @@ a:hover{color:var(--type)}
 .snum.null{color:var(--dim)}
 .sep{color:var(--hairline);font:400 14px var(--font)}
 
-/* ── THE BASELINES CARD ───────────────────────────────────────────────────
-   One row per measured floor; that floor's B runs and its own frozen feeds
-   nested inside it.
+/* ── RUNS ── (panels/results.js) one line per run, the same nine columns throughout.
+   A line is a button: pressed, it shows its whole fingerprint. */
+.rs-cols,.rs-line{display:grid;grid-template-columns:132px minmax(0,1.5fr) 118px minmax(0,1.3fr) 74px 66px 60px 72px 84px;gap:14px;align-items:baseline;min-width:0;text-align:left}
+.rs-cols{font:400 11px/1 var(--font);color:var(--quiet);padding:9px 6px;border-bottom:1px solid var(--hairline)}
+.rs-line{width:100%;font:400 12.5px/1.4 var(--font);color:var(--quiet);background:none;border:0;border-bottom:1px solid var(--hairline);padding:10px 6px;cursor:pointer}
+.rs-line:hover,.rs-line.open{background:color-mix(in srgb, var(--fg) 5%, transparent)}
+.rs-line:focus-visible{outline:2px solid var(--check);outline-offset:-2px}
+.rs-line>span,.rs-cols>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rs-model{color:var(--type)}
+.rs-model small{display:block;font:400 11px/1.4 var(--font);color:var(--quiet)}
+.rs-cost{color:var(--type);font-weight:700}
+.rs-ok{color:var(--check)}
+.rs-going{color:var(--link)}
+.rs-not{color:var(--quiet)}
+.rs-line.open{grid-template-rows:auto auto}
+.rs-line.open .rs-code{grid-column:1/-1;overflow:visible;white-space:normal;overflow-wrap:anywhere;color:var(--type)}
 
-   THE INDENT IS THE ARGUMENT, so it is drawn with a RULE rather than padding:
-   the drawer carries a left border, which is what makes "these runs belong to
-   that floor" survive a screenshot, a scroll, and greyscale. Padding alone
-   reads as a layout preference and can be mistaken for one. */
+/* START, in the bar: the one filled control up there. */
+.tb-start{font:700 11px var(--font);letter-spacing:.12em;color:var(--bg);background:var(--fg);border:1px solid var(--fg);border-radius:var(--radius-sm);padding:5px 14px;cursor:pointer}
+.tb-start:hover:not(:disabled){background:var(--check);border-color:var(--check)}
+.tb-start:disabled{color:var(--dim);background:none;border-color:var(--hairline);cursor:not-allowed}
 
-/* EIGHT COLUMNS, shared by the header and every baseline row so they cannot
-   drift. The design specimen's 26 / 210 / 74 / 1fr / 84 / 84 / 128, plus a
-   trailing auto track for [+ run] — the sheet shows no control because it is a
-   specimen of the layout, and the runs it describes have to start somewhere. */
-.blcols,.blrow{display:grid;grid-template-columns:26px minmax(0,1.3fr) 74px minmax(0,150px) minmax(0,130px) minmax(0,1.1fr) 70px auto;gap:10px;align-items:baseline;min-width:0}
-.blcols{font:700 10px/1 var(--font);letter-spacing:.14em;color:var(--dim);padding:9px 4px;border-bottom:1px solid var(--hairline)}
-.blcols>span,.blrow>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bl .ledger-head{align-items:center}
-/* THE SUBTITLE IS ONE LINE AND ELLIPSIZES. Wrapped, it pushes the count, the
-   serial chip and [+ BASELINE] onto a second row and the header stops reading as
-   a header — the same rule `.phead .sub` already applies for the same reason. */
-.bl .ledger-head .sub{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* The count sits next to the title, not in the rows: "how much has this bench
-   measured" is a property of the card. */
-.blcount{font:400 12px var(--font);color:var(--fg);white-space:nowrap}
-.blnew{white-space:nowrap}
+/* ── THE START SCREEN ── (panels/start.js) one screen, four short rows. Everything that
+   has to be read is --quiet or brighter; --dim is only for what can't be used yet. */
+.st{width:min(680px,calc(100vw - 32px));padding:20px 24px 22px;gap:0;overflow:visible}
+.st-top{display:flex;align-items:center;justify-content:space-between;padding-bottom:14px}
+.st-title{margin:0;font:700 16px/1.3 var(--font);color:var(--type)}
+.st-row{padding:15px 0;border-top:1px solid var(--hairline)}
+.st-h{margin:0 0 9px;font:700 12px/1.3 var(--font);color:var(--type)}
+.st-seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.st-c,.st-b,.st-go,.st-plus{font:400 12.5px/1 var(--font);color:var(--quiet);background:none;border:1px solid var(--border-strong);border-radius:var(--radius-md);padding:11px 12px;cursor:pointer}
+.st-c:hover:not(:disabled),.st-b:hover:not(:disabled),.st-plus:hover:not(:disabled){color:var(--type);border-color:var(--fg)}
+.st-c.on{color:var(--type);border-color:var(--check);background:color-mix(in srgb, var(--fg) 13%, transparent)}
+.st-c:disabled,.st-b:disabled,.st-plus:disabled{color:var(--dim);border-color:var(--hairline);cursor:not-allowed}
+.st-c:focus-visible,.st-b:focus-visible,.st-go:focus-visible,.st-plus:focus-visible,.st-in:focus-visible,.st-x:focus-visible,.st-m:focus-visible{outline:2px solid var(--check);outline-offset:1px}
+.st-two,.st-three,.st-n,.st-key{display:grid;gap:10px;margin-top:13px;align-items:end}
+.st-two{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
+.st-three{grid-template-columns:minmax(0,1.4fr) minmax(0,1.1fr) minmax(0,1fr)}
+.st-add .st-three{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr)}
+.st-n{grid-template-columns:repeat(5,minmax(0,1fr))}
+.st-key{grid-template-columns:minmax(0,1fr) auto auto}
+.st-f{display:flex;flex-direction:column;gap:6px;min-width:0}
+.st-l{font:400 11.5px/1.2 var(--font);color:var(--quiet)}
+.st-v{font:400 14px/1.3 var(--font);color:var(--type)}
+.st-with{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+.st-in{width:100%;min-width:0;height:38px;font:400 13px/1.2 var(--font);color:var(--type);background:var(--bg);border:1px solid var(--border-strong);border-radius:var(--radius-md);padding:0 11px;text-align:left}
+.st-in::placeholder{color:var(--quiet);opacity:.6}
+.st-open{cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st-empty{color:var(--quiet)}
+.st-plus{width:38px;height:38px;padding:0;font-size:17px}
+.st-plus.on{color:var(--bg);background:var(--fg);border-color:var(--fg)}
+.st-add{display:flex;flex-direction:column;gap:12px;margin-top:13px;padding:2px 14px 14px;border:1px solid var(--border-strong);border-radius:var(--radius-md)}
+.st-add>.st-f{margin-top:12px}
+.st-add>.st-n{margin-top:0}
+.st-add>.st-b{align-self:flex-start}
+.st-pick{position:relative;min-width:0}
+/* Wider than its field: model names differ at their end. */
+.st-list{position:absolute;z-index:2;top:calc(100% + 4px);right:0;width:min(540px,calc(100vw - 80px));max-height:264px;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);border:1px solid var(--fg);border-radius:var(--radius-md);padding:4px;box-shadow:var(--shadow-raise)}
+.st-m{display:flex;align-items:baseline;justify-content:space-between;gap:12px;width:100%;font:400 12.5px/1.3 var(--font);color:var(--quiet);background:none;border:0;border-radius:var(--radius-sm);padding:8px;cursor:pointer;text-align:left}
+.st-m:hover,.st-m.on{color:var(--type);background:color-mix(in srgb, var(--fg) 13%, transparent)}
+.st-mid{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st-mp{flex:none;font-size:11px;color:var(--quiet)}
+.st-none{padding:9px 8px;font:400 12px/1.4 var(--font);color:var(--quiet)}
+.st-note{margin:11px 0 0;font:400 12px/1.5 var(--font);color:var(--quiet)}
+.st-add .st-note{margin:0}
+.st-ok{color:var(--check)}
+.st-warn{color:var(--warn)}
+.st-x{font:400 12px/1.3 var(--font);color:var(--quiet);background:none;border:0;padding:4px 6px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.st-x:hover:not(:disabled){color:var(--type)}
+.st-x:disabled{color:var(--dim);text-decoration:none;cursor:not-allowed}
+.st-limit{display:flex;align-items:center;gap:8px;max-width:200px}
+.st-err{margin:0 0 14px;padding:10px 12px;font:400 12.5px/1.5 var(--font);color:var(--type);border:1px solid var(--danger);border-radius:var(--radius-md)}
+.st-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:16px;border-top:1px solid var(--hairline)}
+.st-go{font-weight:700;letter-spacing:.1em;color:var(--bg);background:var(--fg);border-color:var(--fg);padding:12px 30px}
+.st-go:hover:not(:disabled){background:var(--check);border-color:var(--check)}
+.st-go:disabled{color:var(--dim);background:none;border-color:var(--hairline);cursor:not-allowed}
+.st-cmd{display:block;margin-top:14px;padding:10px 12px;font:400 12px/1.6 var(--font);color:var(--type);background:var(--bg);border-radius:var(--radius-md);overflow-wrap:anywhere}
+@media (max-width:640px){.st{padding:16px}.st-two,.st-three{grid-template-columns:minmax(0,1fr)}.st-n{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
-.blwrap{border-bottom:1px solid var(--hairline);min-width:0}
-.blwrap.open{background:var(--bg-2);border-bottom-color:var(--fg)}
-/* A RUNNING BASELINE SITS ON THE RAISED SURFACE while its peers sit on the
-   canvas — the same device the pinned floor uses. It is doing something; the
-   others have finished. No animation: a stopped board must never imply motion,
-   and a pulse here would be indistinguishable from one on a dead cell. */
-.blwrap.running{background:var(--bg-2)}
-/* The row is the click target for its contents, so it gets the pointer and a
-   hover — a control that expands must look like one. */
-.blrow{padding:10px 4px;cursor:pointer;font:400 12.5px/1.35 var(--font);color:var(--fg)}
-.blrow:hover{background:color-mix(in srgb, var(--fg) 5%, transparent)}
-.blcaret{color:var(--dim);font-size:11px}
-/* THE BASELINE ID IS THE ANCHOR of the row: full contrast, full weight, so a
-   six-row card scans by floor. */
-.blid{font-weight:700;color:var(--type)}
-.blkind{font:700 10.5px var(--font);letter-spacing:.1em;color:var(--fg)}
-/* CLOUD IS THE ONLY OFF-PALETTE MARK ON THIS ROW, and it is not --danger: a
-   cloud baseline is not a fault, it is a different substrate, and colouring it
-   with the failure hue would read as one. */
-.blkind.cloud{color:var(--link)}
-.blmodel{color:var(--fg)}
-.blstate{font:700 10.5px var(--font);letter-spacing:.12em;color:var(--fg)}
-/* THE ACTION CELL — [feed] then [+ run]. Right-aligned in its own track so the
-   buttons never shift with the width of the readout beside them, and READ IN
-   THAT ORDER: opening a record is the safe act and the common one; starting a
-   multi-hour cell is neither, so it sits furthest from the row being scanned. */
-.blact{display:flex;justify-content:flex-end;gap:8px;align-items:baseline}
-/* THE FEED MARK — a READOUT, never a control. It says whether the DATA FEED
-   card is showing this row's cell. Which cell that is, is the cell strip's
-   choice alone; the row only expands. */
-.blfeed{font:700 9.5px var(--font);letter-spacing:.14em;color:var(--dim);white-space:nowrap}
-.blfeed.on{color:var(--bg);background:var(--fg);border-radius:var(--radius-pill);padding:2px 8px}
-.blfeed.live{color:var(--type)}
-/* THE SELECTED ROW, marked on the row itself so "which record am I reading" is
-   answerable from the list without reading each right-hand cell. */
-/* THE SUPERSEDED GROUP — batches measured on something other than the current
-   code. Folded, dimmed, readable; never a floor. */
-.blsup{border-top:1px solid var(--hairline);margin-top:4px}
-.blsup-head{display:flex;align-items:baseline;gap:10px;padding:10px 4px;cursor:pointer;font:700 10.5px var(--font);letter-spacing:.12em;color:var(--dim)}
-.blsup-head:hover{background:color-mix(in srgb, var(--fg) 5%, transparent)}
-.blsup-head .note{font-weight:400;letter-spacing:0}
-.blsup .blwrap{opacity:.7}
-.blrow.feeding{background:color-mix(in srgb, var(--fg) 7%, transparent)}
-.blstate.running{color:var(--type)}
-.blstate.void{color:var(--danger)}
-/* Stopped at the context limit. Amber, not red: a result, not a fault. Allowed
-   to wrap — the 128px state column holds "CONTEXT" and "EXHAUSTED" on two lines
-   rather than clipping the word the row exists to show. */
-.blstate.exhausted,.blstate.ctx{color:var(--warn,#e0b34d);white-space:normal;line-height:1.25}
-/* THE VOID REASON AND THE LAUNCH REFUSAL, printed under the row they belong to.
-   Never a tooltip: a void floor's numbers look ordinary, so the sentence
-   explaining them has to be on screen beside them — and a disabled [+ run] that
-   does not say what it is waiting for is indistinguishable from a broken one. */
-.blwhy{padding:0 4px 10px 36px;font:400 11.5px/1.5 var(--font)}
-/* ── THE BATCH'S CELLS ── inside an open row: one line per cell of the batch,
-   void ones included (marked, never dropped). */
-.bccols,.bcrow{display:grid;grid-template-columns:62px 74px 80px minmax(170px,1.4fr) 64px 76px 76px minmax(120px,1fr);gap:10px;align-items:baseline;min-width:0}
-.bccols{font:700 10px/1 var(--font);letter-spacing:.14em;color:var(--dim);padding-bottom:5px;border-bottom:1px solid var(--hairline)}
-.bcrow{padding:6px 0;font:400 12px var(--font);color:var(--fg);border-bottom:1px solid var(--hairline)}
-.bccols>span,.bcrow>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bcseq{color:var(--type)}
-.bcrow.bc-void{opacity:.8}
-/* THE TWO SENTENCES THAT ARGUE THE NESTING. Side by side at equal weight,
-   because they are two halves of one claim. */
-/* Last block on the card now that the stat strip leads it, so the rule that
-   separated it from the strip below moves above it. */
-.blnest{display:flex;gap:22px;flex-wrap:wrap;padding:11px 4px;border-top:1px solid var(--border-strong);font:400 11.5px/1.5 var(--font);color:var(--dim)}
-.blnest>span{flex:1 1 300px;min-width:0}
 
-/* LEVEL 2 — the drawer: this floor's runs, then its own frozen record. */
-.blacc{padding:2px 0 12px 42px;border-left:1px solid var(--border-strong);margin-left:12px;display:flex;flex-direction:column;gap:14px;min-width:0}
-
-/* THE RUN TABLE, and the section headline above it. */
-.rsec{display:flex;flex-direction:column;gap:6px;min-width:0}
-.rsecline{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;min-width:0}
-/* BEST CARRIES ITS AXIS IN THE TEXT ("BEST −14 TURNS"), never bare: efficiency
-   and correctness are never blended, and an unqualified superlative is the
-   shortest possible way to break that. */
-.pbest{font:700 10.5px var(--font);letter-spacing:.12em}
-.rempty{padding:10px 0;font:400 11.5px/1.6 var(--font);color:var(--dim)}
-.rcols,.rrow{display:grid;grid-template-columns:26px 100px 108px minmax(0,1fr) 96px minmax(128px,auto);gap:10px;align-items:baseline;min-width:0}
-.rcols{font:700 10px/1 var(--font);letter-spacing:.14em;color:var(--dim);padding-bottom:5px;border-bottom:1px solid var(--hairline)}
-.rrow{padding:6px 0;font:400 12px var(--font);color:var(--dim);border-bottom:1px solid var(--hairline)}
-.rcols>span,.rrow>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rseq{color:var(--fg)}
-.rdetail{color:var(--dim)}
 /* ── DATA FEED ── one column, the full width. */
 /* THE CARD IS SHOWING A RECORD, SAID ON THE CARD. A frozen transcript and a
    live cell that has gone silent are identical in the rows, so the difference
@@ -1495,30 +1311,6 @@ a:hover{color:var(--type)}
 
 .note.bad{color:var(--bad,#c46a6a)}
 
-/* ── ROUTERS DRAWER (panels/routers.js) ────────────────────────────────────
-   Credentials are set here. The opener carries a dot when no key resolves, so a
-   missing capability is visible before it becomes a refusal. */
-.rt-card{border:1px solid var(--border-strong);border-radius:var(--radius-sm);padding:12px;margin-bottom:10px}
-.rt-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.rt-name{font:700 12px var(--font);color:var(--type)}
-.rt-badge{font:700 9px var(--font);letter-spacing:.12em;color:var(--dim);border:1px solid var(--border-strong);border-radius:2px;padding:1px 4px}
-.rt-var{font:400 10.5px var(--font);color:var(--dim)}
-.rt-note{font:400 11px/1.5 var(--font);color:var(--dim);margin-top:6px}
-.rt-status{margin:9px 0}
-.rt-state{font:700 10.5px var(--font);letter-spacing:.14em;display:block}
-.rt-set{color:var(--ok,#5fae7a)}
-.rt-unset{color:var(--warn,#c8a24a)}
-.rt-meta{font:400 10.5px/1.5 var(--font);color:var(--dim);display:block;margin-top:3px}
-.rt-form{display:flex;gap:6px;margin-top:8px}
-.rt-input{flex:1;font:400 12px var(--font);background:var(--bg);color:var(--type);border:1px solid var(--border-strong);border-radius:var(--radius-sm);padding:6px 8px}
-.rt-save{font:700 10.5px var(--font);letter-spacing:.1em;background:none;color:var(--type);border:1px solid var(--border-strong);border-radius:var(--radius-sm);padding:6px 10px;cursor:pointer}
-.rt-save:disabled{color:var(--dim);opacity:.6;cursor:not-allowed}
-.rt-result{font:400 10.5px/1.5 var(--font);margin-top:8px}
-.rt-result.ok{color:var(--ok,#5fae7a)}
-.rt-result.bad{color:var(--bad,#c46a6a)}
-.rt-empty{font:400 11.5px var(--font);color:var(--dim);padding:10px 0}
-.rt-empty.bad{color:var(--bad,#c46a6a)}
-
 /* ── STARTUP FEED (panels/startup.js) ──────────────────────────────────────
    Occupies the TUI grid until a real terminal frame paints, then yields.
 
@@ -1564,7 +1356,7 @@ a:hover{color:var(--type)}
    coloured dot. */
 .sfwhy{grid-column:2/-1;font:400 11px/1.5 var(--font);color:var(--dim)}
 /* THE REASON IS THE PAYLOAD — the publisher's own words, verbatim. This is the
-   line whose absence made the failed [+ baseline] click invisible, so it is
+   line whose absence made a failed start invisible, so it is
    never clipped, never truncated, and never behind an interaction. */
 .sfreason{grid-column:2/-1;font:400 11.5px/1.55 var(--font);color:var(--fg);white-space:pre-wrap}
 .sfreason.bad{color:var(--danger)}

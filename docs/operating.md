@@ -2,36 +2,46 @@
 
 ## Bring it up
 
-Install once and build the two images (see the [README](../README.md) quick start), then:
+`make start` does this for you ([setup.md](setup.md)). By hand, once everything is installed and the two images are built:
 
 ```bash
-.venv/bin/python scripts/bench_preflight.py --model <alias>   # GO, or NO-GO naming the fix
 node control/server.mjs                                        # control plane, http://127.0.0.1:8718
 (cd dashboard && docker compose up -d)                         # board, http://127.0.0.1:8717
 ```
 
-Preflight checks everything a run needs (images, grader tools, the model's endpoint, ports, disk) and refuses
-with the fix instead of letting a run fail halfway. The control plane is the only process that writes; the board
-only reads from it.
+Before every start OpenDyno checks what the run needs (images, grader tools, the model's endpoint and key, disk) and
+refuses with the fix instead of letting it fail halfway. `scripts/bench_preflight.py` asks the same by hand. The control
+plane is the only process that writes; the board only reads from it.
 
 ## Models
 
-A model is an alias with an OpenAI-compatible endpoint: local (oMLX, LM Studio, vLLM, llama.cpp behind a proxy)
-or cloud. The model alias and the compaction line are part of every cell's fingerprint, so a run on a different
-alias, or with a different compaction line, is a different baseline. The line is `BENCH_COMPACT_ABOVE`: a whole
-number from 1 to 99, or `off`, default 70. Once the session's context passes the line, OpenDyno compacts it
-before the next message; `off` never compacts. Every phase follows the same rule. Helpers are off by default
-(`BENCH_HELPERS`: `off`, or a whole number 1–8 at once); a run with helpers is its own fingerprint. The proxy's
-live context window and output limit are not in the
-fingerprint; a change there is outside what it can see. The README's quick start shows the local and cloud setup.
+A model is reached at any address that speaks the OpenAI API: a router, a vendor, or a server on your own machine. The
+**Provider List** on the start screen has OpenRouter and OrcaRouter; **+** adds your own providers and models, and they stay
+on the list (`config/providers.local.json`). Size and prices come from the provider's own list where it states them, and
+otherwise you type them in once. A **Custom API** is an address for one run.
+
+Keys go into `.env`, by hand or typed in on the start screen, and never come back out.
+
+Each run keeps a copy of its model's address, size and prices (`model-card.json`), so a price that changes later doesn't
+change an old result. Cost is every token at those prices. Thinking counts as output, and text from the cache costs its own
+price or, where the provider names none, what input costs. Without a price the cost stays empty and everything else is
+measured as usual.
+
+Two settings hold for every run and are part of its fingerprint. `BENCH_COMPACT_ABOVE`: a whole number from 1 to 99, or `off`,
+default 70. OpenDyno cleans up the session's context before every new step, and inside a step once the context is fuller than
+that; `off` never does. `BENCH_HELPERS`: `off` (the default) or how many helper agents may work at once, 1 to 8.
 
 ## Running
 
-- **`+ BASELINE`** starts variant A: pick local or cloud, the model and the challenge; the preflight checklist
-  runs before anything starts.
-- **`+ run`** on a baseline row starts variant B with the plugin baked into the worker image
-  ([variants](variants.md)).
-- **Stop** ends the running cell and tears its containers down. A cell that was stopped is counted as excluded.
+- **START** opens one screen: the model, the harness, the tools, and a spend limit if you want one. **Copy as command** gives
+  the same start for a terminal ([run.md](run.md)).
+- **One start is one run,** in a folder of its own, with one result. Several can go at once, also of the same model.
+- **A spend limit** ends the run once it has cost that much, helpers and clean-ups included. OpenDyno looks every half
+  minute and can only count calls that are finished, so a run can go over by the calls it is in the middle of. What it did
+  until then is kept as its result.
+- **Stop** ends the run on screen and tears its containers down. A stopped run is listed as stopped, not as a result.
+- **RUNS** has one line per run. Press a line for its whole fingerprint. Comparing them is up to you:
+  [comparing.md](comparing.md).
 
 ## Dev mode: checking the grader while it runs
 
@@ -65,10 +75,12 @@ preview first and need a confirmation. The board's history page reads the backup
 ## The settings drawer
 
 Refresh the worker image, the grader image, the control plane or the board; the custom tools; how much of the
-machine grading may use; dev mode; router credentials.
+machine grading may use; dev mode.
 
 ## Reference
 
+- [run.md](run.md): starting, following and stopping a run from the command line.
+- [comparing.md](comparing.md): how to compare runs yourself.
 - [env-vars.md](env-vars.md): every setting, with the line that reads it.
 - [live-stream.md](live-stream.md): the per-cell event record, `live.jsonl`.
 - [custom-tools.md](custom-tools.md): adding your own buttons to the board's tool drawer.

@@ -349,6 +349,31 @@ def last_assistant_message(messages: list) -> dict | None:
     return None
 
 
+def billed_tokens(messages: Any) -> dict[str, int]:
+    """Every token these messages were billed for, added up by kind.
+
+    A sum over all calls, clean-ups included: what a bill is made of. (The
+    ``input_tokens`` of :func:`extract_transcript_metrics` is the largest one
+    call sent, a measure of size.)
+    """
+    kinds = ("input", "output", "reasoning", "cache_read", "cache_write")
+    total = {f"{kind}_tokens": 0 for kind in kinds}
+    for message in _as_list(messages):
+        if not isinstance(message, dict):
+            continue
+        tokens = _message_tokens(message)
+        cache = tokens.get("cache")
+        cache = cache if isinstance(cache, dict) else {}
+        for kind in kinds:
+            value = (
+                cache.get(kind.removeprefix("cache_"))
+                if kind.startswith("cache_")
+                else tokens.get(kind)
+            )
+            total[f"{kind}_tokens"] += int(value or 0)
+    return total
+
+
 def extract_transcript_metrics(
     messages: list, output_cap: int = OPENCODE_OUTPUT_TOKEN_CAP
 ) -> dict:
@@ -461,6 +486,7 @@ def extract_transcript_metrics(
         "reasoning_tokens": reasoning_tokens,
         "cache_read_tokens": cache_read_tokens,
         "cache_write_tokens": cache_write_tokens,
+        "billed": billed_tokens(messages),
         "cost_usd": cost_usd,
         "provider_truncations": provider_truncations,
         "cap_cutoffs": cap_cutoffs,

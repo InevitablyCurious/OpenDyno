@@ -43,6 +43,7 @@ from .piece_git import (
     restore_worktree_from_snapshot,
     write_good_ledger,
 )
+from .spend import SPEND_LIMIT
 from .telemetry import _snapshot_state_hash
 
 if TYPE_CHECKING:
@@ -473,7 +474,6 @@ class PieceLoopMixin:
         self,
         run: _OpencodeRunStats,
         *,
-        observed_attempt_costs: list[float],
         turn_anomalies_all: list[dict[str, Any]],
         cell_cost_usd: float,
         session_id: str | None,
@@ -489,14 +489,13 @@ class PieceLoopMixin:
     ) -> tuple[float, str | None, int, int, int, int, int, int, int, int, float]:
         """Fold one piece rollback/restore drive into the cell's accumulators.
 
-        Mutates the two list accumulators in place and returns the updated
+        Mutates the list accumulator in place and returns the updated
         scalars in the order the caller unpacks them:
         ``(cell_cost_usd, session_id, input_tokens_total, output_tokens_total,
         reasoning_tokens_total, turns_total, provider_truncations_total,
         cap_cutoffs_total, cap_cutoffs_nudged_total, unmetered_turns_total,
         unmetered_turn_wall_total)``.
         """
-        observed_attempt_costs.append(run.cost_usd)
         if run.session_id:
             session_id = run.session_id
         turn_anomalies_all.extend(run.turn_anomalies)
@@ -520,14 +519,14 @@ class PieceLoopMixin:
         """The terminal verdict for a piece rollback/restore drive, or None.
 
         Mirrors the feedback drive's terminal checks: worker died / context
-        exhausted / budget stop / non-zero exit (outside harness-limit reasons).
+        exhausted / spend limit / non-zero exit (outside harness-limit reasons).
         """
         if run.killed_reason == WORKER_DIED:
             return ("FAIL", WORKER_DIED, WORKER_DIED)
         if run.context_exhausted:
             return ("FAIL", "CONTEXT_EXHAUSTED", CONTEXT_EXHAUSTED)
-        if run.budget_stop_detected:
-            return ("BUDGET_STOP", "BUDGET_STOP", "budget_stop_mid_attempt")
+        if run.spend_limit_reached:
+            return ("FAIL", "SPEND_LIMIT", SPEND_LIMIT)
         if (
             run.exit_code not in (0, None)
             and run.killed_reason not in _HARNESS_LIMIT_REASONS

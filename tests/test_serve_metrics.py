@@ -20,6 +20,7 @@ from harness.serve_client import (
     extract_transcript_metrics,
     founder_attach_command,
 )
+from harness.serve_transport import billed_tokens
 
 
 # ---------------------------------------------------------------------------
@@ -187,6 +188,7 @@ def test_extract_transcript_metrics_empty():
         "reasoning_tokens": 0,
         "cache_read_tokens": 0,
         "cache_write_tokens": 0,
+        "billed": billed_tokens([]),
         "cost_usd": 0.0,
         "provider_truncations": 0,
         "cap_cutoffs": 0,

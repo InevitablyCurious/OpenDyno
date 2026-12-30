@@ -4,10 +4,12 @@ Pure functions only -- no IO, no clock, no client -- so the ``turn.tokens``
 contract the dashboard draws can be pinned by unit tests without a serve.
 
 THE TWO NUMBERS MEAN DIFFERENT THINGS. ``serve_client.metrics()`` is
-session-CUMULATIVE for the whole session (``input_tokens`` a max, the other
-three sums; see :mod:`harness.serve_transport`). The live bar needs the spend
-this turn actually added, which is the delta against the previous completed
-turn of the SAME session -- normally the delta since the previous turn's snapshot.
+session-CUMULATIVE for the whole session. The live bar needs the spend this turn
+actually added, which is the delta against the previous completed turn of the SAME
+session -- normally the delta since the previous turn's snapshot.
+
+A spend is a SUM over calls: ``metrics()["billed"]``. The ``input_tokens`` beside it
+is the largest single call, a measure of size (:mod:`harness.serve_transport`).
 """
 
 from __future__ import annotations
@@ -26,6 +28,14 @@ TOKEN_FIELDS: tuple[str, ...] = (
 
 #: Category -> the ``serve_client.metrics()`` key it is read from.
 METRIC_KEYS: dict[str, str] = {field: f"{field}_tokens" for field in TOKEN_FIELDS}
+
+
+def spent(metrics: dict | None) -> dict:
+    """What all these calls were billed for, by kind."""
+    if not isinstance(metrics, dict):
+        return {}
+    billed = metrics.get("billed")
+    return billed if isinstance(billed, dict) else metrics
 
 
 def _as_int(value: Any) -> int:
@@ -47,9 +57,8 @@ def has_token_data(metrics: dict | None) -> bool:
 
 def metrics_to_cumulative(metrics: dict | None) -> dict:
     """Map a ``serve_client.metrics()`` dict onto the five categories + total."""
-    if not isinstance(metrics, dict):
-        metrics = {}
-    out = {field: _as_int(metrics.get(METRIC_KEYS[field])) for field in TOKEN_FIELDS}
+    counts = spent(metrics)
+    out = {field: _as_int(counts.get(METRIC_KEYS[field])) for field in TOKEN_FIELDS}
     out["total"] = sum(out[field] for field in TOKEN_FIELDS)
     return out
 

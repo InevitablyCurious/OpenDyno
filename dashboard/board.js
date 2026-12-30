@@ -265,7 +265,6 @@ function connect() {
 
 import { renderTopbar, renderProvenance } from "./panels/chrome.js";
 import { openReset, closeReset, isResetOpen } from "./panels/treereset.js";
-import { setRouterDraft } from "./panels/routers.js";
 import {
   debounced,
   graderWorkerTarget,
@@ -289,7 +288,7 @@ import { renderLiveView } from "./panels/liveview.js";
 import { bindProgress, paintPoint, renderProgress } from "./panels/progress.js";
 import { renderBuild, paintBuild } from "./panels/build.js";
 import { fitTopRow } from "./panels/fit.js";
-import { renderLedger, toggleBaselineRow, toggleSuperseded } from "./panels/ledger.js";
+import { renderResults, toggleResult } from "./panels/results.js";
 import {
   renderLive,
   paintFeed,
@@ -306,22 +305,16 @@ import {
 } from "./panels/live.js";
 import { renderCells, setSelectedCell, selectedCell, observeCellStrip, activeCell } from "./panels/cells.js";
 import {
-  openCreate,
-  closeCreate,
-  isCreateOpen,
-  createStep,
-  createSelection,
-  createForward,
-  createBack,
-  setCreateChallenge,
-  setCreateKind,
-  setCreateModel,
-  openCellConfirm,
-  setCreateQuery,
-  setCreateProvider,
-  setCreatePending,
-  setCreateRefusal,
-} from "./panels/create.js";
+  closeStart,
+  isStartOpen,
+  onStartChange,
+  openStart,
+  startAct,
+  startClickedElsewhere,
+  startEnter,
+  startEscape,
+  startField,
+} from "./panels/start.js";
 import { disarmStop } from "./panels/runstart.js";
 import {
   askDetach, cancelDetach, isDetachConfirming, paintTui, fitTui,
@@ -332,10 +325,7 @@ import { patch } from "./dom.js";
 import {
   doPreviewStop,
   doCommitStop,
-  doLoadRouters,
-  doSaveRouterKey,
   doToggleDevMode,
-  doLaunchBaseline,
   doLoadTools,
   doRunTool,
   doArchiveHistorical,
@@ -371,8 +361,8 @@ function render() {
   const view = cellView(board);
 
   // Panel order: which run; how far it is, first and whole on the first screen;
-  // the agent and its build beside each other; the batches (their cells, their
-  // floor and its B runs); the live cell; provenance.
+  // the agent and its build beside each other; every run with its result; the live
+  // cell; provenance.
   // patch() morphs the tree in place, so scroll, focus and selection survive.
   patch(root, `
     <div class="shell">
@@ -383,7 +373,7 @@ function render() {
         ${renderLiveView(view)}
         ${renderBuild(view)}
       </div>
-      ${renderLedger(view)}
+      ${renderResults(board)}
       ${renderLive(view)}
       ${renderProvenance(view)}
     </div>
@@ -454,12 +444,13 @@ function bindInteraction() {
   document.addEventListener("click", onClick);
   // Resizing changes the font size that fits 130 columns; refit while dragging.
   window.addEventListener("resize", () => { try { fitTopRow(); fitTui(); } catch { /* the board never dies for the mirror */ } });
-  // Run-form inputs. `change` covers the selects; `input` covers the typed
-  // fields (create query, tool args, the router key).
+  // `change` covers the selects; `input` covers the typed fields (the start screen,
+  // tool args).
   document.addEventListener("change", onRunSel);
   document.addEventListener("input", onRunSel);
   document.addEventListener("keydown", onKeydown);
   bindProgress();
+  onStartChange(render);
 }
 
 // ── ARCHIVED RUN VIEWS ── the client's own, so they live OUTSIDE the board.
@@ -530,7 +521,8 @@ export function followActiveCell(b, repaint) {
 }
 
 function onClick(e) {
-  const t = e.target.closest("[data-kind],[data-clearkinds],[data-feedtab],[data-bsource],[data-blevel],[data-bclear],#evjump,[data-tui-detach],[data-tui-detach-yes],[data-tui-cancel],[data-create-open],[data-create-cancel],[data-create-scrim],[data-create-next],[data-create-back],[data-create-kind],[data-create-challenge],[data-create-model],[data-create-baseline-continue],[data-create-accept],[data-baseline-expand],[data-superseded-toggle],[data-run-baseline],[data-feed-copy],[data-reset-open],[data-reset-confirm],[data-reset-cancel],[data-reset-scrim],[data-restore-open],[data-restore-pick],[data-restore-confirm],[data-restore-back],[data-restore-cancel],[data-restore-scrim],[data-preflight-fix],[data-tools-open],[data-tools-close],[data-tools-scrim],[data-tool-detail],[data-tool-run],[data-archive-historical],[data-router-save],[data-stop-open],[data-stop-confirm],[data-stop-cancel],[data-devmode-set],[data-gradertarget-set],[data-cell-pick]");
+  if (startClickedElsewhere(e.target)) render();
+  const t = e.target.closest("[data-kind],[data-clearkinds],[data-feedtab],[data-bsource],[data-blevel],[data-bclear],#evjump,[data-tui-detach],[data-tui-detach-yes],[data-tui-cancel],[data-feed-copy],[data-reset-open],[data-reset-confirm],[data-reset-cancel],[data-reset-scrim],[data-restore-open],[data-restore-pick],[data-restore-confirm],[data-restore-back],[data-restore-cancel],[data-restore-scrim],[data-preflight-fix],[data-tools-open],[data-tools-close],[data-tools-scrim],[data-tool-detail],[data-tool-run],[data-archive-historical],[data-stop-open],[data-stop-confirm],[data-stop-cancel],[data-devmode-set],[data-gradertarget-set],[data-cell-pick],[data-start],[data-start-open],[data-start-scrim],[data-result]");
   if (!t) return;
 
   if (t.dataset.feedtab) { setFeedTab(t.dataset.feedtab); render(); return; }
@@ -545,39 +537,18 @@ function onClick(e) {
   if (t.hasAttribute("data-tui-detach-yes")) { void detachTui(); return; }
   if (t.hasAttribute("data-tui-cancel")) { cancelDetach(); render(); return; }
 
-  // ── [+ BASELINE] ── pure selection held in panels/create.js; only launch
-  // reaches the network.
-  if (t.hasAttribute("data-create-open")) { openCreate(); render(); return; }
-  // The scrim closes the flow only when the scrim itself was clicked.
-  if (
-    t.hasAttribute("data-create-cancel")
-    || (t.hasAttribute("data-create-scrim") && e.target === t)
-  ) { closeCreate(); render(); return; }
-  if (t.hasAttribute("data-create-next")) { createForward(); render(); return; }
-  if (t.hasAttribute("data-create-back")) { createBack(); render(); return; }
+  // ── THE START SCREEN ── panels/start.js holds its state and does its own asking.
+  if (t.hasAttribute("data-start-open")) { openStart(); render(); return; }
+  if (t.hasAttribute("data-start")) { void startAct(t); return; }
+  if (t.hasAttribute("data-start-scrim")) { if (e.target === t) { closeStart(); render(); } return; }
 
-  if (t.dataset.createChallenge) {
-    setCreateChallenge(t.dataset.createChallenge);
-    render();
-    return;
-  }
-
-  if (t.dataset.createKind) { setCreateKind(t.dataset.createKind); render(); return; }
-  if (t.dataset.createModel) { setCreateModel(t.dataset.createModel); render(); return; }
-  if (t.hasAttribute("data-create-baseline-continue")) {
-    // Runs preflight, preview and start; results land on BASELINE · 4.
-    void doLaunchBaseline();
-    return;
-  }
-
-  // ── PREFLIGHT REFUSED → THE TOOL THAT FIXES IT ── the create dialog closes
+  // ── PREFLIGHT REFUSED → THE TOOL THAT FIXES IT ── the start screen closes
   // first (it would render over the drawer); nothing in it is left to decide.
   if (t.dataset.preflightFix) {
-    closeCreate();
+    closeStart();
     openTools({ focus: t.dataset.preflightFix, reason: t.dataset.preflightFixWhy || null });
     render();
     void doLoadTools();
-    void doLoadRouters();
     return;
   }
 
@@ -586,9 +557,7 @@ function onClick(e) {
     // Opening loads the registry immediately.
     openTools();
     render();
-    // Load both registries; the drawer shows tools and router keys.
     void doLoadTools();
-    void doLoadRouters();
     return;
   }
   if (t.hasAttribute("data-tools-close") || (t.hasAttribute("data-tools-scrim") && e.target === t)) {
@@ -610,8 +579,6 @@ function onClick(e) {
     void doArchiveHistorical();
     return;
   }
-
-  if (t.dataset.routerSave) { void doSaveRouterKey(t.dataset.routerSave); return; }
 
   // Debounced: a switch is a thing people double-tap.
 
@@ -659,18 +626,6 @@ function onClick(e) {
     return;
   }
 
-  if (t.dataset.runBaseline) {
-    // [+ run] is the B variant: model and substrate come off the baseline row, and it
-    // enters the same confirm frame as a baseline, so its compaction setting is
-    // visible.
-    openCellConfirm({
-      model: t.dataset.runModel,
-      kind: t.dataset.runKind,
-      variant: "b",
-    });
-    render();
-    return;
-  }
   // ── RUN STRIP ── which run the board is about, selected by its cell address
   // (`<run_dir>::<seq>`), so an ARCHIVED run selects like any other. Local view
   // state plus at most one read: it starts nothing. The selection is immediate;
@@ -695,15 +650,9 @@ function onClick(e) {
     render();
     return;
   }
-  // ── BASELINES CARD ── checked after the buttons inside rows, so [+ run] never
-  // also toggles its row. A row expands; which cell the page shows is the cell
-  // strip's job alone.
-  if (t.dataset.supersededToggle) { toggleSuperseded(); render(); return; }
-  if (t.dataset.baselineExpand) {
-    toggleBaselineRow(t.dataset.baselineExpand);
-    render();
-    return;
-  }
+  // ── RUNS ── a line shows its whole fingerprint; which run the page shows is the
+  // cards' job alone.
+  if (t.dataset.result) { toggleResult(t.dataset.result); render(); return; }
   // ── COPY RAW EVENTS ── success and failure are written into the card; the
   // clipboard gives no feedback of its own.
   if (t.hasAttribute("data-feed-copy")) {
@@ -727,21 +676,22 @@ function onRunSel(e) {
   // values and the caret survive.
   const ta = e.target.closest("[data-tool-arg]");
   if (ta) { setToolArg(ta.dataset.toolArg, ta.dataset.argName, e.target.value); return; }
-  // Same for a half-typed API key.
-  const ri = e.target.closest("[data-router-input]");
-  if (ri) { setRouterDraft(ri.dataset.routerInput, e.target.value); return; }
-  // The TUI cell selector is a change, never a keystroke: resubscribe at once.
-  if (e.target.closest("[data-create-query]")) { setCreateQuery(e.target.value); render(); return; }
-  if (e.target.closest("[data-create-provider]")) { setCreateProvider(e.target.value); render(); }
+  // Both kinds of field say every change with "input"; "change" would say it twice.
+  const field = e.type === "input" && e.target.closest("[data-start-field]");
+  if (field) startField(field);
 }
 
 function onKeydown(e) {
+  if (e.key === "Enter" && isStartOpen()) {
+    const act = startEnter(e.target);
+    if (act) { e.preventDefault(); void startAct(act); }
+    return;
+  }
   if (e.key !== "Escape") return;
   // Escape closes what is on top: this order mirrors the overlay's paint order.
   if (isResetOpen()) { closeReset(); render(); return; }
   if (isRestoreOpen()) { closeRestore(); render(); return; }
-  // Escape closes the whole flow; back is the on-frame control.
-  if (isCreateOpen()) { closeCreate(); render(); return; }
+  if (isStartOpen()) { startEscape(); render(); return; }
   if (isDetachConfirming()) { cancelDetach(); render(); return; }
   // The drawer is the bottom of the stack.
   if (isToolsOpen()) { closeTools(render); render(); }

@@ -16,8 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { STALL_THRESHOLD_S } from "../contract.mjs";
-import { collectCells } from "../baselines.mjs";
-import { campaignDirName } from "../campaign.mjs";
+import { collectCells } from "../results.mjs";
 import { readRunState } from "../runstate.mjs";
 import { writeCampaignCell, writeCellFingerprint, writeCellCost } from "./_shared.mjs";
 
@@ -71,7 +70,7 @@ test("RUN STATE: a LIVE run that has gone quiet still blocks reset", async () =>
   const root = mkdtempSync(join(tmpdir(), "runstate-quiet-"));
   try {
     const runs = join(root, "runs");
-    const dir = campaignDirName("qwen/qwen3.6-flash");
+    const dir = "cumulative-qwen-qwen3-6-flash";
     writeCampaignCell(runs, dir, { gates: [{ id: "CONF" }], results: [] });
 
     // One durable launch record: the control plane spawned this cell and its

@@ -5,16 +5,17 @@
 
 import { join } from "node:path";
 
-import { readBatch } from "../../batch.mjs";
+import { statOrNull } from "../../lib/fs.mjs";
+import { readRunCells, resultOf } from "../../results.mjs";
 import { readRunState } from "../../runstate.mjs";
 import { listLiveCampaignDirs } from "../../tree.mjs";
 
 /**
  * `cells` are the live ones first, then those that ended. Each carries what is on
  * record of it, or null: `live` (readRunState's run), `ended` (its durable launch
- * record, with the reason it died) and `verdict` (its line in the folder's
- * batch.json, for a cell that has one). `runDir` is the newest live run's folder,
- * or with nothing live the newest campaign's: a finished batch stays on the strip.
+ * record, with the reason it died) and `verdict` (its result, results.mjs).
+ * `runDir` is the newest live run's folder, or with nothing live the newest one
+ * there is: a finished run stays on the strip.
  */
 export async function treeCells(runsRoot, state = null) {
   state ??= await readRunState({ runsRoot });
@@ -24,8 +25,12 @@ export async function treeCells(runsRoot, state = null) {
   let runDir = live[0]?.run_dir ?? state?.run_dir ?? null;
   if (!runDir) {
     try {
-      // Newest campaign in the live tree; archived ones are already excluded.
-      runDir = (await listLiveCampaignDirs(runsRoot)).at(-1)?.relative ?? null;
+      // Newest run in the live tree; archived ones are already excluded.
+      const runs = await Promise.all((await listLiveCampaignDirs(runsRoot)).map(async (r) => ({
+        dir: r.relative,
+        at: (await statOrNull(join(r.dir, "manifest.json")))?.mtimeMs ?? 0,
+      })));
+      runDir = runs.sort((a, b) => b.at - a.at)[0]?.dir ?? null;
     } catch {
       runDir = null;
     }
@@ -34,16 +39,9 @@ export async function treeCells(runsRoot, state = null) {
   const address = (dir, idx) => `${dir}::${idx}`;
   const verdicts = new Map();
   for (const dir of new Set([runDir, ...[...live, ...ended].map((r) => r.run_dir)].filter(Boolean))) {
-    let batch = null;
-    try {
-      // readBatch takes the ABSOLUTE run dir (batch.json sits inside it).
-      batch = await readBatch(join(runsRoot, dir));
-    } catch {
-      // Not an error on this surface: the cells still render, and the batch
-      // panel is where that failure belongs.
-    }
-    for (const r of batch?.runs ?? []) {
-      if (Number.isFinite(r?.sequence_index)) verdicts.set(address(dir, r.sequence_index), { dir, r });
+    for (const cell of await readRunCells(runsRoot, dir)) {
+      const r = resultOf(cell);
+      verdicts.set(address(dir, r.sequence_index), { dir, r });
     }
   }
   const deaths = new Map(ended.map((e) => [address(e.run_dir ?? runDir, e.sequence_index), e]));

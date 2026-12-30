@@ -701,8 +701,8 @@ def test_progress_from_cell_result_derives_full_green_from_verdict() -> None:
     pass_no_conform = _make_backgammon_cell_result(verdict="PASS", conformed=False)
     assert progress_from_cell_result(pass_no_conform).full_green is True
 
-    budget_stop = _make_backgammon_cell_result(verdict="BUDGET_STOP", conformed=False)
-    assert progress_from_cell_result(budget_stop).full_green is False
+    ended_early = _make_backgammon_cell_result(verdict="FAIL", conformed=False)
+    assert progress_from_cell_result(ended_early).full_green is False
 
 
 def test_progress_from_cell_result_full_green_from_mapping_verdict() -> None:

@@ -21,7 +21,6 @@ import {
   getRun,
   liveRuns,
   runCount,
-  inFlightModels,
 } from "../run-ledger.mjs";
 
 /** A complete RunRecord with a fresh run_id; override any field. */
@@ -96,23 +95,6 @@ test("RUN-LEDGER: liveRuns/runCount hold only live slots; recordCellEnded drops 
   assert.equal(getRun(rec.run_id), undefined, "recordCellEnded evicts the cache slot");
   assert.equal(runCount(), 0);
   assert.deepEqual(liveRuns(), []);
-});
-
-test("RUN-LEDGER: inFlightModels is the distinct models of live runs", () => {
-  const a = makeRecord({ model: "m-x" });
-  const b = makeRecord({ model: "m-x", sequence_index: 1 });
-  const c = makeRecord({ model: "m-y" });
-  const done = makeRecord({ model: "m-z" });
-  for (const r of [a, b, c, done]) registerRun(r);
-
-  // Ending a run drops its model from the gate.
-  recordCellEnded(done.run_id, null, { reason: "exit not observed" });
-
-  const models = inFlightModels();
-  assert.ok(models instanceof Set);
-  assert.deepEqual([...models].sort(), ["m-x", "m-y"], "distinct live models only; m-z has ended");
-
-  for (const r of [a, b, c]) assert.equal(evictRun(r.run_id), true);
 });
 
 test("RUN-LEDGER: evictRun is a pure cache delete — returns true, then false; the slot is gone", () => {

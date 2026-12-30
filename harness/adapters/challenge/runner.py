@@ -64,6 +64,7 @@ from harness.fingerprint import (
     write_cell_fingerprint,
 )
 from harness.harness_versions import refusal_text
+from harness.model_card import Price, card_for
 from harness.live_stream import Heartbeat, LiveStream
 from harness.outcomes.predicate_emitter import STATE_ALG
 from harness.runner import AgentRunner
@@ -98,7 +99,6 @@ from .constants import (
     _HARNESS_LIMIT_REASONS,
     _REASONING_EFFORT_ENV,
     _REPO_ROOT,
-    _RESERVATION_SAFETY_FACTOR,
     _WORKER_AGENTS_MD,
     DEFAULT_GATE_TIMEOUT_S,
     TURN_TERMINAL_GUARD_ABORT,
@@ -135,7 +135,7 @@ from .models import (
 )
 from .piece_git import git_head
 from .piece_loop import PieceLoopMixin
-from .pricing import PricingMixin
+from .spend import SPEND_LIMIT, SpendMixin
 from .serve import ServeMixin
 from .stages import (
     AspectAsk,
@@ -435,7 +435,7 @@ def _live_cell_outcome(verdict: str | None, terminal_reason: str | None) -> str:
         return "aborted_compaction"
     if verdict == "PASS":
         return "passed"
-    if verdict in ("FAIL", "BUDGET_STOP"):
+    if verdict == "FAIL":
         return "failed"
     if terminal_reason == "stopped":
         return "stopped"
@@ -499,7 +499,7 @@ def _assert_rule_fits(
 
 class ChallengeRunner(
     UtilsMixin,
-    PricingMixin,
+    SpendMixin,
     FeedbackMixin,
     TelemetryMixin,
     TransportMixin,
@@ -525,14 +525,14 @@ class ChallengeRunner(
         #: workers. None leaves the container's default (lib/workers.mjs).
         grader_worker_target: float | None = None,
         completion_grace_s: int = 30,
-        cost_limit_usd: float | None = None,
-        cost_target_usd: float | None = None,
+        price: Price | None = None,
+        spend_limit_usd: float | None = None,
         max_output_tokens: int | None = None,
         max_steps_per_attempt: int | None = None,
-        output_price_per_1m: float | None = None,
         reasoning_effort: str | None = None,
-        proxy_base_url: str | None = None,
-        proxy_token: str | None = None,
+        model_base_url: str | None = None,
+        model_key: str | None = None,
+        model_upstream: str = "",
         session_id: str | None = None,
         agent: str = "build",
         logger: Any = None,
@@ -560,10 +560,6 @@ class ChallengeRunner(
         self.work_root.mkdir(parents=True, exist_ok=True)
 
         self.model = str(model)
-        # Cloud mode is DERIVED from the model slug's provider id (no separate
-        # flag to drift): local slugs are `local-llm-proxy/<alias>`, cloud slugs
-        # are `<router>/<provider>/<model>` (e.g. orcarouter/deepseek/...).
-        self.cloud = self.model.partition("/")[0] != "local-llm-proxy"
         # ── THE COMPACTION LINE ─────────────────────────────────────────────
         #
         # DECLARED BY THE OPERATOR, NEVER INFERRED HERE. A whole-number
@@ -698,18 +694,16 @@ class ChallengeRunner(
             0 < self.grader_worker_target <= 1
         ):
             raise ValueError("grader_worker_target must be in (0, 1]")
-        self.cost_limit_usd = None if cost_limit_usd is None else float(cost_limit_usd)
-        self.cost_target_usd = (
-            None if cost_target_usd is None else float(cost_target_usd)
+        # What the run's model costs, and the dollars after which the run is over.
+        self.price = price
+        self.spend_limit_usd = (
+            None if spend_limit_usd is None else float(spend_limit_usd)
         )
         self.max_output_tokens = (
             None if max_output_tokens is None else int(max_output_tokens)
         )
         self.max_steps_per_attempt = (
             None if max_steps_per_attempt is None else int(max_steps_per_attempt)
-        )
-        self.output_price_per_1m = (
-            None if output_price_per_1m is None else float(output_price_per_1m)
         )
         resolved_reasoning_effort: str | None
         if reasoning_effort is not None:
@@ -724,8 +718,11 @@ class ChallengeRunner(
             else:
                 resolved_reasoning_effort = None
         self.reasoning_effort = resolved_reasoning_effort
-        self.proxy_base_url = None if proxy_base_url is None else str(proxy_base_url)
-        self.proxy_token = None if proxy_token is None else str(proxy_token)
+        # The run's model endpoint: its URL as the worker calls it (the sidecar),
+        # the key the worker sends, and the origin the sidecar forwards to.
+        self.model_base_url = None if model_base_url is None else str(model_base_url)
+        self.model_key = None if model_key is None else str(model_key)
+        self.model_upstream = str(model_upstream)
         # Live-view topology: fixed serve ports for the persistent per-cell opencode
         # serve, defaulted from env consistent with config.RunConfig.
         self.serve_host_port = int(os.environ.get("BENCH_SERVE_HOST_PORT") or "8719")
@@ -748,10 +745,6 @@ class ChallengeRunner(
         self._piece_rollback_count = 0
         self._round_method: str | None = None
 
-        self._effective_output_price_per_1m = 0.0
-        self._cache_write_allowance_usd = 0.0
-        self._fallback_attempt_estimate_usd = 0.0
-
         self.logger = logger
         self._progress_cb = progress or _default_progress
         self._repo_root = _REPO_ROOT
@@ -762,46 +755,15 @@ class ChallengeRunner(
             raise ValueError("token_cap must be >= 1")
         if int(completion_grace_s) < 1:
             raise ValueError("completion_grace_s must be >= 1")
-        if self.cost_limit_usd is not None and self.cost_limit_usd <= 0:
-            raise ValueError("cost_limit_usd must be > 0")
-        if self.cost_target_usd is not None and self.cost_target_usd <= 0:
-            raise ValueError("cost_target_usd must be > 0")
+        if self.spend_limit_usd is not None:
+            if self.spend_limit_usd <= 0:
+                raise ValueError("spend_limit_usd must be > 0")
+            if self._cost_usd({}) is None:
+                raise ValueError("spend_limit_usd needs a price for input and output")
         if self.max_output_tokens is not None and self.max_output_tokens <= 0:
             raise ValueError("max_output_tokens must be > 0")
         if self.max_steps_per_attempt is not None and self.max_steps_per_attempt <= 0:
             raise ValueError("max_steps_per_attempt must be > 0")
-        if self.output_price_per_1m is not None and self.output_price_per_1m <= 0:
-            raise ValueError("output_price_per_1m must be > 0")
-        if self.cost_limit_usd is not None and self.cost_target_usd is not None:
-            if self.cost_target_usd >= self.cost_limit_usd:
-                raise ValueError("cost_target_usd must be < cost_limit_usd")
-
-        # Single-meter budget design: proxy ledger is authoritative. The adapter keeps
-        # only a conservative fallback *estimate* for attempt-cost forecasting.
-        if (
-            self.cost_limit_usd is not None
-            and self.max_output_tokens is not None
-            and self.max_steps_per_attempt is not None
-        ):
-            self._effective_output_price_per_1m = self._resolve_output_price_per_1m(
-                model=self.model,
-                explicit_output_price_per_1m=self.output_price_per_1m,
-            )
-            cache_write_price_per_1m = self._resolve_cache_write_price_per_1m(
-                model=self.model,
-                fallback_price_per_1m=self._effective_output_price_per_1m,
-            )
-            self._cache_write_allowance_usd = (
-                float(self.max_output_tokens) * cache_write_price_per_1m / 1_000_000.0
-            )
-            self._fallback_attempt_estimate_usd = self._worst_case_reservation_usd(
-                max_steps=self.max_steps_per_attempt,
-                max_output_tokens=self.max_output_tokens,
-                output_price_per_1m=self._effective_output_price_per_1m,
-                safety_factor=_RESERVATION_SAFETY_FACTOR,
-                cache_write_allowance_usd=self._cache_write_allowance_usd,
-            )
-
         allowed_reasoning_efforts = {
             "minimal",
             "low",
@@ -1289,7 +1251,6 @@ class ChallengeRunner(
         build_chunk_expected: int = 0
 
         worker_killed_reason: str | None = None
-        observed_attempt_costs: list[float] = []
         # All three are bound unconditionally below, before the cell context is
         # entered: there is one variant, so there is no path that reaches the graded
         # loop without a Docker cell, an image fingerprint and a live context.
@@ -1366,6 +1327,7 @@ class ChallengeRunner(
                 harness=harness,
                 grader_image=grader_image_input,
                 helpers=self._helpers,
+                model_card=card_for(self.model).identity(),
                 **helper_fields,
             ),
         )
@@ -1442,7 +1404,7 @@ class ChallengeRunner(
             # Egress contract (harness/egress.py): the sidecar name is
             # derived from the run_identity token (sha256, DNS-safe by
             # construction) — NOT the sanitized container label — so it
-            # matches the URL run_cumulative/spend_key point the worker at.
+            # matches the URL run_cumulative points the worker at.
             egress_host=egress_container_name(run_identity),
         )
         cell_context = DockerCell(
@@ -1610,26 +1572,7 @@ class ChallengeRunner(
                 f"pure={pure} prompt_chars={len(task_prompt)} prompt_chunks={len(phases)} "
                 "prompt_delivery=stdin"
             )
-            self._emit_cost_target_warning_if_reached(
-                run_label=run_label,
-                phase="initial",
-                cumulative_cost_usd=cell_cost_usd,
-            )
-
-            budget_decision = self._budget_decision_for_attempt(
-                run_label=run_label,
-                attempt=1,
-                observed_attempt_costs=observed_attempt_costs,
-            )
-            if budget_decision == "harness_error":
-                verdict = "FAIL"
-                attempts_to_green = "FAIL"
-                termination_reason = "harness_error"
-            elif budget_decision == "budget_stop":
-                verdict = "BUDGET_STOP"
-                attempts_to_green = "BUDGET_STOP"
-                termination_reason = "attempts_exhausted_by_budget"
-            else:
+            if phases:
                 # ── THE OWNER'S SEQUENCE, ONE PHASE AT A TIME ───────────────
                 #
                 # The pack's declaration is the only thing that orders the phases
@@ -1779,7 +1722,6 @@ class ChallengeRunner(
                         # `not_reached`.
                         for row in build_run.chunk_reports or ():
                             chunk_reports.append({**row, "chunk": phase.index})
-                        observed_attempt_costs.append(build_run.cost_usd)
                         cell_cost_usd += build_run.cost_usd
                         session_id = build_run.session_id
                         input_tokens_total += build_run.input_tokens
@@ -1838,10 +1780,10 @@ class ChallengeRunner(
                                 f"step=context-exhausted-stop phase=build graded=0"
                             )
                             cell_terminal = True
-                        elif build_run.budget_stop_detected:
-                            verdict = "BUDGET_STOP"
-                            attempts_to_green = "BUDGET_STOP"
-                            termination_reason = "budget_stop_mid_attempt"
+                        elif build_run.spend_limit_reached:
+                            verdict = "FAIL"
+                            attempts_to_green = "SPEND_LIMIT"
+                            termination_reason = SPEND_LIMIT
                             cell_terminal = True
                         elif (
                             build_run.exit_code not in (0, None)
@@ -1870,8 +1812,7 @@ class ChallengeRunner(
                                     killed_reason=None,
                                     exit_code=None,
                                     cost_usd=build_run.cost_usd,
-                                    budget_stop_detected=build_run.budget_stop_detected,
-                                    budget_stop_signature=build_run.budget_stop_signature,
+                                    spend_limit_reached=build_run.spend_limit_reached,
                                     provider_truncations=build_run.provider_truncations,
                                     cap_cutoffs=build_run.cap_cutoffs,
                                     cap_cutoffs_nudged=build_run.cap_cutoffs_nudged,
@@ -2638,26 +2579,6 @@ class ChallengeRunner(
                             break
 
                         next_attempt = attempt + 1
-                        budget_decision = self._budget_decision_for_attempt(
-                            run_label=run_label,
-                            attempt=next_attempt,
-                            observed_attempt_costs=observed_attempt_costs,
-                        )
-                        if budget_decision == "harness_error":
-                            verdict = "FAIL"
-                            attempts_to_green = (
-                                "DID_NOT_CONFORM" if not conformed else "FAIL"
-                            )
-                            termination_reason = "harness_error"
-                            cell_terminal = True
-                            break
-                        if budget_decision == "budget_stop":
-                            verdict = "BUDGET_STOP"
-                            attempts_to_green = "BUDGET_STOP"
-                            termination_reason = "attempts_exhausted_by_budget"
-                            cell_terminal = True
-                            break
-
                         # D-EXIT1-TERMINAL: check transport resume budget
                         if self.resume_budget <= 0:
                             self._progress(
@@ -2873,7 +2794,6 @@ class ChallengeRunner(
                                         unmetered_turn_wall_total,
                                     ) = self._account_piece_drive(
                                         drive,
-                                        observed_attempt_costs=observed_attempt_costs,
                                         turn_anomalies_all=turn_anomalies_all,
                                         cell_cost_usd=cell_cost_usd,
                                         session_id=session_id,
@@ -3248,12 +3168,6 @@ class ChallengeRunner(
                             f"problem_count={len(problems)} session_id={session_id}"
                         )
 
-                        self._emit_cost_target_warning_if_reached(
-                            run_label=run_label,
-                            phase=f"feedback-{attempt}",
-                            cumulative_cost_usd=cell_cost_usd,
-                        )
-
                         self._append_user_event(
                             kind="feedback",
                             run_label=run_label,
@@ -3320,7 +3234,6 @@ class ChallengeRunner(
                             cell_terminal = True
                             break
                         next_attempt_cost_usd += feedback_run.cost_usd
-                        observed_attempt_costs.append(next_attempt_cost_usd)
                         cell_cost_usd += feedback_run.cost_usd
                         if feedback_run.session_id:
                             session_id = feedback_run.session_id
@@ -3417,10 +3330,10 @@ class ChallengeRunner(
                             )
                             cell_terminal = True
                             break
-                        if feedback_run.budget_stop_detected:
-                            verdict = "BUDGET_STOP"
-                            attempts_to_green = "BUDGET_STOP"
-                            termination_reason = "budget_stop_mid_attempt"
+                        if feedback_run.spend_limit_reached:
+                            verdict = "FAIL"
+                            attempts_to_green = "SPEND_LIMIT"
+                            termination_reason = SPEND_LIMIT
                             cell_terminal = True
                             break
                         if (
@@ -3576,7 +3489,8 @@ class ChallengeRunner(
             piece_events=self._piece_events,
             variant=self.variant,
             model=self.model,
-            wall_cost_usd=cell_cost_usd,
+            # Not known is None, never a free run.
+            wall_cost_usd=cell_cost_usd if self._cost_usd({}) is not None else None,
             tool_calls=tool_calls_count,
             test_invocations=test_invocations_count,
             agentic_cycles=agentic_cycles_count,

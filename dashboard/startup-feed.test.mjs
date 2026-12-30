@@ -41,7 +41,6 @@ function healthyBoard(over = {}) {
       base_url: "http://127.0.0.1:7718",
       base_url_is_loopback: true,
       run: { state: "idle", can_start: true },
-      roster: { proxy_ok: true, bench_models: [{ id: "m1", bench_eligible: true, resident: true }] },
       capabilities: {},
     },
     run: {},
@@ -60,7 +59,7 @@ test("every process reports a state, and nothing is silently omitted", () => {
   // Pinned explicitly: a process quietly dropped from the derivation is
   // invisible in exactly the way this surface exists to prevent.
   for (const id of [
-    "control-plane", "runner", "model-proxy", "event-feed",
+    "control-plane", "runner", "event-feed",
     "tui-mirror", "hold-gate",
   ]) {
     assert.ok(ids.includes(id), `${id} is missing from the startup feed`);
@@ -108,19 +107,6 @@ test("a disconnected event feed is off while idle but bad while a cell runs", ()
   );
   // A cell IS running, so a dead stream is a real loss of visibility.
   assert.equal(byId(running, "event-feed").state, "bad");
-});
-
-test("an unreachable model proxy blocks a start, with the reason attached", () => {
-  const feed = startupFeed(
-    healthyBoard({
-      control: { ...healthyBoard().control, roster: { proxy_ok: false, reason: "connection refused on :4545" } },
-    }),
-    null,
-  );
-  const mp = byId(feed, "model-proxy");
-  assert.equal(mp.state, "bad");
-  assert.match(mp.reason, /connection refused on :4545/);
-  assert.equal(feed.ok, false);
 });
 
 test("a missing control plane is bad and is rendered FIRST", () => {
@@ -188,9 +174,7 @@ test("worst-first: a blocking row is rendered before a healthy one", () => {
     { armed: false, pending: false, starting: false, startedAt: null, refusal: null },
   );
   // The hold is the only bad row here, so it must precede every healthy one.
-  // `model proxy` is chosen because it is `ok` and sits AFTER the hold gate in
-  // derivation order — so a passing assertion can only come from the sort.
-  assert.ok(html.indexOf("hold gate") < html.indexOf("model proxy"));
+  assert.ok(html.indexOf("hold gate") < html.indexOf("control plane"));
 });
 
 // ── THE YIELD RULE ──────────────────────────────────────────────────────────

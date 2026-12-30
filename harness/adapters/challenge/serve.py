@@ -59,6 +59,7 @@ from harness.serve_client import (
     RECOVERABLE_STREAM_DEATH_REASONS,
     TERMINAL_GUARD_ABORT,
     TERMINAL_TRANSPORT_ERROR,
+    SPEND_LIMIT_WAIT_REASON,
     WORKER_DIED,
     ServeClient,
     ServeClientError,
@@ -94,7 +95,12 @@ from .constants import (
 )
 from .exceptions import CompactionFailureError, ServeTransportError
 from .models import _OpencodeRunStats
-from .token_metrics import compute_delta, has_token_data, metrics_to_cumulative
+from .token_metrics import (
+    compute_delta,
+    has_token_data,
+    metrics_to_cumulative,
+    spent,
+)
 from .transport import _build_truncation_evidence, _provider_backoff_seconds
 
 # How long the family abort waits for the lead and every helper to go quiet.
@@ -210,19 +216,21 @@ def _family_running_shell_jobs(
 def _helper_tokens_record(metrics: Any) -> dict[str, Any] | None:
     """One helper's own ``tokens`` object from its cumulative metrics read.
 
-    The ``tokens`` field on a ``helper`` live line: the five token kinds plus
-    ``turns``, and ``cost_usd`` only when the metrics carry a real number for
-    it. ``None`` when the read produced no dict (unavailable -> the field is
-    dropped by ``emit``, never written as zeros).
+    The ``tokens`` field on a ``helper`` live line: the five token kinds, each a
+    sum over all its calls, plus ``turns``. ``cost_usd`` rides along only when the
+    harness put a price on it itself; opencode says 0 when it knows no price, and
+    that is "not known", never "free". ``None`` when the read produced no dict
+    (unavailable -> the field is dropped by ``emit``, never written as zeros).
     """
     if not isinstance(metrics, dict):
         return None
+    counts = spent(metrics)
     tokens: dict[str, Any] = {
-        "input": int(metrics.get("input_tokens", 0) or 0),
-        "output": int(metrics.get("output_tokens", 0) or 0),
-        "reasoning": int(metrics.get("reasoning_tokens", 0) or 0),
-        "cache_read": int(metrics.get("cache_read_tokens", 0) or 0),
-        "cache_write": int(metrics.get("cache_write_tokens", 0) or 0),
+        "input": int(counts.get("input_tokens", 0) or 0),
+        "output": int(counts.get("output_tokens", 0) or 0),
+        "reasoning": int(counts.get("reasoning_tokens", 0) or 0),
+        "cache_read": int(counts.get("cache_read_tokens", 0) or 0),
+        "cache_write": int(counts.get("cache_write_tokens", 0) or 0),
         "turns": int(metrics.get("turns", 0) or 0),
     }
     cost = metrics.get("cost_usd")
@@ -230,6 +238,7 @@ def _helper_tokens_record(metrics: Any) -> dict[str, Any] | None:
         isinstance(cost, (int, float))
         and not isinstance(cost, bool)
         and math.isfinite(cost)
+        and cost > 0
     ):
         tokens["cost_usd"] = float(cost)
     return tokens
@@ -335,8 +344,9 @@ def _helpers_turn_metrics(
         if not isinstance(metrics, dict):
             continue
         seen += 1
+        counts = {**spent(metrics), "turns": metrics.get("turns")}
         for key in _HELPER_METRIC_KEYS:
-            totals[key] += int(metrics.get(key, 0) or 0)
+            totals[key] += int(counts.get(key, 0) or 0)
         tokens = _helper_tokens_record(metrics)
         if tokens is not None:
             per_helper[helper_id] = tokens
@@ -545,6 +555,25 @@ class ServeMixin:
             model=self.model,
             version=getattr(self, "_harness_version", "unknown"),
         )
+
+        # ── THE SPEND LIMIT ─────────────────────────────────────────────────
+        #
+        # A run that has cost what it may gets no new message, not even a clean-up.
+        if self._spend_limit_reached(serve_client, session_id):
+            self._tell_spend_limit(
+                run_label=run_label, phase=phase, session_id=session_id
+            )
+            return _OpencodeRunStats(
+                input_tokens=0,
+                output_tokens=0,
+                reasoning_tokens=0,
+                turns=0,
+                session_id=session_id,
+                killed_reason=None,
+                exit_code=0,
+                cost_usd=0.0,
+                spend_limit_reached=True,
+            )
 
         # ── THE ONE COMPACTION CHECK, AT THE SEND POINT ─────────────────────
         #
@@ -771,8 +800,18 @@ class ServeMixin:
         # retries: the harness has lost its window onto the session, so the
         # phase carries no trustworthy measurement (D-SERVE-MESSAGE-500).
         observation_lost = False
-        m: dict[str, Any] = {}
+        # Set when the run has cost its limit: this drive ends, and the run with it.
+        spend_stop = False
+        # Where the session stands; the end of every turn reads it again.
+        m: dict[str, Any] = dict(baseline)
         while True:
+            # The clean-up above and every turn that is sent again cost money too.
+            if self._spend_limit_reached(serve_client, session_id):
+                spend_stop, idle, wait_reason = True, False, SPEND_LIMIT_WAIT_REASON
+                self._tell_spend_limit(
+                    run_label=run_label, phase=phase, session_id=session_id
+                )
+                break
             # 1) Enqueue the prompt asynchronously. Counted first: a turn that is
             #    over before it is looked at is known by what it left behind.
             try:
@@ -902,6 +941,13 @@ class ServeMixin:
                             # family progress/deltas keep a lead waiting on a helper
                             # from being called stalled.
                             helper_ids=helper_ids,
+                            spend_limit_reached=(
+                                None
+                                if self.spend_limit_usd is None
+                                else lambda: self._spend_limit_reached(
+                                    serve_client, session_id
+                                )
+                            ),
                         )
                         # A helper may also have started while the wait ran:
                         # refresh before the turn-end settle / abort / records
@@ -1162,6 +1208,17 @@ class ServeMixin:
                         "retry_kind": None,
                         "session_id": session_id,
                     }
+                )
+                break
+
+            # ── THE SPEND LIMIT ─────────────────────────────────────────────
+            #
+            # The run cost its limit in the middle of this turn, so it was stopped
+            # like a stall. Its tokens are counted above; nothing follows it.
+            if wait_reason == SPEND_LIMIT_WAIT_REASON:
+                spend_stop = True
+                self._tell_spend_limit(
+                    run_label=run_label, phase=phase, session_id=session_id
                 )
                 break
 
@@ -1628,8 +1685,8 @@ class ServeMixin:
         scoring_turns = max(0, d_turns - d_guard_aborted - d_finalize_timeouts)
         d_provider_truncations = _d("provider_truncations")
         d_cap_cutoffs = _d("cap_cutoffs")
-        d_cost = float(m.get("cost_usd", 0.0) or 0.0) - float(
-            baseline.get("cost_usd", 0.0) or 0.0
+        d_cost = (self._cost_usd(m.get("billed") or {}) or 0.0) - (
+            self._cost_usd(baseline.get("billed") or {}) or 0.0
         )
 
         if (
@@ -1638,6 +1695,7 @@ class ServeMixin:
             and d_output <= 0
             and d_input <= 0
             and compactions_seen < 2
+            and not spend_stop
         ):
             # The phase reached idle but produced NOTHING: the final assistant
             # message was discarded (relay stream-finalize defect, 2026-08-09)
@@ -1700,8 +1758,7 @@ class ServeMixin:
             killed_reason=killed_reason,
             exit_code=exit_code,
             cost_usd=d_cost,
-            budget_stop_detected=False,
-            budget_stop_signature=None,
+            spend_limit_reached=spend_stop,
             provider_truncations=d_provider_truncations,
             cap_cutoffs=d_cap_cutoffs,
             resume_count=0,
@@ -1793,6 +1850,7 @@ class ServeMixin:
             exit_code: int | None,
             killed_reason: str | None,
             context: _OpencodeRunStats | None = None,
+            spend_limit_reached: bool = False,
         ) -> _OpencodeRunStats:
             return _OpencodeRunStats(
                 input_tokens=sum_input,
@@ -1805,6 +1863,7 @@ class ServeMixin:
                 killed_reason=killed_reason,
                 exit_code=exit_code,
                 cost_usd=sum_cost,
+                spend_limit_reached=spend_limit_reached,
                 provider_truncations=sum_provider_truncations,
                 cap_cutoffs=sum_cap_cutoffs,
                 cap_cutoffs_nudged=sum_cap_cutoffs_nudged,
@@ -1904,6 +1963,7 @@ class ServeMixin:
                 stats.exit_code == 0
                 and stats.killed_reason is None
                 and not stats.context_exhausted
+                and not stats.spend_limit_reached
                 and code_before is not None
                 and code_state() == code_before
                 and report.get("handed_over_again", 0) < _MAX_UNBUILT_HANDOVERS
@@ -1949,6 +2009,10 @@ class ServeMixin:
                 # next chunk. The runner ends the cell as CONTEXT EXHAUSTED.
                 return _aggregate(
                     exit_code=0, killed_reason=CONTEXT_EXHAUSTED, context=stats
+                )
+            if stats.spend_limit_reached:
+                return _aggregate(
+                    exit_code=0, killed_reason=None, spend_limit_reached=True
                 )
             if stats.exit_code != 0:
                 return _aggregate(

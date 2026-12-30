@@ -3,36 +3,22 @@
 
 import { createHash } from "node:crypto";
 import { spawn, execFile } from "node:child_process";
-import { open, readFile, unlink } from "node:fs/promises";
+import { open, rm, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import {
-  confirmationToken,
-  restatement,
-  refuse,
-} from "../contract.mjs";
-import { readRoster } from "../roster.mjs";
-import { resolveCloudModel } from "../cloud.mjs";
+import { refuse } from "../contract.mjs";
 import { readRunState, confirmAlive, cellSessionId, cellServePassword, cellServeUrl, readTail } from "../runstate.mjs";
 import { readHold } from "../hold.mjs";
-// Where a cell's measurement lands (one campaign per model), resolved before
-// launch and echoed back. The index it reports is the manifest's own
-// current_index — a claim, never a counter this process keeps.
-import { campaignTargetFor } from "../campaign.mjs";
+import { modelCard } from "../providers.mjs";
+import { newRunFolder } from "../run-folder.mjs";
 import { resolveDevMode } from "../devmode.mjs";
 import { baselinePathFor, captureStatsBaseline } from "../runstats.mjs";
 import { notice, noticesPathFor } from "../notices.mjs";
-// The benchmark tree (see tree.mjs).
-import { ensureTree } from "../tree.mjs";
 // The tool registry: preflight failures resolve to the button that fixes them.
 import { attachRemedies, describeBuiltinTools } from "../tools.mjs";
-// The run ledger: every cell this service spawns holds a slot, written through
-// to the durable cell registry, so the cells in flight — one per model, since a
-// model is serial — are tracked at once and survive a control-plane restart
-// (the launcher singleton is gone).
-import { inFlightModels, newRunId, recordCellEnded, registerRun } from "../run-ledger.mjs";
+// Every run this service starts holds a slot in the ledger, written through to disk.
+import { newRunId, recordCellEnded, registerRun } from "../run-ledger.mjs";
 import {
-  args,
   BENCH_ROOT,
   RUNS_ROOT,
   PYTHON,
@@ -43,6 +29,12 @@ import { sendJson, readBody } from "../lib/http.mjs";
 import { validateStart } from "../lib/validate.mjs";
 import { substrateRefreshInFlight } from "../tooljobs.mjs";
 import { runAddress, stopRuns, stopTarget } from "../lib/lifecycle.mjs";
+
+/** Every run is the harness's plain variant; what makes it different is its tools. */
+const VARIANT = "a";
+
+/** How long a new run is watched before the start counts as done. */
+const STARTUP_MS = Number(process.env.BENCH_CONTROL_STARTUP_MS || 20_000);
 
 // The stop confirmation token, shared by preview and commit. Bound to the ONE
 // run it is about, by its address, process and log: a confirmation never stops a
@@ -66,110 +58,40 @@ function parseCellKey(raw) {
 }
 
 /**
- * The model's name as the harness knows it, with its provider in front: the
- * board sends the short one, and the window can only be looked up by the full
- * one. "" when the request names no model it could run; validation says why.
+ * Ask one setting script (process env, then the repo .env, then its default: the same
+ * reader the harness uses) about this model. The last line starting with `{` is its
+ * answer (a library may greet on stdout); no readable answer is a refusal, never a
+ * guessed default.
  */
-export function harnessModelName(payload) {
-  const model = typeof payload?.model === "string" ? payload.model.trim() : "";
-  if (!model) return "";
-  if (payload.kind !== "cloud") return `local-llm-proxy/${model}`;
-  const cloud = resolveCloudModel(model);
-  return cloud.ok ? cloud.slug : "";
-}
-
-/**
- * Resolve BENCH_COMPACT_ABOVE through its one Python entry point (process env,
- * then the repo .env, then default 70) — the same resolver the runner reads.
- * The last stdout line starting with `{` is the verdict (a library may greet on
- * stdout); an unreadable answer is a refusal, never a guessed default.
- */
-export async function resolveCompactSetting(payload) {
-  const argv = [
-    join(BENCH_ROOT, "scripts", "bench_compact_setting.py"),
-    "--json",
-    "--model",
-    harnessModelName(payload),
-  ];
-  const out = await new Promise((done) => {
-    execFile(PYTHON, argv, { cwd: BENCH_ROOT, timeout: 30000 }, (err, stdout) =>
-      done({ err, stdout: String(stdout ?? "") }),
+async function askSetting(script, card) {
+  const stdout = await new Promise((done) => {
+    const child = execFile(
+      PYTHON,
+      [join(BENCH_ROOT, "scripts", script), "--json", "--model-card", "-"],
+      { cwd: BENCH_ROOT, timeout: 30000 },
+      (_err, out) => done(String(out ?? "")),
     );
+    child.stdin.on("error", () => {});
+    child.stdin.end(JSON.stringify(card));
   });
-  for (const line of out.stdout.split("\n").map((l) => l.trim()).reverse()) {
+  for (const line of stdout.split("\n").map((l) => l.trim()).reverse()) {
     if (!line.startsWith("{")) continue;
     try {
-      const parsed = JSON.parse(line);
-      if (parsed && typeof parsed === "object") {
-        // The reader's capability verdict rides the same object: the preview
-        // renders it and the start refuses on `blocked`, never guessing here.
-        return {
-          ...parsed,
-          harness: parsed.harness ?? null,
-          blocked: parsed.blocked === true,
-          refusals: Array.isArray(parsed.refusals) ? parsed.refusals : [],
-          warnings: Array.isArray(parsed.warnings) ? parsed.warnings : [],
-        };
-      }
+      return JSON.parse(line);
     } catch {
       /* keep looking */
     }
   }
-  return {
-    ok: false,
-    reason: "unreadable",
-    harness: null,
-    blocked: false,
-    refusals: [],
-    warnings: [],
-  };
+  return { ok: false, reason: `${script} gave no readable answer` };
 }
 
-/**
- * Resolve BENCH_HELPERS through its one Python entry point (process env, then
- * the repo .env, then off) — the same resolver the runner reads. Same shape
- * and parsing as resolveCompactSetting: the last stdout line starting with
- * `{` is the verdict, and an unreadable answer is a refusal, never a guess.
- */
-export async function resolveHelpersSetting(payload) {
-  const argv = [
-    join(BENCH_ROOT, "scripts", "bench_helpers_setting.py"),
-    "--json",
-    "--model",
-    harnessModelName(payload),
-  ];
-  const out = await new Promise((done) => {
-    execFile(PYTHON, argv, { cwd: BENCH_ROOT, timeout: 30000 }, (err, stdout) =>
-      done({ err, stdout: String(stdout ?? "") }),
-    );
-  });
-  for (const line of out.stdout.split("\n").map((l) => l.trim()).reverse()) {
-    if (!line.startsWith("{")) continue;
-    try {
-      const parsed = JSON.parse(line);
-      if (parsed && typeof parsed === "object") {
-        // The reader's capability verdict rides the same object: the preview
-        // renders it and the start refuses on `blocked`, never guessing here.
-        return {
-          ...parsed,
-          harness: parsed.harness ?? null,
-          blocked: parsed.blocked === true,
-          refusals: Array.isArray(parsed.refusals) ? parsed.refusals : [],
-          warnings: Array.isArray(parsed.warnings) ? parsed.warnings : [],
-        };
-      }
-    } catch {
-      /* keep looking */
-    }
-  }
-  return {
-    ok: false,
-    reason: "unreadable",
-    harness: null,
-    blocked: false,
-    refusals: [],
-    warnings: [],
-  };
+/** The compaction and the helpers setting for one model. */
+export async function readSettings(card) {
+  const [compactSetting, helperSetting] = await Promise.all([
+    askSetting("bench_compact_setting.py", card),
+    askSetting("bench_helpers_setting.py", card),
+  ]);
+  return { compactSetting, helperSetting };
 }
 
 export const routes = [
@@ -184,389 +106,147 @@ export const routes = [
   },
 
   {
-    // ── POST /api/run/preview ── the restatement shown before START, composed here.
+    // ── POST /api/run/preview ── what a start would do, in words, and the token for
+    // exactly that. Same checks as the start, except that a rebuild in flight or
+    // something the harness can't do is shown instead of refused.
     method: "POST",
     path: "/api/run/preview",
-    async handle(req, res, url) {
+    async handle(req, res) {
       const payload = JSON.parse((await readBody(req)) || "{}");
-      const roster = await readRoster({ proxyUrl: args.proxyUrl, runtimeUrl: args.runtimeUrl });
-
-      // Preview runs the same validation as start, so it never arms a run the start
-      // would refuse. The serial gate is excluded: the operator may review the next
-      // run while a cell is in flight. So is the refresh gate: a refresh in flight
-      // blocks the start, never the review (the advisory rides along below).
-      const run = await readRunState({ runsRoot: RUNS_ROOT });
+      const check = await validateStart(payload, {
+        settings: readSettings,
+        requireConfirm: false,
+        runsRoot: RUNS_ROOT,
+        allowRefresh: true,
+        allowBlockedCapability: true,
+        devPause: (await resolveDevMode({ benchRoot: BENCH_ROOT })).enabled === true,
+      });
+      if (!check.ok) return sendJson(res, 400, check);
       const refresh = substrateRefreshInFlight(BENCH_ROOT);
-      // The pause after each grade is a property of the SERVER's dev mode, not
-      // a per-run flag: it is read here (and used by start) so a preview never
-      // promises a run shape the start would not produce.
-      const devPause = (await resolveDevMode({ benchRoot: BENCH_ROOT })).enabled === true;
-      // The compaction setting comes from its one resolver (env, then .env, then
-      // default 70) for the requested model's window; validation refuses an
-      // invalid value by name and binds the rest into the token.
-      const compactSetting = await resolveCompactSetting(payload);
-      // The helpers setting comes from its one resolver (env, then .env, then
-      // off) for the same requested model; validation refuses an invalid value
-      // by name and binds the rest into the token.
-      const helperSetting = await resolveHelpersSetting(payload);
-      const check = await validateStart(
-        payload,
-        roster,
-        { ...run, can_start: true, blocked_reason: null },
-        { requireConfirm: false, runsRoot: RUNS_ROOT, allowRefresh: true, devPause, compactSetting, helperSetting, allowBlockedCapability: true },
-      );
-      if (check.ok === false) {
-        sendJson(res, 400, check);
-        return;
-      }
-
-      const { model, variant, kind, cloud, compact, helpers, graderWorkerTarget, challenge, resume } = check;
+      const { card, compactSetting: compact, helperSetting: helpers } = check;
       sendJson(res, 200, {
         ok: true,
-        token: confirmationToken({ model, variant, kind, compact, helpers, devPause, resume }),
-        restatement: restatement({ model, variant, kind, cloud, compact, helpers, devPause, resume }),
-        resume: resume ? { checkpoint: resume.rel, phase: resume.phase } : null,
-        // The resolved compaction setting and where it came from, so the start
-        // screen can state the line the token was minted for.
-        compact: {
-          off: compactSetting.off,
-          pct: compactSetting.pct,
-          source: compactSetting.source,
-          size: compactSetting.size,
-          line_text: compactSetting.line_text,
-          line_tokens: compactSetting.line_tokens,
-        },
-        // The resolved helpers setting and where it came from, with the
-        // harness's own verdict, for the same reason.
-        helpers: {
-          off: helperSetting.off,
-          value: helperSetting.value,
-          source: helperSetting.source,
-          blocked: helperSetting.blocked === true,
-          refusals: helperSetting.refusals ?? [],
-          warnings: helperSetting.warnings ?? [],
-        },
-        // The harness's own statement and the capability verdict. Preview shows
-        // a refusal as a dead line on the confirm screen; start refuses it.
-        harness: compactSetting.harness ?? null,
-        blocked: compactSetting.blocked === true,
-        refusals: compactSetting.refusals ?? [],
-        warnings: compactSetting.warnings ?? [],
-        challenge: challenge?.id ?? null,
-        graderWorkerTarget: graderWorkerTarget ?? null,
-        // The machine form of what the operator is committing to (substrate, vendor,
-        // spend ceiling), matching the token.
-        kind,
-        cloud: cloud ? { provider: cloud.provider, model: cloud.model, slug: cloud.slug, name: cloud.name } : null,
-        // The per-model serial rule will block this run (the same fact the
-        // start gate reads — the run ledger); the parameters are still valid.
-        // Another model's cell no longer blocks this one.
-        blocked_now: inFlightModels().has(model)
-          ? `a cell for ${model} is already in flight — this model is serial`
-          : null,
-        // A substrate-changing refresh in flight will block the start; the
-        // parameters are still valid. Same advisory shape as blocked_now.
-        refresh_now: refresh
-          ? `'${refresh.tool_name}' is running and changes the substrate — start is refused until it finishes`
-          : null,
+        token: check.token,
+        restatement: check.restatement,
+        model_card: card,
+        spend_limit: check.spendLimit,
+        resume: check.resume ? { checkpoint: check.resume.rel, phase: check.resume.phase } : null,
+        challenge: check.challenge?.id ?? null,
+        harness: compact.harness ?? null,
+        // Why a start would be refused, in the harness's own words; [] = it would go.
+        refusals: [...(compact.refusals ?? []), ...(helpers.refusals ?? [])],
+        warnings: [...(compact.warnings ?? []), ...(helpers.warnings ?? [])],
+        refresh_now: refresh ? `'${refresh.tool_name}' is running: the start has to wait until it's done` : null,
       });
-      return;
     },
   },
 
   {
-    // ── POST /api/run/start ──────────────────────────────────────────────
-    // ONE request launches ONE cell. The harness owns the sequence: it is
-    // spawned with `run --variant <variant>` and appends the next cell to its campaign
-    // itself, so a click is exactly one cell and a control-plane restart cannot
-    // re-issue an index (there is no cursor here to reseed). The one exception
-    // is the model's own serial rule (run-ledger.mjs): a second request for a
-    // model already in flight is refused, never queued.
+    // ── POST /api/run/start ── one request, one run, in a folder of its own. The
+    // harness is spawned detached, so it outlives this service.
     method: "POST",
     path: "/api/run/start",
-    async handle(req, res, url) {
+    async handle(req, res) {
       const payload = JSON.parse((await readBody(req)) || "{}");
-
-      // The old per-request compaction mode is gone: compaction is the
-      // installation's BENCH_COMPACT_ABOVE setting, resolved server-side below.
-      // Refuse the old shape by name rather than silently ignoring a field the
-      // caller still believes chooses the mode.
-      if (payload && typeof payload === "object" && "compact" in payload) {
-        sendJson(res, 400, refuse(
-          "compact_field_removed",
-          "the `compact` start field is gone — compaction is now the BENCH_COMPACT_ABOVE " +
-            "setting, resolved by the server from the environment or .env",
-        ));
-        return;
-      }
-
-      const roster = await readRoster({ proxyUrl: args.proxyUrl, runtimeUrl: args.runtimeUrl });
-
-      if (!roster.proxy_ok) {
-        sendJson(res, 503, refuse("upstream_unwired", roster.reason ?? "model proxy unreachable"));
-        return;
-      }
-
-      const run = await readRunState({ runsRoot: RUNS_ROOT });
-
-      // The pause after each grade is the SERVER's dev mode, never a request
-      // field: dev mode is on for operator review, off for an unattended
-      // measurement. Bound into the token below so preview and start agree.
-      const devPause = (await resolveDevMode({ benchRoot: BENCH_ROOT })).enabled === true;
-      // The confirmed compaction setting, resolved by its Python entry point
-      // exactly as preview resolved it — so the token check binds the same one.
-      const compactSetting = await resolveCompactSetting(payload);
-      // The confirmed helpers setting, resolved the same way as preview.
-      const helperSetting = await resolveHelpersSetting(payload);
-
-      // A missing required harness capability is refused HERE, before anything
-      // is prepared or launched — with the item and the harness's own words.
-      if (compactSetting.blocked === true) {
-        const first = (compactSetting.refusals ?? [])[0] ?? null;
-        const reason = first
-          ? `${first.item}: ${first.message}`
-          : "a required harness capability is missing for the compaction rule";
-        sendJson(res, 400, refuse(
-          "harness_capability_missing",
-          reason,
-          {
-            harness: compactSetting.harness ?? null,
-            refusals: compactSetting.refusals ?? [],
-            warnings: compactSetting.warnings ?? [],
-          },
-        ));
-        return;
-      }
-      if (helperSetting.blocked === true) {
-        const first = (helperSetting.refusals ?? [])[0] ?? null;
-        const reason = first
-          ? `${first.item}: ${first.message}`
-          : "a required harness capability is missing for the helpers setting";
-        sendJson(res, 400, refuse(
-          "harness_capability_missing",
-          reason,
-          {
-            harness: helperSetting.harness ?? null,
-            refusals: helperSetting.refusals ?? [],
-            warnings: helperSetting.warnings ?? [],
-          },
-        ));
-        return;
-      }
-
-      const check = await validateStart(payload, roster, run, {
+      const check = await validateStart(payload, {
+        settings: readSettings,
         runsRoot: RUNS_ROOT,
-        devPause,
-        compactSetting,
-        helperSetting,
+        // Dev mode is the SERVER's, never a request field.
+        devPause: (await resolveDevMode({ benchRoot: BENCH_ROOT })).enabled === true,
       });
-      if (!check.ok) {
-        sendJson(res, 409, check);
-        return;
-      }
+      if (!check.ok) return sendJson(res, 409, check);
+      const { card, spendLimit, compact, helpers, devPause, challenge, graderWorkerTarget, resume } = check;
 
-      const { model, variant, kind, cloud, graderWorkerTarget, challenge, resume } = check;
-
-      // Argv array, no shell. Main-parser flags precede the subcommand
-      // (argparse exits 2 otherwise). Cloud: --cloud --provider <vendor>
-      // --model <model half>, which the harness composes into
-      // {router}/{provider}/{model}.
-      const argv = [RUN_SCRIPT];
-      if (kind === "cloud") {
-        argv.push("--cloud", "--provider", cloud.provider, "--model", cloud.model);
-      } else {
-        argv.push("--model", model);
-      }
-      // The cell writes to its model's campaign, resolved before spawn (it is echoed
-      // back). The tree is ensured on first use; if it cannot be, the run falls back to
-      // the legacy flat layout and says so (tree_error).
-      let tree = null;
-      let tree_error = null;
-      try {
-        tree = (await ensureTree(RUNS_ROOT)).active;
-      } catch (err) {
-        // Reported, because a flat run sits outside what a reset sweeps.
-        tree = null;
-        tree_error = String(err?.message ?? err);
-        console.error(`[run] tree could not be ensured; filing this run in the legacy flat layout: ${tree_error}`);
-      }
-      const target = await campaignTargetFor({ model, kind, cloud }, RUNS_ROOT);
-
-      // The challenge is pinned to the campaign: every cell builds the same one.
-      const pinned = await pinnedChallengeFor(target.manifest_arg);
-      if (pinned && challenge?.id && pinned !== challenge.id) {
-        sendJson(res, 409, refuse(
-          "challenge_pinned",
-          `this baseline is measured on '${pinned}'. Its first cell built that, so every ` +
-            `later cell builds it too — start a new baseline to measure '${challenge.id}'.`,
-          { pinned, requested: challenge.id },
-        ));
-        return;
-      }
-      if (target.manifest_arg) argv.push("--manifest", target.manifest_arg);
-      // `run` accepts only --variant, --proxy-base-url, --proxy-token-file; check new
-      // flags against the subparser. Compaction is not an argv flag: the resolved
-      // BENCH_COMPACT_ABOVE travels on the spawned env below. The harness APPENDS the
-      // cell itself, so there is no --sequence-index and no plan size on this argv:
-      // one click, one append, and the harness's own ordinal is the cell's address.
-      argv.push("run", "--variant", variant);
-      // Pause after each grade is the dev-mode capability (devmode.mjs): the
-      // harness flag is the only pause mechanism, and the server decides it.
-      if (devPause) argv.push("--pause-after-grade");
-      // Dev loop step 6: validated (dev mode only, a real check-point — under the
-      // runs root or an absolute path anywhere — a known phase) and bound into the token above.
-      if (resume) {
-        argv.push("--resume-checkpoint", resume.checkpoint, "--resume-phase", String(resume.phase));
-      }
-      if (graderWorkerTarget != null) {
-        argv.push("--grader-worker-target", String(graderWorkerTarget));
-      }
-
-      // The logs go inside the tree, so retiring the tree retires the logs.
-      const logDir = tree ? join(RUNS_ROOT, tree) : RUNS_ROOT;
-      // The cell's position, as its campaign manifest records it immediately
-      // before spawn (campaignTargetFor). The harness owns the append, so this
-      // is a CLAIM, not an address the harness is handed: the ledger and the log
-      // name carry it, and every reader resolves a cell by requiring its own
-      // directory (cellDirForRun) — a stale claim resolves nothing, never
-      // another cell.
-      const sequenceIndex = target.sequence_index;
-
-      // ── PREPARE THE ONE CELL ── the log is opened and the notices/stat
-      // baseline are written BEFORE the spawn, so a launch that dies at startup
-      // still leaves a record that it was attempted; a launch that never
-      // happens leaves no ghost log behind.
+      // ── PREPARE ── folder, card, log and the counters' zero are written before the
+      // spawn, so a run that dies at startup still leaves a record that it was tried.
       const runId = newRunId();
-      let fh;
+      let folder = null;
+      let fh = null;
       let logPath = null;
       try {
-        ({ fh, logPath } = await openLaunchLog(logDir, variant, sequenceIndex));
-        // This run's zero for monotonic stat sources, taken before the harness
-        // exists (see captureStatsBaseline). Never blocks a launch.
+        folder = await newRunFolder(card, RUNS_ROOT);
+        const cardPath = join(folder.dir, "model-card.json");
+        await writeFile(cardPath, JSON.stringify(card, null, 2) + "\n");
+        // The log goes inside the tree, so retiring the tree retires it too.
+        ({ fh, logPath } = await openLaunchLog(join(RUNS_ROOT, folder.tree)));
         await captureStatsBaseline({ logPath });
-        await notice(logPath, "run_queued", {
-          detail: { model: model ?? null, variant: variant ?? null },
-        });
+        await notice(logPath, "run_queued", { detail: { model: card.model, variant: VARIANT } });
       } catch (err) {
         await fh?.close().catch(() => {});
-        if (logPath) await discardCellFiles(logPath);
-        sendJson(res, 500, refuse(
-          "launcher_failed",
-          `the cell could not be prepared — ${err?.message ?? err}`,
-          { log_path: logPath },
-        ));
-        return;
+        await discardRun(folder, logPath);
+        return sendJson(res, 500, refuse("launcher_failed", `the run could not be prepared: ${err?.message ?? err}`));
       }
 
-      // ── LAUNCH THE CELL ── spawn detached and take the ledger slot at spawn.
-      const env = { ...process.env };
-      // The resolved compaction line the operator confirmed: the harness reads
-      // BENCH_COMPACT_ABOVE at import, and the process env wins over .env.
-      env.BENCH_COMPACT_ABOVE = compactSetting.off ? "off" : String(compactSetting.pct);
-      // The resolved helpers setting the operator confirmed: the harness reads
-      // BENCH_HELPERS at import, and the process env wins over .env.
-      env.BENCH_HELPERS = helperSetting.off ? "off" : String(helperSetting.value);
-      // Read by the harness at import; unset = its own default.
-      if (challenge?.dir) env.BENCH_TASK_DIR = challenge.dir;
-      // The harness writes run-scoped notices to the same file; `source` says
-      // who spoke. A CLI launch runs identically without it.
-      env.BENCH_NOTICES = noticesPathFor(logPath);
+      // Argv array, no shell. The main parser's flags come before the subcommand.
+      const manifest = join(folder.dir, "manifest.json");
+      const argv = [RUN_SCRIPT, "--manifest", manifest, "--model-card", join(folder.dir, "model-card.json")];
+      if (spendLimit !== null) argv.push("--spend-limit", String(spendLimit));
+      argv.push("run", "--variant", VARIANT);
+      if (devPause) argv.push("--pause-after-grade");
+      if (resume) argv.push("--resume-checkpoint", resume.checkpoint, "--resume-phase", String(resume.phase));
+      if (graderWorkerTarget !== null) argv.push("--grader-worker-target", String(graderWorkerTarget));
 
+      // ── LAUNCH ── the settings that were confirmed travel in the env, where they win
+      // over .env; BENCH_NOTICES is the file the harness writes its notices to.
+      const env = {
+        ...process.env,
+        BENCH_COMPACT_ABOVE: compact,
+        BENCH_HELPERS: helpers,
+        BENCH_NOTICES: noticesPathFor(logPath),
+        ...(challenge?.dir ? { BENCH_TASK_DIR: challenge.dir } : {}),
+      };
       let child;
       try {
-        child = spawn(PYTHON, argv, {
-          cwd: BENCH_ROOT,
-          env,
-          // stdin from /dev/null is mandatory: touching stdin would suspend the process.
-          stdio: ["ignore", fh.fd, fh.fd],
-          detached: true,
-          shell: false,
-        });
+        // stdin from /dev/null is a must: touching stdin would suspend the process.
+        child = spawn(PYTHON, argv, { cwd: BENCH_ROOT, env, stdio: ["ignore", fh.fd, fh.fd], detached: true, shell: false });
       } catch (err) {
         await fh.close().catch(() => {});
-        await discardCellFiles(logPath);
-        sendJson(res, 500, refuse(
-          "launcher_failed",
-          `spawn failed: ${err?.message ?? err}`,
-          { log_path: logPath },
-        ));
-        return;
+        await discardRun(folder, logPath);
+        return sendJson(res, 500, refuse("launcher_failed", `spawn failed: ${err?.message ?? err}`));
       }
-      // The durable end-record: the cell is detached and can outlive this
-      // request, so its exit is captured HERE — code/signal plus a log tail
-      // — and merged into its launch record. A cell that ends is recorded as
-      // ended with a reason, never erased. The handler must never throw.
+      // How the run ended goes into its launch record, with the end of its log. The
+      // run is detached and may outlive this request, so this must never throw.
       child.on("exit", (code, signal) => {
-        try {
-          const reason = signal ? `signal ${signal}` : `exit ${code ?? "?"}`;
-          void readTail(logPath, 8192)
-            .catch(() => "")
-            .then((tail) => {
-              try {
-                recordCellEnded(runId, target.run_dir, {
-                  reason,
-                  code,
-                  signal,
-                  log_tail: tail || null,
-                });
-              } catch (err2) {
-                console.error(`[run] exit record failed for ${runId}: ${err2?.message ?? err2}`);
-              }
-            });
-        } catch (err2) {
-          console.error(`[run] exit handler failed for ${runId}: ${err2?.message ?? err2}`);
-        }
+        const reason = signal ? `signal ${signal}` : `exit ${code ?? "?"}`;
+        void readTail(logPath, 8192)
+          .catch(() => "")
+          .then((tail) => recordCellEnded(runId, folder.run_dir, { reason, code, signal, log_tail: tail || null }))
+          .catch((err) => console.error(`[run] exit record failed for ${runId}: ${err?.message ?? err}`));
       });
       child.unref();
       await fh.close().catch(() => {});
       const pid = child.pid ?? null;
 
-      // The ledger slot at spawn: the cell is tracked from the moment its
-      // harness exists — through the startup window below — and the slot is
-      // written through to the durable cell registry, so a control-plane
-      // restart loses no pid. A cell that does not survive the window is
-      // recorded ended there; the ledger never vouches for a dead cell.
+      // Written to disk at once, so a restart of this service loses no run.
       registerRun({
         run_id: runId,
-        sequence_index: sequenceIndex,
-        model,
-        variant,
-        kind,
-        manifest_arg: target.manifest_arg ?? null,
+        sequence_index: 0,
+        model: card.model,
+        provider: card.provider,
+        variant: VARIANT,
+        manifest_arg: manifest,
         pid,
         started_at: Date.now(),
         log_path: logPath,
-        run_dir: target.run_dir,
+        run_dir: folder.run_dir,
         finished: false,
         terminal_status: null,
         terminal_ok: null,
         ended: null,
       });
 
-      // Startup liveness: the harness can die seconds after spawn (usage error,
-      // import error, drift guard). Confirm it survived before claiming the cell
-      // started; a cell that did not is recorded ended — durably, with the
-      // reason — and refused with its log tail.
-      const liveness = await confirmAlive(pid, { logPath });
+      // The harness can die seconds after the spawn (a usage error, an import error):
+      // see that it lives before saying so.
+      const liveness = await confirmAlive(pid, { logPath, windowMs: STARTUP_MS });
       if (!liveness.ok) {
-        recordCellEnded(runId, target.run_dir, {
-          reason: "startup failed",
-          code: null,
-          signal: null,
-          log_tail: liveness.log_tail ?? null,
-        });
-        sendJson(res, 500, refuse(
+        recordCellEnded(runId, folder.run_dir, { reason: "startup failed", log_tail: liveness.log_tail ?? null });
+        return sendJson(res, 500, refuse(
           "launch_crashed",
-          `harness exited ${liveness.elapsed_ms}ms after launch (see log tail)`,
-          { pid, log_path: logPath, tree_error, log_tail: liveness.log_tail ?? null },
+          `the run ended ${liveness.elapsed_ms}ms after its start (see the end of its log)`,
+          { pid, log_path: logPath, log_tail: liveness.log_tail ?? null },
         ));
-        return;
       }
-
-      // null tree_error is healthy; non-null means this run is filed outside
-      // the tree. The dashboard's start consumer reads pid/log_path off it.
-      sendJson(res, 200, { ok: true, pid, log_path: logPath, tree_error });
-      return;
+      sendJson(res, 200, { ok: true, pid, run: `${folder.run_dir}::0`, run_dir: folder.run_dir, log_path: logPath });
     },
   },
 
@@ -574,9 +254,8 @@ export const routes = [
     // ── POST /api/run/stop/preview ── abort one run: preview, then confirm.
     // `cell` is its address, `<run_dir>::<sequence_index>`; without one, the only
     // live run is meant, and with several going that is refused. stopRuns sends the
-    // harness one SIGINT so it runs its own teardown (cell, sidecar, volume). An
-    // aborted cell has no `progress` and is excluded from the convergence trend, so
-    // it can never read as a measurement.
+    // harness one SIGINT so it runs its own teardown (cell, sidecar, volume). A
+    // stopped run stays in the list as stopped and never reads as a result.
     method: "POST",
     path: "/api/run/stop/preview",
     async handle(req, res, url) {
@@ -598,9 +277,8 @@ export const routes = [
           `  ${seq}  ${run.log_name ?? "log unknown"}\n\n` +
           `The harness is interrupted once so it tears its own cell down: the worker\n` +
           `container, the egress sidecar and the session-db volume are removed.\n` +
-          `Anything this cell had measured is DISCARDED — a stopped cell writes no\n` +
-          `progress, so it is excluded from the convergence trend and can never be\n` +
-          `read as a result. Time and spend already incurred are not recoverable.`,
+          `What it did and used until now stays in RUNS, marked as stopped: it is no\n` +
+          `result. The time and the money are spent either way.`,
         cell: runAddress(run),
         runs: [{ sequence_index: run.sequence_index ?? null, model: run.model ?? null, log_name: run.log_name ?? null }],
       });
@@ -655,22 +333,29 @@ export const routes = [
   },
 
   {
-    // ── GET /api/preflight ── runs scripts/bench_preflight.py and returns its
-    // checks, so the board and the CLI give the same answer. The JSON is the last
-    // line that parses (a library greets on stdout).
-    method: "GET",
+    // ── POST /api/preflight ── { model } as a start names it, or nothing for the
+    // checks that need no model. Runs scripts/bench_preflight.py and returns its
+    // checks, so the board and the command line give the same answer. The JSON is the
+    // last line that parses (a library greets on stdout).
+    method: "POST",
     path: "/api/preflight",
-    async handle(req, res, url) {
-      const model = url.searchParams.get("model") || "";
+    async handle(req, res) {
+      const { model } = JSON.parse((await readBody(req)) || "{}");
       const argv = [join(BENCH_ROOT, "scripts", "bench_preflight.py"), "--json"];
-      if (model) argv.push("--model", model);
-      const cloudProvider = url.searchParams.get("provider");
-      if (cloudProvider) argv.push("--cloud", "--provider", cloudProvider);
+      let card = null;
+      if (model) {
+        const chosen = await modelCard(model, { benchRoot: BENCH_ROOT });
+        if (!chosen.ok) return sendJson(res, 400, refuse(chosen.code, chosen.reason));
+        card = chosen.card;
+        argv.push("--model-card", "-");
+      }
 
       const out = await new Promise((done) => {
-        execFile(PYTHON, argv, { cwd: BENCH_ROOT, timeout: 120000 }, (err, stdout, stderr) =>
+        const child = execFile(PYTHON, argv, { cwd: BENCH_ROOT, timeout: 120000 }, (err, stdout, stderr) =>
           done({ err, stdout: String(stdout ?? ""), stderr: String(stderr ?? "") }),
         );
+        child.stdin.on("error", () => {});
+        child.stdin.end(card ? JSON.stringify(card) : "");
       });
 
       let parsed = null;
@@ -762,14 +447,13 @@ async function liveRunDirs() {
 
 /**
  * A launch's own log, created and never joined. Its name keeps runstate.mjs's scan
- * pattern (/^(a|b)-cell-|^cell-/) and gate-events.mjs's -s<NNNN>.log suffix. Every
- * campaign's first cell is 0, so two models started in the same second claim the
- * same name: the later one takes the next second.
+ * pattern (/^(a|b)-cell-|^cell-/) and gate-events.mjs's -s<NNNN>.log suffix. Two runs
+ * started in the same second would claim the same name: the later one takes the next.
  */
-export async function openLaunchLog(dir, variant, sequenceIndex) {
+export async function openLaunchLog(dir) {
   for (;;) {
     const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "");
-    const logPath = join(dir, `${variant}-cell-${stamp}-s${String(sequenceIndex).padStart(4, "0")}.log`);
+    const logPath = join(dir, `${VARIANT}-cell-${stamp}-s0000.log`);
     try {
       return { logPath, fh: await open(logPath, "ax") };
     } catch (err) {
@@ -779,25 +463,9 @@ export async function openLaunchLog(dir, variant, sequenceIndex) {
   }
 }
 
-/**
- * A prepared cell that never launches leaves no trace: its log, the notices
- * file beside it and its stat baseline are ghosts the run state could read as
- * live. Unlink all three, ignoring what is not there.
- */
-async function discardCellFiles(logPath) {
-  for (const f of [logPath, noticesPathFor(logPath), baselinePathFor(logPath)]) {
-    await unlink(f).catch(() => {});
-  }
-}
-
-/** The challenge this campaign started on (from the run manifest), or null. */async function pinnedChallengeFor(manifestArg) {
-  if (!manifestArg) return null;
-  try {
-    const dir = manifestArg.slice(0, manifestArg.lastIndexOf("/"));
-    const raw = await readFile(join(dir, "manifest.run-manifest.json"), "utf8");
-    const declared = String(JSON.parse(raw)?.challenge ?? "").trim();
-    return declared || null;
-  } catch {
-    return null;
-  }
+/** A run that never started leaves nothing behind that could read as one. */
+async function discardRun(folder, logPath) {
+  const files = logPath ? [logPath, noticesPathFor(logPath), baselinePathFor(logPath)] : [];
+  for (const f of files) await unlink(f).catch(() => {});
+  if (folder) await rm(folder.dir, { recursive: true, force: true });
 }

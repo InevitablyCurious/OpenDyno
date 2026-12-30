@@ -1,17 +1,13 @@
-// THE CHALLENGE STEP — what this baseline is measured on. Chosen once, on the
-// first cell; every later cell builds the same one (otherwise the delta would
-// measure the challenge). The list comes from the control plane; one that can't
-// run is shown with its reason.
-
-import { esc } from "../board.js";
+// CHALLENGES — what a run builds. The list comes from the control plane; with only one
+// that can run there is nothing to choose, and the start screen doesn't ask.
 
 const MIN_INTERVAL_MS = 5000;
 
-let state = { loaded: false, challenges: [], error: null };
+let state = { loaded: false, challenges: [] };
 let inFlight = false;
 let lastAt = 0;
 
-/** Fire-and-forget, read on the next render — the seed step's shape. */
+/** Fire-and-forget, read on the next render. */
 export function refreshChallenges() {
   if (inFlight) return;
   const now = Date.now();
@@ -23,11 +19,11 @@ export function refreshChallenges() {
       state = {
         loaded: true,
         challenges: Array.isArray(body?.challenges) ? body.challenges : [],
-        error: null,
       };
     })
-    .catch((err) => {
-      state = { loaded: true, challenges: [], error: String(err?.message ?? err) };
+    .catch(() => {
+      // Without an answer the start names no challenge and gets the installation's own.
+      state = { loaded: true, challenges: [] };
     })
     .finally(() => {
       inFlight = false;
@@ -35,37 +31,7 @@ export function refreshChallenges() {
     });
 }
 
-/** The one to start on: the only ready challenge, when there is exactly one. */
-export function soleReadyChallenge() {
-  const ready = state.challenges.filter((c) => c.ready);
-  return ready.length === 1 ? ready[0].id : null;
-}
-
-export function challengeById(id) {
-  return state.challenges.find((c) => c.id === id) ?? null;
-}
-
-/** The list, as rows. Unrunnable ones are shown with their reason, never hidden. */
-export function renderChallengeList(selected) {
-  if (!state.loaded) return `<div class="cl-note">reading challenges…</div>`;
-  if (state.error) {
-    return `<div class="cl-note bad">the control plane could not list challenges — ${esc(state.error)}</div>`;
-  }
-  if (!state.challenges.length) {
-    return `<div class="cl-note bad">no challenges found. The example lives in task/, and your own go in challenges/.</div>`;
-  }
-  return state.challenges
-    .map((c) => {
-      const on = c.id === selected;
-      const attr = c.ready ? ` data-create-challenge="${esc(c.id)}"` : "";
-      return `
-        <div class="cl-row ${c.ready ? "" : "blocked"}${on ? " on" : ""}"${attr} role="button" tabindex="${c.ready ? 0 : -1}">
-          <span class="cl-dot">${on ? "◉" : c.ready ? "○" : "✗"}</span>
-          <span class="cl-body">
-            <span class="cl-name">${esc(c.name)}${c.bundled ? ` <span class="cl-tag">example</span>` : ""}</span>
-            <span class="cl-meta">${esc(c.ready ? c.summary : c.blocked_reason ?? "cannot be run")}</span>
-          </span>
-        </div>`;
-    })
-    .join("");
+/** The challenges a run can build. */
+export function readyChallenges() {
+  return state.challenges.filter((c) => c.ready);
 }

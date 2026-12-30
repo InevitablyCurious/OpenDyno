@@ -1,34 +1,22 @@
 """What a cell ran on: every fingerprint input, recorded when it starts.
 
 WHAT IS IN IT. The fingerprint records everything that determines what was
-measured: the eight original inputs (the prompt/scaffold/golden/grader trees,
-model, challenge, compaction, the worker image id) plus the harness code, the
-source commit and whether the tree was dirty, the worker image's source digest,
-the agent harness name@version (e.g. ``opencode@2.7.0``), and the grader
-image identity. The six newer inputs are
-appended only when the caller observed them — an input nobody could read is
-absent, never filled with a placeholder, so a later change to it reads as
-"not recorded" rather than as a match.
+measured: the prompt/scaffold/golden/grader trees, the model, where it was served
+with its context size and prices (the model card), the challenge, the compaction
+rule, the worker image, the harness code, the source commit and whether the tree
+was dirty, the worker image's source digest, the agent harness name@version (e.g.
+``opencode@2.7.0``), and the grader image identity. The newer inputs are appended
+only when the caller observed them — an input nobody could read is absent, never
+filled with a placeholder.
 
-WHY THIS IS RECORDED AT THE CELL, NOT COMPUTED AT THE BATCH
-------------------------------------------------------------
-A batch of A cells (control/batch.mjs) is bound to a fingerprint of
-everything that determines what was measured, and a batch whose fingerprint no
-longer matches the code is void. That fingerprint used to be hashed from the
-repository when the batch record was ASSEMBLED, and the record is re-assembled
-every time a cell finishes. So it described the code at the last assembly, not
-the code the cells ran on: a grader edited mid-batch was stamped in silently,
-an old run acquired today's fingerprint, and the void check could never fire.
+WHY IT IS RECORDED WHEN THE CELL STARTS. Hashed from the repository later, it would
+describe the code of that moment, not the code the cell ran on. So each cell writes
+``fingerprint.json`` beside its live stream before it does anything, and the short
+code people see is worked out from that file alone (control/fingerprint.mjs).
 
-So each cell writes ``fingerprint.json`` beside its live stream at the moment
-it starts, and the batch is built from those files alone. A cell without the
-file is unfingerprinted and never part of a floor.
-
-THE HASH. The directory hash is ``control/batch.mjs`` ``hashDir``'s, byte for
-byte: sha256 over each regular file's POSIX path relative to the root (utf-8),
-then its raw bytes, in sorted path order; symlinks and any path containing an
-excluded segment are skipped. The control plane re-hashes the current tree with
-that function and compares, so the two must never drift.
+THE HASH OF A DIRECTORY: sha256 over each regular file's POSIX path relative to the
+root (utf-8), then its raw bytes, in sorted path order; symlinks and any path
+containing an excluded segment are skipped.
 """
 
 from __future__ import annotations
@@ -46,8 +34,7 @@ from typing import Any
 FILENAME = "fingerprint.json"
 SCHEMA_VERSION = 1
 
-#: Run debris inside the grader, never grader code (control/baselines.mjs uses
-#: the same set when it hashes the current grader).
+#: Run debris inside the grader, never grader code.
 GRADER_EXCLUDED: frozenset[str] = frozenset({"node_modules", ".git", "test-results"})
 
 #: Byte-compiled debris inside the harness, never harness code: the harness dir
@@ -123,8 +110,9 @@ def cell_fingerprint(
     helper_levels: int | None = None,
     allowed_models: tuple[str, ...] | None = None,
     harness_version: str | None = None,
+    model_card: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """The fingerprint inputs, keyed exactly as control/batch.mjs FINGERPRINT_INPUTS.
+    """The fingerprint inputs, keyed exactly as control/fingerprint.mjs names them.
 
     The NAMES are that list's contract, so the eight original keys are always
     written and always first. The six later inputs are appended only when their
@@ -144,6 +132,9 @@ def cell_fingerprint(
     sorted-comma ``helper_models``) and ``harness_version`` are helpers-on only:
     each is appended only when ``helpers`` is not None and the value is not
     None, so a helpers-off fingerprint stays byte-identical.
+
+    ``model_card`` is :meth:`harness.model_card.ModelCard.identity`: the address the
+    model was served at, its context size and its prices.
     """
     task_dir = Path(task_dir)
     values: dict[str, Any] = {
@@ -184,6 +175,8 @@ def cell_fingerprint(
         values["helper_models"] = ",".join(sorted(allowed_models))
     if helpers is not None and harness_version is not None:
         values["harness_version"] = str(harness_version)
+    if model_card is not None:
+        values["model_card"] = dict(model_card)
     return values
 
 

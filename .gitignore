@@ -39,6 +39,10 @@ runs/
 # by the egress sidecar; in-cell code must never see scored results.
 data/results-ledger.jsonl
 
+# What "+" on the start screen adds: this installation's own providers and models,
+# with their addresses.
+/config/providers.local.json
+
 # TOOL JOBS — the refresh/custom-tool job records (control/tooljobs.mjs):
 # runtime state, per-installation, never committed.
 data/tool-jobs.json

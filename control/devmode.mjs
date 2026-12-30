@@ -16,7 +16,7 @@ export const DEV_MODE_ENV_VAR = "BENCH_DEV_MODE";
 const TRUTHY = new Set(["1", "true", "yes", "on"]);
 const FALSY = new Set(["0", "false", "no", "off"]);
 
-/** Beside config/cloud.env: machine state, gitignored. */
+/** Machine state, gitignored. */
 export function devModeStateFile(benchRoot, env = process.env) {
   return env.BENCH_DEV_MODE_FILE || join(benchRoot, "config", "devmode.json");
 }

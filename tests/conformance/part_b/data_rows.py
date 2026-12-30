@@ -66,6 +66,8 @@ from tests.conformance.part_a.data_rows import (  # noqa: E402
     _run_grep,
 )
 from tests.conformance.shared.pretend_model import PretendModel  # noqa: E402
+from tests.conformance.shared.card import pretend_card  # noqa: E402
+from harness.model_card import use_card  # noqa: E402
 
 _LEAD_MODEL_ID = MODEL.split("/", 1)[1]
 
@@ -606,10 +608,12 @@ _O12_HELPER_TOOLS_WITH_NESTING = set(O12_OFFERED_TOOLS) | {"subagent"}
 def _config_with_production_bans(base_url: str, helpers: int | None) -> dict[str, Any]:
     config = build_opencode_config(base_url)
     config.pop("permission", None)
+    card = pretend_card(base_url)
+    use_card(card)
     config["permissions"] = build_worker_opencode_config(
-        model="",
+        model=card.full_name,
         reasoning_effort=None,
-        proxy_base_url=None,
+        model_base_url=None,
         gates_dir="/opt/bench/gates",
         golden_dir="/opt/bench/golden",
         helpers=helpers,
@@ -794,7 +798,7 @@ def row_o12_helper() -> dict[str, Any]:
         allowed_blob = json.dumps(parts[:1])
         config_used = _config_with_production_bans(model.base_url, helpers=1)
         on_bans = [dict(rule) for rule in config_used["permissions"]]
-        off_bans = _part_a_permission_bans()
+        off_bans = _part_a_permission_bans(model.base_url)
         deny_on = {
             (rule["action"], rule["resource"])
             for rule in on_bans

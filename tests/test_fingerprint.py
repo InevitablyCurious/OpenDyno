@@ -1,8 +1,7 @@
 """harness/fingerprint.py — a cell records what it ran on, before it runs.
 
-The batch is fingerprinted from these files alone (control/baselines.mjs), and
-the control plane re-hashes the current tree with control/batch.mjs hashDir to
-compare, so the hash here must be that function's, byte for byte.
+The short code people see is worked out from that file alone (control/fingerprint.mjs),
+so the names here must be the ones that file reads.
 """
 
 from __future__ import annotations
@@ -56,7 +55,9 @@ def test_a_missing_directory_fails_loud(tmp_path: Path) -> None:
         dir_hash(tmp_path / "absent")
 
 
-def test_the_nineteen_inputs_carry_control_batch_mjs_names(tmp_path: Path) -> None:
+def test_the_inputs_carry_the_names_control_fingerprint_mjs_reads(
+    tmp_path: Path,
+) -> None:
     for d in ("prompts", "scaffold", "golden"):
         (tmp_path / d).mkdir()
         (tmp_path / d / "f").write_bytes(d.encode())
@@ -85,15 +86,16 @@ def test_the_nineteen_inputs_carry_control_batch_mjs_names(tmp_path: Path) -> No
         helper_levels=1,
         allowed_models=("model-b", "model-a"),
         harness_version="2.7.0",
+        model_card={"base_url": "http://x/v1", "price": {"in": 1.0}},
     )
-    src = (REPO / "control" / "batch.mjs").read_text(encoding="utf-8")
+    src = (REPO / "control" / "fingerprint.mjs").read_text(encoding="utf-8")
     block = src[
         src.index("export const FINGERPRINT_INPUTS") : src.index(
             "];", src.index("export const FINGERPRINT_INPUTS")
         )
     ]
     names = re.findall(r'name: "([a-z_]+)"', block)
-    assert len(names) == 19
+    assert len(names) == 20
     assert sorted(values) == sorted(names)
     # The later inputs are pinned HERE, literally, as well as by the parity
     # assert above: parity alone would still pass if both files dropped one of
@@ -111,7 +113,9 @@ def test_the_nineteen_inputs_carry_control_batch_mjs_names(tmp_path: Path) -> No
         "helper_levels",
         "helper_models",
         "harness_version",
+        "model_card",
     } <= set(values)
+    assert values["model_card"] == {"base_url": "http://x/v1", "price": {"in": 1.0}}
     assert values["helpers"] == "3"
     assert values["helper_kind"] == "lead-waits"
     assert values["helper_levels"] == "1"

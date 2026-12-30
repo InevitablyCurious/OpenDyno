@@ -34,7 +34,7 @@ from harness.cumulative.run_artifacts import cell_void
 from harness.live_stream import LiveStream
 from harness.prompt_pack import Phase
 from tests._serve_drive_fakes import TASK_DIR
-from tests.test_challenge_budget_stop import (
+from tests.test_challenge_cell_loop import (
     _make_runner,
     _patch_fake_docker,
     _stats,
@@ -394,15 +394,14 @@ def _wire_cell(
         runner = ChallengeRunner(
             task_dir=TASK_DIR,
             work_root=tmp_path / "work-root",
-            model="local-llm-proxy/okp-bench-worker",
-            cost_limit_usd=None,
+            model="local-llm-proxy/qwen3.6-35b-a3b-bench",
             pause_after_grade=True,
             resume_checkpoint=resume_checkpoint,
             resume_phase=resume_phase,
             compact_line=compact_line,
         )
     else:
-        runner = _make_runner(tmp_path, cost_limit_usd=None, compact_line=compact_line)
+        runner = _make_runner(tmp_path, compact_line=compact_line)
         runner.pause_after_grade = pause_after_grade
     runner.gate_roster_path = _roster(tmp_path)
 

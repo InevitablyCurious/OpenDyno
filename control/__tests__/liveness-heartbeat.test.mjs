@@ -16,7 +16,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { STALL_THRESHOLD_S } from "../contract.mjs";
-import { campaignDirName } from "../campaign.mjs";
 import { readRunState } from "../runstate.mjs";
 import { BENCH, writeCampaignCell } from "./_shared.mjs";
 
@@ -59,7 +58,7 @@ test("LIVENESS: a fresh heartbeat means running, however old the log is", async 
   const root = mkdtempSync(join(tmpdir(), "liveness-beat-"));
   try {
     const runs = join(root, "runs");
-    const dir = campaignDirName("qwen/qwen3.6-flash");
+    const dir = "cumulative-qwen-qwen3-6-flash";
     writeCampaignCell(runs, dir, { gates: [{ id: "CONF" }], results: [] });
     const logPath = join(runs, "a-cell-live.log");
     // The log has said nothing for 25 minutes — a normal mid-drive phase.
@@ -88,7 +87,7 @@ test("LIVENESS: a stopped heartbeat IS a stall, however fresh the log is", async
   const root = mkdtempSync(join(tmpdir(), "liveness-stall-"));
   try {
     const runs = join(root, "runs");
-    const dir = campaignDirName("qwen/qwen3.6-flash");
+    const dir = "cumulative-qwen-qwen3-6-flash";
     writeCampaignCell(runs, dir, { gates: [{ id: "CONF" }], results: [] });
 
     const state = await readRunState({
@@ -117,7 +116,7 @@ test("LIVENESS: NO heartbeat is unknown — never stalled", async () => {
   const root = mkdtempSync(join(tmpdir(), "liveness-unknown-"));
   try {
     const runs = join(root, "runs");
-    const dir = campaignDirName("qwen/qwen3.6-flash");
+    const dir = "cumulative-qwen-qwen3-6-flash";
     writeCampaignCell(runs, dir, { gates: [{ id: "CONF" }], results: [] });
     const logPath = join(runs, "a-cell-live.log");
     const old = Date.now() / 1000 - (STALL_THRESHOLD_S + 600);
@@ -147,7 +146,7 @@ test("LIVENESS: cellHeartbeatAge reads the cell's real stream through the per-ce
   const root = mkdtempSync(join(tmpdir(), "liveness-real-"));
   try {
     const runs = join(root, "runs");
-    const dir = campaignDirName("qwen/qwen3.6-flash");
+    const dir = "cumulative-qwen-qwen3-6-flash";
     const now = Date.now();
     writeLiveStream(runs, dir, [
       { v: 1, ts: now - 60000, kind: "run.start", task: "backgammon" },

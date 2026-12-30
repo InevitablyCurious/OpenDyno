@@ -52,13 +52,14 @@ from harness.adapters.challenge.serve import (  # noqa: E402
     _helpers_turn_metrics,
 )
 from harness.adapters.opencode_harness import OpencodeHarness  # noqa: E402
-from harness.model_catalog import worker_model_registry  # noqa: E402
+from harness.model_card import use_card  # noqa: E402
 from harness.serve_client import ServeClient  # noqa: E402
 from tests.conformance.golden import serve  # noqa: E402
 from tests.conformance.golden.export import recorded_requests  # noqa: E402
 from tests.conformance.golden.rig import run_capture  # noqa: E402
 from tests.conformance.opencode_270.driver import OpencodeDriver  # noqa: E402
 from tests.conformance.shared.pretend_model import PretendModel  # noqa: E402
+from tests.conformance.shared.card import pretend_card  # noqa: E402
 
 GOLDEN_DIR = REPO_ROOT / "tests" / "conformance" / "golden" / "data"
 HELPER_KEY_RE = re.compile(r"H\d+")
@@ -528,17 +529,8 @@ def row_o13_helper() -> dict[str, Any]:
     model = PretendModel().start()
     root = Path(tempfile.mkdtemp(prefix="part-b-o13-"))
     srv: serve.OpencodeServeProcess | None = None
-    saved_env = {
-        name: os.environ.get(name)
-        for name in ("BENCH_CONTROL_PROXY_URL", "BENCH_PROXY_PURPOSE")
-    }
     try:
-        # model_limits() reads the proxy's declared window from the pretend
-        # model's GET /models (same as run_capture: context 262144).
-        os.environ["BENCH_CONTROL_PROXY_URL"] = model.base_url
-        os.environ["BENCH_PROXY_PURPOSE"] = "pretend"
-        if hasattr(worker_model_registry, "cache_clear"):
-            worker_model_registry.cache_clear()
+        use_card(pretend_card(model.base_url))
         srv = serve.OpencodeServeProcess(root, model.base_url)
         serve_url = srv.start()
         client = ServeClient(
@@ -978,13 +970,7 @@ def row_o13_helper() -> dict[str, Any]:
             model.stop()
         except Exception:  # noqa: BLE001
             pass
-        for name, old in saved_env.items():
-            if old is None:
-                os.environ.pop(name, None)
-            else:
-                os.environ[name] = old
-        if hasattr(worker_model_registry, "cache_clear"):
-            worker_model_registry.cache_clear()
+        use_card(None)
         _rmtree_force(root)
 
     if failures:

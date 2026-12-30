@@ -32,6 +32,7 @@ from harness.harness_contract import (
     check_capabilities,
 )
 from harness.helpers_setting import resolve_helpers_setting
+from harness.model_card import read_card, use_card
 from harness.worker_image import pinned_opencode_version
 
 _WORKER_DIR = _REPO_ROOT / "images" / "worker"
@@ -120,13 +121,19 @@ def main() -> int:
         help="emit one JSON object (the control plane parses the last stdout line)",
     )
     ap.add_argument(
-        "--model",
+        "--model-card",
         default="",
-        help="model whose context window the compaction check needs (optional)",
+        metavar="FILE",
+        help="the run's model card, '-' reads it from standard input (optional)",
     )
     args = ap.parse_args()
 
     try:
+        model = ""
+        if args.model_card:
+            card = read_card(args.model_card)
+            use_card(card)
+            model = card.full_name
         setting = resolve_helpers_setting()
         compact = resolve_compact_above()
     except ValueError as exc:
@@ -136,11 +143,11 @@ def main() -> int:
             print(str(exc), file=sys.stderr)
         return 1
 
-    size, why = _context_size(args.model)
+    size, why = _context_size(model)
 
     if args.json:
         capabilities = _capability_fields(
-            _harness_statement(args.model),
+            _harness_statement(model),
             pct=compact.line,
             size=size,
             helpers=setting.value,

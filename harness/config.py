@@ -224,11 +224,8 @@ class RunConfig:
         default_factory=lambda: int(os.environ.get("BENCH_SERVE_HOST_PORT") or "8719")
     )  # host-published port for the per-cell opencode serve
     harness_version: str = "0.1.0"
-    cost_limit_usd: float | None = None
-    cost_target_usd: float | None = None
     max_output_tokens: int | None = None
     max_steps_per_attempt: int | None = None
-    output_price_per_1m: float | None = None
     reasoning_effort: str | None = None
 
     def relevance_floor(self) -> float:
@@ -252,11 +249,8 @@ class RunConfig:
             "mc_version": self.mc_version,
             "serve_host_port": self.serve_host_port,
             "harness_version": self.harness_version,
-            "cost_limit_usd": self.cost_limit_usd,
-            "cost_target_usd": self.cost_target_usd,
             "max_output_tokens": self.max_output_tokens,
             "max_steps_per_attempt": self.max_steps_per_attempt,
-            "output_price_per_1m": self.output_price_per_1m,
             "reasoning_effort": self.reasoning_effort,
         }
 
@@ -276,14 +270,6 @@ class LadderRung:
     role: str
     variants: tuple[str, ...]
     recorded_class: str | None = None
-
-
-# Local worker models are NOT declared here any more. They are read from the
-# model proxy's own list (GET /v1/models, purpose from BENCH_PROXY_PURPOSE,
-# default "bench") by
-# harness/model_catalog.py, so alias, name, context window and output budget
-# can never drift from what the proxy actually serves. ``WORKER_MODEL_REGISTRY``
-# below is still importable by name for callers that read it lazily.
 
 
 def scored_ladder_roster() -> tuple[LadderRung, ...]:
@@ -330,8 +316,7 @@ def ladder_roster_fingerprint(
 # top-level import either way would be circular. Instead the moved names are
 # resolved on first attribute access. Both `from harness.config import X` and
 # `config.X` route through this, so the pre-split import surface is unchanged
-# for run_cumulative.py, bench_preflight.py, adapters/challenge.py,
-# sync_cloud_roster.py and the tests.
+# for run_cumulative.py, bench_preflight.py, adapters/challenge.py and the tests.
 # ---------------------------------------------------------------------------
 
 _ROSTER_REEXPORTS = frozenset(
@@ -339,21 +324,13 @@ _ROSTER_REEXPORTS = frozenset(
         "_DEFAULT_SCHEDULE",
         "BACKGAMMON_SCORED_LADDER_ROSTER",
         "BACKGAMMON_LADDER_SCHEMA_VERSION",
-        "DEFAULT_CLOUD_ROUTER",
-        "CLOUD_ORCAROUTER_PROVIDER",
-        "RETIRED_MODEL_ALIASES",
     }
 )
 
 
 def __getattr__(name: str) -> Any:
-    """Lazily re-export the roster data that moved to harness/rosters.py, and
-    resolve the local worker model registry from the proxy on first use."""
+    """Lazily re-export the roster data that moved to harness/rosters.py."""
 
-    if name == "WORKER_MODEL_REGISTRY":
-        from harness.model_catalog import worker_model_registry
-
-        return worker_model_registry()
     if name in _ROSTER_REEXPORTS:
         from harness import rosters
 

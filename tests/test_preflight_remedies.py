@@ -126,20 +126,18 @@ def test_a_docker_less_host_is_offered_no_button() -> None:
     )
 
 
-def test_the_relay_port_check_offers_no_button() -> None:
-    """A dead model relay is brought up outside the board, so no tool repairs it —
+def test_an_endpoint_that_does_not_answer_offers_no_button() -> None:
+    """A model's endpoint is brought up outside the board, so no tool repairs it,
     and preflight checks no variant service at all."""
+    from preflight.model import check_model
+    from tests._model_card import make_card
+
     pf = _preflight()
     c = pf.Check()
-    saved = pf.port_open
-    pf.port_open = lambda *_a, **_k: False
-    try:
-        pf.check_ports(c)
-    finally:
-        pf.port_open = saved
-
+    card = make_card(base_url="http://127.0.0.1:9/v1", key=None)
+    check_model(c, card, resolve_key=lambda _name: "no-key", timeout_s=5)
     remedies = {r["name"]: r["remedy_tool"] for r in c.as_rows()}
-    assert remedies == {"port 4545 (local relay)": None}
+    assert remedies == {"model key": None, "model endpoint": None}
 
 
 def test_every_remedy_a_check_names_is_one_of_the_declared_tool_ids() -> None:

@@ -23,6 +23,7 @@ from harness.adapters.docker_worker import (
     baked_plugin,
     worker_config_host_dir,
 )
+from tests._model_card import TEST_MODEL
 
 TASK_DIR = Path(__file__).resolve().parents[1] / "task" / "backgammon"
 ENTRY = "/opt/bench-plugin/dist/index.js"
@@ -30,9 +31,9 @@ ENTRY = "/opt/bench-plugin/dist/index.js"
 
 def _config(**kwargs) -> dict:
     return build_worker_opencode_config(
-        model="local/qwen",
+        model=TEST_MODEL,
         reasoning_effort=None,
-        proxy_base_url="http://relay:4545/v1",
+        model_base_url="http://sidecar:4545/v1",
         gates_dir="/gates",
         golden_dir="/golden",
         **kwargs,
@@ -60,7 +61,7 @@ def test_only_a_variant_b_cell_lists_the_baked_plugin(
     runner = ChallengeRunner(
         task_dir=TASK_DIR,
         work_root=tmp_path / "work-root",
-        model="openrouter/anthropic/claude-opus-4.8",
+        model=TEST_MODEL,
         variant=variant,
     )
     runner._baked_plugin = BakedPlugin(entry=ENTRY, identity="memory-plugin@1.0.0")

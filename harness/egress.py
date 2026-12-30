@@ -14,10 +14,9 @@ Contract:
   port->upstream map is duplicated verbatim in
   images/sidecar/egress-sidecar.js, which this module defines the contract
   for):
-    EGRESS_LOCAL_MODEL_PORT (4545) -> http://host.docker.internal:4545
-                                      (local model relay)
-    EGRESS_CLOUD_MODEL_PORT (8443) -> EGRESS_CLOUD_UPSTREAM
-                                      (https://api.orcarouter.ai)
+    EGRESS_MODEL_PORT       (4545) -> the origin in EGRESS_MODEL_UPSTREAM_ENV
+                                      (the run's model endpoint, from its
+                                      model card)
     EGRESS_VARIANT_PORT     (4560) -> the origin in EGRESS_VARIANT_UPSTREAM_ENV
                                       (the variant's server; only when
                                       set, which only variant B cells do)
@@ -25,22 +24,27 @@ Contract:
   sidecar additionally listens on EGRESS_INGRESS_PORT_ENV and forwards to the
   named cell container's serve port, so host :8719 reaches the cell's
   live-view `opencode serve` while the cell stays internal-only.
-- Worker-facing URLs are plain HTTP to the sidecar; cloud TLS is terminated
+- Worker-facing URLs are plain HTTP to the sidecar; TLS to the endpoint starts
   at the sidecar.
 
 Stdlib only by design: importable from any harness context without deps.
 """
 
 import hashlib
+import ipaddress
+from urllib.parse import urlsplit
 
 EGRESS_NETWORK = "bench-internal"
-EGRESS_LOCAL_MODEL_PORT = (
-    4545  # sidecar listens 4545 -> host.docker.internal:4545 (local relay)
-)
-EGRESS_CLOUD_MODEL_PORT = (
-    8443  # sidecar listens 8443 -> https://api.orcarouter.ai (cloud)
-)
-EGRESS_CLOUD_UPSTREAM = "https://api.orcarouter.ai"
+
+# Model route: the sidecar listens on EGRESS_MODEL_PORT and forwards to the one
+# endpoint of the run, whose origin (scheme://host[:port], as the sidecar sees
+# it) it reads from this env var. There is no default: a run without an endpoint
+# has no way out.
+EGRESS_MODEL_PORT = 4545
+EGRESS_MODEL_UPSTREAM_ENV = "BENCH_MODEL_UPSTREAM"
+
+# What a container calls the machine it runs on.
+_HOST_FROM_A_CONTAINER = "host.docker.internal"
 
 # Variant route: the sidecar listens on EGRESS_VARIANT_PORT and forwards to the
 # variant's server, whose origin (scheme://host:port, as the sidecar sees
@@ -62,7 +66,33 @@ def egress_container_name(run_label: str) -> str:
     return f"bench-egress-{hashlib.sha256(run_label.encode('utf-8')).hexdigest()[:12]}"
 
 
-def worker_model_base_url(run_label: str, *, cloud: bool) -> str:
-    """OpenAI-compatible model base URL the worker uses (via the sidecar)."""
-    port = EGRESS_CLOUD_MODEL_PORT if cloud else EGRESS_LOCAL_MODEL_PORT
-    return f"http://{egress_container_name(run_label)}:{port}/v1"
+def _is_this_machine(host: str) -> bool:
+    if host == "localhost" or host.endswith(".localhost"):
+        return True
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return address.is_loopback or address.is_unspecified
+
+
+def model_upstream(base_url: str) -> str:
+    """The endpoint's origin as the sidecar sees it.
+
+    A server on this machine is ``localhost`` to the person who wrote the address
+    down, and ``host.docker.internal`` to a container.
+    """
+    parts = urlsplit(base_url)
+    host = parts.hostname or ""
+    if _is_this_machine(host):
+        host = _HOST_FROM_A_CONTAINER
+    elif ":" in host:
+        host = f"[{host}]"
+    port = f":{parts.port}" if parts.port else ""
+    return f"{parts.scheme}://{host}{port}"
+
+
+def worker_model_base_url(run_label: str, base_url: str) -> str:
+    """The model's base URL as the worker calls it: the sidecar, same path."""
+    path = urlsplit(base_url).path.rstrip("/")
+    return f"http://{egress_container_name(run_label)}:{EGRESS_MODEL_PORT}{path}"

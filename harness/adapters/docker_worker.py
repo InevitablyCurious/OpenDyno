@@ -20,11 +20,12 @@ import urllib.request
 from harness.egress import (
     EGRESS_INGRESS_CELL_HOST_ENV,
     EGRESS_INGRESS_PORT_ENV,
+    EGRESS_MODEL_UPSTREAM_ENV,
     EGRESS_VARIANT_UPSTREAM_ENV,
     EGRESS_NETWORK,
 )
 from harness.serve_transport import is_service_refusal
-from harness.spend_key import resolve_cloud_api_key
+from harness.model_key import WORKER_KEY_ENV
 
 
 WORKER_IMAGE = "bench-worker:v1"
@@ -347,12 +348,10 @@ class DockerCellConfig:
     # model/MCP/hub only via the sidecar container of this name. Empty (default)
     # keeps the legacy bridge-network path with direct host.docker.internal reach.
     egress_host: str = ""
-    proxy_base_url: str | None = None
-    proxy_token: str | None = None
-    # Cloud mode (derived by ChallengeRunner from the model slug's provider id;
-    # never set independently): True swaps the cell's key path from the spend-proxy
-    # token to the OrcaRouter API key resolved on the host.
-    cloud: bool = False
+    # The run's model endpoint (harness/model_card.py): its origin as the sidecar
+    # sees it, and the key the worker sends (harness/model_key.py).
+    model_upstream: str = ""
+    model_key: str | None = None
     home_dir: str = "/home/worker"
     output_token_max: int | None = None
     worker_logs_dir: Path | None = None
@@ -412,24 +411,11 @@ class DockerCell:
         if self.config.session_db_host_path is not None:
             self.config.session_db_host_path.mkdir(parents=True, exist_ok=True)
 
-        # Mode-aware key gate: LOCAL cells forward the spend-proxy token exactly
-        # as before (path byte-identical); CLOUD cells resolve the OrcaRouter API
-        # key on the host (env export wins over the key file) and fail loud when
-        # absent. Only the key NAME changes per mode — the value never does here
-        # (sizes only in PROGRESS, never the key itself).
-        if self.config.cloud:
-            cloud_key = resolve_cloud_api_key()
-            key_present = True
-            key_len = len(cloud_key)
-        else:
-            proxy_token = (self.config.proxy_token or "").strip()
-            if not proxy_token:
-                raise ValueError(
-                    "proxy token required; direct OrcaRouter key forwarding is removed "
-                    "(worker uses spend-proxy token path only; R-13 one path, no fallback)"
-                )
-            key_present = True
-            key_len = len(proxy_token)
+        # The key of the run's endpoint. An endpoint that needs none still gets
+        # harness.model_key.NO_KEY, so an empty one is always a mistake.
+        model_key = (self.config.model_key or "").strip()
+        if not model_key:
+            raise ValueError("the cell got no key for its model endpoint")
 
         self._progress(f"PROGRESS docker-network ensure name={self.config.network}")
         ensure_network(self.config.network)
@@ -513,10 +499,7 @@ class DockerCell:
         )
 
         run_env = os.environ.copy()
-        if self.config.cloud:
-            run_env["ORCAROUTER_API_KEY"] = cloud_key
-        else:
-            run_env["LOCAL_LLM_PROXY_API_KEY"] = proxy_token
+        run_env[WORKER_KEY_ENV] = model_key
         # The variant plugin's settings: argv names them, this env holds the values.
         run_env.update(self.config.variant_env)
         # Per-cell serve password: 2.7.0 rejects every door without it (HTTP
@@ -545,7 +528,7 @@ class DockerCell:
         self._progress(
             "PROGRESS docker-run start "
             f"name={self.container_name} image={self.config.image} mount={mount} "
-            f"variant={mode} key_present={str(key_present).lower()} key_len={key_len} uid_gid={uid}:{gid}"
+            f"variant={mode} key_len={len(model_key)} uid_gid={uid}:{gid}"
         )
 
         try:
@@ -759,7 +742,7 @@ class DockerCell:
 
         # Reachability wait on the host-published port. Timeout is NON-FATAL: the
         # harness surfaces it later; we never raise on unreachable.
-        # 120s (not 30s): a cloud cell's first serve request triggers opencode to
+        # 120s (not 30s): a cell's first serve request can trigger opencode to
         # attempt a background install of the provider's npm SDK (@ai-sdk/
         # openai-compatible, absent from the image and unreachable with no
         # internet), which blocks the serve for ~70s before it fails. 30s was too
@@ -1471,6 +1454,9 @@ def _build_sidecar_argv(
         f"{loop_kill_marker_dir}:/bench-markers",
         "-e",
         "BENCH_LOOP_KILL_MARKER_DIR=/bench-markers",
+        # The model route. The origin is not a secret.
+        "-e",
+        f"{EGRESS_MODEL_UPSTREAM_ENV}={config.model_upstream}",
     ]
     # Variant route: opened only when the cell names a variant server,
     # which only variant B cells do. The origin is not a secret.
@@ -1588,11 +1574,11 @@ def _build_run_argv(
             f"OPENCODE_CONFIG_DIR={config.home_dir}/.config/opencode",
             "-e",
             f"OPENCODE_CONFIG={WORKER_CONFIG_CONTAINER_FILE}",
+            # The endpoint's key and the per-cell serve password: bare `-e NAME`
+            # makes docker read the value from the docker CLI process env (set by
+            # DockerCell.__enter__), so neither appears in argv or a failure detail.
             "-e",
-            "LOCAL_LLM_PROXY_API_KEY",
-            # Per-cell serve password: bare `-e NAME` makes docker read the
-            # value from the docker CLI process env (set by DockerCell.__enter__),
-            # so it never appears literally in argv or `docker inspect`.
+            WORKER_KEY_ENV,
             "-e",
             "OPENCODE_SERVER_PASSWORD",
             # Where our shell asks whether a command was started in the
@@ -1606,15 +1592,8 @@ def _build_run_argv(
         ]
     )
 
-    # Cloud cells additionally forward ORCAROUTER_API_KEY. The BARE `-e VAR` form
-    # makes docker read the value from the docker CLI process env (set by
-    # DockerCell.__enter__), so the key never appears literally in argv and cannot
-    # leak via `docker inspect` or run-failure detail.
-    if config.cloud:
-        run_cmd.extend(["-e", "ORCAROUTER_API_KEY"])
-
     # The variant plugin's settings (variant B cells), bare `-e NAME` like the
-    # cloud key: docker reads each value from the docker CLI process env.
+    # endpoint's key: docker reads each value from the docker CLI process env.
     for name in sorted(config.variant_env):
         run_cmd.extend(["-e", name])
 

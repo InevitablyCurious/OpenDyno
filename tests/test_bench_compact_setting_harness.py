@@ -13,15 +13,12 @@ import math
 import os
 import subprocess
 import sys
-import threading
-from collections.abc import Iterator
-from contextlib import contextmanager
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
 from harness.harness_contract import SELF_UNREPORTED, HarnessStatement
 from harness.worker_image import pinned_opencode_version
+from tests._model_card import make_card
 
 REPO = Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "scripts" / "bench_compact_setting.py"
@@ -41,53 +38,24 @@ def _load_script() -> Any:
     return module
 
 
-@contextmanager
-def _model_proxy() -> Iterator[str]:
-    """The model proxy's list, with one model in it: where the reader finds the window."""
-    row = {
-        "id": "model",
-        "name": "Test Model",
-        "purpose": "test-bench",
-        "context_length": CONTEXT,
-        "max_output_tokens": OUTPUT,
-    }
-    body = json.dumps({"object": "list", "data": [row]}).encode()
-
-    class Handler(BaseHTTPRequestHandler):
-        def do_GET(self) -> None:
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-
-        def log_message(self, *args: Any) -> None:
-            pass
-
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    try:
-        yield f"http://127.0.0.1:{server.server_address[1]}"
-    finally:
-        server.shutdown()
-        server.server_close()
-
-
-def _run_reader(*, compact: str, model: str = MODEL) -> dict[str, Any]:
-    with _model_proxy() as url:
-        env = os.environ.copy()
-        env["BENCH_CONTROL_PROXY_URL"] = url
-        env["BENCH_PROXY_PURPOSE"] = "test-bench"
-        env["BENCH_COMPACT_ABOVE"] = compact
-        proc = subprocess.run(
-            [sys.executable, str(SCRIPT), "--json", "--model", model],
-            cwd=REPO,
-            env=env,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+def _run_reader(*, compact: str, card: bool = True) -> dict[str, Any]:
+    chosen = make_card(MODEL, context=CONTEXT, output=OUTPUT)
+    env = os.environ.copy()
+    env["BENCH_COMPACT_ABOVE"] = compact
+    proc = subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPT),
+            "--json",
+            *(["--model-card", "-"] if card else []),
+        ],
+        cwd=REPO,
+        env=env,
+        input=json.dumps(chosen.to_dict()),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
     assert proc.returncode == 0, proc.stderr
     return json.loads(proc.stdout.strip().splitlines()[-1])
 
@@ -139,8 +107,8 @@ def test_rule_off_still_returns_harness_and_no_refusals() -> None:
     assert data["warnings"] == []
 
 
-def test_unresolvable_model_still_returns_the_harness_block() -> None:
-    data = _run_reader(compact="off", model="")
+def test_before_a_model_is_chosen_the_harness_block_is_there_all_the_same() -> None:
+    data = _run_reader(compact="off", card=False)
     assert data["ok"] is True
     assert data["size"] is None
     assert data["harness"]["name"] == "opencode"

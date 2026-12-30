@@ -30,6 +30,7 @@ from harness.adapters.challenge import (
     ServeTransportError,
     bench_session_title,
 )
+from harness.model_card import Price
 from harness.serve_client import ServeClientError
 from tests._serve_drive_fakes import (
     _ZERO_METRICS,
@@ -42,13 +43,14 @@ from tests._serve_drive_fakes import (
 
 def test_serve_drive_happy_path(tmp_path: Path) -> None:
     runner = _make_runner(tmp_path)
+    runner.price = Price(input=1, output=10)
     client = _FakeServeClient()
     client.metrics_result = {
+        "billed": {"input_tokens": 2_000, "output_tokens": 1_000},
         "turns": 4,
         "input_tokens": 100,
         "output_tokens": 50,
         "reasoning_tokens": 25,
-        "cost_usd": 0.012,
         "provider_truncations": 0,
         "error_parts": 0,
     }
@@ -75,13 +77,14 @@ def test_serve_drive_happy_path(tmp_path: Path) -> None:
     assert stats.input_tokens == 100
     assert stats.output_tokens == 50
     assert stats.reasoning_tokens == 25
-    assert stats.cost_usd == 0.012
+    # What the turn was billed for, at the price on the model card.
+    assert stats.cost_usd == pytest.approx(0.012)
     assert stats.provider_truncations == 0
     assert stats.turn_anomalies == ()
     assert stats.resume_count == 0
     assert stats.unmetered_turns == 0
     assert stats.unmetered_turn_wall_s == 0.0
-    assert stats.budget_stop_detected is False
+    assert stats.spend_limit_reached is False
     assert cell.kill_calls == 0
 
 

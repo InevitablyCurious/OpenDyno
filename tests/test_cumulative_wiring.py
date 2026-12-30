@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 
 from harness.cumulative.types import PhaseGroup, SessionRecord
+from tests._model_card import make_card
 
 
 def _load_run_cumulative_module() -> Any:
@@ -18,7 +19,7 @@ def _load_run_cumulative_module() -> Any:
     return module
 
 
-def test_real_session_runner_forwards_proxy_creds_to_backgammon_runner(
+def test_a_run_hands_its_endpoint_price_and_limit_to_the_engine(
     tmp_path: Path,
 ) -> None:
     module = _load_run_cumulative_module()
@@ -53,8 +54,9 @@ def test_real_session_runner_forwards_proxy_creds_to_backgammon_runner(
     runner._runs_dir = tmp_path / "runs"
     runner._task_dir = tmp_path / "task"
     runner._task = "backgammon"
-    runner._proxy_base_url = "http://127.0.0.1:11434/v1"
-    runner._proxy_token = "proxy-token-value"
+    runner._card = make_card("openrouter/tencent/hy3")
+    runner._model_key = "the-endpoints-key"
+    runner._spend_limit_usd = None
     runner._runner_cls = _FakeRunner
     runner._progress = lambda message: None
 
@@ -69,8 +71,12 @@ def test_real_session_runner_forwards_proxy_creds_to_backgammon_runner(
 
     result = runner.run_session(session)
 
-    assert captured["proxy_base_url"] == "http://127.0.0.1:11434/v1"
-    assert captured["proxy_token"] == "proxy-token-value"
+    # The cell has no way out but its sidecar, and the sidecar knows one endpoint.
+    assert captured["model_base_url"].endswith(":4545/v1")
+    assert captured["model_upstream"] == "http://host.docker.internal:4545"
+    assert captured["model_key"] == "the-endpoints-key"
+    assert captured["price"] == runner._card.price
+    assert captured["spend_limit_usd"] is None
     assert captured["model"] == "openrouter/tencent/hy3"
     assert "org_id" not in captured
     assert result.session_id == "sid-1"
@@ -123,8 +129,9 @@ def test_error_cap_per_type_aborts_the_whole_benchmark(tmp_path: Path) -> None:
     runner._runs_dir = tmp_path / "runs"
     runner._task_dir = tmp_path / "task"
     runner._task = "backgammon"
-    runner._proxy_base_url = "http://127.0.0.1:11434/v1"
-    runner._proxy_token = "proxy-token-value"
+    runner._card = make_card("openrouter/tencent/hy3")
+    runner._model_key = "the-endpoints-key"
+    runner._spend_limit_usd = None
     runner._runner_cls = _CapRunner
     runner._progress = lambda message: None
 

@@ -1,13 +1,13 @@
-// SOURCE: control-plane — the roster, run state, event feed, TUI
-// status, model ledger and tree, read from the control plane's own routes.
+// SOURCE: control-plane — run state, event feed, TUI status, results and tree,
+// read from the control plane's own routes.
 // Read-only (GETs only). If the control plane doesn't answer, this reports
 // unwired: the board loses its controls and every measurement panel still
 // renders.
 
 export const id = "control-plane";
-export const fields = ["control", "events", "models_ledger", "tree"];
+export const fields = ["control", "events", "results", "tree"];
 export function describe() {
-  return "host-side control plane — roster, run control, event feed";
+  return "host-side control plane — run control, event feed, results";
 }
 
 /** One bounded GET. Never throws; a failure becomes a null section. */
@@ -72,22 +72,20 @@ export async function read(ctx) {
   }
 
   // The rest are independent; each failure is recorded, none aborts.
-  const [roster, run, events, mledger, tree] = await Promise.all([
-    get(`${base}/api/roster`, 2500),
+  const [run, events, results, tree] = await Promise.all([
     get(`${base}/api/run`),
     // A delta, not a full refetch.
     get(`${base}/api/events?limit=${EVENT_WINDOW_CAP}&since=${eventCursor}`, 2500),
-    // Every launch gate already resolved server-side; passed through untouched.
-    get(`${base}/api/models-ledger`, 2500),
+    // One row per run, passed through untouched.
+    get(`${base}/api/results`, 2500),
     // Which tree is live, so the board can name it.
     get(`${base}/api/tree`, 2500),
   ]);
 
   const notes = [];
-  if (!roster.ok) notes.push(`roster unwired — ${roster.reason}`);
   if (!run.ok) notes.push(`run state unwired — ${run.reason}`);
   if (!events.ok) notes.push(`event feed unwired — ${events.reason}`);
-  if (!mledger.ok) notes.push(`model ledger unwired — ${mledger.reason}`);
+  if (!results.ok) notes.push(`results unwired — ${results.reason}`);
 
   // Merge the delta into the bounded window (trimmed from the front, like the
   // feed). A failed read keeps the last rows; connected:false says they're frozen.
@@ -123,13 +121,12 @@ export async function read(ctx) {
       control: {
         contract_version: caps.data?.contract_version ?? null,
         capabilities: caps.data ?? null,
-        roster: roster.ok ? roster.data : null,
         run: run.ok ? run.data : null,
         notes,
       },
       events: eventsPayload,
-      // null when unavailable: the panel then draws no controls (fail closed).
-      models_ledger: mledger.ok && mledger.data?.ok === true ? mledger.data : null,
+      // null when unavailable, never an empty list that looks like "no runs yet".
+      results: results.ok && results.data?.ok === true ? results.data.results : null,
       // null on a control plane without trees: show nothing rather than guess.
       tree: tree.ok && tree.data?.ok === true ? tree.data : null,
     },

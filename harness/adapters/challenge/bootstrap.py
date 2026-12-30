@@ -8,7 +8,7 @@ __init__ at module level -- the package __init__ imports this module.
 
 LATE-BOUND SEAM (the only one): _build_cell_config consumes
 DockerCellConfig, which tests monkeypatch ON THE PACKAGE
-(challenge_mod.DockerCellConfig in test_challenge_budget_stop.py and
+(challenge_mod.DockerCellConfig in test_challenge_cell_loop.py and
 test_snapshot_capture.py), so this module does NOT import DockerCellConfig
 at the top; the method reads the package attribute into a local once per
 call -- same pattern as hold_ui.py's _HOLD_UI_PORT late-bind. The
@@ -45,7 +45,7 @@ class BootstrapMixin:
         config = build_worker_opencode_config(
             model=self.model,
             reasoning_effort=self.reasoning_effort,
-            proxy_base_url=self.proxy_base_url,
+            model_base_url=self.model_base_url,
             gates_dir=gates_dir,
             golden_dir=golden_dir,
             session_id=self.session_id,
@@ -64,7 +64,7 @@ class BootstrapMixin:
         self._progress(
             "PROGRESS step=worker-permission-config-provider "
             f"provider={provider_id or 'none'} model={model_id or 'none'} "
-            f"proxy_base_url_set={str(bool(self.proxy_base_url)).lower()} "
+            f"model_base_url_set={str(bool(self.model_base_url)).lower()} "
             f"session_header_set={str(session_header_set).lower()}"
         )
 
@@ -113,9 +113,8 @@ class BootstrapMixin:
         # itself; the file inside is written once the container is up.
         worker_config_host_dir(worktree).mkdir(parents=True, exist_ok=True)
         cell_config.output_token_max = self.max_output_tokens
-        cell_config.proxy_base_url = self.proxy_base_url
-        cell_config.proxy_token = self.proxy_token
-        cell_config.cloud = self.cloud
+        cell_config.model_upstream = self.model_upstream
+        cell_config.model_key = self.model_key
         # When set, docker_worker runs this cell on the --internal egress
         # network and launches the sidecar of this name; empty = legacy path.
         cell_config.egress_host = egress_host

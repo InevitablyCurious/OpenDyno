@@ -14,7 +14,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { remedyPlan } from "./panels/create.js";
+import { remedyPlan } from "./panels/launch.js";
 
 const REBUILD = {
   id: "worker-image-rebuild",

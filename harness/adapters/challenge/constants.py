@@ -62,7 +62,6 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 _GRADER_DIR = _SPEC.grader_dir
 
 
-_RESERVATION_SAFETY_FACTOR = 1.10
 # A STALLED TURN IS NOT A CAPABILITY RESULT. `turn_stalled` joins the harness
 # limits so a wedged tool call is never scored as the model failing.
 _HARNESS_LIMIT_REASONS = {
@@ -95,7 +94,6 @@ _HARNESS_LIMIT_REASONS = {
 DEFAULT_TURN_STALL_TIMEOUT_S = float(
     os.environ.get("BENCH_TURN_STALL_TIMEOUT_S", "600")
 )
-_PROXY_CHECKPOINT_ENV = "BENCH_PROXY_CHECKPOINT"
 _REASONING_EFFORT_ENV = "BENCH_REASONING_EFFORT"
 
 

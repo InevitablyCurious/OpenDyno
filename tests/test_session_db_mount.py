@@ -7,8 +7,8 @@ from harness.adapters.docker_worker import DockerCellConfig, _build_run_argv
 
 
 TASK_DIR = (Path(__file__).resolve().parents[1] / "task" / "backgammon").resolve()
-TEST_PROXY_BASE_URL = "http://host.docker.internal:8789/api/v1"
-TEST_PROXY_TOKEN = "test-ephemeral-token"
+TEST_MODEL_UPSTREAM = "http://host.docker.internal:8789"
+TEST_MODEL_KEY = "test-ephemeral-token"
 
 
 def _contains_pair(argv: list[str], left: str, right: str) -> bool:
@@ -23,8 +23,8 @@ def _build_variant_b_cfg(*, worktree: Path) -> DockerCellConfig:
         worktree=worktree,
         variant="b",
         container_name="bench-cell-session-db-b",
-        proxy_base_url=TEST_PROXY_BASE_URL,
-        proxy_token=TEST_PROXY_TOKEN,
+        model_upstream=TEST_MODEL_UPSTREAM,
+        model_key=TEST_MODEL_KEY,
     )
 
 
@@ -37,8 +37,8 @@ def test_run_argv_session_db_mount_present_when_configured_variant_a(
         worktree=worktree,
         variant="a",
         container_name="bench-cell-session-db-a",
-        proxy_base_url=TEST_PROXY_BASE_URL,
-        proxy_token=TEST_PROXY_TOKEN,
+        model_upstream=TEST_MODEL_UPSTREAM,
+        model_key=TEST_MODEL_KEY,
         session_db_host_path=session_db,
     )
 
@@ -98,8 +98,8 @@ def test_run_argv_session_db_mount_absent_when_none(tmp_path: Path) -> None:
         worktree=worktree,
         variant="a",
         container_name="bench-cell-session-db-none",
-        proxy_base_url=TEST_PROXY_BASE_URL,
-        proxy_token=TEST_PROXY_TOKEN,
+        model_upstream=TEST_MODEL_UPSTREAM,
+        model_key=TEST_MODEL_KEY,
         session_db_host_path=None,
     )
 
@@ -143,8 +143,8 @@ def test_serve_port_publishes_to_loopback_only() -> None:
         worktree=TASK_DIR,
         variant="a",
         container_name="bench-cell-loopback-publish",
-        proxy_base_url=TEST_PROXY_BASE_URL,
-        proxy_token=TEST_PROXY_TOKEN,
+        model_upstream=TEST_MODEL_UPSTREAM,
+        model_key=TEST_MODEL_KEY,
     )
     argv = _build_run_argv(
         config=config, worktree=TASK_DIR, uid=501, gid=20, variant="a"

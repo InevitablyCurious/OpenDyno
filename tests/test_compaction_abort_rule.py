@@ -25,7 +25,7 @@ EVERY grade (right after ``final_report = report``), so one compaction per round
 never accumulates across rounds.
 
 Each test drives a real full cell through ``_run_cell_impl`` with the shared
-fakes from tests/test_challenge_budget_stop.py, returning the drive's own
+fakes from tests/test_challenge_cell_loop.py, returning the drive's own
 ``compactions_since_grade`` signal from the fake ``_run_opencode_serve``.
 """
 
@@ -42,7 +42,7 @@ from harness.adapters.challenge import _OpencodeRunStats
 from harness.adapters.challenge.runner import COMPACTIONS_BEFORE_GRADE
 from harness.live_stream import LiveStream
 from tests._serve_drive_fakes import _layered_phases, _one_layer_phase, _pack_factory
-from tests.test_challenge_budget_stop import (
+from tests.test_challenge_cell_loop import (
     REAL_CHECK,
     _make_runner,
     _patch_fake_docker,
@@ -75,7 +75,7 @@ def test_fires_at_the_second_troubleshoot_compaction_before_a_grade(
     the second compaction itself — the cell's legitimate abort — so nothing
     bounds the round count.
     """
-    runner = _make_runner(tmp_path, cost_limit_usd=None)
+    runner = _make_runner(tmp_path)
     _patch_fake_docker(monkeypatch)
     monkeypatch.setattr(runner_mod, "PromptPack", _pack_factory(_one_layer_phase()))
     monkeypatch.setattr(runner, "_run_gate_report", _always_fail_gate)
@@ -116,7 +116,7 @@ def test_build_compactions_never_trigger_the_abort(
     recovery), and the cell ends the only way an uncapped loop can end normally:
     the gate PASSES on the next grade (``gates_green``).
     """
-    runner = _make_runner(tmp_path, cost_limit_usd=None)
+    runner = _make_runner(tmp_path)
     _patch_fake_docker(monkeypatch)
     # TWO build drives, so "every build phase's signal is ignored" is stated
     # over more than one of them.
@@ -188,7 +188,7 @@ def test_the_count_resets_at_each_grade(
     FAILs twice and then PASSes, so the cell ends ``gates_green`` (a legitimate
     ending) rather than on a round count.
     """
-    runner = _make_runner(tmp_path, cost_limit_usd=None)
+    runner = _make_runner(tmp_path)
     _patch_fake_docker(monkeypatch)
     monkeypatch.setattr(runner_mod, "PromptPack", _pack_factory(_one_layer_phase()))
 
@@ -261,7 +261,6 @@ def test_a_live_stream_notice_is_emitted_when_the_rule_fires(
     progress_lines: list[str] = []
     runner = _make_runner(
         tmp_path,
-        cost_limit_usd=None,
         progress=progress_lines.append,
     )
     runner._live = LiveStream.for_run(run_dir, run_id="notice-cell")

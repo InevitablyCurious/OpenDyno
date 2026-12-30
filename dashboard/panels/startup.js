@@ -24,7 +24,6 @@ export function startupFeed(board) {
   const processes = [
     controlPlane(b),
     runner(b),
-    modelProxy(b),
     eventFeed(b),
     tuiMirror(b),
     holdGate(b),
@@ -114,33 +113,6 @@ function runner(b) {
   }
   return proc("runner", "benchmark runner", "idle", detail, null, why,
     cur.void_reason ? `this cell ended — ${cur.void_reason}` : "this cell is not running.");
-}
-
-/**
- * The model proxy and roster: a dead proxy or an empty bench roster blocks
- * starting.
- */
-function modelProxy(b) {
-  const roster = b.control?.roster ?? null;
-  const why =
-    "the local relay the benchmarked model is reached through. A start is refused outright when it is unreachable.";
-  if (!roster) {
-    return proc("model-proxy", "model proxy + roster", "unknown", null, null, why,
-      "the control plane did not report a roster");
-  }
-  if (roster.proxy_ok === false) {
-    return proc("model-proxy", "model proxy + roster", "bad", "unreachable", null, why,
-      roster.reason ?? "the model proxy is unreachable — /api/run/start refuses every run while this is true");
-  }
-  const bench = roster.bench_models ?? (roster.models ?? []).filter((m) => m.bench_eligible !== false);
-  if (!bench.length) {
-    return proc("model-proxy", "model proxy + roster", "bad", "no bench-eligible model", null, why,
-      "no bench-eligible model in the roster — an interactive slot contends with live daily-driver use and produces a measurement that cannot be defended");
-  }
-  const resident = bench.filter((m) => m.resident);
-  return proc("model-proxy", "model proxy + roster", "ok",
-    `${bench.length} bench-eligible${resident.length ? ` · ${resident.length} resident` : ""}`, null, why,
-    resident.length ? null : "no bench model is resident right now — the first call will load one, which takes time but is not a failure.");
 }
 
 /** The event feed: disconnected looks like a wedge, so it's stated. */

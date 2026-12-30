@@ -32,6 +32,7 @@ from harness.harness_contract import (
     HarnessStatement,
     check_capabilities,
 )
+from harness.model_card import read_card, use_card
 from harness.worker_image import pinned_opencode_version
 
 _WORKER_DIR = _REPO_ROOT / "images" / "worker"
@@ -102,13 +103,19 @@ def main() -> int:
         help="emit one JSON object (the control plane parses the last stdout line)",
     )
     ap.add_argument(
-        "--model",
+        "--model-card",
         default="",
-        help="model whose context window shows the line in tokens (optional)",
+        metavar="FILE",
+        help="the run's model card, '-' reads it from standard input (optional)",
     )
     args = ap.parse_args()
 
     try:
+        model = ""
+        if args.model_card:
+            card = read_card(args.model_card)
+            use_card(card)
+            model = card.full_name
         setting = resolve_compact_above()
     except ValueError as exc:
         if args.json:
@@ -117,7 +124,7 @@ def main() -> int:
             print(str(exc), file=sys.stderr)
         return 1
 
-    size, why = _context_size(args.model)
+    size, why = _context_size(model)
     if setting.line is None:
         text = line_text(None, size or 0)
         tokens = None
@@ -130,7 +137,7 @@ def main() -> int:
 
     if args.json:
         capabilities = _capability_fields(
-            _harness_statement(args.model), pct=setting.line, size=size, why=why
+            _harness_statement(model), pct=setting.line, size=size, why=why
         )
         print(
             json.dumps(

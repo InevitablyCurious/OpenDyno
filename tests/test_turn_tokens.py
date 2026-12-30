@@ -324,3 +324,8 @@ def test_metrics_for_models_keeps_absence_as_none_not_zero() -> None:
         "total": None,
     }
     assert metrics_for_models({}) == {}
+
+
+def test_the_spend_is_the_sum_over_all_calls_not_the_largest_one() -> None:
+    read = {**_full_metrics(), "input_tokens": 100, "billed": {"input_tokens": 900}}
+    assert metrics_to_cumulative(read)["input"] == 900

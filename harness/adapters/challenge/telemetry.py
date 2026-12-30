@@ -12,9 +12,8 @@ warnings in the TelemetryMixin scan methods.
 STAGE 2B (WO-LI15-I2B) adds TelemetryMixin: the in-cell telemetry method
 group moved out of ChallengeRunner, which inherits the mixin, so every
 self./cls. cross-call resolves through the MRO. DECLARED_TEST_COMMANDS moved
-here with its consumer (_extract_event_counts) -- the same pattern as
-_MODEL_PRICING_USD_PER_1M moving to pricing.py in STAGE 2A -- and is
-re-exported by the package __init__, so
+here with its consumer (_extract_event_counts) and is re-exported by the
+package __init__, so
 harness.adapters.challenge.DECLARED_TEST_COMMANDS stays resolvable. This
 module must not import from the package __init__.
 """
@@ -77,22 +76,9 @@ DECLARED_TEST_COMMANDS: tuple[str, ...] = _SPEC.test_commands
 
 
 class TelemetryMixin:
-    def _emit_cost_target_warning_if_reached(
-        self,
-        *,
-        run_label: str,
-        phase: str,
-        cumulative_cost_usd: float,
-    ) -> None:
-        if self.cost_target_usd is None:
-            return
-        if cumulative_cost_usd < self.cost_target_usd:
-            return
-        self._progress(
-            f"WARNING run_label={run_label} step=cost-target phase={phase} "
-            f"reason=cost_target_reached cumulative_cost_usd={cumulative_cost_usd:.4f} "
-            f"target_usd={self.cost_target_usd:.4f}"
-        )
+    @staticmethod
+    def _fingerprint_text(text: str) -> str:
+        return hashlib.sha256(str(text).encode("utf-8")).hexdigest()[:8]
 
     def _append_user_event(
         self,

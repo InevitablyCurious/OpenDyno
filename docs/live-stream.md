@@ -3,7 +3,7 @@
 **One append-only file per run. The benchmark's only live surface for a UI.**
 
 ```
-runs/<tree>/<...campaign...>/variant<A|B>/cell-<seq>/live.jsonl
+runs/<tree>/<provider>/<model>/run-<n>/variantA/cell-0000/live.jsonl
 ```
 
 **One stream per CELL, beside that cell's own artifacts** — the harness opens it
@@ -80,9 +80,9 @@ end.
 > (idle or a non-idle terminal), the harness writes one whole-truth line per
 > helper, so `state`/`round`/`used`/`size`/`tokens` changes are captured at each
 > wait return. The newest line wins — a lost line is healed by the next. `tokens`
-> is the helper's own cumulative transcript metrics `{input, output, reasoning,
-> cache_read, cache_write, turns}`, plus `cost_usd` only when the transcript
-> reports a real number; the key is absent (or null) when unknown — never 0 and
+> is what the helper has used so far, summed over all its calls: `{input, output,
+> reasoning, cache_read, cache_write, turns}`, plus `cost_usd` only when the
+> harness put a price on it itself; the key is absent (or null) when unknown — never 0 and
 > never a guess. The helper's own id is `helper_id`; `session_id` is always the
 > lead's.
 

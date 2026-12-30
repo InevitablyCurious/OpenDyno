@@ -7,7 +7,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { NOTICE_SOURCES, NOTICE_LEVELS } from "../contract.mjs";
-import { matchRuntime } from "../roster.mjs";
 import { sessionIdFrom, terminalFrom, pidAlive, confirmAlive, TERMINAL_STATUS, classifyTerminal } from "../runstate.mjs";
 
 import { BENCH } from "./_shared.mjs";
@@ -225,19 +224,3 @@ test("confirmAlive reports ok when the pid survives the whole window", async () 
 });
 
 // ── ROSTER ───────────────────────────────────────────────────────────────────
-
-test("runtime matching survives the two services' different naming", () => {
-  // The proxy says `Qwen3.6-35B-A3B-MLX-8bit`; the runtime says
-  // `qwen/qwen3.6-35b-a3b`. A failed match must return null, never a guess.
-  const idx = new Map([
-    ["qwen/qwen3.6-35b-a3b", { state: "loaded", max_context: 262144, loaded_context: 262144 }],
-  ]);
-  const hit = matchRuntime("Qwen3.6-35B-A3B-MLX-8bit", idx);
-  assert.ok(hit, "expected the proxy alias to match the runtime entry");
-  assert.equal(hit.loaded_context, 262144);
-  assert.equal(matchRuntime("something-entirely-else", idx), null);
-  assert.equal(matchRuntime(null, idx), null);
-});
-
-// ── REFUSALS ─────────────────────────────────────────────────────────────────
-

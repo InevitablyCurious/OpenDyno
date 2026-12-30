@@ -12,7 +12,7 @@ import fs from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 
 import { BACKUPS_DIR, isBenchmarkData, isTreeId, listCellDirs, sweepToBackup } from "./tree.mjs";
-import { readCellModel } from "./baselines.mjs";
+import { readCellModel } from "./results.mjs";
 import { listDir } from "./lib/fs.mjs";
 
 async function readJsonOrNull(path) {
@@ -159,7 +159,7 @@ export async function describeBackup(runsRoot, id) {
   const results = [];
   for (const n of names) {
     if (isTreeId(n)) {
-      // A tree nests result folders by substrate/router/provider/model.
+      // A tree nests result folders by provider/model.
       for (const found of await treeResults(join(dir, n), n)) results.push(found);
     } else if (n.startsWith("cumulative")) {
       results.push(await describeResult(join(dir, n), n));

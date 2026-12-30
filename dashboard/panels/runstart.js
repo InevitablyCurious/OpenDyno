@@ -1,5 +1,5 @@
 // PANEL: RUN START — now only the STOP flow for the cell in flight (starting a
-// cell is panels/create.js). Stop is preview-then-confirm: the server mints the
+// run is panels/start.js). Stop is preview-then-confirm: the server mints the
 // token and writes the restatement, and refusals render verbatim with their code.
 
 /** Local UI state: what the operator is doing, which no poll can know. */

@@ -41,7 +41,6 @@ def test_run_cell_attempt_serve_driven_feedback_delivered_via_send_prompt(
         "input_tokens": 40,
         "output_tokens": 20,
         "reasoning_tokens": 5,
-        "cost_usd": 0.003,
         "provider_truncations": 0,
         "error_parts": 0,
     }
@@ -68,7 +67,6 @@ def test_run_cell_attempt_serve_driven_feedback_delivered_via_send_prompt(
     assert stats.input_tokens == 40
     assert stats.output_tokens == 20
     assert stats.reasoning_tokens == 5
-    assert stats.cost_usd == 0.003
     assert stats.resume_count == 0
     assert cell.kill_calls == 0
 

@@ -98,6 +98,8 @@ from typing import Any
 # verdict. Nothing is imported from the runner (that would be a cycle): the two
 # constants agree by name, not by reference.
 COMPACTIONS_BEFORE_GRADE_WAIT_REASON = "compactions_before_grade"
+#: The run has cost what its owner allowed (harness/adapters/challenge/spend.py).
+SPEND_LIMIT_WAIT_REASON = "spend_limit"
 WORKER_DIED = "worker_died"
 from harness.loop_kill_marker import (
     LOOP_KILL_WAIT_REASON,
@@ -1148,6 +1150,7 @@ class ServeClient:
         compaction_watermark: int | None = None,
         helper_ids: list[str] | None = None,
         settle_s: float = 0.3,
+        spend_limit_reached: Callable[[], bool] | None = None,
     ) -> tuple[bool, str]:
         """Poll until idle, a stall/liveness signal fires, or the caller's
         explicit ``timeout_s`` deadline (if any) expires.
@@ -1156,8 +1159,9 @@ class ServeClient:
         ``timeout`` (only when the caller passed an explicit ``timeout_s``),
         ``stalled`` (a tool call never returned), ``model_silent``
         (no tool call running and the model server sent nothing for the whole
-        stall bound), ``compactions_before_grade``, ``loop_killed`` or
-        ``worker_died``.
+        stall bound), ``compactions_before_grade``, ``loop_killed``,
+        ``worker_died`` or ``spend_limit`` (``spend_limit_reached``, asked every
+        ``progress_interval_s``, said the run has cost what it may).
 
         SETTLE RE-CHECK (Change-1). The family first reading NOT busy is a
         moment, not proof the turn is over: a helper finishing and its waiting
@@ -1246,6 +1250,7 @@ class ServeClient:
         stall_deadline: float | None = None
         last_token: tuple[int, ...] | None = None
         next_progress_check = time.monotonic()
+        next_spend_check = time.monotonic() + progress_interval_s
         # Streamed events are progress the stored transcript cannot show. The
         # self-compaction count rides the same stream, so the counter is also
         # opened when the compaction rule is armed even without a stall bound.
@@ -1321,6 +1326,10 @@ class ServeClient:
                     return False, COMPACTIONS_BEFORE_GRADE_WAIT_REASON
 
                 now = time.monotonic()
+                if spend_limit_reached is not None and now >= next_spend_check:
+                    next_spend_check = now + progress_interval_s
+                    if spend_limit_reached():
+                        return False, SPEND_LIMIT_WAIT_REASON
                 if stall_timeout_s is not None and now >= next_progress_check:
                     next_progress_check = now + progress_interval_s
                     try:
@@ -1447,6 +1456,7 @@ __all__ = [
     "STREAM_DEATH_SIGNATURES",
     "TERMINAL_GUARD_ABORT",
     "TERMINAL_TRANSPORT_ERROR",
+    "SPEND_LIMIT_WAIT_REASON",
     "ServeClient",
     "ServeClientError",
     "build_prompt_body",

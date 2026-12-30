@@ -10,9 +10,7 @@
 // so closing the drawer or reloading the page loses nothing.
 
 import { esc, dur, render } from "../board.js";
-// Credentials live in this drawer too.
-import { renderRoutersSection } from "./routers.js";
-// So does dev mode (server state, read from the board).
+// Dev mode lives in this drawer too (server state, read from the board).
 import { renderDevModeSection } from "./devmode.js";
 // The grading-machine share is a local launch preference (see switches.js).
 import {
@@ -321,8 +319,6 @@ export function renderToolsDrawer(board) {
             ${renderDevModeSection(board)}
 
           </section>
-
-          ${renderRoutersSection()}
 
           <section class="mn-sec">
             <span class="mn-h">CUSTOM TOOLS</span>

@@ -5,7 +5,7 @@
 
 By hand:
 
-Needs Git, Docker Compose v2, Python 3.11+, Node 22+, and a model — local behind an OpenAI-compatible proxy, or cloud through OrcaRouter.
+Needs Git, Docker Compose v2, Python 3.11+, Node 22+, and a model: a router's key, or a server of your own that speaks the OpenAI API.
 
 ```bash
 git clone https://github.com/InevitablyCurious/OpenDyno.git
@@ -17,10 +17,10 @@ python3 -m venv .venv
 .venv/bin/python scripts/rebuild_grader_image.py
 ```
 
-Connect a model in `.env` or `config/cloud.env`, then check the setup:
+Check the setup:
 
 ```bash
-.venv/bin/python scripts/bench_preflight.py --model <alias>
+.venv/bin/python scripts/bench_preflight.py
 ```
 
 Start the control plane and the board:
@@ -30,23 +30,18 @@ node control/server.mjs                       # http://127.0.0.1:8718
 (cd dashboard && docker compose up -d)        # http://127.0.0.1:8717
 ```
 
-Then **+ BASELINE** runs your harness as it is; **+ run** starts variant B. Running, dev mode, stopping, resuming and variants are in [docs/operating.md](operating.md) and [docs/variants.md](variants.md).
-
-## How to measure
-
-- **Baseline first, more than once.** Every completed baseline joins the average; their spread is the noise floor.
-- **Change one thing.** Hold the model, challenge, grader, feedback and compaction fixed.
-- **Judge quality and cost together.** Better build wins. Same build in fewer turns or tokens wins. More turns for the same build loses. Δ is turns — read tokens, cache, wall time and context peak beside it.
-- **Charge the change.** Count its own tokens and wait for its background work to finish.
-- **Read the spread, not one delta.** A single A/B is a hint. An average of several is a result.
+Then press **START** on the board and choose a model, or start from a terminal: [run.md](run.md). One start is one run
+and gives one result. How to compare several is in [comparing.md](comparing.md).
 
 ## The docs
 
 | Page | What it covers |
 |---|---|
+| [run.md](run.md) | Starting, following and stopping a run from the command line. Written so an agent can do it from this page alone. |
+| [comparing.md](comparing.md) | How to compare runs yourself, and what the fingerprint tells you. |
 | [architecture.md](architecture.md) | The parts, a cell from start to finish, where a run writes. |
 | [problem-speak.md](problem-speak.md) | How a failed check becomes the words the agent reads, and the rules every line follows. |
-| [variants.md](variants.md) | How a variant B change gets in, with its server, settings, ready and cost hooks. |
+| [variants.md](variants.md) | The older way to bring a change in. Its replacement, a tools folder, is being built. |
 | [operating.md](operating.md) | Running, stopping, resuming, dev mode, reset and restore. |
 | [live-stream.md](live-stream.md) | The per-cell event record. |
 | [env-vars.md](env-vars.md) | Every setting, with the line that reads it. |

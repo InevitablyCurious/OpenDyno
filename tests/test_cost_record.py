@@ -38,6 +38,7 @@ from harness.adapters.challenge.models import ChallengeCellResult
 from harness.cumulative.run_artifacts import cell_void
 from harness.cumulative.types import PhaseGroup, SessionRecord
 from tests import cost_fixture
+from tests._model_card import make_card
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "scripts"))
@@ -148,8 +149,9 @@ def _build_runner(
     runner._task_dir = tmp_path / "task"
     runner._task = "backgammon"
     runner._repo_root = tmp_path
-    runner._proxy_base_url = "http://127.0.0.1:11434/v1"
-    runner._proxy_token = "proxy-token-value"
+    runner._card = make_card("openrouter/tencent/hy3")
+    runner._model_key = "the-endpoints-key"
+    runner._spend_limit_usd = None
     runner._progress = lambda message: None
     runner._run_identity = "test-run-identity"
     runner._run_manifest_base_path = str(runs_dir / "manifest.json")
@@ -398,6 +400,7 @@ def test_build_and_troubleshooting_partition_and_the_total_combines(
         outcome="passed",
         run_dir=run_dir,
         void={"is_void": False, "reason": None},
+        card=None,
     )["phases"]
     assert set(phases["by_phase"]) == {str(cost_fixture.PARTITION_PHASE_INDEX)}
     entry = phases["by_phase"][str(cost_fixture.PARTITION_PHASE_INDEX)]
@@ -447,6 +450,7 @@ def test_build_and_troubleshooting_partition_and_the_total_combines(
         outcome="passed",
         run_dir=run_dir,
         void={"is_void": False, "reason": None},
+        card=None,
     )["paused_seconds"] == pytest.approx(0.0)
 
 
@@ -559,7 +563,10 @@ def test_an_empty_cell_derives_no_phases_and_no_pause(tmp_path: Path) -> None:
     derived = derive_cost_from_disk(run_dir)
     assert derived == {"phases": {}, "paused_seconds": None}
     record = runner_mod._cost_record(
-        outcome="crashed", run_dir=run_dir, void={"is_void": True, "reason": "crashed"}
+        outcome="crashed",
+        run_dir=run_dir,
+        void={"is_void": True, "reason": "crashed"},
+        card=None,
     )
     assert record["phases"] == {}
     assert record["paused_seconds"] is None
@@ -580,7 +587,10 @@ def test_a_db_only_cell_invents_no_phases_without_labels(tmp_path: Path) -> None
 
     assert derive_cost_from_disk(run_dir) == {"phases": {}, "paused_seconds": None}
     record = runner_mod._cost_record(
-        outcome="crashed", run_dir=run_dir, void={"is_void": True, "reason": "crashed"}
+        outcome="crashed",
+        run_dir=run_dir,
+        void={"is_void": True, "reason": "crashed"},
+        card=None,
     )
     assert record["phases"] == {}
     assert record["paused_seconds"] is None
@@ -634,13 +644,11 @@ def test_a_live_only_cell_records_wall_and_nothing_else(tmp_path: Path) -> None:
     assert "troubleshooting" not in phases
 
 
-def test_the_derivation_never_emits_cost_usd(tmp_path: Path) -> None:
-    """The disk path has no pricing: the KEY is absent everywhere, not ``0.0``.
+def test_without_a_known_price_no_bucket_has_a_cost(tmp_path: Path) -> None:
+    """Not known is ``None``, never ``0.0``: a zero would read as a free call.
 
-    A local cell has no dollars at all, and a zero would be indistinguishable
-    from a genuinely free remote call in any aggregate. That has to hold for every
-    bucket — each phase's build and repair, and each roll-up — because a dollar
-    total is only ever read off the roll-up.
+    That has to hold for every bucket — each phase's build and repair, and each
+    roll-up — because a dollar total is only ever read off the roll-up.
     """
     run_dir = tmp_path / "cell-0000"
     run_dir.mkdir()
@@ -650,16 +658,17 @@ def test_the_derivation_never_emits_cost_usd(tmp_path: Path) -> None:
         outcome="passed",
         run_dir=run_dir,
         void={"is_void": False, "reason": None},
+        card=None,
     )["phases"]
     assert set(phases) == {"by_phase", "build", "troubleshooting", "total"}
     for index, entry in phases["by_phase"].items():
         for kind in ("build", "troubleshooting"):
             assert kind in entry, f"phase {index} opened no {kind} bucket"
-            assert "cost_usd" not in entry[kind], (
+            assert entry[kind].get("cost_usd") is None, (
                 f"phase {index} {kind} carries cost_usd"
             )
     for name in ("build", "troubleshooting", "total"):
-        assert "cost_usd" not in phases[name], f"{name} carries cost_usd"
+        assert phases[name].get("cost_usd") is None, f"{name} carries cost_usd"
 
 
 # ── ONE VOID RULE ────────────────────────────────────────────────────────────
@@ -711,6 +720,7 @@ def test_the_cost_record_defers_to_the_one_void_rule(tmp_path: Path) -> None:
         green_dir,
         outcome="passed",
         result=_cell_result(verdict="PASS", provider_truncations=3),
+        card=None,
     )
     assert _read_cost(green_dir)["void"] == {"is_void": False, "reason": None}
 
@@ -719,6 +729,7 @@ def test_the_cost_record_defers_to_the_one_void_rule(tmp_path: Path) -> None:
         red_dir,
         outcome="failed",
         result=_cell_result(verdict="FAIL", provider_truncations=3),
+        card=None,
     )
     assert _read_cost(red_dir)["void"] == {
         "is_void": True,

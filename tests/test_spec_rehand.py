@@ -36,7 +36,7 @@ WHAT THESE TESTS STATE, one rule each:
 
 No model runs: the serve drive, the gate oracle and Docker are the shared fakes
 from tests/_serve_drive_fakes.py, tests/test_layered_sequence.py and
-tests/test_challenge_budget_stop.py. The prompt pack is the CHALLENGE'S OWN —
+tests/test_challenge_cell_loop.py. The prompt pack is the CHALLENGE'S OWN —
 nothing here scripts the plan.
 """
 
@@ -50,7 +50,7 @@ import pytest
 from harness.adapters.challenge import ChallengeRunner, _OpencodeRunStats
 from harness.prompt_pack import PromptPack
 from tests._serve_drive_fakes import TASK_DIR
-from tests.test_challenge_budget_stop import _stats
+from tests.test_challenge_cell_loop import _stats
 from tests.test_layered_sequence import (
     _L1_PROBLEM,
     _PASS,

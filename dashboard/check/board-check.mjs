@@ -109,23 +109,25 @@ async function checkTarget(browser, base) {
   // Custom tools drawer.
   if (await click("[data-tools-open]", "the tools menu")) {
     expectFetched("/api/tools", "the tools menu");
-    expectFetched("/api/routers", "the router keys list");
     await page.keyboard.press("Escape");
     await settle();
     if (await page.locator("[data-tools-close]").count()) await click("[data-tools-close]", "the tools close button");
   }
 
-  // New-baseline window: local → first model → as far as it goes without
-  // launching. Skipped while a run is in flight: the window rightly refuses to
-  // go past the model step then.
-  const runInFlight = (await page.locator(".topbar .tag.on").count()) > 0;
-  if (!runInFlight && (await click("[data-create-open]", "the + BASELINE button"))) {
-    await click('[data-create-kind="local"]', "the local baseline choice");
-    await click("[data-create-next]", "the next button (kind)");
-    await click("[data-create-model]", "a model to pick");
-    await click("[data-create-next]", "the next button (model)");
-    expectFetched("/api/challenges", "the challenge step");
-    if (!(await shows("[data-create-challenge]"))) problems.push("the challenge step lists no challenges");
+  // The START screen, both ways to name a model. START itself is never pressed.
+  if (await click("[data-start-open]", "the START button")) {
+    expectFetched("/api/providers", "the Provider List");
+    expectFetched("/api/models", "the models of a provider");
+    if (!(await shows('[data-start-field="provider"]'))) problems.push("the Provider List lists no provider");
+    // A model chosen with the keyboard closes the list behind it.
+    if (await click('[data-start="pick"]', "the model field")) {
+      await page.keyboard.press("Enter");
+      await settle();
+      if (await page.locator('[data-start="model"]').count()) problems.push("the model list stays open after a model was chosen");
+    }
+    await click('[data-start="tab"][data-value="custom"]', "Custom API");
+    if (!(await shows('[data-start-field="custom.base_url"]'))) problems.push("Custom API has no field for the address");
+    if (!(await shows('[data-start="go"]'))) problems.push("the START screen has no START");
     await page.keyboard.press("Escape");
     await settle();
   }

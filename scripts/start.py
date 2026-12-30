@@ -286,24 +286,6 @@ def stop() -> int:
 # ── the start ─────────────────────────────────────────────────────────────────
 
 
-def model_hint() -> str | None:
-    """No model can be reached yet: say how to connect one."""
-    key_file = REPO / "config" / "cloud.env"
-    if os.environ.get("ORCAROUTER_API_KEY") or key_file.is_file():
-        return None
-    relay = os.environ.get("BENCH_CONTROL_PROXY_URL") or "http://127.0.0.1:4545"
-    try:
-        with urllib.request.urlopen(f"{relay}/v1/models", timeout=5):
-            return None
-    except urllib.error.HTTPError:
-        return None  # it is there and wants a key
-    except (OSError, ValueError):
-        return (
-            "No model is connected yet. Put your OrcaRouter key into config/cloud.env:"
-            "\n\n    ORCAROUTER_API_KEY=your-key\n"
-        )
-
-
 def start(browser: bool) -> int:
     say("Starting OpenDyno")
     needed = missing()
@@ -319,8 +301,6 @@ def start(browser: bool) -> int:
     parts()
     started = [serve(*service) for service in SERVICES]
     board = f"http://localhost:{BOARD_PORT}"
-    if hint := model_hint():
-        say(f"\n{hint}")
     say(f"\nThe board is at {board}." + (" make stop ends it." if any(started) else ""))
     if browser:
         webbrowser.open(board)

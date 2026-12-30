@@ -1,69 +1,48 @@
-"""Worker-config and session-title leaves for the challenge adapter.
+"""The worker's opencode settings, and its session title.
 
-Extracted verbatim from harness/adapters/challenge/__init__.py
-(WO-LI15-I1C STAGE 1C) and re-exported there, so every name stays
-resolvable as harness.adapters.challenge.<name>. None of the names
-these functions read (CLOUD_ORCAROUTER_PROVIDER, the proxy model catalog)
-is monkeypatched anywhere — tests and scripts read them from
-harness.config directly — so importing them here is correct and no
-late-binding seam is needed. worker_image_fingerprint is NOT called
-here; that call lives in the runner methods left in __init__.py.
-
-The config it writes is the opencode 2.7.0 settings shape: `permissions` is
-a list of {action, resource, effect} rules, `providers` uses the encoded
-provider block (`package`, `env`, `settings`, model `capabilities` /
-`compatibility`), `plugins` is a list, and `compaction.background` is off.
+The settings have the opencode 2.7.0 shape: `permissions` is a list of
+{action, resource, effect} rules, `providers` holds one block (`package`, `env`,
+`settings`, model `capabilities` / `compatibility`), `plugins` is a list, and
+`compaction.background` is off. The model is whatever the run's card says
+(harness/model_card.py): one standard endpoint, whoever serves it.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from harness.config import CLOUD_ORCAROUTER_PROVIDER
-from harness.model_catalog import worker_model_registry
+from harness.model_card import ModelCard, card_for
+from harness.model_key import WORKER_KEY_ENV
 
-# The opencode 2.7.0 provider package for an OpenAI-compatible endpoint (the
-# old `npm` key carried "@ai-sdk/openai-compatible").
+# The opencode 2.7.0 provider package for an OpenAI-compatible endpoint.
 OPENAI_COMPATIBLE_PACKAGE = "@opencode/ai/providers/openai-compatible"
 
 
-def _translate_model_block(entry: dict[str, Any]) -> dict[str, Any]:
-    """Translate an old opencode model block to the 2.7.0 encoded shape.
+def _model_block(card: ModelCard) -> dict[str, Any]:
+    """The card's model as opencode 2.7.0 wants it described.
 
-    - `tool_call` / `temperature` / `reasoning` / `modalities` -> `capabilities`
-      (`tools`, `temperature`, `reasoning.supported`, `input`/`output`).
-    - `limit` -> `limit` (unchanged).
-    - `interleaved: {field}` -> `compatibility.reasoningField`.
-    - `attachment` is dropped: 2.7.0 has no equivalent field and the task
-      gives the worker no images.
+    Text only, for every model: the task gives the worker no images, and one input
+    contract keeps runs comparable. No reasoning field is named: opencode hands a
+    model's own thinking back in the field it came in (`reasoning`,
+    `reasoning_content` or `reasoning_details`, checked on 2.7.0).
     """
-    block: dict[str, Any] = {}
-    if "name" in entry:
-        block["name"] = entry["name"]
-
-    capabilities: dict[str, Any] = {}
-    if entry.get("tool_call"):
-        capabilities["tools"] = True
-    if entry.get("temperature"):
-        capabilities["temperature"] = True
-    if "reasoning" in entry:
-        capabilities["reasoning"] = {"supported": bool(entry["reasoning"])}
-    modalities = entry.get("modalities")
-    if isinstance(modalities, dict):
-        if "input" in modalities:
-            capabilities["input"] = list(modalities["input"])
-        if "output" in modalities:
-            capabilities["output"] = list(modalities["output"])
-    if capabilities:
-        block["capabilities"] = capabilities
-
-    if "limit" in entry:
-        block["limit"] = dict(entry["limit"])
-
-    interleaved = entry.get("interleaved")
-    if isinstance(interleaved, dict) and interleaved.get("field"):
-        block["compatibility"] = {"reasoningField": interleaved["field"]}
-
+    block: dict[str, Any] = {
+        "name": card.model,
+        "capabilities": {
+            "tools": True,
+            "temperature": True,
+            "reasoning": {"supported": True},
+            "input": ["text"],
+            "output": ["text"],
+        },
+        "limit": card.limits,
+    }
+    # Claude only reads its cache where the request marks the text, and opencode
+    # marks it only when told. It tells itself for the routers it knows, by this
+    # same rule; behind a plain endpoint we have to. Without it, every call pays
+    # the full input price for the whole conversation.
+    if "claude" in card.model.lower():
+        block["compatibility"] = {"cacheFormat": "anthropic"}
     return block
 
 
@@ -80,7 +59,7 @@ def build_worker_opencode_config(
     *,
     model: str,
     reasoning_effort: str | None,
-    proxy_base_url: str | None,
+    model_base_url: str | None,
     gates_dir: str,
     golden_dir: str,
     session_id: str | None = None,
@@ -144,64 +123,23 @@ def build_worker_opencode_config(
     # x-session-id (helpers too). `session_id` is kept in the signature for the
     # caller's progress line and is not written into the config.
     _ = session_id
-    provider_id, _, model_id = model.partition("/")
-    if not provider_id or not model_id:
-        return config
 
-    if provider_id != "local-llm-proxy":
-        # Cloud (OrcaRouter) branch: write the full provider block from the contract.
-        # The ONLY deviation from the operator's daily block is apiKey = {env:ORCAROUTER_API_KEY}.
-        options = dict(CLOUD_ORCAROUTER_PROVIDER["options"])
-        if proxy_base_url is not None:
-            options["baseURL"] = proxy_base_url
-        models: dict[str, Any] = {}
-        for model_key, entry in CLOUD_ORCAROUTER_PROVIDER["models"].items():
-            block = _translate_model_block(entry)
-            old_options = entry.get("options")
-            if isinstance(old_options, dict) and old_options.get("reasoningEffort"):
-                _set_reasoning_effort(block, str(old_options["reasoningEffort"]))
-            models[model_key] = block
-        config["providers"] = {
-            provider_id: {
-                "name": CLOUD_ORCAROUTER_PROVIDER["name"],
-                "package": OPENAI_COMPATIBLE_PACKAGE,
-                "env": ["ORCAROUTER_API_KEY"],
-                "settings": options,
-                "models": models,
-            }
-        }
-        return config
-
-    model_registry = worker_model_registry().get(model_id)
-    if model_registry is None:
-        raise ValueError(
-            f"unsupported worker model_id for opencode config: {model_id!r}"
-        )
-
-    provider_settings: dict[str, Any] = {
-        "apiKey": "{env:LOCAL_LLM_PROXY_API_KEY}",
-    }
-    if proxy_base_url is not None:
-        provider_settings["baseURL"] = proxy_base_url
-
-    model_block = _translate_model_block(model_registry)
+    card = card_for(model)
+    settings: dict[str, Any] = {"apiKey": f"{{env:{WORKER_KEY_ENV}}}"}
+    if model_base_url is not None:
+        settings["baseURL"] = model_base_url
     # NOTE: Never force tool_choice="required" here. Moonshot/kimi rejects it (hard 400),
     # and harness policy is to allow normal tool autonomy.
-    # The local reasoning models stream their thinking in `reasoning_content`
-    # (the task's old `interleaved` field); 2.7.0 names that in compatibility.
-    model_block["compatibility"] = {"reasoningField": "reasoning_content"}
+    model_block = _model_block(card)
     if reasoning_effort is not None:
         _set_reasoning_effort(model_block, reasoning_effort)
-
     config["providers"] = {
-        provider_id: {
-            "name": "Local LLM Proxy",
+        card.provider: {
+            "name": card.provider_name,
             "package": OPENAI_COMPATIBLE_PACKAGE,
-            "env": ["LOCAL_LLM_PROXY_API_KEY"],
-            "settings": provider_settings,
-            "models": {
-                model_id: model_block,
-            },
+            "env": [WORKER_KEY_ENV],
+            "settings": settings,
+            "models": {card.model: model_block},
         }
     }
     return config

@@ -29,8 +29,8 @@ class _OpencodeRunStats:
     # is billed for its own cache read.
     cache_read_tokens: int = 0
     cache_write_tokens: int = 0
-    budget_stop_detected: bool = False
-    budget_stop_signature: str | None = None
+    # The run has cost its spend limit (spend.py): this drive was its last.
+    spend_limit_reached: bool = False
     provider_truncations: int = 0
     cap_cutoffs: int = 0
     cap_cutoffs_nudged: int = 0
@@ -85,16 +85,6 @@ class _OpencodeRunStats:
     compactions_since_grade: int = 0
 
 
-@dataclass(frozen=True)
-class _ProxyBudgetSnapshot:
-    hard_cap_usd: float
-    accrued_actual_usd: float
-    accrued_derived_usd: float
-    committed_unproven_usd: float
-    remaining_usd: float
-    checkpoint_path: str
-
-
 @dataclass
 class ChallengeCellResult:
     verdict: str
@@ -112,7 +102,7 @@ class ChallengeCellResult:
     session_id: str | None
     variant: str
     model: str
-    wall_cost_usd: float = 0.0
+    wall_cost_usd: float | None = None
     # WO-TOKENS-ALL. Additive: `input_tokens`/`output_tokens` above are
     # UNCHANGED (output still carries reasoning inside it, as it always has).
     # These break the cell down by real category so the board can stack it, and
@@ -160,7 +150,7 @@ class ChallengeCellResult:
     # voiding the cell deletes it.
     #
     # Stated here rather than subtracted by each consumer — there are three of
-    # them (run_artifacts.py, control/baselines.mjs,
+    # them (run_artifacts.py, control/results.mjs,
     # control/board/sources/stack-ledger.mjs) and three subtractions are three
     # chances to disagree about whether a cell is a measurement.
     instrument_anomaly_turns: int = 0

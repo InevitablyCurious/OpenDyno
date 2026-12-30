@@ -36,8 +36,8 @@ IDENTITY_B = "bbbb2222bbbb"
 
 REPORT_PATH = Path("/runs/a/cell-0000/attempt-1-report.json")
 
-TEST_PROXY_BASE_URL = "http://host.docker.internal:8789/api/v1"
-TEST_PROXY_TOKEN = "test-ephemeral-token"
+TEST_MODEL_UPSTREAM = "http://host.docker.internal:8789"
+TEST_MODEL_KEY = "test-ephemeral-token"
 
 
 def _container_name(label: str, run_identity: str) -> str:
@@ -51,8 +51,8 @@ def _cell_config(tmp_path: Path, run_identity: str) -> DockerCellConfig:
         worktree=tmp_path / f"worktree-{run_identity}",
         variant="a",
         container_name=_container_name(LABEL, run_identity),
-        proxy_base_url=TEST_PROXY_BASE_URL,
-        proxy_token=TEST_PROXY_TOKEN,
+        model_upstream=TEST_MODEL_UPSTREAM,
+        model_key=TEST_MODEL_KEY,
     )
 
 
@@ -67,7 +67,7 @@ def test_two_run_identities_get_distinct_egress_sidecar_names() -> None:
     name_b = harness.egress.egress_container_name(IDENTITY_B)
 
     assert name_a != name_b
-    # Pin the derivation (same form test_spend_key.py asserts), so a change to
+    # Pin the derivation (same form test_egress_model_route.py asserts), so a change to
     # the hash or prefix is a loud failure here, not a silent collision later.
     assert name_a == (
         f"bench-egress-{hashlib.sha256(IDENTITY_A.encode('utf-8')).hexdigest()[:12]}"

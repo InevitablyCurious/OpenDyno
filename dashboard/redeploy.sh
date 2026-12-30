@@ -50,7 +50,7 @@ done
 echo
 echo "── verifying served content ───────────────────────────────────────"
 stale=0
-for f in board.js board-actions.js history.js panels/chrome.js panels/create.js; do
+for f in board.js board-actions.js history.js panels/chrome.js panels/start.js; do
   if ! curl -fsS -m 3 "http://127.0.0.1:${PORT}/${f}" | cmp -s - "$HERE/$f"; then
     echo "  STALE: the served ${f} differs from the file on disk"
     stale=1

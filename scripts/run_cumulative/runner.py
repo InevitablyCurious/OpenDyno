@@ -19,9 +19,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
-from harness import config
 from harness.adapters.challenge import ERROR_CAP_PER_TYPE, ErrorCapExceeded
-from harness.adapters.challenge.pricing import PricingMixin
 from harness.benv import load_bench_env
 from harness.compact_setting import resolve_compact_above
 from harness.compaction_rule import OFF, line_text
@@ -39,16 +37,12 @@ from harness.cumulative.run_artifacts import (
     write_scorecard,
 )
 from harness.cumulative.types import SessionRecord
-from harness.egress import worker_model_base_url
+from harness.egress import model_upstream, worker_model_base_url
 from harness.helpers_setting import resolve_helpers_setting
+from harness.model_card import CARD_FILENAME, ModelCard
+from harness.model_key import resolve_model_key
 from harness.preflight import verify_worker_model_acceptance
-from harness.proxy_meter import SpendMeter
-from harness.spend_key import (
-    key_fingerprint,
-    resolve_local_llm_proxy_api_key,
-    resolve_spend_db_dsn,
-    resolve_worker_spend_proxy_base_url,
-)
+from harness.proxy_meter import SpendMeter, resolve_spend_db_dsn
 
 from .cost_from_disk import derive_cost_from_disk, derive_cost_meta
 from .paths import (
@@ -59,7 +53,7 @@ from .paths import (
     _utc_now_iso,
     _variant_dir,
 )
-from .roster import _apply_model_override, _normalize_model_slug
+from .roster import _normalize_model_slug
 from .template import compute_task_template_hash, verify_task_template_frozen
 
 _LOG = logging.getLogger("run_cumulative")
@@ -121,24 +115,47 @@ def _cell_outcome(result: Any) -> str:
     return "passed" if progress_from_cell_result(result).full_green else "failed"
 
 
-def _price_for(model: str | None) -> dict[str, float] | None:
-    """The pricing row for ``model``; ``None`` when it has no dollars.
+def _priced(phases: dict[str, Any], card: ModelCard | None) -> dict[str, Any]:
+    """The same buckets, with dollars: each model's tokens at that model's price.
 
-    A ``local-llm-proxy`` model is served on this machine: its cost is real but
-    it is not dollars, so the honest price is ``None`` — not a zeroed row that
-    would read as "priced at nothing". A remote model gets
-    :meth:`PricingMixin._pricing_row_for_model`'s row, and ``None`` when that
-    model is unpriced (absent, never zero-filled).
+    A bucket costs what its models cost together. One of them without a known
+    price leaves the bucket's cost ``None``: a total that quietly left a model
+    out would read as cheaper than it was.
     """
-    if not model:
-        return None
-    if model.partition("/")[0] == "local-llm-proxy":
-        return None
-    return PricingMixin._pricing_row_for_model(model)
+
+    def bucket(raw: dict[str, Any]) -> dict[str, Any]:
+        models = {}
+        costs: list[float | None] = []
+        for name, part in (raw.get("models") or {}).items():
+            price = card.price if card is not None and name == card.full_name else None
+            cost = None if price is None else price.cost_usd(part)
+            costs.append(cost)
+            models[name] = {
+                **part,
+                "price": None if price is None else price.to_dict(),
+                "cost_usd": cost,
+            }
+        if not models:
+            return raw
+        known = [c for c in costs if c is not None]
+        return {
+            **raw,
+            "models": models,
+            "cost_usd": sum(known) if len(known) == len(costs) else None,
+        }
+
+    kinds = ("build", "troubleshooting", "total")
+    out = {k: bucket(v) if k in kinds else v for k, v in phases.items()}
+    if "by_phase" in phases:
+        out["by_phase"] = {
+            index: {k: bucket(v) if k in kinds else v for k, v in entry.items()}
+            for index, entry in phases["by_phase"].items()
+        }
+    return out
 
 
 def _cost_record(
-    *, outcome: str, run_dir: Path, void: dict[str, Any]
+    *, outcome: str, run_dir: Path, void: dict[str, Any], card: ModelCard | None
 ) -> dict[str, Any]:
     """Assemble the per-cell cost.json body from what landed ON DISK.
 
@@ -162,9 +179,9 @@ def _cost_record(
     ``paused_seconds``. A missing key means "not observed" to one reader and
     "this schema has no such field" to another; the schema version is what says
     which, so a v2 record states its nulls instead of relying on absence.
-    ``price`` is the model's pricing row (``null`` for a local model) and
-    ``cost_usd`` is always ``null``: no remote cost is computed here, and a zero
-    would claim a measured total nobody measured.
+    ``price`` is the model card's price and ``cost_usd`` is the tokens at that
+    price, ``null`` while the price is not known: a zero would claim a total
+    nobody could work out.
 
     The void verdict is passed IN rather than computed here: it reads the
     adapter result when a cell finished, and that judgment belongs to
@@ -172,6 +189,7 @@ def _cost_record(
     """
     derived = derive_cost_from_disk(run_dir)
     meta = derive_cost_meta(run_dir)
+    phases = _priced(derived["phases"], card)
     return {
         "schema_version": 2,
         "system_epoch": SYSTEM_EPOCH,
@@ -183,14 +201,16 @@ def _cost_record(
         "cell_wall_seconds": meta["cell_wall_seconds"],
         "measured_wall_seconds": meta["measured_wall_seconds"],
         "paused_seconds": derived["paused_seconds"],
-        "price": _price_for(meta["model"]),
-        "cost_usd": None,
-        "phases": derived["phases"],
+        "price": None if card is None else card.price.to_dict(),
+        "cost_usd": (phases.get("total") or {}).get("cost_usd"),
+        "phases": phases,
         "compactions": meta["compactions"],
     }
 
 
-def _write_cost_json(run_dir: Path, *, outcome: str, result: Any) -> None:
+def _write_cost_json(
+    run_dir: Path, *, outcome: str, result: Any, card: ModelCard | None
+) -> None:
     """Write this cell's ``cost.json``. NEVER raises, never alters the run.
 
     WHY THIS EXISTS AT ALL. Cost used to live only on the ``type:"attempt"``
@@ -212,7 +232,7 @@ def _write_cost_json(run_dir: Path, *, outcome: str, result: Any) -> None:
     """
     try:
         void = _void_for(outcome, result)
-        record = _cost_record(outcome=outcome, run_dir=run_dir, void=void)
+        record = _cost_record(outcome=outcome, run_dir=run_dir, void=void, card=card)
         run_dir.mkdir(parents=True, exist_ok=True)
         tmp = run_dir / f"{COST_FILENAME}.{os.getpid()}.tmp"
         tmp.write_text(
@@ -379,11 +399,11 @@ class RealSessionRunner:
         task: str,
         runs_dir: Path,
         repo_root: Path,
-        proxy_base_url: str | None = None,
-        proxy_token: str | None = None,
+        card: ModelCard,
+        model_key: str,
+        spend_limit_usd: float | None = None,
         run_manifest_base_path: str | None = None,
         seed: int | None = None,
-        cloud_slug: str | None = None,
         compact_line: int | None = None,
         compact_source: str = "default",
         helpers: int | None = None,
@@ -397,15 +417,11 @@ class RealSessionRunner:
         self._task = task
         self._runs_dir = runs_dir
         self._repo_root = repo_root
-        # WO-BENCH-WORKER-SANDBOX-HARDENING: ``proxy_base_url`` is ONLY the
-        # operator's explicit --proxy-base-url override (local mode). The
-        # worker-facing model URL is otherwise resolved per-session in
-        # run_session to the cell's egress sidecar, because the sidecar name
-        # derives from the cell's run_label. ``cloud_slug`` (None = local)
-        # selects the sidecar port at that seam.
-        self._proxy_base_url = proxy_base_url
-        self._proxy_token = proxy_token
-        self._cloud_slug = cloud_slug
+        # The run's model: its endpoint, size and prices, and the key it wants.
+        self._card = card
+        self._model_key = model_key
+        # Dollars this run may cost; None = no limit.
+        self._spend_limit_usd = spend_limit_usd
         # The compaction line, as resolved at launch (BENCH_COMPACT_ABOVE, or
         # None = off). Campaign-wide: every cell in a campaign compacts at the
         # same line or none does, because a campaign whose variants disagree
@@ -1237,35 +1253,20 @@ class RealSessionRunner:
         max_steps_per_attempt = getattr(self, "_max_steps_per_attempt", None)
         max_steps_source = getattr(self, "_max_steps_per_attempt_source", "default")
 
-        # WO-BENCH-WORKER-SANDBOX-HARDENING: the worker-facing model URL is
-        # ALWAYS the cell's egress sidecar — the cell sits on an --internal
-        # network with zero internet route, so both modes route through the
-        # sidecar (cloud port 8443, local port 4545). The sidecar name derives
-        # from THIS cell's run_label, so resolution happens here per-session,
-        # not once per campaign. Local mode honors the operator's explicit
-        # --proxy-base-url override first; cloud mode never does.
-        # ``getattr`` (not attribute access): the wiring tests build partially
-        # constructed runners via __new__ that predate _cloud_slug — same
-        # convention as the pacing knobs above.
-        cloud_slug = getattr(self, "_cloud_slug", None)
-        if cloud_slug is not None:
-            worker_proxy_base_url = worker_model_base_url(
-                state.run_identity, cloud=True
-            )
-        elif self._proxy_base_url is not None:
-            worker_proxy_base_url = self._proxy_base_url
-        else:
-            worker_proxy_base_url = resolve_worker_spend_proxy_base_url(
-                run_label=state.run_identity
-            )
-
         runner_kwargs: dict[str, Any] = {
             "task_dir": self._task_dir,
             "work_root": state.run_dir,
             "model": session.model,
             "variant": session.variant,
-            "proxy_base_url": worker_proxy_base_url,
-            "proxy_token": self._proxy_token,
+            # The cell has no internet route: it calls its model through its own
+            # egress sidecar, whose name derives from THIS cell's identity.
+            "model_base_url": worker_model_base_url(
+                state.run_identity, self._card.base_url
+            ),
+            "model_upstream": model_upstream(self._card.base_url),
+            "model_key": self._model_key,
+            "price": self._card.price,
+            "spend_limit_usd": getattr(self, "_spend_limit_usd", None),
             "logger": _LOG,
             "progress": self._progress,
             # WO-GATE-ROSTER: lets the gate runner report which gates did NOT
@@ -1401,14 +1402,16 @@ class RealSessionRunner:
         finally:
             # Instrumentation-only: this never raises, so no exit path above can
             # be turned into a different one by a failed cost write.
-            _write_cost_json(state.run_dir, outcome=outcome, result=result)
+            _write_cost_json(
+                state.run_dir,
+                outcome=outcome,
+                result=result,
+                card=getattr(self, "_card", None),
+            )
 
 
 def _build_real_runner(
-    args: argparse.Namespace,
-    layout: PathLayout,
-    *,
-    cloud_slug: str | None = None,
+    args: argparse.Namespace, layout: PathLayout, card: ModelCard
 ) -> RealSessionRunner:
     # Resolve the compaction line BEFORE load_bench_env(): the line comes from
     # BENCH_COMPACT_ABOVE (process env, then repo .env, then default 70), and
@@ -1421,62 +1424,12 @@ def _build_real_runner(
     layout.runs_dir.mkdir(parents=True, exist_ok=True)
 
     repo_root = REPO_ROOT
-    # WO-BENCH-WORKER-SANDBOX-HARDENING: the worker-facing model URL is ALWAYS
-    # set — in BOTH modes it is the cell's egress sidecar (harness/egress.py),
-    # because the cell's --internal network has zero internet route (cloud mode
-    # no longer falls through to a direct https://api.orcarouter.ai baseURL).
-    # The sidecar name derives from the cell's run_label, which only exists
-    # per-session, so the final URL is resolved in RealSessionRunner.run_session;
-    # here we resolve only what is campaign-wide: the mode (cloud_slug) and the
-    # operator's explicit --proxy-base-url override (local mode only).
-    proxy_base_url: str | None = None
-    proxy_token: str | None = None
-    if cloud_slug is None:
-        proxy_base_url_arg = str(getattr(args, "proxy_base_url", "") or "").strip()
-        proxy_base_url = proxy_base_url_arg or None
-        proxy_token_source = ""
-        proxy_token_file = str(getattr(args, "proxy_token_file", "") or "").strip()
-        if proxy_token_file:
-            proxy_token = (
-                Path(proxy_token_file).expanduser().read_text(encoding="utf-8").strip()
-            )
-            proxy_token_source = (
-                f"proxy_token_file:{Path(proxy_token_file).expanduser()}"
-            )
-            _LOG.info(
-                "run_cumulative.proxy_token_loaded file=%s token_sha256_first8=%s",
-                str(Path(proxy_token_file).expanduser()),
-                key_fingerprint(proxy_token),
-            )
-        else:
-            proxy_token, resolved_source = resolve_local_llm_proxy_api_key()
-            proxy_token_source = resolved_source
-
-        _LOG.info(
-            "run_cumulative.proxy_source_resolved source=%s base_url_override=%s token_fp=%s",
-            proxy_token_source,
-            proxy_base_url or "<egress-sidecar-per-cell>",
-            key_fingerprint(proxy_token),
-        )
-
-    roster_filter = str(getattr(args, "roster_model", "") or "").strip()
-    roster_marker = roster_filter.casefold() if roster_filter else None
-    accepted_models: list[str] = []
-    seen_models: set[str] = set()
-    for rung in config.BACKGAMMON_SCORED_LADDER_ROSTER:
-        slug = str(rung.model)
-        if roster_marker and roster_marker not in slug.casefold():
-            continue
-        if slug in seen_models:
-            continue
-        seen_models.add(slug)
-        accepted_models.append(slug)
-    accepted_models = _apply_model_override(
-        accepted_models,
-        model_override=str(getattr(args, "model", "") or "").strip() or None,
-        cloud_slug=cloud_slug,
+    model_key = resolve_model_key(card.key)
+    verify_worker_model_acceptance(models=[card.full_name], logger=_LOG)
+    # The card stays with the run: a price that changes later never rewrites it.
+    (layout.runs_dir / CARD_FILENAME).write_text(
+        json.dumps(card.to_dict(), indent=2) + "\n", encoding="utf-8"
     )
-    verify_worker_model_acceptance(models=accepted_models, logger=_LOG)
 
     # Generated ONCE per run-instance in main() and stashed on args, so the
     # reaper and this runner share the SAME identity suffix. getattr: absent on
@@ -1491,11 +1444,11 @@ def _build_real_runner(
         # hang off this as `<campaign>/variant{A,B}/cell-NNNN`.
         runs_dir=layout.runs_dir.resolve(),
         repo_root=repo_root,
-        proxy_base_url=proxy_base_url,
-        proxy_token=proxy_token,
+        card=card,
+        model_key=model_key,
+        spend_limit_usd=getattr(args, "spend_limit", None),
         run_manifest_base_path=str(layout.manifest_path),
         seed=int(args.seed),
-        cloud_slug=cloud_slug,
         # Resolved from BENCH_COMPACT_ABOVE before load_bench_env() above.
         compact_line=setting.line,
         compact_source=setting.source,

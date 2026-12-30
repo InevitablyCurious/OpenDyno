@@ -72,7 +72,7 @@ from tests._serve_drive_fakes import (
     _make_runner,
     _metrics,
 )
-from tests.test_challenge_budget_stop import _patch_fake_docker, _stats
+from tests.test_challenge_cell_loop import _patch_fake_docker, _stats
 
 #: The challenge corpus. `GOLDEN_DIR` is the known-good artifact: a failure here
 #: is the harness's, never a model's.
@@ -376,7 +376,7 @@ def _drive_cell(
                 turn(worktree)
             return real_drive(**kwargs)
         # A repair round: the model's work on it is not what these proofs
-        # measure, so it reports an exhausted output budget and the
+        # measure, so it reports a spend limit reached and the
         # troubleshooting stretch ends there — the bounded ending, never a loop.
         told[phase] = str(kwargs.get("prompt") or "")
         if turn is not None:
@@ -386,7 +386,7 @@ def _drive_cell(
             session_id="sess-1",
             exit_code=0,
             cost_usd=0.0,
-            budget_stop_detected=True,
+            spend_limit_reached=True,
         )
 
     monkeypatch.setattr(runner, "_run_opencode_serve", _drive)
@@ -614,13 +614,13 @@ def test_proof_b_broken_copy_fails_l1_and_never_builds_layer_two(
         f"initial-chunk-{k}" for k in (1, 2, 3, 4, 5)
     ], f"only the phases up to piece 2 were built, got {drives}"
     assert not (run_dir / "attempt-6-report.json").is_file(), (
-        "the stretch ended on the repair round's budget stop — there is no "
+        "the stretch ended on the repair round's spend limit — there is no "
         "second grade, and in particular none for phase 6"
     )
 
-    # THE ENDING IS THE BUDGET STOP, not a silent infinite loop: the repair
-    # round ran out of output budget, which ends the CELL.
-    assert result.termination_reason == "budget_stop_mid_attempt"
+    # THE ENDING IS THE SPEND LIMIT, not a silent infinite loop: the repair
+    # round reached it, which ends the CELL.
+    assert result.termination_reason == "spend_limit"
     assert result.verdict != "PASS"
 
 

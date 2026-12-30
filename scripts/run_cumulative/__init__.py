@@ -17,6 +17,7 @@ from typing import Any, Callable
 from harness import config
 from harness.cumulative.progress import progress_from_cell_result
 from harness.free_port import resolve_serve_host_port
+from harness.model_card import ModelCardError, read_card, use_card
 from harness.orphan_sweep import sweep_orphans
 from harness.process_reaper import (
     ProcessReaper,
@@ -47,9 +48,7 @@ from .paths import (
     _variant_dir,
 )
 from .roster import (
-    _apply_model_override,
     _build_roster,
-    _compose_cloud_slug,
     _normalize_model_slug,
     _provider_pin_from_model,
 )
@@ -146,41 +145,24 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         help="Logical task label used in manifest validation.",
     )
     parser.add_argument(
-        "--roster-model",
-        default=None,
+        "--model-card",
+        required=True,
+        metavar="FILE",
         help=(
-            "Optional case-insensitive model substring filter for roster selection "
-            "(smoke/diagnostic aid; canonical benchmark runs unfiltered)."
+            "The run's model as JSON: endpoint, size and prices "
+            "(harness/model_card.py). The control plane writes it; "
+            "docs/run.md shows one."
         ),
     )
     parser.add_argument(
-        "--model",
+        "--spend-limit",
+        type=float,
         default=None,
+        metavar="USD",
         help=(
-            "Pin the run's subject to a named proxy bench alias present in "
-            "the model proxy's bench list (e.g. qwen3.6-35b-a3b-bench). The proxy makes "
-            "that exact model resident on the first request (exclusive load on "
-            "call); identity is still observed from API responses and recorded "
-            "(RC-7). Omit to keep the neutral auto-resident slug. Changing the "
-            "model changes the roster hash, which invalidates an existing "
-            "manifest by design: archive runs/cumulative and rerun (the former runbook)."
+            "Stop the run once it has cost this many dollars. Needs a card with "
+            "prices. Unset: no limit."
         ),
-    )
-    parser.add_argument(
-        "--cloud",
-        action="store_true",
-        default=False,
-        help="Route the cell directly to a cloud provider (OrcaRouter) instead of the local relay proxy.",
-    )
-    parser.add_argument(
-        "--router",
-        default=None,
-        help="Cloud router id for the composed model slug (default: orcarouter). Only used with --cloud.",
-    )
-    parser.add_argument(
-        "--provider",
-        default=None,
-        help="Cloud vendor id (e.g. deepseek) — the '{provider}/{model}' key inside the OrcaRouter provider block. Only used with --cloud.",
     )
 
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -199,19 +181,6 @@ def _build_arg_parser() -> argparse.ArgumentParser:
             "Every click appends exactly one cell; nothing is precomputed."
         ),
     )
-    run_parser.add_argument(
-        "--proxy-base-url",
-        default=None,
-        help=(
-            "Explicit model base URL baked into worker container opencode.json "
-            "(local mode only; cloud mode always uses the egress sidecar). "
-            "Default resolves via BENCH_WORKER_SPEND_PROXY_BASE_URL "
-            "env/.env, else the cell's per-run egress sidecar "
-            "http://bench-egress-<hash>:4545/v1 derived from the run label."
-        ),
-    )
-    run_parser.add_argument("--proxy-token-file", default=None)
-
     # ── OPERATOR PAUSE BETWEEN GRADES (WO-PAUSE-AFTER-GRADE) ────────────────
     #
     # DEV MODE ONLY — the CONTROL PLANE refuses this option when dev mode is
@@ -338,6 +307,19 @@ def main() -> int:
     assert_primary_path()
     parser = _build_arg_parser()
     args = parser.parse_args()
+    try:
+        card = read_card(args.model_card)
+        if args.spend_limit is not None:
+            if not args.spend_limit > 0:
+                raise ModelCardError("--spend-limit is dollars above 0")
+            if card.price.cost_usd({}) is None:
+                raise ModelCardError(
+                    "--spend-limit needs the model's prices for input and output: "
+                    "without them nobody can tell when the limit is reached"
+                )
+    except ModelCardError as exc:
+        parser.error(str(exc))
+    use_card(card)
 
     # R-37 no-silent-ops: configure root logging so harness PROGRESS lines are
     # actually emitted on the run/resume paths. Without this, no basicConfig

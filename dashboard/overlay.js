@@ -1,7 +1,7 @@
 // OVERLAY — dialogs mounted outside #root, patched in place, so focus, typed
 // text and scroll survive the board's refresh. One at a time, in a deliberate
 // order.
-import { renderCreate, isCreateOpen, closeCreate } from "./panels/create.js";
+import { renderStart, isStartOpen } from "./panels/start.js";
 import { renderResetModal, isResetOpen } from "./panels/treereset.js";
 import { renderRestoreModal, isRestoreOpen } from "./panels/restore.js";
 import { renderToolsDrawer, isToolsOpen, settleToolsFocus, settleToolLogs } from "./panels/tools.js";
@@ -27,8 +27,8 @@ export function renderOverlay(board) {
     return;
   }
 
-  if (isCreateOpen()) {
-    patch(root, renderCreate(board));
+  if (isStartOpen()) {
+    patch(root, renderStart(board));
     return;
   }
 
@@ -41,10 +41,6 @@ export function renderOverlay(board) {
     settleToolLogs(board);
     return;
   }
-
-
-  // No run-control modal: BASELINE · 3 is the confirmation and BASELINE · 4 the
-  // launch (panels/create.js).
 
   patch(root, "");
 }

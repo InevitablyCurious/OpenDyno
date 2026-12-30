@@ -21,16 +21,12 @@ function parseArgs(argv) {
   const out = {
     port: Number(process.env.BENCH_CONTROL_PORT ?? 8718),
     benchRoot: process.env.BENCH_CONTROL_BENCH_ROOT ?? resolve(HERE, ".."),
-    proxyUrl: process.env.BENCH_CONTROL_PROXY_URL ?? "http://127.0.0.1:4545",
-    runtimeUrl: process.env.BENCH_CONTROL_RUNTIME_URL ?? "http://127.0.0.1:1234",
     python: process.env.BENCH_CONTROL_PYTHON ?? null,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--port") out.port = Number(argv[++i]);
     else if (a === "--bench-root") out.benchRoot = String(argv[++i]);
-    else if (a === "--proxy-url") out.proxyUrl = String(argv[++i]);
-    else if (a === "--runtime-url") out.runtimeUrl = String(argv[++i]);
     else if (a === "--help" || a === "-h") out.help = true;
   }
   return out;
@@ -46,8 +42,6 @@ bench control plane
 
   --port <n>          default 8718
   --bench-root <dir>  default: the parent of this file
-  --proxy-url <url>   default http://127.0.0.1:4545   (model roster)
-  --runtime-url <url> default http://127.0.0.1:1234   (residency + context)
 
   Binds 127.0.0.1 only. There is deliberately no --host flag.
 `);

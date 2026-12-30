@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import contextlib
 import json
-import os
 import re
 import subprocess
 import sys
@@ -39,11 +38,13 @@ import harness.adapters.opencode_harness as opencode_harness_module
 import harness.serve_client as serve_client_module
 from harness.adapters.opencode_harness import OpencodeHarness
 from harness.harness_contract import HarnessAdapter
+from harness.model_card import use_card
 from harness.serve_client import ServeClient, ServeClientError
 from harness.serve_transport import (
     _basic_auth,
     unwrap_data,
 )
+from tests.conformance.shared.card import pretend_card
 from tests.conformance.shared.driver import BaseDriver, CompactionCounter
 from tests.conformance.shared.host_kill import kill_on_this_machine
 from tests.conformance.shared.pretend_model import PretendModel
@@ -178,11 +179,8 @@ class OpencodeDriver(BaseDriver):
 
     # ── lifecycle ───────────────────────────────────────────────────────────
 
-    def _point_env_at_model(self) -> None:
-        # The pretend server stands in for the model proxy too: its model list
-        # is where harness.model_limits reads the window.
-        os.environ["BENCH_CONTROL_PROXY_URL"] = self.model.base_url
-        os.environ["BENCH_PROXY_PURPOSE"] = "pretend"
+    def _name_the_model(self) -> None:
+        use_card(pretend_card(self.model.base_url))
 
     def _open_serve(
         self, root: Path, task_permission: str, *, announce: bool = False
@@ -226,7 +224,7 @@ class OpencodeDriver(BaseDriver):
         print(f"opencode --version: {version_output}")
         self.expected_version = version
         self.model = PretendModel().start()
-        self._point_env_at_model()
+        self._name_the_model()
         print(f"pretend model: {self.model.base_url}")
         print(f"temp root: {self.root}")
         self._srv, self.client, self.harness, _ = self._open_serve(
@@ -260,7 +258,7 @@ class OpencodeDriver(BaseDriver):
         if self.model is not None:
             self.model.stop()
         self.model = PretendModel().start()
-        self._point_env_at_model()
+        self._name_the_model()
         self._srv, self.client, self.harness, _ = self._open_serve(
             self.root / f"main-serve-row{number}", DEFAULT_TASK_PERMISSION
         )
@@ -831,7 +829,7 @@ class OpencodeDriver(BaseDriver):
                 client, model=oc.MODEL, version=self.expected_version
             )
             self.model = model
-            self._point_env_at_model()
+            self._name_the_model()
             self.client, self.harness, self._current_lead, self._password = (
                 client,
                 harness,
@@ -859,7 +857,7 @@ class OpencodeDriver(BaseDriver):
                     self._current_lead,
                     self._password,
                 ) = previous
-                self._point_env_at_model()
+                self._name_the_model()
         finally:
             with contextlib.suppress(Exception):
                 srv.stop()

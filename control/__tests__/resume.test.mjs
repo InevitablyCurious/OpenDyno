@@ -9,6 +9,11 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 import { confirmationToken, restatement } from "../contract.mjs";
+
+const CARD = {
+  provider: "p", provider_name: "P", base_url: "http://p/v1", key: null, model: "m", context: 262144, output: null,
+  price: { in: null, out: null, cache_read: null, cache_write: null },
+};
 import { resolveResume } from "../lib/validate.mjs";
 
 // The version images/worker/Dockerfile pins today — the source cell's recorded
@@ -72,7 +77,7 @@ test("RESUME: an absolute check-point outside the runs root is accepted; a non-c
   assert.equal(ok.resume.checkpoint, resolve(cp));
   assert.equal(ok.resume.rel, resolve(cp));
   // The token names the absolute check-point it is resuming from.
-  const token = confirmationToken({ model: "m", variant: "a", org: null, kind: "local", compact: "off", devPause: true, resume: ok.resume });
+  const token = confirmationToken({ card: CARD, compact: "off", devPause: true, resume: ok.resume });
   assert.ok(token.includes(`resume=${resolve(cp)}@6`), token);
   // An absolute path that is NOT a check-point: refused structurally.
   const notCp = await resolveResume({ checkpoint: "/etc" }, { runsRoot: runs, devPause: true });
@@ -109,11 +114,11 @@ test("RESUME: a source cell matching the current pin succeeds", async () => {
 });
 
 test("RESUME: bound into the token and stated in the restatement", () => {
-  const base = { model: "m", variant: "a", org: null, kind: "local", compact: "70", devPause: true };
+  const base = { card: CARD, compact: "70", devPause: true };
   const resume = { rel: "backups/x/cp-01", phase: 4 };
   const plain = confirmationToken(base);
   const resumed = confirmationToken({ ...base, resume });
   assert.notEqual(plain, resumed);
   assert.match(resumed, /resume=backups\/x\/cp-01@4/);
-  assert.match(restatement({ ...base, resume }), /NOT a measurement/);
+  assert.match(restatement({ ...base, resume }), /its result doesn't count/);
 });

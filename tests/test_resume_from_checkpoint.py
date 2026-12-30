@@ -31,7 +31,7 @@ from harness.checkpoint import (
     seed_worktree_from_checkpoint,
 )
 from harness.prompt_pack import PromptPack
-from tests.test_challenge_budget_stop import TASK_DIR, _patch_fake_docker, _stats
+from tests.test_challenge_cell_loop import TASK_DIR, _patch_fake_docker, _stats
 from tests.test_layered_sequence import _L1_PROBLEM, _PASS, L1_CHECK, _roster
 
 
@@ -121,7 +121,7 @@ def _resumed_runner(
     runner = ChallengeRunner(
         task_dir=TASK_DIR,
         work_root=tmp_path / "work-root",
-        model="local-llm-proxy/okp-bench-worker",
+        model="local-llm-proxy/qwen3.6-35b-a3b-bench",
         pause_after_grade=True,
         resume_checkpoint=cp,
         **kw,
@@ -287,7 +287,7 @@ def test_a_resume_needs_the_operator_pause(tmp_path: Path) -> None:
         ChallengeRunner(
             task_dir=TASK_DIR,
             work_root=tmp_path / "w",
-            model="local-llm-proxy/okp-bench-worker",
+            model="local-llm-proxy/qwen3.6-35b-a3b-bench",
             resume_checkpoint=cp,
         )
 
@@ -300,7 +300,7 @@ def test_a_resume_phase_that_contradicts_the_checkpoint_is_refused(
         ChallengeRunner(
             task_dir=TASK_DIR,
             work_root=tmp_path / "w",
-            model="local-llm-proxy/okp-bench-worker",
+            model="local-llm-proxy/qwen3.6-35b-a3b-bench",
             pause_after_grade=True,
             resume_checkpoint=cp,
             resume_phase=5,
@@ -313,7 +313,7 @@ def test_an_old_checkpoint_needs_its_phase_named(tmp_path: Path) -> None:
         ChallengeRunner(
             task_dir=TASK_DIR,
             work_root=tmp_path / "w",
-            model="local-llm-proxy/okp-bench-worker",
+            model="local-llm-proxy/qwen3.6-35b-a3b-bench",
             pause_after_grade=True,
             resume_checkpoint=cp,
         )
@@ -331,7 +331,7 @@ def _resume_with_fingerprint(tmp_path: Path, cp: Path) -> ChallengeRunner:
     return ChallengeRunner(
         task_dir=TASK_DIR,
         work_root=tmp_path / "w",
-        model="local-llm-proxy/okp-bench-worker",
+        model="local-llm-proxy/qwen3.6-35b-a3b-bench",
         pause_after_grade=True,
         resume_checkpoint=cp,
     )

@@ -12,7 +12,6 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { setCodeInputsProvider } from "../baselines.mjs";
 
 export const HERE = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const BENCH = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -21,10 +20,8 @@ export const BENCH = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CELL_CONTAINERS = ["variantA", "variantB", "variantUNKNOWN"];
 
 /**
- * What every fixture cell records it ran on (harness/fingerprint.py writes the
- * real one), and the "current code" the fixtures are checked against — the
- * same values, so a fixture batch is current unless a test says otherwise.
- * The provider is swapped so no test reads the repo or docker.
+ * What every fixture run records it ran on (harness/fingerprint.py writes the
+ * real one).
  */
 export const FIXTURE_FP = {
   chunk_plan_hash: "p".repeat(64),
@@ -47,25 +44,6 @@ export const FIXTURE_FP = {
   harness: "opencode@1.0.0-fixture",
   grader_image: { image: "grader-img-1", source_digest: "gd1" },
 };
-export const FIXTURE_CODE = {
-  chunk_plan_hash: FIXTURE_FP.chunk_plan_hash,
-  grader_hash: FIXTURE_FP.grader_hash,
-  scaffold_hash: FIXTURE_FP.scaffold_hash,
-  golden_hash: FIXTURE_FP.golden_hash,
-  worker_image: FIXTURE_FP.worker_image,
-  harness_hash: FIXTURE_FP.harness_hash,
-  source_commit: FIXTURE_FP.source_commit,
-  source_dirty: FIXTURE_FP.source_dirty,
-  worker_source_digest: FIXTURE_FP.worker_source_digest,
-  harness: FIXTURE_FP.harness,
-  grader_image: FIXTURE_FP.grader_image,
-};
-let fixtureCode = FIXTURE_CODE;
-/** Make "the current code" differ (or restore it with no argument). */
-export function setFixtureCode(over = null) {
-  fixtureCode = over ? { ...FIXTURE_CODE, ...over } : FIXTURE_CODE;
-}
-setCodeInputsProvider(async () => fixtureCode);
 
 /** A cell's recorded fingerprint, where the harness writes it. */
 export function writeCellFingerprint(runDir, seq, { variant = "a", values = FIXTURE_FP } = {}) {

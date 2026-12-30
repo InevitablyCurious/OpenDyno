@@ -12,7 +12,6 @@ import { readFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { campaignDirName } from "../campaign.mjs";
 import { initLedger, registerRun, evictRun } from "../run-ledger.mjs";
 import { readRunState, STARTUP_GRACE_MS } from "../runstate.mjs";
 import { readWall } from "../wall.mjs";
@@ -23,7 +22,7 @@ test("RUN STATE: the resolved run directory is PUBLISHED, not dropped as null", 
   const root = mkdtempSync(join(tmpdir(), "rundir-"));
   try {
     const runs = join(root, "runs");
-    const dir = campaignDirName("minimax/minimax-m3");
+    const dir = "cumulative-minimax-minimax-m3";
     writeCampaignCell(runs, dir, {
       gates: [{ id: "CONF" }],
       results: [{ id: "CONF", status: "pass" }],
@@ -183,7 +182,7 @@ test("WALL: a per-model campaign's outcomes are served, never a zeroed suite", a
   const root = mkdtempSync(join(tmpdir(), "wall-campaign-"));
   try {
     const runs = join(root, "runs");
-    const dir = campaignDirName("minimax/minimax-m3");
+    const dir = "cumulative-minimax-minimax-m3";
     writeCampaignCell(runs, dir, {
       gates: [{ id: "CONF" }, { id: "A" }, { id: "B" }],
       results: [

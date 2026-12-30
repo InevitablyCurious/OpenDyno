@@ -15,12 +15,10 @@ import { endRecord, listRecords, writeRecord } from "./cell-registry.mjs";
  *
  * @typedef {Object} RunRecord
  * @property {string} run_id          control-plane run id — the ledger key
- * @property {number} sequence_index  cell position, allocated by campaign.mjs
- * @property {string} model
+ * @property {number} sequence_index  0: every start has a folder of its own
+ * @property {string} model           as its provider names it
+ * @property {string} provider
  * @property {'a'|'b'} variant
- * @property {string} kind
- * @property {string|null} org
- * @property {string|null} context
  * @property {string|null} manifest_arg
  * @property {number|null} pid
  * @property {number|null} started_at
@@ -122,9 +120,4 @@ export function liveRuns() {
 /** How many runs are live. */
 export function runCount() {
   return runs.size;
-}
-
-/** The distinct models with a live run — the per-model in-flight gate. */
-export function inFlightModels() {
-  return new Set(liveRuns().map((r) => r.model));
 }

@@ -37,8 +37,8 @@ REQUIRES_DOCKER = pytest.mark.skipif(
     reason=f"docker unavailable: {_DOCKER_DETAIL}",
 )
 
-TEST_PROXY_BASE_URL = "http://host.docker.internal:8789/api/v1"
-TEST_PROXY_TOKEN = "test-ephemeral-token"
+TEST_MODEL_UPSTREAM = "http://host.docker.internal:8789"
+TEST_MODEL_KEY = "test-ephemeral-token"
 
 
 def _run(
@@ -172,8 +172,8 @@ def _started_cell(worktree: Path, *, variant: str) -> DockerCell:
             worktree=worktree,
             variant=variant,
             container_name=_unique_container_name(),
-            proxy_base_url=TEST_PROXY_BASE_URL,
-            proxy_token=TEST_PROXY_TOKEN,
+            model_upstream=TEST_MODEL_UPSTREAM,
+            model_key=TEST_MODEL_KEY,
             serve_host_port=_cell_serve_host_port(),
         )
     )
@@ -257,18 +257,18 @@ def _contains_pair(argv: list[str], left: str, right: str) -> bool:
     return False
 
 
-def test_docker_cell_requires_proxy_token_no_fallback(tmp_path: Path) -> None:
+def test_a_cell_without_a_key_for_its_endpoint_is_refused(tmp_path: Path) -> None:
     cell = DockerCell(
         DockerCellConfig(
-            worktree=tmp_path / "missing-proxy-token-worktree",
+            worktree=tmp_path / "missing-key-worktree",
             variant="a",
-            container_name="bench-cell-missing-token",
-            proxy_base_url=TEST_PROXY_BASE_URL,
-            proxy_token=None,
+            container_name="bench-cell-missing-key",
+            model_upstream=TEST_MODEL_UPSTREAM,
+            model_key=None,
         )
     )
 
-    with pytest.raises(ValueError, match="proxy token required"):
+    with pytest.raises(ValueError, match="no key for its model endpoint"):
         cell.__enter__()
 
 
@@ -279,8 +279,8 @@ def test_exec_argv_includes_stdin_forwarding_flag(tmp_path: Path) -> None:
             worktree=tmp_path / "exec-argv-worktree",
             variant="a",
             container_name=container_name,
-            proxy_base_url=TEST_PROXY_BASE_URL,
-            proxy_token=TEST_PROXY_TOKEN,
+            model_upstream=TEST_MODEL_UPSTREAM,
+            model_key=TEST_MODEL_KEY,
         )
     )
 
@@ -290,11 +290,11 @@ def test_exec_argv_includes_stdin_forwarding_flag(tmp_path: Path) -> None:
     assert cmd[6:] == ["opencode", "run", "--help"]
 
 
-def test_docker_cell_forwards_ephemeral_proxy_token_not_host_key(
+def test_the_worker_gets_the_endpoints_key_by_name_never_in_argv(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    host_local_proxy_key = "sk-local-host-test-key"
+    another_host_key = "sk-local-host-test-key"
     captured: dict[str, object] = {}
 
     def _fake_run(
@@ -312,7 +312,7 @@ def test_docker_cell_forwards_ephemeral_proxy_token_not_host_key(
             return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
         raise AssertionError(f"unexpected docker invocation: {argv!r}")
 
-    monkeypatch.setenv("LOCAL_LLM_PROXY_API_KEY", host_local_proxy_key)
+    monkeypatch.setenv("BENCH_MODEL_API_KEY", another_host_key)
     monkeypatch.setattr(
         "harness.adapters.docker_worker.ensure_network", lambda *_: None
     )
@@ -322,11 +322,11 @@ def test_docker_cell_forwards_ephemeral_proxy_token_not_host_key(
 
     cell = DockerCell(
         DockerCellConfig(
-            worktree=tmp_path / "argv-ephemeral-token-worktree",
+            worktree=tmp_path / "argv-key-worktree",
             variant="a",
-            container_name="bench-cell-argv-ephemeral-token",
-            proxy_base_url=TEST_PROXY_BASE_URL,
-            proxy_token=TEST_PROXY_TOKEN,
+            container_name="bench-cell-argv-key",
+            model_upstream=TEST_MODEL_UPSTREAM,
+            model_key=TEST_MODEL_KEY,
         )
     )
 
@@ -342,12 +342,12 @@ def test_docker_cell_forwards_ephemeral_proxy_token_not_host_key(
     assert isinstance(run_argv, list)
     assert isinstance(run_env, dict)
 
-    assert _contains_pair(run_argv, "-e", "LOCAL_LLM_PROXY_API_KEY")
-    assert all(not part.startswith("LOCAL_LLM_PROXY_API_KEY=") for part in run_argv)
-    assert all(host_local_proxy_key not in part for part in run_argv)
+    assert _contains_pair(run_argv, "-e", "BENCH_MODEL_API_KEY")
+    assert all(not part.startswith("BENCH_MODEL_API_KEY=") for part in run_argv)
+    for key in (TEST_MODEL_KEY, another_host_key):
+        assert all(key not in part for part in run_argv)
 
-    assert run_env.get("LOCAL_LLM_PROXY_API_KEY") == TEST_PROXY_TOKEN
-    assert run_env.get("LOCAL_LLM_PROXY_API_KEY") != host_local_proxy_key
+    assert run_env.get("BENCH_MODEL_API_KEY") == TEST_MODEL_KEY
 
 
 def test_egress_sidecar_mounts_loop_kill_marker_dir(
@@ -384,8 +384,8 @@ def test_egress_sidecar_mounts_loop_kill_marker_dir(
             worktree=worktree,
             variant="a",
             container_name="bench-cell-loop-kill-marker",
-            proxy_base_url=TEST_PROXY_BASE_URL,
-            proxy_token=TEST_PROXY_TOKEN,
+            model_upstream=TEST_MODEL_UPSTREAM,
+            model_key=TEST_MODEL_KEY,
             egress_host="bench-egress-loop-kill-marker",
         )
     )
@@ -443,8 +443,8 @@ def test_kill_worker_processes_is_a_noop_preserving_serve_without_container_rm(
             worktree=tmp_path / "process-kill-worktree",
             variant="a",
             container_name=container_name,
-            proxy_base_url=TEST_PROXY_BASE_URL,
-            proxy_token=TEST_PROXY_TOKEN,
+            model_upstream=TEST_MODEL_UPSTREAM,
+            model_key=TEST_MODEL_KEY,
         ),
         progress=progress_lines.append,
     )
@@ -480,8 +480,8 @@ def test_force_kill_still_tears_down_with_docker_rm_f(
             worktree=tmp_path / "force-kill-worktree",
             variant="a",
             container_name=container_name,
-            proxy_base_url=TEST_PROXY_BASE_URL,
-            proxy_token=TEST_PROXY_TOKEN,
+            model_upstream=TEST_MODEL_UPSTREAM,
+            model_key=TEST_MODEL_KEY,
         ),
         progress=progress_lines.append,
     )
@@ -538,8 +538,8 @@ def test_teardown_captures_worker_logs_before_container_rm(
             worktree=tmp_path / "capture-order-worktree",
             variant="a",
             container_name=container_name,
-            proxy_base_url=TEST_PROXY_BASE_URL,
-            proxy_token=TEST_PROXY_TOKEN,
+            model_upstream=TEST_MODEL_UPSTREAM,
+            model_key=TEST_MODEL_KEY,
             worker_logs_dir=worker_logs_dir,
         ),
         progress=progress_lines.append,
@@ -613,8 +613,8 @@ def test_teardown_cp_failure_is_logged_and_rm_still_runs(
             worktree=tmp_path / "capture-failure-worktree",
             variant="a",
             container_name=container_name,
-            proxy_base_url=TEST_PROXY_BASE_URL,
-            proxy_token=TEST_PROXY_TOKEN,
+            model_upstream=TEST_MODEL_UPSTREAM,
+            model_key=TEST_MODEL_KEY,
             worker_logs_dir=worker_logs_dir,
         ),
         progress=progress_lines.append,
@@ -660,8 +660,8 @@ def test_teardown_skips_capture_when_worker_logs_dir_is_none(
             worktree=tmp_path / "capture-skip-worktree",
             variant="a",
             container_name=container_name,
-            proxy_base_url=TEST_PROXY_BASE_URL,
-            proxy_token=TEST_PROXY_TOKEN,
+            model_upstream=TEST_MODEL_UPSTREAM,
+            model_key=TEST_MODEL_KEY,
             worker_logs_dir=None,
         ),
         progress=progress_lines.append,
@@ -862,8 +862,8 @@ def test_credential_shape_rule_supersedes_the_old_brand_deny_list() -> None:
         )
 
     forwarded = (
-        "LOCAL_LLM_PROXY_API_KEY",
-        "ORCAROUTER_API_KEY",
+        "BENCH_MODEL_API_KEY",
+        "OPENROUTER_API_KEY",
         "HONCHO_API_KEY",
         "HONCHO_BASE_URL",
         "HONCHO_WORKSPACE_ID",
@@ -899,28 +899,24 @@ def test_image_and_run_argv_do_not_embed_secrets(tmp_path: Path) -> None:
         assert isinstance(item, str)
         key, _, value = item.partition("=")
         key_upper = key.upper()
-        if (
-            "LOCAL_LLM_PROXY" in key_upper
-            or "SEED" in key_upper
-            or "KEYSTORE" in key_upper
-        ):
+        if "API_KEY" in key_upper or "SEED" in key_upper or "KEYSTORE" in key_upper:
             assert value == "", f"sensitive key must not carry a baked value: {key}"
 
     history_out = _run(
         ["docker", "history", "--no-trunc", WORKER_IMAGE], timeout_s=30
     ).stdout
     red_flags = (
-        "LOCAL_LLM_PROXY_API_KEY=",
+        "BENCH_MODEL_API_KEY=",
         "OKP_IDENTITY_SEED_HEX=",
         "OKP_KEYSTORE_PATH=",
         "OKP_SEED=",
-        "--build-arg LOCAL_LLM_PROXY_API_KEY",
+        "--build-arg BENCH_MODEL_API_KEY",
     )
     for marker in red_flags:
         assert marker not in history_out
 
     for env_name in (
-        "LOCAL_LLM_PROXY_API_KEY",
+        "BENCH_MODEL_API_KEY",
         "OKP_IDENTITY_SEED_HEX",
         "OKP_KEYSTORE_PATH",
     ):
@@ -934,14 +930,14 @@ def test_image_and_run_argv_do_not_embed_secrets(tmp_path: Path) -> None:
         worktree=worktree,
         variant="a",
         container_name="bench-cell-argv-check",
-        proxy_base_url=TEST_PROXY_BASE_URL,
-        proxy_token=TEST_PROXY_TOKEN,
+        model_upstream=TEST_MODEL_UPSTREAM,
+        model_key=TEST_MODEL_KEY,
     )
     run_argv = _build_run_argv(
         config=cfg, worktree=worktree, uid=1000, gid=1000, variant="a"
     )
-    assert _contains_pair(run_argv, "-e", "LOCAL_LLM_PROXY_API_KEY")
-    assert all(not part.startswith("LOCAL_LLM_PROXY_API_KEY=") for part in run_argv)
+    assert _contains_pair(run_argv, "-e", "BENCH_MODEL_API_KEY")
+    assert all(not part.startswith("BENCH_MODEL_API_KEY=") for part in run_argv)
 
 
 def test_gate_oracle_runs_in_its_own_image_never_the_cell_s() -> None:
@@ -1037,8 +1033,8 @@ def test_run_argv_makes_home_and_tmp_writable_tmpfs_mode_1777() -> None:
         worktree=Path("/tmp/argv-mode-check"),
         variant="a",
         container_name="bench-cell-mode-check",
-        proxy_base_url=TEST_PROXY_BASE_URL,
-        proxy_token=TEST_PROXY_TOKEN,
+        model_upstream=TEST_MODEL_UPSTREAM,
+        model_key=TEST_MODEL_KEY,
     )
     argv = _build_run_argv(
         config=cfg, worktree=cfg.worktree, uid=501, gid=20, variant="a"
@@ -1063,8 +1059,8 @@ def test_run_argv_redirects_xdg_state_into_writable_home_and_loads_per_cell_conf
         worktree=Path("/tmp/argv-xdg-check"),
         variant="a",
         container_name="bench-cell-xdg-check",
-        proxy_base_url=TEST_PROXY_BASE_URL,
-        proxy_token=TEST_PROXY_TOKEN,
+        model_upstream=TEST_MODEL_UPSTREAM,
+        model_key=TEST_MODEL_KEY,
     )
     argv = _build_run_argv(
         config=cfg, worktree=cfg.worktree, uid=501, gid=20, variant="a"

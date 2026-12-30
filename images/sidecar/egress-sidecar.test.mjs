@@ -24,7 +24,7 @@ const MARKER_DIR = process.env.BENCH_LOOP_KILL_MARKER_DIR;
 
 const { createRequire } = await import("node:module");
 const require = createRequire(import.meta.url);
-const { UPSTREAMS, listen, variantTraffic, VARIANT_ROUTE_FILE } = require("./egress-sidecar.js");
+const { upstreamOf, listen, variantTraffic, VARIANT_ROUTE_FILE } = require("./egress-sidecar.js");
 
 // A stub upstream that answers every request with a body carrying the
 // loop-kill signature — exactly what opencode's message list replays.
@@ -107,34 +107,78 @@ test("(c) a scanned port with no session header still cannot forge 'unknown'", a
   assert.deepEqual(markers, ["loop-kill-unknown.json"]);
 });
 
-test("(d) only the model-wire ports carry scan in the shipped UPSTREAMS map", () => {
-  const scanned = Object.entries(UPSTREAMS)
-    .filter(([, up]) => up.scan)
-    .map(([port]) => Number(port))
-    .sort((a, b) => a - b);
-  // 4545 = local model relay, 8443 = cloud model API. 4560 (variant) and 4096
-  // (ingress forward) carry other traffic and must stay unscanned.
-  assert.deepEqual(scanned, [4545, 8443]);
+/** The sidecar's map as a run would get it, from a process of its own. */
+async function mapWith(env) {
+  const { execFileSync } = await import("node:child_process");
+  return JSON.parse(
+    execFileSync(process.execPath, ["-e", 'console.log(JSON.stringify(require("./egress-sidecar.js").UPSTREAMS));'], {
+      cwd: path.dirname(new URL(import.meta.url).pathname),
+      env: { ...process.env, BENCH_MODEL_UPSTREAM: "", BENCH_VARIANT_UPSTREAM: "", ...env },
+    }).toString(),
+  );
+}
+
+test("(d) the run's own endpoint is the one model route, and the only one scanned", async () => {
+  const map = await mapWith({
+    BENCH_MODEL_UPSTREAM: "https://openrouter.ai",
+    BENCH_VARIANT_UPSTREAM: "http://host.docker.internal:8000",
+    BENCH_INGRESS_CELL_HOST: "bench-cell-x",
+  });
+  assert.deepEqual(map[4545], {
+    proto: "https", host: "openrouter.ai", port: 443, hostHeader: "openrouter.ai", scan: true,
+  });
+  // 4560 (variant) and 4096 (ingress forward) carry other traffic and must stay unscanned.
+  assert.deepEqual(Object.keys(map).filter((port) => map[port].scan), ["4545"]);
+
+  const local = await mapWith({ BENCH_MODEL_UPSTREAM: "http://host.docker.internal:11434" });
+  assert.deepEqual(Object.keys(local), ["4545"]);
+  assert.equal(local[4545].port, 11434);
+  assert.equal(local[4545].hostHeader, "host.docker.internal:11434");
+});
+
+test("(k) without an endpoint the sidecar says so and stops", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const out = spawnSync(process.execPath, ["egress-sidecar.js"], {
+    cwd: path.dirname(new URL(import.meta.url).pathname),
+    env: { ...process.env, BENCH_MODEL_UPSTREAM: "", BENCH_INGRESS_CELL_HOST: "" },
+    timeout: 10_000,
+  });
+  assert.equal(out.status, 1);
+  assert.match(out.stderr.toString(), /BENCH_MODEL_UPSTREAM is not set/);
+});
+
+test("(l) path, key and Host reach the endpoint", async () => {
+  let got = null;
+  const upstream = http.createServer((req, res) => {
+    got = { url: req.url, key: req.headers.authorization, host: req.headers.host };
+    res.end("{}");
+  });
+  await new Promise((r) => upstream.listen(0, "127.0.0.1", r));
+  const origin = `http://127.0.0.1:${upstream.address().port}`;
+  const proxy = await listen(0, upstreamOf(origin, { scan: true }));
+  try {
+    await new Promise((resolve, reject) => {
+      const req = http.request(
+        { host: "127.0.0.1", port: proxy.address().port, method: "POST", path: "/api/v1/chat/completions", headers: { authorization: "Bearer k" } },
+        (res) => res.resume().on("end", resolve),
+      );
+      req.on("error", reject);
+      req.end("{}");
+    });
+    assert.deepEqual(got, { url: "/api/v1/chat/completions", key: "Bearer k", host: origin.slice("http://".length) });
+  } finally {
+    proxy.close();
+    upstream.close();
+  }
 });
 
 test("(g) the variant route exists only when the run names a variant server", async () => {
-  const { execFileSync } = await import("node:child_process");
-  const routeWith = (env) =>
-    JSON.parse(
-      execFileSync(
-        process.execPath,
-        ["-e", 'console.log(JSON.stringify(require("./egress-sidecar.js").UPSTREAMS[4560]||null));'],
-        {
-          cwd: path.dirname(new URL(import.meta.url).pathname),
-          env: { ...process.env, BENCH_VARIANT_UPSTREAM: "", ...env },
-        },
-      ).toString(),
-    );
-  assert.equal(routeWith({}), null);
-  assert.deepEqual(routeWith({ BENCH_VARIANT_UPSTREAM: "http://host.docker.internal:8000" }), {
+  assert.equal((await mapWith({}))[4560], undefined);
+  assert.deepEqual((await mapWith({ BENCH_VARIANT_UPSTREAM: "http://host.docker.internal:8000" }))[4560], {
     proto: "http",
     host: "host.docker.internal",
     port: 8000,
+    hostHeader: "host.docker.internal:8000",
     count: true,
   });
 });
@@ -224,20 +268,7 @@ test("(j) a port without count writes no traffic file", async () => {
 });
 
 test("(e) the ingress forward is registered without scan", async () => {
-  const { execFileSync } = await import("node:child_process");
-  const out = execFileSync(
-    process.execPath,
-    [
-      "-e",
-      'const m=require("./egress-sidecar.js");' +
-        'console.log(JSON.stringify(m.UPSTREAMS[4096]||null));',
-    ],
-    {
-      cwd: path.dirname(new URL(import.meta.url).pathname),
-      env: { ...process.env, BENCH_INGRESS_CELL_HOST: "bench-cell-x" },
-    },
-  ).toString();
-  const ingress = JSON.parse(out);
+  const ingress = (await mapWith({ BENCH_INGRESS_CELL_HOST: "bench-cell-x" }))[4096];
   assert.equal(ingress.host, "bench-cell-x");
   assert.equal(ingress.scan, undefined, "the ingress forward must not be scanned");
 });

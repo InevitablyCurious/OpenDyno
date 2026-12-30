@@ -35,38 +35,6 @@ export const RESUME_UNSUPPORTED = {
   alternative: "archive_and_restart",
 };
 
-// ── MODEL ROSTER ── two sources, kept apart: the proxy (:4545, which bench
-// aliases exist) and the runtime (:1234, what is resident and at what context).
-// A mismatch between declared and loaded context voids a campaign, so it must
-// stay visible.
-
-/**
- * @typedef {Object} ModelOption
- * @property {string}      id             — the alias to pass as --model
- * @property {string|null} upstream_model — the concrete model behind the alias
- * @property {string|null} purpose        — the alias's purpose tag; bench-eligible iff it equals benchPurpose()
- * @property {boolean}     bench_eligible — purpose === benchPurpose()
- * @property {boolean}     resident       — currently loaded in the runtime
- * @property {number|null} declared_context — the proxy's context_length for the alias
- * @property {number|null} max_context    — runtime ceiling, null if unobserved
- * @property {number|null} loaded_context — actual loaded ctx, null if unloaded
- * @property {boolean}     context_match  — declared === loaded (null-safe)
- */
-
-/**
- * Bench-eligible is computed here: the proxy serves interactive aliases on the
- * same endpoint, and benchmarking one would contend with live use.
- *
- * The tag is a SETTING, not a literal: a machine whose proxy labels its bench
- * profiles differently overrides BENCH_PROXY_PURPOSE (the same variable the
- * harness reads). Read lazily by callers, so an environment set after import
- * still takes effect.
- */
-export const DEFAULT_BENCH_PURPOSE = "bench";
-export function benchPurpose() {
-  return process.env.BENCH_PROXY_PURPOSE ?? DEFAULT_BENCH_PURPOSE;
-}
-
 // ── RUN STATE ── every live run at once (N concurrent cells). `runs[]` holds
 // one entry per live run, newest log first; the legacy top-level single-run
 // keys mirror the newest live run, or the idle shape when none is live.
@@ -92,7 +60,7 @@ export const STALL_THRESHOLD_S = 900;
  * @property {string|null}  log_path        — the launch log being written
  * @property {string|null}  log_name        — the launch log's file name
  * @property {number|null}  pid             — launcher pid, null if unobserved
- * @property {string|null}  model           — the pinned --model alias
+ * @property {string|null}  model           — the model as its provider names it
  * @property {string|null}  variant         — "a" | "b" | "unknown"
  * @property {string|null}  session_id      — live opencode session
  * @property {number|null}  started_at      — epoch ms
@@ -120,102 +88,49 @@ export const STALL_THRESHOLD_S = 900;
  * caller's policy, not this shape's.
  */
 
-// ── START REQUEST ────────────────────────────────────────────────────────────
+// ── START ── a start names a model (providers.mjs modelCard), a harness, tools or
+// none, and maybe a spend limit. The preview answers with what will happen in
+// words and a token for exactly that; the start has to bring the token back.
 
-/**
- * @typedef {Object} StartRequest
- * @property {string}      model      — alias from the roster (required)
- * @property {"a"|"b"}    variant    — the A/B axis (required)
- * @property {string|null} org        — required for variant B cells, rejected for variant A
- * @property {string}      confirm    — MUST equal the confirmation token
- */
-
-/**
- * The confirmation token is a pure function of the submitted parameters, so a
- * preview for one configuration cannot confirm a different one.
- */
-export function confirmationToken({ model, variant, org, kind, compact, helpers, devPause = false, resume = null }) {
+/** Everything that changes what a run does or costs, in one line. */
+export function confirmationToken({ card, spendLimit = null, compact, helpers, devPause = false, resume = null }) {
+  const { provider, base_url, model, context, output, price } = card;
   const parts = [
-    `model=${model ?? ""}`,
-    `variant=${variant ?? ""}`,
-    `org=${org ?? ""}`,
-    // The substrate is in the token: a local confirmation must not start a billed
-    // cloud cell.
-    `kind=${kind ?? "local"}`,
-    // Compaction is in the token: it changes what the cell does and its scale.
-    // The caller passes the resolved BENCH_COMPACT_ABOVE setting ("70" or "off");
-    // the model and its context window are already bound by the model= field.
+    `model=${JSON.stringify([provider, base_url, model, context, output, price.in, price.out, price.cache_read, price.cache_write])}`,
+    `limit=${spendLimit ?? "none"}`,
     `compact=${compact ?? "off"}`,
-    // Helpers are in the token: they change what the cell does and its scale.
-    // The caller passes the resolved BENCH_HELPERS setting ("off" or a whole
-    // number 1-8); the model and its context window are bound by model=.
     `helpers=${helpers ?? "off"}`,
   ];
-  // The pause after each grade is the SERVER's dev mode, not a request field,
-  // and it changes what the run does (halts for a human every grade) — so it is
-  // bound into the token: a preview shown with dev mode off must not start a run
-  // that pauses. Present only when on.
+  // Dev mode stops the run after every grade, and a resume starts from a
+  // check-point: a preview shown without either must not start a run with it.
   if (devPause === true) parts.push("dev_pause=on");
-  // A resume starts from someone's check-point, not from zero: which one, and
-  // at which phase, is what the operator confirms.
   if (resume) parts.push(`resume=${resume.rel}@${resume.phase}`);
   return parts.join("|");
 }
 
-/**
- * The one compaction sentence in the restatement, read from the resolved
- * BENCH_COMPACT_ABOVE setting so the words read are the words acted on. The
- * window and its source (`line_text`/`source`) are shown by the dashboard, not
- * here.
- */
-const compactionLine = (compact) =>
-  compact === "off"
-    ? "compaction: OFF — the session is never compacted by OpenDyno"
-    : `compaction: ABOVE ${compact}% — the session is compacted before every new build phase; ` +
-      `inside a phase only once the context passes ${compact}% full`;
+const dollars = (n) => `$${n}`;
 
-/**
- * The one helpers sentence in the restatement, read from the resolved
- * BENCH_HELPERS setting so the words read are the words acted on.
- */
-const helpersLine = (helpers) =>
-  helpers === "off"
-    ? "helpers: OFF — the agent works alone"
-    : `helpers: up to ${helpers} at once`;
+function priceLine({ price }) {
+  if (price.in === null || price.out === null) return "price: not known, so the cost stays empty";
+  const parts = [`in ${dollars(price.in)}`, `out ${dollars(price.out)}`];
+  if (price.cache_read !== null) parts.push(`cache read ${dollars(price.cache_read)}`);
+  if (price.cache_write !== null) parts.push(`cache write ${dollars(price.cache_write)}`);
+  return `price per million tokens: ${parts.join(", ")}`;
+}
 
-/**
- * The restatement shown before START, composed by the server so the words read
- * are the words acted on.
- */
-export function restatement({ model, variant, org, kind, cloud = null, compact = "off", helpers = "off", devPause = false, resume = null }) {
-  const variantWord = variant === "b" ? "variant B" : variant === "a" ? "variant A" : "UNKNOWN VARIANT";
-  const isCloud = kind === "cloud";
-  const setting = compact ?? "off";
-  const helperSetting = helpers ?? "off";
+/** What a start will do, in words, composed here so the words read are the words acted on. */
+export function restatement({ card, spendLimit = null, compact = "off", helpers = "off", devPause = false, resume = null }) {
   return [
-    `Start a ${variantWord} cell`,
-    `subject model: ${model ?? "(none)"}`,
-    // "This one is billed" is always stated.
-    isCloud
-      ? `substrate: CLOUD — routed to ${cloud?.provider ?? "a vendor"} via ${cloud?.slug ?? "the router"}, and BILLED`
-      : "substrate: LOCAL — the resident model behind the relay proxy, unbilled",
-    // Stated plainly: the resolved compaction setting the cell will run.
-    compactionLine(setting),
-    // Stated plainly: the resolved helpers setting the cell will run.
-    helpersLine(helperSetting),
-    org ? `org: ${org}` : "org: not applicable to a variant A cell",
-    // Stated only when on: the run halts for a human after every grade, because
-    // this control plane is in dev mode — not because the request asked for it.
-    ...(devPause
-      ? ["pause: dev mode is ON — this run stops after every graded pass (and once at " +
-          "the end) for operator review, so you can play the app and read what the model is " +
-          "about to be told before anything is sent; release each pause to continue"]
-      : []),
-    ...(resume
-      ? [`resume: starts from check-point ${resume.rel} at phase ${resume.phase} — its code is ` +
-          "the worktree, earlier phases are taken as built, the model gets a fresh session " +
-          "with the whole spec, and this cell is NOT a measurement"]
-      : []),
+    `model: ${card.model} from ${card.provider_name} (${card.base_url})`,
+    `context: ${card.context.toLocaleString("en-US")} tokens`,
+    priceLine(card),
+    spendLimit === null ? "spend limit: none" : `spend limit: the run stops at ${dollars(spendLimit)}`,
+    compact === "off"
+      ? "clean-up: off, the context is never compacted by OpenDyno"
+      : `clean-up: before every new step, and inside a step once the context is more than ${compact}% full`,
+    helpers === "off" ? "helpers: off, the agent works alone" : `helpers: up to ${helpers} at once`,
+    ...(devPause ? ["dev mode is on: the run stops after every grade until you release it"] : []),
+    ...(resume ? [`starts from the save ${resume.rel} at step ${resume.phase}, so its result doesn't count`] : []),
   ].join("\n");
 }
 

@@ -1,5 +1,5 @@
-// PANEL: DATA FEED — the running cell's feeds, or a concluded baseline's frozen
-// record (picked on the BASELINES card), in the same card with the same tools.
+// PANEL: DATA FEED — the running cell's feeds, or a concluded run's frozen record
+// (picked on the cards at the top), in the same card with the same tools.
 //
 // Feed behaviours, each fixing an observed defect: oldest-first with a constant
 // row height; per-kind filter chips with live counts; render cap 400 trimmed from
@@ -207,7 +207,7 @@ export function paintFeed(board) {
           ? "every retained event is hidden by the active filters."
           : !hist
             // The state the operator is in, and what to do about it.
-            ? "no cell to show — this bench has no batch yet. Start a baseline from BASELINES."
+            ? "no cell to show — this bench has no runs yet. START opens the first one."
             : idle
               // An ended cell whose record holds nothing: said, never blank.
               ? "this cell's record holds no events — no transcript was captured for it."

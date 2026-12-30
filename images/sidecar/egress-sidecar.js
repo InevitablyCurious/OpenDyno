@@ -9,8 +9,8 @@
  * run has one, ONLY through this proxy.
  *
  * Port -> upstream map (MUST match harness/egress.py exactly):
- *   4545 -> http://host.docker.internal:4545   (local model relay)
- *   8443 -> https://api.orcarouter.ai:443      (cloud model API; TLS ends here)
+ *   4545 -> $BENCH_MODEL_UPSTREAM               (the run's model endpoint; TLS
+ *            to it starts here)
  *   4560 -> $BENCH_VARIANT_UPSTREAM              (the variant's server; only
  *            when BENCH_VARIANT_UPSTREAM is set — variant B runs)
  *   4096 -> http://<cell container name>:4096  (ingress forward, WO-25; only
@@ -30,6 +30,7 @@
 const fs = require("node:fs");
 const http = require("node:http");
 const https = require("node:https");
+const net = require("node:net");
 const path = require("node:path");
 const { createLoopKillScanner, writeLoopKillMarker } =
   require("./loop-kill-scanner.cjs");
@@ -49,10 +50,26 @@ const MARKER_DIR = process.env.BENCH_LOOP_KILL_MARKER_DIR || "";
 // ones, each aborting a healthy turn ~4s in, until the run blew the
 // per-benchmark error cap. A signature is only evidence of a loop kill when it
 // arrives on the wire the model answers on.
-const UPSTREAMS = {
-  4545: { proto: "http", host: "host.docker.internal", port: 4545, scan: true },
-  8443: { proto: "https", host: "api.orcarouter.ai", port: 443, scan: true },
-};
+const UPSTREAMS = {};
+
+/** An origin (scheme://host[:port]) as a row of the map. */
+function upstreamOf(origin, extra) {
+  const url = new URL(origin);
+  const secure = url.protocol === "https:";
+  return {
+    proto: secure ? "https" : "http",
+    host: url.hostname.replace(/^\[|\]$/g, ""),
+    port: url.port ? Number(url.port) : secure ? 443 : 80,
+    // Host names a port only when it isn't the usual one.
+    hostHeader: url.host,
+    ...extra,
+  };
+}
+
+// Model route (port 4545 -> the run's endpoint): contract in harness/egress.py.
+const MODEL_PORT = 4545;
+const MODEL_UPSTREAM = (process.env.BENCH_MODEL_UPSTREAM || "").trim();
+if (MODEL_UPSTREAM) UPSTREAMS[MODEL_PORT] = upstreamOf(MODEL_UPSTREAM, { scan: true });
 
 // Variant route (port 4560 -> the variant's server): contract in
 // harness/egress.py. BENCH_VARIANT_UPSTREAM is the server's origin as the sidecar
@@ -61,16 +78,7 @@ const UPSTREAMS = {
 // variant plugin's traffic, not model output. `count`: its traffic is counted.
 const VARIANT_PORT = 4560;
 const VARIANT_UPSTREAM = (process.env.BENCH_VARIANT_UPSTREAM || "").trim();
-if (VARIANT_UPSTREAM) {
-  const url = new URL(VARIANT_UPSTREAM);
-  const secure = url.protocol === "https:";
-  UPSTREAMS[VARIANT_PORT] = {
-    proto: secure ? "https" : "http",
-    host: url.hostname,
-    port: url.port ? Number(url.port) : secure ? 443 : 80,
-    count: true,
-  };
-}
+if (VARIANT_UPSTREAM) UPSTREAMS[VARIANT_PORT] = upstreamOf(VARIANT_UPSTREAM, { count: true });
 
 // VARIANT-ROUTE TRAFFIC, the outside evidence that a variant B cell's plugin
 // reached its server at all. A plugin that cannot reach its server usually carries
@@ -148,7 +156,7 @@ function badGateway(clientRes, err, up) {
 
 function forward(up, clientReq, clientRes) {
   const headers = filterHeaders(clientReq.headers);
-  headers.host = up.host; // rewrite Host to the upstream host
+  headers.host = up.hostHeader ?? up.host; // rewrite Host to the upstream host
 
   // Loop-kill observation: one scanner per request, at most one marker per
   // response, and ONLY on a model-wire port (see UPSTREAMS `scan`).
@@ -174,7 +182,7 @@ function forward(up, clientReq, clientRes) {
     headers,
     agent: false, // fresh socket per request: no stale-pool failure class
   };
-  if (up.proto === "https") options.servername = up.host; // explicit SNI
+  if (up.proto === "https" && !net.isIP(up.host)) options.servername = up.host; // explicit SNI
 
   const lib = up.proto === "https" ? https : http;
   const proxyReq = lib.request(options);
@@ -226,6 +234,7 @@ function listen(port, up) {
 }
 
 async function main() {
+  if (!UPSTREAMS[MODEL_PORT]) throw new Error("BENCH_MODEL_UPSTREAM is not set: this run has no model endpoint");
   await Promise.all(
     Object.entries(UPSTREAMS).map(([port, up]) => listen(Number(port), up)),
   );
@@ -245,4 +254,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { UPSTREAMS, forward, listen, main, variantTraffic, VARIANT_ROUTE_FILE };
+module.exports = { UPSTREAMS, upstreamOf, forward, listen, main, variantTraffic, VARIANT_ROUTE_FILE };

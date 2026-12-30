@@ -1,0 +1,16 @@
+{
+  "providers": [
+    {
+      "id": "openrouter",
+      "name": "OpenRouter",
+      "base_url": "https://openrouter.ai/api/v1",
+      "key": "OPENROUTER_API_KEY"
+    },
+    {
+      "id": "orcarouter",
+      "name": "OrcaRouter",
+      "base_url": "https://api.orcarouter.ai/v1",
+      "key": "ORCAROUTER_API_KEY"
+    }
+  ]
+}

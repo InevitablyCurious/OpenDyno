@@ -183,15 +183,12 @@ test("every control write path is gated on reachability", async () => {
   // The handlers live in board-actions.js (LI-14 split); the gate lives with
   // them. board.js keeps render/connect and is pinned by the tests above.
   const src = code(await read("board-actions.js"));
-  // `doArmRun`/`doStartRun` were the two legs of the arm→confirm handshake and
-  // went with it; `doLaunchBaseline` is the single write path that replaced
-  // them, and it carries the same gate.
+  // A start is panels/start.js's own: without the control plane its button in the bar
+  // is dead and says why, and every answer it gets is shown on the screen.
   const paths = [
     "detachTui",
-    "doLaunchBaseline",
     "doCommitStop",
     "doPreviewStop",
-    "doSaveRouterKey",
     "doRunTool",
     "doCommitReset",
   ];

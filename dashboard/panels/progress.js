@@ -59,6 +59,8 @@ function phaseName(name) {
 }
 
 const ENDED = { stopped: "Stopped", crashed: "Crashed", failed: "Failed" };
+/** Endings that say more than how the run came out; short, for the small cards. */
+const REASON = { spend_limit: "Spend limit" };
 
 // ── the model ────────────────────────────────────────────────────────────────
 
@@ -119,6 +121,7 @@ export function sentence(m) {
   const at = m.phase === null ? "" : `phase ${m.phase}${num(t.total) ? ` of ${t.total}` : ""}`;
   if (!m.live) {
     if (t.outcome === "passed") return { tone: "pass", words: num(t.total) ? `All ${t.total} phases passed` : "Every phase passed" };
+    if (REASON[t.reason]) return { tone: "off", words: [REASON[t.reason], at].filter(Boolean).join(", ") };
     return { tone: "off", words: [ENDED[t.outcome] ?? "Ended", at && `in ${at}`].filter(Boolean).join(" ") };
   }
   if (m.waiting) return { pill: t.waiting_for === "service" ? "Model's service is off" : "Waiting on you", words: at };

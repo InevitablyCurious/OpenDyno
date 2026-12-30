@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 
 from harness.cumulative.types import PhaseGroup, SessionRecord
+from tests._model_card import make_card
 
 
 def _load_run_cumulative_module() -> Any:
@@ -26,6 +27,8 @@ def _build_real_session_runner(module: Any, tmp_path: Path) -> Any:
         task="backgammon",
         runs_dir=tmp_path / "runs",
         repo_root=repo_root,
+        card=make_card("openrouter/tencent/hy3"),
+        model_key="the-endpoints-key",
     )
 
 

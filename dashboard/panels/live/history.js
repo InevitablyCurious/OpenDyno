@@ -3,7 +3,7 @@
 // ONE SUBJECT. The card shows the cell the cell strip is pointing at
 // (panels/cells.js activeCell: the operator's pick, else the newest live run,
 // else the first card). It used to have its own selection — a live
-// ring for "the" running cell, BASELINES rows for a concluded one, BACK TO LIVE
+// ring for "the" running cell, the cards at the top for a concluded one, BACK TO LIVE
 // between them — and with N concurrent cells that ring held every cell's rows
 // at once. Now there is one read for every cell, running or ended: the cell's
 // own record by (run_dir, sequence_index). While the cell runs it is re-read

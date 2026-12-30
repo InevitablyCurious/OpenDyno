@@ -26,7 +26,7 @@ JOIN KEY between the live stream and the durable record, so the two must be one
 spelling or a reader has to learn two.
 
 NO MODEL, NO DOCKER, NO GRADER RUNS. The cell is driven through the shared fakes
-(tests/_serve_drive_fakes.py for the serve client, tests/test_challenge_budget_stop.py
+(tests/_serve_drive_fakes.py for the serve client, tests/test_challenge_cell_loop.py
 for docker and the gate roster), and ``_run_opencode_serve`` is NOT patched out —
 so the ``phase.start`` and heartbeat records asserted below are the production
 emission sites, not a stand-in for them.
@@ -50,7 +50,7 @@ from tests._serve_drive_fakes import (
     _one_layer_phase,
     _pack_factory,
 )
-from tests.test_challenge_budget_stop import _patch_fake_docker
+from tests.test_challenge_cell_loop import _patch_fake_docker
 
 #: A REAL layer-1 gate id, spelled the way the grader publishes a check. The
 #: feedback voice is single-system (every complaint needs a human-written line in

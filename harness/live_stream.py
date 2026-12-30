@@ -180,9 +180,9 @@ CORE_KINDS = (
 #:   size          full context window in tokens, or null
 #:   tokens        the helper's own cumulative transcript metrics, or null:
 #:                 an object {input, output, reasoning, cache_read,
-#:                 cache_write, turns} (token counts; turns = assistant turns),
-#:                 plus cost_usd only when the transcript reports a real number
-#:                 for it. Absent (dropped by emit) when the helper's metrics
+#:                 cache_write, turns} (tokens as sums over all its calls;
+#:                 turns = assistant turns), plus cost_usd only when the harness
+#:                 put a price on it itself. Absent (dropped by emit) when the helper's metrics
 #:                 could not be read.
 #:   error         why it failed, or null
 #:   lead_waiting  bool: is the lead waiting for its helpers right now

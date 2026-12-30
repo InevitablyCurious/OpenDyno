@@ -1,18 +1,18 @@
-// BENCHMARK TREE — where a campaign lands, and how a reset works.
+// BENCHMARK TREE — where a run lands, and how a reset works.
 //
 //   runs/
 //     active-tree.json                  ← the pointer
 //     1787310000/                       ← a tree (unix seconds, minted on reset)
-//       local/local-llm-proxy/omlx/     ← substrate / router / provider
-//         qwen3-6-35b-a3b-bench/        ← model: the campaign home
-//           manifest.json, manifest.status.jsonl
-//           variantA/cell-0000/  variantB/cell-0007/
+//       openrouter/                     ← provider
+//         anthropic-claude-sonnet-5-6/  ← model
+//           run-1/                      ← one start (run-folder.mjs)
+//             manifest.json, manifest.status.jsonl, model-card.json
+//             variantA/cell-0000/
 //
-// The campaign home is the model folder: one manifest schedules both variants, so
-// the variant belongs to a cell, not a campaign. Readers resolve through the
-// pointer, so minting a new tree makes the old one inert without deleting
-// anything. Dots and slashes in names are replaced in every segment (a dot reads
-// as the archive convention; a slash is a level).
+// Readers resolve through the pointer, so minting a new tree makes the old one
+// inert without deleting anything. Runs from before one-folder-per-start sit a
+// level deeper (<tree>/<substrate>/<router>/<provider>/<model>) and hold several
+// cells; every reader finds them by their manifest, at any depth.
 
 import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
@@ -23,67 +23,18 @@ export const TREE_POINTER = "active-tree.json";
 /** Where a reset parks the previous bench. Never read as bench data. */
 export const BACKUPS_DIR = "backups";
 
-// Deep enough for <tree>/<substrate>/<router>/<provider>/<model>; deeper
+// Deep enough for the older <tree>/<substrate>/<router>/<provider>/<model>; deeper
 // would crawl every cell's worktree and node_modules.
 const CAMPAIGN_MAX_DEPTH = 5;
 
 /**
- * One path segment, safe for this tree. Empty input becomes a named
- * placeholder, never an empty segment (which would collapse a level).
+ * One path segment, safe for this tree and for `docker -v`, where a colon ends the
+ * path ("qwen3.6:35b"). Empty input becomes a named placeholder, never an empty
+ * segment (which would collapse a level).
  */
 export function segment(value, fallback = "unknown") {
-  const cleaned = String(value ?? "").trim().replace(/[./\\]+/g, "-").replace(/^-+|-+$/g, "");
+  const cleaned = String(value ?? "").trim().replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
   return cleaned || fallback;
-}
-
-/**
- * Subject → router / provider / model. Total: every shape resolves.
- *   cloud  {provider}/{model} under a router (default orcarouter).
- *   local  bare bench alias → local-llm-proxy / omlx / alias; an explicit
- *          local-llm-proxy/<provider>/<model> slug is kept as written.
- */
-export function subjectTriple({ kind, model, cloud = null, router = null } = {}) {
-  const isCloud = String(kind ?? "local") === "cloud";
-
-  if (isCloud) {
-    return {
-      substrate: "cloud",
-      router: segment(router ?? cloud?.router ?? "orcarouter", "orcarouter"),
-      provider: segment(cloud?.provider, "unknown-provider"),
-      model: segment(cloud?.model ?? model, "unknown-model"),
-    };
-  }
-
-  const parts = String(model ?? "").split("/").filter(Boolean);
-  if (parts.length >= 3) {
-    return {
-      substrate: "local",
-      router: segment(parts[0]),
-      provider: segment(parts[1]),
-      model: segment(parts.slice(2).join("-")),
-    };
-  }
-  if (parts.length === 2) {
-    return {
-      substrate: "local",
-      router: segment(router ?? "local-llm-proxy", "local-llm-proxy"),
-      provider: segment(parts[0]),
-      model: segment(parts[1]),
-    };
-  }
-  return {
-    substrate: "local",
-    router: segment(router ?? "local-llm-proxy", "local-llm-proxy"),
-    // The proxy's backend (opencode → proxy :4545 → oMLX).
-    provider: "omlx",
-    model: segment(parts[0] ?? model, "unknown-model"),
-  };
-}
-
-/** The tree-relative segments of a campaign home, without the tree id. */
-export function campaignSegments(subject) {
-  const t = subjectTriple(subject);
-  return [t.substrate, t.router, t.provider, t.model];
 }
 
 // ── the pointer ─────────────────────────────────────────────────────────────

@@ -1,62 +1,10 @@
 // Extracted verbatim from control/control.test.mjs — WO-LI18 split A.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 
-import { restatement, RESUME_UNSUPPORTED } from "../contract.mjs";
+import { RESUME_UNSUPPORTED } from "../contract.mjs";
 import { mapEvent, EventRing } from "../events.mjs";
 
-import { BENCH } from "./_shared.mjs";
-
-test("COMPACTION: the setting is read-only in the panel — the server resolves it", () => {
-  const src = readFileSync(join(BENCH, "dashboard", "panels", "create.js"), "utf8");
-  // The setting lives in BENCH_COMPACT_ABOVE and is resolved by the server's
-  // confirmation preview: the panel sends no compaction field and renders the
-  // returned line read-only.
-  assert.ok(!/payload\.compact\s*=/.test(src), "the panel must not send a compaction choice");
-  assert.ok(!/data-create-compact/.test(src), "no compaction toggle in the confirm frame");
-  assert.match(src, /function compactLine\(c, error\)/);
-  assert.match(src, /\$\{compactLine\(ui\.compactSetting, ui\.compactError\)\}/);
-});
-
-test("HELPERS: the setting is read-only in the panel — the server resolves it", () => {
-  const src = readFileSync(join(BENCH, "dashboard", "panels", "create.js"), "utf8");
-  // The setting lives in BENCH_HELPERS and is resolved by the server's
-  // confirmation preview: the panel sends no helpers field and renders the
-  // returned line read-only.
-  assert.ok(!/payload\.helpers\s*=/.test(src), "the panel must not send a helpers choice");
-  assert.ok(!/data-create-helpers/.test(src), "no helpers toggle in the confirm frame");
-  assert.match(src, /function helpersLine\(c, error\)/);
-  assert.match(src, /\$\{helpersLine\(ui\.helperSetting, ui\.helperError\)\}/);
-  assert.match(src, /ui\.helperSetting = data\.helpers/);
-});
-
-test("COMPACTION: the variant B cell gets a confirmation frame too", () => {
-  // [+ run] used to jump straight to the launch checklist, so a variant B cell
-  // was the only cell that started without the operator seeing how it was
-  // configured — including whether it would compact. A variant B cell whose
-  // compaction silently disagreed with its floor yields a delta measuring
-  // compaction rather than the variant axis.
-  const panel = readFileSync(join(BENCH, "dashboard", "panels", "create.js"), "utf8");
-  assert.match(panel, /export function openCellConfirm\(/);
-  const board = readFileSync(join(BENCH, "dashboard", "board.js"), "utf8");
-  assert.ok(
-    !/doLaunchBaseline\(\{\s*model: t\.dataset\.runModel/.test(board),
-    "[+ run] must enter the confirm frame, not jump straight to the launch checklist",
-  );
-  assert.match(board, /openCellConfirm\(\{/);
-});
-
-test("restatement names the variant in words, not just a code", () => {
-  const on = restatement({ model: "m", variant: "b", org: "o", context: 262144 });
-  assert.match(on, /variant B/);
-  const off = restatement({ model: "m", variant: "a", org: null, context: null });
-  assert.match(off, /variant A/);
-  // A variant A cell must say the org is not applicable rather than silently
-  // omitting the line — an absent line reads as an unanswered question.
-  assert.match(off, /not applicable/);
-});
 
 // ── RESUME: the capability is declared false, with a reason ──────────────────
 

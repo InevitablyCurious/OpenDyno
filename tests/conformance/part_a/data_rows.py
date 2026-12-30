@@ -71,6 +71,8 @@ from tests.conformance.golden.serve import (
     build_opencode_config,
 )
 from tests.conformance.shared.pretend_model import PretendModel
+from tests.conformance.shared.card import pretend_card  # noqa: E402
+from harness.model_card import use_card  # noqa: E402
 
 # ── small helpers ───────────────────────────────────────────────────────────
 
@@ -511,17 +513,17 @@ O12_OFFERED_TOOLS = (
 )
 
 
-def _part_a_permission_bans() -> list[dict[str, str]]:
+def _part_a_permission_bans(base_url: str) -> list[dict[str, str]]:
     """The production Part-A ban set, read from the worker-config builder.
 
-    ``build_worker_opencode_config`` builds the ``permissions`` list before it
-    needs a model/provider, so an empty model yields the exact list the worker
-    image receives with helpers off (subagent denied).
+    The exact list the worker image receives with helpers off (subagent denied).
     """
+    card = pretend_card(base_url)
+    use_card(card)
     config = build_worker_opencode_config(
-        model="",
+        model=card.full_name,
         reasoning_effort=None,
-        proxy_base_url=None,
+        model_base_url=None,
         gates_dir="/opt/bench/gates",
         golden_dir="/opt/bench/golden",
         helpers=None,
@@ -532,7 +534,7 @@ def _part_a_permission_bans() -> list[dict[str, str]]:
 def _config_with_part_a_bans(base_url: str) -> dict[str, Any]:
     config = build_opencode_config(base_url)
     config.pop("permission", None)
-    config["permissions"] = _part_a_permission_bans()
+    config["permissions"] = _part_a_permission_bans(base_url)
     return config
 
 
@@ -577,7 +579,7 @@ def row_o12() -> dict[str, Any]:
         offered_set = set(offered)
         routed_model = str(body.get("model") or "")
         config_used = _config_with_part_a_bans(model.base_url)
-        bans = _part_a_permission_bans()
+        bans = _part_a_permission_bans(model.base_url)
         deny = {
             (rule["action"], rule["resource"])
             for rule in bans
@@ -664,7 +666,7 @@ def row_o12() -> dict[str, Any]:
         "pretend model) and the config has only the local-llm-proxy provider block "
         "with no MCP server — nothing needing the internet is offered or wired; "
         "ban wiring unit tests: tests/test_helpers_setting.py, "
-        "tests/test_cloud_flag.py, tests/test_variant_plugin_slot.py."
+        "tests/test_worker_model_config.py, tests/test_variant_plugin_slot.py."
     )
     return _result(row, "PASS", evidence)
 

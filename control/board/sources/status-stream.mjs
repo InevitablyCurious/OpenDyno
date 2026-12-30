@@ -12,7 +12,7 @@
 import { join } from "node:path";
 import { int, str } from "../contract.mjs";
 import { readTail, parseJsonl, statOrNull } from "./_runtime.mjs";
-import { readCellCost } from "../../baselines.mjs";
+import { readCellCost } from "../../results.mjs";
 
 export const id = "status-stream";
 /** What readCell adds to one cell's view. */

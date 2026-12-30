@@ -36,7 +36,7 @@ if str(REPO_ROOT) not in sys.path:
 from harness.adapters.challenge import ChallengeRunner  # noqa: E402
 from harness.adapters.opencode_harness import OpencodeHarness  # noqa: E402
 from harness.loop_kill_marker import loop_kill_marker_name  # noqa: E402
-from harness.model_catalog import worker_model_registry  # noqa: E402
+from harness.model_card import use_card  # noqa: E402
 from harness.serve_client import ServeClient  # noqa: E402
 from tests.conformance.golden import rig, serve  # noqa: E402
 from tests.conformance.golden.rig import HostOpencodeCell  # noqa: E402
@@ -54,6 +54,7 @@ from tests.conformance.part_a.serve_drive_rows import (  # noqa: E402
     _wait_until,
 )
 from tests.conformance.shared.pretend_model import PretendModel  # noqa: E402
+from tests.conformance.shared.card import pretend_card  # noqa: E402
 
 
 # ── small builders (copied from shared/rows.py + opencode_270/driver.py) ────
@@ -215,10 +216,7 @@ def _host_rig(
     on_service_back: Any = None,
 ) -> Iterator[SimpleNamespace]:
     """Start the pretend model + real host serve + real runner in a temp root."""
-    saved_env = {
-        name: os.environ.get(name)
-        for name in ("BENCH_CONTROL_PROXY_URL", "BENCH_PROXY_PURPOSE", "ZDOTDIR")
-    }
+    saved_env = {name: os.environ.get(name) for name in ("ZDOTDIR",)}
     model = PretendModel().start()
     tmp_handle = tempfile.TemporaryDirectory(prefix=prefix)
     tmp_root = Path(tmp_handle.name)
@@ -226,16 +224,13 @@ def _host_rig(
     pid_files: list[Path] = []
     cell: HostOpencodeCell | None = None
     try:
-        os.environ["BENCH_CONTROL_PROXY_URL"] = model.base_url
-        os.environ["BENCH_PROXY_PURPOSE"] = "pretend"
+        use_card(pretend_card(model.base_url))
         serve_home = tmp_root / "serve" / "home"
         serve_home.mkdir(parents=True, exist_ok=True)
         # INFO HW-opencode-2.7.0-shell-tool-reads-operator-zshenv-unless-ZDOTDIR-set:
         # 2.7.0's shell tool runs zsh which reads the passwd home's ~/.zshenv
         # unless ZDOTDIR points at the isolated temp home.
         os.environ["ZDOTDIR"] = str(serve_home)
-        if hasattr(worker_model_registry, "cache_clear"):
-            worker_model_registry.cache_clear()
         task_dir = REPO_ROOT / "task" / "backgammon"
         worktree = tmp_root / "run-dir" / "worktree"
         worktree.mkdir(parents=True, exist_ok=True)
@@ -245,7 +240,7 @@ def _host_rig(
             model=serve.MODEL,
             variant="a",
             compact_line=None,
-            proxy_base_url=model.base_url,
+            model_base_url=model.base_url,
             progress=None,
         )
         runner._progress_cb = progress.append
@@ -316,8 +311,7 @@ def _host_rig(
                 os.environ.pop(name, None)
             else:
                 os.environ[name] = old
-        if hasattr(worker_model_registry, "cache_clear"):
-            worker_model_registry.cache_clear()
+        use_card(None)
         tmp_handle.cleanup()
 
 

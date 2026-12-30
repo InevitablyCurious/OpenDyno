@@ -20,6 +20,7 @@ from harness.cumulative.run_artifacts import (
 from harness.cumulative.run_context import collect_run_context, compare_run_context
 from harness.cumulative.results_ledger import append_run_records, read_tree_id
 from harness.cumulative.sequencer import CumulativeSequencer
+from harness.model_card import current_card
 
 from .paths import (
     PROMPTS_DIR,
@@ -27,7 +28,7 @@ from .paths import (
     PathLayout,
     _resolve_manifest_layout,
 )
-from .roster import _build_roster, _compose_cloud_slug
+from .roster import _build_roster
 from .runner import _NoopSessionRunner, _build_real_runner
 from .template import compute_task_template_hash
 
@@ -42,18 +43,12 @@ def _build_context(args: argparse.Namespace, *, require_runtime: bool) -> CliCon
     layout = _resolve_manifest_layout(str(args.manifest))
     layout.runs_dir.mkdir(parents=True, exist_ok=True)
 
-    roster_model_filter = str(getattr(args, "roster_model", "") or "").strip() or None
-    model_override = str(getattr(args, "model", "") or "").strip() or None
-    cloud_slug = _compose_cloud_slug(args)
-    roster, _ = _build_roster(
-        roster_model=roster_model_filter,
-        model_override=model_override,
-        cloud_slug=cloud_slug,
-    )
+    card = current_card()
+    roster, _ = _build_roster(card)
     config_fingerprint = config.ladder_roster_fingerprint()
 
     if require_runtime:
-        runner = _build_real_runner(args, layout, cloud_slug=cloud_slug)
+        runner = _build_real_runner(args, layout, card)
     else:
         runner = _NoopSessionRunner()
 

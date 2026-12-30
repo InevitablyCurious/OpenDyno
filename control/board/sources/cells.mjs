@@ -1,27 +1,15 @@
-// SOURCE: cells — one record per cell of the current batch, for the board's
-// cell strip.
+// SOURCE: cells — one record per run, for the cards at the top of the board.
 //
 // ── WHY THIS IS ITS OWN SOURCE ──────────────────────────────────────────────
 //
 // `run-log` parses ONE log — the newest — into the scalar `run.*` fields the
 // board has always shown. That was right while exactly one cell could be live.
-// With N concurrent cells of the SAME model and variant, every distinguishing
-// field on a run record is identical: same model, same variant, same run_dir. What
-// separates them is the sequence index, how far each has got, and whether each
-// is still healthy — and nothing was reading that per cell.
+// With several going side by side, one log says nothing about the others.
 //
-// So this source answers one question: what are all the cells of this batch,
-// and what is each one doing? It parses each live cell's own log, and folds in
-// the batch record (control/batch.mjs) so a finished cell carries its problem
-// count and a void one carries its reason.
-//
-// ── THE STRIP IS NAVIGATION, THE BATCH PANEL IS THE PICK ────────────────────
-//
-// `panels/batch.js` renders the operator's FLOOR SELECTION — the median, the
-// pick buttons, the fingerprint verdict. This is not that. This is how an
-// operator moves between the runs of a batch to look at one, including a void
-// one, whose whole value is showing why it died. The median marker travels
-// here so the two surfaces cannot disagree about which run is representative.
+// So this source answers one question: which runs are there, and what is each one
+// doing? It parses each run's own log and folds in its result (control/results.mjs),
+// so a finished run carries its problem count and one that doesn't count says why.
+// The cards are how someone moves between runs, also to one that died.
 
 import { join } from "node:path";
 import { readTail, parseJsonl, cellLiveStreamPath } from "./_runtime.mjs";
@@ -31,7 +19,7 @@ import { countChunkPrompts } from "../../challenges.mjs";
 export const id = "cells";
 export const fields = ["cells"];
 export function describe() {
-  return "one record per cell of the current batch — phase, turns, outcome, health";
+  return "one record per run — phase, turns, outcome, health";
 }
 
 /** "initial-chunk-3" -> 3. Only build chunks; a feedback phase is not one. */
@@ -104,9 +92,8 @@ function endedText(rec) {
 }
 
 export async function read(ctx) {
-  // The strip is not a liveness indicator — it is how an operator moves between
-  // runs, and that is most useful once some have FINISHED and there is something
-  // to compare. So the ended ones are listed too (treeCells).
+  // The cards are how someone moves between runs, so the ended ones are listed too
+  // (treeCells).
   const { runDir, cells } = await treeCells(ctx.runsRoot);
   const total = await countChunkPrompts(
     process.env.BENCH_TASK_DIR || join(ctx.benchRoot, "task", "backgammon"),
@@ -115,6 +102,7 @@ export async function read(ctx) {
   const list = [];
   for (const { run_dir, sequence_index, live, ended, verdict } of cells) {
     const rec = live ?? ended;
+    const counts = Boolean(verdict) && verdict.why_not === null;
     // The cell's own launch log: the per-cell sources read it by this path.
     const log_path = rec?.log_path ?? null;
     const log = await readCellLog(log_path, ctx.runsRoot, { run_dir, sequence_index });
@@ -128,8 +116,9 @@ export async function read(ctx) {
       phase: log.phase,
       chunk: { current: log.chunk, total },
       turns: log.turns,
-      // From the batch record when it has one: the verdict, never re-derived.
-      problems: verdict?.problem_count ?? null,
+      provider: verdict?.provider ?? rec?.provider ?? null,
+      // From the run's result, never re-derived.
+      problems: verdict?.problems ?? null,
     };
     list.push(
       live
@@ -142,25 +131,25 @@ export async function read(ctx) {
             running: live.running === true,
             state: live.state ?? null,
             heartbeat_age_s: live.heartbeat_age_s ?? null,
-            scored: verdict?.scored ?? null,
-            void_reason: verdict?.void_reason ?? null,
+            scored: null,
+            void_reason: null,
           }
         : {
-            // An ENDED cell is still worth opening: a void one is where an operator
-            // finds out why it died. The verdict comes from the batch, the death from
-            // its launch record, whose reason wins over a batch void reason. A cell
-            // that ended WITHOUT scoring is void; a scored one is not, however it
-            // exited. Anything neither holds is null rather than guessed.
+            // An ENDED run is still worth opening: a void one is where someone finds
+            // out why it died. What it measured comes from its result, the death from
+            // its launch record, whose reason wins. A run that ended WITHOUT a result
+            // is void; one with a result is not, however it exited. Anything neither
+            // holds is null rather than guessed.
             ...shared,
             session_id: null,
-            model: ended?.model ?? null,
+            model: ended?.model ?? verdict?.model ?? null,
             variant: ended?.variant ?? "a",
             liveness: "ended",
             running: false,
             state: "complete",
             heartbeat_age_s: null,
-            scored: verdict?.scored === true ? true : verdict?.scored === false || ended ? false : null,
-            void_reason: verdict?.scored === true ? null : ended ? endedText(ended) : (verdict?.void_reason ?? null),
+            scored: counts ? true : verdict || ended ? false : null,
+            void_reason: counts ? null : ended ? endedText(ended) : (verdict?.why_not ?? null),
           },
     );
   }

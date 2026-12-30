@@ -107,6 +107,7 @@ export function renderTopbar(board, { stale, lastError }) {
     ${stopSlot(r, reach, cellKey(activeCell(board)))}
     <span class="spacer"></span>
     ${feed}
+    <button type="button" class="tb-start" data-start-open="1"${reach.ok ? "" : ` disabled title="${esc(reach.reason)}"`}>START</button>
     <a class="histnav" href="/history" aria-label="Run history">history</a>
     ${renderToolsButton(board)}
   </div>
@@ -178,7 +179,6 @@ export function renderProvenance(board) {
     <span>${bit("seed", p.seed)}</span>
     <span>clock: harness wall, not agent-reported</span>
     <span class="spacer"></span>
-    <span>one run per model at a time — different models go side by side</span>
     <span>${renderSourceHealth(board)}</span>
   </div>`;
 }

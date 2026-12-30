@@ -15,12 +15,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 
-import { launchCell, renderCreate, openCreate } from "./panels/create.js";
+import { launchBody, launchRun } from "./panels/launch.js";
 
 const nodeFetch = globalThis.fetch;
-
-/** The launch frame reads only the ledger off the board; nothing here needs it. */
-const BOARD = { models_ledger: null };
 
 /** A control plane that refuses preflight, with one remedy resolved and one not. */
 function fakeControlPlane(payload) {
@@ -69,11 +66,10 @@ const NO_GO = {
 test("a refused launch renders the button, what it fixes, and what it does not", async () => {
   const { server, base } = await fakeControlPlane(NO_GO);
   try {
-    openCreate();
-    await launchCell({ model: "qwen3.6-35b-a3b-bench", kind: "local" });
-    const html = renderCreate(BOARD);
+    await launchRun({ model: { provider: "p", id: "m" } }, () => {});
+    const html = launchBody({});
 
-    assert.match(html, /PREFLIGHT REFUSED — NOTHING STARTED/);
+    assert.match(html, /Nothing was started/);
 
     // THE BUTTON, carrying the tool id the click handler routes on.
     assert.match(html, /data-preflight-fix="control-restart"/);
@@ -86,8 +82,7 @@ test("a refused launch renders the button, what it fixes, and what it does not",
     // above reads as a promise that the next launch goes through.
     assert.match(html, /No button for: campaign slot/);
 
-    // The note must send the operator to the button rather than to a terminal.
-    assert.match(html, /Press the button below/);
+    assert.match(html, /FIX IT FROM HERE/);
   } finally {
     server.close();
   }
@@ -102,15 +97,13 @@ test("a refusal nothing can repair offers no button and says so", async () => {
     ],
   });
   try {
-    openCreate();
-    await launchCell({ model: "qwen3.6-35b-a3b-bench", kind: "local" });
-    const html = renderCreate(BOARD);
+    await launchRun({ model: { provider: "p", id: "m" } }, () => {});
+    const html = launchBody({});
 
     assert.ok(!/data-preflight-fix=/.test(html), "there is no tool for a dead hub");
     assert.match(html, /NOTHING HERE CAN FIX THIS/);
     assert.match(html, /No button for: port 4440 \(hub\)/);
-    // The old wording is the right one when there is genuinely nothing to press.
-    assert.match(html, /Fix what preflight named, then start again/);
+    assert.match(html, /Nothing was started/);
   } finally {
     server.close();
   }
@@ -123,12 +116,11 @@ test("a passing preflight renders no remedy block at all", async () => {
     checks: [{ name: "disk free", status: "pass", detail: "660 GB free" }],
   });
   try {
-    openCreate();
     // The launch proceeds past preflight and fails at /api/run/preview (this
     // fake answers every path with the preflight body), which is enough: the
     // remedy block is gated on the PREFLIGHT row failing, not on any failure.
-    await launchCell({ model: "qwen3.6-35b-a3b-bench", kind: "local" });
-    const html = renderCreate(BOARD);
+    await launchRun({ model: { provider: "p", id: "m" } }, () => {});
+    const html = launchBody({});
     assert.ok(!/FIX IT FROM HERE/.test(html));
     assert.ok(!/data-preflight-fix=/.test(html));
   } finally {

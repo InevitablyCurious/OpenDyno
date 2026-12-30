@@ -91,7 +91,7 @@ def _default_worker_model_probe(
         config_payload = build_worker_opencode_config(
             model=model,
             reasoning_effort=None,
-            proxy_base_url="http://127.0.0.1:9/api/v1",
+            model_base_url="http://127.0.0.1:9/api/v1",
             gates_dir="/nonexistent-gates",
             golden_dir="/nonexistent-golden",
         )

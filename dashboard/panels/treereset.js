@@ -103,7 +103,7 @@ export async function commitReset() {
 }
 
 /**
- * The RESET button, beside [+ BASELINE]: that header is where the bench's
+ * The RESET button, in the head of the RUNS card: that header is where the bench's
  * contents change. Red, because it acts on all of it.
  */
 export function renderResetButton(board) {

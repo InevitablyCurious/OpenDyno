@@ -8,12 +8,8 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { isArchivedRun } from "../baselines.mjs";
-import { campaignTargetFor } from "../campaign.mjs";
 import {
   segment,
-  subjectTriple,
-  campaignSegments,
   isTreeId,
   campaignTreeId,
   mintTree,
@@ -32,44 +28,15 @@ test("TREE: a segment can never carry a dot or a slash", () => {
   // the archive convention, so `qwen3.6-…` would land in a directory every floor
   // reader skips — the baseline would simply vanish with no error anywhere.
   assert.equal(segment("qwen3.6-35b-a3b-bench"), "qwen3-6-35b-a3b-bench");
-  assert.equal(isArchivedRun(segment("qwen3.6-35b")), false);
+  assert.ok(!segment("qwen3.6-35b").includes("."));
+  // A colon ends the path in `docker run -v`.
+  assert.equal(segment("qwen3.6:35b"), "qwen3-6-35b");
   // A SLASH WOULD BE ANOTHER LEVEL OF TREE, landing the campaign one directory
   // deeper than every reader looks for it.
   assert.equal(segment("anthropic/claude-opus-5"), "anthropic-claude-opus-5");
   // An empty segment silently collapses a level, so it is named instead.
   assert.equal(segment(""), "unknown");
   assert.equal(segment(null, "unknown-model"), "unknown-model");
-});
-
-test("TREE: the subject triple is total for every shape the harness produces", () => {
-  // Cloud: `{provider}/{model}` under a router — what _compose_cloud_slug builds.
-  assert.deepEqual(subjectTriple({ kind: "cloud", cloud: { provider: "deepseek", model: "deepseek-v4" } }), {
-    substrate: "cloud",
-    router: "orcarouter",
-    provider: "deepseek",
-    model: "deepseek-v4",
-  });
-  // Local bench aliases are BARE. The proxy is the normalizer and oMLX is its
-  // backend, so those are stated rather than left blank.
-  assert.deepEqual(subjectTriple({ kind: "local", model: "qwen3.6-35b-a3b-bench" }), {
-    substrate: "local",
-    router: "local-llm-proxy",
-    provider: "omlx",
-    model: "qwen3-6-35b-a3b-bench",
-  });
-  // An explicit local slug is honoured as written.
-  assert.deepEqual(subjectTriple({ kind: "local", model: "local-llm-proxy/vontra/deepseek-v4-flash" }), {
-    substrate: "local",
-    router: "local-llm-proxy",
-    provider: "vontra",
-    model: "deepseek-v4-flash",
-  });
-  // TOTAL MEANS TOTAL: a subject that failed to resolve would land its campaign
-  // where no reader looks and present as a run that produced nothing.
-  const empty = subjectTriple({});
-  assert.equal(empty.substrate, "local");
-  assert.ok(empty.model, "an unnameable model still gets a named directory");
-  assert.equal(campaignSegments({ kind: "cloud", cloud: { provider: "p", model: "m" } }).length, 4);
 });
 
 test("TREE: minting points the pointer forward and DELETES NOTHING", async () => {
@@ -167,43 +134,6 @@ test("TREE: a retired tree stops being read, and that is the whole of the wipe",
     // Legacy flat campaigns are not inside any tree and are never retired by a
     // reset — retiring them would be a deletion the operator never asked for.
     assert.ok(live.some((c) => c.name === "cumulative-legacy-model"), "legacy history survives a reset");
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-test("TREE: campaignTargetFor composes the tree path, and falls back when there is no tree", async () => {
-  const { root, runs } = treeFixture();
-  try {
-    mkdirSync(runs, { recursive: true });
-
-    // No tree yet → the legacy resolver, byte-identical to before.
-    const legacy = await campaignTargetFor({ model: "model-a", kind: "local" }, runs);
-    assert.equal(legacy.tree, null);
-    assert.ok(legacy.manifest_arg.endsWith(join("cumulative-model-a", "manifest.json")));
-
-    const t = await ensureTree(runs, { now: 1787310000_000 });
-    assert.equal(t.minted, true, "a fresh bench self-initialises rather than requiring a reset first");
-
-    const local = await campaignTargetFor({ model: "qwen3.6-35b", kind: "local" }, runs);
-    assert.equal(local.tree, t.active);
-    assert.ok(
-      local.manifest_arg.endsWith(join(t.active, "local", "local-llm-proxy", "omlx", "qwen3-6-35b", "manifest.json")),
-      `unexpected local path: ${local.manifest_arg}`,
-    );
-
-    const cloud = await campaignTargetFor(
-      { model: "deepseek-v4", kind: "cloud", cloud: { provider: "deepseek", model: "deepseek-v4" } },
-      runs,
-    );
-    assert.ok(
-      cloud.manifest_arg.endsWith(join(t.active, "cloud", "orcarouter", "deepseek", "deepseek-v4", "manifest.json")),
-      `unexpected cloud path: ${cloud.manifest_arg}`,
-    );
-
-    // A bare string is still accepted — every pre-tree call site keeps working.
-    const bare = await campaignTargetFor("model-a", runs);
-    assert.equal(bare.tree, t.active);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

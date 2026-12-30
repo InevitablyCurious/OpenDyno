@@ -143,7 +143,7 @@ def _worker_config(**kwargs: object) -> dict[str, Any]:
     fields: dict[str, object] = {
         "model": LOCAL_MODEL,
         "reasoning_effort": None,
-        "proxy_base_url": None,
+        "model_base_url": None,
         "gates_dir": "/grader",
         "golden_dir": "/golden",
         "session_id": "ses_lead",

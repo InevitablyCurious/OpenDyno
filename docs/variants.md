@@ -1,5 +1,8 @@
 # Variants
 
+> The older way to bring a change into a run. The start screen and `make run` don't offer it any more, and every run is what
+> this page calls variant A. A tools folder that takes any setup is being built in its place.
+
 Variant A is the harness as it is. Variant B is the same harness with one change in. This page is how the change
 gets in.
 

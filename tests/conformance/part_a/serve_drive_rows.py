@@ -37,11 +37,12 @@ if str(REPO_ROOT) not in sys.path:
 
 from harness.adapters.challenge import ChallengeRunner  # noqa: E402
 from harness.adapters.opencode_harness import OpencodeHarness  # noqa: E402
-from harness.model_catalog import worker_model_registry  # noqa: E402
+from harness.model_card import use_card  # noqa: E402
 from harness.serve_client import ServeClient  # noqa: E402
 from tests.conformance.golden import rig, scenarios, serve  # noqa: E402
 from tests.conformance.golden.rig import run_capture  # noqa: E402
 from tests.conformance.shared.pretend_model import PretendModel  # noqa: E402
+from tests.conformance.shared.card import pretend_card  # noqa: E402
 
 # ── small helpers ───────────────────────────────────────────────────────────
 
@@ -175,10 +176,6 @@ def row_o2() -> dict[str, Any]:
     row = "O2"
     spec = scenarios.scenario_spec("part-a-o2-stop-resume")
     task_dir = REPO_ROOT / "task" / "backgammon"
-    saved_env = {
-        name: os.environ.get(name)
-        for name in ("BENCH_CONTROL_PROXY_URL", "BENCH_PROXY_PURPOSE")
-    }
     model = PretendModel().start()
     tmp_handle = tempfile.TemporaryDirectory(prefix="part-a-o2-")
     tmp_root = Path(tmp_handle.name)
@@ -189,10 +186,7 @@ def row_o2() -> dict[str, Any]:
     cell: rig.HostOpencodeCell | None = None
     state: rig.RigState | None = None
     try:
-        os.environ["BENCH_CONTROL_PROXY_URL"] = model.base_url
-        os.environ["BENCH_PROXY_PURPOSE"] = "pretend"
-        if hasattr(worker_model_registry, "cache_clear"):
-            worker_model_registry.cache_clear()
+        use_card(pretend_card(model.base_url))
         worktree = tmp_root / "run-dir" / "worktree"
         worktree.mkdir(parents=True, exist_ok=True)
         runner = ChallengeRunner(
@@ -201,7 +195,7 @@ def row_o2() -> dict[str, Any]:
             model=serve.MODEL,
             variant="a",
             compact_line=None,
-            proxy_base_url=model.base_url,
+            model_base_url=model.base_url,
             progress=None,
         )
         runner._progress_cb = progress.append
@@ -362,13 +356,7 @@ def row_o2() -> dict[str, Any]:
             rig._reap_pid_files(pid_files)
         except Exception:  # noqa: BLE001
             pass
-        for name, old in saved_env.items():
-            if old is None:
-                os.environ.pop(name, None)
-            else:
-                os.environ[name] = old
-        if hasattr(worker_model_registry, "cache_clear"):
-            worker_model_registry.cache_clear()
+        use_card(None)
         tmp_handle.cleanup()
     if failures:
         return _result(row, "FAIL", "; ".join(failures) + f" | facts={facts}")

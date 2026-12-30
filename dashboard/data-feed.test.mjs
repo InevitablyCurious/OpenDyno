@@ -28,7 +28,6 @@ import {
 } from "./panels/live.js";
 import { hist, setHist } from "./panels/live/state.js";
 import { setSelectedCell } from "./panels/cells.js";
-import { renderLedger } from "./panels/ledger.js";
 
 const RUN_DIR = "1788717847/local/omlx/model-a";
 // board.runs cards: liveness is the STATED status, never a derived flag.
@@ -80,7 +79,6 @@ function boardWith(list, over = {}) {
     control: {},
     events: { connected: true, reason: null },
     runs: { list },
-    models_ledger: { run_in_flight: list.some((c) => c.status === "live") },
     ...over,
   };
 }
@@ -186,43 +184,6 @@ test("the card follows the cell strip", async (t) => {
     assert.ok(!html.includes("cap 400"), "no window is claimed over a whole record");
     assert.ok(html.includes("complete record"));
     reset();
-  });
-});
-
-test("a BASELINES row expands and marks — it never selects the feed", async (t) => {
-  const row = {
-    id: "base-a", model: "model-a", kind: "local", kind_label: "LOCAL",
-    state: "complete", scorable: true, run_dir: RUN_DIR, sequence_index: 0,
-    turns: 9, gates: { passed: 9, total: 9 }, runs: [], run_count: 0, best: null,
-    can_run: { allowed: true, reason: null },
-  };
-  const ledgerBoard = (over = {}) => ({
-    control: { roster: null },
-    models_ledger: { baseline_rows: [row], counts: { complete: 1, running: 0, void: 0 }, startable: [], run_in_flight: false, ...over },
-  });
-
-  await t.test("the row is an expander with no feed control on it", () => {
-    reset();
-    const html = renderLedger(ledgerBoard());
-    assert.ok(html.includes(`data-baseline-expand="base-a"`));
-    assert.ok(!/data-feed-(run|clear|live)/.test(html), "no feed selector or way back on the row");
-  });
-
-  await t.test("the row whose cell the card shows says FEED — a readout, not a control", async () => {
-    reset();
-    await withFetch(async () => { renderLive(boardWith([ENDED])); await tick(); });
-    const html = renderLedger(ledgerBoard());
-    assert.ok(html.includes("blfeed on"));
-    assert.ok(!/<button[^>]*blfeed/.test(html), "the mark is never a button");
-    reset();
-  });
-
-  await t.test("a running row reads LIVE", () => {
-    const html = renderLedger(ledgerBoard({
-      baseline_rows: [{ ...row, state: "running", can_run: { allowed: false, reason: "still running" } }],
-      counts: { complete: 0, running: 1, void: 0 }, run_in_flight: true,
-    }));
-    assert.ok(html.includes("blfeed live"));
   });
 });
 

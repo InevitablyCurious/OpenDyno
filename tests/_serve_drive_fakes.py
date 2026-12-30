@@ -295,8 +295,8 @@ class _FakeServeClient:
     # `window_probe` → `health()` / `providers()`) and compares them with the
     # pinned worker version (2.7.0) and `model_limits(model)["context"]`.
     # The fake stands in for a correctly pinned serve: the version is the pin,
-    # and both bench models the cell tests drive (conftest's PROXY_BENCH_ROWS)
-    # declare 262144/32768.
+    # and the model the cell tests drive (tests/_model_card.py) declares
+    # 262144/32768.
     def health(self) -> dict:
         return {"healthy": True, "version": "2.7.0"}
 
@@ -306,11 +306,6 @@ class _FakeServeClient:
             {
                 "providerID": "local-llm-proxy",
                 "modelID": "qwen3.6-35b-a3b-bench",
-                "limit": dict(limit),
-            },
-            {
-                "providerID": "local-llm-proxy",
-                "modelID": "okp-bench-worker",
                 "limit": dict(limit),
             },
         ]

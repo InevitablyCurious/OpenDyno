@@ -31,7 +31,7 @@ WHAT THESE TESTS STATE, one rule each:
       build step — a build that compacts heavily does not end the cell.
 
 No model runs: the serve drive, the gate oracle and Docker are the shared fakes
-from tests/_serve_drive_fakes.py and tests/test_challenge_budget_stop.py.
+from tests/_serve_drive_fakes.py and tests/test_challenge_cell_loop.py.
 """
 
 from __future__ import annotations
@@ -47,7 +47,7 @@ from harness.adapters.challenge.runner import COMPACTIONS_BEFORE_GRADE
 from harness.grader_run import gate_argv
 from harness.prompt_pack import Phase
 from tests._serve_drive_fakes import _pack_factory
-from tests.test_challenge_budget_stop import (
+from tests.test_challenge_cell_loop import (
     _make_runner,
     _patch_fake_docker,
     _stats,
@@ -117,7 +117,7 @@ def _cell_runner(
     _patch_fake_docker(monkeypatch)
     if layers is not None:
         monkeypatch.setattr(runner_mod, "PromptPack", _pack_factory(_phases(layers)))
-    runner = _make_runner(tmp_path, cost_limit_usd=None)
+    runner = _make_runner(tmp_path)
     runner.gate_roster_path = _roster(tmp_path)
     return runner
 
@@ -196,8 +196,8 @@ def test_a_layer_never_advances_until_its_scoped_grade_passes(
     troubleshooting loop keeps repeating LAYER 1 — the next phase's build is
     never sent and no grade is ever asked for layer 2.
 
-    The loop is ended the way a real cell's is: the worker stops on its own
-    output budget mid-repair (``budget_stop_detected`` on the drive's stats). The
+    The loop is ended the way a real cell's is: the run reaches its spend limit
+    mid-repair (``spend_limit_reached`` on the drive's stats). The
     ENDING IS INCIDENTAL — what is asserted is that it is NOT ``gates_green``,
     because no scoped pass ever happened.
     """
@@ -216,9 +216,9 @@ def test_a_layer_never_advances_until_its_scoped_grade_passes(
             session_id="sess-1",
             exit_code=0,
             cost_usd=0.0,
-            # The SECOND repair round runs out of output budget: the cell ends
+            # The SECOND repair round reaches the spend limit: the cell ends
             # there instead of looping on layer 1 forever.
-            budget_stop_detected=repair_rounds["count"] >= 2,
+            spend_limit_reached=repair_rounds["count"] >= 2,
         )
 
     monkeypatch.setattr(runner, "_run_opencode_serve", _fake_opencode)
@@ -254,8 +254,8 @@ def test_a_layer_never_advances_until_its_scoped_grade_passes(
     # The cell did NOT end green.
     assert result.verdict != "PASS"
     assert result.termination_reason != "gates_green"
-    assert result.termination_reason == "budget_stop_mid_attempt"
-    assert result.attempts_to_green == "BUDGET_STOP"
+    assert result.termination_reason == "spend_limit"
+    assert result.attempts_to_green == "SPEND_LIMIT"
 
 
 def test_a_layered_grade_carries_its_layer_and_the_roster_on_argv(

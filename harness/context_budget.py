@@ -32,8 +32,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from harness.config import CLOUD_ORCAROUTER_PROVIDER
-from harness.model_catalog import worker_model_registry
+from harness.model_card import card_for
 
 CONTEXT_EXHAUSTED = "context_exhausted"
 CONTEXT_OVERFLOW_ERROR_NAME = "ContextOverflowError"
@@ -57,21 +56,12 @@ def output_cap(output_token_max: int | None = None) -> int:
 
 
 def model_limits(model: str) -> dict[str, int]:
-    """The context and output limits the worker's opencode.json declares."""
-    provider_id, _, model_id = str(model).partition("/")
-    if provider_id == "local-llm-proxy":
-        entry = worker_model_registry().get(model_id)
-    else:
-        entry = CLOUD_ORCAROUTER_PROVIDER.get("models", {}).get(model)
-        if entry is None:
-            entry = CLOUD_ORCAROUTER_PROVIDER.get("models", {}).get(model_id)
-    limit = (entry or {}).get("limit") or {}
-    context, output = limit.get("context"), limit.get("output")
-    if not isinstance(context, int) or not isinstance(output, int) or context <= 0:
-        # No silent fallback: a cell whose limit is unknown cannot tell when it
-        # is out of room, and would drift back to unenforced compaction.
-        raise ValueError(f"no context/output limit declared for model {model!r}")
-    return {"context": context, "output": output}
+    """The context and output limits the worker's opencode.json declares.
+
+    From the run's model card. No silent fallback: a cell whose limit is unknown
+    cannot tell when it is out of room.
+    """
+    return card_for(model).limits
 
 
 def context_limit_tokens(model: str, *, output_token_max: int | None = None) -> int:

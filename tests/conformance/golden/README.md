@@ -149,9 +149,8 @@ at (default: the 2.7.0 binary installed at `<repo>/.attach-client/opencode`).
      .venv/bin/python tests/conformance/golden/run_capture.py
    ```
 
-   (The rig sets `BENCH_CONTROL_PROXY_URL` and `BENCH_PROXY_PURPOSE` itself for the
-   pretend model, and restores any prior values afterwards — no proxy or env setup is
-   needed.)
+   (The rig brings the pretend model and its model card itself — no proxy or env
+   setup is needed.)
 
 3. The run regenerates every file in `data/` for the scenario list and prints a
    per-scenario report plus `RESULT: PASS (all 12 scenarios verified)` when every

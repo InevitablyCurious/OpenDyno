@@ -43,7 +43,7 @@ test("no board code builds a URL from a stored control address", async () => {
   const bad = [];
   for (const rel of files) {
     const src = await readFile(join(HERE, rel), "utf8");
-    if (/\$\{\w+\}\/api\//.test(src) || /base_url/.test(src)) bad.push(rel);
+    if (/\$\{\w+\}\/api\//.test(src) || /(?:fetch|EventSource)\([^)]*base_url/.test(src)) bad.push(rel);
   }
   assert.deepEqual(bad, []);
 });

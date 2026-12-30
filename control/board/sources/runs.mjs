@@ -483,7 +483,9 @@ export async function read(ctx) {
   }
 
   // Newest tree first; within one tree, the batch order.
-  cards.sort((a, b) => b.sort_key - a.sort_key || (a.card.sequence_index ?? 0) - (b.card.sequence_index ?? 0));
+  const living = (c) => Number(c.card.class === "living");
+  cards.sort((a, b) =>
+    b.sort_key - a.sort_key || living(b) - living(a) || (a.card.sequence_index ?? 0) - (b.card.sequence_index ?? 0));
   const list = cards.map((c) => c.card);
 
   return {

@@ -1,17 +1,13 @@
-// BENCH BOARD — ACTIONS: every operator act that reaches the control plane
-// (stop, launch, tool run, router key, dev mode, restore, reset,
-// TUI detach). State and render live
-// in board.js; the import cycle is safe because everything here is deferred
-// inside handlers. Each write path re-checks controlReachability(board) when
-// clicked (the board can lose the control plane between render and click);
-// dom-patch.test.mjs pins that.
+// BENCH BOARD — ACTIONS: every operator act that reaches the control plane, but the start
+// (panels/start.js): stop, tool run, dev mode, restore, reset, TUI detach. State and
+// render live in board.js; the import cycle is safe because everything here is deferred
+// inside handlers. Each write path re-checks controlReachability(board) when clicked (the
+// board can lose the control plane between render and click); dom-patch.test.mjs pins that.
 
 import { board, cellKey, render, controlReachability, nul, resubscribe } from "./board.js";
 import { activeCell } from "./panels/cells.js";
 import { armReset, commitReset } from "./panels/treereset.js";
-import { loadRouters, saveRouterKey } from "./panels/routers.js";
 import { setDevMode, isDevModeBusy } from "./panels/devmode.js";
-import { launchCell } from "./panels/create.js";
 import { loadTools, runTool, archiveHistorical } from "./panels/tools.js";
 import { loadBackups, armRestore, commitRestore } from "./panels/restore.js";
 import { previewStop, commitStop } from "./panels/runstart.js";
@@ -33,21 +29,6 @@ export async function doCommitStop() {
   render();
 }
 
-export async function doLoadRouters() {
-  const reach = controlReachability(board);
-  if (!reach.ok) { console.error(`routers unavailable — ${reach.code}`); render(); return; }
-  await loadRouters();
-  render();
-}
-
-export async function doSaveRouterKey(id) {
-  const reach = controlReachability(board);
-  if (!reach.ok) { console.error(`routers unavailable — ${reach.code}`); render(); return; }
-  render();
-  await saveRouterKey(id);
-  render();
-}
-
 export async function doToggleDevMode(desired) {
   const reach = controlReachability(board);
   if (!reach.ok) { console.error(`dev mode unavailable — ${reach.code}`); render(); return; }
@@ -55,22 +36,6 @@ export async function doToggleDevMode(desired) {
   if (isDevModeBusy()) { render(); return; }
   render();
   await setDevMode(desired === "on");
-  render();
-}
-
-export async function doLaunchBaseline(opts) {
-  const reach = controlReachability(board);
-  if (!reach.ok) {
-    console.error(`run start unavailable — ${reach.code}: ${reach.reason}`);
-    render();
-    return;
-  }
-  // The launch frame is switched before the first await, so the checklist shows
-  // while preflight runs.
-  render();
-  // The launch is mode-blind: the control plane derives the dev-mode pause from
-  // its own dev-mode state, so nothing about the mode travels with the request.
-  await launchCell(opts);
   render();
 }
 

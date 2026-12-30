@@ -187,14 +187,9 @@ export function emptyBoard() {
     // untested; total null means unknowable.
     suite: null,
 
-    // ── THE LEDGER ── GET /api/models-ledger, every launch gate resolved
-    // server-side.
-    //   models         one row per bench model (what a gate needs)
-    //   baseline_rows  one row per measured floor, runs nested (the BASELINES card)
-    //   startable      every model on both substrates with its gate
-    //   cloud          catalogue, spend ceiling, key {present, source, fingerprint}
-    // null = gates could not be evaluated: no controls drawn.
-    models_ledger: null,
+    // One row per run of the live tree, newest first (GET /api/results). Null when the
+    // control plane couldn't be asked; never a comparison of two runs.
+    results: null,
 
     honesty: {
       transport: {
