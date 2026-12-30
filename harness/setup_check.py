@@ -246,6 +246,14 @@ def _skills(setup: SetupInfo) -> set[str]:
     return names
 
 
+def _plugins_loaded(log: str) -> list[str]:
+    """opencode's log names a plugin before it loads it, and once more if it can't."""
+    begun = re.findall(r'"loading plugin" id=(\S+)', log)
+    failed = re.findall(r'"failed to load plugin".*?target=(\S+)', log)
+    names = [[path.rsplit("/", 1)[-1] for path in paths] for paths in (begun, failed)]
+    return sorted(set(names[0]) - set(names[1]))
+
+
 def _parts_not_loaded(log: str) -> list[str]:
     """Plugins and tools that opencode skipped, and why. Only its log says it."""
     lines = []
@@ -402,6 +410,7 @@ def try_every_part(setup: SetupInfo, image: str) -> tuple[list[str], list[str]]:
                         f"the skill `{skill}` never reaches the model: opencode can't "
                         "read its file"
                     )
+            arrived += [f"plugin `{name}`" for name in _plugins_loaded(log())]
             lines += _parts_not_loaded(log())
             lines += _nobody_there(setup, box)
     return lines, arrived

@@ -412,7 +412,8 @@ export function resultOf(cell, { running = false } = {}) {
     why_not: why,
     cost_usd: Number.isFinite(cell.cost?.cost_usd) ? cell.cost.cost_usd : null,
     tokens: counted.length ? counted.reduce((sum, k) => sum + total[k], 0) : null,
-    turns: Number.isFinite(total?.turns) ? total.turns : cell.turns,
+    // How often a model was asked: the helpers' calls count, as in the tokens and the cost.
+    turns: Number.isFinite(total?.turns) ? total.turns + (total.helpers?.turns ?? 0) : cell.turns,
     context_peak: Number.isFinite(total?.context_peak) ? total.context_peak : null,
     // The clock without the pauses of dev mode.
     seconds: Number.isFinite(cell.cost?.measured_wall_seconds) ? cell.cost.measured_wall_seconds : cell.wall_seconds,

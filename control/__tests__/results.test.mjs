@@ -29,6 +29,14 @@ test("a finished run: cost, all five kinds of tokens, turns, peak, time without 
   });
 });
 
+test("the helpers' calls count as turns, as they do in the tokens and the cost", async () => {
+  await inRuns(async (root) => {
+    const dir = writeRun(root, "cumulative-x", { model: "p/m", status: graded });
+    writeCellCost(dir, 0, { record: { cost_usd: 1, phases: { total: { ...total, helpers: { input_tokens: 4, turns: 5 } } }, void: { is_void: false } } });
+    assert.equal((await readResults(root))[0].turns, 14);
+  });
+});
+
 test("not known is empty, never 0: no price, no cost record, no fingerprint", async () => {
   await inRuns(async (root) => {
     const dir = writeRun(root, "cumulative-x", { model: "custom/m", status: graded });

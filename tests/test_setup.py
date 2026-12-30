@@ -416,6 +416,8 @@ def test_a_tool_fetched_from_the_internet_is_told_what_to_do(make, tmp_path) -> 
 
 def test_what_opencode_skips_is_read_from_its_log() -> None:
     log = (
+        'INFO msg="loading plugin" id=/h/plugin/rule.js entrypoint=file:///h/plugin/rule.js\n'
+        'INFO msg="loading plugin" id=/h/plugin/search.js entrypoint=file:///h/x\n'
         'ERROR "failed to load plugin" target=file:///h/plugin/search.js '
         "error=ResolveMessage: Cannot find module 'zod' imported from /h/plugin/search.js\n"
         'WARN "failed to load models" target=https://models.dev/x\n'
@@ -423,6 +425,7 @@ def test_what_opencode_skips_is_read_from_its_log() -> None:
     [line] = setup_check._parts_not_loaded(log)
     assert line.startswith("its plugin `search.js` doesn't load, and opencode goes on")
     assert "Cannot find module 'zod'" in line
+    assert setup_check._plugins_loaded(log) == ["rule.js"]
 
 
 def test_the_examples_are_fine_and_hold_no_key() -> None:

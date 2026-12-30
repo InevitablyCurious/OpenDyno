@@ -10,6 +10,9 @@ never by one bare version tag:
     setup    opendyno-setup:<harness>-<version>-<digest>  one operator setup
                                                           (harness/setup_image.py)
 
+``images/worker/Dockerfile`` is a link to the box's: the grader's own tests compare its
+Node version with the grader's under that older name.
+
 ``bench-worker:v1`` used to be spelled out in two modules
 (``harness/worker_image.py`` and ``harness/adapters/docker_worker.py``), where
 two constants could drift apart. The names live here once, in one path for

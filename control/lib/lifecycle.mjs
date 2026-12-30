@@ -87,7 +87,7 @@ async function readHeadBytes(path, bytes) {
  * (each cell's teardown removes its own sidecar, so only the current one
  * should exist at stop).
  */
-async function dockerNamesForRun(logPath) {
+export async function dockerNamesForRun(logPath) {
   if (!logPath) return { identity: null, sidecars: [] };
   const head = await readHeadBytes(logPath, 256 * 1024);
   const tail = await readTail(logPath, 2 * 1024 * 1024);
@@ -97,10 +97,10 @@ async function dockerNamesForRun(logPath) {
     identity = m[1];
     break;
   }
+  // Only the line of its own start counts: the clean-up at the start of a run names the
+  // containers of every other run in the same log.
   const sidecars = new Set();
-  for (const m of text.matchAll(/\bname=bench-egress-[0-9a-f]{12}\b/g)) {
-    sidecars.add(m[0].slice("name=".length));
-  }
+  for (const m of text.matchAll(/\begress-sidecar start name=(bench-egress-[0-9a-f]{12})\b/g)) sidecars.add(m[1]);
   return { identity, sidecars: [...sidecars] };
 }
 

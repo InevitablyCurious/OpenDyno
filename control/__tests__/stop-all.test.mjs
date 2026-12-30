@@ -9,7 +9,10 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { planStop, stopTarget } from "../lib/lifecycle.mjs";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { dockerNamesForRun, planStop, stopTarget } from "../lib/lifecycle.mjs";
 
 const run = (seq, over = {}) => ({ run_id: null, pid: null, run_dir: "r/camp", sequence_index: seq, ...over });
 
@@ -69,4 +72,16 @@ test("stopping one of three signals that one harness and no other", async () => 
     scan: async () => { throw new Error("no scan needed"); },
   });
   assert.deepEqual(targets, [{ pid: 11, pgid: 11, own: true }]);
+});
+
+test("a stop removes what the run itself started, never what its log says about another run", async () => {
+  // 2026-12-30: the second of two runs was stopped, and the first lost its way out.
+  const log = join(mkdtempSync(join(tmpdir(), "stop-")), "run.log");
+  writeFileSync(log, `INFO harness.orphan_sweep orphan sweep skip name=bench-cell-cumulative-0000-a-m-2581c946a37b reason=owner_unresolvable
+INFO harness.orphan_sweep orphan sweep skip name=bench-egress-876cc1bf2830 reason=owner_unresolvable
+INFO run_cumulative PROGRESS step=cell-isolation container=bench-cell-cumulative-0000-a-m-847bc4bceb5f
+INFO run_cumulative PROGRESS egress-sidecar start name=bench-egress-576bf7417e86 image=opendyno-box:v1
+INFO run_cumulative PROGRESS egress-sidecar ready name=bench-egress-576bf7417e86 networks=bench-internal,bench-net
+`);
+  assert.deepEqual(await dockerNamesForRun(log), { identity: "847bc4bceb5f", sidecars: ["bench-egress-576bf7417e86"] });
 });

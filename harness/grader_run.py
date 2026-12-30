@@ -94,12 +94,16 @@ def container_name(report_path: Path, *, run_identity: str | None = None) -> str
 
 
 def kill_container(name: str) -> None:
-    """Stop a grading container by name. Never raises; absence is the goal state."""
+    """End a grading container by name. Never raises; absence is the goal state.
+
+    ``rm -f`` and not ``kill``: one that was created and not started yet can't be killed,
+    and ``--rm`` never takes it away.
+    """
     import subprocess
 
     try:
         subprocess.run(  # noqa: S603 - fixed argv
-            ["docker", "kill", name],
+            ["docker", "rm", "-f", name],
             capture_output=True,
             text=True,
             check=False,

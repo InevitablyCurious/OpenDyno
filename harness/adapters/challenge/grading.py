@@ -196,6 +196,8 @@ class GradingMixin:
                     kill_grading_container(grade_container)
                     self._kill_process_group(proc)
                     proc.wait()
+                    # Its client may have been about to create it just now.
+                    kill_grading_container(grade_container)
             timed_out = timeout_fired.is_set()
 
             gate_wall = time.monotonic() - gate_started

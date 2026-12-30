@@ -21,13 +21,13 @@ const checking = new Map();
 const broke = new Map();
 
 async function ask(...argv) {
-  const { out, err } = await new Promise((done) => {
-    execFile(PYTHON, [SCRIPT, ...argv], { cwd: BENCH_ROOT, timeout: 30000, maxBuffer: 16 * 1024 * 1024 }, (_err, out, err) => done({ out, err }));
+  const { failed, out, err } = await new Promise((done) => {
+    execFile(PYTHON, [SCRIPT, ...argv], { cwd: BENCH_ROOT, timeout: 30000, maxBuffer: 16 * 1024 * 1024 }, (failed, out, err) => done({ failed, out, err }));
   });
   try {
     return JSON.parse(out);
   } catch {
-    throw new Error(`the setups can't be read: ${String(err).trim().split("\n").at(-1) || "no answer"}`);
+    throw new Error(`the setups can't be read: ${String(err).trim().split("\n").at(-1) || failed?.message || "no answer"}`);
   }
 }
 

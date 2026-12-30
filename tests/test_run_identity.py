@@ -165,3 +165,11 @@ def test_volume_preflight_force_removes_only_this_runs_unique_volume(
     flat = " ".join(" ".join(argv) for argv in calls)
     assert sibling_volume not in flat
     assert IDENTITY_B not in flat
+
+
+def test_a_grade_stopped_before_it_starts_leaves_no_container(monkeypatch) -> None:
+    """``docker kill`` does nothing to a container that was created and never started."""
+    calls: list[list[str]] = []
+    monkeypatch.setattr(subprocess, "run", lambda argv, **_: calls.append(argv))
+    harness.grader_run.kill_container("bench-grade-x")
+    assert calls == [["docker", "rm", "-f", "bench-grade-x"]]
