@@ -35,8 +35,9 @@ LABEL = "bench.grader.source_digest"
 
 #: Never baked, and never hashed. ``node_modules`` is the point: the toolchain
 #: is installed inside the image from the lockfile, so including a host copy
-#: would make the identity depend on the machine that built it.
-BAKED_EXCLUDED = frozenset({"node_modules", "test-results", ".git"})
+#: would make the identity depend on the machine that built it. ``INFO.md`` is somebody's
+#: own working notes, which git ignores: they aren't the grader.
+BAKED_EXCLUDED = frozenset({"node_modules", "test-results", ".git", "INFO.md"})
 
 
 def baked_paths(gates_dir: Path) -> list[Path]:

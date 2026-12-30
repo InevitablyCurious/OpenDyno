@@ -17,11 +17,13 @@ import pytest
 from harness.fingerprint import (
     FILENAME,
     GRADER_EXCLUDED,
+    PYCACHE_EXCLUDED,
     cell_fingerprint,
     dir_hash,
     git_status_dirty,
     write_cell_fingerprint,
 )
+from harness.grader_image import source_digest
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -48,6 +50,26 @@ def test_excluded_segments_and_symlinks_are_skipped(tmp_path: Path) -> None:
     (tmp_path / "node_modules" / "x" / "y.js").write_bytes(b"debris")
     (tmp_path / "link.ts").symlink_to(tmp_path / "gate.ts")
     assert dir_hash(tmp_path, GRADER_EXCLUDED) == _expected(tmp_path, {"gate.ts": b"g"})
+
+
+def test_somebodys_own_notes_are_not_the_grader_or_the_harness(tmp_path: Path) -> None:
+    """git ignores INFO.md: with it, no two checkouts would have the same grader."""
+    (tmp_path / "lib").mkdir()
+    (tmp_path / "gate.ts").write_bytes(b"g")
+    dockerfile = tmp_path.parent / "Dockerfile"
+    dockerfile.write_text("FROM node")
+
+    def seen() -> list[str]:
+        return [
+            dir_hash(tmp_path, GRADER_EXCLUDED),
+            dir_hash(tmp_path, PYCACHE_EXCLUDED),
+            source_digest(tmp_path, dockerfile),
+        ]
+
+    before = seen()
+    (tmp_path / "INFO.md").write_text("my notes")
+    (tmp_path / "lib" / "INFO.md").write_text("more notes")
+    assert seen() == before
 
 
 def test_a_missing_directory_fails_loud(tmp_path: Path) -> None:

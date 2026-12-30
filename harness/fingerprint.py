@@ -34,12 +34,17 @@ from typing import Any
 FILENAME = "fingerprint.json"
 SCHEMA_VERSION = 1
 
+#: Somebody's own working notes. git ignores them, so no other checkout has them.
+NOTES = "INFO.md"
+
 #: Run debris inside the grader, never grader code.
-GRADER_EXCLUDED: frozenset[str] = frozenset({"node_modules", ".git", "test-results"})
+GRADER_EXCLUDED: frozenset[str] = frozenset(
+    {"node_modules", ".git", "test-results", NOTES}
+)
 
 #: Byte-compiled debris inside the harness, never harness code: the harness dir
 #: is hashed from the working tree, where ``__pycache__`` churns on any import.
-PYCACHE_EXCLUDED: frozenset[str] = frozenset({"__pycache__"})
+PYCACHE_EXCLUDED: frozenset[str] = frozenset({"__pycache__", NOTES})
 
 _LOG = logging.getLogger(__name__)
 

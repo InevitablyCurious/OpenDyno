@@ -26,7 +26,7 @@ same digest; a single changed byte -> a different one.
 
 The digest shape deliberately mirrors ``harness/fingerprint.py``'s ``dir_hash``:
 every regular file's POSIX relative path (utf-8) then its raw bytes, in sorted
-path order; symlinks and ``.DS_Store`` are skipped.
+path order; symlinks, ``.DS_Store`` and somebody's own notes (``INFO.md``) are skipped.
 """
 
 from __future__ import annotations
@@ -51,7 +51,7 @@ BOX_SOURCE_DIGEST_LABEL = "bench.box.source_digest"
 HARNESS_SOURCE_DIGEST_LABEL = "bench.harness.source_digest"
 
 #: Never hashed from an image build context: Finder debris, VCS and Python cache.
-DIGEST_EXCLUDED_NAMES: frozenset[str] = frozenset({".DS_Store"})
+DIGEST_EXCLUDED_NAMES: frozenset[str] = frozenset({".DS_Store", "INFO.md"})
 DIGEST_EXCLUDED_DIRS: frozenset[str] = frozenset({".git", "__pycache__"})
 
 
