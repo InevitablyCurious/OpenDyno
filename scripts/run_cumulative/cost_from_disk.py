@@ -151,17 +151,21 @@ _MESSAGE_MODEL_FIELDS = ("modelID", "model", "providerID")
 #: Assistant AND compaction rows: opencode 2.7.0 makes a compaction its own
 #: ``session_message`` row (``type='compaction'``) carrying its ``tokens``. The
 #: completed ones are identified by :func:`compaction_timestamps` and counted as
-#: compactions rather than turns, while every row's tokens are still billed.
+#: compactions rather than turns, while every row's tokens are still billed. One
+#: that states no tokens never asked the model ("Nothing to compact yet"): it is
+#: neither.
 _ASSISTANT_MESSAGES_SQL = (
     "SELECT time_created, session_id, data FROM session_message "
-    "WHERE type IN ('assistant', 'compaction') "
+    "WHERE (type = 'assistant' OR (type = 'compaction' "
+    "AND json_extract(data, '$.tokens') IS NOT NULL)) "
     "ORDER BY time_created ASC, rowid ASC"
 )
 
 #: One session's assistant and compaction messages (the LEAD's), filtered in SQL.
 _SESSION_ASSISTANT_MESSAGES_SQL = (
     "SELECT time_created, session_id, data FROM session_message "
-    "WHERE type IN ('assistant', 'compaction') "
+    "WHERE (type = 'assistant' OR (type = 'compaction' "
+    "AND json_extract(data, '$.tokens') IS NOT NULL)) "
     "AND session_id = ? "
     "ORDER BY time_created ASC, rowid ASC"
 )

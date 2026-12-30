@@ -23,6 +23,8 @@ nothing" in every aggregate, which is a measurement nobody took.
 
 from __future__ import annotations
 
+import json
+import sqlite3
 import sys
 from pathlib import Path
 from typing import Any
@@ -427,6 +429,37 @@ def test_a_legacy_cell_without_cell_start_session_reads_the_whole_db_as_lead(
     assert build["context_peak"] == 3_040
     assert "helpers" not in build
     assert build["input_tokens"] == 1_600
+
+
+def test_a_clean_up_with_nothing_to_sum_up_is_no_turn(tmp_path: Path) -> None:
+    """2.7.0 writes "Nothing to compact yet" down as a failed compaction, though it
+    never asked the model (trial 1798601854: 53 requests, 54 turns)."""
+    run_dir = tmp_path / "cell-0000"
+    run_dir.mkdir()
+    _write_split_cell(run_dir, lead_session_id=LEAD_SESSION)
+
+    def build() -> dict[str, Any]:
+        phases = derive_cost_from_disk(run_dir)["phases"]["by_phase"]
+        return phases[str(SPLIT_PHASE_INDEX)]["build"]
+
+    before = build()
+    conn = sqlite3.connect(run_dir / "session-db" / "opencode.db")
+    stamp = conn.execute("SELECT max(time_created) FROM session_message").fetchone()[0]
+    data = {
+        "status": "failed",
+        "reason": "manual",
+        "error": {
+            "type": "compaction.unavailable",
+            "message": "Nothing to compact yet",
+        },
+    }
+    conn.execute(
+        "INSERT INTO session_message VALUES ('msg_none', ?, 'compaction', 99, ?, ?, ?)",
+        (LEAD_SESSION, stamp, stamp, json.dumps(data)),
+    )
+    conn.commit()
+    conn.close()
+    assert build() == before
 
 
 # ── PER-AGENT AND PER-MODEL SPLIT ────────────────────────────────────────────
