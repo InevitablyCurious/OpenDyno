@@ -12,10 +12,10 @@
 //
 // So the subscriptions follow the cells. Every tick: each running cell with a
 // resolvable serve_url gets a subscription; a cell that stopped running loses
-// its own. All of them feed the ONE ring, whose sink persists every row to the
-// run's agent-events.jsonl — each row carries the opencode session id it came
-// from, which is how the per-cell read (agent-events.mjs readAgentEvents)
-// separates cells.
+// its own. All of them feed the ONE ring, each frame with the run it came from:
+// the sink persists a row to THAT run's agent-events.jsonl. The cells of one run
+// share the file; the row's opencode session id is how the per-cell read
+// (agent-events.mjs readAgentEvents) separates them.
 //
 // The ring's `connected` is the union: connected when any cell's feed is. With
 // nothing running it is not connected and says so.
@@ -82,7 +82,7 @@ export function createCellFeeds({ ring, listRunning, serveUrlFor, subscribeImpl 
         connected: false,
         reason: null,
         connected_at: null,
-        push: (raw) => ring.push(raw),
+        push: (raw) => ring.push(raw, run.run_dir),
       };
       const stop = subscribeImpl(`${url}/event`, status);
       feeds.set(key, { url, stop, status });

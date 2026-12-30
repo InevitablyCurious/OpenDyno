@@ -4,15 +4,18 @@
 
 /** Local UI state: what the operator is doing, which no poll can know. */
 const ui = {
-  // The stop flow: `stopArmed` holds the confirm token (preview, then confirm).
+  // The stop flow: `stopArmed` holds the confirm token (preview, then confirm),
+  // `stopCell` the address of the run it is about.
   stopArmed: null,
+  stopCell: null,
   stopRestatement: null,
   stopBusy: false,
   stopError: null,
 };
 
-/** A read-only snapshot of the stop state, for the top bar. */
-export function stopState() {
+/** The stop state of one run, for the top bar: another run's is never shown. */
+export function stopState(cell) {
+  if (ui.stopCell !== cell) return { armed: false, restatement: null, busy: false, error: null };
   return { armed: ui.stopArmed !== null, restatement: ui.stopRestatement, busy: ui.stopBusy, error: ui.stopError };
 }
 
@@ -22,12 +25,17 @@ export function disarmStop() {
   ui.stopError = null;
 }
 
-/** Ask what stopping would do. Nothing is signalled until the answer is confirmed. */
-export async function previewStop() {
+/** Ask what stopping this run would do. Nothing is signalled until the answer is confirmed. */
+export async function previewStop(cell) {
+  disarmStop();
+  ui.stopCell = cell;
   ui.stopBusy = true;
-  ui.stopError = null;
   try {
-    const res = await fetch(`/api/run/stop/preview`, { method: "POST" });
+    const res = await fetch(`/api/run/stop/preview`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ cell }),
+    });
     const data = await res.json().catch(() => null);
     if (!res.ok || data?.ok === false) {
       ui.stopError = data?.reason ?? `HTTP ${res.status}`;
@@ -53,7 +61,7 @@ export async function commitStop() {
     const res = await fetch(`/api/run/stop`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ confirm: ui.stopArmed }),
+      body: JSON.stringify({ cell: ui.stopCell, confirm: ui.stopArmed }),
     });
     const data = await res.json().catch(() => null);
     if (!res.ok || data?.ok === false) {

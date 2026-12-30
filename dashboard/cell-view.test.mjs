@@ -19,12 +19,12 @@ const AR = "backups/1789474325/1789474112/local/x";
 
 function board() {
   return {
-    run: { model: "m" },
+    run: { model: "the newest run's", org: "o" },
     runs: {
       list: [
-        { run_dir: RD, sequence_index: 0, archived: false, status: "live" },
-        { run_dir: RD, sequence_index: 1, archived: false, status: "live" },
-        { run_dir: RD, sequence_index: 2, archived: false, status: "live" },
+        { run_dir: RD, sequence_index: 0, archived: false, status: "live", model: "model-0" },
+        { run_dir: RD, sequence_index: 1, archived: false, status: "live", model: "model-1" },
+        { run_dir: RD, sequence_index: 2, archived: false, status: "live", model: null },
       ],
       counts: { total: 3, live: 3, scored: 0, void: 0, harness_error: 0 },
     },
@@ -39,12 +39,14 @@ test("the view is the selected cell's, and switches with the selection", () => {
   setSelectedCell(`${RD}::1`);
   const v1 = cellView(board());
   assert.equal(v1.run.phase, "feedback-2");
-  assert.equal(v1.run.model, "m", "board-wide run fields stay");
+  assert.equal(v1.run.org, "o", "board-wide run fields stay");
+  assert.equal(v1.run.model, "model-1", "but the model is the picked run's: several go side by side");
   assert.equal(v1.live.session_id, "s1");
   assert.deepEqual(v1.suite.gates, ["b"]);
   setSelectedCell(`${RD}::0`);
   const v0 = cellView(board());
   assert.equal(v0.run.turns, 30);
+  assert.equal(v0.run.model, "model-0");
   assert.equal(v0.live.session_id, "s0");
 });
 
@@ -54,6 +56,7 @@ test("a cell with no view yet shows nothing of its own — never another cell's"
   assert.equal(v.live, null);
   assert.equal(v.suite, null);
   assert.equal(v.run.phase, undefined);
+  assert.equal(v.run.model, null, "a card that names no model does not borrow another run's");
   setSelectedCell(null);
 });
 
@@ -62,7 +65,7 @@ test("an archived run's fetched view lays over like any cell's", async () => {
   // client's archived-view cache under the cell's address; from cellView's
   // side it is then indistinguishable from a server-built view.
   const b = board();
-  const card = { run_dir: AR, sequence_index: 0, archived: true, status: "scored" };
+  const card = { run_dir: AR, sequence_index: 0, archived: true, status: "scored", model: "model-old" };
   b.runs.list.unshift(card);
   globalThis.fetch = async () => ({
     ok: true,
@@ -76,7 +79,7 @@ test("an archived run's fetched view lays over like any cell's", async () => {
   setSelectedCell(`${AR}::0`);
   const v = cellView(b);
   assert.equal(v.run.phase, "archived-record");
-  assert.equal(v.run.model, "m", "board-wide run fields stay");
+  assert.equal(v.run.model, "model-old");
   assert.equal(v.live, null, "an archived record states its own absence");
   assert.equal(v.run_view, null, "a loaded view has no load state to state");
   setSelectedCell(null);

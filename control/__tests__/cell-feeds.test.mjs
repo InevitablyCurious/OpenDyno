@@ -14,7 +14,7 @@ function harness(initial) {
   const urls = new Map(); // key -> url
   const opened = [];
   const stopped = [];
-  const ring = { pushed: [], push(raw) { this.pushed.push(raw); }, connected: false, reason: null, connected_at: null };
+  const ring = { pushed: [], push(raw, runDir) { this.pushed.push([raw, runDir]); }, connected: false, reason: null, connected_at: null };
   const feeds = createCellFeeds({
     ring,
     listRunning: async () => running,
@@ -79,7 +79,7 @@ test("every cell's frames land in the one ring", async () => {
   await h.feeds.reconcile();
   h.opened[0].status.push({ type: "x", n: 1 });
   h.opened[1].status.push({ type: "x", n: 2 });
-  assert.deepEqual(h.ring.pushed.map((f) => f.n), [1, 2]);
+  assert.deepEqual(h.ring.pushed.map(([f]) => f.n), [1, 2]);
 });
 
 test("the ring is connected while ANY cell's feed is, and says why when none is", async () => {
@@ -98,4 +98,14 @@ test("the ring is connected while ANY cell's feed is, and says why when none is"
   await h.feeds.reconcile();
   assert.equal(h.ring.connected, false);
   assert.equal(h.ring.reason, "no cell is running");
+});
+
+test("a frame is handed on with the run it came from", async () => {
+  const C = { run_dir: "r/other-model", sequence_index: 0, running: true };
+  const h = harness([A, C]);
+  h.urls.set("r/x::0", "http://a");
+  h.urls.set("r/other-model::0", "http://c");
+  await h.feeds.reconcile();
+  for (const o of h.opened) o.status.push(`from ${o.url}`);
+  assert.deepEqual(h.ring.pushed, [["from http://a/event", "r/x"], ["from http://c/event", "r/other-model"]]);
 });

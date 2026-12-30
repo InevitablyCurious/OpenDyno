@@ -105,7 +105,7 @@ function countWords(c) {
 function serialChip(ledger) {
   if (!ledger) return "";
   if (!ledger.run_in_flight) return `<span class="tag">IDLE — NO CELL IN FLIGHT</span>`;
-  return `<span class="tag bad" title="${esc(ledger.serial_note ?? "")}">CELL IN FLIGHT — ALL LAUNCHES BLOCKED</span>`;
+  return `<span class="tag bad" title="${esc(ledger.serial_note ?? "")}">RUNNING — OTHER MODELS CAN START</span>`;
 }
 
 /**

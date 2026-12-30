@@ -14,9 +14,6 @@ import { TuiMirror } from "./tui.mjs";
 // The run ledger's startup hydrate: re-adopts the cells launched before a
 // restart from their durable records (cell-registry.mjs).
 import { initLedger } from "./run-ledger.mjs";
-// Circular by design, and safe: both sides are hoisted functions and neither
-// reads the other at load.
-import { activeRunDir } from "./lib/lifecycle.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -66,10 +63,10 @@ export const RUN_SCRIPT = join(BENCH_ROOT, "scripts", "run_cumulative.py");
 
 export const ring = new EventRing();
 
-// Every pushed agent row is appended to the active run's agent-events.jsonl
+// Every pushed agent row is appended to its own run's agent-events.jsonl
 // (flushed every 1s and on shutdown), so a past run's feed survives a restart.
 // Grading rows aren't persisted: they're rebuilt from files.
-const agentSink = createAgentEventSink({ runsRoot: RUNS_ROOT, getRunDir: activeRunDir });
+const agentSink = createAgentEventSink({ runsRoot: RUNS_ROOT });
 
 // The run the ring holds rows for; reset when the active run changes.
 let ringRunDir = null;

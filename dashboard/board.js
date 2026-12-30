@@ -414,10 +414,10 @@ function render() {
  * The board as ONE CELL sees it: board-wide sections as they are, and the
  * strip's active cell's own view (run, live, suite, honesty — from
  * board.by_cell for a current cell, from the archived-view cache for an
- * archived run) laid over them; `run` merges, so the board-wide model and org
- * stay. No active cell, or a cell with no view yet: those sections are absent
- * and every panel says so — never another cell's. Pure over the board and
- * the cache; exported for tests.
+ * archived run) laid over them; `run` merges, so the board-wide org stays, and
+ * the model is the card's own: runs of several models go side by side. No active
+ * cell, or a cell with no view yet: those sections are absent and every panel says
+ * so — never another cell's. Pure over the board and the cache; exported for tests.
  */
 export function cellView(b) {
   const active = activeCell(b);
@@ -428,6 +428,7 @@ export function cellView(b) {
   const view = { ...b };
   for (const k of ["live", "suite", "timeline"]) view[k] = own?.[k] ?? null;
   view.run = { ...(b?.run ?? {}), ...(own?.run ?? {}) };
+  if (active) view.run.model = active.model ?? null;
   // The cell's transport honesty over the board-wide view.
   view.honesty = { ...(b?.honesty ?? {}), ...(own?.honesty ?? {}) };
   view.cell_sources = own?.sources ?? null;

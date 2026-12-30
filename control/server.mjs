@@ -12,7 +12,7 @@
 //  - Binds 127.0.0.1 and has no --host flag; the dashboard is what may face a LAN.
 //  - Refuses writes from web pages and non-loopback Host names (lib/browser-guard.mjs).
 //  - No shell: every process is spawned from an argv array.
-//  - One run at a time, refused with a reason, never queued.
+//  - One run per model at a time, refused with a reason, never queued.
 //  - Only bench-eligible models (interactive proxy slots are refused).
 //  - Every refusal carries its reason.
 //  - The event proxy only GETs /event; it never drives the session.

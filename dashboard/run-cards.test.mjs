@@ -167,3 +167,15 @@ test("selection is the cellKey; the picked card is marked, and a stale pick fall
   setSelectedCell(null);
   assert.equal(activeCell(noLive).sequence_index, 0, "with nothing live the first card leads");
 });
+
+test("runs of several models side by side are told apart by their model's name", () => {
+  // Three models in one tree are three run folders, each with its own cell 0:
+  // the cards all read "00001·s0000".
+  const models = ["local-llm-proxy/fern-30b-a-bench", "fern-30b-b-bench", "fern-30b-c-bench"];
+  const html = renderCells(boardWith(models.map((model) => card({ model, run_dir: `1799000001/local/x/${model.split("/").pop()}` }))));
+  const ids = [...html.matchAll(/class="cc-id">([^<]*)</g)].map((m) => m[1]);
+  assert.deepEqual(ids, ["fern-30b-a-bench", "fern-30b-b-bench", "fern-30b-c-bench"]);
+  assert.equal([...html.matchAll(/class="cc-tree">00001·s0000</g)].length, 3, "with the tree and the cell beside it");
+  // A card that names no model keeps its address as its name.
+  assert.match(firstCard(renderCells(boardWith([card({ model: null })]))), /class="cc-id">37137·s0000</);
+});

@@ -380,3 +380,37 @@ test("stopPlay on nothing is a result, not an error", async (t) => {
   cli(t, () => ({ ok: true, removed_containers: [], removed_networks: [], lingering: [] }));
   assert.deepEqual(await stopPlay(f.root), { ok: true, stopped: 0, pruned: 0 });
 });
+
+// ── RUNS SIDE BY SIDE ── each live run keeps its own build up.
+
+const other = (name) => ({ pid: name, container: `c-${name}`, port: 8200, kind: "play", entrypoint: `c-${name}`, ready: true });
+
+test("starting one build retires only what `retire` names", async (t) => {
+  const f = fixture();
+  registerServer(other("t::live"), f.root);
+  registerServer(other("t::old"), f.root);
+  const site = await app(t);
+  cli(t, () => started(site));
+  assert.equal((await startPlay({ ...args(f), retire: (rec) => rec.pid === "t::old" })).ok, true);
+  assert.deepEqual(listServers(f.root).map((r) => r.pid).sort(), [NAME, "t::live"].sort());
+});
+
+test("each run's build is found by its own name; with none asked for, the newest", async () => {
+  const f = fixture();
+  registerServer(other("t::one"), f.root);
+  await new Promise((r) => setTimeout(r, 5));
+  registerServer(other("t::two"), f.root);
+  assert.equal(playStatus(f.root, "t::one").pid, "t::one");
+  assert.equal(playStatus(f.root, "t::gone"), null, "another run's build is never handed out");
+  assert.equal(playStatus(f.root).pid, "t::two");
+});
+
+test("stopping one build leaves the others up", async (t) => {
+  const f = fixture();
+  registerServer(other("t::one"), f.root);
+  registerServer(other("t::two"), f.root);
+  const calls = cli(t, () => ({ ok: true, network: "n", removed: ["a", "b", "n"], lingering: [] }));
+  assert.deepEqual(await stopPlay(f.root, "t::one"), { ok: true, stopped: 2, pruned: 1 });
+  assert.deepEqual(calls[0].argv, ["stop", "--name", "t::one"]);
+  assert.deepEqual(listServers(f.root).map((r) => r.pid), ["t::two"]);
+});

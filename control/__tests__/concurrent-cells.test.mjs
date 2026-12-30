@@ -27,6 +27,7 @@ import {
   runCount,
 } from "../run-ledger.mjs";
 import { readRunState } from "../runstate.mjs";
+import { openLaunchLog } from "../routes/run.mjs";
 
 import { HERE } from "./_shared.mjs";
 
@@ -265,6 +266,22 @@ test("CAMPAIGN: the target's sequence_index is the recorded log's length — a r
     );
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// ── two launches in the same second ──────────────────────────────────────────
+
+test("LAUNCH LOG: models started in the same second each get a log of their own", async () => {
+  // Every model's campaign starts at cell 0, and the name carries seconds: the
+  // second start used to append to the first one's log.
+  const dir = mkdtempSync(join(tmpdir(), "launch-log-"));
+  try {
+    const opened = await Promise.all([openLaunchLog(dir, "a", 0), openLaunchLog(dir, "a", 0)]);
+    await Promise.all(opened.map((o) => o.fh.close()));
+    assert.notEqual(opened[0].logPath, opened[1].logPath);
+    for (const { logPath } of opened) assert.match(logPath, /\/a-cell-\d{8}T\d{6}-s0000\.log$/, "the name every reader looks for");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 

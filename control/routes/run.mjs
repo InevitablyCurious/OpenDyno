@@ -42,16 +42,16 @@ import {
 import { sendJson, readBody } from "../lib/http.mjs";
 import { validateStart } from "../lib/validate.mjs";
 import { substrateRefreshInFlight } from "../tooljobs.mjs";
-import { stopAll } from "../lib/lifecycle.mjs";
+import { runAddress, stopRuns, stopTarget } from "../lib/lifecycle.mjs";
 
-// The stop confirmation token, shared by preview and commit. Bound to EVERY
-// run in flight: a cell starting or ending, or a new pid/log, re-mints it, so a
-// confirmation never stops a set of cells the operator did not see.
-function stopToken(state) {
-  const runs = (state.runs ?? [])
-    .map((r) => `${r.pid ?? "external"}:${r.log_name ?? ""}:${r.started_at ?? ""}`)
-    .sort();
-  return createHash("sha256").update(`stop:${runs.join("|")}`).digest("hex").slice(0, 12);
+// The stop confirmation token, shared by preview and commit. Bound to the ONE
+// run it is about, by its address, process and log: a confirmation never stops a
+// run the operator did not see.
+function stopToken(r) {
+  return createHash("sha256")
+    .update(`stop:${runAddress(r)}:${r.pid ?? "external"}:${r.log_name ?? ""}:${r.started_at ?? ""}`)
+    .digest("hex")
+    .slice(0, 12);
 }
 
 /** "<run_dir>::<sequence_index>" → its parts, or null when it is not one. */
@@ -344,10 +344,6 @@ export const routes = [
         argv.push("--grader-worker-target", String(graderWorkerTarget));
       }
 
-      const stamp = new Date()
-        .toISOString()
-        .replace(/[-:]/g, "")
-        .replace(/\.\d+Z$/, "");
       // The logs go inside the tree, so retiring the tree retires the logs.
       const logDir = tree ? join(RUNS_ROOT, tree) : RUNS_ROOT;
       // The cell's position, as its campaign manifest records it immediately
@@ -357,12 +353,6 @@ export const routes = [
       // directory (cellDirForRun) — a stale claim resolves nothing, never
       // another cell.
       const sequenceIndex = target.sequence_index;
-      // The name keeps runstate.mjs's scan pattern (/^(a|b)-cell-|^cell-/)
-      // and gate-events.mjs's -s<NNNN>.log suffix.
-      const logPath = join(
-        logDir,
-        `${variant}-cell-${stamp}-s${String(sequenceIndex).padStart(4, "0")}.log`,
-      );
 
       // ── PREPARE THE ONE CELL ── the log is opened and the notices/stat
       // baseline are written BEFORE the spawn, so a launch that dies at startup
@@ -370,8 +360,9 @@ export const routes = [
       // happens leaves no ghost log behind.
       const runId = newRunId();
       let fh;
+      let logPath = null;
       try {
-        fh = await open(logPath, "a");
+        ({ fh, logPath } = await openLaunchLog(logDir, variant, sequenceIndex));
         // This run's zero for monotonic stat sources, taken before the harness
         // exists (see captureStatsBaseline). Never blocks a launch.
         await captureStatsBaseline({ logPath });
@@ -380,7 +371,7 @@ export const routes = [
         });
       } catch (err) {
         await fh?.close().catch(() => {});
-        await discardCellFiles(logPath);
+        if (logPath) await discardCellFiles(logPath);
         sendJson(res, 500, refuse(
           "launcher_failed",
           `the cell could not be prepared — ${err?.message ?? err}`,
@@ -499,56 +490,56 @@ export const routes = [
   },
 
   {
-    // ── POST /api/run/stop/preview ── abort every live cell: preview, then
-    // confirm. stopAll sends each harness one SIGINT so it runs its own
-    // teardown (cell, sidecar, volume). An aborted cell has no `progress` and is excluded from the
-    // convergence trend, so it can never read as a measurement.
+    // ── POST /api/run/stop/preview ── abort one run: preview, then confirm.
+    // `cell` is its address, `<run_dir>::<sequence_index>`; without one, the only
+    // live run is meant, and with several going that is refused. stopRuns sends the
+    // harness one SIGINT so it runs its own teardown (cell, sidecar, volume). An
+    // aborted cell has no `progress` and is excluded from the convergence trend, so
+    // it can never read as a measurement.
     method: "POST",
     path: "/api/run/stop/preview",
     async handle(req, res, url) {
-      const state = await readRunState({ runsRoot: RUNS_ROOT });
-      if (!state?.running) {
-        sendJson(res, 409, refuse("no_run_in_flight", "there is no cell in flight to stop"));
+      const payload = JSON.parse((await readBody(req)) || "{}");
+      const runs = (await readRunState({ runsRoot: RUNS_ROOT })).runs ?? [];
+      const { run, code, reason } = stopTarget(runs, payload?.cell ?? null);
+      if (!run) {
+        sendJson(res, 409, refuse(code, reason));
         return;
       }
-      const token = stopToken(state);
-      const runs = state.runs ?? [];
-      const n = runs.length;
-      const lines = runs
-        .map((r) => {
-          const seq = Number.isInteger(r.sequence_index) ? `s${String(r.sequence_index).padStart(4, "0")}` : "cell";
-          return `  ${seq}  ${r.model ?? "model unobserved"}  ${r.log_name ?? "log unknown"}`;
-        })
-        .join("\n");
+      const others = runs.length - 1;
+      const seq = Number.isInteger(run.sequence_index) ? `s${String(run.sequence_index).padStart(4, "0")}` : "cell";
       sendJson(res, 200, {
         ok: true,
-        token,
+        token: stopToken(run),
         restatement:
-          `STOP ${n === 1 ? "the cell" : `all ${n} cells`} in flight.\n\n` +
-          `${lines}\n\n` +
-          `Each harness is interrupted once so it tears its own cell down: the worker\n` +
+          `STOP the run of ${run.model ?? "a model nobody named"}.` +
+          `${others ? ` The other ${others === 1 ? "one goes" : `${others} go`} on.` : ""}\n\n` +
+          `  ${seq}  ${run.log_name ?? "log unknown"}\n\n` +
+          `The harness is interrupted once so it tears its own cell down: the worker\n` +
           `container, the egress sidecar and the session-db volume are removed.\n` +
-          `Anything these cells had measured is DISCARDED — a stopped cell writes no\n` +
+          `Anything this cell had measured is DISCARDED — a stopped cell writes no\n` +
           `progress, so it is excluded from the convergence trend and can never be\n` +
           `read as a result. Time and spend already incurred are not recoverable.`,
-        runs: runs.map((r) => ({ sequence_index: r.sequence_index ?? null, model: r.model ?? null, log_name: r.log_name ?? null })),
+        cell: runAddress(run),
+        runs: [{ sequence_index: run.sequence_index ?? null, model: run.model ?? null, log_name: run.log_name ?? null }],
       });
       return;
     },
   },
 
   {
-    // ── POST /api/run/stop ───────────────────────────────────────────────
+    // ── POST /api/run/stop ── the same `cell`, with the preview's token.
     method: "POST",
     path: "/api/run/stop",
     async handle(req, res, url) {
       const payload = JSON.parse((await readBody(req)) || "{}");
-      const state = await readRunState({ runsRoot: RUNS_ROOT });
-      if (!state?.running) {
-        sendJson(res, 409, refuse("no_run_in_flight", "there is no cell in flight to stop"));
+      const runs = (await readRunState({ runsRoot: RUNS_ROOT })).runs ?? [];
+      const { run, code, reason } = stopTarget(runs, payload?.cell ?? null);
+      if (!run) {
+        sendJson(res, 409, refuse(code, reason));
         return;
       }
-      const token = stopToken(state);
+      const token = stopToken(run);
       if (payload?.confirm !== token) {
         sendJson(
           res,
@@ -562,18 +553,21 @@ export const routes = [
         );
         return;
       }
-      const done = await stopAll();
-      const after = await readRunState({ runsRoot: RUNS_ROOT });
+      const done = await stopRuns([run]);
+      // "Signal sent" is not "nothing is running", and nothing signalled is neither.
+      const alive = done.still_alive > 0 || done.signalled === 0;
       sendJson(res, 200, {
         ok: true,
         stopped: true,
+        cell: runAddress(run),
         runs: done.runs,
         signalled: done.signalled,
-        // From a re-read: "signal sent" is not "nothing is running".
-        still_running: after?.running === true,
-        note: after?.running
-          ? "the interrupt was sent but a process is still alive — check the run log"
-          : "cell stopped and its containers torn down",
+        still_running: alive,
+        note: done.signalled === 0
+          ? "no process of this run was found to interrupt — check the run log"
+          : alive
+            ? "the interrupt was sent but a process is still alive — check the run log"
+            : "cell stopped and its containers torn down",
       });
       return;
     },
@@ -659,12 +653,14 @@ export const routes = [
   },
 
   {
-    // ── GET /api/hold ── null when no hold file exists; a file vanishing mid-read
-    // is the release succeeding.
+    // ── GET /api/hold ── the newest hold, or `?run_dir=`'s own; null when there is
+    // none. A file vanishing mid-read is the release succeeding.
     method: "GET",
     path: "/api/hold",
     async handle(req, res, url) {
-      sendJson(res, 200, await readHold({ runsRoot: RUNS_ROOT, runDirs: await liveRunDirs() }));
+      const only = url.searchParams.get("run_dir");
+      const runDirs = (await liveRunDirs()).filter((d) => only === null || d === only);
+      sendJson(res, 200, await readHold({ runsRoot: RUNS_ROOT, runDirs }));
       return;
     },
   },
@@ -674,6 +670,25 @@ export const routes = [
 async function liveRunDirs() {
   const state = await readRunState({ runsRoot: RUNS_ROOT });
   return (state.runs ?? []).filter((r) => r.running && r.run_dir).map((r) => r.run_dir);
+}
+
+/**
+ * A launch's own log, created and never joined. Its name keeps runstate.mjs's scan
+ * pattern (/^(a|b)-cell-|^cell-/) and gate-events.mjs's -s<NNNN>.log suffix. Every
+ * campaign's first cell is 0, so two models started in the same second claim the
+ * same name: the later one takes the next second.
+ */
+export async function openLaunchLog(dir, variant, sequenceIndex) {
+  for (;;) {
+    const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "");
+    const logPath = join(dir, `${variant}-cell-${stamp}-s${String(sequenceIndex).padStart(4, "0")}.log`);
+    try {
+      return { logPath, fh: await open(logPath, "ax") };
+    } catch (err) {
+      if (err?.code !== "EEXIST") throw err;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1005 - (Date.now() % 1000)));
+  }
 }
 
 /**

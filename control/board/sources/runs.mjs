@@ -67,8 +67,7 @@ import {
   LIVE_STREAM_FILENAME,
 } from "./_runtime.mjs";
 import { readV2Cost } from "./cost.mjs";
-import { readRunState } from "../../runstate.mjs";
-import { readBatch } from "../../batch.mjs";
+import { treeCells } from "../lib/tree-cells.mjs";
 import { listCampaignDirs, listCellDirs, listLiveCampaignDirs } from "../../tree.mjs";
 
 export const id = "runs";
@@ -287,93 +286,24 @@ function livePlayPair(runsRoot, livePath) {
 export async function read(ctx) {
   const bases = [];
 
-  // ── CURRENT-TREE CELLS ── the same enumeration sources/cells.mjs uses,
-  // mirrored (not called — one read of each artifact, never two): the durable
-  // run state, then the active campaign's batch record for the verdicts.
-  const state = await readRunState({ runsRoot: ctx.runsRoot });
-  const live = Array.isArray(state?.runs) ? state.runs : [];
-  const ended = Array.isArray(state?.ended) ? state.ended : [];
-  const endedByIndex = new Map();
-  for (const e of ended) {
-    if (Number.isFinite(e?.sequence_index)) endedByIndex.set(e.sequence_index, e);
-  }
-
-  let runDir = live[0]?.run_dir ?? state?.run_dir ?? null;
-  if (!runDir) {
-    try {
-      const dirs = await listLiveCampaignDirs(ctx.runsRoot);
-      runDir = dirs.length ? dirs[dirs.length - 1].relative : null;
-    } catch {
-      runDir = null;
-    }
-  }
-
-  let batch = null;
-  if (runDir) {
-    try {
-      batch = await readBatch(join(ctx.runsRoot, runDir));
-    } catch {
-      batch = null;
-    }
-  }
-  const batchByIndex = new Map();
-  for (const r of batch?.runs ?? []) {
-    if (Number.isFinite(r?.sequence_index)) batchByIndex.set(r.sequence_index, r);
-  }
-
-  const seen = new Set();
-  for (const r of live) {
-    const idx = r.sequence_index;
-    if (idx !== null && idx !== undefined) seen.add(idx);
-    const livePath = await cellLiveStreamPath(ctx.runsRoot, { run_dir: r.run_dir ?? null, sequence_index: idx ?? null });
+  // ── CURRENT-TREE CELLS ── the enumeration sources/cells.mjs uses too: every
+  // live run and every one that ended, with the model its launch record names.
+  const { runDir, cells: named } = await treeCells(ctx.runsRoot);
+  for (const { run_dir, sequence_index, live, ended } of named) {
+    const livePath = await cellLiveStreamPath(ctx.runsRoot, { run_dir, sequence_index });
     const play = livePlayPair(ctx.runsRoot, livePath);
+    const rec = live ?? ended;
     bases.push({
-      sequence_index: idx ?? null,
-      run_dir: r.run_dir ?? null,
+      sequence_index,
+      run_dir,
       benchmark_id: play.benchmark_id,
       cell: play.cell,
-      model: r.model ?? null,
-      variant: r.variant ?? null,
-      running: true,
+      model: rec?.model ?? null,
+      variant: rec?.variant ?? (live ? null : "a"),
+      running: live !== null,
       sort_key: null, // filled below, once the active tree id is known
       live_path: livePath,
     });
-  }
-  for (const [idx] of batchByIndex) {
-    if (seen.has(idx)) continue;
-    const e = endedByIndex.get(idx);
-    const livePath = await cellLiveStreamPath(ctx.runsRoot, { run_dir: e?.run_dir ?? runDir, sequence_index: idx });
-    const play = livePlayPair(ctx.runsRoot, livePath);
-    bases.push({
-      sequence_index: idx,
-      run_dir: e?.run_dir ?? runDir,
-      benchmark_id: play.benchmark_id,
-      cell: play.cell,
-      model: e?.model ?? null,
-      variant: e?.variant ?? "a",
-      running: false,
-      sort_key: null,
-      live_path: livePath,
-    });
-  }
-  for (const e of ended) {
-    const idx = e?.sequence_index;
-    if (!Number.isFinite(idx)) continue;
-    if (seen.has(idx) || batchByIndex.has(idx)) continue;
-    const livePath = await cellLiveStreamPath(ctx.runsRoot, { run_dir: e.run_dir ?? runDir, sequence_index: idx });
-    const play = livePlayPair(ctx.runsRoot, livePath);
-    bases.push({
-      sequence_index: idx,
-      run_dir: e.run_dir ?? runDir,
-      benchmark_id: play.benchmark_id,
-      cell: play.cell,
-      model: e.model ?? null,
-      variant: e.variant ?? "a",
-      running: false,
-      sort_key: null,
-      live_path: livePath,
-    });
-    seen.add(idx);
   }
 
   // ── LIVE-ROOT CAMPAIGNS ── every campaign the run state did not name, from

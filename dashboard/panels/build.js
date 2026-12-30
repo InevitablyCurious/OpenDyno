@@ -89,6 +89,9 @@ let port = null;
 let playUrl = null;
 /** The graded round the framed build is (control/play.mjs latestGraded). */
 let playAttempt = null;
+/** The card whose build the operator started by hand, or null: that one is
+ *  stopped on leaving it. A live run's own build is the control plane's to run. */
+let handStarted = null;
 /** Kills the sequence's in-flight fetches on teardown. */
 let abort = null;
 /** Interval/timeout ids owned by this panel; teardown clears every one. */
@@ -157,7 +160,7 @@ function onBuildClick(e) {
     // a fresh port, so the cached boot-time url can go dead while the card
     // still shows the build. GET /api/play is read-only; never re-POST play/start.
     void (async () => {
-      const playing = await fetchPlaying();
+      const playing = await fetchPlaying(currentCard);
       if (playing?.url) {
         pid = playing.pid ?? null;
         port = playing.port ?? null;
@@ -183,7 +186,7 @@ function onBuildClick(e) {
     // the model's working copy (the operator, 2026-10-18: with the pause panel
     // gone, OPEN is how the operator reaches it).
     void (async () => {
-      const url = (await fetchHeld()) ?? (await fetchPlaying())?.url;
+      const url = (await fetchHeld(currentCard)) ?? (await fetchPlaying(currentCard))?.url;
       if (url) window.open(url, "_blank", "noopener");
     })();
     return;
@@ -199,7 +202,7 @@ async function followLive(card, key) {
   if (followBusy || busy) return;
   followBusy = true;
   try {
-    const p = await fetchPlaying();
+    const p = await fetchPlaying(card);
     if (!p?.url || p.run !== card.benchmark_id || p.cell !== card.cell) return;
     if (!currentCard || `${currentCard.run_dir}::${currentCard.sequence_index}` !== key || activeTab !== "live") return;
     if (p.pid === pid && p.url === playUrl && (p.attempt ?? null) === playAttempt && key === loadedKey) return;
@@ -215,13 +218,12 @@ async function followLive(card, key) {
   }
 }
 
-/** GET /api/play → the current running play server {pid,port,url,…}, or null.
- *  Same-origin literal (panel-fetch-wiring); read-only, cache-control no-store. */
-/** GET /api/hold → the paused build's url while a pause is held, else null.
- *  Same-origin literal (panel-fetch-wiring); read-only. */
-async function fetchHeld() {
+/** GET /api/hold → the paused build's url while THIS run's pause is held, else
+ *  null. Same-origin literal (panel-fetch-wiring); read-only. */
+async function fetchHeld(card) {
+  if (!card) return null;
   try {
-    const res = await fetch("/api/hold");
+    const res = await fetch(`/api/hold?run_dir=${encodeURIComponent(card.run_dir)}`);
     const data = res.ok ? await res.json().catch(() => null) : null;
     return data?.status === "held" && data.url ? data.url : null;
   } catch {
@@ -229,9 +231,13 @@ async function fetchHeld() {
   }
 }
 
-async function fetchPlaying() {
+/** GET /api/play → THIS run's running play server {pid,port,url,…}, or null:
+ *  several runs have theirs up at once. Same-origin literal
+ *  (panel-fetch-wiring); read-only, cache-control no-store. */
+async function fetchPlaying(card) {
+  if (!card?.benchmark_id || !card.cell) return null;
   try {
-    const res = await fetch("/api/play");
+    const res = await fetch(`/api/play?run=${encodeURIComponent(card.benchmark_id)}&cell=${encodeURIComponent(card.cell)}`);
     const data = res.ok ? await res.json().catch(() => null) : null;
     return data?.playing ?? null;
   } catch {
@@ -419,10 +425,9 @@ export function paintBuild(view) {
   // cursor, and abort the previous tick's still-in-flight fetch.
   if (key === preparedKey) return;
 
-  // Selection changed: tear the old game down — ONLY when one is up, since
-  // teardown POSTs /api/play/stop and an unbooted page load must stay
-  // write-free — auto-fetch the new prose (read-only), and offer the load
-  // affordance. The game itself boots ONLY on the operator's click.
+  // Selection changed: tear the old game down — ONLY when one is up —
+  // auto-fetch the new prose (read-only), and offer the load affordance. The
+  // game itself boots ONLY on the operator's click.
   busy = true;
   void (async () => {
     // Run-switch reset: the prepare/boot paths below always paint the LIVE
@@ -470,12 +475,19 @@ async function teardown() {
   // have swapped the section since the last paint. A no-op when the frame
   // already shows the fallback (no .build-host), so the fallback survives.
   document.querySelector(".build-frame .build-host")?.replaceChildren();
-  try {
-    // Idempotent, bodyless (control/routes/tree.mjs). Awaited here — the boot
-    // path wants the old server reaped before startPlay spawns the new one.
-    await fetch("/api/play/stop", { method: "POST" });
-  } catch {
-    // Control plane unreachable: nothing more to do — startPlay reaps anyway.
+  if (handStarted) {
+    try {
+      // Idempotent (control/routes/tree.mjs). Awaited here — the boot path wants
+      // the old server gone before startPlay spawns the new one.
+      await fetch("/api/play/stop", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ run: handStarted.benchmark_id, cell: handStarted.cell }),
+      });
+    } catch {
+      // Control plane unreachable: nothing more to do — startPlay retires it anyway.
+    }
+    handStarted = null;
   }
   loadedKey = null;
   bootedAt = null;
@@ -691,6 +703,7 @@ async function startGame(card, key, signal) {
     port = data.port ?? null;
     playUrl = data.url;
     playAttempt = data.attempt ?? null;
+    handStarted = card.status === "live" ? null : card;
     paintFrame(data.url);
     loadedKey = key;
     bootedAt = Date.now();

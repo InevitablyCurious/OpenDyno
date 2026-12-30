@@ -89,13 +89,20 @@ export async function reapPlayContainers(benchRoot) {
   }
 }
 
-/** The play server running right now, or null. Read from the registry. */
-export function playStatus(benchRoot) {
+/** The name a build is played under: `<benchmark id>::<cell>`. */
+export const playName = (run, cell) => `${run}::${cell}`;
+
+/**
+ * The play server running right now, or null: the newest one, or the one of
+ * `name`. Every live run has its own (livebuild.mjs). Read from the registry.
+ */
+export function playStatus(benchRoot, name = null) {
   // A server is reported only once it has answered: one still booting is not yet
   // something to frame, and the one it replaces keeps running until it does.
-  const rows = listServers(benchRoot).filter((r) => r.kind === PLAY_KIND && r.ready === true);
+  const rows = listServers(benchRoot).filter(
+    (r) => r.kind === PLAY_KIND && r.ready === true && (name === null || r.pid === name),
+  );
   if (rows.length === 0) return null;
-  // Newest wins; startPlay reaps before starting.
   rows.sort((a, b) => String(b.started_at).localeCompare(String(a.started_at)));
   const r = rows[0];
   return {
@@ -110,23 +117,24 @@ export function playStatus(benchRoot) {
 }
 
 /**
- * Stop whatever is being played. Idempotent; "nothing was running" is a result.
- * `stopped` counts containers removed (a session is two: candidate + forwarder),
- * `pruned` counts registry records dropped.
+ * Stop whatever is being played, or only the build of `name`. Idempotent;
+ * "nothing was running" is a result. `stopped` counts containers removed (a
+ * session is two: candidate + forwarder), `pruned` counts registry records dropped.
  */
-export async function stopPlay(benchRoot) {
-  const res = await playContainer(["reap", "--owner", "control"], benchRoot);
+export async function stopPlay(benchRoot, name = null) {
+  const res = await playContainer(
+    name === null ? ["reap", "--owner", "control"] : ["stop", "--name", name],
+    benchRoot,
+  );
   const pruned = [];
   for (const rec of listServers(benchRoot)) {
-    if (rec.kind !== PLAY_KIND) continue;
+    if (rec.kind !== PLAY_KIND || (name !== null && rec.pid !== name)) continue;
     deregisterServer(rec.pid, benchRoot);
     pruned.push(rec);
   }
-  return {
-    ok: true,
-    stopped: res?.removed_containers?.length ?? 0,
-    pruned: pruned.length,
-  };
+  // One name's stop lists its network beside its two containers.
+  const gone = res?.removed_containers ?? (res?.removed ?? []).filter((n) => n !== res.network);
+  return { ok: true, stopped: gone.length, pruned: pruned.length };
 }
 
 function sleep(ms) {
@@ -204,8 +212,11 @@ export function latestGraded(cellDir) {
  *   registry_failed  it could not be recorded, so it was stopped, not played
  *   port_ignored     RETIRED from this path: the candidate binds 8002 inside its
  *                    own container, so it can no longer squat a host port.
+ *
+ * `retire` says which of the other builds playing this one replaces, once it
+ * answers; by default all of them.
  */
-export async function startPlay({ runsRoot, benchRoot, run, cell }) {
+export async function startPlay({ runsRoot, benchRoot, run, cell, retire = () => true }) {
   const cellDir = resolveCellDir(runsRoot, run, cell);
   if (!cellDir) {
     return refuse("invalid_run", "run or cell identifier is invalid");
@@ -224,9 +235,9 @@ export async function startPlay({ runsRoot, benchRoot, run, cell }) {
 
   // The session identity, and the name the module names everything from: its
   // containers, its network, and this registry record.
-  const name = `${run}::${cell}`;
-  // One at a time, but the one running keeps running until the new one answers:
-  // a build that will not boot must not take the working one down with it.
+  const name = playName(run, cell);
+  // What it replaces keeps running until it answers: a build that will not boot
+  // must not take the working one down with it.
   const started = await playContainer(
     ["start", "--name", name, "--worktree", worktree, "--owner", "control", "--cell", cell],
     benchRoot,
@@ -284,9 +295,13 @@ export async function startPlay({ runsRoot, benchRoot, run, cell }) {
         // reported, never refused.
         const page = await probePage(url);
         const seam = await probeDebugSeam(url);
-        // Answering: mark it ready, then retire every other play server.
+        // Answering: mark it ready, then retire what it replaces.
         registerServer({ ...record_, ready: true }, benchRoot);
-        await reapServers({ kind: PLAY_KIND, except: name }, benchRoot);
+        for (const rec of listServers(benchRoot)) {
+          if (rec.kind === PLAY_KIND && rec.pid !== name && retire(rec)) {
+            await reapServers({ kind: PLAY_KIND, only: rec.pid }, benchRoot);
+          }
+        }
         return { ok: true, url, port, pid: name, run, cell, attempt: graded.attempt, ...page, ...seam };
       }
     } catch {

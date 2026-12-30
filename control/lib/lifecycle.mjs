@@ -1,10 +1,8 @@
 // CONTROL PLANE — RUN LIFECYCLE: the default run folder for run-scoped reads,
-// the watch on services that announce nothing, and the stop path. Stop is
-// PER RUN: the run ledger (../run-ledger.mjs) holds every launch this control
-// plane spawned, and a stop always targets ONE identified run — by run id, or
-// the single live run when exactly one is live and no id was given. The
-// mutable counterWatch lives in ../state.mjs behind accessors (ESM import
-// bindings are read-only).
+// the watch on services that announce nothing, and the stop path. A stop is
+// about ONE run (stopTarget): the one named by its address, or the only live one
+// when none is named. Only a tree reset stops them all. The mutable counterWatch
+// lives in ../state.mjs behind accessors (ESM import bindings are read-only).
 
 import { execFile } from "node:child_process";
 import { promises as fs } from "node:fs";
@@ -146,8 +144,34 @@ export async function planStop(runs, {
   return { targets: [...targets.values()], scanFailed };
 }
 
+/** A run's address, the key every per-cell read uses. */
+export const runAddress = (r) => `${r.run_dir}::${r.sequence_index}`;
+
 /**
- * Stop EVERY live run — a single cell or a whole concurrent batch. SIGINT,
+ * The one run a stop is about, `{ run }`, or why there is none, `{ code, reason }`:
+ * the run named by its address, else the only live one. With several going, no
+ * name is a refusal: a stop never guesses, and never takes them all.
+ */
+export function stopTarget(runs, cell = null) {
+  if (!runs.length) return { code: "no_run_in_flight", reason: "there is no run going to stop" };
+  if (cell) {
+    const run = runs.find((r) => runAddress(r) === cell);
+    return run ? { run } : { code: "run_not_live", reason: `${cell} is not going any more; nothing was stopped` };
+  }
+  if (runs.length === 1) return { run: runs[0] };
+  return {
+    code: "which_run",
+    reason: `${runs.length} runs are going: name the one to stop (cell = ${runs.map(runAddress).join(" | ")})`,
+  };
+}
+
+/** Stop EVERY live run: the tree reset's path. */
+export async function stopAll() {
+  return stopRuns((await readRunState({ runsRoot: RUNS_ROOT })).runs ?? []);
+}
+
+/**
+ * Stop these runs, and no other. SIGINT,
  * not SIGTERM: each harness then runs its own teardown (cell, egress sidecar,
  * session-db volume); SIGTERM skips it and leaks containers. A docker sweep
  * afterwards removes anything a teardown missed — scoped to each run's own
@@ -156,9 +180,7 @@ export async function planStop(runs, {
  * harness/process_reaper.py documents). No live run is a quiet no-op (the
  * reset path calls this unconditionally). Returns what it did.
  */
-export async function stopAll() {
-  const state = await readRunState({ runsRoot: RUNS_ROOT });
-  const runs = state.runs ?? [];
+export async function stopRuns(runs) {
   if (!runs.length) return { runs: 0, signalled: 0, still_alive: 0 };
 
   const { targets, scanFailed } = await planStop(runs);
@@ -188,9 +210,9 @@ export async function stopAll() {
 
   // The TUI mirror is the control plane's own `opencode attach` child, so no
   // harness teardown owns it; left alive it keeps animating a stopped cell's
-  // terminal as live.
+  // terminal as live. The other runs' mirrors stay up.
   try {
-    tui.shutdown();
+    for (const r of runs) tui.notRunning(runAddress(r), null);
   } catch (err) {
     console.error(`[stop] tui mirror teardown failed (stop proceeds): ${err?.message ?? err}`);
   }

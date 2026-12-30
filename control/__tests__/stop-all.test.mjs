@@ -9,7 +9,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { planStop } from "../lib/lifecycle.mjs";
+import { planStop, stopTarget } from "../lib/lifecycle.mjs";
 
 const run = (seq, over = {}) => ({ run_id: null, pid: null, run_dir: "r/camp", sequence_index: seq, ...over });
 
@@ -46,4 +46,27 @@ test("a failed scan is reported, not read as an empty machine", async () => {
   const out = await planStop([run(0)], { ledger: () => null, alive: () => false, scan: async () => null });
   assert.equal(out.scanFailed, true);
   assert.deepEqual(out.targets, []);
+});
+
+test("a stop is about one run: the one named, or the only one there is", () => {
+  const a = run(0, { run_dir: "t/model-a" });
+  const b = run(0, { run_dir: "t/model-b" });
+  assert.equal(stopTarget([a, b], "t/model-b::0").run, b, "same sequence index, another model");
+  assert.equal(stopTarget([a]).run, a, "one run needs no name");
+  // The board's STOP took every run there was; nobody asked for that.
+  assert.equal(stopTarget([a, b]).code, "which_run");
+  assert.match(stopTarget([a, b]).reason, /2 runs are going: name the one to stop .*t\/model-a::0 \| t\/model-b::0/);
+  assert.equal(stopTarget([a], "t/model-b::0").code, "run_not_live", "a named run that has ended is never swapped for another");
+  assert.equal(stopTarget([], null).code, "no_run_in_flight");
+});
+
+test("stopping one of three signals that one harness and no other", async () => {
+  const ids = { a: { pid: 10 }, b: { pid: 11 }, c: { pid: 12 } };
+  const runs = Object.keys(ids).map((k) => run(0, { run_id: k, run_dir: `t/model-${k}` }));
+  const { targets } = await planStop([stopTarget(runs, "t/model-b::0").run], {
+    ledger: (id) => ids[id],
+    alive: () => true,
+    scan: async () => { throw new Error("no scan needed"); },
+  });
+  assert.deepEqual(targets, [{ pid: 11, pgid: 11, own: true }]);
 });

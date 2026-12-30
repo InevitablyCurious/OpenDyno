@@ -16,7 +16,8 @@ import {
 import { listBackups, restoreBackup } from "../backups.mjs";
 import { readDevMode } from "../devmode.mjs";
 import { listRunCells, readCheckpointIndex, readDiffText } from "../history.mjs";
-import { playStatus, startPlay, stopPlay } from "../play.mjs";
+import { liveCells } from "../livebuild.mjs";
+import { playName, playStatus, startPlay, stopPlay } from "../play.mjs";
 import { deleteRun, planRunDelete } from "../rundelete.mjs";
 import { readRunState, cellDirForRun } from "../runstate.mjs";
 import { BENCH_ROOT, RUNS_ROOT } from "../state.mjs";
@@ -321,11 +322,13 @@ export const routes = [
 
   {
     // ── GET /api/play ── what is playing, from the server registry (a play server
-    // outlives a control-plane restart).
+    // outlives a control-plane restart): the newest, or `?run=&cell=`'s own.
     method: "GET",
     path: "/api/play",
     async handle(req, res, url) {
-      sendJson(res, 200, { ok: true, playing: playStatus(BENCH_ROOT) });
+      const run = url.searchParams.get("run");
+      const cell = url.searchParams.get("cell");
+      sendJson(res, 200, { ok: true, playing: playStatus(BENCH_ROOT, run && cell ? playName(run, cell) : null) });
       return;
     },
   },
@@ -333,15 +336,18 @@ export const routes = [
   {
     // ── POST /api/play/start ── boot a built result for a person to play (see
     // play.mjs). Allowed during a run: play uses a free port, never the grader's.
+    // One such build at a time; the live runs keep theirs.
     method: "POST",
     path: "/api/play/start",
     async handle(req, res, url) {
       const body = JSON.parse((await readBody(req)) || "{}");
+      const live = new Set((await liveCells(RUNS_ROOT)).map((c) => c.name));
       const r = await startPlay({
         runsRoot: RUNS_ROOT,
         benchRoot: BENCH_ROOT,
         run: body?.run,
         cell: body?.cell,
+        retire: (rec) => !live.has(rec.pid),
       });
       if (r.ok) sendJson(res, 200, r);
       else sendJson(res, r.status ?? 400, { ok: false, code: r.code, reason: r.reason });
@@ -350,11 +356,14 @@ export const routes = [
   },
 
   {
-    // ── POST /api/play/stop ── idempotent.
+    // ── POST /api/play/stop ── the build named by `{run, cell}`, or everything
+    // playing. Idempotent.
     method: "POST",
     path: "/api/play/stop",
     async handle(req, res, url) {
-      sendJson(res, 200, await stopPlay(BENCH_ROOT));
+      const body = JSON.parse((await readBody(req)) || "{}");
+      const name = body?.run && body?.cell ? playName(body.run, body.cell) : null;
+      sendJson(res, 200, await stopPlay(BENCH_ROOT, name));
       return;
     },
   },

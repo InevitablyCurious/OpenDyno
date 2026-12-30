@@ -8,6 +8,7 @@ derivations, which would resolve to ``scripts/`` from inside the package.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 from datetime import datetime, timezone
@@ -91,6 +92,19 @@ def _runs_root_from_args(args: argparse.Namespace) -> Path:
 _LAUNCH_LOG = re.compile(r"^(?P<variant>[a-z]+)-cell-(?P<stamp>\d{8}T\d{6})")
 
 
+def _logs_in_use(runs_root: Path) -> set[str]:
+    """The log names of launches still going, by the control plane's own records."""
+    names: set[str] = set()
+    for path in (runs_root / "launches").glob("*.json"):
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if record.get("finished") is False and record.get("log_path"):
+            names.add(Path(record["log_path"]).name)
+    return names
+
+
 def _prune_runs_retention(runs_root: Path, *, keep: int = 2) -> dict[str, Any]:
     """Prune accumulated launch logs under ``runs/``, keeping the newest ``keep``
     LAUNCHES — every log of a kept launch, never a subset of one.
@@ -101,6 +115,10 @@ def _prune_runs_retention(runs_root: Path, *, keep: int = 2) -> dict[str, Any]:
     (2026-09-23: 6 of 8). The control plane finds running cells through those
     logs, so the board went blind — no cells, no feed, no TUI — while the cells
     ran on. A log that does not parse as a launch log is its own launch.
+
+    Runs of several models go side by side, each its own launch, so the newest
+    two are not all that is going: a launch still in flight keeps its log,
+    however old.
 
     Retention controls LOG FILES ONLY. Session DBs and archived run directories
     are extraction substrate and are never deleted by this policy, including for
@@ -124,9 +142,10 @@ def _prune_runs_retention(runs_root: Path, *, keep: int = 2) -> dict[str, Any]:
             key=lambda logs: max(p.stat().st_mtime for p in logs),
             reverse=True,
         )
+        in_use = _logs_in_use(runs_root)
         for idx, logs in enumerate(newest_first):
             for path in sorted(logs):
-                if idx < keep:
+                if idx < keep or path.name in in_use:
                     summary["kept"].append(path.name)
                     continue
                 path.unlink()

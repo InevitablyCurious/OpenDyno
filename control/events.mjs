@@ -274,7 +274,8 @@ export class EventRing {
     this.admitted = new Set();
   }
 
-  push(raw) {
+  /** `runDir` is the run the frame came from: its row is saved there. */
+  push(raw, runDir = null) {
     this.total += 1;
     const ev = mapEvent(raw);
     if (!ev) {
@@ -288,7 +289,7 @@ export class EventRing {
     this.last_event_at = Date.now();
     this.items.push(ev);
     this._trim();
-    this.sink?.enqueue(ev);
+    this.sink?.enqueue(ev, runDir);
     return ev;
   }
 

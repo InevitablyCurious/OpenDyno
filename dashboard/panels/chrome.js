@@ -6,7 +6,8 @@
 // names only what was measured — never FAILED or DEAD. The reach banner explains
 // a dead STOP before anyone clicks it.
 
-import { esc, dur, nul, controlReachability } from "../board.js";
+import { cellKey, esc, dur, nul, controlReachability } from "../board.js";
+import { activeCell } from "./cells.js";
 // STOP renders here; its state and protocol live in runstart.js.
 import { stopState } from "./runstart.js";
 // The tools menu is last: it is not part of the measurement.
@@ -103,7 +104,7 @@ export function renderTopbar(board, { stale, lastError }) {
     <span class="vr"></span>
     ${state}
     ${devModeMark}
-    ${stopSlot(r, reach)}
+    ${stopSlot(r, reach, cellKey(activeCell(board)))}
     <span class="spacer"></span>
     ${feed}
     <a class="histnav" href="/history" aria-label="Run history">history</a>
@@ -113,18 +114,18 @@ export function renderTopbar(board, { stale, lastError }) {
 }
 
 /**
- * STOP, only while a cell is in flight. Both legs render here, so the
- * confirmation appears where the button was pressed. The server's restatement
- * is shown verbatim.
+ * STOP, only while the cell on screen is in flight, and only for that one: runs
+ * go side by side. Both legs render here, so the confirmation appears where the
+ * button was pressed. The server's restatement is shown verbatim.
  */
-function stopSlot(run, reach) {
+function stopSlot(run, reach, cell) {
   const live = run?.state === "running" || run?.state === "stalled";
   if (!live) return "";
   if (!reach.ok) {
     return `<button class="tb-stop" disabled title="${esc(reach.reason)}">STOP</button>`;
   }
 
-  const s = stopState();
+  const s = stopState(cell);
   if (!s.armed) {
     return `
       <button class="tb-stop" data-stop-open="1" ${s.busy ? "disabled" : ""}>${
@@ -177,7 +178,7 @@ export function renderProvenance(board) {
     <span>${bit("seed", p.seed)}</span>
     <span>clock: harness wall, not agent-reported</span>
     <span class="spacer"></span>
-    <span>serial by contract — one session, one cell, HTTP 409 on overlap</span>
+    <span>one run per model at a time — different models go side by side</span>
     <span>${renderSourceHealth(board)}</span>
   </div>`;
 }

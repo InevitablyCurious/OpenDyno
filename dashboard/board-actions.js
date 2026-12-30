@@ -6,7 +6,8 @@
 // clicked (the board can lose the control plane between render and click);
 // dom-patch.test.mjs pins that.
 
-import { board, render, controlReachability, nul, resubscribe } from "./board.js";
+import { board, cellKey, render, controlReachability, nul, resubscribe } from "./board.js";
+import { activeCell } from "./panels/cells.js";
 import { armReset, commitReset } from "./panels/treereset.js";
 import { loadRouters, saveRouterKey } from "./panels/routers.js";
 import { setDevMode, isDevModeBusy } from "./panels/devmode.js";
@@ -20,7 +21,7 @@ export async function doPreviewStop() {
   const reach = controlReachability(board);
   if (!reach.ok) { console.error(`stop unavailable — ${reach.code}`); render(); return; }
   render();
-  await previewStop();
+  await previewStop(cellKey(activeCell(board)));
   render();
 }
 

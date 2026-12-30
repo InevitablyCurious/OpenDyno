@@ -1,109 +1,113 @@
-// The live-build loop: boots the cell in flight's newest GRADED round, again
-// when a newer round is graded, never the working copy, and never a build
-// somebody started by hand during the run.
+// The live-build loop: boots every cell in flight's newest GRADED round, again
+// when a newer round is graded, never the working copy; runs side by side have
+// their builds side by side; and a build somebody started by hand during a run is
+// left alone.
 
 import assert from "node:assert/strict";
 import test from "node:test";
 
 import { livebuildTick, MIN_BOOT_GAP_MS } from "./livebuild.mjs";
 
-const LIVE = { benchmarkId: "t1", cell: "variantA/cell-0000", cellDir: "/c", startedAt: 1_000 };
+const cell = (model, startedAt = 1_000) => ({ name: `t1::${model}`, run: "t1", cell: model, cellDir: `/${model}`, startedAt });
+const A = cell("a");
+const B = cell("b", 2_000);
 
-function rig({ attempt = 1, now = 100_000, playing = null, live = LIVE, bootOk = true } = {}) {
-  const calls = [];
-  const r = { attempt, now, playing, live, calls };
+/** `playing` is the registry: name -> { pid, started_at }. */
+function rig({ live = [A], attempts = { "/a": 1, "/b": 1 }, playing = {}, bootOk = true } = {}) {
+  const r = { now: 100_000, live, attempts, playing, boots: [], stops: [], bootOk };
   r.deps = {
     now: () => r.now,
     log: () => {},
-    liveCell: async () => r.live,
-    graded: () => (r.attempt === null ? null : { attempt: r.attempt, tree: `/c/checkpoints/cp-0${r.attempt}/tree` }),
-    stop: async () => {
-      calls.push({ stop: true });
-      r.playing = null;
-    },
-    playing: () => r.playing,
-    boot: async (a) => {
-      calls.push(a);
-      if (bootOk) r.playing = { run: a.run, cell: a.cell, started_at: new Date(r.now).toISOString() };
-      return bootOk ? { ok: true } : { ok: false, code: "boot_failed" };
+    liveCells: async () => r.live,
+    graded: (dir) => (r.attempts[dir] ? { attempt: r.attempts[dir], tree: `${dir}/checkpoints/tree` } : null),
+    playing: (name) => r.playing[name] ?? null,
+    stop: async (name) => { r.stops.push(name); delete r.playing[name]; },
+    boot: async ({ run, cell: c, retire }) => {
+      const name = `${run}::${c}`;
+      r.boots.push(name);
+      if (!r.bootOk) return { ok: false, code: "boot_failed" };
+      r.playing[name] = { pid: name, started_at: new Date(r.now).toISOString() };
+      for (const rec of Object.values(r.playing)) if (rec.pid !== name && retire(rec)) delete r.playing[rec.pid];
+      return { ok: true, port: 1 };
     },
   };
   return r;
 }
 
-const fresh = () => ({ key: null, at: 0, attempt: null, ok: false });
-
-test("no cell in flight: nothing happens", async () => {
-  const r = rig({ live: null });
-  assert.equal(await livebuildTick(r.deps, fresh()), "idle");
-  assert.equal(r.calls.length, 0);
-});
-
-test("before the first round is graded there is nothing to show", async () => {
-  const r = rig({ attempt: null });
-  assert.equal(await livebuildTick(r.deps, fresh()), "idle");
-  assert.equal(r.calls.length, 0);
+test("no cell in flight, or none graded yet: nothing is booted", async () => {
+  const none = rig({ live: [] });
+  assert.deepEqual(await livebuildTick(none.deps, new Map()), {});
+  const young = rig({ attempts: {} });
+  assert.deepEqual(await livebuildTick(young.deps, new Map()), { "t1::a": "idle" });
+  assert.deepEqual([...none.boots, ...young.boots], []);
 });
 
 test("a graded round is booted, then left alone while the model works", async () => {
   const r = rig();
-  const memo = fresh();
-  assert.equal(await livebuildTick(r.deps, memo), "booted");
+  const memos = new Map();
+  assert.deepEqual(await livebuildTick(r.deps, memos), { "t1::a": "booted" });
   r.now += MIN_BOOT_GAP_MS * 10;
-  assert.equal(await livebuildTick(r.deps, memo), "waiting");
-  assert.equal(r.calls.length, 1);
+  assert.deepEqual(await livebuildTick(r.deps, memos), { "t1::a": "waiting" });
+  assert.equal(r.boots.length, 1);
+});
+
+test("runs side by side each have their own build up, and a new round of one leaves the other's alone", async () => {
+  const r = rig({ live: [B, A] });
+  const memos = new Map();
+  assert.deepEqual(await livebuildTick(r.deps, memos), { "t1::b": "booted", "t1::a": "booted" });
+  assert.deepEqual(Object.keys(r.playing).sort(), ["t1::a", "t1::b"], "the second boot did not take the first one down");
+  r.now += MIN_BOOT_GAP_MS + 1;
+  r.attempts["/a"] = 2;
+  assert.deepEqual(await livebuildTick(r.deps, memos), { "t1::b": "waiting", "t1::a": "booted" });
+  assert.deepEqual(r.boots, ["t1::b", "t1::a", "t1::a"]);
+  assert.deepEqual(Object.keys(r.playing).sort(), ["t1::a", "t1::b"]);
 });
 
 test("a newer graded round is booted, not faster than the gap", async () => {
   const r = rig();
-  const memo = fresh();
-  await livebuildTick(r.deps, memo);
-  r.attempt = 2;
-  assert.equal(await livebuildTick(r.deps, memo), "waiting");
+  const memos = new Map();
+  await livebuildTick(r.deps, memos);
+  r.attempts["/a"] = 2;
+  assert.deepEqual(await livebuildTick(r.deps, memos), { "t1::a": "waiting" });
   r.now += MIN_BOOT_GAP_MS + 1;
-  assert.equal(await livebuildTick(r.deps, memo), "booted");
-  assert.equal(memo.attempt, 2);
-  assert.equal(r.calls.length, 2);
+  assert.deepEqual(await livebuildTick(r.deps, memos), { "t1::a": "booted" });
+  assert.equal(memos.get("t1::a").attempt, 2);
 });
 
 test("a round that will not boot is not retried until a newer round is graded", async () => {
   const r = rig({ bootOk: false });
-  const memo = fresh();
-  assert.equal(await livebuildTick(r.deps, memo), "failed");
+  const memos = new Map();
+  assert.deepEqual(await livebuildTick(r.deps, memos), { "t1::a": "failed" });
   r.now += MIN_BOOT_GAP_MS * 5;
-  assert.equal(await livebuildTick(r.deps, memo), "waiting");
-  assert.equal(r.calls.length, 1);
+  assert.deepEqual(await livebuildTick(r.deps, memos), { "t1::a": "waiting" });
+  r.attempts["/a"] = 2;
+  assert.deepEqual(await livebuildTick(r.deps, memos), { "t1::a": "failed" });
+  assert.equal(r.boots.length, 2);
 });
 
 test("a stale build from before the run is replaced; one started by hand during it is not", async () => {
-  const stale = rig({ playing: { run: "old", cell: "c", started_at: new Date(500).toISOString() } });
-  assert.equal(await livebuildTick(stale.deps, fresh()), "booted");
-  const hand = rig({ playing: { run: "old", cell: "c", started_at: new Date(50_000).toISOString() } });
-  assert.equal(await livebuildTick(hand.deps, fresh()), "left_alone");
-  assert.equal(hand.calls.length, 0);
+  const at = (ms) => new Date(ms).toISOString();
+  const r = rig({ playing: { stale: { pid: "stale", started_at: at(500) }, hand: { pid: "hand", started_at: at(50_000) } } });
+  assert.deepEqual(await livebuildTick(r.deps, new Map()), { "t1::a": "booted" });
+  assert.deepEqual(Object.keys(r.playing).sort(), ["hand", "t1::a"]);
 });
 
 test("a build that died is booted again", async () => {
   const r = rig();
-  const memo = fresh();
-  await livebuildTick(r.deps, memo);
-  r.playing = null;
+  const memos = new Map();
+  await livebuildTick(r.deps, memos);
+  delete r.playing["t1::a"];
   r.now += MIN_BOOT_GAP_MS + 1;
-  assert.equal(await livebuildTick(r.deps, memo), "booted");
+  assert.deepEqual(await livebuildTick(r.deps, memos), { "t1::a": "booted" });
 });
 
-test("when the cell ends, the build this loop started is stopped; a hand-started one is not", async () => {
-  const r = rig();
-  const memo = fresh();
-  await livebuildTick(r.deps, memo);
-  r.live = null;
-  assert.equal(await livebuildTick(r.deps, memo), "idle");
-  assert.equal(r.calls.filter((c) => c.stop).length, 1);
-  assert.equal(memo.key, null);
-
-  const hand = rig({ playing: { run: "x", cell: "y", started_at: new Date(50_000).toISOString() } });
-  const m2 = fresh();
-  hand.live = null;
-  await livebuildTick(hand.deps, m2);
-  assert.equal(hand.calls.length, 0);
+test("when one cell ends, its build is stopped; the other run's and a hand-started one stay", async () => {
+  const r = rig({ live: [A, B], playing: { hand: { pid: "hand", started_at: new Date(50_000).toISOString() } } });
+  const memos = new Map();
+  await livebuildTick(r.deps, memos);
+  r.live = [B];
+  assert.deepEqual(await livebuildTick(r.deps, memos), { "t1::a": "ended", "t1::b": "waiting" });
+  assert.deepEqual(r.stops, ["t1::a"]);
+  assert.deepEqual(Object.keys(r.playing).sort(), ["hand", "t1::b"]);
+  assert.equal(memos.has("t1::a"), false);
 });

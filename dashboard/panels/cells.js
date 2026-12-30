@@ -8,8 +8,9 @@
 // four indistinguishable rows.
 //
 // What actually differs is outcome and health — so each run gets a card
-// carrying its identity (tree + sequence index), its status, and the
-// measurements it stated. The strip spans the CURRENT tree plus every
+// carrying its identity (model, then tree + sequence index: runs of several
+// models go side by side in one tree), its status, and the measurements it
+// stated. The strip spans the CURRENT tree plus every
 // ARCHIVED run (board.runs, built by control/board/sources/runs.mjs, newest
 // tree first); selecting a card re-renders the board beneath it against that
 // run. An archived run's per-cell view is not on the board: board.js fetches
@@ -116,6 +117,11 @@ function treeLabel(runDir) {
   return /^\d{9,11}$/.test(seg) ? seg.slice(-5) : clip(seg, 8);
 }
 
+/** "local-llm-proxy/fern-30b-a-bench" → "fern-30b-a-bench"; null stays null. */
+function modelName(model) {
+  return String(model ?? "").split("/").pop() || null;
+}
+
 /** Context tokens as the card states them: 262144 → "262k". */
 function compact(n) {
   return n >= 1000 ? `${Math.round(n / 1000)}k` : String(n);
@@ -163,13 +169,14 @@ function card(c, activeKey) {
   const on = cellKeyOf(c) === activeKey;
   const seq = Number.isInteger(c.sequence_index) ? `s${String(c.sequence_index).padStart(4, "0")}` : null;
   const tree = treeLabel(c.run_dir);
+  const model = modelName(c.model);
   const id = [tree, seq].filter(Boolean).map(esc).join("·") || nul("unnamed");
   return `
     <button class="cellcard${st.card ? ` ${st.card}` : ""}${on ? " on" : ""}" data-cell-pick="${esc(cellKeyOf(c))}"
             aria-pressed="${on ? "true" : "false"}" title="${esc(cellKeyOf(c))} — ${st.text}">
       <span class="cc-head">
         <span class="cc-dot ${st.dot}"></span>
-        <span class="cc-id">${id}</span>
+        ${model ? `<span class="cc-id">${esc(model)}</span><span class="cc-tree">${id}</span>` : `<span class="cc-id">${id}</span>`}
         <span class="cc-tag ${st.tag}">${st.text}</span>
       </span>
       <span class="cc-fields">

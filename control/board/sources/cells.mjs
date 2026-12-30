@@ -25,10 +25,8 @@
 
 import { join } from "node:path";
 import { readTail, parseJsonl, cellLiveStreamPath } from "./_runtime.mjs";
-import { readRunState } from "../../runstate.mjs";
-import { readBatch } from "../../batch.mjs";
+import { treeCells } from "../lib/tree-cells.mjs";
 import { countChunkPrompts } from "../../challenges.mjs";
-import { listLiveCampaignDirs } from "../../tree.mjs";
 
 export const id = "cells";
 export const fields = ["cells"];
@@ -106,155 +104,65 @@ function endedText(rec) {
 }
 
 export async function read(ctx) {
-  const state = await readRunState({ runsRoot: ctx.runsRoot });
-  const live = Array.isArray(state?.runs) ? state.runs : [];
-  // Durable ended records (readRunState): every cell that LAUNCHED and DIED,
-  // with the reason. The strip's death reasons come from here, never guessed.
-  const ended = Array.isArray(state?.ended) ? state.ended : [];
-  const endedByIndex = new Map();
-  for (const e of ended) {
-    if (Number.isFinite(e?.sequence_index)) endedByIndex.set(e.sequence_index, e);
-  }
-
-  // One batch per run_dir. A live cell names it directly; with nothing live
-  // the ACTIVE CAMPAIGN does.
-  //
-  // The strip is not a liveness indicator — it is how an operator moves
-  // between the runs of a batch, and that is most useful once the batch has
-  // FINISHED and there is something to compare. Deriving the dir from live
-  // cells alone made the whole strip disappear the moment the last cell
-  // ended, taking the finished batch's navigation with it.
-  let runDir = live[0]?.run_dir ?? state?.run_dir ?? null;
-  if (!runDir) {
-    try {
-      const dirs = await listLiveCampaignDirs(ctx.runsRoot);
-      // Newest campaign in the live tree; archived ones are already excluded.
-      runDir = dirs.length ? dirs[dirs.length - 1].relative : null;
-    } catch {
-      runDir = null;
-    }
-  }
-
-  let batch = null;
-  if (runDir) {
-    try {
-      // readBatch takes the ABSOLUTE run dir (batch.json sits inside it), not
-      // the runs-root-relative name the board passes around.
-      batch = await readBatch(join(ctx.runsRoot, runDir));
-    } catch {
-      // A batch that cannot be read is not an error on this surface — the live
-      // cells still render. The batch panel is where that failure belongs.
-      batch = null;
-    }
-  }
-
-  const scoredByIndex = new Map();
-  for (const r of batch?.runs ?? []) {
-    if (Number.isFinite(r?.sequence_index)) scoredByIndex.set(r.sequence_index, r);
-  }
-
+  // The strip is not a liveness indicator — it is how an operator moves between
+  // runs, and that is most useful once some have FINISHED and there is something
+  // to compare. So the ended ones are listed too (treeCells).
+  const { runDir, cells } = await treeCells(ctx.runsRoot);
   const total = await countChunkPrompts(
     process.env.BENCH_TASK_DIR || join(ctx.benchRoot, "task", "backgammon"),
   );
 
   const list = [];
-  const seen = new Set();
-
-  for (const r of live) {
-    const idx = r.sequence_index;
-    if (idx !== null && idx !== undefined) seen.add(idx);
-    const log = await readCellLog(r.log_path, ctx.runsRoot, { run_dir: r.run_dir, sequence_index: idx });
-    const rec = scoredByIndex.get(idx) ?? null;
-    list.push({
-      sequence_index: idx ?? null,
-      run_id: r.run_id ?? null,
-      run_dir: r.run_dir ?? null,
-      // The cell's own launch log: the per-cell sources read it by this path.
-      log_path: r.log_path ?? null,
-      session_id: r.session_id ?? null,
-      model: r.model ?? null,
-      variant: r.variant ?? null,
-      liveness: r.liveness ?? null,
-      running: r.running === true,
-      state: r.state ?? null,
-      terminal_status: r.terminal_status ?? null,
-      heartbeat_age_s: r.heartbeat_age_s ?? null,
-      elapsed_s: elapsed(r.started_at),
+  for (const { run_dir, sequence_index, live, ended, verdict } of cells) {
+    const rec = live ?? ended;
+    // The cell's own launch log: the per-cell sources read it by this path.
+    const log_path = rec?.log_path ?? null;
+    const log = await readCellLog(log_path, ctx.runsRoot, { run_dir, sequence_index });
+    const shared = {
+      sequence_index,
+      run_id: rec?.run_id ?? null,
+      run_dir,
+      log_path,
+      terminal_status: rec?.terminal_status ?? null,
+      elapsed_s: rec ? elapsed(rec.started_at) : null,
       phase: log.phase,
       chunk: { current: log.chunk, total },
       turns: log.turns,
       // From the batch record when it has one: the verdict, never re-derived.
-      scored: rec?.scored ?? null,
-      problems: rec?.problem_count ?? null,
-      void_reason: rec?.void_reason ?? null,
-    });
-  }
-
-  // Cells that have ENDED are still part of the batch and still worth opening —
-  // a void cell is where an operator finds out why it died. They carry no live
-  // record, so the verdict comes from the batch (the count, whether it scored,
-  // and why not) and the death itself from the durable ended record when one
-  // exists. A cell that ended WITHOUT scoring is void with its ended reason —
-  // the reason wins over a batch void reason. Anything neither source holds is
-  // null rather than guessed.
-  for (const [idx, rec] of scoredByIndex) {
-    if (seen.has(idx)) continue;
-    const endedRec = endedByIndex.get(idx);
-    const log = await readCellLog(endedRec?.log_path ?? null, ctx.runsRoot, { run_dir: endedRec?.run_dir ?? runDir, sequence_index: idx });
-    list.push({
-      sequence_index: idx,
-      run_id: endedRec?.run_id ?? null,
-      run_dir: endedRec?.run_dir ?? runDir,
-      log_path: endedRec?.log_path ?? null,
-      session_id: null,
-      model: endedRec?.model ?? null,
-      variant: endedRec?.variant ?? "a",
-      liveness: "ended",
-      running: false,
-      state: "complete",
-      terminal_status: endedRec?.terminal_status ?? null,
-      heartbeat_age_s: null,
-      elapsed_s: endedRec ? elapsed(endedRec.started_at) : null,
-      phase: log.phase,
-      chunk: { current: log.chunk, total },
-      turns: log.turns,
-      scored: rec?.scored === true ? true : (rec?.scored === false || endedRec ? false : null),
-      problems: rec?.problem_count ?? null,
-      // A scored cell is not void, however it exited.
-      void_reason: rec?.scored === true ? null : endedRec ? endedText(endedRec) : (rec?.void_reason ?? null),
-    });
-  }
-
-  // Ended cells with NO batch record at all — a cell that died before the batch
-  // ever scored it. The durable ended record is the only source, so it is the
-  // whole card: void, with the reason it ended.
-  for (const e of ended) {
-    const idx = e?.sequence_index;
-    if (!Number.isFinite(idx)) continue;
-    if (seen.has(idx) || scoredByIndex.has(idx)) continue;
-    const log = await readCellLog(e.log_path ?? null, ctx.runsRoot, { run_dir: e.run_dir ?? runDir, sequence_index: idx });
-    list.push({
-      sequence_index: idx,
-      run_id: e.run_id ?? null,
-      run_dir: e.run_dir ?? runDir,
-      log_path: e.log_path ?? null,
-      session_id: null,
-      model: e.model ?? null,
-      variant: e.variant ?? "a",
-      liveness: "ended",
-      running: false,
-      state: "complete",
-      terminal_status: e.terminal_status ?? null,
-      heartbeat_age_s: null,
-      elapsed_s: elapsed(e.started_at),
-      phase: log.phase,
-      chunk: { current: log.chunk, total },
-      turns: log.turns,
-      scored: false,
-      problems: null,
-      void_reason: endedText(e),
-    });
-    seen.add(idx);
+      problems: verdict?.problem_count ?? null,
+    };
+    list.push(
+      live
+        ? {
+            ...shared,
+            session_id: live.session_id ?? null,
+            model: live.model ?? null,
+            variant: live.variant ?? null,
+            liveness: live.liveness ?? null,
+            running: live.running === true,
+            state: live.state ?? null,
+            heartbeat_age_s: live.heartbeat_age_s ?? null,
+            scored: verdict?.scored ?? null,
+            void_reason: verdict?.void_reason ?? null,
+          }
+        : {
+            // An ENDED cell is still worth opening: a void one is where an operator
+            // finds out why it died. The verdict comes from the batch, the death from
+            // its launch record, whose reason wins over a batch void reason. A cell
+            // that ended WITHOUT scoring is void; a scored one is not, however it
+            // exited. Anything neither holds is null rather than guessed.
+            ...shared,
+            session_id: null,
+            model: ended?.model ?? null,
+            variant: ended?.variant ?? "a",
+            liveness: "ended",
+            running: false,
+            state: "complete",
+            heartbeat_age_s: null,
+            scored: verdict?.scored === true ? true : verdict?.scored === false || ended ? false : null,
+            void_reason: verdict?.scored === true ? null : ended ? endedText(ended) : (verdict?.void_reason ?? null),
+          },
+    );
   }
 
   list.sort((a, b) => (a.sequence_index ?? 0) - (b.sequence_index ?? 0));

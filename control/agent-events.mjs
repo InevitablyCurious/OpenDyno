@@ -67,38 +67,39 @@ function tallyKinds(rows) {
   return counts;
 }
 
-// The buffered sink: every pushed agent event is queued and appended to the
-// active run's agent-events.jsonl on a timer. Rows wait until a run is known,
-// rather than being dropped or mis-filed.
-const PENDING_MAX = 2000; // mirrors EVENT_RING_MAX; bounds memory if no run is active
-export function createAgentEventSink({ runsRoot, getRunDir }) {
-  let pending = [];
+// The buffered sink: every pushed agent event is appended, on a timer, to the
+// agent-events.jsonl of the run it came from. Runs of several models go side by
+// side, each in a folder of its own; filed under "the active run", all their rows
+// landed in the newest one's.
+const PENDING_MAX = 2000; // per run; mirrors EVENT_RING_MAX, bounds memory while a file can't be written
+export function createAgentEventSink({ runsRoot }) {
+  /** run_dir -> its rows not written yet. */
+  const pending = new Map();
   let flushing = false;
   return {
-    enqueue(row) {
-      pending.push(row);
-      if (pending.length > PENDING_MAX) pending.splice(0, pending.length - PENDING_MAX);
+    enqueue(row, runDir) {
+      if (!runDir) return; // no run named, no file: a row is never filed by guess
+      const rows = pending.get(runDir) ?? [];
+      rows.push(row);
+      if (rows.length > PENDING_MAX) rows.splice(0, rows.length - PENDING_MAX);
+      pending.set(runDir, rows);
     },
     async flush() {
       if (flushing) return;
-      if (!pending.length) return;
       flushing = true;
       try {
-        let runDir = null;
-        try { runDir = await getRunDir(); } catch { runDir = null; }
-        if (!runDir) return; // no active run yet — hold, do not drop or mis-file
-        const rows = pending;
-        pending = [];
-        try {
-          await appendAgentEvents(agentEventsPath(runsRoot, runDir), rows);
-        } catch {
-          // Put them back on failure; retried next flush.
-          pending = rows.concat(pending);
+        for (const [runDir, rows] of [...pending]) {
+          pending.delete(runDir);
+          try {
+            await appendAgentEvents(agentEventsPath(runsRoot, runDir), rows);
+          } catch {
+            // Put them back on failure; retried next flush.
+            pending.set(runDir, rows.concat(pending.get(runDir) ?? []));
+          }
         }
       } finally {
         flushing = false;
       }
     },
-    drop() { pending = []; },
   };
 }

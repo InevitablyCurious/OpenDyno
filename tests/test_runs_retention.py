@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 from pathlib import Path
 from typing import Any
@@ -130,3 +131,27 @@ def test_prune_keeps_every_log_of_a_concurrent_batch(tmp_path: Path) -> None:
     assert old[2].exists(), "the second-newest launch is kept too"
     assert not old[1].exists() and not old[0].exists()
     assert sorted(summary["deleted"]) == sorted(p.name for p in old[:2])
+
+
+def test_prune_keeps_the_log_of_every_run_still_going(tmp_path: Path) -> None:
+    """Three models side by side are three launches. The first to end kept the
+    newest two logs and deleted the third one's, which was still being written:
+    the board then showed that run as ended, with no way to stop it."""
+    module = _load_run_cumulative_module()
+    logs = {
+        name: _make_entry(
+            tmp_path, f"a-cell-20261228T1200{i}0-s0000.log", is_dir=False, mtime=10 + i
+        )
+        for i, name in enumerate(["ended", "going", "newer", "newest"])
+    }
+    launches = tmp_path / "launches"
+    launches.mkdir()
+    for name, finished in [("ended", True), ("going", False), ("newer", True)]:
+        record = {"finished": finished, "log_path": str(logs[name])}
+        (launches / f"{name}.json").write_text(json.dumps(record))
+    (launches / "torn.json").write_text("{")
+
+    summary = module._prune_runs_retention(tmp_path)
+
+    assert summary["deleted"] == [logs["ended"].name]
+    assert all(logs[name].exists() for name in ["going", "newer", "newest"])

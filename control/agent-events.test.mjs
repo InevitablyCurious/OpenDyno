@@ -149,20 +149,42 @@ test("AGENT EVENTS: ring sink enqueues pushed events", async () => {
   assert.equal(typeof seen[0].seq, "number");
 });
 
-test("AGENT EVENTS: sink flush appends buffered rows to the active run's file", async () => {
-  // The flush must file rows under the run getRunDir() NAMES — proving the write
-  // lands in the right run_dir is the whole point of the resolver indirection.
+test("AGENT EVENTS: every row is saved with the run it came from, however many go side by side", async () => {
+  // Three models side by side are three run folders. Filed under the one active
+  // run, all their rows landed in the newest one's file: the other two kept no
+  // feed, and no context line on PROGRESS.
   const root = mkdtempSync(join(tmpdir(), "bench-agent-events-sink-"));
   try {
-    const sink = createAgentEventSink({ runsRoot: root, getRunDir: async () => "my-run" });
-    const row1 = { id: "evt_1", kind: "tool", seq: 1 };
-    const row2 = { id: "evt_2", kind: "tool", seq: 2 };
-    sink.enqueue(row1);
-    sink.enqueue(row2);
+    const sink = createAgentEventSink({ runsRoot: root });
+    const ring = new EventRing();
+    ring.sink = sink;
+    const step = (sessionID, total) => ({ type: "message.part.updated", properties: { sessionID, time: 5, part: { type: "step-finish", id: `p${total}`, reason: "stop", tokens: { total } } } });
+    ring.push(step("ses_a", 10), "t/model-a");
+    ring.push(step("ses_b", 20), "t/model-b");
+    ring.push(step("ses_a", 30), "t/model-a");
+    ring.push(step("ses_x", 40)); // no run named: never filed by guess
     await sink.flush();
-    assert.ok(existsSync(join(root, "my-run", AGENT_EVENTS_FILENAME)));
-    const result = await readAgentEvents({ runsRoot: root, runDir: "my-run" });
-    assert.deepEqual(result.rows, [row1, row2]);
+    const used = async (runDir) => (await readAgentEvents({ runsRoot: root, runDir })).rows.map((r) => [r.session_id, r.context.used]);
+    assert.deepEqual(await used("t/model-a"), [["ses_a", 10], ["ses_a", 30]]);
+    assert.deepEqual(await used("t/model-b"), [["ses_b", 20]]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("AGENT EVENTS: a run whose file can't be written keeps its rows for the next flush, and holds up no other", async () => {
+  const root = mkdtempSync(join(tmpdir(), "bench-agent-events-retry-"));
+  try {
+    writeFileSync(join(root, "blocked"), "a file where the run's folder should be");
+    const sink = createAgentEventSink({ runsRoot: root });
+    sink.enqueue({ id: "1", seq: 1 }, "blocked");
+    sink.enqueue({ id: "2", seq: 2 }, "fine");
+    await sink.flush();
+    assert.equal((await readAgentEvents({ runsRoot: root, runDir: "fine" })).rows.length, 1);
+    rmSync(join(root, "blocked"));
+    sink.enqueue({ id: "3", seq: 3 }, "blocked");
+    await sink.flush();
+    assert.deepEqual((await readAgentEvents({ runsRoot: root, runDir: "blocked" })).rows.map((r) => r.id), ["1", "3"]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
