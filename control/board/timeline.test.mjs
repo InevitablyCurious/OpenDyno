@@ -180,15 +180,15 @@ test("TIMELINE: a compaction is placed where it began, in the record's new shape
 });
 
 test("TIMELINE: a compaction the agent made inside a turn is placed when it happened, not when it was written down", async () => {
-  const compacted = { type: "session.compaction.ended", at: null, session_id: "ses_a" };
+  const compacted = [["started", 110], ["ended", 130]].map(([what, s]) => ({ type: `session.compaction.${what}`, at: at(s), session_id: "ses_a" }));
   for (const [duration_ms, cut] of [[30000, { at: 100, took: 30 }], [undefined, { at: 110, took: null }]]) {
     await withRun(async (r) => {
-      // Its own step reads the 900 and is done at 130; the turn goes on, and it is written at 200.
+      // It reads the 900 and is done at 130; the turn goes on, and it is written at 200.
       await r.live([...START, phase(0, 1, "build"), { kind: "compaction", ts: at(200), who: "harness", status: "done", size_before: 900, line: 70, duration_ms }, grade(210, 1, "build", 1)]);
-      await r.steps([...step(5, 100, 300, 900), ...step(110, 130, 899, 905), compacted, ...step(131, 150, 60, 100), ...step(151, 199, 100, 240)]);
+      await r.steps([...step(5, 100, 300, 900), ...compacted, ...step(131, 150, 60, 100), ...step(151, 199, 100, 240)]);
       const t = await r.timeline();
       assert.deepEqual(t.cuts, [{ ...cut, before: 90, after: 6, failed: false, who: "harness" }]);
-      assert.deepEqual(t.context.map((p) => p[1]), [30, 90, 6, 10, 10, 24], "and its own reading is not on the line");
+      assert.deepEqual(t.context.map((p) => p[1]), [30, 90, 6, 10, 10, 24], "and the step before it stays on the line");
     });
   }
 });

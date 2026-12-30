@@ -152,6 +152,16 @@ test("session.step.ended summarises tokens and sets context", () => {
   assert.deepEqual(row.context, { sent: 8581, used: 8684 });
 });
 
+test("a clean-up shows what was kept; asking for one with nothing new to sum up is no failure", () => {
+  // As 2.7.0 sends them (trial 1798601854).
+  const done = mapEvent(envelope("session.compaction.ended", { sessionID: "ses_h", reason: "manual", text: "\n\n<template>\n## Objective\nBuild it" }));
+  assert.deepEqual([done.kind, done.name, done.text], ["lifecycle", "compaction", "context compacted · <template>\n## Objective\nBuild it"]);
+  const nothing = { type: "compaction.unavailable", message: "Nothing to compact yet" };
+  assert.equal(mapEvent(envelope("session.compaction.failed", { sessionID: "ses_h", reason: "manual", error: nothing })), null);
+  const broken = { type: "unknown", message: "Compaction summary did not match the required template" };
+  assert.equal(mapEvent(envelope("session.compaction.failed", { sessionID: "ses_h", reason: "manual", error: broken })).kind, "error");
+});
+
 test("a command that didn't end well says how; one that did adds no row", () => {
   // As 2.7.0 sends it (trial 1798601854).
   const row = mapEvent(envelope("shell.exited", { id: "sh_1", exit: 1, status: "exited" }));

@@ -164,13 +164,15 @@ export function mapEvent(raw) {
 
     case "session.compaction.ended": {
       base.name = "compaction";
-      const summary = typeof data.summary === "string" && data.summary ? data.summary : null;
+      const summary = typeof data.text === "string" ? data.text.trim() : "";
       Object.assign(base, clipText(summary ? `context compacted · ${summary}` : "context compacted"));
       base.detail = base.text;
       return base;
     }
 
     case "session.compaction.failed": {
+      // Asked twice in a row: there was nothing new to sum up, and nothing went wrong.
+      if (data.error?.type === "compaction.unavailable") return null;
       base.name = "compaction";
       Object.assign(base, clipText(errorText(data.error) ?? "compaction failed"));
       base.detail = base.text;

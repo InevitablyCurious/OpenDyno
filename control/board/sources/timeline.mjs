@@ -41,7 +41,7 @@ export function describe() {
 
 /** The kinds the fold reads; the rest of a 6 MB stream is skipped before JSON.parse. */
 const LIVE_KINDS = ['"run.start"', '"cell.start"', '"phase.start"', '"attempt.end"', '"pause.', '"compaction"', '"cell.end"', '"helper"', '"heartbeat"'];
-const STEP_KINDS = ['"session.step.started"', '"session.step.ended"', '"session.compaction.ended"'];
+const STEP_KINDS = ['"session.step.started"', '"session.step.ended"', '"session.compaction.started"', '"session.compaction.ended"'];
 
 const LIVE = "live.jsonl";
 
@@ -109,7 +109,7 @@ function newRun(livePath, eventsPath) {
     helpersById: new Map(), // helper id -> its rounds and totals
     lead_waiting: null, // true while the lead waits on its helpers; null when nobody said
     cuts: [], // compactions, as they were written down
-    made: [], // the steps that made them
+    made: [], cutStart: new Map(), // when each was really made; session -> when its current one began
     steps: [], stepStart: new Map(), // session -> when its current step began
     strays: [], // steps of a session the stream has not named yet
     challenge: null,
@@ -230,18 +230,19 @@ function foldHelper(run, r) {
 }
 
 function foldStep(run, row) {
-  if (row.type === "session.compaction.ended") {
-    // A compaction is a step of its own: the one that just ended read the whole
-    // context in order to shorten it. Not work, so not on the line.
-    const own = run.steps.findLastIndex((s) => s.session === row.session_id);
-    if (own < 0) return;
-    const [{ start, end }] = run.steps.splice(own, 1);
-    const read = run.steps.findLast((s) => s.session === row.session_id);
-    run.made.push({ start, end, size: read?.used ?? null });
-    return;
-  }
   const at = int(row.at);
   if (at === null) return;
+  // A compaction is no step on 2.7.0: it says itself when it began and when it was
+  // done. What it shortened is what the agent's last step had grown to.
+  if (row.type === "session.compaction.started") {
+    run.cutStart.set(row.session_id, at);
+    return;
+  }
+  if (row.type === "session.compaction.ended") {
+    const read = run.steps.findLast((s) => s.session === row.session_id);
+    run.made.push({ start: run.cutStart.get(row.session_id) ?? at, end: at, size: read?.used ?? null });
+    return;
+  }
   if (row.type === "session.step.started") {
     run.stepStart.set(row.session_id, at);
     return;
@@ -335,8 +336,8 @@ export function timelineOf(run, total) {
 
   const cuts = run.cuts.map((c) => {
     // OpenDyno writes its own down at once. One the agent makes inside a turn is
-    // written when the turn ends, 40 to 86 s late: the step that made it, known by
-    // the size it shortened, says when it was done.
+    // written when the turn ends, 40 to 86 s late: opencode's own word for it, known
+    // by the size it shortened, says when it was done.
     const by = c.before === null ? undefined : run.made.findLast((s) => s.size === c.before && s.end <= c.ts + 1000);
     const done = by?.end ?? c.ts;
     const began = c.took === null ? by?.start ?? c.ts : done - c.took;
