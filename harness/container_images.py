@@ -42,8 +42,12 @@ from harness.harness_versions import npm_pin
 #: can point them at a synthetic tree.
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
+#: What every layer's name starts with. Two checkouts on one computer would build over
+#: each other's containers, and a run would find its own "stale": give one another name.
+IMAGE_PREFIX = os.environ.get("BENCH_IMAGE_PREFIX") or "opendyno"
+
 #: The box layer's tag: one shared base for every harness version.
-BOX_IMAGE = "opendyno-box:v1"
+BOX_IMAGE = f"{IMAGE_PREFIX}-box:v1"
 
 #: The labels each layer's Dockerfile bakes its source digest into. The
 #: literals must match ``images/box/Dockerfile`` and ``images/harness/Dockerfile``.
@@ -57,7 +61,7 @@ DIGEST_EXCLUDED_DIRS: frozenset[str] = frozenset({".git", "__pycache__"})
 
 def harness_image_name(harness: str, version: str) -> str:
     """The harness layer's tag: one image per harness version."""
-    return f"opendyno-harness:{harness}-{version}"
+    return f"{IMAGE_PREFIX}-harness:{harness}-{version}"
 
 
 def image_label_digest(image: str, label: str) -> str | None:
@@ -234,6 +238,7 @@ __all__ = [
     "BOX_IMAGE",
     "BOX_SOURCE_DIGEST_LABEL",
     "HARNESS_SOURCE_DIGEST_LABEL",
+    "IMAGE_PREFIX",
     "REPO_ROOT",
     "box_build_argv",
     "box_image_digest",

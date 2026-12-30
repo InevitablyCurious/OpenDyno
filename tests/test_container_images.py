@@ -8,7 +8,13 @@ argv is the one sanctioned build command.
 
 from __future__ import annotations
 
+import os
 import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
 
 from harness.container_images import (
     BOX_IMAGE,
@@ -19,6 +25,7 @@ from harness.container_images import (
     harness_source_digest,
 )
 
+REPO = Path(__file__).resolve().parents[1]
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
 
 
@@ -36,19 +43,31 @@ def _build_arg(argv: list[str], name: str) -> str | None:
     return None
 
 
-def test_box_image_is_one_shared_base_tag() -> None:
-    assert BOX_IMAGE == "opendyno-box:v1"
-
-
-def test_harness_image_name_carries_harness_and_version() -> None:
-    assert harness_image_name("opencode", "2.7.0") == "opendyno-harness:opencode-2.7.0"
+@pytest.mark.parametrize(("prefix", "first"), [(None, "opendyno"), ("mine", "mine")])
+def test_every_layer_has_its_own_name_and_a_second_checkout_another(
+    prefix: str | None, first: str
+) -> None:
+    code = (
+        "from harness.container_images import BOX_IMAGE, harness_image_name as n;"
+        "print(BOX_IMAGE, n('opencode', '2.7.0'))"
+    )
+    env = {k: v for k, v in os.environ.items() if k != "BENCH_IMAGE_PREFIX"}
+    said = subprocess.run(
+        [sys.executable, "-c", code],
+        env=env | ({"BENCH_IMAGE_PREFIX": prefix} if prefix else {}),
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    assert said == [f"{first}-box:v1", f"{first}-harness:opencode-2.7.0"]
 
 
 def test_box_build_argv_tags_the_box_and_passes_its_source_digest() -> None:
     argv = box_build_argv()
 
     assert argv[:2] == ["docker", "build"]
-    assert _flag_values(argv, "-t") == ["opendyno-box:v1"]
+    assert _flag_values(argv, "-t") == [BOX_IMAGE]
 
     contexts = _flag_values(argv, "--build-context")
     assert any(value.startswith("sidecar=") for value in contexts), contexts
@@ -63,7 +82,7 @@ def test_harness_build_argv_tags_version_pins_npm_and_passes_source_digest() -> 
     argv = harness_build_argv("opencode", "2.7.0")
 
     assert argv[:2] == ["docker", "build"]
-    assert _flag_values(argv, "-t") == ["opendyno-harness:opencode-2.7.0"]
+    assert _flag_values(argv, "-t") == [harness_image_name("opencode", "2.7.0")]
 
     assert _build_arg(argv, "NPM_SPEC") == "@opencode/cli@2.7.0"
     checksum = _build_arg(argv, "NPM_CHECKSUM")

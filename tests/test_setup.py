@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from harness import setup_check, setup_image
+from harness.container_images import harness_image_name
 from harness.setup import SetupError, list_setups, read_settings, resolve_setup
 from harness.setup_check import about, look, run_check
 from harness.setup_image import copy_setup, setup_digest, setup_files, setup_image_name
@@ -187,7 +188,7 @@ def test_the_earlier_container_of_a_folder_goes_when_a_new_one_is_built(
 _STOPPED = (
     '#8 ERROR: process "/bin/sh -c mkdir -p" did not complete successfully: exit code: '
 )
-_BASE = "opendyno-harness:opencode-2.7.0"
+_BASE = harness_image_name("opencode", "2.7.0")
 
 
 @pytest.mark.parametrize(

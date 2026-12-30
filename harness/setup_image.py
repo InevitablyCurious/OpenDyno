@@ -34,7 +34,11 @@ import tempfile
 from collections.abc import Iterator
 from pathlib import Path
 
-from harness.container_images import harness_image_name, harness_source_digest
+from harness.container_images import (
+    IMAGE_PREFIX,
+    harness_image_name,
+    harness_source_digest,
+)
 from harness.setup import ENV_FILE_NAME, INSTALL_FILE_NAME, SetupError, SetupInfo
 
 SETUP_STAGE_DIR = "/opt/bench/setup"
@@ -106,7 +110,7 @@ def setup_digest(setup: SetupInfo) -> str:
 def setup_image_name(setup: SetupInfo) -> str:
     base = harness_source_digest(setup.harness, setup.version)
     tag = hashlib.sha256(f"{base}\0{setup_digest(setup)}".encode()).hexdigest()[:16]
-    return f"opendyno-setup:{setup.folder.name}-{tag}"
+    return f"{IMAGE_PREFIX}-setup:{setup.folder.name}-{tag}"
 
 
 def setup_dockerfile(setup: SetupInfo) -> str:

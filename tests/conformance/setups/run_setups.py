@@ -20,6 +20,7 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+from harness.container_images import IMAGE_PREFIX
 from harness.setup import SetupError, resolve_setup
 from harness.setup_check import run_check
 from harness.setup_image import setup_image_name
@@ -215,7 +216,13 @@ def _outside() -> tuple[dict[str, str | None], str | None, list[str]]:
 
 def _images() -> set[str]:
     listed = subprocess.run(
-        ["docker", "images", "opendyno-setup", "--format", "{{.Repository}}:{{.Tag}}"],
+        [
+            "docker",
+            "images",
+            f"{IMAGE_PREFIX}-setup",
+            "--format",
+            "{{.Repository}}:{{.Tag}}",
+        ],
         capture_output=True,
         text=True,
         check=False,

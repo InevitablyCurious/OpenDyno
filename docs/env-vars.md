@@ -24,6 +24,7 @@ have a working default. A run also needs a model; it is chosen when the run is s
 | BENCH_DOTENV | `.env` | the file model keys are read from and saved to | harness/model_key.py, control/env-file.mjs |
 | BENCH_COMPACT_ABOVE | 70 | OpenDyno compacts the session before every new build phase, and inside a phase only above this context-fill percentage (whole number 1–99); `off` never compacts; any other value (empty included) refuses the start | harness/compact_setting.py, scripts/bench_compact_setting.py, control/routes/run.mjs |
 | BENCH_HELPERS | off | whether the harness's helpers (sub-agents) are offered: `off`, or a whole number 1–8 at once; any other value (empty included) refuses the start | harness/helpers_setting.py, scripts/bench_helpers_setting.py |
+| BENCH_IMAGE_PREFIX | opendyno | what the names of the containers' images start with. A second checkout on the same computer needs another one, or the two replace each other's | harness/container_images.py |
 | BENCH_MAX_STEPS_PER_ATTEMPT | no cap | the most agent steps in one attempt (a positive whole number) | scripts/run_cumulative/runner.py |
 | BENCH_TURN_STALL_TIMEOUT_S | 600 | how long a turn may go silent before it's called stalled | harness/adapters/challenge/constants.py |
 | BENCH_ALLOW_MISSING_RUN_CONTEXT | off | let a cell start without its run context instead of refusing | harness/cumulative/run_context.py |
