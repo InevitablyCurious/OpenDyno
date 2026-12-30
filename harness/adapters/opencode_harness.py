@@ -430,11 +430,14 @@ class OpencodeHarness:
         # One round per subagent part the parent started for this child; an
         # unreadable parent transcript falls back to round one.
         round_no = max(1, len(parts))
-        # When this round began: the newest subagent part's launch time (2.7.0's
-        # subagent tool part has top-level ``time.created``), else the job's own time.
+        # When this round began: 2.7.0's subagent tool returns the moment the helper is
+        # launched. Asked for is not begun: above the limit a helper waits for a place
+        # first, and that is no work of its.
         part_started = None
         for part in reversed(parts):
-            part_started = _time_value(part, "created")
+            part_started = _time_value(part, "completed") or _time_value(
+                part, "created"
+            )
             if part_started is not None:
                 break
         job_time = job.get("time") if isinstance(job.get("time"), dict) else {}

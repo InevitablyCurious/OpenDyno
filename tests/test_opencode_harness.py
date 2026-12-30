@@ -555,12 +555,12 @@ class _Family(FakeServeClient):
         return session_id == "ses_h" and self.at_work
 
 
-def _start(created: int) -> dict:
+def _start(created: int, **launched: int) -> dict:
     """The lead's message in which it gives the helper work."""
     part = {
         "type": "tool",
         "name": "subagent",
-        "time": {"created": created},
+        "time": {"created": created, **launched},
         "state": {
             "input": {"description": "Read the brief", "agent": "explore"},
             "metadata": {"sessionID": "ses_h"},
@@ -585,6 +585,13 @@ def test_a_working_helpers_size_is_its_newest_finished_call():
     cleaned = [_call(90_000, finish="stop"), _compaction(), _call(None)]
     [h] = _harness(_Family([_start(1)], cleaned, at_work=True)).helpers("ses_lead")
     assert h.used is None, "what stood before a clean-up is no longer its size"
+
+
+def test_a_helper_that_waited_for_a_place_began_when_it_got_one():
+    """Above the limit the lead's call stays open until another helper is done."""
+    lead = [_start(1_000, ran=1_010, completed=52_000)]
+    [h] = _harness(_Family(lead, [_call(None)], at_work=True)).helpers("ses_lead")
+    assert h.started == 52_000
 
 
 def test_a_helper_that_gets_work_again_begins_a_new_round():
