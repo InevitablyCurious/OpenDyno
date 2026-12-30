@@ -1,27 +1,31 @@
-"""Supervised-shell: a backgrounded child must NOT outlive the command.
+"""Supervised-shell: nothing a command started outlives it, and a server lives on.
 
-THE MEASURED DEFECT. opencode's bash tool runs ``shell -c "<command>"`` and
-waits for EOF on the stdout pipe. A command that backgrounds a child
-(``node … &``) leaves that child holding the pipe open after the command
-exits, so EOF never arrives and the turn stalls until the ~600s watchdog
-aborts it. ``images/sidecar/supervised-shell.js`` is the fix: it runs the
-command in its own process group (detached spawn → setsid) and SIGKILLs the
-ENTIRE group when the command exits — on NORMAL exit as well as on timeout.
+``images/sidecar/supervised-shell.js`` runs each command of the agent in its own
+process group (detached spawn → setsid) and SIGKILLs the ENTIRE group when the
+command ends: on NORMAL exit, at its time limit, and when the wrapper itself is
+stopped — by the agent, who is told the wrapper's pid as the pid of its server,
+or by opencode. A command the agent started in the background on purpose
+(opencode 2.7.0: ``background: true``) has no time limit here.
 
 These tests spawn the wrapper as a real subprocess (via ``node``, matching
 ``harness/adapters/docker_worker.py``'s sidecar invocation) and assert the
-observable contract: pass-through output/exit codes, the group reap on
-normal exit (the essential fix — ``subprocess.run`` itself only returns once
-the orphan releases the pipe), and the 124 + marker-file timeout path. They
-clean up after themselves: no orphan is left on the test host.
+observable contract. They clean up after themselves: no orphan is left on the
+test host.
 """
 
 from __future__ import annotations
 
+import json
 import os
+import signal
 import subprocess
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from typing import Any
+
+import pytest
 
 #: The real wrapper, not a fixture — these tests exercise the shipped file.
 WRAPPER = (
@@ -102,50 +106,169 @@ def test_background_child_is_reaped_on_normal_exit() -> None:
             pass
 
 
-def test_watchdog_reaps_the_group_when_the_wrapper_itself_is_killed() -> None:
-    """Run 1789474325: opencode killed the wrapper on the model's own short
-    timeout, the wrapper's in-process timer died with it, and a backgrounded
-    server orphaned. The detached watchdog must still kill the group at the
-    timeout (1s here) plus its grace."""
-    environ = os.environ.copy()
-    environ["BENCH_TOOL_TIMEOUT_S"] = "1"
+def _start(command: str, **env: str) -> tuple[subprocess.Popen[str], int]:
+    """Start a command that prints ``child=<pid>`` first; return both."""
     proc = subprocess.Popen(
-        ["node", str(WRAPPER), "-c", 'sleep 60 & echo "child=$!"; sleep 60'],
+        ["node", str(WRAPPER), "-c", command],
         stdout=subprocess.PIPE,
         text=True,
-        env=environ,
+        env={**os.environ, **env},
     )
-    pid: int | None = None
+    assert proc.stdout is not None
+    line = proc.stdout.readline()
+    assert line.startswith("child="), line
+    return proc, int(line.split("=", 1)[1])
+
+
+def _alive(pid: int) -> bool:
     try:
-        assert proc.stdout is not None
-        line = proc.stdout.readline()
-        assert line.startswith("child="), line
-        pid = int(line.split("=", 1)[1])
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        pass
+    return True
 
-        proc.kill()  # SIGKILL: no handler runs, the in-process timer is gone
+
+def _gone_within(pid: int, seconds: float) -> bool:
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if not _alive(pid):
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def _clean_up(proc: subprocess.Popen[str], pid: int) -> None:
+    """Never leave a process or a pipe behind, whatever the test found."""
+    if proc.poll() is None:
+        proc.kill()
         proc.wait(timeout=5)
-        os.kill(pid, 0)  # the orphan is still alive right after the wrapper dies
+    if _alive(pid):
+        try:
+            os.killpg(os.getpgid(pid), 9)
+        except (ProcessLookupError, PermissionError):
+            pass
+    if proc.stdout is not None:
+        proc.stdout.close()
 
-        deadline = time.monotonic() + 10.0
-        while True:
-            try:
-                os.kill(pid, 0)
-            except ProcessLookupError:
-                return  # the watchdog reaped it
-            if time.monotonic() >= deadline:
-                raise AssertionError(
-                    f"background child {pid} still alive 10s after a 1s timeout — "
-                    "nothing reaped the group once the wrapper was killed"
-                )
-            time.sleep(0.1)
+
+def test_the_group_dies_with_a_wrapper_that_was_killed() -> None:
+    """Run 1789474325: the wrapper was killed and its command went on without it.
+    SIGKILL runs no handler, so the watchdog has to see it — at once, not only at
+    the time limit: a server that lives on keeps its port."""
+    proc, pid = _start('sleep 60 & echo "child=$!"; sleep 60')
+    try:
+        proc.kill()
+        proc.wait(timeout=5)
+        assert _gone_within(pid, 3.0), "the command outlived its killed wrapper"
     finally:
-        if pid is not None:
-            try:
-                os.killpg(os.getpgid(pid), 9)
-            except (ProcessLookupError, PermissionError):
+        _clean_up(proc, pid)
+
+
+@pytest.mark.parametrize("name", ["SIGTERM", "SIGINT", "SIGHUP"])
+def test_stopping_the_wrapper_stops_the_command(name: str) -> None:
+    """opencode tells the agent the wrapper's pid as the pid of its server:
+    ``kill <pid>`` has to stop the server, not only the wrapper."""
+    proc, pid = _start('sleep 60 & echo "child=$!"; wait')
+    try:
+        number = getattr(signal, name)
+        proc.send_signal(number)
+        assert proc.wait(timeout=5) == 128 + number
+        assert _gone_within(pid, 1.0), f"the command outlived a {name}"
+    finally:
+        _clean_up(proc, pid)
+
+
+def test_a_command_that_ignores_being_stopped_is_killed() -> None:
+    proc, pid = _start("trap '' TERM; echo \"child=$$\"; while :; do sleep 1; done")
+    try:
+        proc.send_signal(signal.SIGTERM)
+        assert proc.wait(timeout=8) == 128 + signal.SIGTERM
+        assert _gone_within(pid, 1.0)
+    finally:
+        _clean_up(proc, pid)
+
+
+class _Opencode:
+    """The one door of opencode the wrapper asks: its list of commands."""
+
+    def __init__(self) -> None:
+        self.commands: list[dict[str, Any]] = []
+        self.asked: list[tuple[str, str | None]] = []
+        outer = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:  # noqa: N802 - the name http.server wants
+                outer.asked.append((self.path, self.headers.get("authorization")))
+                body = json.dumps({"data": outer.commands}).encode()
+                self.send_response(200)
+                self.send_header("content-length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *_args: Any) -> None:
                 pass
-        if proc.stdout is not None:
-            proc.stdout.close()
+
+        self._server = HTTPServer(("127.0.0.1", 0), Handler)
+        self.port = self._server.server_address[1]
+        threading.Thread(target=self._server.serve_forever, daemon=True).start()
+
+    def close(self) -> None:
+        self._server.shutdown()
+        self._server.server_close()
+
+
+@pytest.fixture
+def opencode() -> Any:
+    server = _Opencode()
+    yield server
+    server.close()
+
+
+def test_a_server_started_on_purpose_is_not_cut(opencode: _Opencode) -> None:
+    """``background: true``: the limit passes and the command goes on."""
+    proc, pid = _start(
+        'echo "child=$$"; exec sleep 60',
+        BENCH_TOOL_TIMEOUT_S="1.5",
+        BENCH_SERVE_PORT=str(opencode.port),
+        OPENCODE_SERVER_PASSWORD="x",
+    )
+    try:
+        opencode.commands = [
+            {"pid": 1, "status": "running", "metadata": {}},
+            {"pid": proc.pid, "status": "running", "metadata": {"background": True}},
+        ]
+        time.sleep(3.0)
+        assert opencode.asked == [("/api/shell", "Basic b3BlbmNvZGU6eA==")]
+        assert proc.poll() is None and _alive(pid), "a server was cut at the limit"
+    finally:
+        _clean_up(proc, pid)
+
+
+@pytest.mark.parametrize(
+    "case", ["waited for", "moved to the background", "not listed", "no answer"]
+)
+def test_every_other_command_is_cut(opencode: _Opencode, case: str) -> None:
+    """Only a clear yes keeps a command. One that opencode moved to the background
+    after its own short wait hangs like any other: its entry says no ``background``."""
+    port = opencode.port
+    if case == "no answer":
+        port = 9  # nothing listens there
+    proc, pid = _start(
+        'echo "child=$$"; exec sleep 60',
+        BENCH_TOOL_TIMEOUT_S="1.5",
+        BENCH_SERVE_PORT=str(port),
+        OPENCODE_SERVER_PASSWORD="x",
+    )
+    try:
+        other = {"pid": 1, "status": "running", "metadata": {"background": True}}
+        own = {"pid": proc.pid, "status": "running", "metadata": {"callID": "c"}}
+        opencode.commands = [other] if case == "not listed" else [other, own]
+        assert proc.wait(timeout=10) == 124
+        assert _gone_within(pid, 1.0)
+    finally:
+        _clean_up(proc, pid)
 
 
 def test_timeout_kills_hanging_command_and_writes_marker(tmp_path: Path) -> None:

@@ -55,42 +55,51 @@ def _write_jsonl(path: Path, entries: list[dict[str, Any] | str]) -> Path:
 
 
 def _tool_part(tool: str) -> dict[str, Any]:
-    """One `part` row as the exported session DB actually stores it.
+    """One `session_part` row as the 2.7.0 exported session DB actually stores it.
 
-    Shape verified against a real cell's `opencode.db`: the tool NAME and the
-    `state` sit at the top level of the part, not nested under a `part` key
-    (that was the old stdout transport's event envelope).
+    Shape verified against a real 2.7.0 cell's `opencode.db`: the tool NAME
+    (`name`) and the `state` sit at the top level of the row's JSON data.
     """
     return {
         "type": "tool",
-        "tool": tool,
-        "callID": f"call-{tool}",
+        "id": f"call-{tool}",
+        "name": tool,
+        "executed": True,
         "state": {"status": "completed"},
     }
 
 
-def _bash_tool_part(command: str) -> dict[str, Any]:
+def _shell_tool_part(command: str) -> dict[str, Any]:
     return {
         "type": "tool",
-        "tool": "bash",
-        "callID": "call-bash",
+        "id": "call-shell",
+        "name": "shell",
+        "executed": True,
         "state": {"status": "completed", "input": {"command": command}},
     }
 
 
 def _write_session_db(path: Path, parts: list[Any]) -> Path:
-    """Build a minimal session DB carrying just the `part` rows under test."""
+    """Build a minimal session DB carrying just the `session_part` rows under test."""
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path)
     try:
-        conn.execute("CREATE TABLE part (id TEXT PRIMARY KEY, data TEXT NOT NULL)")
+        conn.execute(
+            "CREATE TABLE session_part (id TEXT PRIMARY KEY, session_id TEXT, "
+            "type TEXT, data TEXT NOT NULL)"
+        )
         for i, part in enumerate(parts):
             raw = (
                 part
                 if isinstance(part, str)
                 else json.dumps(part, separators=(",", ":"))
             )
-            conn.execute("INSERT INTO part (id, data) VALUES (?, ?)", (f"prt-{i}", raw))
+            part_type = part.get("type", "") if isinstance(part, dict) else ""
+            conn.execute(
+                "INSERT INTO session_part (id, session_id, type, data) "
+                "VALUES (?, ?, ?, ?)",
+                (f"prt-{i}", None, part_type, raw),
+            )
         conn.commit()
     finally:
         conn.close()
@@ -126,11 +135,11 @@ def test_extract_event_counts_counts_all_tool_calls_with_noise(tmp_path: Path) -
         tmp_path / "mixed" / "opencode.db",
         [
             {"type": "step-start"},
-            _tool_part("bash"),
+            _tool_part("shell"),
             _tool_part("read"),
             _tool_part("edit"),
-            _tool_part("todowrite"),
-            _tool_part("bash"),
+            _tool_part("write"),
+            _tool_part("shell"),
             {"type": "step-finish", "reason": "stop"},
             {"type": "text", "text": "noise"},
         ],
@@ -173,12 +182,12 @@ def test_extract_event_counts_test_invocations_and_case_sensitivity(
     db = _write_session_db(
         tmp_path / "tests" / "opencode.db",
         [
-            _bash_tool_part("npx vitest run"),
-            _bash_tool_part("node report.mjs --target x"),
-            _bash_tool_part("npm test"),
-            _bash_tool_part("ls -la"),
-            _bash_tool_part("node src/server.ts"),
-            _bash_tool_part("NPX VITEST"),
+            _shell_tool_part("npx vitest run"),
+            _shell_tool_part("node report.mjs --target x"),
+            _shell_tool_part("npm test"),
+            _shell_tool_part("ls -la"),
+            _shell_tool_part("node src/server.ts"),
+            _shell_tool_part("NPX VITEST"),
             _tool_part("read"),
         ],
     )
@@ -196,7 +205,7 @@ def test_extract_event_counts_handles_corruption_and_missing_paths(
     malformed = _write_session_db(
         tmp_path / "corrupt" / "opencode.db",
         [
-            _bash_tool_part("npm test"),
+            _shell_tool_part("npm test"),
             "this-is-not-json",
             '["not", "an", "object"]',
             {"type": "tool"},
@@ -232,19 +241,20 @@ def test_extract_event_counts_filters_to_one_session(tmp_path: Path) -> None:
     conn = sqlite3.connect(path)
     try:
         conn.execute(
-            "CREATE TABLE part (id TEXT PRIMARY KEY, session_id TEXT, "
-            "data TEXT NOT NULL)"
+            "CREATE TABLE session_part (id TEXT PRIMARY KEY, session_id TEXT, "
+            "type TEXT, data TEXT NOT NULL)"
         )
         rows = [
-            ("lead-1", "ses_lead", _tool_part("bash")),
-            ("lead-2", "ses_lead", _bash_tool_part("npm test")),
-            ("helper-1", "ses_helper", _tool_part("bash")),
-            ("helper-2", "ses_helper", _bash_tool_part("npm test")),
+            ("lead-1", "ses_lead", _tool_part("shell")),
+            ("lead-2", "ses_lead", _shell_tool_part("npm test")),
+            ("helper-1", "ses_helper", _tool_part("shell")),
+            ("helper-2", "ses_helper", _shell_tool_part("npm test")),
         ]
         for pid, sid, part in rows:
             conn.execute(
-                "INSERT INTO part VALUES (?, ?, ?)",
-                (pid, sid, json.dumps(part, separators=(",", ":"))),
+                "INSERT INTO session_part (id, session_id, type, data) "
+                "VALUES (?, ?, ?, ?)",
+                (pid, sid, part["type"], json.dumps(part, separators=(",", ":"))),
             )
         conn.commit()
     finally:

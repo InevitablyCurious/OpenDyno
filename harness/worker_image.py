@@ -206,7 +206,7 @@ def source_digest(worker_dir: Path, plugin_dir: Path | None = None) -> str:
     return h.hexdigest()
 
 
-#: THE HOST'S ATTACH CLIENT. The board's terminal mirror runs `opencode attach`
+#: THE HOST'S ATTACH CLIENT. The board's terminal mirror runs `opencode --server`
 #: on the host against a cell's serve, so the client must speak the worker's
 #: opencode version: 2.x dropped `attach` entirely, and a host-wide opencode is
 #: the operator's own, upgraded on its own schedule. The bench installs its own

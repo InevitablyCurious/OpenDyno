@@ -1,10 +1,14 @@
-"""opencode 1.18.20 conformance driver.
+"""opencode 2.7.0 conformance driver.
 
 Implements the harness-neutral :class:`tests.conformance.shared.driver.BaseDriver`
-hooks over the real opencode binary (``opencode serve`` via
+hooks over the real opencode 2.7.0 binary (``opencode serve`` via
 :class:`harness.serve_client.ServeClient` + :class:`OpencodeHarness`) and the
 shared scripted pretend model. Everything is isolated under the temp root the
 shared suite passes in: no control plane, board, proxies, oMLX or containers.
+
+opencode 2.7.0 requires HTTP Basic auth (user ``opencode``, password from
+``OPENCODE_SERVER_PASSWORD``) on every door, and its API lives under
+``/api/*`` with ``{"data": ...}`` wrappers.
 """
 
 from __future__ import annotations
@@ -16,6 +20,7 @@ import re
 import subprocess
 import sys
 import time
+import urllib.parse
 import urllib.request
 from collections.abc import Iterator
 from pathlib import Path
@@ -30,30 +35,132 @@ for entry in (str(REPO_ROOT), str(SCRIPT_DIR)):
 
 import opencode_config as oc
 
+import harness.adapters.opencode_harness as opencode_harness_module
 import harness.serve_client as serve_client_module
 from harness.adapters.opencode_harness import OpencodeHarness
 from harness.harness_contract import HarnessAdapter
 from harness.serve_client import ServeClient, ServeClientError
+from harness.serve_transport import (
+    _as_list,
+    _basic_auth,
+    _http_json,
+    _retry_read,
+    unwrap_data,
+)
 from tests.conformance.shared.driver import BaseDriver, CompactionCounter
 from tests.conformance.shared.pretend_model import PretendModel
 
-EXPECTED_VERSION = "1.18.20"
+EXPECTED_VERSION = "2.7.0"
 DEFAULT_TASK_PERMISSION = "allow"
-# Row 21: opencode's task tool writes `<task id="ses_...">` in the result text;
+# Row 21: the subagent tool writes `<task id="ses_...">` in the result text;
 # the scripted second round reads that id back to reuse the same helper.
 TASK_ID_RE = re.compile(r'<task id=\\*"(ses_[A-Za-z0-9]+)')
+_MESSAGE_PAGE_LIMIT = 50
+_MAX_MESSAGE_PAGES = 1000
+# opencode 2.7.0 rejects a compaction summary that lacks any "##" section
+# heading of its required template ("Compaction summary did not match the
+# required template"), so the scripted model's compaction answer carries them.
+COMPACTION_SUMMARY_TEMPLATE = (
+    "## Objective\n"
+    "- conformance compaction\n"
+    "## Requirements\n"
+    "- (none)\n"
+    "## Decisions\n"
+    "- (none)\n"
+    "## Work State\n"
+    "### Completed\n"
+    "- (none)\n"
+    "### Active\n"
+    "- (none)\n"
+    "### Blocked\n"
+    "- (none)\n"
+    "## Next Move\n"
+    "1. (none)\n"
+    "## Relevant Files\n"
+    "- (none)\n"
+)
 
 
-def _get_json(url: str, path: str, timeout: float = 5.0) -> Any:
-    with urllib.request.urlopen(url.rstrip("/") + path, timeout=timeout) as resp:
+class _ConformanceServeClient(ServeClient):
+    """ServeClient with 2.7.0 cursor paging that does not re-send ``order``.
+
+    opencode 2.7.0 rejects ``cursor`` combined with ``order`` (HTTP 400
+    ``InvalidCursorError: Cursor cannot be combined with order``) and returns a
+    non-null ``cursor.next`` even on a one-page transcript, so the shared
+    ``ServeClient.get_messages`` fails its very first read. This subclass sends
+    ``order=asc`` on the first page only and the cursor alone on later pages;
+    everything else is the shared client.
+    """
+
+    def get_messages(self, session_id: str) -> list:
+        quoted = urllib.parse.quote(session_id, safe="")
+        first_url = self._url(
+            f"/api/session/{quoted}/message?order=asc&limit={_MESSAGE_PAGE_LIMIT}"
+        )
+        page_url = self._url(
+            f"/api/session/{quoted}/message?limit={_MESSAGE_PAGE_LIMIT}"
+        )
+        messages: list = []
+        url = first_url
+        for _ in range(_MAX_MESSAGE_PAGES):
+            payload = _retry_read(
+                lambda u=url: _http_json(
+                    "GET", u, timeout=self.timeout, password=self._password
+                ),
+                what=f"get_messages({session_id})",
+            )
+            messages.extend(_as_list(unwrap_data(payload)))
+            cursor_box = payload.get("cursor") if isinstance(payload, dict) else None
+            next_cursor = (
+                cursor_box.get("next") if isinstance(cursor_box, dict) else None
+            )
+            if not next_cursor:
+                return messages
+            url = page_url + f"&cursor={urllib.parse.quote(next_cursor, safe='')}"
+        raise ServeClientError("message pagination did not terminate")
+
+
+def _parse_version(output: str) -> str:
+    """``opencode v2.7.0`` (or bare ``2.7.0``) -> ``2.7.0``."""
+    text = output.strip()
+    if text.lower().startswith("opencode"):
+        text = text[len("opencode") :].strip()
+    if text.lower().startswith("v"):
+        text = text[1:]
+    return text.strip()
+
+
+def _headers(password: str | None) -> dict[str, str]:
+    headers = {"Content-Type": "application/json"}
+    if password:
+        headers["Authorization"] = _basic_auth(password)
+    return headers
+
+
+def _get_json(
+    url: str, path: str, *, password: str | None = None, timeout: float = 5.0
+) -> Any:
+    request = urllib.request.Request(
+        url.rstrip("/") + path,
+        headers=_headers(password),
+        method="GET",
+    )
+    with urllib.request.urlopen(request, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 
-def _post_json(url: str, path: str, body: dict[str, Any], timeout: float = 5.0) -> int:
+def _post_json(
+    url: str,
+    path: str,
+    body: dict[str, Any],
+    *,
+    password: str | None = None,
+    timeout: float = 5.0,
+) -> int:
     request = urllib.request.Request(
         url.rstrip("/") + path,
         data=json.dumps(body).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers=_headers(password),
         method="POST",
     )
     with urllib.request.urlopen(request, timeout=timeout) as resp:
@@ -61,17 +168,20 @@ def _post_json(url: str, path: str, body: dict[str, Any], timeout: float = 5.0) 
 
 
 class OpencodeDriver(BaseDriver):
-    """opencode 1.18.20 behind the harness-neutral conformance driver."""
+    """opencode 2.7.0 behind the harness-neutral conformance driver."""
 
-    helper_tool_name = "task"
+    helper_tool_name = "subagent"
     harness_name = "opencode"
     stop_one_supported = True
     helper_reuse_supported = True
     event_reconnect_supported = True
     external_hold = True
-    # opencode 1.18.20 keeps ``subagent_depth: 1``: a helper asking for a
-    # helper is refused with "Subagent depth limit reached".
-    helper_nesting_supported = False
+    # opencode 2.7.0 starts helpers in their own child sessions and lets a
+    # helper start helpers of its own (two levels).
+    helper_nesting_supported = True
+    # A successful asked compaction adds one transcript message (the
+    # ``type == "compaction"`` receipt).
+    compaction_added_message_count = 1
 
     def __init__(self, root: Path) -> None:
         self.root = Path(root)
@@ -84,12 +194,13 @@ class OpencodeDriver(BaseDriver):
         self.model_id = oc.MODEL_ID
         self.helper_model_id: str | None = None
         self.helper_context_window: int | None = None
-        self.compact_timeout_s: float | None = serve_client_module.SUMMARIZE_TIMEOUT_S
+        self.compact_timeout_s: float | None = serve_client_module.COMPACT_TIMEOUT_S
         self.sessions: list[str] = []
         self.admit_log: list[dict[str, Any]] = []
         self._srv: oc.OpencodeServeProcess | None = None
         self._serve_count = 0
         self._current_lead = ""
+        self._password = ""
         self._replied_asks: set[str] = set()
         self._admitted_at: list[float] = []
         self._admit_started = 0.0
@@ -112,7 +223,12 @@ class OpencodeDriver(BaseDriver):
         setup_t0 = time.monotonic()
         serve_url = srv.start()
         setup_elapsed = time.monotonic() - setup_t0
-        client = ServeClient(serve_url, timeout=30.0, poll_interval=0.05)
+        client = _ConformanceServeClient(
+            serve_url,
+            timeout=30.0,
+            poll_interval=0.05,
+            password=srv.password,
+        )
         if announce:
             health = client.health()
             print(
@@ -130,14 +246,15 @@ class OpencodeDriver(BaseDriver):
             text=True,
             check=True,
         ).stdout.strip()
-        if version_output != EXPECTED_VERSION:
+        version = _parse_version(version_output)
+        if version != EXPECTED_VERSION:
             raise SystemExit(
                 f"expected opencode {EXPECTED_VERSION}, binary reports {version_output!r} "
                 f"({oc.OPENCODE_BIN})"
             )
         print(f"opencode binary: {oc.OPENCODE_BIN}")
         print(f"opencode --version: {version_output}")
-        self.expected_version = version_output
+        self.expected_version = version
         self.model = PretendModel().start()
         self._point_env_at_model()
         print(f"pretend model: {self.model.base_url}")
@@ -145,6 +262,7 @@ class OpencodeDriver(BaseDriver):
         self._srv, self.client, self.harness, _ = self._open_serve(
             self.root / "main-serve", DEFAULT_TASK_PERMISSION, announce=True
         )
+        self._password = self._srv.password
         self.self_compacts_at = self.harness.statement.self_compacts_at
 
     def stop(self) -> None:
@@ -161,9 +279,7 @@ class OpencodeDriver(BaseDriver):
     def prepare_row(self, number: int) -> None:
         """Helper rows get a fresh pretend model + serve each.
 
-        opencode 1.18.20 slows down (and leaks memory) once helper sessions
-        accumulate on one serve, and a fresh pair keeps each helper row
-        isolated and deterministic.
+        A fresh pair keeps each helper row isolated and deterministic.
         """
         if number < 12:
             return
@@ -178,6 +294,7 @@ class OpencodeDriver(BaseDriver):
         self._srv, self.client, self.harness, _ = self._open_serve(
             self.root / f"main-serve-row{number}", DEFAULT_TASK_PERMISSION
         )
+        self._password = self._srv.password
         self.sessions = []
         self._current_lead = ""
         self.self_compacts_at = self.harness.statement.self_compacts_at
@@ -198,10 +315,13 @@ class OpencodeDriver(BaseDriver):
         subagent_type: str = "general",
         **extra: Any,
     ) -> dict[str, Any]:
+        # opencode 2.7.0's helper tool is ``subagent`` (agent, description,
+        # prompt); ``subagent_type`` is kept for the shared helper_tool_call
+        # signature.
         arguments: dict[str, Any] = {
+            "agent": subagent_type,
             "description": description,
             "prompt": prompt,
-            "subagent_type": subagent_type,
         }
         arguments.update(extra)
         return {"name": self.helper_tool_name, "arguments": arguments}
@@ -218,13 +338,14 @@ class OpencodeDriver(BaseDriver):
 
     def expected_helper_refusals(self) -> list[str]:
         """opencode's refusal texts when a helper asks for a helper of its own."""
-        return ["unavailable tool 'task'", "depth limit"]
+        return ["unavailable tool 'subagent'", "depth limit"]
 
     def compaction_primer(self) -> dict[str, Any]:
         return {
             "long_prompt": "P" * 6000,
             "long_answer": "A" * 6000,
             "self_compact_tokens": 240000,
+            "summary": COMPACTION_SUMMARY_TEMPLATE,
         }
 
     def compact_retry_count(self) -> int:
@@ -280,8 +401,156 @@ class OpencodeDriver(BaseDriver):
 
     # ── observation hooks ───────────────────────────────────────────────────
 
+    @staticmethod
+    def _tokens_total(tokens: Any) -> int | None:
+        """Sum of opencode 2.7.0's five token categories, or None."""
+        if isinstance(tokens, bool):
+            return None
+        if isinstance(tokens, int):
+            return tokens
+        if not isinstance(tokens, dict):
+            return None
+        cache = tokens.get("cache") if isinstance(tokens.get("cache"), dict) else {}
+        total = 0
+        for value in (
+            tokens.get("input"),
+            tokens.get("output"),
+            tokens.get("reasoning"),
+            cache.get("read"),
+            cache.get("write"),
+        ):
+            if isinstance(value, int) and not isinstance(value, bool):
+                total += value
+        return total
+
+    @classmethod
+    def _tool_part(cls, block: dict[str, Any]) -> dict[str, Any]:
+        """A flat 2.7.0 tool content entry -> the neutral tool part shape."""
+        raw_state = block.get("state") if isinstance(block.get("state"), dict) else {}
+        input_box = raw_state.get("input")
+        metadata = raw_state.get("metadata")
+        error = raw_state.get("error")
+        if isinstance(error, dict):
+            error = error.get("message") or json.dumps(error)
+        texts: list[str] = []
+        content = raw_state.get("content")
+        if isinstance(content, list):
+            for piece in content:
+                if isinstance(piece, dict) and piece.get("type") == "text":
+                    text = piece.get("text")
+                    if isinstance(text, str):
+                        texts.append(text)
+        output = "\n".join(texts) if texts else raw_state.get("output")
+        time_box = block.get("time") if isinstance(block.get("time"), dict) else {}
+        return {
+            "type": "tool",
+            "tool": block.get("name"),
+            "state": {
+                "status": raw_state.get("status"),
+                "input": input_box if isinstance(input_box, dict) else {},
+                "output": output,
+                "error": error,
+                "metadata": metadata if isinstance(metadata, dict) else {},
+                "time": {
+                    "start": time_box.get("created")
+                    if time_box.get("created") is not None
+                    else time_box.get("ran"),
+                    "end": time_box.get("completed"),
+                },
+            },
+        }
+
+    @classmethod
+    def _translate_messages(cls, raw: list) -> list[dict[str, Any]]:
+        """opencode 2.7.0 flat messages -> the neutral ``{info, parts}`` shape.
+
+        ``idle`` entries are execution markers, not transcript turns, so they
+        are skipped (the neutral transcript holds only conversation messages).
+        """
+        out: list[dict[str, Any]] = []
+        for message in raw:
+            if not isinstance(message, dict):
+                continue
+            kind = message.get("type")
+            if kind == "idle":
+                continue
+            if kind == "compaction":
+                completed = message.get("status") == "completed"
+                out.append(
+                    {
+                        "info": {
+                            "role": "assistant",
+                            "summary": True,
+                            "finish": "stop" if completed else "error",
+                            "error": None if completed else message.get("error"),
+                            "tokens": {
+                                "total": cls._tokens_total(message.get("tokens"))
+                            },
+                        },
+                        "parts": [
+                            {"type": "text", "text": message.get("summary") or ""}
+                        ],
+                    }
+                )
+                continue
+            if kind == "assistant":
+                parts: list[dict[str, Any]] = []
+                content = message.get("content")
+                if isinstance(content, list):
+                    for block in content:
+                        if not isinstance(block, dict):
+                            continue
+                        block_type = block.get("type")
+                        if block_type == "text":
+                            parts.append(
+                                {"type": "text", "text": block.get("text") or ""}
+                            )
+                        elif block_type == "reasoning":
+                            parts.append(
+                                {
+                                    "type": "reasoning",
+                                    "text": block.get("text") or "",
+                                }
+                            )
+                        elif block_type == "tool":
+                            parts.append(cls._tool_part(block))
+                out.append(
+                    {
+                        "info": {
+                            "role": "assistant",
+                            "summary": None,
+                            "finish": message.get("finish"),
+                            "error": message.get("error"),
+                            "tokens": {
+                                "total": cls._tokens_total(message.get("tokens"))
+                            },
+                        },
+                        "parts": parts,
+                    }
+                )
+                continue
+            if kind == "user":
+                text = message.get("text")
+                if not isinstance(text, str):
+                    payload = message.get("payload")
+                    text = payload.get("text") if isinstance(payload, dict) else None
+                out.append(
+                    {
+                        "info": {"role": "user"},
+                        "parts": [
+                            {
+                                "type": "text",
+                                "text": text if isinstance(text, str) else "",
+                            }
+                        ],
+                    }
+                )
+                continue
+            out.append({"info": {"role": kind}, "parts": []})
+        return out
+
     def read_messages(self, session: str) -> list:
-        return self.client.get_messages(session)
+        return self._translate_messages(self.client.get_messages(session))
 
     def children(self, session: str) -> list[str]:
         return self.client.children(session)
@@ -296,9 +565,12 @@ class OpencodeDriver(BaseDriver):
         return urlsplit(self.model.base_url).netloc
 
     def open_events(self) -> None:
-        self._event_stream = urllib.request.urlopen(
-            self.client.base_url + "/event", timeout=30.0
+        request = urllib.request.Request(
+            self.client.base_url + "/api/event",
+            headers=_headers(self._password),
+            method="GET",
         )
+        self._event_stream = urllib.request.urlopen(request, timeout=30.0)
 
     def _close_event_stream(self) -> None:
         stream, self._event_stream = self._event_stream, None
@@ -310,12 +582,18 @@ class OpencodeDriver(BaseDriver):
         self._close_event_stream()
 
     def fresh_harness(self) -> HarnessAdapter:
-        reconnected = urllib.request.urlopen(
-            self.client.base_url + "/event", timeout=5.0
+        request = urllib.request.Request(
+            self.client.base_url + "/api/event",
+            headers=_headers(self._password),
+            method="GET",
         )
+        reconnected = urllib.request.urlopen(request, timeout=5.0)
         reconnected.close()
-        self.client = ServeClient(
-            self.client.base_url, timeout=30.0, poll_interval=0.05
+        self.client = _ConformanceServeClient(
+            self.client.base_url,
+            timeout=30.0,
+            poll_interval=0.05,
+            password=self._password,
         )
         self.harness = OpencodeHarness(
             self.client, model=oc.MODEL, version=self.expected_version
@@ -326,16 +604,29 @@ class OpencodeDriver(BaseDriver):
         return self.client.open_delta_counter(session)
 
     def completed_compactions_since(self, session: str, watermark: int) -> int:
-        return self.client.completed_compactions_since(session, watermark)
+        """Count completed compactions after ``watermark`` in the neutral transcript."""
+        messages = self._translate_messages(self.client.get_messages(session))
+        return sum(
+            1
+            for message in messages[watermark:]
+            if (message.get("info") or {}).get("summary") is True
+            and (message.get("info") or {}).get("finish") == "stop"
+        )
 
     @contextlib.contextmanager
     def inject_compact_timeout(self, seconds: float) -> Iterator[None]:
-        old_limit = serve_client_module.SUMMARIZE_TIMEOUT_S
-        serve_client_module.SUMMARIZE_TIMEOUT_S = seconds
+        # The adapter imported COMPACT_TIMEOUT_S by value, so the polling loop
+        # in OpencodeHarness.compact reads its own module global; patch both
+        # the serve client's POST bound and the adapter's wait bound.
+        old_limit = serve_client_module.COMPACT_TIMEOUT_S
+        old_harness_limit = opencode_harness_module.COMPACT_TIMEOUT_S
+        serve_client_module.COMPACT_TIMEOUT_S = seconds
+        opencode_harness_module.COMPACT_TIMEOUT_S = seconds
         try:
             yield
         finally:
-            serve_client_module.SUMMARIZE_TIMEOUT_S = old_limit
+            serve_client_module.COMPACT_TIMEOUT_S = old_limit
+            opencode_harness_module.COMPACT_TIMEOUT_S = old_harness_limit
 
     @contextlib.contextmanager
     def _alternate_serve(self, task_permission: str, label: str) -> Iterator[None]:
@@ -348,17 +639,24 @@ class OpencodeDriver(BaseDriver):
         )
         try:
             url = srv.start()
-            client = ServeClient(url, timeout=30.0, poll_interval=0.05)
+            client = _ConformanceServeClient(
+                url, timeout=30.0, poll_interval=0.05, password=srv.password
+            )
             harness = OpencodeHarness(
                 client, model=oc.MODEL, version=self.expected_version
             )
-            previous = (self.client, self.harness, self._current_lead)
+            previous = (self.client, self.harness, self._current_lead, self._password)
             session_mark = len(self.sessions)
-            self.client, self.harness, self._current_lead = client, harness, ""
+            self.client, self.harness, self._current_lead, self._password = (
+                client,
+                harness,
+                "",
+                srv.password,
+            )
             try:
                 yield
             finally:
-                self.client, self.harness, self._current_lead = previous
+                self.client, self.harness, self._current_lead, self._password = previous
                 extra_sessions = self.sessions[session_mark:]
                 del self.sessions[session_mark:]
                 with contextlib.suppress(Exception):
@@ -375,7 +673,12 @@ class OpencodeDriver(BaseDriver):
             yield self
 
     def pending_helper_asks(self) -> list[dict[str, Any]]:
-        asks = _get_json(self.client.base_url, "/permission")
+        payload = _get_json(
+            self.client.base_url,
+            "/api/permission/request",
+            password=self._password,
+        )
+        asks = unwrap_data(payload)
         if not isinstance(asks, list):
             return []
         out: list[dict[str, Any]] = []
@@ -383,24 +686,34 @@ class OpencodeDriver(BaseDriver):
             if not isinstance(ask, dict) or ask.get("id") in self._replied_asks:
                 continue
             metadata = ask.get("metadata") or {}
-            description = (
-                str(metadata.get("description"))
-                if isinstance(metadata, dict)
-                else "None"
+            if isinstance(metadata, dict) and metadata.get("description") is not None:
+                description = str(metadata["description"])
+            else:
+                resources = ask.get("resources")
+                if resources:
+                    description = json.dumps(resources, ensure_ascii=False)
+                else:
+                    description = str(ask.get("action") or "None")
+            out.append(
+                {
+                    "id": ask.get("id"),
+                    "sessionID": ask.get("sessionID"),
+                    "description": description,
+                }
             )
-            out.append({"id": ask.get("id"), "description": description})
         return out
 
     def working_helpers(self, session: str) -> int:
-        status_map = _get_json(self.client.base_url, "/session/status")
-        if not isinstance(status_map, dict):
+        payload = _get_json(
+            self.client.base_url,
+            "/api/session/active",
+            password=self._password,
+        )
+        active = unwrap_data(payload)
+        if not isinstance(active, dict):
             return 0
         children = self.client.children(session)
-        return sum(
-            1
-            for child in children
-            if (status_map.get(child) or {}).get("type") in ("busy", "retry")
-        )
+        return sum(1 for child in children if child in active)
 
     def admit_helpers(self, *, cap: int) -> None:
         pending = self.pending_helper_asks()
@@ -411,12 +724,16 @@ class OpencodeDriver(BaseDriver):
         if working + fresh >= cap:
             return
         ask = pending[0]
+        sid = str(ask.get("sessionID") or self._current_lead)
+        rid = str(ask["id"])
         status = _post_json(
             self.client.base_url,
-            f"/permission/{ask['id']}/reply",
-            {"reply": "once"},
+            f"/api/session/{urllib.parse.quote(sid, safe='')}"
+            f"/permission/{urllib.parse.quote(rid, safe='')}/reply",
+            {"decision": "once"},
+            password=self._password,
         )
-        self._replied_asks.add(str(ask["id"]))
+        self._replied_asks.add(rid)
         now = time.monotonic()
         self._admitted_at.append(now)
         self.admit_log.append(
@@ -453,7 +770,13 @@ class OpencodeDriver(BaseDriver):
         serve + model are always stopped.
         """
         self._serve_count += 1
-        previous = (self.model, self.client, self.harness, self._current_lead)
+        previous = (
+            self.model,
+            self.client,
+            self.harness,
+            self._current_lead,
+            self._password,
+        )
         session_mark = len(self.sessions)
         model = PretendModel(
             models={
@@ -470,13 +793,20 @@ class OpencodeDriver(BaseDriver):
         )
         try:
             url = srv.start()
-            client = ServeClient(url, timeout=30.0, poll_interval=0.05)
+            client = _ConformanceServeClient(
+                url, timeout=30.0, poll_interval=0.05, password=srv.password
+            )
             harness = OpencodeHarness(
                 client, model=oc.MODEL, version=self.expected_version
             )
             self.model = model
             self._point_env_at_model()
-            self.client, self.harness, self._current_lead = client, harness, ""
+            self.client, self.harness, self._current_lead, self._password = (
+                client,
+                harness,
+                "",
+                srv.password,
+            )
             self.helper_model_id = helper_model_id
             self.helper_context_window = helper_context_window
             try:
@@ -491,7 +821,13 @@ class OpencodeDriver(BaseDriver):
                                 client.abort(sid)
                 self.helper_model_id = None
                 self.helper_context_window = None
-                self.model, self.client, self.harness, self._current_lead = previous
+                (
+                    self.model,
+                    self.client,
+                    self.harness,
+                    self._current_lead,
+                    self._password,
+                ) = previous
                 self._point_env_at_model()
         finally:
             with contextlib.suppress(Exception):
@@ -520,14 +856,15 @@ class OpencodeDriver(BaseDriver):
             return
         print("row 6 evidence: " + row6.evidence)
         print(
-            "Interpretation: opencode sends session.compacted for an asked compaction too, "
-            "so that event can't tell the two apart. Its transcript can: the marker message's "
-            "compaction part says auto=false for an asked one and auto=true for its own."
+            "Interpretation: opencode 2.7.0 records each compaction as its own "
+            "transcript message (type='compaction') carrying reason='manual' for "
+            "an asked one and reason='auto' for its own."
         )
         print("=" * 100)
 
 
 __all__ = [
+    "COMPACTION_SUMMARY_TEMPLATE",
     "DEFAULT_TASK_PERMISSION",
     "EXPECTED_VERSION",
     "TASK_ID_RE",

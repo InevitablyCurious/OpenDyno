@@ -127,7 +127,7 @@ def test_helper_optional_fields_default_to_none() -> None:
 
 
 def test_helper_is_frozen() -> None:
-    helper = Helper("ses_abc", 1, None, "task", None, HELPER_WORKING)
+    helper = Helper("ses_abc", 1, None, "subagent", None, HELPER_WORKING)
     with pytest.raises(FrozenInstanceError):
         helper.state = HELPER_FINISHED  # type: ignore[misc]
 

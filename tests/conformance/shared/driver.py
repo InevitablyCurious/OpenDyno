@@ -4,7 +4,7 @@ The conformance rows in :mod:`tests.conformance.shared.rows` talk ONLY to this
 module's driver surface: the harness contract
 (:class:`harness.harness_contract.HarnessAdapter`), the scripted
 :class:`~tests.conformance.shared.pretend_model.PretendModel`, and the driver
-hooks below. A harness (opencode 1.18.20 today, Pi later) subclasses
+hooks below. A harness (opencode, Pi, …) subclasses
 :class:`BaseDriver` and implements the hooks its rows need; the rows never see
 the harness's own HTTP routes, event names, transcript shapes or permission
 queue.
@@ -76,6 +76,8 @@ class Driver(Protocol):
     helper_self_compaction_visible: bool
     compact_timeout_s: float | None
     admit_log: list[dict[str, Any]]
+    # How many transcript messages a successful asked compaction adds.
+    compaction_added_message_count: int
 
     def start(self) -> None: ...
     def stop(self) -> None: ...
@@ -151,7 +153,9 @@ class BaseDriver:
     that need its own HTTP routes, plus the turn-driving hooks marked below.
     """
 
-    helper_tool_name = "task"
+    helper_tool_name = "subagent"
+    # the harness's shell/command tool name — `shell` for opencode, `bash` for Pi
+    shell_tool_name: str = "shell"
     harness_name = "harness"
     stop_one_supported = True
     helper_reuse_supported = False
@@ -164,6 +168,9 @@ class BaseDriver:
     helper_model_id: str | None = None
     helper_context_window: int | None = None
     compact_timeout_s: float | None = None
+    # How many transcript messages a successful asked compaction adds: 1 for
+    # opencode 2.7.0 (one compaction receipt), 2 for the old user+summary pair.
+    compaction_added_message_count: int = 2
 
     model: PretendModel
     harness: HarnessAdapter
@@ -241,19 +248,22 @@ class BaseDriver:
 
     def expected_helper_refusals(self) -> list[str]:
         """Case-insensitive refusal texts when a helper asks for a helper of its own."""
-        return ["unavailable tool 'task'", "depth limit"]
+        return ["unavailable tool 'subagent'", "depth limit"]
 
     def compaction_primer(self) -> dict[str, Any]:
         """Content strings/usage that reach this harness's compact-able state.
 
         ``long_prompt`` / ``long_answer`` replace the row's scripted content;
         ``self_compact_tokens`` is the prompt size a turn must report to cross the
-        harness's own self-compaction line.
+        harness's own self-compaction line; ``summary`` is the text the scripted
+        model returns for a compaction (a harness needing a summary template
+        overrides it).
         """
         return {
             "long_prompt": "P" * 6000,
             "long_answer": "A" * 6000,
             "self_compact_tokens": 240000,
+            "summary": "SHORT SUMMARY",
         }
 
     def compact_retry_count(self) -> int:

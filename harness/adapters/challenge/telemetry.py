@@ -71,8 +71,8 @@ def _code_state(worktree: Path) -> str | None:
 
 # Harness-declared verification/test commands for the challenge.
 # Gate runner = `node report.mjs` (grader/). Worker-invoked
-# test commands are observed via bash tool_use events. test_invocations counts
-# bash tool_use events whose command contains any declared string.
+# test commands are observed via shell tool_use events. test_invocations counts
+# shell tool_use events whose command contains any declared string.
 DECLARED_TEST_COMMANDS: tuple[str, ...] = _SPEC.test_commands
 
 
@@ -150,10 +150,10 @@ class TelemetryMixin:
         ``<worktree>.events.jsonl``, whose writer was deleted in the serve-only
         migration — so it returned ``(None, None)`` on every real cell and both
         numbers were permanently blank. The same facts survive in the per-cell
-        session DB, which teardown exports BEFORE this runs: one ``part`` row
-        per tool call, carrying the tool name and its input.
+        session DB, which teardown exports BEFORE this runs: one ``session_part``
+        row per tool call, carrying the tool name and its input.
 
-        ``test_invocations`` counts ``bash`` tool parts whose
+        ``test_invocations`` counts ``shell`` tool parts whose
         ``state.input.command`` contains any DECLARED_TEST_COMMANDS entry
         (plain case-sensitive substring match), unchanged from the old shape.
 
@@ -194,10 +194,11 @@ class TelemetryMixin:
 
         try:
             if session_id is None:
-                rows = conn.execute("SELECT data FROM part").fetchall()
+                rows = conn.execute("SELECT data FROM session_part").fetchall()
             else:
                 rows = conn.execute(
-                    "SELECT data FROM part WHERE session_id = ?", (session_id,)
+                    "SELECT data FROM session_part WHERE session_id = ?",
+                    (session_id,),
                 ).fetchall()
         except sqlite3.Error as exc:
             _LOG.warning(
@@ -224,7 +225,7 @@ class TelemetryMixin:
                 continue
 
             tool_calls += 1
-            if payload.get("tool") != "bash":
+            if payload.get("name") != "shell":
                 continue
 
             state = (

@@ -133,12 +133,12 @@ def test_overridden_slug_builds_worker_opencode_config() -> None:
         golden_dir="/nonexistent-golden",
     )
     assert config["model"] == "local-llm-proxy/qwen3.6-35b-a3b-bench"
-    provider = config["provider"]["local-llm-proxy"]
-    assert provider["options"]["baseURL"] == "http://host.docker.internal:4545/v1"
+    provider = config["providers"]["local-llm-proxy"]
+    assert provider["settings"]["baseURL"] == "http://host.docker.internal:4545/v1"
     model_block = provider["models"]["qwen3.6-35b-a3b-bench"]
-    assert model_block["reasoning"] is True
-    assert model_block["tool_call"] is True
-    assert model_block["interleaved"] == {"field": "reasoning_content"}
+    assert model_block["capabilities"]["reasoning"] == {"supported": True}
+    assert model_block["capabilities"]["tools"] is True
+    assert model_block["compatibility"] == {"reasoningField": "reasoning_content"}
     assert model_block["limit"] == {"context": 262_144, "output": 32_768}
     assert "options" not in model_block
 

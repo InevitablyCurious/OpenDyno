@@ -69,12 +69,10 @@ def _session(tmp_path: Path, used: int | None, line: int | None = 70):
     if used is not None:
         client._messages.append(
             {
-                "info": {
-                    "role": "assistant",
-                    "finish": "stop",
-                    "tokens": {"total": used},
-                },
-                "parts": [],
+                "type": "assistant",
+                "finish": "stop",
+                "tokens": {"total": used},
+                "content": [],
             }
         )
     return runner, client
@@ -100,7 +98,7 @@ def _build(runner, client, states=("a", "b")):
 
 
 def _order(client):
-    return [c for c in client.call_sequence if c in ("summarize", "send_prompt")]
+    return [c for c in client.call_sequence if c in ("compact", "send_prompt")]
 
 
 def _records(tmp_path: Path):
@@ -117,7 +115,7 @@ def _records(tmp_path: Path):
 def test_a_build_step_is_sent_into_a_compacted_session(tmp_path, used) -> None:
     runner, client = _session(tmp_path, used)
     _build(runner, client)
-    assert _order(client) == ["summarize", "send_prompt"]
+    assert _order(client) == ["compact", "send_prompt"]
     assert _records(tmp_path) == [(used, 70, True)]
 
 
@@ -132,7 +130,7 @@ def test_the_runs_first_message_has_nothing_before_it(tmp_path) -> None:
     [
         (60_000, ["send_prompt"]),
         (AT_LINE, ["send_prompt"]),
-        (200_000, ["summarize", "send_prompt"]),
+        (200_000, ["compact", "send_prompt"]),
     ],
 )
 def test_a_step_handed_over_again_is_the_same_phase(tmp_path, read, again) -> None:
@@ -140,12 +138,12 @@ def test_a_step_handed_over_again_is_the_same_phase(tmp_path, read, again) -> No
     runner, client = _session(tmp_path, 26_000)
     client.assistant_terminal_script = [{"tokens": {"total": read}}]
     _build(runner, client, ("a", "a", "b"))
-    assert _order(client) == ["summarize", "send_prompt", *again]
+    assert _order(client) == ["compact", "send_prompt", *again]
 
 
 @pytest.mark.parametrize(
     ("used", "calls"),
-    [(26_000, ["send_prompt"]), (200_000, ["summarize", "send_prompt"])],
+    [(26_000, ["send_prompt"]), (200_000, ["compact", "send_prompt"])],
 )
 @pytest.mark.parametrize("phase", ["feedback-3", "rollback-3", "restore-3"])
 def test_a_problem_to_fix_goes_by_the_line(tmp_path, phase, used, calls) -> None:

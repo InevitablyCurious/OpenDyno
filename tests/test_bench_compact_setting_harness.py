@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import math
 import os
 import subprocess
 import sys
@@ -28,7 +29,8 @@ DOCKERFILE_DIR = REPO / "images" / "worker"
 MODEL = "local-llm-proxy/model"
 CONTEXT = 262_144
 OUTPUT = 32_768
-SELF_LINE = CONTEXT - min(OUTPUT, 32_000)
+# opencode 2.7.0 compacts by itself at 85% of the context window.
+SELF_LINE = math.ceil(CONTEXT * 0.85)
 
 
 def _load_script() -> Any:
@@ -103,12 +105,12 @@ def test_healthy_opencode_statement_is_not_blocked() -> None:
         "can_compact": True,
         "self_compaction": "reported",
         "self_compacts_at": SELF_LINE,
-        "helpers": "joined",
+        "helpers": "none",
         "helpers_at_once": None,
         "helper_context": "live",
         "helper_view": "screen",
-        "helper_kind": "lead-waits",
-        "helper_levels": 1,
+        "helper_kind": "background",
+        "helper_levels": 2,
         "allowed_models": ["local-llm-proxy/model"],
     }
     assert data["blocked"] is False

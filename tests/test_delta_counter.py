@@ -2,10 +2,12 @@
 
 Run 1790258326 (2026-09-24): at ~225k context one block of thinking streamed
 for over 10 minutes. The stored transcript does not move while a block streams
-(the reasoning part reads back with empty text until the block ends), so the
+(the reasoning content reads back with empty text until the block ends), so the
 stall bound killed the model mid-sentence. DeltaCounter counts the session's
-``message.part.delta`` events on the serve's ``GET /event`` stream instead —
-the events opencode 1.18.10 was observed publishing for every streamed token.
+streamed progress events on the serve's ``GET /api/event`` stream instead — the
+events opencode 2.7.0 publishes for every streamed token (``session.text.delta``,
+``session.reasoning.delta``, ``session.tool.called``, ``session.step.ended``, ...)
+and its ``session.compaction.ended`` for compactions.
 """
 
 from __future__ import annotations
@@ -24,7 +26,7 @@ from harness.serve_client import DeltaCounter, ServeClient, ServeClientError
 def _event(kind: str, session: str) -> dict:
     return {
         "type": kind,
-        "properties": {"sessionID": session, "field": "text", "delta": "x"},
+        "data": {"sessionID": session},
     }
 
 
@@ -41,7 +43,7 @@ class _Stream(http.server.BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("content-type", "text/event-stream")
         self.end_headers()
-        self.wfile.write(b'data: {"type":"server.connected","properties":{}}\n\n')
+        self.wfile.write(b'data: {"type":"server.connected","data":{}}\n\n')
         for event in cls.batches[n] if n < len(cls.batches) else []:
             self.wfile.write(f"data: {json.dumps(event)}\n\n".encode())
         self.wfile.flush()
@@ -54,7 +56,7 @@ def _serve(batches: list):
     handler = type("Handler", (_Stream,), {"batches": batches, "served": 0})
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    return server, handler, f"http://127.0.0.1:{server.server_address[1]}/event"
+    return server, handler, f"http://127.0.0.1:{server.server_address[1]}/api/event"
 
 
 def _until(predicate, timeout_s: float = 5.0) -> bool:
@@ -70,10 +72,10 @@ def test_counts_only_this_sessions_streamed_tokens():
     server, _, url = _serve(
         [
             [
-                _event("message.part.delta", "ses_A"),
-                _event("message.part.delta", "ses_B"),  # another session's tokens
-                _event("message.part.updated", "ses_A"),  # a stored update, not a token
-                _event("message.part.delta", "ses_A"),
+                _event("session.text.delta", "ses_A"),
+                _event("session.text.delta", "ses_B"),  # another session's tokens
+                _event("session.step.started", "ses_A"),  # not a progress event
+                _event("session.text.delta", "ses_A"),
             ]
         ]
     )
@@ -91,10 +93,10 @@ def test_counts_this_sessions_compactions_apart_from_tokens():
     server, _, url = _serve(
         [
             [
-                _event("session.compacted", "ses_A"),
-                _event("session.compacted", "ses_B"),  # another session compacted
-                _event("session.compacted", "ses_A"),
-                _event("message.part.delta", "ses_A"),
+                _event("session.compaction.ended", "ses_A"),
+                _event("session.compaction.ended", "ses_B"),  # another session
+                _event("session.compaction.ended", "ses_A"),
+                _event("session.text.delta", "ses_A"),
             ]
         ]
     )
@@ -114,10 +116,10 @@ def test_counts_this_sessions_compactions_apart_from_tokens():
 def test_keeps_counting_across_a_dropped_stream():
     server, handler, url = _serve(
         [
-            [_event("message.part.delta", "ses_A")],
+            [_event("session.text.delta", "ses_A")],
             [
-                _event("message.part.delta", "ses_A"),
-                _event("message.part.delta", "ses_A"),
+                _event("session.text.delta", "ses_A"),
+                _event("session.text.delta", "ses_A"),
             ],
         ]
     )
@@ -140,7 +142,7 @@ def test_an_unopenable_stream_fails_loud():
     port = probe.getsockname()[1]
     probe.close()
     with pytest.raises(ServeClientError):
-        DeltaCounter(f"http://127.0.0.1:{port}/event", "ses_A")
+        DeltaCounter(f"http://127.0.0.1:{port}/api/event", "ses_A")
 
 
 def test_close_stops_the_reader():

@@ -19,7 +19,7 @@ NOT_NEEDED = "not_needed"
 
 @dataclass(frozen=True)
 class CompactionOutcome:
-    status: str  # "completed" | "failed" | "not_needed"
+    status: str  # "completed" | "nothing_to_compact" | "failed" | "not_needed"
     attempts: int  # number of compact() calls (0 when not_needed)
     reason: str
     used_before: int | None
@@ -35,9 +35,13 @@ def _attempt(harness: HarnessAdapter, session: str) -> tuple[str, str, int | Non
 
 
 def compact_with_retry(harness: HarnessAdapter, session: str) -> CompactionOutcome:
-    """One compact(); if it did not complete, retry exactly once."""
+    """One compact(); a real failure is retried exactly once.
+
+    ``completed`` and ``nothing_to_compact`` are both terminal-success: a
+    nothing-to-compact no-op is never a failure and is never retried.
+    """
     status, reason, used_before = _attempt(harness, session)
-    if status == "completed":
+    if status in ("completed", "nothing_to_compact"):
         return CompactionOutcome(status, 1, reason, used_before)
     status, reason, used_before = _attempt(harness, session)
     return CompactionOutcome(status, 2, reason, used_before)

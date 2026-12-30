@@ -219,7 +219,7 @@ class RunConfig:
     mc_version: int = 1  # MC-1
     # Live-view topology: ONE persistent `opencode serve` per cell, published on a fixed
     # host port bound to the container-side serve port. The founder attaches a TUI via
-    # `opencode attach http://127.0.0.1:<serve_host_port>`. 8719 is the bench's host port; the container side stays opencode serve's default 4096.
+    # `opencode --server http://127.0.0.1:<serve_host_port>`. 8719 is the bench's host port; the container side stays opencode serve's default 4096.
     serve_host_port: int = field(
         default_factory=lambda: int(os.environ.get("BENCH_SERVE_HOST_PORT") or "8719")
     )  # host-published port for the per-cell opencode serve

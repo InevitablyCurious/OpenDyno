@@ -275,7 +275,7 @@ def test_serve_drive_send_error_returns_exit1_no_raise(tmp_path: Path) -> None:
 def test_serve_drive_never_busy_is_loud_exit1_not_clean_zero(tmp_path: Path) -> None:
     """A prompt the serve never picks up must NOT meter as a clean 0-turn ok.
 
-    Regression guard for the 2026-08-09 void: prompt_async is fire-and-forget
+    Regression guard for the 2026-08-09 void: the prompt POST is fire-and-forget
     and a bare wait_idle raced the serve's busy flag, returning a false idle
     in milliseconds — turns=0/input=0/output=0 while gates ran against a
     worktree the model was still writing. The drive must first confirm busy
@@ -355,7 +355,9 @@ def test_serve_drive_busy_window_raced_turn_is_metered_not_voided(
 def test_serve_drive_truncation_produces_anomaly(tmp_path: Path) -> None:
     runner = _make_runner(tmp_path)
     client = _FakeServeClient()
-    client.assistant_terminal_script = [{"step_finish": "stream-incomplete"}]
+    client.assistant_terminal_script = [
+        {"step_finish": "length", "tokens": {"output": 15_000, "reasoning": 0}}
+    ]
     client.metrics_result = {
         "turns": 3,
         "input_tokens": 90,
@@ -464,7 +466,7 @@ def test_serve_drive_lost_observation_is_recorded_never_silently_clean(
     runner = _make_runner(tmp_path)
     client = _FakeServeClient()
     client.metrics_error_after_baseline = ServeClientError(
-        "GET /session/ses_x/message failed: HTTP Error 500: Internal Server Error"
+        "GET /api/session/ses_x/message failed: HTTP Error 500: Internal Server Error"
     )
     cell = _FakeCell()
 
@@ -489,6 +491,348 @@ def test_serve_drive_lost_observation_is_recorded_never_silently_clean(
         if a["terminal"] == TURN_TERMINAL_OBSERVATION_LOST
     )
     assert lost["tokens_unmetered"] is True, "unobserved tokens are not metered truth"
+
+
+def test_turn_end_with_no_background_shell_settles_immediately(
+    tmp_path: Path,
+) -> None:
+    """The async turn-end rule is invisible when no background shell runs."""
+    runner = _make_runner(tmp_path)
+    client = _FakeServeClient()
+    client.metrics_result = _metrics(2, 40, 20)
+    cell = _FakeCell()
+
+    stats = runner._run_opencode_serve(
+        active_cell=cell,
+        serve_client=client,
+        session_id="ses_bg_none",
+        prompt="p",
+        run_label="cell-bg-none",
+        phase="initial",
+    )
+
+    assert stats.exit_code == 0
+    assert client.sent_prompts == [("ses_bg_none", "p")]
+    assert client.call_sequence.count("wait_idle_detailed") == 1
+    assert client.cancelled_jobs == []
+
+
+def test_a_background_command_that_ends_re_waits_without_resending_the_prompt(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """2.7.0: a background command ENDING wakes the agent (synthetic
+    <background-result> message), so the turn is NOT over. The drive waits
+    again — and never re-sends the prompt or re-runs wait_busy."""
+    import harness.adapters.challenge.serve as serve_mod
+
+    monkeypatch.setattr(serve_mod, "BACKGROUND_SETTLE_POLL_S", 0.001)
+    runner = _make_runner(tmp_path)
+    client = _FakeServeClient()
+    client.metrics_result = _metrics(3, 60, 30)
+    job = {
+        "kind": "shell",
+        "id": "job_bg_ends",
+        "shellID": "sh_bg_ends",
+        "status": "running",
+    }
+    # First settle read sees the running shell; then the command ends and its
+    # wake re-busies the family -> "re_busied".
+    client.running_shell_jobs_script = [[job]]
+    client.session_busy_script = [True]
+    client.wait_script = [(True, "idle"), (True, "idle")]
+    cell = _FakeCell()
+
+    stats = runner._run_opencode_serve(
+        active_cell=cell,
+        serve_client=client,
+        session_id="ses_bg_ends",
+        prompt="p",
+        run_label="cell-bg-ends",
+        phase="initial",
+    )
+
+    assert stats.exit_code == 0
+    assert len(client.sent_prompts) == 1, "a wake must not re-send the prompt"
+    assert client.call_sequence.count("wait_idle_detailed") == 2
+    assert client.call_sequence.count("wait_busy") == 1
+    assert client.cancelled_jobs == []
+
+
+def _settle(
+    tmp_path: Path, monkeypatch, client: _FakeServeClient, **limits: float
+) -> tuple[str, list[int], list[str]]:
+    """Run the turn-end rule alone: its answer, what was killed, what was logged."""
+    import harness.adapters.challenge.serve as serve_mod
+
+    limits = {"BACKGROUND_SETTLE_POLL_S": 0.001, **limits}
+    for name, value in limits.items():
+        monkeypatch.setattr(serve_mod, name, value)
+    runner = _make_runner(tmp_path)
+    logged: list[str] = []
+    monkeypatch.setattr(runner, "_progress", logged.append)
+    killed: list[int] = []
+    outcome = runner._settle_turn_end(
+        client,
+        "ses_settle",
+        [],
+        run_label="cell-settle",
+        phase="initial",
+        kill_shell=killed.append,
+    )
+    return outcome, killed, logged
+
+
+def _command(**more: Any) -> dict[str, Any]:
+    return {
+        "kind": "shell",
+        "id": "sh_1",
+        "shellID": "sh_1",
+        "status": "running",
+        "command": "npm start",
+        **more,
+    }
+
+
+def test_a_command_that_ended_between_the_two_looks_is_not_missed(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """The command is off the list and its result is already with the agent: the
+    list alone would say the turn is over, and unfinished work would be graded."""
+    client = _FakeServeClient()
+    client.running_shell_jobs_script = [[]]
+    client.session_busy_script = [True]
+    assert _settle(tmp_path, monkeypatch, client)[0] == "re_busied"
+
+
+def test_a_turn_is_over_only_after_a_second_quiet_look(
+    tmp_path: Path, monkeypatch
+) -> None:
+    client = _FakeServeClient()
+    client.session_busy_script = [False, True]
+    assert _settle(tmp_path, monkeypatch, client)[0] == "re_busied"
+    client.session_busy_script = [False, False]
+    assert _settle(tmp_path, monkeypatch, client)[0] == "settled"
+
+
+def test_a_command_that_still_writes_is_waited_for(tmp_path: Path, monkeypatch) -> None:
+    """A long build that prints as it goes is no server: the silence counts from
+    the last thing it wrote."""
+    client = _FakeServeClient()
+    client.running_shell_jobs_result = [_command()]
+    client.shell_output_sizes = list(range(60))
+    outcome, _, _ = _settle(
+        tmp_path,
+        monkeypatch,
+        client,
+        BACKGROUND_SERVER_SILENCE_S=0.05,
+        BACKGROUND_SETTLE_POLL_S=0.003,
+    )
+    assert outcome == "settled"
+    assert client.shell_calls.index("cancel") > 120, "ended while it was writing"
+    assert len(client.shell_output_sizes) == 1
+
+
+def test_a_server_that_never_stops_writing_is_ended_too(
+    tmp_path: Path, monkeypatch
+) -> None:
+    client = _FakeServeClient()
+    client.running_shell_jobs_result = [_command()]
+    client.shell_output_sizes = list(range(100_000))
+    outcome, _, _ = _settle(
+        tmp_path, monkeypatch, client, BACKGROUND_WRITING_LIMIT_S=0.05
+    )
+    assert outcome == "settled"
+    assert client.cancelled_jobs == ["sh_1"]
+
+
+def test_a_server_the_agent_named_as_one_is_ended_at_once(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """``persistent: true`` says it: nobody waits for that command to end."""
+    client = _FakeServeClient()
+    client.running_shell_jobs_result = [_command(persistent=True)]
+    outcome, _, _ = _settle(tmp_path, monkeypatch, client)
+    assert outcome == "settled"
+    assert client.cancelled_jobs == ["sh_1"]
+    # Beside a command that may still end by itself, it stays until both are quiet.
+    client = _FakeServeClient()
+    client.running_shell_jobs_script = [
+        [_command(persistent=True), _command(id="sh_2")]
+    ]
+    client.session_busy_script = [False, True]
+    assert _settle(tmp_path, monkeypatch, client)[0] == "re_busied"
+    assert client.cancelled_jobs == []
+
+
+def test_a_server_is_cancelled_first_and_killed_after(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """A process that just dies wakes the agent. And its pid is asked before:
+    after the cancel opencode doesn't know it any more."""
+    client = _FakeServeClient()
+    client.running_shell_jobs_result = [_command(persistent=True)]
+    client.shell_pid_result = 77
+    outcome, killed, logged = _settle(tmp_path, monkeypatch, client)
+    assert outcome == "settled"
+    assert killed == [77]
+    assert [c for c in client.shell_calls if c in ("pid", "cancel")] == [
+        "pid",
+        "cancel",
+    ]
+    assert client.cancel_job_quiet_args == [True]
+    assert any("status=server_cancelled" in line for line in logged)
+
+
+def test_a_server_that_cannot_be_cancelled_is_left_alone(
+    tmp_path: Path, monkeypatch
+) -> None:
+    client = _FakeServeClient()
+    client.running_shell_jobs_result = [_command(persistent=True)]
+    client.shell_pid_result = 77
+    client.cancel_job_error = ServeClientError("503")
+    outcome, killed, logged = _settle(tmp_path, monkeypatch, client)
+    assert outcome == "settled"
+    assert killed == [], "killing it would wake the agent while it is graded"
+    assert client.cancelled_jobs == ["sh_1"] * 3
+    assert any("status=server_left_running" in line for line in logged)
+
+
+def test_an_opencode_that_cannot_be_asked_is_asked_again(
+    tmp_path: Path, monkeypatch
+) -> None:
+    client = _FakeServeClient()
+    client.shell_jobs_error = ServeClientError("no answer")
+    outcome, _, logged = _settle(
+        tmp_path, monkeypatch, client, BACKGROUND_UNREADABLE_S=0.05
+    )
+    assert outcome == "settled"
+    assert client.shell_calls.count("jobs") > 3
+    assert any("status=shell_probe_failed" in line for line in logged)
+
+
+def test_a_background_server_is_quiet_cancelled_and_its_pid_killed(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """A background command that never ends (a server) is quiet-cancelled
+    after BACKGROUND_SERVER_SILENCE_S (no wake) and its OS pid handed to the
+    kill seam — without driving the agent again."""
+    import harness.adapters.challenge.serve as serve_mod
+
+    monkeypatch.setattr(serve_mod, "BACKGROUND_SERVER_SILENCE_S", 0.02)
+    monkeypatch.setattr(serve_mod, "BACKGROUND_SETTLE_POLL_S", 0.001)
+    runner = _make_runner(tmp_path)
+    client = _FakeServeClient()
+    client.metrics_result = _metrics(2, 40, 20)
+    client.running_shell_jobs_result = [
+        {
+            "kind": "shell",
+            "id": "job_srv_1",
+            "shellID": "sh_srv_1",
+            "status": "running",
+            "command": "npm start",
+        }
+    ]
+    client.shell_pid_result = 4321
+    killed: list[int] = []
+    cell = _FakeCell()
+
+    stats = runner._run_opencode_serve(
+        active_cell=cell,
+        serve_client=client,
+        session_id="ses_bg_server",
+        prompt="p",
+        run_label="cell-bg-server",
+        phase="initial",
+        kill_shell=killed.append,
+    )
+
+    assert stats.exit_code == 0
+    assert client.cancelled_jobs == ["job_srv_1"]
+    assert client.cancel_job_quiet_args == [True]
+    assert client.shell_pid_calls == ["sh_srv_1"]
+    assert killed == [4321]
+    assert len(client.sent_prompts) == 1, "a server cancel must not re-drive"
+    assert client.call_sequence.count("wait_idle_detailed") == 1
+
+
+def test_a_raising_kill_shell_seam_never_masks_the_settle(
+    tmp_path: Path, monkeypatch
+) -> None:
+    import harness.adapters.challenge.serve as serve_mod
+
+    monkeypatch.setattr(serve_mod, "BACKGROUND_SERVER_SILENCE_S", 0.01)
+    monkeypatch.setattr(serve_mod, "BACKGROUND_SETTLE_POLL_S", 0.001)
+    runner = _make_runner(tmp_path)
+    client = _FakeServeClient()
+    client.metrics_result = _metrics(2, 40, 20)
+    client.running_shell_jobs_result = [
+        {
+            "kind": "shell",
+            "id": "job_srv_err",
+            "shellID": "sh_srv_err",
+            "status": "running",
+        }
+    ]
+    client.shell_pid_result = 111
+    cell = _FakeCell()
+
+    def _boom(_pid: int) -> None:
+        raise RuntimeError("host kill exploded")
+
+    stats = runner._run_opencode_serve(
+        active_cell=cell,
+        serve_client=client,
+        session_id="ses_bg_server_err",
+        prompt="p",
+        run_label="cell-bg-server-err",
+        phase="initial",
+        kill_shell=_boom,
+    )
+
+    assert stats.exit_code == 0
+    assert client.cancelled_jobs == ["job_srv_err"]
+
+
+def test_abort_cancels_a_running_shell_job_and_kills_its_pid(
+    tmp_path: Path,
+) -> None:
+    """interrupt + quiet job-cancel leave the shell PROCESS alive: the abort
+    path captures the running shell's pid BEFORE the abort, then cancels and
+    kills it AFTER."""
+    runner = _make_runner(tmp_path)
+    client = _FakeServeClient()
+    client.metrics_result = _metrics(1, 10, 5)
+    job = {
+        "kind": "shell",
+        "id": "job_abort_1",
+        "shellID": "sh_abort_1",
+        "status": "running",
+        "command": "python -m http.server",
+    }
+    # The first (and only needed) read is the abort capture; the settle after
+    # the recovery re-drive sees no running shell.
+    client.running_shell_jobs_script = [[job]]
+    client.shell_pid_result = 9876
+    client.wait_script = [(False, "stalled"), (True, "idle")]
+    killed: list[int] = []
+    cell = _FakeCell()
+
+    stats = runner._run_opencode_serve(
+        active_cell=cell,
+        serve_client=client,
+        session_id="ses_abort_shell",
+        prompt="p",
+        run_label="cell-abort-shell",
+        phase="initial",
+        kill_shell=killed.append,
+    )
+
+    assert stats.exit_code == 0
+    assert client.aborted_sessions == ["ses_abort_shell"]
+    assert client.cancelled_jobs == ["job_abort_1"]
+    assert client.cancel_job_quiet_args == [True]
+    assert killed == [9876]
+    assert cell.kill_calls == 1
 
 
 def test_bench_session_title_format_is_deterministic(tmp_path: Path) -> None:

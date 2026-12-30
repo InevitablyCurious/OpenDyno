@@ -13,7 +13,7 @@ import {
 } from "../contract.mjs";
 import { readRoster } from "../roster.mjs";
 import { resolveCloudModel } from "../cloud.mjs";
-import { readRunState, confirmAlive, cellSessionId, cellServeUrl, readTail } from "../runstate.mjs";
+import { readRunState, confirmAlive, cellSessionId, cellServePassword, cellServeUrl, readTail } from "../runstate.mjs";
 import { readHold } from "../hold.mjs";
 // Where a cell's measurement lands (one campaign per model), resolved before
 // launch and echoed back. The index it reports is the manifest's own
@@ -220,7 +220,7 @@ export const routes = [
         return;
       }
 
-      const { model, variant, kind, cloud, compact, helpers, requireTodos, graderWorkerTarget, challenge, resume } = check;
+      const { model, variant, kind, cloud, compact, helpers, graderWorkerTarget, challenge, resume } = check;
       sendJson(res, 200, {
         ok: true,
         token: confirmationToken({ model, variant, kind, compact, helpers, devPause, resume }),
@@ -252,7 +252,6 @@ export const routes = [
         blocked: compactSetting.blocked === true,
         refusals: compactSetting.refusals ?? [],
         warnings: compactSetting.warnings ?? [],
-        requireTodos: requireTodos === true,
         challenge: challenge?.id ?? null,
         graderWorkerTarget: graderWorkerTarget ?? null,
         // The machine form of what the operator is committing to (substrate, vendor,
@@ -366,7 +365,7 @@ export const routes = [
         return;
       }
 
-      const { model, variant, kind, cloud, requireTodos, graderWorkerTarget, challenge, resume } = check;
+      const { model, variant, kind, cloud, graderWorkerTarget, challenge, resume } = check;
 
       // Argv array, no shell. Main-parser flags precede the subcommand
       // (argparse exits 2 otherwise). Cloud: --cloud --provider <vendor>
@@ -411,7 +410,6 @@ export const routes = [
       // cell itself, so there is no --sequence-index and no plan size on this argv:
       // one click, one append, and the harness's own ordinal is the cell's address.
       argv.push("run", "--variant", variant);
-      if (requireTodos) argv.push("--require-todos");
       // Pause after each grade is the dev-mode capability (devmode.mjs): the
       // harness flag is the only pause mechanism, and the server decides it.
       if (devPause) argv.push("--pause-after-grade");
@@ -699,7 +697,7 @@ export const routes = [
   },
 
   {
-    // ── GET /api/tui ── a frame of the attached view, from a read-only pty
+    // ── GET /api/tui ── a frame of the mirror view, from a read-only pty
     // capture. Polling keeps it alive; it stops when polling stops. `?cell=`
     // is the cell's address, `<run_dir>::<sequence_index>` — the key every
     // per-cell read uses, and one that survives a control-plane restart (the
@@ -718,14 +716,15 @@ export const routes = [
       const helper = url.searchParams.get("helper") || null;
       const sessionId = helper ?? (await cellSessionId(RUNS_ROOT, cell.runDir, cell.sequenceIndex));
       const serveUrl = await cellServeUrl(RUNS_ROOT, cell.runDir, cell.sequenceIndex);
+      const password = await cellServePassword(RUNS_ROOT, cell.runDir, cell.sequenceIndex);
       const key = helper ? `${cell.key}::${helper}` : cell.key;
       const running = (await liveRunDirs()).includes(cell.runDir);
       sendJson(res, 200, {
-        ...(running ? tui.pollFor(key, sessionId, serveUrl) : tui.notRunning(key, sessionId)),
+        ...(running ? tui.pollFor(key, sessionId, serveUrl, password) : tui.notRunning(key, sessionId)),
         cell: cell.key,
         helper: helper ?? null,
         // Stated on the surface: this is a second client, not a screen-share.
-        note: "second attach client — same session, independent scroll position",
+        note: "second mirror client — same session, independent scroll position",
       });
       return;
     },

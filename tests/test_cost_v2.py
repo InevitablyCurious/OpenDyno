@@ -279,8 +279,9 @@ def _write_split_cell(
 ) -> None:
     """One phase with three lead messages and three helper messages.
 
-    Lead: turn (total 435), compaction (106), turn (870) — peak 870, 2 turns,
-    1 compaction. Helper: turn (2175), compaction (154), turn (3040).
+    Lead: turn (430), compaction (104), turn (860) — peak 860, 2 turns,
+    1 compaction. Helper: turn (2_150), compaction (151), turn (3_010); 2.7.0's
+    context size sums input + output + cache and leaves reasoning out.
     """
     base = SPLIT_BASE_MS
     messages = [
@@ -384,10 +385,10 @@ def test_helpers_are_split_from_the_leads_turns_peak_and_compactions(
     assert build["cache_write_tokens"] == 160
 
     # LEAD-ONLY counters: the helper's turns and compaction are not the lead's,
-    # and its 3_040-token request is not the lead's largest context.
+    # and its 3_010-token request is not the lead's largest context.
     assert build["turns"] == 2
     assert build["compactions"] == 1
-    assert build["context_peak"] == 870
+    assert build["context_peak"] == 860
 
     # THE HELPERS' AGGREGATE, given apart (tokens + turns).
     assert build["helpers"] == {
@@ -404,7 +405,7 @@ def test_helpers_are_split_from_the_leads_turns_peak_and_compactions(
     assert total["helpers"] == build["helpers"]
     assert total["turns"] == 2
     assert total["compactions"] == 1
-    assert total["context_peak"] == 870
+    assert total["context_peak"] == 860
     assert total["input_tokens"] == 1_600
 
 
@@ -423,7 +424,7 @@ def test_a_legacy_cell_without_cell_start_session_reads_the_whole_db_as_lead(
     # to an unknown id and not dropped.
     assert build["turns"] == 4
     assert build["compactions"] == 2
-    assert build["context_peak"] == 3_040
+    assert build["context_peak"] == 3_010
     assert "helpers" not in build
     assert build["input_tokens"] == 1_600
 
@@ -445,8 +446,9 @@ PROVIDER_ONLY = "local-llm-proxy"
 def _write_agent_model_cell(run_dir: Path) -> None:
     """One phase, build + troubleshooting, lead + helper, named models.
 
-    Model identity is read from each message's own JSON (modelID > model >
-    providerID); a message that names none falls back to ``cell.start.model``.
+    Model identity is read from each message's 2.7.0 ``model`` dict as
+    ``providerID/id`` (the legacy flat strings still resolve); a message that
+    names none falls back to ``cell.start.model``.
     """
     base = SPLIT_BASE_MS
     messages = [
@@ -454,7 +456,7 @@ def _write_agent_model_cell(run_dir: Path) -> None:
             "time_created": base + 10_000,
             "mode": "build",
             "session_id": LEAD_SESSION,
-            "modelID": MODEL_A,
+            "model": {"id": "glm-5.2", "providerID": "z-ai"},
             "tokens": cost_fixture.tokens(
                 input_=100, output=20, reasoning=5, cache_read=300, cache_write=10
             ),
@@ -463,7 +465,10 @@ def _write_agent_model_cell(run_dir: Path) -> None:
             "time_created": base + 15_000,
             "mode": "build",
             "session_id": HELPER_SESSION,
-            "model": MODEL_B,
+            "model": {
+                "id": "qwen3.6-35b-a3b-bench",
+                "providerID": "local-llm-proxy",
+            },
             "tokens": cost_fixture.tokens(
                 input_=500, output=100, reasoning=25, cache_read=1_500, cache_write=50
             ),
@@ -480,7 +485,7 @@ def _write_agent_model_cell(run_dir: Path) -> None:
             "time_created": base + 110_000,
             "mode": "build",
             "session_id": LEAD_SESSION,
-            "modelID": MODEL_A,
+            "model": {"id": "glm-5.2", "providerID": "z-ai"},
             "tokens": cost_fixture.tokens(
                 input_=200, output=40, reasoning=10, cache_read=600, cache_write=20
             ),
@@ -701,3 +706,142 @@ def test_agents_and_models_split_the_same_requests_additively(tmp_path: Path) ->
     assert total["models"][MODEL_B]["price"] is None
     for bucket in (build, troubleshooting, phases["total"]):
         assert "cost_usd" not in bucket
+
+
+def test_400_plus_messages_split_per_agent_and_model(tmp_path: Path) -> None:
+    """A >400-message session DB derives every per-agent/per-model total."""
+    from run_cumulative.cost_from_disk import _session_messages
+
+    run_dir = tmp_path / "cell-0000"
+    run_dir.mkdir()
+    base = SPLIT_BASE_MS
+    lead_messages = [
+        {
+            "time_created": base + 1_000 + index * 100,
+            "mode": "build",
+            "session_id": LEAD_SESSION,
+            "model": {"id": "glm-5.2", "providerID": "z-ai"},
+            "tokens": cost_fixture.tokens(
+                input_=1, output=2, reasoning=3, cache_read=4, cache_write=5
+            ),
+        }
+        for index in range(270)
+    ]
+    helper_messages = [
+        {
+            "time_created": base + 30_000 + index * 100,
+            "mode": "build",
+            "session_id": HELPER_SESSION,
+            "model": {
+                "id": "qwen3.6-35b-a3b-bench",
+                "providerID": "local-llm-proxy",
+            },
+            "tokens": cost_fixture.tokens(
+                input_=10, output=20, reasoning=30, cache_read=40, cache_write=50
+            ),
+        }
+        for index in range(135)
+    ]
+    messages = sorted(
+        lead_messages + helper_messages, key=lambda message: message["time_created"]
+    )
+    assert len(messages) == 405
+    db = cost_fixture.write_session_db(run_dir, messages)
+    cost_fixture.write_live(
+        run_dir,
+        [
+            {
+                "v": 1,
+                "ts": base,
+                "kind": "cell.start",
+                "session_id": LEAD_SESSION,
+                "model": SPLIT_LEAD_MODEL,
+            },
+            cost_fixture.phase_start(
+                SPLIT_PHASE_INDEX, SPLIT_PHASE_NAME, "build", base
+            ),
+            cost_fixture.attempt_end(
+                1,
+                SPLIT_PHASE_INDEX,
+                SPLIT_PHASE_NAME,
+                "build",
+                base + 100_000,
+                verdict="PASS",
+            ),
+            {
+                "v": 1,
+                "ts": base + 160_000,
+                "kind": "cell.end",
+                "terminal_reason": "gates_green",
+            },
+        ],
+    )
+    cost_fixture.write_report(run_dir, 1, ["pass"])
+
+    assert len(_session_messages(db)) == 405
+    phases = derive_cost_from_disk(run_dir)["phases"]
+    build = phases["by_phase"][str(SPLIT_PHASE_INDEX)]["build"]
+
+    # Flat sums across both sessions: 270 lead + 135 helper requests.
+    assert build["input_tokens"] == 270 * 1 + 135 * 10
+    assert build["output_tokens"] == 270 * 2 + 135 * 20
+    assert build["reasoning_tokens"] == 270 * 3 + 135 * 30
+    assert build["cache_read_tokens"] == 270 * 4 + 135 * 40
+    assert build["cache_write_tokens"] == 270 * 5 + 135 * 50
+    # Lead-only counters: turns and context peak (1+2+4+5 = 12).
+    assert build["turns"] == 270
+    assert build["compactions"] == 0
+    assert build["context_peak"] == 12
+    assert build["helpers"] == {
+        "input_tokens": 135 * 10,
+        "output_tokens": 135 * 20,
+        "reasoning_tokens": 135 * 30,
+        "cache_read_tokens": 135 * 40,
+        "cache_write_tokens": 135 * 50,
+        "turns": 135,
+    }
+    assert build["agents"] == {
+        "lead": {
+            "model": MODEL_A,
+            "input_tokens": 270 * 1,
+            "output_tokens": 270 * 2,
+            "reasoning_tokens": 270 * 3,
+            "cache_read_tokens": 270 * 4,
+            "cache_write_tokens": 270 * 5,
+            "turns": 270,
+        },
+        f"helper:{HELPER_SESSION}": {
+            "model": MODEL_B,
+            "input_tokens": 135 * 10,
+            "output_tokens": 135 * 20,
+            "reasoning_tokens": 135 * 30,
+            "cache_read_tokens": 135 * 40,
+            "cache_write_tokens": 135 * 50,
+            "turns": 135,
+        },
+    }
+    assert build["models"] == {
+        MODEL_A: {
+            "input_tokens": 270 * 1,
+            "output_tokens": 270 * 2,
+            "reasoning_tokens": 270 * 3,
+            "cache_read_tokens": 270 * 4,
+            "cache_write_tokens": 270 * 5,
+            "turns": 270,
+            "agents": 1,
+            "price": None,
+        },
+        MODEL_B: {
+            "input_tokens": 135 * 10,
+            "output_tokens": 135 * 20,
+            "reasoning_tokens": 135 * 30,
+            "cache_read_tokens": 135 * 40,
+            "cache_write_tokens": 135 * 50,
+            "turns": 135,
+            "agents": 1,
+            "price": None,
+        },
+    }
+    total = phases["total"]
+    assert total["turns"] == 270
+    assert total["context_peak"] == 12

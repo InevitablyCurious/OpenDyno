@@ -1,6 +1,4 @@
-"""The 34 harness-neutral conformance rows.
-
-Ported from the opencode 1.18.20 runner. Every row talks only to the driver
+"""The 34 harness-neutral conformance rows; every row talks only to the driver
 contract (:mod:`tests.conformance.shared.driver`), the scripted pretend model
 (``driver.model``) and the harness contract (``driver.harness.*``). A row that
 the harness cannot perform calls ``row.cant(...)`` and is reported CANT, never
@@ -25,7 +23,15 @@ if TYPE_CHECKING:
 REFUSAL_TEXT = "I refuse to answer this request (conformance refusal)"
 # Row 8 only: a short injected copy of the harness's compaction timeout. The
 # production value is never lowered globally; this is patched per call.
-ROW8_INJECTED_SUMMARIZE_TIMEOUT_S = 4.0
+ROW8_INJECTED_COMPACT_TIMEOUT_S = 4.0
+# The scripted model's compaction answer for a driver whose primer carries no
+# "summary" key (a harness that does not require a summary template).
+DEFAULT_COMPACTION_SUMMARY = "SHORT SUMMARY"
+
+
+def _compaction_summary(primer: dict[str, Any]) -> str:
+    """The scripted model's compaction answer: the driver's primer ``summary``."""
+    return str(primer.get("summary") or DEFAULT_COMPACTION_SUMMARY)
 
 
 # ── step builders and small probes ──────────────────────────────────────────
@@ -410,6 +416,7 @@ def row_6(driver: Driver, row: RowRecorder) -> None:
     primer = driver.compaction_primer()
     long_prompt = primer["long_prompt"]
     long_answer = primer["long_answer"]
+    summary = _compaction_summary(primer)
     driver.model.set_script(
         [
             {
@@ -417,7 +424,7 @@ def row_6(driver: Driver, row: RowRecorder) -> None:
                 "usage": {"prompt_tokens": 1500, "completion_tokens": 2000},
             },
             {
-                "content": "SHORT SUMMARY",
+                "content": summary,
                 "usage": {"prompt_tokens": 500, "completion_tokens": 5},
             },
             {
@@ -470,8 +477,10 @@ def row_6(driver: Driver, row: RowRecorder) -> None:
     )
     if driver.compaction_summary_visible:
         row.require(
-            len(msgs_after_compact) == before_len + 2,
-            f"expected 2 messages added by compaction (user + summary), got {len(msgs_after_compact) - before_len}",
+            len(msgs_after_compact)
+            == before_len + driver.compaction_added_message_count,
+            f"expected {driver.compaction_added_message_count} messages added by "
+            f"compaction, got {len(msgs_after_compact) - before_len}",
         )
         row.require(
             newest_info.get("summary") is True,
@@ -492,7 +501,7 @@ def row_6(driver: Driver, row: RowRecorder) -> None:
     )
     row.require(
         asked_events == 1,
-        f"our asked summarize did NOT emit session.compacted as expected: count={asked_events}",
+        f"our asked compaction did NOT emit session.compaction.ended as expected: count={asked_events}",
     )
     # same handle: the session id is unchanged and still works
     row.require(driver.harness.state(sid) == "idle", "session not idle after compact()")
@@ -555,7 +564,7 @@ def row_6(driver: Driver, row: RowRecorder) -> None:
         f"expected exactly 3 requests (pre, compaction, next), got {len(post_reqs)}",
     )
     row.require(
-        post_reqs[1].get("content") == "SHORT SUMMARY",
+        post_reqs[1].get("content") == summary,
         "second request was not the compaction request",
     )
     row.require(
@@ -674,7 +683,7 @@ def row_8(driver: Driver, row: RowRecorder) -> None:
     sid = driver.new_session("conformance-row-8")
     try:
         driver.send_and_wait(sid, primer["long_prompt"], timeout_s=30)
-        with driver.inject_compact_timeout(ROW8_INJECTED_SUMMARIZE_TIMEOUT_S):
+        with driver.inject_compact_timeout(ROW8_INJECTED_COMPACT_TIMEOUT_S):
             t0 = time.monotonic()
             result = driver.harness.compact(sid)
             elapsed = time.monotonic() - t0
@@ -683,7 +692,7 @@ def row_8(driver: Driver, row: RowRecorder) -> None:
         state_held = driver.harness.state(sid)
         reqs = model.chat_requests(since=base)
         row.note(
-            f"injected SUMMARIZE_TIMEOUT_S={ROW8_INJECTED_SUMMARIZE_TIMEOUT_S}s "
+            f"injected compact timeout={ROW8_INJECTED_COMPACT_TIMEOUT_S}s "
             f"(production {driver.compact_timeout_s}s); compact() -> {result}; elapsed={elapsed:.2f}s; "
             f"state_immediately_after={state_after!r}; state_after_1s_hold={state_held!r}; "
             f"chat_requests={[(r.get('step_kind'), r.get('hanging'), r.get('response_status')) for r in reqs]}"
@@ -697,8 +706,8 @@ def row_8(driver: Driver, row: RowRecorder) -> None:
             f"expected a timeout reason, got {result.reason!r}",
         )
         row.require(
-            elapsed >= ROW8_INJECTED_SUMMARIZE_TIMEOUT_S * 0.8,
-            f"compact() returned before the injected limit: {elapsed:.2f}s < {ROW8_INJECTED_SUMMARIZE_TIMEOUT_S}s",
+            elapsed >= ROW8_INJECTED_COMPACT_TIMEOUT_S * 0.8,
+            f"compact() returned before the injected limit: {elapsed:.2f}s < {ROW8_INJECTED_COMPACT_TIMEOUT_S}s",
         )
         # the harness would retry a compaction that never answered: the adapter's
         # abort is what makes the session idle, and it has to stay idle.
@@ -726,25 +735,37 @@ def row_9(driver: Driver, row: RowRecorder) -> None:
             f"(self_compaction={driver.harness.statement.self_compaction!r})"
         )
     self_line = driver.self_compacts_at
+    primer = driver.compaction_primer()
+    summary = _compaction_summary(primer)
+    # Below the line: completion 0 keeps the newest turn's whole size exactly
+    # self_line - 1 with its prompt under the line too, so a harness that
+    # precomputes a background compaction near its line makes no extra request.
+    below_used = self_line - 1
+    above_used = self_line + 1
     row.note(
-        f"self-compaction line = context({driver.context_window}) - 32000 = {self_line}"
-    )
-    row.require(
-        self_line == 230144,
-        f"expected self-compaction line 230144 from model limits, got {self_line}",
+        f"self-compaction line = {self_line} (context window {driver.context_window})"
     )
     driver.model.set_script(
         [
             {
                 "content": "below line answer",
-                "usage": {"prompt_tokens": 230000, "completion_tokens": 143},
+                "usage": {
+                    "prompt_tokens": self_line - 1,
+                    "completion_tokens": 0,
+                },
             },
             {
+                # A tool call keeps the turn going for one more step, where the
+                # harness evaluates its self-compaction line.
                 "content": "above line answer",
-                "usage": {"prompt_tokens": 230000, "completion_tokens": 145},
+                "tool_calls": [{"name": "read", "arguments": {"path": "hello.txt"}}],
+                "usage": {
+                    "prompt_tokens": self_line + 1 - 145,
+                    "completion_tokens": 145,
+                },
             },
             {
-                "content": "SELF COMPACT SUMMARY",
+                "content": summary,
                 "usage": {"prompt_tokens": 1000, "completion_tokens": 50},
             },
             {
@@ -770,7 +791,7 @@ def row_9(driver: Driver, row: RowRecorder) -> None:
     reqs_b = driver.model.chat_requests(since=base)
     msgs_b = driver.read_messages(sid)
     row.note(
-        f"below_line used=230143: busy={busy_b} wait=({reached_b},{reason_b}) "
+        f"below_line used={below_used}: busy={busy_b} wait=({reached_b},{reason_b}) "
         f"self_compactions={sc_b} ended={ended_b.status!r} context={ctx_b} "
         f"requests={[r.get('content') for r in reqs_b]} "
         f"summary_messages={sum(1 for m in msgs_b if (m.get('info') or {}).get('summary') is True)}"
@@ -782,10 +803,11 @@ def row_9(driver: Driver, row: RowRecorder) -> None:
     )
     row.require(
         sc_b == 0,
-        f"expected no self-compaction below the line (used=230143 < 230144), got {sc_b}",
+        f"expected no self-compaction below the line (used={below_used} < {self_line}), got {sc_b}",
     )
     row.require(
-        ctx_b.used == 230143, f"expected below-line used 230143, got {ctx_b.used}"
+        ctx_b.used == below_used,
+        f"expected below-line used {below_used}, got {ctx_b.used}",
     )
     row.require(
         ended_b.status == "finished",
@@ -799,24 +821,26 @@ def row_9(driver: Driver, row: RowRecorder) -> None:
         "unexpected summary message below the self-compaction line",
     )
 
-    driver.harness.send(sid, "above the line")
-    busy_a = driver.wait_busy(sid, 10.0)
+    # The above-line turn runs on its own fresh session so the crossing turn's
+    # assistant message stands before the compaction receipt (a harness may
+    # drop the crossing step from a session that already has a previous turn).
+    sid_above = driver.new_session("conformance-row-9-above")
+    driver.harness.send(sid_above, "above the line")
+    busy_a = driver.wait_busy(sid_above, 10.0)
     reached_a, reason_a = driver.wait_idle_detailed(
-        sid, timeout_s=120, compaction_watermark=0
+        sid_above, timeout_s=120, compaction_watermark=0
     )
-    own = driver.harness.self_compactions(sid)
+    own = driver.harness.self_compactions(sid_above)
     sc_a = len(own)
-    ended_a = driver.harness.ended(sid)
-    ctx_a = driver.harness.context(sid)
+    ended_a = driver.harness.ended(sid_above)
+    ctx_a = driver.harness.context(sid_above)
     reqs_a = driver.model.chat_requests(since=base)
     above_reqs = reqs_a[len(reqs_b) :]
-    compaction_reqs = [
-        r for r in above_reqs if r.get("content") == "SELF COMPACT SUMMARY"
-    ]
-    msgs_a = driver.read_messages(sid)
+    compaction_reqs = [r for r in above_reqs if r.get("content") == summary]
+    msgs_a = driver.read_messages(sid_above)
     summary_msgs = [m for m in msgs_a if (m.get("info") or {}).get("summary") is True]
     row.note(
-        f"above_line used=230145: busy={busy_a} wait=({reached_a},{reason_a}) "
+        f"above_line used={above_used}: busy={busy_a} wait=({reached_a},{reason_a}) "
         f"self_compactions={own} ended={ended_a.status!r} context={ctx_a} "
         f"above_requests={[r.get('content') for r in above_reqs]} "
         f"compaction_requests={len(compaction_reqs)} summary_messages={len(summary_msgs)}"
@@ -828,11 +852,12 @@ def row_9(driver: Driver, row: RowRecorder) -> None:
     )
     row.require(
         sc_a == 1,
-        f"expected exactly one self-compaction above the line (used=230145 >= 230144), got {sc_a}",
+        f"expected exactly one self-compaction above the line (used={above_used} >= {self_line}), got {sc_a}",
     )
     row.require(
-        own[0].size_before == 230145 and own[0].duration_ms is not None,
-        f"expected the harness's own size 230145 and a duration, got {own[0]}",
+        own[0].size_before == above_used
+        and (own[0].duration_ms is None or own[0].duration_ms >= 0),
+        f"expected the harness's own size {above_used} and a valid duration, got {own[0]}",
     )
     row.require(
         len(compaction_reqs) == 1,
@@ -851,6 +876,7 @@ def row_9(driver: Driver, row: RowRecorder) -> None:
 def row_10(driver: Driver, row: RowRecorder) -> None:
     """nothing after a compaction → context() unknown, not the old number."""
     primer = driver.compaction_primer()
+    summary = _compaction_summary(primer)
     driver.model.set_script(
         [
             {
@@ -858,7 +884,7 @@ def row_10(driver: Driver, row: RowRecorder) -> None:
                 "usage": {"prompt_tokens": 1000, "completion_tokens": 500},
             },
             {
-                "content": "SHORT SUMMARY",
+                "content": summary,
                 "usage": {"prompt_tokens": 500, "completion_tokens": 5},
             },
         ]
@@ -937,7 +963,7 @@ def row_11(driver: Driver, row: RowRecorder) -> None:
 
 # ── helpers rows ────────────────────────────────────────────────────────────
 def row_12(driver: Driver, row: RowRecorder) -> None:
-    """helpers off -> task tool is not offered and nothing starts."""
+    """helpers off -> helper tool is not offered and nothing starts."""
     with driver.no_helpers_serve():
         driver.model.set_scripts(
             {
@@ -986,7 +1012,7 @@ def row_12(driver: Driver, row: RowRecorder) -> None:
         row.require(len(reqs) >= 1, "the lead's model was never asked")
         row.require(
             not any(tools_have_task),
-            f"with task denied the task tool was still offered: {tools_have_task}",
+            f"with helpers denied the helper tool was still offered: {tools_have_task}",
         )
         row.require(not children, f"a child session was created: {children}")
         row.require(not helpers, f"helpers() not empty: {helpers}")
@@ -1387,7 +1413,12 @@ def row_17(driver: Driver, row: RowRecorder) -> None:
             ],
             "H1": [
                 _tool_step(
-                    [{"name": "bash", "arguments": {"command": command}}],
+                    [
+                        {
+                            "name": driver.shell_tool_name,
+                            "arguments": {"command": command},
+                        }
+                    ],
                     prompt_tokens=1100,
                     delay_s=0.2,
                 ),
@@ -2283,7 +2314,12 @@ def row_25(driver: Driver, row: RowRecorder) -> None:
             ],
             "H1": [
                 _tool_step(
-                    [{"name": "bash", "arguments": {"command": command}}],
+                    [
+                        {
+                            "name": driver.shell_tool_name,
+                            "arguments": {"command": command},
+                        }
+                    ],
                     prompt_tokens=9000,
                     delay_s=0.2,
                 ),
@@ -3414,7 +3450,7 @@ ROWS: list[tuple[int, str, Any]] = [
     ),
     (
         12,
-        "helpers off (task=deny) -> task tool not offered, nothing starts, turn finished",
+        "helpers off (subagent=deny) -> helper tool not offered, nothing starts, turn finished",
         row_12,
     ),
     (

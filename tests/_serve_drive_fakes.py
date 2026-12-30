@@ -8,17 +8,16 @@ stays — the harness calls it (harness/adapters/challenge/serve.py).
 
 COMPACTION IS ONE HARNESS WRITE AT THE SEND POINT. Before a prompt goes out,
 ``_run_opencode_serve`` reads the end-of-turn fill and, when it is over the
-configured compaction line, calls ``ServeClient.summarize`` once (retrying
-once on failure). :meth:`_FakeServeClient.summarize` records every call
-(``summarize_calls``), can be scripted to fail N times first
-(``summarize_failures``), and on success appends the transcript shape a
-finished compaction actually leaves behind — an assistant message flagged
-``summary`` with a non-empty ``finish`` — which is exactly what
-``completed_compactions_since`` counts. ``call_sequence`` records the order
-of the client calls the drive makes, so a test can pin "summarize BEFORE
-send_prompt". Nothing here models a worker-plugin fire: that component does
-not exist, so the fake has no flag for one — a compaction is visible only as
-the ``summarize`` write above.
+configured compaction line, calls ``ServeClient.compact`` once (retrying once on
+failure). :meth:`_FakeServeClient.compact` records every call (``compact_calls``),
+can be scripted to fail N times first (``compact_failures``), and on success
+appends the transcript shape a finished compaction actually leaves behind — a
+``type: "compaction"`` message with ``status: "completed"`` and
+``reason: "manual"`` — which is exactly what ``completed_compactions_since``
+counts. ``call_sequence`` records the order of the client calls the drive makes,
+so a test can pin "compact BEFORE send_prompt". Nothing here models a
+worker-plugin fire: that component does not exist, so the fake has no flag for
+one — a compaction is visible only as the ``compact`` write above.
 
 Not a test module: the ``_`` prefix and non-``test_`` name keep pytest
 (testpaths=["tests"]) from collecting it.
@@ -35,6 +34,7 @@ from harness.adapters.challenge import ChallengeRunner
 from harness.prompt_pack import Phase
 from harness.serve_client import (
     COMPACTIONS_BEFORE_GRADE_WAIT_REASON,
+    LOOP_GUARD_SIGNATURES,
     LOOP_KILL_WAIT_REASON,
     extract_transcript_metrics,
     read_loop_kill_marker,
@@ -91,15 +91,16 @@ class _FakeServeClient:
         self._baseline_served: bool = False
         self.assistant_texts: list[str | list[str]] = []
         # Per-drive terminal shapes (popped one per send_prompt, default None):
-        # {"info_error": ...}  -> a relay-killed turn as opencode 1.18.x
-        #                         persists it (bare step-start, no text, the
-        #                         signature in info.error.data.message);
+        # {"info_error": ...}  -> a relay-killed turn as opencode 2.7.0
+        #                         persists it (a flat assistant message whose
+        #                         error{type,message} carries the signature);
         #                         with "status": n it is a refused request,
-        #                         its HTTP status in info.error.data.statusCode;
-        # {"step_finish": r}   -> the appended assistant message also carries a
-        #                         step-finish part with reason r (truncation);
-        # {"error_part": ...}  -> the appended assistant message also carries
-        #                         an error part (transport error_event).
+        #                         its HTTP status in error.status;
+        # {"step_finish": r}   -> the appended assistant message's finish is r
+        #                         (truncation);
+        # {"error_part": ...}  -> the appended assistant message carries an
+        #                         error{type,message} object (transport
+        #                         error_event).
         # The canned metrics_script drives the CUMULATIVE reads; the windowed
         # classification read (metrics(since=...)) is derived from _messages
         # through the REAL extractor, so anomaly surfaces must exist here.
@@ -107,22 +108,21 @@ class _FakeServeClient:
         self.send_error: Exception | None = None
         self.metrics_error: Exception | None = None
         # THE HARNESS'S OWN COMPACTION, recorded: one entry per
-        # `summarize` call, as (session_id, provider_id, model_id, auto). The
-        # send-point check fires it at most once per drive, only when the
-        # end-of-turn fill is over the line, so a test states that cadence by
-        # counting this list.
-        self.summarize_calls: list[tuple[str, str, str, bool]] = []
-        # Scripted summarize failures, popped one per call: entries here make
+        # `compact` call, the session id. The send-point check fires it at most
+        # once per drive, only when the end-of-turn fill is over the line, so a
+        # test states that cadence by counting this list.
+        self.compact_calls: list[str] = []
+        # Scripted compact failures, popped one per call: entries here make
         # the first N calls raise (e.g. ``[ServeClientError("boom")]`` = fail
-        # once, then succeed). Every call is still recorded in summarize_calls.
-        self.summarize_failures: list[Exception] = []
+        # once, then succeed). Every call is still recorded in compact_calls.
+        self.compact_failures: list[Exception] = []
         # The order of the client calls the drive makes, by method name — so a
-        # test can pin "summarize BEFORE send_prompt" without stubbing.
+        # test can pin "compact BEFORE send_prompt" without stubbing.
         self.call_sequence: list[str] = []
         # Indices into _messages of the model's OWN compactions (the ones
         # send_prompt appends from compactions_per_send). The fake wait counts
-        # only these, mirroring the real DeltaCounter's session.compacted
-        # events — OpenDyno's own asked summarize (which lands before the
+        # only these, mirroring the real DeltaCounter's session.compaction.ended
+        # events — OpenDyno's own asked compact (which lands before the
         # send) is never a self-compaction and never counts.
         self._self_compaction_indices: list[int] = []
         # Fails every non-windowed read EXCEPT the phase baseline. The baseline
@@ -154,6 +154,23 @@ class _FakeServeClient:
         self.helper_ids_seen: list[str] | None = None
         self.family_busy_calls: list[tuple[str, list[str] | None]] = []
         self.family_busy_script: list[bool] = []
+        self.session_busy_script: list[bool] = []
+        # 2.7.0 background shells (turn-end settle + abort cleanup): the fake
+        # answers running_shell_jobs from the script (popped per call) or the
+        # static result; a cancelled job is no longer running, like the real one;
+        # shell_pid answers shell_pid_result for any shell id (default None =
+        # unknown); shell_output_size counts up its script, then stays.
+        # shell_calls keeps the order of what was asked and done.
+        self.running_shell_jobs_result: list[dict[str, Any]] = []
+        self.running_shell_jobs_script: list[list[dict[str, Any]]] = []
+        self.cancelled_jobs: list[str] = []
+        self.cancel_job_quiet_args: list[bool] = []
+        self.shell_pid_result: int | None = None
+        self.shell_pid_calls: list[str] = []
+        self.shell_output_sizes: list[int] = [0]
+        self.cancel_job_error: Exception | None = None
+        self.shell_jobs_error: Exception | None = None
+        self.shell_calls: list[str] = []
 
     def children(self, session_id: str) -> list[str]:
         # NOT recorded in call_sequence: it is a per-turn read, and existing
@@ -167,6 +184,8 @@ class _FakeServeClient:
         return self.children(session_id)
 
     def session_busy(self, session_id: str | list[str]) -> bool:
+        if self.session_busy_script:
+            return self.session_busy_script.pop(0)
         ids = [session_id] if isinstance(session_id, str) else list(session_id)
         return any(sid in self.busy_sessions for sid in ids)
 
@@ -188,49 +207,34 @@ class _FakeServeClient:
             raise self.send_error
         self._messages.append(
             {
-                "info": {
-                    "role": "user",
-                    "model": {
-                        "providerID": "local-llm-proxy",
-                        "modelID": "kimi/kimi-k3",
-                    },
-                },
-                "parts": [{"type": "text", "text": prompt}],
+                "type": "user",
+                "text": prompt,
+                "time": {"created": 1_000},
             }
         )
         # The model's own auto-compactions during this turn, scripted
         # one-entry-per-send (popped like assistant_terminal_script): each
         # entry is the number of FINISHED compactions to append — the shape
-        # `completed_compactions_since` counts (assistant + summary + a
-        # non-empty finish, no error). Empty (default) appends none. Position
-        # in the transcript is irrelevant to the predicate (it filters by
-        # role/summary/finish, never by index), so this runs before the
-        # terminal shape is applied and is never skipped by the killed-turn
-        # early return.
+        # `completed_compactions_since` counts (type compaction with status
+        # completed). Empty (default) appends none. Position in the transcript
+        # is irrelevant to the predicate (it filters by type/status, never by
+        # index), so this runs before the terminal shape is applied and is
+        # never skipped by the killed-turn early return.
         compactions_this_turn = (
             self.compactions_per_send.pop(0) if self.compactions_per_send else 0
         )
         for _ in range(compactions_this_turn):
-            # opencode's own shape: a user message marked `auto`, then the summary
-            # with the clock times of the work.
+            # opencode 2.7.0's own shape: a flat compaction message with the
+            # clock times of the work.
             self._messages.append(
                 {
-                    "info": {"role": "user"},
-                    "parts": [{"type": "compaction", "auto": True}],
+                    "type": "compaction",
+                    "status": "completed",
+                    "reason": "auto",
+                    "time": {"created": 1_000, "completed": 251_000},
                 }
             )
-            self._self_compaction_indices.append(len(self._messages))
-            self._messages.append(
-                {
-                    "info": {
-                        "role": "assistant",
-                        "summary": True,
-                        "finish": "stop",
-                        "time": {"created": 1_000, "completed": 251_000},
-                    },
-                    "parts": [],
-                }
-            )
+            self._self_compaction_indices.append(len(self._messages) - 1)
         terminal = (
             self.assistant_terminal_script.pop(0)
             if self.assistant_terminal_script
@@ -238,34 +242,47 @@ class _FakeServeClient:
         )
         if terminal and terminal.get("info_error"):
             # Killed turn: no scripted text is consumed — a real kill persists
-            # no assistant text (opencode 1.18.x writes the error, not a part).
-            info: dict[str, Any] = {
-                "role": "assistant",
-                "error": {
-                    "name": terminal.get("error_name") or "UnknownError",
-                    "data": {"message": terminal["info_error"]},
-                },
+            # no assistant text (opencode 2.7.0 writes the error, not content).
+            error: dict[str, Any] = {
+                "type": terminal.get("error_name") or "UnknownError",
+                "message": terminal["info_error"],
             }
-            if terminal.get("status"):
-                info["error"]["data"]["statusCode"] = terminal["status"]
-            self._messages.append({"info": info, "parts": [{"type": "step-start"}]})
+            if terminal.get("status") is not None:
+                error["status"] = terminal["status"]
+            self._messages.append(
+                {
+                    "type": "assistant",
+                    "finish": "error",
+                    "error": error,
+                    "content": [],
+                    "tokens": terminal.get("tokens") or {},
+                }
+            )
             return
         scripted = (
             self.assistant_texts.pop(0) if self.assistant_texts else "chunk work done"
         )
         batch = scripted if isinstance(scripted, list) else [scripted]
         for text in batch:
-            parts: list[dict[str, Any]] = [{"type": "text", "text": text}]
-            if terminal and terminal.get("step_finish"):
-                parts.append({"type": "step-finish", "reason": terminal["step_finish"]})
+            content: list[dict[str, Any]] = [{"type": "text", "text": text}]
+            message: dict[str, Any] = {
+                "type": "assistant",
+                "tokens": (
+                    terminal["tokens"] if terminal and terminal.get("tokens") else {}
+                ),
+                "finish": (
+                    terminal.get("step_finish")
+                    if terminal and terminal.get("step_finish")
+                    else "stop"
+                ),
+                "content": content,
+            }
             if terminal and terminal.get("error_part"):
-                parts.append({"type": "error", "message": terminal["error_part"]})
-            info_ok: dict[str, Any] = {"role": "assistant"}
-            if terminal and terminal.get("tokens"):
-                # The size opencode records on a finished message; the
-                # CONTEXT EXHAUSTED check reads it (harness/context_budget.py).
-                info_ok["tokens"] = terminal["tokens"]
-            self._messages.append({"info": info_ok, "parts": parts})
+                message["error"] = {
+                    "type": terminal.get("error_name") or "UnknownError",
+                    "message": terminal["error_part"],
+                }
+            self._messages.append(message)
 
     def get_messages(self, session_id: str) -> list[dict[str, Any]]:
         if session_id in self.messages_by_session:
@@ -276,82 +293,68 @@ class _FakeServeClient:
     # ``_run_cell_impl`` reads the RUNNING serve's version and the served
     # model's window before the first brief (`OpencodeHarness.version_probe` /
     # `window_probe` → `health()` / `providers()`) and compares them with the
-    # pinned worker version (1.18.20) and `model_limits(model)["context"]`.
+    # pinned worker version (2.7.0) and `model_limits(model)["context"]`.
     # The fake stands in for a correctly pinned serve: the version is the pin,
     # and both bench models the cell tests drive (conftest's PROXY_BENCH_ROWS)
     # declare 262144/32768.
     def health(self) -> dict:
-        return {"healthy": True, "version": "1.18.20"}
+        return {"healthy": True, "version": "2.7.0"}
 
-    def providers(self) -> dict:
+    def providers(self) -> list:
         limit = {"context": 262144, "output": 32768}
-        return {
-            "providers": [
-                {
-                    "id": "local-llm-proxy",
-                    "models": {
-                        "qwen3.6-35b-a3b-bench": {"limit": dict(limit)},
-                        "okp-bench-worker": {"limit": dict(limit)},
-                    },
-                }
-            ],
-            "default": {},
-        }
+        return [
+            {
+                "providerID": "local-llm-proxy",
+                "modelID": "qwen3.6-35b-a3b-bench",
+                "limit": dict(limit),
+            },
+            {
+                "providerID": "local-llm-proxy",
+                "modelID": "okp-bench-worker",
+                "limit": dict(limit),
+            },
+        ]
 
     def wait_busy(self, session_id: str, *, timeout_s: float) -> bool:
         self.call_sequence.append("wait_busy")
         self.busy_grace_s = timeout_s
         return self.busy_result
 
-    def summarize(
-        self,
-        session_id: str,
-        *,
-        provider_id: str,
-        model_id: str,
-        auto: bool = False,
-    ) -> None:
+    def compact(self, session_id: str) -> None:
         """The harness's compaction write, recorded — scriptable to fail.
 
-        Mirrors the real POST /session/{sid}/summarize: it BLOCKS and returns
-        only when the rewrite is done, so what the session carries afterwards is
-        a FINISHED compaction — an assistant message flagged ``summary`` with a
-        non-empty ``finish``. That is the shape
-        ``completed_compactions_since`` counts, and the reason a killed one
-        (no finish, or an error) never counts. A scripted entry in
-        ``summarize_failures`` raises instead (the call is still recorded and
-        no summary lands), so retry-then-succeed and fail-twice paths are both
-        drivable.
+        Mirrors the real POST /api/session/{sid}/compact: opencode 2.7.0 runs
+        the rewrite asynchronously and records its outcome on the transcript as
+        a ``compaction`` message. Here the finished message lands at once, so
+        the adapter's poll (:meth:`OpencodeHarness.compact`) sees a completed
+        compaction carrying ``status == "completed"`` and ``reason == "manual"``
+        (the harness asked for it, so it is not a self-compaction). A scripted
+        entry in ``compact_failures`` raises instead (the call is still recorded
+        and no compaction lands), so retry-then-succeed and fail-twice paths are
+        both drivable.
         """
-        self.call_sequence.append("summarize")
-        self.summarize_calls.append((session_id, provider_id, model_id, auto))
-        if self.summarize_failures:
-            raise self.summarize_failures.pop(0)
+        self.call_sequence.append("compact")
+        self.compact_calls.append(session_id)
+        if self.compact_failures:
+            raise self.compact_failures.pop(0)
         self._messages.append(
             {
-                "info": {"role": "user"},
-                "parts": [{"type": "compaction", "auto": False}],
-            }
-        )
-        self._messages.append(
-            {
-                "info": {"role": "assistant", "summary": True, "finish": "stop"},
-                "parts": [],
+                "type": "compaction",
+                "status": "completed",
+                "reason": "manual",
+                "time": {"created": 1_000, "completed": 251_000},
             }
         )
 
     def completed_compactions_since(self, session_id: str, watermark: int) -> int:
-        """Mirror of the real predicate: assistant + summary + finish, no error."""
+        """Mirror of the real predicate: a ``compaction`` message completed."""
         found = 0
         for msg in self._messages[watermark:]:
-            info = msg.get("info") if isinstance(msg, dict) else None
-            if not isinstance(info, dict) or info.get("role") != "assistant":
+            if not isinstance(msg, dict):
                 continue
-            if info.get("summary") is not True:
+            if msg.get("type") != "compaction":
                 continue
-            if not isinstance(info.get("finish"), str) or not info.get("finish"):
-                continue
-            if info.get("error"):
+            if msg.get("status") != "completed":
                 continue
             found += 1
         return found
@@ -359,21 +362,17 @@ class _FakeServeClient:
     def guard_killed_compactions_since(self, session_id: str, watermark: int) -> int:
         found = 0
         for msg in self._messages[watermark:]:
-            info = msg.get("info") if isinstance(msg, dict) else None
-            if not isinstance(info, dict) or info.get("role") != "assistant":
+            if not isinstance(msg, dict):
                 continue
-            if not (info.get("agent") == "compaction" or info.get("summary") is True):
+            if msg.get("type") != "compaction":
                 continue
-            err = info.get("error") if isinstance(info.get("error"), dict) else None
-            if not err:
+            if msg.get("status") != "failed":
                 continue
-            err_data = err.get("data") if isinstance(err.get("data"), dict) else {}
-            err_text = str(err_data.get("message") or err.get("message") or "").lower()
-            if (
-                "relay_loop_detected" in err_text
-                or "loop_detected" in err_text
-                or "generation loop detected" in err_text
-            ):
+            err = msg.get("error")
+            err_text = (
+                str(err.get("message") or "").lower() if isinstance(err, dict) else ""
+            )
+            if any(sig in err_text for sig in LOOP_GUARD_SIGNATURES):
                 found += 1
         return found
 
@@ -382,6 +381,39 @@ class _FakeServeClient:
         self.aborted_sessions.append(session_id)
         if self.abort_error is not None:
             raise self.abort_error
+
+    def running_shell_jobs(self, session_id: str) -> list[dict[str, Any]]:
+        # NOT recorded in call_sequence: existing tests pin the send/abort/
+        # compaction order and shell probes must not disturb it.
+        self.shell_calls.append("jobs")
+        if self.shell_jobs_error is not None:
+            raise self.shell_jobs_error
+        if self.running_shell_jobs_script:
+            return list(self.running_shell_jobs_script.pop(0))
+        return [
+            job
+            for job in self.running_shell_jobs_result
+            if self.cancel_job_error is not None
+            or job.get("id") not in self.cancelled_jobs
+        ]
+
+    def cancel_job(self, job_id: str, *, quiet: bool = True) -> None:
+        self.shell_calls.append("cancel")
+        self.cancelled_jobs.append(job_id)
+        self.cancel_job_quiet_args.append(quiet)
+        if self.cancel_job_error is not None:
+            raise self.cancel_job_error
+
+    def shell_pid(self, shell_id: str) -> int | None:
+        self.shell_calls.append("pid")
+        self.shell_pid_calls.append(shell_id)
+        return self.shell_pid_result
+
+    def shell_output_size(self, shell_id: str) -> int | None:
+        self.shell_calls.append("size")
+        if len(self.shell_output_sizes) > 1:
+            return self.shell_output_sizes.pop(0)
+        return self.shell_output_sizes[0]
 
     def wait_idle(self, session_id: str, *, timeout_s: float, **kwargs) -> bool:
         self.wait_timeout_s = timeout_s
@@ -437,10 +469,10 @@ class _FakeServeClient:
         # samples it on its own poll ticks, so a turn that never goes idle is
         # still judged); a turn-end count here would miss exactly the model
         # this rule exists for. The real count comes off the wait's DeltaCounter
-        # (``session.compacted`` events observed during the wait), so ONLY the
+        # (``session.compaction.ended`` events observed during the wait), so ONLY the
         # model's own compactions — the rows ``send_prompt`` appends from
         # ``compactions_per_send`` — count here; OpenDyno's own asked
-        # ``summarize`` lands before the send and is never a self-compaction.
+        # ``compact`` lands before the send and is never a self-compaction.
         # The marker fast path and the script above keep precedence, as they
         # do in the real client. A build passes no watermark, so it never
         # counts.
@@ -649,8 +681,9 @@ _FIN_SIG = (
 
 _LOOP_METRICS = {
     # The guard-killed read as the persisted transcript reports it: the relay
-    # loop signature survives in info.error text (opencode 1.18.x writes NO
-    # error part), and the looped turn's tokens are metered.
+    # loop signature survives in the message's error text (opencode 2.7.0
+    # carries errors on the message's error object), and the looped turn's
+    # tokens are metered.
     "turns": 5,
     "input_tokens": 100,
     "output_tokens": 40,
@@ -669,9 +702,9 @@ _LOOP_METRICS = {
 
 _FINALIZE_METRICS = {
     # The relay 30s stream-finalize watchdog kill (WO-FINALIZE-REC-1): the
-    # turn's tokens burned, the kill text lands in info.error, and the turn is
-    # EXCLUDED from scoring turns (WO-NUDGE-INF-1 — same treatment as a guard
-    # kill, so recovery can never inflate the measurement).
+    # turn's tokens burned, the kill text lands in the message's error, and
+    # the turn is EXCLUDED from scoring turns (WO-NUDGE-INF-1 — same treatment
+    # as a guard kill, so recovery can never inflate the measurement).
     "turns": 5,
     "input_tokens": 100,
     "output_tokens": 40,

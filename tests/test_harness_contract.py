@@ -26,13 +26,13 @@ from harness.harness_contract import (
 def test_statement_fields_and_default() -> None:
     stmt = HarnessStatement(
         name="opencode",
-        version="1.18.20",
+        version="2.7.0",
         reports_size=True,
         can_compact=True,
         self_compaction=SELF_REPORTED,
     )
     assert stmt.name == "opencode"
-    assert stmt.version == "1.18.20"
+    assert stmt.version == "2.7.0"
     assert stmt.reports_size is True
     assert stmt.can_compact is True
     assert stmt.self_compaction == "reported"
@@ -40,7 +40,7 @@ def test_statement_fields_and_default() -> None:
 
 
 def test_statement_is_frozen() -> None:
-    stmt = HarnessStatement("opencode", "1.18.20", True, True, SELF_NEVER)
+    stmt = HarnessStatement("opencode", "2.7.0", True, True, SELF_NEVER)
     with pytest.raises(FrozenInstanceError):
         stmt.name = "other"  # type: ignore[misc]
 

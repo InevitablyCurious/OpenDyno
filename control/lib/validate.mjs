@@ -17,6 +17,21 @@ import { substrateRefreshInFlight } from "../tooljobs.mjs";
 import { inFlightModels } from "../run-ledger.mjs";
 import { args, BENCH_ROOT } from "../state.mjs";
 
+const OPENCODE_ARG = "ARG OPENCODE_VERSION=";
+
+/** The opencode version the worker Dockerfile pins, or null when it pins none. */
+async function pinnedOpencodeVersion() {
+  try {
+    const dockerfile = join(BENCH_ROOT, "images", "worker", "Dockerfile");
+    for (const line of (await readFile(dockerfile, "utf8")).split(/\r?\n/)) {
+      if (line.startsWith(OPENCODE_ARG)) return line.slice(OPENCODE_ARG.length).trim();
+    }
+  } catch {
+    /* no worker Dockerfile = no pin to compare against */
+  }
+  return null;
+}
+
 /**
  * Validate a start request. Preview runs every parameter check but cannot
  * require the confirmation token (minting it is what preview is for); start
@@ -32,8 +47,6 @@ export async function validateStart(
 ) {
   const model = typeof payload?.model === "string" ? payload.model.trim() : "";
   const variant = payload?.variant === "b" || payload?.variant === "a" ? payload.variant : null;
-  // Plain boolean: no server default, so absent means off.
-  const requireTodos = payload?.requireTodos === true;
   // Absent = the installation's default challenge. Named, it must exist and be
   // runnable.
   const challengeId = typeof payload?.challenge === "string" ? payload.challenge.trim() : "";
@@ -109,7 +122,7 @@ export async function validateStart(
       retired_reason: null,
     };
     return await finishValidate(
-      { model, variant, kind, entry: cloudEntry, cloud, compactSetting, helperSetting, requireTodos, graderWorkerTarget, challengeId },
+      { model, variant, kind, entry: cloudEntry, cloud, compactSetting, helperSetting, graderWorkerTarget, challengeId },
       { requireConfirm, runsRoot, payload, devPause, allowBlockedCapability },
     );
   }
@@ -135,7 +148,7 @@ export async function validateStart(
   }
 
   return await finishValidate(
-    { model, variant, kind, entry, cloud: null, compactSetting, helperSetting, requireTodos, challengeId },
+    { model, variant, kind, entry, cloud: null, compactSetting, helperSetting, challengeId },
     { requireConfirm, runsRoot, payload, devPause, allowBlockedCapability },
   );
 }
@@ -191,6 +204,23 @@ export async function resolveResume(raw, { runsRoot, devPause }) {
     return { refused: refuse("resume_phase_unknown",
       `${rel} records no build phase — pass the phase it was graded at`) };
   }
+  // ── OLD-RUN GATE ── a check-point is a snapshot of the worker that made it:
+  // a run made on an older opencode cannot be resumed. The source cell records
+  // its harness as name@version in fingerprint.json; refuse when it recorded
+  // none or a version other than the worker Dockerfile's current pin.
+  const sourceCell = join(abs, "..", "..");
+  let recordedHarness = null;
+  try {
+    const fp = JSON.parse(await readFile(join(sourceCell, "fingerprint.json"), "utf8"));
+    const h = fp?.values?.harness;
+    recordedHarness = typeof h === "string" ? h : null;
+  } catch { /* absent = unknown */ }
+  const recordedVersion = recordedHarness ? recordedHarness.split("@").pop() : null;
+  const pinned = await pinnedOpencodeVersion();
+  if (pinned && (!recordedVersion || recordedVersion !== pinned)) {
+    return { refused: refuse("resume_older_opencode",
+      "This run was made on an older opencode and cannot be resumed — start a new run.") };
+  }
   return { resume: { checkpoint: abs, rel, phase, attempt: meta?.attempt ?? null } };
 }
 
@@ -200,7 +230,7 @@ export async function resolveResume(raw, { runsRoot, devPause }) {
  * synthesised row of the same shape for cloud.
  */
 export async function finishValidate(
-  { model, variant, kind, entry, cloud, compactSetting = null, helperSetting = null, requireTodos = false, graderWorkerTarget = null, challengeId = "" },
+  { model, variant, kind, entry, cloud, compactSetting = null, helperSetting = null, graderWorkerTarget = null, challengeId = "" },
   { requireConfirm, runsRoot, payload, devPause = false, allowBlockedCapability = false },
 ) {
   // ── NO BASELINE GATE ── a variant B cell launches standalone. There is no floor to
@@ -302,5 +332,5 @@ export async function finishValidate(
     }
   }
 
-  return { ok: true, model, variant, kind, entry, cloud, compact, helpers, requireTodos, graderWorkerTarget, challenge, resume };
+  return { ok: true, model, variant, kind, entry, cloud, compact, helpers, graderWorkerTarget, challenge, resume };
 }

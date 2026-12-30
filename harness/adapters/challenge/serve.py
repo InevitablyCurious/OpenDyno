@@ -40,7 +40,6 @@ from harness.context_budget import (
     context_limit_tokens,
     latest_context_tokens,
     max_context_tokens,
-    message_context_tokens,
     model_limits,
     output_cap,
 )
@@ -69,15 +68,12 @@ from harness.serve_transport import (
     is_service_refusal,
     last_assistant_message,
     message_generation_tokens,
-    message_has_tool_part,
 )
 
 from ..docker_worker import LOOP_KILL_MARKER_DIRNAME, DockerCell
 from .constants import (
-    _CAP_CUTOFF_RECOVERY_NUDGE,
     _FINALIZE_RECOVERY_NUDGE,
     _LOOP_RECOVERY_NUDGE,
-    _MAX_CAP_CUTOFF_NUDGES,
     _MAX_SERVE_RECOVERY_NUDGES,
     _MAX_UNBUILT_HANDOVERS,
     _PROVIDER_RECOVERY_NUDGE,
@@ -108,6 +104,22 @@ FAMILY_ABORT_QUIET_TIMEOUT_S = 10.0
 FAMILY_ABORT_STAY_QUIET_S = 2.0
 FAMILY_ABORT_STAY_QUIET_POLL_S = 0.2
 
+# 2.7.0 TURN-END RULE (_settle_turn_end). A command the agent left in the
+# background outlives its turn: one that ENDS wakes the agent with a synthetic
+# `<background-result>` message (the turn goes on), one that NEVER ends is a
+# server. Nothing written for this long, with nobody else at work: a server.
+BACKGROUND_SERVER_SILENCE_S = 120.0
+# A server may keep writing (a log line per tick): no longer than this after the
+# agent has fallen quiet.
+BACKGROUND_WRITING_LIMIT_S = 600.0
+# How often that is looked at, and the second look before a turn counts as over.
+BACKGROUND_SETTLE_POLL_S = 0.5
+BACKGROUND_SETTLE_CONFIRM_S = 0.3
+# opencode can't be asked what is running for this long: go on without knowing.
+BACKGROUND_UNREADABLE_S = 60.0
+# How often a server is ended before it is left alone.
+BACKGROUND_END_TRIES = 3
+
 # The helper token categories summed into the per-turn ``helpers`` number.
 _HELPER_METRIC_KEYS = (
     "turns",
@@ -117,6 +129,12 @@ _HELPER_METRIC_KEYS = (
     "cache_read_tokens",
     "cache_write_tokens",
 )
+
+
+def _shell_id_of(job: dict[str, Any]) -> str | None:
+    """The id opencode's shell doors know a background command by."""
+    shell_id = job.get("shellID") or job.get("id")
+    return shell_id if isinstance(shell_id, str) and shell_id else None
 
 
 def _discover_helper_ids(serve_client: Any, session_id: str) -> list[str]:
@@ -272,13 +290,14 @@ def _helper_service_refusal(
     CHANGE-1 STEP 2a (WIRED): a helper's provider outage is the service's, not
     the model's, and must never be graded as a clean pass. Walks each helper's
     messages via the ``serve_client.get_messages`` seam (the same observation
-    read the lead's metrics uses) and tests each recorded
-    ``info.error.data.statusCode`` with :func:`is_service_refusal` — a status
-    >= 400 that is not the request's own fault. ``watermarks`` is the per-helper
-    message index already classified, so a refusal that was recovered (wait for
-    service, re-drive) is never classified again on the next turn or phase; it
-    advances past every message read. A helper whose transcript cannot be read
-    decides nothing: it is skipped, never a refusal and never a clean result.
+    read the lead's metrics uses) and tests each recorded ``error.status``
+    (opencode 2.7.0's flat message error shape) with :func:`is_service_refusal`
+    — a status >= 400 that is not the request's own fault. ``watermarks`` is the
+    per-helper message index already classified, so a refusal that was
+    recovered (wait for service, re-drive) is never classified again on the
+    next turn or phase; it advances past every message read. A helper whose
+    transcript cannot be read decides nothing: it is skipped, never a refusal
+    and never a clean result.
 
     DEFERRED TO STEP 2b: per-helper outage accounting/backoff and a
     helper-side re-drive. This only folds a helper refusal into the LEAD's
@@ -294,10 +313,8 @@ def _helper_service_refusal(
         window = messages[start:]
         watermarks[helper_id] = max(start, len(messages))
         for msg in window:
-            info = msg.get("info") if isinstance(msg, dict) else None
-            err = info.get("error") if isinstance(info, dict) else None
-            data = err.get("data") if isinstance(err, dict) else None
-            status = data.get("statusCode") if isinstance(data, dict) else None
+            err = msg.get("error") if isinstance(msg, dict) else None
+            status = err.get("status") if isinstance(err, dict) else None
             if is_service_refusal(status):
                 return helper_id
     return None
@@ -376,6 +393,7 @@ class ServeMixin:
         phase_label: dict[str, Any] | None = None,
         prior_cost_usd: float = 0.0,
         kill_hook: Callable[[], None] | None = None,
+        kill_shell: Callable[[int], None] | None = None,
         attempt: int | None = None,
         compaction_watermark: int | None = None,
         new_phase: bool = False,
@@ -383,10 +401,10 @@ class ServeMixin:
         """Drive ONE scoring attempt through the persistent opencode serve.
 
         WO-WATCH-1F serve-drive path: enqueue the prompt via
-        ``POST /session/{sid}/prompt_async``, wait for the session to go idle
-        (``GET /session/status`` busy->idle), then meter from the persisted
-        transcript ``GET /session/{sid}/message`` via :func:`serve_client.metrics`.
-        The harness's OWN timeout path MAY call ``POST /session/{sid}/abort``
+        ``POST /api/session/{sid}/prompt``, wait for the session to go idle
+        (job -> inbox -> active busy model), then meter from the persisted
+        transcript ``GET /api/session/{sid}/message`` via :func:`serve_client.metrics`.
+        The harness's OWN timeout path MAY call ``POST /api/session/{sid}/interrupt``
         on ITS OWN session to stop serve-side generation; the never-abort rule
         applies ONLY to the founder's passive viewer, never to the harness's
         own timeout path. The harness never kills the serve itself (the
@@ -603,11 +621,6 @@ class ServeMixin:
         # compaction-looping incident, which rode this loop to 126+ recovery
         # events with no exit.)
         recovery_nudges = 0
-        # WO-CUTOFF: cap cut-off nudges have their OWN budget, separate from
-        # recovery_nudges/_MAX_SERVE_RECOVERY_NUDGES — a length cut at OUR cap
-        # is not a transport fault and must not spend (or be starved by) the
-        # transport-recovery budget.
-        cap_cutoffs_nudged = 0
         provider_outages = 0
         # WO-LOOPKILL-1: count of turns in THIS drive ended by a fresh loop-kill
         # marker (wait_reason == LOOP_KILL_WAIT_REASON). The sidecar kills the
@@ -680,7 +693,7 @@ class ServeMixin:
                 )
 
             # 2) Confirm the serve actually picked the prompt up (busy), THEN wait
-            #    for completion (busy->idle). prompt_async is fire-and-forget: a
+            #    for completion (busy->idle). The prompt POST is fire-and-forget: a
             #    bare wait_idle races the serve's busy flag and returns a false
             #    idle in milliseconds, metering turns=0 while gates run against a
             #    worktree the model is still writing (2026-08-09 void cell).
@@ -756,21 +769,43 @@ class ServeMixin:
                     phase=phase,
                 )
                 try:
-                    idle, wait_reason = serve_client.wait_idle_detailed(
-                        session_id,
-                        stall_timeout_s=DEFAULT_TURN_STALL_TIMEOUT_S,
-                        loop_kill_marker_dir=loop_kill_marker_dir,
-                        turn_start_ts_ms=turn_start_ts_ms,
-                        worker_alive=_worker_alive,
-                        # Feedback rounds arm the compactions-before-grade rule; the
-                        # chunked build leaves it None, so a build's own compaction
-                        # is never counted (feedback-only BY CONSTRUCTION).
-                        compaction_watermark=compaction_watermark,
-                        # Whole-family wait: idle means lead AND helpers quiet, and
-                        # family progress/deltas keep a lead waiting on a helper
-                        # from being called stalled.
-                        helper_ids=helper_ids,
-                    )
+                    while True:
+                        idle, wait_reason = serve_client.wait_idle_detailed(
+                            session_id,
+                            stall_timeout_s=DEFAULT_TURN_STALL_TIMEOUT_S,
+                            loop_kill_marker_dir=loop_kill_marker_dir,
+                            turn_start_ts_ms=turn_start_ts_ms,
+                            worker_alive=_worker_alive,
+                            # Feedback rounds arm the compactions-before-grade rule; the
+                            # chunked build leaves it None, so a build's own compaction
+                            # is never counted (feedback-only BY CONSTRUCTION).
+                            compaction_watermark=compaction_watermark,
+                            # Whole-family wait: idle means lead AND helpers quiet, and
+                            # family progress/deltas keep a lead waiting on a helper
+                            # from being called stalled.
+                            helper_ids=helper_ids,
+                        )
+                        # 2.7.0 TURN-END RULE (background commands). A background
+                        # command outlives the lead's turn; one that ENDS wakes
+                        # the agent with a synthetic background-result message,
+                        # so the family re-busies and this turn is NOT over. The
+                        # settle loop decides: "settled" = turn done, "re_busied"
+                        # = a command ended and woke the agent — WAIT AGAIN
+                        # without re-sending the prompt (and without wait_busy).
+                        if idle and wait_reason == "idle":
+                            if (
+                                self._settle_turn_end(
+                                    serve_client,
+                                    session_id,
+                                    helper_ids,
+                                    run_label=run_label,
+                                    phase=phase,
+                                    kill_shell=kill_shell,
+                                )
+                                == "re_busied"
+                            ):
+                                continue
+                        break
                 finally:
                     _stop_helper_gate(gate_handle)
                 # Recorded before the two-compactions stop below, so they are on
@@ -871,6 +906,7 @@ class ServeMixin:
                     helper_ids,
                     run_label=run_label,
                     phase=phase,
+                    kill_shell=kill_shell,
                 )
                 try:
                     kill_hook()
@@ -991,10 +1027,10 @@ class ServeMixin:
             # be re-driven into the same wall.
             #
             # THE OVERFLOW-ONLY RESIDUAL. A session that compacts when it needs
-            # to never reaches this check — the summarize rewrites the window
+            # to never reaches this check — the compact rewrites the window
             # and the turn continues. This is what is left for a context too
             # large to compact at all: the provider's own ContextOverflowError,
-            # which no nudge and no summarize can clear.
+            # which no nudge and no compact can clear.
             try:
                 context_hit, context_size = context_exhausted(
                     serve_client.get_messages(session_id), context_limit
@@ -1033,7 +1069,7 @@ class ServeMixin:
 
             # ── FAIL-FAST: compaction is loop-killing ──────────────────────
             #
-            # When self-compaction is armed, the HARNESS drives the summarize
+            # When self-compaction is armed, the HARNESS drives the compact
             # at the send point (:meth:`_compact_before_send`). If the relay's
             # loop guard kills a compaction, opencode AUTO-RETRIES it
             # (compaction_restores) — a self-sustaining storm. The harness must
@@ -1132,10 +1168,8 @@ class ServeMixin:
                 # fixed per-response limit. Detected here, BEFORE the anomaly
                 # record is built, so the record's terminal reads "cap_cutoff".
                 is_cap_cutoff = False
-                cap_cutoff_has_tool_part = False
                 cap_cutoff_output = 0
                 cap_cutoff_reasoning = 0
-                cap_cutoff_last_context = 0
                 if (
                     mapped_terminal == TURN_TERMINAL_TRUNCATED
                     and m.get("last_finish") == "length"
@@ -1157,10 +1191,6 @@ class ServeMixin:
                     )
                     if cap_cutoff_output + cap_cutoff_reasoning >= cap:
                         is_cap_cutoff = True
-                        cap_cutoff_has_tool_part = message_has_tool_part(_cap_last)
-                        # Prompt + the cut output: all of it is in the context
-                        # the nudge's answer has to fit beside.
-                        cap_cutoff_last_context = message_context_tokens(_cap_last)
                 if is_cap_cutoff:
                     mapped_terminal = TURN_TERMINAL_CAP_CUTOFF
                 anomaly_record: dict[str, Any] = {
@@ -1215,63 +1245,34 @@ class ServeMixin:
                     ),
                     evidence_path=evidence_path,
                 )
-                # ── CAP CUT-OFF RECOVERY (WO-CUTOFF): own budget, own guard ─────
-                # A cap cut-off is the fifth recovery member but rides NONE of
-                # the shared path below: it has its own nudge budget
-                # (_MAX_CAP_CUTOFF_NUDGES, separate from
-                # _MAX_SERVE_RECOVERY_NUDGES) and a context guard — nudging is
-                # pointless when the last request's context plus one full-cap
-                # response cannot fit the model's window. This block always
-                # continues (nudged) or breaks (not nudged), so a cap cut-off
-                # never reaches the shared `recoverable` set.
+                # ── CAP CUT-OFF: STAND BACK ─────────────────────────────────
+                # opencode 2.7.0 self-continues a length-at-cap answer by itself
+                # (a synthetic message, same turn) and ends the turn as FAILED
+                # after the third cut. The harness does NOT nudge a cap cut-off:
+                # it stands back, grades the turn as a normal capability FAIL
+                # (never voided, never an outage), and ends the drive. This
+                # block always breaks, so a cap cut-off never reaches the
+                # shared `recoverable` set. The board sees how many cuts the
+                # turn took from the classification window's cap_cutoffs count.
                 if is_cap_cutoff:
-                    cap_nudged = False
-                    cap_reason = "budget_spent"
-                    if killed_reason is None and exit_code == 0:
-                        if (cap_cutoff_last_context + cap) >= context_window:
-                            cap_reason = "no_context_room"
-                        elif cap_cutoffs_nudged >= _MAX_CAP_CUTOFF_NUDGES:
-                            cap_reason = "budget_spent"
-                        else:
-                            cap_nudged = True
-                            cap_reason = "nudged"
+                    cut_offs = int(m_window.get("cap_cutoffs", 0) or 0)
                     live = getattr(self, "_live", None)
                     if live is not None:
                         live.notice(
                             "harness",
                             "length_cutoff",
-                            level="warn" if cap_nudged else "error",
+                            level="error",
                             cell_seq=getattr(self, "_cell_seq", None),
                             session_id=session_id,
                             detail={
                                 "phase": phase,
                                 "attempt": attempt,
-                                "nudged": cap_nudged,
-                                "reason": cap_reason,
+                                "cut_offs": cut_offs,
                                 "output_tokens": cap_cutoff_output,
                                 "reasoning_tokens": cap_cutoff_reasoning,
                                 "cap": cap,
-                                "wording": (
-                                    "cut-off"
-                                    if cap_cutoff_has_tool_part
-                                    else "cap-cutoff"
-                                ),
                             },
                         )
-                    if cap_nudged:
-                        anomaly_record["retried"] = True
-                        anomaly_record["retry_kind"] = "cap_cutoff_nudge"
-                        cap_cutoffs_nudged += 1
-                        prompt_to_send = (
-                            _FINALIZE_RECOVERY_NUDGE
-                            if cap_cutoff_has_tool_part
-                            else _CAP_CUTOFF_RECOVERY_NUDGE
-                        )
-                        try:
-                            class_watermark = len(serve_client.get_messages(session_id))
-                        except ServeClientError:
-                            pass
-                        continue
                     break
                 # The provider said it was unavailable, or sent nothing at all.
                 is_provider_outage = (
@@ -1399,8 +1400,8 @@ class ServeMixin:
                     # The harness used to probe the transcript for "has this
                     # chunk already compacted?" and hold or release the phase
                     # sentinel accordingly — the sentinel being what told the
-                    # worker plugin when to summarize. The plugin is gone: the
-                    # harness fires its own summarize at the send point, when
+                    # worker plugin when to compact. The plugin is gone: the
+                    # harness fires its own compact at the send point, when
                     # the end-of-turn fill is over the line (see
                     # :meth:`_compact_before_send`). A recovery re-drive is
                     # therefore just another turn into the same session;
@@ -1557,7 +1558,6 @@ class ServeMixin:
             budget_stop_signature=None,
             provider_truncations=d_provider_truncations,
             cap_cutoffs=d_cap_cutoffs,
-            cap_cutoffs_nudged=cap_cutoffs_nudged,
             resume_count=0,
             turn_anomalies=turn_anomalies,
             unmetered_turns=0,
@@ -1586,6 +1586,7 @@ class ServeMixin:
         sidecar_path: Path | None = None,
         prior_cost_usd: float = 0.0,
         kill_hook: Callable[[], None] | None = None,
+        kill_shell: Callable[[int], None] | None = None,
         code_state: Callable[[], str | None] | None = None,
     ) -> _OpencodeRunStats:
         """WO-77 chunked first pass: drive the chunk prompts IN ORDER through the
@@ -1699,6 +1700,7 @@ class ServeMixin:
                 phase_label=phase_label,
                 prior_cost_usd=prior_cost_usd + sum_cost,
                 kill_hook=kill_hook,
+                kill_shell=kill_shell,
                 attempt=1,
                 new_phase=new_phase,
             )
@@ -1842,6 +1844,181 @@ class ServeMixin:
             )
         recorded[session_id] = len(found)
 
+    def _kill_shell_pid(
+        self,
+        *,
+        run_label: str,
+        phase: str,
+        pid: int,
+        shell_id: str | None,
+        kill_shell: Callable[[int], None] | None = None,
+    ) -> None:
+        """Hand one shell's OS pid to the kill seam; never masks an outcome.
+
+        ``kill_shell`` is optional and default-off (None): the finish task
+        wires it to the host kill, and until then the pid is only logged as
+        captured. A raising seam is logged (``status=kill_shell_error``) and
+        swallowed, so it can never turn a settled turn or an abort into a
+        failure. A real kill is logged as ``status=shell_process_killed``.
+        """
+        if kill_shell is None:
+            self._progress(
+                f"PROGRESS run_label={run_label} step=server-kill phase={phase} "
+                f"action=pid_captured pid={pid} shell_id={shell_id} "
+                f"(finish task wires the host kill)"
+            )
+            return
+        try:
+            kill_shell(pid)
+        except Exception as exc:  # noqa: BLE001 - never mask the outcome.
+            self._progress(
+                f"PROGRESS run_label={run_label} step=server-kill phase={phase} "
+                f"status=kill_shell_error pid={pid} shell_id={shell_id} detail={exc}"
+            )
+            return
+        self._progress(
+            f"PROGRESS run_label={run_label} step=server-kill phase={phase} "
+            f"status=shell_process_killed pid={pid} shell_id={shell_id}"
+        )
+
+    def _settle_turn_end(
+        self,
+        serve_client: ServeClient,
+        session_id: str,
+        helper_ids: list[str],
+        *,
+        run_label: str,
+        phase: str,
+        kill_shell: Callable[[int], None] | None = None,
+    ) -> str:
+        """The agent has fallen quiet: is its turn over?
+
+        Not while a command it left in the background goes on. When that ends,
+        opencode wakes the agent with its result, and that is still the same
+        turn. ``"re_busied"``: the agent is at work again; the drive waits again
+        WITHOUT sending the prompt again. ``"settled"``: the turn is over.
+
+        A server never ends. A command is taken for one when the agent said so
+        (``persistent: true``), or when nothing was written for
+        ``BACKGROUND_SERVER_SILENCE_S``, or at the latest
+        ``BACKGROUND_WRITING_LIMIT_S`` after the agent fell quiet. It is ended
+        without waking the agent, and the turn is over once it is gone.
+        """
+
+        def say(status: str, **facts: Any) -> None:
+            self._progress(
+                f"PROGRESS run_label={run_label} step=turn-settle phase={phase} "
+                f"status={status} session_id={session_id}"
+                + "".join(f" {name}={value}" for name, value in facts.items())
+            )
+
+        quiet_since = last_written = time.monotonic()
+        written: dict[str, int] = {}
+        unreadable_since: float | None = None
+        quiet_before = False
+        tries = 0
+        while True:
+            # ORDER MATTERS. A command that ends goes from the job list to the
+            # agent's inbox to the active sessions. Asked in that order it is
+            # seen in one of them; the other way round it slips through.
+            try:
+                running = serve_client.running_shell_jobs(session_id)
+                busy = (
+                    serve_client.family_busy(session_id, helper_ids=helper_ids)
+                    if helper_ids
+                    else serve_client.session_busy(session_id)
+                )
+            except ServeClientError as exc:
+                now = time.monotonic()
+                unreadable_since = now if unreadable_since is None else unreadable_since
+                if now - unreadable_since >= BACKGROUND_UNREADABLE_S:
+                    say("shell_probe_failed", detail=exc)
+                    return "settled"
+                time.sleep(BACKGROUND_SETTLE_POLL_S)
+                continue
+            unreadable_since = None
+            if busy:
+                say("re_busied")
+                return "re_busied"
+            if not running:
+                if quiet_before:
+                    return "settled"
+                quiet_before = True
+                time.sleep(BACKGROUND_SETTLE_CONFIRM_S)
+                continue
+            quiet_before = False
+
+            now = time.monotonic()
+            for job in running:
+                shell_id = _shell_id_of(job)
+                size = serve_client.shell_output_size(shell_id) if shell_id else None
+                if size is None:
+                    continue
+                if written.setdefault(shell_id, size) != size:
+                    written[shell_id] = size
+                    last_written = now
+            if (
+                all(job.get("persistent") is True for job in running)
+                or now - last_written >= BACKGROUND_SERVER_SILENCE_S
+                or now - quiet_since >= BACKGROUND_WRITING_LIMIT_S
+            ):
+                if tries == BACKGROUND_END_TRIES:
+                    say("server_left_running", commands=len(running))
+                    return "settled"
+                tries += 1
+                for job in running:
+                    self._end_background_command(
+                        serve_client,
+                        job,
+                        run_label=run_label,
+                        phase=phase,
+                        kill_shell=kill_shell,
+                    )
+            time.sleep(BACKGROUND_SETTLE_POLL_S)
+
+    def _end_background_command(
+        self,
+        serve_client: ServeClient,
+        job: dict[str, Any],
+        *,
+        run_label: str,
+        phase: str,
+        kill_shell: Callable[[int], None] | None = None,
+    ) -> None:
+        """End one background command without waking the agent. Never raises.
+
+        Cancelled quietly FIRST: a process that just dies wakes the agent, so
+        one whose cancel failed is left alone. opencode ends our shell with the
+        cancel, and our shell takes the command with it
+        (images/sidecar/supervised-shell.js); the kill by number is for what may
+        be left. The pid is asked before the cancel: afterwards opencode doesn't
+        know it any more.
+        """
+        job_id, shell_id = job.get("id"), _shell_id_of(job)
+        if not isinstance(job_id, str) or not job_id:
+            return
+        pid = serve_client.shell_pid(shell_id) if shell_id else None
+        try:
+            serve_client.cancel_job(job_id, quiet=True)
+        except Exception as exc:  # noqa: BLE001 - never mask the turn's outcome.
+            self._progress(
+                f"PROGRESS run_label={run_label} step=server-kill phase={phase} "
+                f"status=cancel_job_error job_id={job_id} detail={exc}"
+            )
+            return
+        self._progress(
+            f"PROGRESS run_label={run_label} step=server-kill phase={phase} "
+            f"status=server_cancelled job_id={job_id}"
+        )
+        if pid is not None:
+            self._kill_shell_pid(
+                run_label=run_label,
+                phase=phase,
+                pid=pid,
+                shell_id=shell_id,
+                kill_shell=kill_shell,
+            )
+
     def _abort_family(
         self,
         serve_client: ServeClient,
@@ -1850,6 +2027,7 @@ class ServeMixin:
         *,
         run_label: str,
         phase: str,
+        kill_shell: Callable[[int], None] | None = None,
     ) -> None:
         """Stop serve-side generation for the whole family and KEEP it stopped.
 
@@ -1870,6 +2048,26 @@ class ServeMixin:
         overall_deadline = time.monotonic() + FAMILY_ABORT_QUIET_TIMEOUT_S
 
         def _abort_once() -> None:
+            # 2.7.0 ABORT LEAVES SHELLS ALIVE: interrupt + quiet job-cancel stop
+            # the agent but NOT the running OS processes. Capture the running
+            # shells and their pids BEFORE the abort (the pids are still
+            # discoverable then), and cancel + kill each right after.
+            shell_jobs: list[tuple[str | None, int | None, str | None]] = []
+            try:
+                for job in serve_client.running_shell_jobs(session_id):
+                    job_id, shell_id = job.get("id"), _shell_id_of(job)
+                    shell_jobs.append(
+                        (
+                            job_id if isinstance(job_id, str) and job_id else None,
+                            serve_client.shell_pid(shell_id) if shell_id else None,
+                            shell_id,
+                        )
+                    )
+            except Exception as exc:  # noqa: BLE001 - never mask the timeout outcome.
+                self._progress(
+                    f"PROGRESS run_label={run_label} step=serve-drive phase={phase} "
+                    f"status=shell_jobs_read_failed reason={exc}"
+                )
             for helper_id in helpers:
                 try:
                     serve_client.abort(helper_id)
@@ -1895,6 +2093,24 @@ class ServeMixin:
                     f"PROGRESS run_label={run_label} step=serve-drive phase={phase} "
                     f"status=abort_issued session_id={session_id}"
                 )
+            for job_id, pid, shell_id in shell_jobs:
+                if job_id is not None:
+                    try:
+                        serve_client.cancel_job(job_id, quiet=True)
+                    except Exception as exc:  # noqa: BLE001 - never mask the timeout outcome.
+                        self._progress(
+                            f"PROGRESS run_label={run_label} step=server-kill "
+                            f"phase={phase} status=cancel_job_error "
+                            f"job_id={job_id} reason={exc}"
+                        )
+                if pid is not None:
+                    self._kill_shell_pid(
+                        run_label=run_label,
+                        phase=phase,
+                        pid=pid,
+                        shell_id=shell_id,
+                        kill_shell=kill_shell,
+                    )
 
         _abort_once()
         # The lead's abort is not a promise its helpers stopped. Wait (bounded)
@@ -2049,8 +2265,10 @@ class ServeMixin:
 
         A compaction that failed twice ends the run and the message is never sent;
         so does a finished turn whose size the harness didn't give. One that failed
-        because the model's service was off is asked for again when it is back. The
-        live record is written when it is over, with how long it took.
+        because the model's service was off is asked for again when it is back.
+        A "nothing to compact" receipt is neither a failure nor retried: the
+        message goes out uncompacted and the drive goes on. The live record is
+        written when it is over, with how long it took.
         """
         line = getattr(self, "_compact_line", None)
         if line is None:
@@ -2064,6 +2282,30 @@ class ServeMixin:
             except TurnSizeMissing as exc:
                 raise CompactionFailureError("turn_size_missing") from exc
             if outcome.status == NOT_NEEDED:
+                return
+            if outcome.status == "nothing_to_compact":
+                # opencode 2.7.0 answers "Nothing to compact yet" when there is
+                # no summarisable history: no compaction happened, and nothing
+                # failed either. The message goes out uncompacted and the drive
+                # goes on — no wait-for-service, no CompactionFailureError.
+                live = getattr(self, "_live", None)
+                if live is not None:
+                    live.emit(
+                        "compaction",
+                        cell_seq=getattr(self, "_cell_seq", None),
+                        who="opendyno",
+                        status="not_needed",
+                        size_before=outcome.used_before,
+                        line=line,
+                        new_phase=new_phase,
+                        duration_ms=int((time.monotonic() - began) * 1000),
+                    )
+                self._progress(
+                    f"PROGRESS run_label={run_label} step=self-compact "
+                    f"status=nothing_to_compact line={line} "
+                    f"size_before={outcome.used_before} "
+                    f"attempts={outcome.attempts}"
+                )
                 return
             done = outcome.status == "completed"
             if done or not self._wait_for_service(

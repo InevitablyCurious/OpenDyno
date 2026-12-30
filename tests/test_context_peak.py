@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import run_cumulative  # noqa: E402
 
 from tests._serve_drive_fakes import (  # noqa: E402
+    _LOOP_SIG,
     _FakeServeClient,
     _ZERO_METRICS,
     _make_runner,
@@ -32,7 +33,6 @@ from tests.test_cap_cutoff_nudge import (  # noqa: E402
     _cum_read,
     _cut_tokens,
     _drive,
-    _length_at_cap,
 )
 from tests.test_run_cumulative_run_artifacts import (  # noqa: E402
     _FakeRunner,
@@ -48,34 +48,39 @@ from tests.test_run_cumulative_run_artifacts import (  # noqa: E402
 def test_context_peak_is_the_largest_context_of_the_phase(
     tmp_path: Path,
 ) -> None:
-    """Two turns, driven through a cap cut-off nudge: the CUT turn held the
-    larger context, counted as opencode counts it — prompt + output (5,000
-    input + 1,000 cache read + 500 cache write + 32,000 output = 38,500); the
-    clean re-drive the smaller (100 + 50 + 25 + 200 = 375). The peak is the
+    """Two turns, driven through a loop-guard recovery nudge: the KILLED turn
+    held the larger context, counted as opencode counts it — prompt + output
+    (5,000 input + 1,000 cache read + 500 cache write + 32,000 output = 38,500);
+    the clean re-drive the smaller (100 + 50 + 25 + 200 = 375). The peak is the
     larger — and because the larger sits BEFORE the classification watermark
-    the nudge advanced, this also pins that the peak watermark never
+    the recovery nudge advanced, this also pins that the peak watermark never
     advances: the measurement spans the WHOLE phase, re-drives included.
     (It was the request side alone, 6,500; run 1790258326's card read
     192,334 against a TUI showing 256,688.)"""
     runner = _make_runner(tmp_path)
     client = _FakeServeClient()
     client.assistant_terminal_script = [
-        # Turn 1: cut at the cap, the big context.
-        _length_at_cap(inp=5_000, cache_read=1_000, cache_write=500),
+        # Turn 1: loop-guard kill, the big context (the recovery nudge re-drives).
+        {
+            "info_error": _LOOP_SIG,
+            "tokens": _cut_tokens(
+                inp=5_000, out=32_000, cache_read=1_000, cache_write=500
+            ),
+        },
         # Turn 2 (the nudge re-drive): clean, a small context.
         {"tokens": _cut_tokens(inp=100, out=200, cache_read=50, cache_write=25)},
     ]
     client.metrics_script = [
         dict(_ZERO_METRICS),  # phase baseline
-        _cum_read(turns=1, out=32_000, cap_cutoffs=1, inp=5_000),
-        _cum_read(turns=2, out=32_200, cap_cutoffs=1, inp=5_000),
+        _cum_read(turns=1, out=32_000, cap_cutoffs=0, inp=5_000),
+        _cum_read(turns=2, out=32_200, cap_cutoffs=0, inp=5_000),
     ]
 
     stats, _ = _drive(runner, client, tmp_path)
 
-    # The drive really did span two turns via the cap nudge.
-    assert stats.cap_cutoffs == 1
-    assert stats.cap_cutoffs_nudged == 1
+    # The drive really did span two turns via the recovery nudge.
+    assert stats.recovery_nudges == 1
+    assert len(client.sent_prompts) == 2
     # THE PEAK: the largest held context, not the last, not the sum.
     assert stats.context_peak_tokens == 38_500
 

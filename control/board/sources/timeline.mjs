@@ -4,8 +4,11 @@
 //
 // Two files, both written as things happen: the cell's live.jsonl (tries,
 // compactions, waits, the end) and the run's agent-events.jsonl (the context
-// each step left behind — control/events.mjs contextOf). Both only grow, so each
-// poll reads the bytes they gained and folds them into what is already known.
+// each step left behind — control/events.mjs contextOf, on `session.step.ended`).
+// Both only grow, so each poll reads the bytes they gained and folds it into what
+// is already known. The step context is PER-STEP tokens (input + cache read):
+// cumulative occupancy is `session.usage.updated`, which the mapper ignores for
+// now — acceptable until the curve needs it.
 //
 // THE AXIS IS WORKING TIME, in seconds from the run's first record. A pause that
 // waits on the operator takes no width: a run held overnight would be one long
@@ -38,7 +41,7 @@ export function describe() {
 
 /** The kinds the fold reads; the rest of a 6 MB stream is skipped before JSON.parse. */
 const LIVE_KINDS = ['"run.start"', '"cell.start"', '"phase.start"', '"attempt.end"', '"pause.', '"compaction"', '"cell.end"', '"helper"', '"heartbeat"'];
-const STEP_KINDS = ['"message.part.updated:step-', '"session.compacted"'];
+const STEP_KINDS = ['"session.step.started"', '"session.step.ended"', '"session.compaction.ended"'];
 
 const LIVE = "live.jsonl";
 
@@ -227,7 +230,7 @@ function foldHelper(run, r) {
 }
 
 function foldStep(run, row) {
-  if (row.type === "session.compacted") {
+  if (row.type === "session.compaction.ended") {
     // A compaction is a step of its own: the one that just ended read the whole
     // context in order to shorten it. Not work, so not on the line.
     const own = run.steps.findLastIndex((s) => s.session === row.session_id);
@@ -239,10 +242,11 @@ function foldStep(run, row) {
   }
   const at = int(row.at);
   if (at === null) return;
-  if (String(row.type).endsWith("step-start")) {
+  if (row.type === "session.step.started") {
     run.stepStart.set(row.session_id, at);
     return;
   }
+  if (row.type !== "session.step.ended") return;
   const used = int(row.context?.used);
   if (used === null) return;
   run.steps.push({ session: row.session_id, start: run.stepStart.get(row.session_id) ?? at, end: at, sent: int(row.context.sent) ?? used, used });

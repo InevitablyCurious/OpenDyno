@@ -48,7 +48,7 @@ function makeValues(overrides = {}) {
     helper_kind: "lead-waits",
     helper_levels: "1",
     helper_models: "m-a",
-    harness_version: "1.18.20",
+    harness_version: "2.7.0",
     scaffold_hash: "scaffold-1",
     golden_hash: "golden-1",
     worker_image: { image_id: "sha256:img-1", created: "2026-01-01T00:00:00Z" },

@@ -24,7 +24,7 @@ const OFF_HELPERS = {
   off: true,
   value: null,
   source: "default",
-  harness: { name: "opencode", version: "1.18.20" },
+  harness: { name: "opencode", version: "2.7.0" },
   blocked: false,
   refusals: [],
   warnings: [],
@@ -259,7 +259,7 @@ test("HELPERS: a missing harness capability is refused by name, naming the item 
     off: false,
     value: 3,
     source: ".env",
-    harness: { name: "opencode", version: "1.18.20" },
+    harness: { name: "opencode", version: "2.7.0" },
     blocked: true,
     refusals: [{ item: "helpers", message: "this harness has no helpers — set BENCH_HELPERS=off to run it" }],
     warnings: [],
@@ -334,7 +334,7 @@ test("COMPACTION: a missing harness capability is refused by name, naming the it
     ok: true,
     off: false,
     pct: 88,
-    harness: { name: "opencode", version: "1.18.20" },
+    harness: { name: "opencode", version: "2.7.0" },
     blocked: true,
     refusals: [{ item: "self_compacts_at", message: "the compaction line is too high" }],
     warnings: [],
@@ -451,89 +451,6 @@ test("COMPACTION: a stale compact request field is refused as compact_field_remo
   assert.match(src, /if \(payload && typeof payload === "object" && "compact" in payload\)/);
   assert.match(src, /refuse\(\s*"compact_field_removed"/);
   assert.match(src, /compaction is now the BENCH_COMPACT_ABOVE/);
-});
-
-test("REQUIRE TODOS: every name that reads the value is in a scope that HAS it", () => {
-  // THE BUG THIS EXISTS FOR. `requireTodos` was added to validateStart's
-  // PARAMETERS and to the launch argv, but never to what validateStart RETURNS
-  // — so the launch site destructured a field that was not there, and the
-  // /api/preflight handler referenced a name that did not exist in its scope at
-  // all. `node --check` passed (the syntax is fine) and the whole 234-test
-  // suite passed, because nothing here executed those two lines. The board got
-  // HTTP 500 "requireTodos is not defined" on the first click.
-  //
-  // Source-shape assertions are the cheap guard for a plain-JS server with no
-  // type checker: they cost nothing and they pin the three points that have to
-  // agree.
-  // The launch route moved from server.mjs to routes/run.mjs (LI-14 phase 2).
-  const src = readFileSync(join(BENCH, "control", "routes", "run.mjs"), "utf8");
-  // The success return lives in finishValidate, which moved to lib/validate.mjs
-  // (LI-14 phase 1); the destructures and the argv push below are route code
-  // and live in routes/run.mjs.
-  const validateSrc = readFileSync(join(BENCH, "control", "lib", "validate.mjs"), "utf8");
-
-  // 1. validateStart must RETURN it, or every consumer destructures undefined.
-  // Assert the FIELD is in the return, not the exact field list — pinning the
-  // whole list makes every later addition look like a regression.
-  const ret = validateSrc.match(/return \{ ok: true,[^}]*\}/);
-  assert.ok(ret, "validateStart's success return not found");
-  assert.match(ret[0], /requireTodos/, "validateStart must return requireTodos, not merely accept it");
-
-  // 2. Every site that destructures the launch parameters off `check` must
-  //    take it too — those are the same object, and a partial destructure is a
-  //    silent undefined.
-  const destructures = src.match(/const \{ model, variant, kind, cloud[^}]*\} = check;/g) ?? [];
-  assert.ok(destructures.length >= 2, "expected the preview and launch destructures");
-  for (const d of destructures) {
-    assert.match(d, /requireTodos/, `destructure missing requireTodos: ${d}`);
-  }
-
-  // 3. The flag reaches the harness.
-  assert.match(src, /if \(requireTodos\) argv\.push\("--require-todos"\)/);
-});
-
-test("REQUIRE TODOS: the value is on the LAUNCH payload, not a bystander function", () => {
-  // THE BUG THIS EXISTS FOR. `requireTodos` was added to `createSelection()`,
-  // which reads like the launch payload and is not: the real body is built
-  // inline in the launch flow and spread into both /api/run/preview and
-  // /api/run/start. The toggle rendered, persisted, and posted nothing. The
-  // cell came up with REQUIRE_TODOS empty and the agent worked without todos.
-  //
-  // Pin it to the object that is actually sent, right beside the compact line
-  // it must live next to.
-  const src = readFileSync(join(BENCH, "dashboard", "panels", "create.js"), "utf8");
-
-  const launch = src.slice(src.indexOf("const payload = { model: ui.model"));
-  const body = launch.slice(0, launch.indexOf("/api/run/start"));
-  assert.match(
-    body,
-    /payload\.requireTodos = requireTodosOn\(\)/,
-    "the launch payload must carry the operator's switch, or the flag never leaves the browser",
-  );
-
-  // And it must be read from the drawer's store, never mirrored into `ui` —
-  // a second copy would drift the moment the operator flips it mid-wizard.
-  // The symbol must come from the drawer's store; the import line may carry
-  // other symbols beside it.
-  const imp = src.match(/import \{[^}]*\} from "\.\/switches\.js"/);
-  assert.ok(imp, "create.js must import from switches.js");
-  assert.match(imp[0], /requireTodosOn/, "never mirror the preference into `ui` — read it from the store");
-});
-
-test("REQUIRE TODOS: the preflight handler does NOT pass a flag preflight cannot take", () => {
-  // /api/preflight shells out to bench_preflight.py, which has no
-  // --require-todos argument — and its `compact` is a URL search param, not the
-  // validated launch value. An insertion there was both a scope error and a bad
-  // flag. Pin the shape so it cannot come back.
-  // The preflight route moved from server.mjs to routes/run.mjs (LI-14 phase
-  // 2); the entry's `path:` literal is the route's pin there.
-  const src = readFileSync(join(BENCH, "control", "routes", "run.mjs"), "utf8");
-  const handler = src.slice(src.indexOf('path: "/api/preflight"'));
-  const body = handler.slice(0, handler.indexOf("execFile("));
-  assert.ok(
-    !body.includes("--require-todos"),
-    "the preflight argv must not carry a flag bench_preflight.py does not define",
-  );
 });
 
 test("PAUSE AFTER GRADE: the pause is derived from dev mode, bound into the token, and has no operator flag", async () => {

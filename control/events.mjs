@@ -1,13 +1,13 @@
-// EVENT PROXY — subscribes to the worker's `opencode serve` GET /event and
-// re-publishes a mapped, bounded view to the board. Proxied rather than read by
-// the browser: retention is capped here (and reported), the serve's restarts are
-// absorbed with backoff and reported as state, and the harness's observation
-// channel has one predictable reader.
+// EVENT PROXY — subscribes to the worker's opencode 2.7.0 `GET /api/event`
+// (SSE, Basic auth) and re-publishes a mapped, bounded view to the board.
+// Proxied rather than read by the browser: retention is capped here (and
+// reported), the serve's restarts are absorbed with backoff and reported as
+// state, and the harness's observation channel has one predictable reader.
 //
 // Read-only against the serve: it never posts, aborts or summarises. A control
 // plane that could inject a turn could corrupt the measurement it displays.
 
-import { EVENT_MAP, EVENT_IGNORED, PART_KIND, EVENT_TEXT_MAX, EVENT_RING_MAX } from "./contract.mjs";
+import { EVENT_MAP, EVENT_IGNORED, EVENT_TEXT_MAX, EVENT_RING_MAX } from "./contract.mjs";
 
 /**
  * Grading rows (`user` prompts, `harness` activity) are pinned in the ring,
@@ -27,6 +27,10 @@ function clipText(s) {
 /**
  * Map one upstream event to the board shape; null for an unmapped type (the
  * caller counts those).
+ *
+ * The worker is opencode 2.7.0: its `/api/event` SSE envelope is
+ * `{id, created, type, location, data}` — there is NO `properties`. `created`
+ * is epoch ms, and `data.sessionID` names the session.
  */
 export function mapEvent(raw) {
   const type = typeof raw?.type === "string" ? raw.type : null;
@@ -35,13 +39,13 @@ export function mapEvent(raw) {
   const envelopeKind = EVENT_MAP[type];
   if (!envelopeKind) return null;
 
-  const p = raw.properties ?? {};
+  const data = raw.data && typeof raw.data === "object" ? raw.data : {};
   const base = {
     id: typeof raw.id === "string" ? raw.id : null,
     kind: envelopeKind,
     type,
-    at: null,
-    session_id: typeof p.sessionID === "string" ? p.sessionID : null,
+    at: Number.isFinite(raw.created) ? raw.created : null,
+    session_id: typeof data.sessionID === "string" ? data.sessionID : null,
     tool: null,
     file: null,
     name: null,
@@ -51,138 +55,149 @@ export function mapEvent(raw) {
   };
 
   switch (type) {
-    // The Part's own type (tool, reasoning, step…) decides the kind.
-    case "message.part.updated":
-      return fromPart(base, p.part, p.time);
-
-    case "file.edited":
-      base.name = "edit";
-      base.file = typeof p.file === "string" ? p.file : null;
-      base.detail = base.file;
-      return base;
-
-    case "session.error":
-      base.kind = "error";
-      base.name = "error";
-      Object.assign(base, clipText(errorText(p.error)));
-      base.detail = base.text;
-      return base;
-
-    case "session.idle":
-      base.name = "idle";
-      base.detail = "session went idle";
-      return base;
-
-    case "session.compacted":
-      base.name = "compacted";
-      base.detail = "context compacted";
-      return base;
-
-    // Only when it actually carries a status. opencode 1.18.20 sends the status
-    // as an object ({type:"busy"}); older/some sends a bare string. Accept both.
-    case "session.status": {
-      const raw = p.status;
-      const s = typeof raw === "string"
-        ? raw
-        : (raw && typeof raw === "object" ? (raw.type ?? raw.status ?? null) : null);
-      if (typeof s !== "string" || !s) return null;
-      base.name = "status";
-      Object.assign(base, clipText(s));
-      base.detail = base.text;
-      return base;
-    }
-
-    // A helper's birth (and parent): 1.18.20 nests the session under
-    // properties.info = { id, parentID, title, agent, time }; 2.x puts
-    // sessionID/parentID/title/agent directly on properties. Read both.
+    // A session's birth: 2.7.0 carries sessionID/title (and parentID/agent
+    // when it is a helper's session).
     case "session.created": {
-      const info = (p.info && typeof p.info === "object") ? p.info : p;
-      const id = (typeof info.id === "string" && info.id) || (typeof info.sessionID === "string" && info.sessionID) || (typeof p.sessionID === "string" && p.sessionID) || null;
-      const parent = (typeof info.parentID === "string" && info.parentID) || (typeof p.parentID === "string" && p.parentID) || null;
+      const id = (typeof data.sessionID === "string" && data.sessionID) || null;
+      const parent = (typeof data.parentID === "string" && data.parentID) || null;
+      const title = (typeof data.title === "string" && data.title) || null;
       base.session_id = id ?? base.session_id;
-      base.name = "created";
-      base.detail = (typeof info.title === "string" && info.title) ? info.title : (parent ? "session created" : "session created");
+      base.name = title ?? id ?? "created";
+      Object.assign(base, clipText(id));
+      base.detail = base.text;
       base.parent_id = parent;   // additive field: who started it, or null
-      base.agent = (typeof info.agent === "string" && info.agent) ? info.agent : null;  // additive
+      base.agent = (typeof data.agent === "string" && data.agent) ? data.agent : null;  // additive
       return base;
     }
 
-    default:
-      return null;
-  }
-}
-
-/**
- * A `message.part.updated` → a feed row by Part type. null for `text` (it
- * belongs to the transcript) and for unknown types (counted as unmapped).
- */
-function fromPart(base, part, time) {
-  if (!part || typeof part !== "object") return null;
-  const pt = typeof part.type === "string" ? part.type : null;
-  const kind = pt ? PART_KIND[pt] : null;
-  if (!kind) return null;
-
-  base.kind = kind;
-  base.type = `${base.type}:${pt}`;
-  base.id = typeof part.id === "string" ? part.id : base.id;
-  base.session_id = typeof part.sessionID === "string" ? part.sessionID : base.session_id;
-  base.at = partTime(part, time);
-
-  switch (pt) {
-    case "tool": {
-      base.tool = typeof part.tool === "string" ? part.tool : null;
-      base.name = base.tool ?? "tool";
-      const st = part.state ?? {};
-      const status = typeof st.status === "string" ? st.status : null;
-
-      // A failed tool call is an error row.
-      if (status === "error") {
-        base.kind = "error";
-        Object.assign(base, clipText(errorText(st.error) ?? "tool failed"));
-        base.detail = base.text;
-        return base;
-      }
-
-      // Tool input is summarised, never dumped (it can hold a whole file).
-      const summary = summariseInput(st.input);
-      Object.assign(base, clipText(summary));
-      base.detail = [status, base.text].filter(Boolean).join(" · ") || status;
+    case "session.execution.started":
+    case "session.execution.succeeded":
+    case "session.execution.interrupted": {
+      const state = type === "session.execution.started" ? "busy" : "idle";
+      Object.assign(base, clipText(state));
+      base.detail = base.text;
       return base;
     }
 
-    case "reasoning": {
-      // Completed reasoning parts are often empty; duration is the signal.
-      const ms = spanMs(part.time);
-      base.name = "thinking";
-      base.detail = ms == null ? "reasoning" : `reasoning ${Math.round(ms / 1000)}s`;
+    case "session.execution.failed": {
+      base.name = "error";
+      Object.assign(base, clipText(errorText(data.error)));
+      base.detail = base.text;
       return base;
     }
 
-    case "patch": {
-      const files = Array.isArray(part.files) ? part.files : [];
-      base.name = "patch";
-      base.file = files[0] ?? null;
-      base.detail = files.length
-        ? (files.length === 1 ? files[0] : `${files.length} files · ${files[0]}`)
-        : "patch";
-      return base;
-    }
-
-    case "step-start":
+    case "session.step.started":
       base.name = "step";
       base.detail = "step started";
       return base;
 
-    case "step-finish": {
-      const t = part.tokens ?? {};
+    // 2.7.0 tokens live under data.tokens{input,output,reasoning,cache}.
+    case "session.step.ended": {
+      const t = data.tokens && typeof data.tokens === "object" ? data.tokens : {};
       const bits = [];
-      if (typeof part.reason === "string") bits.push(part.reason);
       if (Number.isFinite(t.input)) bits.push(`in ${t.input}`);
       if (Number.isFinite(t.output)) bits.push(`out ${t.output}`);
-      if (Number.isFinite(t.reasoning)) bits.push(`think ${t.reasoning}`);
+      if (Number.isFinite(t.reasoning)) bits.push(`reason ${t.reasoning}`);
       base.name = "step";
-      base.detail = bits.join(" · ") || "step finished";
+      Object.assign(base, clipText(bits.join(" · ") || "step finished"));
+      base.detail = base.text;
       base.context = contextOf(t);
+      return base;
+    }
+
+    case "session.step.failed": {
+      base.name = "step";
+      Object.assign(base, clipText(errorText(data.error) ?? "step failed"));
+      base.detail = base.text;
+      return base;
+    }
+
+    case "session.reasoning.delta": {
+      base.name = "thinking";
+      Object.assign(base, clipText(data.delta));
+      base.detail = base.text;
+      return base;
+    }
+
+    case "session.tool.called": {
+      const name = typeof data.name === "string" ? data.name : null;
+      base.tool = name;
+      base.name = name ?? "tool";
+      Object.assign(base, clipText(summariseInput(data.input)));
+      base.detail = base.text;
+      return base;
+    }
+
+    case "session.tool.success": {
+      const name = typeof data.name === "string" ? data.name : null;
+      base.tool = name;
+      base.name = name ?? "tool";
+      const text = ["status completed", summariseInput(data.input)].filter(Boolean).join(" · ");
+      Object.assign(base, clipText(text));
+      base.detail = base.text;
+      return base;
+    }
+
+    case "session.tool.failed": {
+      const name = typeof data.name === "string" ? data.name : null;
+      base.tool = name;
+      base.name = name ?? "tool";
+      Object.assign(base, clipText(errorText(data.error) ?? "tool failed"));
+      base.detail = base.text;
+      return base;
+    }
+
+    case "session.retry.scheduled": {
+      base.name = "retry";
+      const bits = [];
+      if (Number.isFinite(data.attempt)) bits.push(`attempt ${data.attempt}`);
+      if (Number.isFinite(data.delay)) bits.push(`delay ${data.delay}ms`);
+      Object.assign(base, clipText(bits.join(" · ") || "retry scheduled"));
+      base.detail = base.text;
+      return base;
+    }
+
+    case "session.compaction.started":
+      base.name = "compaction";
+      base.detail = "compaction started";
+      return base;
+
+    case "session.compaction.ended": {
+      base.name = "compaction";
+      const summary = typeof data.summary === "string" && data.summary ? data.summary : null;
+      Object.assign(base, clipText(summary ? `context compacted · ${summary}` : "context compacted"));
+      base.detail = base.text;
+      return base;
+    }
+
+    case "session.compaction.failed": {
+      base.name = "compaction";
+      Object.assign(base, clipText(errorText(data.error) ?? "compaction failed"));
+      base.detail = base.text;
+      return base;
+    }
+
+    case "shell.created": {
+      base.name = "shell";
+      const command = typeof data.info?.command === "string" ? data.info.command : null;
+      Object.assign(base, clipText(command));
+      base.detail = base.text;
+      return base;
+    }
+
+    case "shell.exited": {
+      base.name = "shell";
+      const code = data.exitCode ?? data.code ?? data.info?.exitCode ?? data.info?.code ?? null;
+      base.text = code == null ? null : String(code);
+      base.detail = code == null ? "shell exited" : `exit ${code}`;
+      return base;
+    }
+
+    case "experimental.job.updated": {
+      base.name = "job";
+      const status = typeof data.info?.status === "string" ? data.info.status : null;
+      Object.assign(base, clipText(status));
+      base.detail = base.text;
       return base;
     }
 
@@ -192,60 +207,48 @@ function fromPart(base, part, time) {
 }
 
 /**
- * How full the context was, in tokens: `sent` is what the step was given, `used`
- * what it had grown to when the step ended. Counted the way the compaction rule
- * counts it (harness/context_budget.py message_context_tokens), so a line drawn
- * from it crosses the rule's line exactly when the rule does. The cached part is
- * nearly all of it: `input` alone read 5 where the context held 9,249. null when
- * the step stated no size (an aborted one).
+ * How full the context was, in tokens: `used` is the step input plus the
+ * cached reads, `sent` the input alone. 2.7.0 `session.step.ended` states
+ * `tokens{input,output,reasoning,cache{read,write}}`; null when the step
+ * stated no size (an aborted one).
  */
 function contextOf(t) {
   const n = (v) => (Number.isFinite(v) ? v : 0);
-  const sent = n(t.input) + n(t.cache?.read) + n(t.cache?.write);
-  const used = Number.isFinite(t.total) && t.total > 0 ? t.total : sent + n(t.output);
-  return used > 0 ? { sent, used } : null;
+  const sent = n(t.input);
+  const used = sent + n(t.cache?.read);
+  return used > 0 ? { used, sent } : null;
 }
 
-/**
- * Event time from the part or the envelope; null rather than a made-up
- * received-at time.
- */
-function partTime(part, envelopeTime) {
-  const t = part?.time;
-  if (t && typeof t === "object") {
-    if (Number.isFinite(t.end)) return t.end;
-    if (Number.isFinite(t.start)) return t.start;
-  }
-  if (Number.isFinite(envelopeTime)) return envelopeTime;
-  return null;
-}
-
-function spanMs(t) {
-  if (!t || typeof t !== "object") return null;
-  if (!Number.isFinite(t.start)) return null;
-  if (!Number.isFinite(t.end)) return null;
-  return t.end - t.start;
-}
-
-/** Pull a human string out of the several error shapes upstream emits. */
+/** Pull a human string out of the error shapes upstream emits. */
 function errorText(err) {
   if (!err) return null;
   if (typeof err === "string") return err;
-  return (
-    err?.data?.message ??
-    err?.message ??
-    err?.name ??
-    null
-  );
+  const message = err?.message ?? err?.data?.message ?? null;
+  const type = typeof err?.type === "string" && err.type ? err.type : null;
+  if (message && type) return `${type}: ${message}`;
+  return message ?? type ?? (typeof err?.name === "string" ? err.name : null);
 }
 
 /**
- * Summarise a tool input: a `write` input is a whole file (noise, and a
- * disclosure risk on a public stream).
+ * Summarise a 2.7.0 tool input: a `write` input is a whole file (noise, and a
+ * disclosure risk on a public stream), so one short field stands for it.
  */
 function summariseInput(input) {
   if (!input || typeof input !== "object") return null;
-  for (const key of ["filePath", "file_path", "path", "pattern", "command", "query"]) {
+  for (const key of [
+    "path",
+    "command",
+    "pattern",
+    "query",
+    "code",
+    "oldString",
+    "newString",
+    "content",
+    "id",
+    "name",
+    "description",
+    "prompt",
+  ]) {
     const v = input[key];
     if (typeof v === "string" && v) return v;
   }
@@ -412,7 +415,7 @@ export function mergeGrading(events, items) {
  * Subscribe to an SSE endpoint and feed a ring: reconnects forever with
  * bounded backoff, recording every state change. Returns stop(); never throws.
  */
-export function subscribe(url, ring, { minBackoffMs = 1000, maxBackoffMs = 15000 } = {}) {
+export function subscribe(url, ring, password = null, { minBackoffMs = 1000, maxBackoffMs = 15000 } = {}) {
   let stopped = false;
   let controller = null;
   let backoff = minBackoffMs;
@@ -421,9 +424,15 @@ export function subscribe(url, ring, { minBackoffMs = 1000, maxBackoffMs = 15000
     if (stopped) return;
     controller = new AbortController();
     try {
+      // opencode 2.7.0 asks for HTTP Basic auth on every door (user `opencode`,
+      // the cell's own password), so on every (re)connect.
+      const authorization = `Basic ${Buffer.from(`opencode:${password ?? ""}`).toString("base64")}`;
       const res = await fetch(url, {
         signal: controller.signal,
-        headers: { accept: "text/event-stream" },
+        headers: {
+          accept: "text/event-stream",
+          authorization,
+        },
       });
       if (!res.ok || !res.body) {
         throw new Error(`HTTP ${res.status}`);

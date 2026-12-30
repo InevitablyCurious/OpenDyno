@@ -104,7 +104,7 @@ class TurnSizeMissing(RuntimeError):
 
 @dataclass(frozen=True)
 class CompactResult:
-    status: str  # "completed" | "failed"
+    status: str  # "completed" | "failed" | "nothing_to_compact"
     reason: str = ""
     used_before: int | None = None
 

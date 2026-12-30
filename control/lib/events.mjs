@@ -4,8 +4,9 @@
 /**
  * Slot the prompts into an agent transcript without reordering it: each
  * prompt goes before the first agent row stamped later than it. Not a time sort,
- * because many agent rows (file.edited, session.idle …) carry no time and would
- * all jump to the top; agent-events.jsonl is already in true arrival order.
+ * because many agent rows (session.tool.success, session.execution.succeeded …)
+ * carry no time and would all jump to the top; agent-events.jsonl is already in
+ * true arrival order.
  */
 export function interleaveByArrival(agentRows, promptRows) {
   const prompts = [...(promptRows ?? [])].sort((a, b) => (Number(a?.at) || 0) - (Number(b?.at) || 0));

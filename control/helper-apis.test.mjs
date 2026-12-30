@@ -30,10 +30,10 @@ test("readAgentEvents({ helper }) filters to the helper's session, never the lea
     const runDir = "helper-run";
     const J = (o) => `${JSON.stringify(o)}\n`;
     const rows = [
-      { id: "e1", kind: "tool", type: "message.part.updated:tool", at: 1, session_id: "ses_lead", seq: 1 },
-      { id: "e2", kind: "tool", type: "message.part.updated:tool", at: 2, session_id: "ses_h1", seq: 2 },
-      { id: "e3", kind: "error", type: "session.error", at: 3, session_id: "ses_h1", seq: 3 },
-      { id: "e4", kind: "tool", type: "message.part.updated:tool", at: 4, session_id: "ses_lead", seq: 4 },
+      { id: "e1", kind: "tool", type: "session.tool.success", at: 1, session_id: "ses_lead", seq: 1 },
+      { id: "e2", kind: "tool", type: "session.tool.success", at: 2, session_id: "ses_h1", seq: 2 },
+      { id: "e3", kind: "error", type: "session.execution.failed", at: 3, session_id: "ses_h1", seq: 3 },
+      { id: "e4", kind: "tool", type: "session.tool.success", at: 4, session_id: "ses_lead", seq: 4 },
     ];
     await appendAgentEvents(agentEventsPath(root, runDir), rows);
 

@@ -46,32 +46,36 @@ def _records(path: Path) -> list[dict[str, Any]]:
     ]
 
 
-def _task_part(
+def _subagent_job(
     child_id: str,
     *,
     description: str,
-    subagent_type: str = "general",
-    status: str = "running",
+    status: str,
+    agent: str = "general",
     start: int = 1_700_000_000_000,
 ) -> dict[str, Any]:
+    """A 2.7.0 subagent job, the lead's record of one helper."""
     return {
-        "type": "tool",
-        "tool": "task",
-        "state": {
-            "status": status,
-            "input": {
-                "description": description,
-                "prompt": "do it",
-                "subagent_type": subagent_type,
-            },
-            "metadata": {"sessionId": child_id},
-            "time": {"start": start},
-        },
+        "kind": "subagent",
+        "id": f"job-{child_id}",
+        "sessionID": LEAD,
+        "status": status,
+        "childSessionID": child_id,
+        "agent": agent,
+        "description": description,
+        "time": {"started": start},
     }
 
 
 def _finished_child() -> list[dict[str, Any]]:
-    return [{"info": {"role": "assistant", "finish": "stop"}, "parts": []}]
+    return [
+        {
+            "type": "assistant",
+            "finish": "stop",
+            "content": [],
+            "tokens": {},
+        }
+    ]
 
 
 def _run(runner, client, session_id: str = LEAD):
@@ -164,11 +168,10 @@ def test_abort_stops_helpers_then_the_lead_then_waits_for_the_family(
     assert client.aborted_sessions == ["ses_h1", "ses_h2", LEAD], (
         "every helper is aborted before the lead"
     )
-    assert client.family_busy_calls == [
-        (LEAD, ["ses_h1", "ses_h2"]),
-        (LEAD, ["ses_h1", "ses_h2"]),
-        (LEAD, ["ses_h1", "ses_h2"]),
-    ], "after the abort the whole family is polled until quiet, then once to stay quiet"
+    assert client.family_busy_calls == [(LEAD, ["ses_h1", "ses_h2"])] * 5, (
+        "after the abort the whole family is polled until quiet, then once to stay "
+        "quiet; and twice more before the resumed turn counts as over"
+    )
     seq = client.call_sequence
     first_abort = seq.index("abort")
     assert seq[first_abort : first_abort + 4] == [
@@ -228,15 +231,11 @@ def test_helper_records_carry_the_lead_session_and_each_state(
     client = _FakeServeClient()
     client.metrics_result = _metrics(1, 10, 5)
     client.children_ids = ["ses_h1", "ses_h2"]
-    client._messages.append(
-        {
-            "info": {"role": "assistant"},
-            "parts": [
-                _task_part("ses_h1", description="Audit the rules", status="running"),
-                _task_part("ses_h2", description="Check the cube", status="completed"),
-            ],
-        }
-    )
+    jobs = [
+        _subagent_job("ses_h1", description="Audit the rules", status="running"),
+        _subagent_job("ses_h2", description="Check the cube", status="completed"),
+    ]
+    client._jobs = lambda session_id, *, descendants=False: list(jobs)
     client.messages_by_session["ses_h1"] = _finished_child()
     client.messages_by_session["ses_h2"] = _finished_child()
 
@@ -328,14 +327,14 @@ def test_helper_provider_outage_is_recovered_not_graded(tmp_path: Path) -> None:
     client.children_ids = ["ses_h1"]
     client.messages_by_session["ses_h1"] = [
         {
-            "info": {
-                "role": "assistant",
-                "error": {
-                    "name": "UnknownError",
-                    "data": {"message": "login", "statusCode": 401},
-                },
+            "type": "assistant",
+            "finish": "error",
+            "error": {
+                "type": "UnknownError",
+                "message": "login",
+                "status": 401,
             },
-            "parts": [{"type": "step-start"}],
+            "content": [],
         }
     ]
     client.wait_script = [(True, "idle"), (True, "idle")]

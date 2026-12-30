@@ -451,7 +451,7 @@ def _assert_cell_start_handshake(
     """Refuse a RUNNING harness that differs from what was confirmed for the cell.
 
     The two running values come from the live serve (two plain GETs:
-    ``/global/health`` and ``/config/providers``) — zero model tokens and no
+    ``GET /api/info`` and ``GET /api/model``) — zero model tokens and no
     session. A mismatch stops the cell before its first brief, loudly and with
     both values shown, rather than running a stale or misbuilt serve. A probe
     that cannot read (``None``) is a mismatch too: never a silent fallback to
@@ -475,14 +475,21 @@ def _assert_cell_start_handshake(
 
 
 def _assert_rule_fits(
-    statement: HarnessStatement, *, pct: int | None, size: int
+    statement: HarnessStatement,
+    *,
+    pct: int | None,
+    size: int,
+    helpers: int | None = None,
 ) -> None:
     """Refuse a harness that can't carry the compaction rule in force.
 
-    The start screen refuses the same way, from the same check. This one covers a
-    run that never saw a start screen.
+    Also refuses a helpers-on run (``helpers`` not None) when the harness has
+    no helpers (``statement.helpers == "none"``), with the one standard
+    sentence from :func:`check_capabilities`. The start screen refuses the same
+    way, from the same check. This one covers a run that never saw a start
+    screen.
     """
-    verdict = check_capabilities(statement, pct=pct, size=size)
+    verdict = check_capabilities(statement, pct=pct, size=size, helpers=helpers)
     if verdict.blocked:
         raise RuntimeError(
             "the compaction rule can't run on this harness: "
@@ -534,7 +541,6 @@ class ChallengeRunner(
         compact_line: int | None = None,
         compact_source: str = "default",
         helpers: int | None = None,
-        require_todos: bool = False,
         pause_after_grade: bool = False,
         source_commit: str | None = None,
         resume_checkpoint: Path | str | None = None,
@@ -571,12 +577,7 @@ class ChallengeRunner(
         # (tests, direct callers) keeps today's behaviour.
         self._compact_line = compact_line
         self._compact_source = compact_source
-        # The helpers setting, declared by the operator (BENCH_HELPERS) or None
-        # = off. A whole number 1..8 turns the task tool on in the worker config
-        # and is recorded in the cell fingerprint; None leaves today's behaviour.
         self._helpers = helpers
-        # Benchmark run-condition, off unless the operator asked for it.
-        self.require_todos = bool(require_todos)
         # Operator pause between grades (WO-PAUSE-AFTER-GRADE). Off by default:
         # the loop then behaves exactly as before — no hold file, no extra wait,
         # no new output. When on, the runner holds the cell after every graded
@@ -606,6 +607,30 @@ class ChallengeRunner(
                     "pause_after_grade"
                 )
             meta = read_checkpoint(Path(resume_checkpoint))
+            # BACKSTOP, Python side: a run recorded on an older opencode cannot
+            # be resumed — its check-point belongs to another harness. The
+            # source cell is the check-point's grandparent
+            # (``<cell>/checkpoints/cp-NN``) and its ``fingerprint.json``
+            # records the harness as ``opencode@<version>``.
+            source_cell = Path(resume_checkpoint).resolve().parent.parent
+            try:
+                recorded = json.loads(
+                    (source_cell / "fingerprint.json").read_text(encoding="utf-8")
+                )
+                harness_record = recorded.get("values", {}).get("harness")
+            except (OSError, ValueError, AttributeError):
+                harness_record = None
+            recorded_version = (
+                harness_record.rsplit("@", 1)[-1]
+                if isinstance(harness_record, str) and harness_record
+                else None
+            )
+            current_version = pinned_opencode_version(_REPO_ROOT / "images" / "worker")
+            if not recorded_version or recorded_version != current_version:
+                raise ValueError(
+                    "This run was made on an older opencode and cannot be "
+                    "resumed — start a new run."
+                )
             phase_k = (
                 resume_phase if resume_phase is not None else meta.get("build_phase")
             )
@@ -1437,7 +1462,7 @@ class ChallengeRunner(
             self._progress(
                 "PROGRESS step=live-view "
                 f"serve=http://127.0.0.1:{self.serve_host_port} "
-                f"attach_cmd='opencode attach http://127.0.0.1:{self.serve_host_port}'"
+                f"attach_cmd='{founder_attach_command(self.serve_host_port)}'"
             )
 
             # WO-WATCH-1E: establish the serve-drive session and surface it so
@@ -1449,13 +1474,17 @@ class ChallengeRunner(
             # touched the transport every other cell uses. There is one
             # transport now, so no session means no cell.
             serve_base = f"http://127.0.0.1:{self.serve_host_port}"
-            self._serve_client = ServeClient(serve_base)
+            serve_password = getattr(active_cell, "serve_password", None)
+            self._serve_client = ServeClient(
+                serve_base,
+                password=serve_password() if callable(serve_password) else None,
+            )
             # ── THE CELL-START HANDSHAKE: THE RUNNING HARNESS IS THE INSTRUMENT ─
             #
             # Before the serve sees its first POST — no session, no brief, zero
             # model tokens — ask the RUNNING serve for its version
-            # (`GET /global/health`) and the served model's window
-            # (`GET /config/providers`), and compare both with what the worker
+            # (`GET /api/info`) and the served model's window
+            # (`GET /api/model`), and compare both with what the worker
             # image and the model config confirmed. A mismatch (or a probe that
             # cannot read) STOPS the cell loudly, both values shown — a stale or
             # misbuilt serve must never run silently. Mirrors the grader-image
@@ -1480,6 +1509,7 @@ class ChallengeRunner(
                 harness.statement,
                 pct=self._compact_line,
                 size=model_limits(self.model)["context"],
+                helpers=self._helpers,
             )
             try:
                 cell_session_id = self._serve_client.create_session(
@@ -1708,6 +1738,7 @@ class ChallengeRunner(
                                 sidecar_path=user_events_path,
                                 prior_cost_usd=cell_cost_usd,
                                 kill_hook=active_cell.kill_worker_processes,
+                                kill_shell=getattr(active_cell, "kill_shell", None),
                                 code_state=lambda: _code_state(worktree),
                             )
                         except ServeTransportError:
@@ -1947,7 +1978,7 @@ class ChallengeRunner(
                     # A RESUMED phase only: it opens a FRESH session with nothing
                     # in it, so its first message must still carry the phase
                     # header and the spec so far. A COMPACTION — the harness's own
-                    # build summarize, or a live `session.compacted` — no longer
+                    # build summarize, or a live `session.compaction.ended` — no longer
                     # re-hands the spec: a compacted model reads the problems as
                     # the task, so the next message is the problems, composed
                     # exactly as any other round composes them. The flag is
@@ -2189,7 +2220,7 @@ class ChallengeRunner(
                         # only honest statement of "a grade just completed". The value is
                         # passed through as the non-None ARM for the next repair round's
                         # self-compaction check; the count itself is the wait's own
-                        # DeltaCounter (session.compacted events observed during the turn),
+                        # DeltaCounter (session.compaction.ended events observed during the turn),
                         # so the index is no longer compared against.
                         #
                         # A failed read leaves the watermark None, which skips the
@@ -2806,6 +2837,9 @@ class ChallengeRunner(
                                         },
                                         prior_cost_usd=cell_cost_usd,
                                         kill_hook=active_cell.kill_worker_processes,
+                                        kill_shell=getattr(
+                                            active_cell, "kill_shell", None
+                                        ),
                                         stdin_text=message,
                                         attempt=attempt + 1,
                                     )
@@ -3266,6 +3300,7 @@ class ChallengeRunner(
                                 },
                                 prior_cost_usd=cell_cost_usd,
                                 kill_hook=active_cell.kill_worker_processes,
+                                kill_shell=getattr(active_cell, "kill_shell", None),
                                 stdin_text=feedback,
                                 attempt=next_attempt,
                                 compaction_watermark=compaction_watermark,
@@ -3318,7 +3353,7 @@ class ChallengeRunner(
                         # Enforced IN-DRIVE now: `_run_opencode_serve` hands the
                         # feedback drive's wait its own DeltaCounter, and the wait
                         # counts opencode's SELF (unasked) compactions -- the
-                        # ``session.compacted`` events it observed during the turn --
+                        # ``session.compaction.ended`` events it observed during the turn --
                         # ending at the second one and carrying the count back on
                         # ``compactions_since_grade``. OpenDyno's own asked summarize
                         # happens between waits and is never observed by that counter,
@@ -3692,6 +3727,7 @@ class ChallengeRunner(
         phase: str,
         prior_cost_usd: float,
         kill_hook: Callable[[], None] | None,
+        kill_shell: Callable[[int], None] | None = None,
         stdin_text: str,
         attempt: int | None = None,
         compaction_watermark: int | None = None,
@@ -3701,8 +3737,9 @@ class ChallengeRunner(
 
         WO-WATCH-1F transport unification: every scoring attempt (initial,
         feedback, pass-verdict) is delivered to the founder-visible ``opencode
-        serve`` session via :meth:`_run_opencode_serve` (``prompt_async`` ->
-        ``/session/status`` idle -> persisted-transcript metering) so the founder
+        serve`` session via :meth:`_run_opencode_serve` (``POST
+        /api/session/<id>/prompt`` -> job, then inbox -> active until idle ->
+        persisted-transcript metering) so the founder
         TUI and the transcript advance and truncation capture fires on EVERY
         attempt — not just the first.
 
@@ -3733,6 +3770,7 @@ class ChallengeRunner(
                 phase=phase,
                 prior_cost_usd=prior_cost_usd,
                 kill_hook=kill_hook,
+                kill_shell=kill_shell,
                 attempt=attempt,
                 compaction_watermark=compaction_watermark,
                 # The phase identity travels with the DRIVE, not with the

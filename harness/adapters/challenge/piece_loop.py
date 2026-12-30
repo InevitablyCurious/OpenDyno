@@ -453,6 +453,7 @@ class PieceLoopMixin:
             },
             prior_cost_usd=cell_cost_usd,
             kill_hook=active_cell.kill_worker_processes,
+            kill_shell=getattr(active_cell, "kill_shell", None),
             stdin_text=message,
             attempt=attempt + 1,
         )

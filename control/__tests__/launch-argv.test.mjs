@@ -45,8 +45,8 @@ test("LAUNCH: the argv builder's flags come from `check` or from server state, n
   );
   assert.deepEqual(
     [...new Set([...pushes, ...guarded])],
-    ["requireTodos", "devPause", "graderWorkerTarget"],
-    "exactly three optional flags: the operator switches and the dev-mode pause",
+    ["devPause", "graderWorkerTarget"],
+    "exactly two optional flags: the dev-mode pause and the grading-machine share",
   );
 
   // Every setting that comes from `check` must be destructured everywhere:
@@ -54,7 +54,7 @@ test("LAUNCH: the argv builder's flags come from `check` or from server state, n
   // did not name. `devPause` is deliberately NOT one of them — it is the
   // server's dev mode (devmode.mjs), and a pause that could arrive off the
   // wire is the per-run flag this control plane no longer has.
-  const fromCheck = ["requireTodos", "graderWorkerTarget"];
+  const fromCheck = ["graderWorkerTarget"];
   const destructures = [...src.matchAll(/const \{ model, variant[^}]*\} = check;/g)].map((m) => m[0]);
   assert.ok(destructures.length > 0, "no destructure of `check` found — has the shape moved?");
 
@@ -121,7 +121,6 @@ test("LAUNCH: the single run's argv names no cell position, and every flag it pu
       "--model",
       "--pause-after-grade",
       "--provider",
-      "--require-todos",
       "--resume-checkpoint",
       "--resume-phase",
       "--variant",

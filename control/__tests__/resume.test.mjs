@@ -11,11 +11,22 @@ import { join, resolve } from "node:path";
 import { confirmationToken, restatement } from "../contract.mjs";
 import { resolveResume } from "../lib/validate.mjs";
 
-function runsWithCheckpoint(meta) {
+// The version images/worker/Dockerfile pins today — the source cell's recorded
+// harness fingerprint must match it for a resume to be allowed.
+const CURRENT_HARNESS = "opencode@2.7.0";
+
+/** Write the source cell's fingerprint.json (`../..` above a cp-NN). */
+function writeSourceFingerprint(cellDir, harness = CURRENT_HARNESS) {
+  writeFileSync(join(cellDir, "fingerprint.json"), JSON.stringify({ values: { harness } }));
+}
+
+function runsWithCheckpoint(meta, { harness = CURRENT_HARNESS } = {}) {
   const runs = mkdtempSync(join(tmpdir(), "resume-"));
-  const cp = join(runs, "backups", "1794311852", "cell-0000", "checkpoints", "cp-01");
+  const cell = join(runs, "backups", "1794311852", "cell-0000");
+  const cp = join(cell, "checkpoints", "cp-01");
   mkdirSync(join(cp, "tree"), { recursive: true });
   writeFileSync(join(cp, "cp.json"), JSON.stringify({ attempt: 1, phase: "initial", ...meta }));
+  if (harness !== null) writeSourceFingerprint(cell, harness);
   return { runs, rel: join("backups", "1794311852", "cell-0000", "checkpoints", "cp-01") };
 }
 
@@ -52,6 +63,7 @@ test("RESUME: an absolute check-point outside the runs root is accepted; a non-c
   // An absolute path OUTSIDE the runs root that IS a valid check-point: accepted,
   // and named by its absolute path (not reduced to a runs-root-relative name).
   const outside = mkdtempSync(join(tmpdir(), "resume-outside-"));
+  writeSourceFingerprint(outside);
   const cp = join(outside, "checkpoints", "cp-04");
   mkdirSync(join(cp, "tree"), { recursive: true });
   writeFileSync(join(cp, "cp.json"), JSON.stringify({ attempt: 4, phase: "feedback-3", build_phase: 6 }));
@@ -71,6 +83,29 @@ test("RESUME: an absolute check-point outside the runs root is accepted; a non-c
   // A relative path escaping the runs root: still refused by containment.
   const escape = await resolveResume({ checkpoint: join("..", "outside") }, { runsRoot: runs, devPause: true });
   assert.equal(escape.refused?.code, "resume_checkpoint_outside");
+});
+
+test("RESUME: a source cell recorded on an older opencode is refused", async () => {
+  const { runs, rel } = runsWithCheckpoint({ build_phase: 4 }, { harness: "opencode@0.0.0" });
+  const out = await resolveResume({ checkpoint: rel }, { runsRoot: runs, devPause: true });
+  assert.equal(out.refused?.code, "resume_older_opencode");
+  assert.equal(out.refused?.reason, "This run was made on an older opencode and cannot be resumed — start a new run.");
+  assert.equal(out.resume, undefined);
+});
+
+test("RESUME: a source cell with no recorded harness is refused", async () => {
+  const { runs, rel } = runsWithCheckpoint({ build_phase: 4 }, { harness: null });
+  const out = await resolveResume({ checkpoint: rel }, { runsRoot: runs, devPause: true });
+  assert.equal(out.refused?.code, "resume_older_opencode");
+  assert.equal(out.refused?.reason, "This run was made on an older opencode and cannot be resumed — start a new run.");
+});
+
+test("RESUME: a source cell matching the current pin succeeds", async () => {
+  const { runs, rel } = runsWithCheckpoint({ build_phase: 4 }, { harness: "opencode@2.7.0" });
+  const out = await resolveResume({ checkpoint: rel }, { runsRoot: runs, devPause: true });
+  assert.equal(out.refused, undefined);
+  assert.ok(out.resume);
+  assert.equal(out.resume.phase, 4);
 });
 
 test("RESUME: bound into the token and stated in the restatement", () => {

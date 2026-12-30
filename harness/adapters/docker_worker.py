@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import base64
 import hashlib
 import json
 import logging
 import os
 from pathlib import Path
+import secrets
 import shutil
 import subprocess
 import time
@@ -60,7 +62,7 @@ _MODEL_ANSWERS_TIMEOUT_S = 120
 _MODEL_ANSWERS_JS = """
 const c = JSON.parse(require("fs").readFileSync(process.env.OPENCODE_CONFIG, "utf8"));
 const [provider, ...model] = c.model.split("/");
-const o = c.provider[provider].options;
+const o = c.providers[provider].settings;
 const key = String(o.apiKey ?? "").replace(/^\\{env:(.+)\\}$/, (_, name) => process.env[name] ?? "");
 fetch(`${o.baseURL}/chat/completions`, {
   method: "POST",
@@ -351,16 +353,6 @@ class DockerCellConfig:
     # never set independently): True swaps the cell's key path from the spend-proxy
     # token to the OrcaRouter API key resolved on the host.
     cloud: bool = False
-    # PLAN BEFORE WORK, declared per cell. Exported as REQUIRE_TODOS=1.
-    #
-    # UNPREFIXED on purpose: this is a benchmark run-condition, not an OpenDyno
-    # feature, so any variant plugin can honour it. The harness only DECLARES the
-    # condition — enforcement needs a tool-call hook, which only a plugin has, so
-    # a vanilla cell with no plugin sets the variable and nothing happens. That
-    # is the same split as the rest of the variant seam (the harness says WHEN,
-    # the plugin says HOW), and it is stated here so the flag does not read as
-    # broken when nothing enforces it.
-    require_todos: bool = False
     home_dir: str = "/home/worker"
     output_token_max: int | None = None
     worker_logs_dir: Path | None = None
@@ -400,6 +392,14 @@ class DockerCell:
         self.serve_pid: int | None = (
             None  # container-side PID of the persistent opencode serve
         )
+        # Every container-side PID of the serve tree (starter + child serve +
+        # opencode-pty), so stop_serve kills the WHOLE tree by number, never by
+        # process name. Seeded with serve_pid and refreshed by start_serve.
+        self._serve_pids: set[int] = set()
+        # Per-cell serve secret for OPENCODE_SERVER_PASSWORD (2.7.0 always
+        # requires it; HTTP Basic user `opencode`). Lives only in the docker
+        # CLI child env and at the probe header — never in argv or logs.
+        self._serve_password: str | None = None
         self._progress_cb = progress
 
     def __enter__(self) -> DockerCell:
@@ -519,6 +519,28 @@ class DockerCell:
             run_env["LOCAL_LLM_PROXY_API_KEY"] = proxy_token
         # The variant plugin's settings: argv names them, this env holds the values.
         run_env.update(self.config.variant_env)
+        # Per-cell serve password: 2.7.0 rejects every door without it (HTTP
+        # Basic user `opencode`). The value rides the docker CLI child env only
+        # (bare `-e OPENCODE_SERVER_PASSWORD` in argv), never argv or logs.
+        password = self._ensure_serve_password()
+        run_env["OPENCODE_SERVER_PASSWORD"] = password
+        # Side file the control plane reads to reach this cell's serve
+        # (control/runstate.mjs::cellServePassword): <cell run_dir>/serve-password,
+        # plain text, mode 0600. The value is never logged and never published
+        # on cell.start/live.jsonl.
+        password_path = worktree.parent / "serve-password"
+        try:
+            password_path.parent.mkdir(parents=True, exist_ok=True)
+            fd = os.open(password_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            try:
+                os.write(fd, (password + "\n").encode("utf-8"))
+            finally:
+                os.close(fd)
+            os.chmod(password_path, 0o600)
+        except OSError as exc:
+            self._progress(
+                f"PROGRESS serve-password write fail path={password_path} detail={exc}"
+            )
 
         self._progress(
             "PROGRESS docker-run start "
@@ -566,6 +588,22 @@ class DockerCell:
 
     def exec_argv(self, inner_argv: list[str]) -> list[str]:
         return ["docker", "exec", "-i", "-w", "/work", self.container_name, *inner_argv]
+
+    def _ensure_serve_password(self) -> str:
+        """Return the per-cell serve password, generating it on first use.
+
+        2.7.0 requires OPENCODE_SERVER_PASSWORD on every door (HTTP Basic user
+        `opencode`). __enter__ sets it in the docker run env; start_serve calls
+        this too so a directly-started serve (tests) has the same semantics.
+        The value is never logged and never appears in argv.
+        """
+        if self._serve_password is None:
+            self._serve_password = secrets.token_urlsafe(24)
+        return self._serve_password
+
+    def serve_password(self) -> str:
+        """The per-cell serve password (2.7.0 HTTP Basic, user `opencode`)."""
+        return self._ensure_serve_password()
 
     def worker_state(self) -> dict[str, Any]:
         """Is the worker container still running, and if not, how did it exit.
@@ -633,62 +671,24 @@ class DockerCell:
         return not self.worker_state().get("running", True)
 
     def kill_worker_processes(self) -> None:
+        """ABORT-path kill hook: a no-op that PRESERVES the serve tree.
+
+        On the 2.7.0 serve-drive path there is no transient worker process to
+        kill: the drive talks HTTP to the persistent serve from the host, and a
+        stopped turn is interrupted/cancelled over the serve API before this
+        hook runs. The only opencode processes inside the cell are the
+        persistent serve tree (starter + child serve + opencode-pty), which
+        must stay alive — the live view and the next attempt continue on it.
+        Name-killing is gone because on 2.7.0 matching on the opencode name also
+        catches and kills that tree. Teardown kills the tree by tracked PID
+        (stop_serve).
+        """
         if not self.container_name:
             return
-
-        if self.serve_pid is not None:
-            # Reaper A (ABORT-path kill hook): kill every opencode process EXCEPT the
-            # persistent live-view serve (container-side PID). The per-attempt
-            # `docker exec opencode run` clients are killed; the serve survives.
-            serve_pid = int(self.serve_pid)
-            kill_script = (
-                "pids=$(pgrep -f '[o]pencode' || true); "
-                f'for p in $pids; do if [ "$p" != "{serve_pid}" ]; then '
-                'kill -9 "$p" 2>/dev/null || true; fi; done'
-            )
-            kill_cmd = self.exec_argv(["sh", "-lc", kill_script])
-            self._progress(
-                f"PROGRESS worker-process-kill start name={self.container_name} "
-                f"preserve_serve_pid={serve_pid}"
-            )
-        else:
-            kill_cmd = self.exec_argv(["sh", "-lc", "pkill -9 -f '[o]pencode' || true"])
-            self._progress(
-                f"PROGRESS worker-process-kill start name={self.container_name}"
-            )
-
-        try:
-            killed = subprocess.run(
-                kill_cmd,
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-        except FileNotFoundError as exc:
-            self._progress(
-                f"PROGRESS worker-process-kill fail name={self.container_name} reason=docker_cli_missing"
-            )
-            raise RuntimeError("docker CLI not found in PATH") from exc
-        except Exception as exc:  # noqa: BLE001 - kill hook reports full detail upstream.
-            self._progress(
-                f"PROGRESS worker-process-kill fail name={self.container_name} reason=exception detail={exc}"
-            )
-            raise RuntimeError(
-                f"docker exec process-kill failed for name={self.container_name}: {exc}"
-            ) from exc
-
-        detail = _result_detail(killed)
-        if killed.returncode != 0:
-            self._progress(
-                f"PROGRESS worker-process-kill fail name={self.container_name} rc={killed.returncode} detail={detail}"
-            )
-            raise RuntimeError(
-                f"docker exec process-kill failed name={self.container_name} "
-                f"rc={killed.returncode} detail={detail}"
-            )
-
+        self._progress(f"PROGRESS worker-process-kill start name={self.container_name}")
         self._progress(
-            f"PROGRESS worker-process-kill done name={self.container_name} detail={detail or 'pkill-ok'}"
+            f"PROGRESS worker-process-kill done name={self.container_name} "
+            "detail=noop-serve-preserved"
         )
 
     def start_serve(self) -> None:
@@ -708,6 +708,10 @@ class DockerCell:
 
         host_port = int(self.config.serve_host_port)
         container_port = int(self.config.serve_container_port)
+        # Lazy password for a directly-started serve; normally __enter__ already
+        # set OPENCODE_SERVER_PASSWORD in the container env, which this docker
+        # exec inherits. The literal never appears in the command or argv.
+        self._ensure_serve_password()
         script = (
             f"OPENCODE_CONFIG={WORKER_CONFIG_CONTAINER_FILE} nohup opencode serve "
             f"--hostname 0.0.0.0 --port {container_port} "
@@ -745,6 +749,13 @@ class DockerCell:
             )
 
         self.serve_pid = int(serve_pid_raw)
+        # Track the WHOLE serve tree (starter + child serve + opencode-pty),
+        # not just the starter: on 2.7.0 the `opencode` command is a starter
+        # whose child serves, and killing only the starter leaves the child
+        # holding the port and the pty alive. One docker exec walks the
+        # starter's descendants so teardown can kill every PID by number.
+        self._serve_pids = self._discover_serve_pids([self.serve_pid])
+        self._serve_pids.add(self.serve_pid)
 
         # Reachability wait on the host-published port. Timeout is NON-FATAL: the
         # harness surfaces it later; we never raise on unreachable.
@@ -754,54 +765,166 @@ class DockerCell:
         # internet), which blocks the serve for ~70s before it fails. 30s was too
         # short, so the harness fell back to the deadlock-prone stdout drive.
         deadline = time.monotonic() + 120.0
-        reachable = False
+        reach = "unreachable"
         while time.monotonic() < deadline:
-            if self._serve_reachable(host_port):
-                reachable = True
+            reach = self._serve_reachable(host_port)
+            if reach == "ok":
                 break
             time.sleep(0.5)
-        status = "ok" if reachable else "unreachable"
+        reach_label = {"ok": "ok", "html": "html-old-door"}.get(reach, "unreachable")
         self._progress(
-            f"PROGRESS serve start {status} host=127.0.0.1 host_port={host_port} "
-            f"container_port={container_port} pid={self.serve_pid}"
+            f"PROGRESS serve start reach={reach_label} host=127.0.0.1 "
+            f"host_port={host_port} container_port={container_port} "
+            f"pid={self.serve_pid} "
+            f"pids={','.join(str(p) for p in sorted(self._serve_pids))}"
         )
 
     @staticmethod
-    def _serve_reachable(host_port: int) -> bool:
-        """Probe the host-published serve endpoint; True on HTTP 200, else False."""
-        url = f"http://127.0.0.1:{host_port}/session"
-        try:
-            with urllib.request.urlopen(url, timeout=3.0) as resp:
-                return resp.status == 200
-        except (urllib.error.URLError, OSError):
-            return False
+    def _serve_tree_walk(roots: list[int]) -> str:
+        """Shell snippet setting $all to `roots` plus their recursive descendants.
 
-    def stop_serve(self) -> None:
-        """Kill ONLY the persistent serve inside the container (by recorded PID).
-
-        Guarded by serve_pid set. Never raises; teardown must remain clean.
+        Walks with `pgrep -P` inside the container, so the 2.7.0 starter, its
+        child serve and the opencode-pty daemon are collected without matching
+        process names.
         """
-        if self.serve_pid is None:
-            return
-        serve_pid = int(self.serve_pid)
+        seeds = " ".join(str(int(pid)) for pid in roots)
+        return (
+            f'seeds="{seeds}"; '
+            'all="$seeds"; '
+            'front="$seeds"; '
+            'while [ -n "$front" ]; do '
+            'next=""; '
+            "for p in $front; do "
+            'for k in $(pgrep -P "$p" 2>/dev/null || true); do '
+            'case " $all " in *" $k "*) ;; *) all="$all $k"; next="$next $k";; esac; '
+            "done; "
+            "done; "
+            'front="$next"; '
+            "done"
+        )
+
+    def _discover_serve_pids(self, roots: list[int]) -> set[int]:
+        """Container-side PIDs of `roots` and their recursive descendants."""
         try:
-            subprocess.run(
+            walked = subprocess.run(
                 self.exec_argv(
-                    ["sh", "-lc", f"kill -9 {serve_pid} 2>/dev/null || true"]
+                    ["sh", "-lc", f'{self._serve_tree_walk(roots)}; echo "$all"']
                 ),
                 capture_output=True,
                 text=True,
                 check=False,
             )
+        except Exception:  # noqa: BLE001 - PID discovery must never raise.
+            return set()
+        if walked.returncode != 0:
+            return set()
+        return {int(tok) for tok in (walked.stdout or "").split() if tok.isdigit()}
+
+    def _serve_reachable(self, host_port: int) -> str:
+        """Probe the 2.7.0 serve API door; returns "ok" | "html" | "unreachable".
+
+        GET /api/session with HTTP Basic (user `opencode`, the per-cell
+        password). 2.7.0 answers the pre-`/api` doors with an HTML web page, so
+        status alone is not enough: "ok" requires 200
+        AND a JSON content-type; a non-JSON 200 is "html" (NOT reachable).
+        Any HTTPError (including 401), URLError or OSError is "unreachable".
+        """
+        url = f"http://127.0.0.1:{host_port}/api/session"
+        token = base64.b64encode(
+            f"opencode:{self._serve_password or ''}".encode()
+        ).decode("ascii")
+        request = urllib.request.Request(
+            url, headers={"Authorization": f"Basic {token}"}
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=3.0) as resp:
+                content_type = (resp.headers.get("content-type") or "").lower()
+                if resp.status == 200 and "application/json" in content_type:
+                    return "ok"
+                if resp.status == 200:
+                    return "html"
+                return "unreachable"
+        except (urllib.error.HTTPError, urllib.error.URLError, OSError):
+            return "unreachable"
+
+    def stop_serve(self) -> None:
+        """Kill the WHOLE persistent serve tree inside the container by PID.
+
+        Tracked PIDs (`self._serve_pids` plus `self.serve_pid`) are the seeds;
+        one docker exec re-walks their descendants (a late-spawned child such as
+        opencode-pty joins the tree after start_serve) and `kill -9`s every PID
+        by number — never by process name. Never raises; teardown must remain
+        clean.
+        """
+        seeds = set(self._serve_pids)
+        if self.serve_pid is not None:
+            seeds.add(int(self.serve_pid))
+        if not seeds:
+            return
+        try:
+            walk = self._serve_tree_walk(sorted(seeds))
+            stop_script = (
+                f"{walk}; "
+                'for p in $all; do kill -9 "$p" 2>/dev/null || true; done; '
+                'echo "$all"'
+            )
+            subprocess.run(
+                self.exec_argv(["sh", "-lc", stop_script]),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
             self._progress(
-                f"PROGRESS serve stop ok name={self.container_name} pid={serve_pid}"
+                f"PROGRESS serve stop ok name={self.container_name} "
+                f"pid={self.serve_pid} "
+                f"pids={','.join(str(p) for p in sorted(seeds))}"
             )
         except Exception as exc:  # noqa: BLE001 - stop_serve must never raise.
             self._progress(
-                f"PROGRESS serve stop fail name={self.container_name} pid={serve_pid} detail={exc}"
+                f"PROGRESS serve stop fail name={self.container_name} "
+                f"pid={self.serve_pid} detail={exc}"
             )
         finally:
             self.serve_pid = None
+            self._serve_pids = set()
+
+    def kill_shell(self, pid: int) -> None:
+        """Kill one background shell job's PID tree inside the container by number.
+
+        Walks the pid's descendants with `pgrep -P` and `kill -9`s each PID by
+        number — never by process name. Refuses the serve tree (tracked serve
+        PIDs or serve_pid) so a shell job can never take down the persistent
+        serve. Never raises.
+        """
+        if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
+            return
+        serve_tree = set(self._serve_pids)
+        if self.serve_pid is not None:
+            serve_tree.add(int(self.serve_pid))
+        if pid in serve_tree:
+            return
+        try:
+            walk = self._serve_tree_walk([pid])
+            stop_script = (
+                f"{walk}; "
+                'for p in $all; do kill -9 "$p" 2>/dev/null || true; done; '
+                'echo "$all"'
+            )
+            done = subprocess.run(
+                self.exec_argv(["sh", "-lc", stop_script]),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self._progress(
+                f"PROGRESS shell kill ok name={self.container_name} pid={pid} "
+                f"pids={','.join((done.stdout or '').split())}"
+            )
+        except Exception as exc:  # noqa: BLE001 - kill_shell must never raise.
+            self._progress(
+                f"PROGRESS shell kill fail name={self.container_name} "
+                f"pid={pid} detail={exc}"
+            )
 
     def session_db_volume_name(self) -> str:
         """Name of the per-cell named volume backing the opencode session DB."""
@@ -1094,7 +1217,10 @@ class DockerCell:
                     reason=f"rc={inspected.returncode} detail={_result_detail(inspected)}",
                 )
             else:
-                inspect_path.write_text(inspected.stdout or "", encoding="utf-8")
+                text = inspected.stdout or ""
+                if self._serve_password:
+                    text = text.replace(self._serve_password, "<redacted>")
+                inspect_path.write_text(text, encoding="utf-8")
                 self._log_worker_capture(
                     step="inspect",
                     path=inspect_path,
@@ -1464,6 +1590,15 @@ def _build_run_argv(
             f"OPENCODE_CONFIG={WORKER_CONFIG_CONTAINER_FILE}",
             "-e",
             "LOCAL_LLM_PROXY_API_KEY",
+            # Per-cell serve password: bare `-e NAME` makes docker read the
+            # value from the docker CLI process env (set by DockerCell.__enter__),
+            # so it never appears literally in argv or `docker inspect`.
+            "-e",
+            "OPENCODE_SERVER_PASSWORD",
+            # Where our shell asks whether a command was started in the
+            # background on purpose (images/sidecar/supervised-shell.js).
+            "-e",
+            f"BENCH_SERVE_PORT={config.serve_container_port}",
             "-v",
             mount,
             "-v",
@@ -1526,13 +1661,6 @@ def _build_run_argv(
                 f"OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX={config.output_token_max}",
             ]
         )
-
-    # PLAN BEFORE WORK. A plugin that honours REQUIRE_TODOS refuses mutating
-    # tools until the agent has written a todo list. Set only when asked for:
-    # it CHANGES WHAT THE AGENT DOES, so a run with it and a run without it are
-    # not measuring the same thing.
-    if config.require_todos:
-        run_cmd.extend(["-e", "REQUIRE_TODOS=1"])
 
     # Live-view topology: in the LEGACY (non-egress) path the cell itself
     # publishes host:serve_host_port -> container:serve_container_port. In

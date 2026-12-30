@@ -1,32 +1,61 @@
 """HTTP client for driving scoring cells through a running ``opencode serve``.
 
-This module talks to an ``opencode serve`` instance via its HTTP API using ONLY
-the standard-library ``urllib`` package (consistent with the rest of the
-harness, which uses stdlib urllib exclusively -- no requests/httpx). It lets
-the harness enqueue a prompt asynchronously, wait for the session to go idle,
-and pull the resulting transcript metrics.
+This module talks to an ``opencode serve`` (2.7.0) instance via its HTTP API
+using ONLY the standard-library ``urllib`` package (consistent with the rest
+of the harness, which uses stdlib urllib exclusively -- no requests/httpx). It
+lets the harness enqueue a prompt asynchronously, wait for the session to go
+idle, and pull the resulting transcript metrics.
 
-Empirically validated against opencode 1.18.10 (serve at host:port):
+Empirically validated against opencode 2.7.0 (serve at host:port; HTTP Basic
+auth user ``opencode`` with the per-cell password; most responses wrap the
+payload as ``{"data": ...}`` -- see :func:`unwrap_data`):
 
-- ``POST {base}/session`` body ``{}`` -> 201 ``{"id": "ses_...", ...}``.
-  (create_session parses ``id`` from the returned JSON.)
-- ``POST {base}/session/{sid}/prompt_async`` body
-  ``{"parts":[{"type":"text","text":"<prompt>"}]}`` -> 204. The prompt is
-  enqueued and the call returns immediately.
-- ``GET {base}/session/status`` -> ``{}`` when idle, or
-  ``{"<sid>":{"type":"busy"}}`` while that session is generating. A session
-  drops out of the map when it goes idle. This is the completion signal.
-- ``GET {base}/session/{sid}/message`` -> a JSON list of message objects, each
-  with ``info`` (role, tokens{input,output,reasoning,total,cache}, finish,
-  cost, time{created,completed}) and ``parts`` (a list of parts, each with a
-  ``type`` of "text" | "reasoning" | "step-start" | "step-finish" | "tool" |
-  "error" | ...; a step-finish part carries ``reason`` e.g. "stop" plus
-  ``tokens`` and ``cost``).
-- ``GET {base}/session/{sid}`` -> the session object with tokens/cost/time.
-- ``GET {base}/event`` -> server-sent events; ``message.part.delta``
-  (``properties.sessionID``, ``partID``, ``field``, ``delta``) carries every
-  streamed token, including thinking the stored transcript does not show until
-  its block ends (observed on 1.18.10, 2026-09-24; :class:`DeltaCounter`).
+- ``POST {base}/api/session`` body ``{}`` or ``{"title": ...}`` -> 200
+  ``{"data": {"id": "ses_...", ...}}``. ``create_session`` parses ``id`` from
+  the unwrapped payload.
+- ``POST {base}/api/session/{sid}/prompt`` body ``{"text": "<prompt>"}`` ->
+  200. The prompt is enqueued and the call returns immediately.
+- ``GET {base}/api/session/active`` -> ``{"data": {"<sid>": ...}}``: a session
+  appears while it is active and drops out when it goes idle.
+- ``GET {base}/api/session/{sid}/inbox`` -> ``{"data": [...]}``: a non-empty
+  inbox means work is still waiting for that session.
+- ``GET {base}/api/experimental/job?sessionID={sid}&descendants={bool}`` ->
+  ``{"data": [Job]}``. A subagent job carries ``kind`` "subagent", ``id``,
+  ``sessionID``, ``status``, ``childSessionID``, ``agent``, ``description``;
+  a shell job carries ``kind`` "shell", ``id``, ``sessionID``, ``status``,
+  ``shellID``, ``command``. A subagent job with ``status == "running"`` is
+  live work, and its ``childSessionID`` is a child session.
+- ``POST {base}/api/session/{sid}/interrupt`` stops the session's generation.
+- ``POST {base}/api/experimental/job/{id}/cancel?quiet=true`` cancels a job
+  without waking the agent; the process stays alive and must be killed after.
+- ``GET {base}/api/shell/{id}`` -> ``{"data": {..., "pid": int}}``: the shell's
+  OS pid (the job object carries none).
+- ``POST {base}/api/session/{sid}/compact`` body ``{}`` -> 200 (async: the
+  rewrite lands in the transcript later).
+- ``GET {base}/api/session/{sid}/message?order=asc&limit=50`` -> ``{"data":
+  [...], "cursor": {"previous": ..., "next": ...}}``. ``order=asc`` goes on the
+  FIRST page only; follow ``cursor.next`` with ``?limit=50&cursor=...`` (never
+  combined with ``order``: 2.7.0 rejects that with HTTP 400
+  ``InvalidCursorError``) until ``cursor.next`` is ``None`` or a page returns
+  an empty ``data`` list. Messages are FLAT dicts: ``type``
+  ("user" | "assistant" | "idle" | "synthetic" | "compaction"), ``tokens``
+  ``{input, output, reasoning, cache: {read, write}}``, ``finish``,
+  ``rawFinish``, ``error`` ``{type, message, status}``, ``cost``, ``content``
+  (entries of ``{type: "text"|"reasoning"|"tool", ...}``), ``model``, ``time``.
+- ``GET {base}/api/event`` -> server-sent events; each ``data:`` line is JSON
+  ``{id, created, type, location, data: {sessionID, ...}}``. Streamed
+  progress arrives as ``session.text.delta``, ``session.reasoning.delta``,
+  ``session.tool.called``, ``session.tool.success``, ``session.tool.failed``
+  and ``session.step.ended``; ``session.compaction.ended`` marks a compaction
+  finishing (:class:`DeltaCounter`).
+- ``GET {base}/api/info`` -> bare (NOT ``data``-wrapped) ``{"version":
+  "2.7.0", "pid": ..., "urls": [...], ...}``.
+- ``GET {base}/api/model`` -> ``{"data": [{"id", "modelID", "providerID",
+  "limit": {"context", "output"}, ...}]}``.
+- ``GET {base}/api/permission/request`` -> ``{"location": ..., "data":
+  [{"id", "sessionID", "action", "resources"}]}``;
+  ``POST {base}/api/session/{sid}/permission/{rid}/reply`` body
+  ``{"decision": ...}`` -> 204.
 
 WO LI-13 SPLIT: the transport/classification primitives (HTTP helpers, the
 transient-read retry, transcript metrics, anomaly classification) live in
@@ -44,14 +73,10 @@ import http.client
 import json
 import threading
 import time
+import urllib.error
 import urllib.parse
-
-# The remaining code does not call urllib.request directly, but the unit tests
-# reach ``sc.urllib.request`` to patch ``urlopen`` (the transport-error wrap
-# seam), so the submodule is imported explicitly rather than left to ride in
-# transitively on serve_transport's import.
 import urllib.request
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from typing import Any
 
 # ── EXPLICIT RE-EXPORTS (never ``import *``) ────────────────────────────────
@@ -61,7 +86,9 @@ from typing import Any
 # ``ServeClient`` method bodies below resolve those names as BARE GLOBALS in
 # THIS module's namespace at call time — which is exactly why ``ServeClient``
 # stays defined here and why these two bindings are imported here rather than
-# referenced through ``serve_transport.`` at the call sites.
+# referenced through ``serve_transport.`` at the call sites. ``urllib.request``
+# is imported explicitly above so the tests can reach ``sc.urllib.request``
+# and patch ``urlopen`` (the transport-error wrap seam).
 
 # WAIT-LEVEL SIGNAL for the compactions-before-grade rule: two COMPLETED
 # compactions land before the single grade that would close the round. The
@@ -90,8 +117,10 @@ from harness.serve_transport import (
     STREAM_DEATH_SIGNATURES,
     TERMINAL_GUARD_ABORT,
     TERMINAL_TRANSPORT_ERROR,
+    NonJsonResponse,
     ServeClientError,
     _as_list,
+    _basic_auth,
     _http_json,
     _http_status,
     _retry_read,
@@ -100,73 +129,93 @@ from harness.serve_transport import (
     classify_transport_anomaly,
     extract_transcript_metrics,
     is_service_refusal,
-    parse_busy_status,
+    last_assistant_message,
+    message_generation_tokens,
+    message_has_tool_part,
     set_read_retry_observer,
+    unwrap_data,
 )
 
-# Compaction blocks: ``/summarize`` returns only once the rewrite is done, and a
-# model summarization can take minutes.
-# It bounds ONE blocking summarize; it is not, and must never become, a run bound.
-SUMMARIZE_TIMEOUT_S = 1200.0
+# Compaction: the 2.7.0 ``POST /api/session/{id}/compact`` returns 200
+# immediately and the rewrite lands asynchronously in the transcript. This
+# bounds that POST; it is not, and must never become, a run bound.
+COMPACT_TIMEOUT_S = 1200.0
+
+# Event types on the serve's event stream that count as generation progress.
+_PROGRESS_EVENT_TYPES = frozenset(
+    {
+        "session.text.delta",
+        "session.reasoning.delta",
+        "session.tool.called",
+        "session.tool.success",
+        "session.tool.failed",
+        "session.step.ended",
+    }
+)
+
+# Message pagination: 50 per page, read oldest-first with ``order=asc``;
+# follow ``cursor.next`` until it is None. Bounded so a serve that never
+# terminates the cursor raises instead of looping forever.
+_MESSAGE_PAGE_LIMIT = 50
+_MAX_MESSAGE_PAGES = 1000
+
+#: A cursor no command's output reaches (:meth:`ServeClient.shell_output_size`).
+_PAST_ANY_OUTPUT = 10**12
 
 
 def progress_token_of(messages: list) -> tuple[int, int]:
-    """``(messages, parts)`` for an already-read message list."""
+    """``(messages, content entries)`` for an already-read message list."""
     parts = 0
     for msg in messages:
         if isinstance(msg, dict):
-            parts += len(_as_list(msg.get("parts")))
+            parts += len(_as_list(msg.get("content")))
     return (len(messages), parts)
 
 
 def tool_call_running(messages: list) -> bool:
     """Is a tool call in flight in the newest assistant message?
 
-    A tool part's ``state.status`` is pending/running until it returns. This
-    is what tells a wedged command (the stall bound's reason to exist) apart
-    from a model server that sent nothing at all.
+    A tool content entry's ``state.status`` is running/streaming until it
+    returns. This is what tells a wedged command (the stall bound's reason to
+    exist) apart from a model server that sent nothing at all.
     """
     for msg in reversed(messages):
-        if (
-            not isinstance(msg, dict)
-            or (msg.get("info") or {}).get("role") != "assistant"
-        ):
+        if not isinstance(msg, dict) or msg.get("type") != "assistant":
             continue
         return any(
             isinstance(part, dict)
             and part.get("type") == "tool"
-            and ((part.get("state") or {}).get("status") in ("pending", "running"))
-            for part in _as_list(msg.get("parts"))
+            and ((part.get("state") or {}).get("status") in ("running", "streaming"))
+            for part in _as_list(msg.get("content"))
         )
     return False
 
 
 class DeltaCounter:
-    """Counts the family's streamed deltas on the serve's ``GET /event`` stream.
+    """Counts the family's streamed progress on the serve's ``GET /api/event`` stream.
 
     The stored transcript does not move while the model thinks: a reasoning
-    part is created with empty text and its text lands only when the block
-    completes. Measured 2026-09-24 (run 1790258326, ~225k context): the
-    part read back with 0 chars for minutes of live streaming, so
-    ``(messages, parts)`` sat still through 10 minutes of generation and the
-    stall bound killed a thinking model mid-sentence. The serve publishes every
-    streamed token as a ``message.part.delta`` event; counting this session's
-    makes generation progress, while a wedged tool call or a silent model
-    still counts nothing.
+    block is created with empty text and its text lands only when the block
+    completes. Measured 2026-09-24 (run 1790258326, ~225k context): the stored
+    transcript sat still through 10 minutes of generation and the stall bound
+    killed a thinking model mid-sentence. The serve publishes every streamed
+    step as an event on the event stream; counting this session's makes
+    generation progress, while a wedged tool call or a silent model still
+    counts nothing.
 
-    FAMILY DELTAS, LEAD-ONLY COMPACTIONS. ``session_id`` is the LEAD and
-    ``extra_session_ids`` are its helpers. A helper's streamed tokens are
+    FAMILY PROGRESS, LEAD-ONLY COMPACTIONS. ``session_id`` is the LEAD and
+    ``extra_session_ids`` are its helpers. A helper's streamed events are
     signs of life of the family, so ``count()`` counts the lead AND every
     helper (a lead that waits for a helper moves nothing of its own). But
-    ``session.compacted`` is a fact about the session that compacts itself:
-    ``compacted_count()`` counts ONLY ``self._session_id`` (the lead), never a
-    helper's, because the two-self-compactions-before-grade rule is the
+    ``session.compaction.ended`` is a fact about the session that compacts
+    itself: ``compacted_count()`` counts ONLY ``self._session_id`` (the lead),
+    never a helper's, because the two-self-compactions-before-grade rule is the
     lead's.
 
-    It also counts the lead's ``session.compacted`` events, kept in a SEPARATE
-    field: a compaction is a fact observed on the same stream, while
-    ``count()`` is token progress the stall bound reads as liveness. Folding the
-    two would make a compaction look like a streamed token.
+    It also counts the lead's ``session.compaction.ended`` events, kept in a
+    SEPARATE field: a compaction is a fact observed on the same stream, while
+    ``count()`` is progress the stall bound reads as liveness. Folding the two
+    would make a compaction look like streamed output.
 
     The stream is opened in the constructor and fails loud (ServeClientError):
     without it every long thought would read as a stall again. After that a
@@ -183,11 +232,13 @@ class DeltaCounter:
         *,
         extra_session_ids: frozenset[str] = frozenset(),
         read_timeout_s: float = 30.0,
+        password: str | None = None,
     ) -> None:
         self._url = url
         self._session_id = session_id
         self._extra_session_ids = frozenset(extra_session_ids) - {session_id}
         self._read_timeout_s = read_timeout_s
+        self._password = password
         self._count = 0
         self._compacted = 0
         self._stop = threading.Event()
@@ -201,15 +252,20 @@ class DeltaCounter:
         return self._count
 
     def compacted_count(self) -> int:
-        """The LEAD's ``session.compacted`` events seen on the stream."""
+        """The LEAD's ``session.compaction.ended`` events seen on the stream."""
         return self._compacted
 
     def close(self) -> None:
         self._stop.set()
 
     def _open(self) -> Any:
+        target: Any = self._url
+        if self._password is not None:
+            target = urllib.request.Request(
+                self._url, headers={"Authorization": _basic_auth(self._password)}
+            )
         try:
-            return urllib.request.urlopen(self._url, timeout=self._read_timeout_s)
+            return urllib.request.urlopen(target, timeout=self._read_timeout_s)
         except (OSError, http.client.HTTPException) as exc:
             raise ServeClientError(f"GET {self._url}: {exc}") from exc
 
@@ -241,28 +297,32 @@ class DeltaCounter:
             return
         if not isinstance(event, dict):
             return
-        properties = event.get("properties") or {}
-        sid = properties.get("sessionID")
+        event_type = event.get("type")
+        data = event.get("data")
+        if not isinstance(data, dict):
+            return
+        sid = data.get("sessionID")
         if not isinstance(sid, str):
             return
-        event_type = event.get("type")
         if sid == self._session_id:
-            if event_type == "message.part.delta":
+            if event_type in _PROGRESS_EVENT_TYPES:
                 self._count += 1
-            elif event_type == "session.compacted":
+            elif event_type == "session.compaction.ended":
                 # Compaction counting stays with the LEAD: a helper's self
                 # compaction is its own, never a reason to end the round.
                 self._compacted += 1
-        elif sid in self._extra_session_ids and event_type == "message.part.delta":
-            # A helper's streamed tokens are family signs of life, never a
+        elif sid in self._extra_session_ids and event_type in _PROGRESS_EVENT_TYPES:
+            # A helper's streamed events are family signs of life, never a
             # compaction count.
             self._count += 1
 
 
 class ServeClient:
-    """Thin stdlib-urllib client for a running ``opencode serve``.
+    """Thin stdlib-urllib client for a running ``opencode serve`` (2.7.0).
 
-    Real IO only; no retries on transient errors (the harness decides).
+    Real IO only. Observation reads go through :func:`_retry_read` (transient
+    faults are retried); writes never retry. Every request carries HTTP Basic
+    auth when ``password`` is set.
     """
 
     def __init__(
@@ -271,61 +331,211 @@ class ServeClient:
         *,
         timeout: float = 5.0,
         poll_interval: float = 2.0,
+        password: str | None = None,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self.poll_interval = poll_interval
+        self._password = password
 
     def _url(self, path: str) -> str:
         return self.base_url + path
 
-    def create_session(self, title: str | None = None) -> str:
-        """POST /session -> return the created session id.
+    # ── generic JSON pass-throughs (the helpers_gate seam) ──────────────────
 
-        ``title`` (when given) seeds the opencode session DB ``session.title``
-        so the prod dashboard can identify bench sessions; omitted, the body
-        stays ``{}`` and opencode assigns its default title.
+    def get_json(self, path: str) -> Any:
+        """GET ``path`` -> parsed JSON (Basic auth when a password is set)."""
+        return _http_json("GET", self._url(path), password=self._password)
+
+    def post_json(self, path: str, body: dict | None = None) -> Any:
+        """POST ``path`` with JSON ``body`` -> parsed JSON."""
+        return _http_json("POST", self._url(path), body=body, password=self._password)
+
+    # ── session lifecycle ───────────────────────────────────────────────────
+
+    def create_session(self, title: str | None = None) -> str:
+        """POST /api/session -> return the created session id.
+
+        The response is ``{"data": {"id": "ses_...", ...}}``. ``title`` (when
+        given) seeds the opencode session DB ``session.title`` so the prod
+        dashboard can identify bench sessions; omitted, the body stays ``{}``
+        and opencode assigns its default title.
         """
         body: dict[str, Any] = {"title": title} if title is not None else {}
         payload = _http_json(
-            "POST", self._url("/session"), body=body, timeout=self.timeout
+            "POST",
+            self._url("/api/session"),
+            body=body,
+            timeout=self.timeout,
+            password=self._password,
         )
-        if not isinstance(payload, dict) or not payload.get("id"):
+        data = unwrap_data(payload)
+        if not isinstance(data, dict) or not data.get("id"):
             raise ServeClientError(f"create_session: no 'id' in response: {payload!r}")
-        return payload["id"]
+        return data["id"]
 
     def send_prompt(self, session_id: str, prompt: str) -> None:
-        """POST prompt_async; raise :class:`ServeClientError` on non-204."""
+        """POST /api/session/{sid}/prompt; raise on any status but 200.
+
+        The prompt is enqueued and the call returns immediately (the 2.7.0
+        prompt route answers 200, never 204).
+        """
         url = self._url(
-            f"/session/{urllib.parse.quote(session_id, safe='')}/prompt_async"
+            f"/api/session/{urllib.parse.quote(session_id, safe='')}/prompt"
         )
         status = _http_status(
-            "POST", url, body=build_prompt_body(prompt), timeout=self.timeout
+            "POST",
+            url,
+            body=build_prompt_body(prompt),
+            timeout=self.timeout,
+            password=self._password,
         )
-        if status != 204:
-            raise ServeClientError(f"send_prompt: expected 204, got {status}")
+        if status != 200:
+            raise ServeClientError(f"send_prompt: expected 200, got {status}")
+
+    def interrupt(self, session_id: str) -> None:
+        """POST /api/session/{sid}/interrupt to stop serve-side generation.
+
+        Returns None on any 2xx; raises :class:`ServeClientError` on a non-2xx
+        status or on any HTTP/URLError/OSError (wrapped by :func:`_http_status`).
+        """
+        url = self._url(
+            f"/api/session/{urllib.parse.quote(session_id, safe='')}/interrupt"
+        )
+        status = _http_status(
+            "POST", url, body=None, timeout=self.timeout, password=self._password
+        )
+        if status < 200 or status >= 300:
+            raise ServeClientError(f"interrupt: expected 2xx, got {status}")
+
+    def abort(self, session_id: str) -> None:
+        """Stop the session and cancel every descendant job.
+
+        Interrupts the session, then lists its jobs (``descendants=true``) and
+        cancels each one. Returns None; raises :class:`ServeClientError` on any
+        non-2xx status or transport failure.
+        """
+        self.interrupt(session_id)
+        for job in self._jobs(session_id, descendants=True):
+            if not isinstance(job, dict):
+                continue
+            job_id = job.get("id")
+            if not isinstance(job_id, str) or not job_id:
+                continue
+            url = self._url(
+                f"/api/experimental/job/{urllib.parse.quote(job_id, safe='')}"
+                "/cancel?quiet=true"
+            )
+            status = _http_status(
+                "POST", url, body=None, timeout=self.timeout, password=self._password
+            )
+            if status < 200 or status >= 300:
+                raise ServeClientError(
+                    f"abort: cancel job {job_id} expected 2xx, got {status}"
+                )
+
+    def cancel_job(self, job_id: str, *, quiet: bool = True) -> None:
+        """POST /api/experimental/job/{id}/cancel[?quiet=true] -> 2xx.
+
+        ``quiet=true`` cancels without waking the agent: the job is cancelled
+        but the underlying process stays alive and must be killed afterwards
+        (the pid comes from :meth:`shell_pid`). A write, so never routed
+        through :func:`_retry_read`. Raises :class:`ServeClientError` on a
+        non-2xx status or transport failure.
+        """
+        quoted = urllib.parse.quote(job_id, safe="")
+        suffix = "?quiet=true" if quiet else ""
+        url = self._url(f"/api/experimental/job/{quoted}/cancel{suffix}")
+        status = _http_status(
+            "POST", url, body=None, timeout=self.timeout, password=self._password
+        )
+        if status < 200 or status >= 300:
+            raise ServeClientError(f"cancel_job: expected 2xx, got {status}")
+
+    def shell_pid(self, shell_id: str) -> int | None:
+        """Best-effort OS pid of a shell (GET /api/shell/{id} -> ``pid``).
+
+        The job object carries NO pid; the shell's ``Shell.Info`` does. The
+        read goes through :func:`_retry_read` like the other probes, but this
+        is best-effort: any failure (an unimplemented route, an unexpected
+        shape, a dead serve) returns None and NEVER raises — the caller
+        tolerates None.
+        """
+        quoted = urllib.parse.quote(shell_id, safe="")
+        url = self._url(f"/api/shell/{quoted}")
+        try:
+            payload = _retry_read(
+                lambda: _http_json(
+                    "GET", url, timeout=self.timeout, password=self._password
+                ),
+                what=f"shell_pid({shell_id})",
+            )
+            data = unwrap_data(payload)
+        except Exception:  # noqa: BLE001 - best-effort read, never raise.
+            return None
+        if not isinstance(data, dict):
+            return None
+        pid = data.get("pid")
+        if isinstance(pid, int) and not isinstance(pid, bool):
+            return pid
+        return None
+
+    def shell_output_size(self, shell_id: str) -> int | None:
+        """How many characters a command has written so far; None when unknown.
+
+        GET /api/shell/{id}/output with a cursor past its end: ``size`` comes
+        without the text. Best-effort like :meth:`shell_pid`, never raises.
+        """
+        quoted = urllib.parse.quote(shell_id, safe="")
+        url = self._url(f"/api/shell/{quoted}/output?cursor={_PAST_ANY_OUTPUT}")
+        try:
+            payload = _retry_read(
+                lambda: _http_json(
+                    "GET", url, timeout=self.timeout, password=self._password
+                ),
+                what=f"shell_output_size({shell_id})",
+            )
+            data = unwrap_data(payload)
+        except Exception:  # noqa: BLE001 - best-effort read, never raise.
+            return None
+        size = data.get("size") if isinstance(data, dict) else None
+        if isinstance(size, int) and not isinstance(size, bool):
+            return size
+        return None
+
+    def compact(self, session_id: str) -> None:
+        """POST /api/session/{sid}/compact body ``{}`` -> 200 (async).
+
+        The 2.7.0 compaction route returns as soon as it accepts the request:
+        the rewrite lands in the transcript later, and the caller waits for the
+        resulting compaction message (see :meth:`completed_compactions_since`).
+
+        A write, so never routed through ``_retry_read`` (replaying would
+        re-compact).
+        """
+        url = self._url(
+            f"/api/session/{urllib.parse.quote(session_id, safe='')}/compact"
+        )
+        status = _http_status(
+            "POST",
+            url,
+            body={},
+            timeout=COMPACT_TIMEOUT_S,
+            password=self._password,
+        )
+        if status != 200:
+            raise ServeClientError(f"compact: expected 200, got {status}")
+
+    # ── compaction receipts (message-based) ─────────────────────────────────
 
     def completed_compactions_since(self, session_id: str, watermark: int) -> int:
         """Count compactions at index >= ``watermark`` that ACTUALLY COMPLETED.
 
-        THE RECEIPT, AND THE TRAP IT AVOIDS. `AssistantMessage` carries a boolean
-        `summary` flag, and the obvious reading — "a message flagged summary is a
-        summary" — is WRONG. Measured on run 1788415430 (2026-09-03): of 73
-        compaction-agent messages, 68 were killed mid-stream by the relay's loop
-        guard, and ALL 68 still carried `summary: true`. A check that trusted the
-        flag reported 68 successful compactions where none had occurred.
-
-        The flag says what the message WAS FOR, not what it achieved. Neither is
-        "no `error`" a receipt: a compaction killed by the process group carries
-        no finish, NO error, and zeroed tokens — the kill never reached the
-        transcript, so the absence of an error proves nothing. What a FINISHED
-        compaction has is `finish` set to a non-empty string (`stop`), written
-        when the stream that rewrites the context returns.
-
-        So this counts a message only when it is an assistant message flagged
-        `summary`, with no `info.error`, AND a non-empty `info.finish`. The
-        `agent == "compaction"` arm is gone: the flag is what marks the rewrite,
-        and the finish is what proves it landed.
+        A 2.7.0 compaction is its own transcript message: ``type ==
+        "compaction"`` with a ``status``. Only ``status == "completed"`` is a
+        receipt — a failed or killed rewrite carries ``status == "failed"``
+        (and an ``error``), and the absence of an error is not enough on its
+        own. This counts the completed ones since the watermark.
 
         Read-only by design: this reports, and the caller records. Nothing acts
         on a zero — a cell that did not compact is a cell that did not compact.
@@ -334,17 +544,9 @@ class ServeClient:
         for msg in self.get_messages(session_id)[watermark:]:
             if not isinstance(msg, dict):
                 continue
-            info = msg.get("info")
-            if not isinstance(info, dict):
+            if msg.get("type") != "compaction":
                 continue
-            if info.get("role") != "assistant":
-                continue
-            if info.get("summary") is not True:
-                continue
-            finish = info.get("finish")
-            if not isinstance(finish, str) or not finish:
-                continue
-            if info.get("error"):
+            if msg.get("status") != "completed":
                 continue
             found += 1
         return found
@@ -353,121 +555,122 @@ class ServeClient:
         """Count compactions at index >= ``watermark`` KILLED by the relay loop
         guard.
 
-        The worker's own compaction (``agent=compaction``) is fired by the
-        plugin, never the harness. When the relay's loop guard kills it,
-        opencode AUTO-RETRIES it (``compaction_restores``) — a self-sustaining
-        storm the harness must FAIL FAST on, not nudge around (the harness does
-        not drive compaction, so a recovery nudge is meaningless there). This
-        counts exactly those killed compactions and is DISJOINT from the
-        build-turn guard-abort path: build turns carry ``agent=build``, never
-        ``agent=compaction``, so a build kill is never counted here.
+        The worker's own compaction is fired by the plugin, never the harness.
+        When the relay's loop guard kills it, opencode AUTO-RETRIES it — a
+        self-sustaining storm the harness must FAIL FAST on, not nudge around
+        (the harness does not drive compaction, so a recovery nudge is
+        meaningless there). This counts exactly those failed compaction
+        messages whose ``error.message`` carries a loop-guard signature, and is
+        DISJOINT from the build-turn guard-abort path: build turns are
+        assistant messages, never ``type == "compaction"``.
         """
         found = 0
         for msg in self.get_messages(session_id)[watermark:]:
             if not isinstance(msg, dict):
                 continue
-            info = msg.get("info")
-            if not isinstance(info, dict):
+            if msg.get("type") != "compaction":
                 continue
-            if info.get("role") != "assistant":
+            if msg.get("status") != "failed":
                 continue
-            is_compaction = (
-                info.get("agent") == "compaction" or info.get("summary") is True
+            error = msg.get("error")
+            err_text = (
+                str(error.get("message") or "").lower()
+                if isinstance(error, dict)
+                else ""
             )
-            if not is_compaction:
-                continue
-            err = info.get("error")
-            if not isinstance(err, dict):
-                continue
-            err_data = err.get("data") if isinstance(err.get("data"), dict) else {}
-            err_text = str(err_data.get("message") or err.get("message") or "").lower()
             if any(sig in err_text for sig in LOOP_GUARD_SIGNATURES):
                 found += 1
         return found
 
-    def abort(self, session_id: str) -> None:
-        """POST /session/{sid}/abort to stop serve-side generation.
+    # ── who is working (2.7.0 jobs / inbox / active sessions) ───────────────
 
-        Returns None on any 2xx; raises :class:`ServeClientError` on a non-2xx
-        status or on any HTTP/URLError/OSError (wrapped by :func:`_http_status`).
-        """
-        url = self._url(f"/session/{urllib.parse.quote(session_id, safe='')}/abort")
-        status = _http_status("POST", url, body=None, timeout=self.timeout)
-        if status < 200 or status >= 300:
-            raise ServeClientError(f"abort: expected 2xx, got {status}")
-
-    def summarize(
-        self, session_id: str, *, provider_id: str, model_id: str, auto: bool = False
-    ) -> None:
-        """POST /session/{sid}/summarize to compact the session now.
-
-        Blocks until the compaction finishes (the server returns only when the
-        rewrite is done). ``provider_id``/``model_id`` are REQUIRED by the
-        payload schema — a body-less call 400s. ``auto`` means "auto-continue
-        AFTER the compaction" (inject the synthetic continue turn), NOT "enable
-        compaction": this call compacts regardless of the session's
-        ``compaction.auto`` setting. The harness passes ``auto=False`` because
-        it drives the next turn itself and does not want the engine's synthetic
-        continue turn between chunks.
-
-        A write, so never routed through ``_retry_read`` (replaying would
-        re-compact).
-
-        PROOF THE COMPACTION LANDED. A 2xx from ``/summarize`` is not proof:
-        the rewrite can fail without surfacing as an HTTP error. After the POST
-        the transcript must carry at least one COMPLETED compaction since the
-        pre-POST message count — the same receipt :meth:`completed_compactions_since`
-        defines (assistant + ``summary`` + non-empty ``finish``, no ``error``).
-        If none appeared, :class:`ServeClientError` is raised so the caller can
-        retry or abort instead of assuming the context was rewritten.
-        """
-        url = self._url(f"/session/{urllib.parse.quote(session_id, safe='')}/summarize")
-        body = {"providerID": provider_id, "modelID": model_id, "auto": auto}
-        before = len(self.get_messages(session_id))
-        status = _http_status("POST", url, body=body, timeout=SUMMARIZE_TIMEOUT_S)
-        if status < 200 or status >= 300:
-            raise ServeClientError(f"summarize: expected 2xx, got {status}")
-        if self.completed_compactions_since(session_id, before) < 1:
-            raise ServeClientError(
-                "summarize: 2xx but no completed compaction appeared in the transcript"
-            )
-
-    def session_busy(self, session_id: str | Iterable[str]) -> bool:
-        """GET /session/status -> parse_busy_status for ``session_id``.
-
-        ``session_id`` may be one session id or an iterable of ids (busy iff
-        ANY is busy). Retried: this is the completion signal polled by
-        :meth:`wait_idle` and :meth:`wait_busy`. A transient fault here must
-        not read as "idle".
-        """
+    def _jobs(self, session_id: str, *, descendants: bool) -> list:
+        """GET /api/experimental/job for ``session_id`` -> the job list."""
+        quoted = urllib.parse.quote(session_id, safe="")
+        url = self._url(
+            f"/api/experimental/job?sessionID={quoted}"
+            f"&descendants={'true' if descendants else 'false'}"
+        )
         payload = _retry_read(
             lambda: _http_json(
-                "GET", self._url("/session/status"), body=None, timeout=self.timeout
+                "GET", url, timeout=self.timeout, password=self._password
             ),
-            what="session_busy",
+            what=f"jobs({session_id})",
         )
-        if not isinstance(payload, dict):
-            return False
-        return parse_busy_status(payload, session_id)
+        return _as_list(unwrap_data(payload))
+
+    def _inbox(self, session_id: str) -> list:
+        """GET /api/session/{sid}/inbox -> the pending inbox entries."""
+        quoted = urllib.parse.quote(session_id, safe="")
+        url = self._url(f"/api/session/{quoted}/inbox")
+        payload = _retry_read(
+            lambda: _http_json(
+                "GET", url, timeout=self.timeout, password=self._password
+            ),
+            what=f"inbox({session_id})",
+        )
+        return _as_list(unwrap_data(payload))
+
+    def _active_session_ids(self) -> set[str]:
+        """GET /api/session/active -> the set of currently active session ids."""
+        url = self._url("/api/session/active")
+        payload = _retry_read(
+            lambda: _http_json(
+                "GET", url, timeout=self.timeout, password=self._password
+            ),
+            what="active_sessions",
+        )
+        data = unwrap_data(payload)
+        if not isinstance(data, dict):
+            return set()
+        return {sid for sid in data if isinstance(sid, str)}
+
+    def session_busy(self, session_id: str) -> bool:
+        """Is ``session_id`` working? Inbox non-empty OR active in the session map.
+
+        ORDER MATTERS: work moves from the inbox to the active sessions. Asked
+        the other way round, a message picked up between the two reads is in
+        neither.
+
+        Retried: this is the completion signal polled by :meth:`wait_idle` and
+        :meth:`wait_busy`. A transient fault here must not read as "idle".
+        """
+        if self._inbox(session_id):
+            return True
+        return session_id in self._active_session_ids()
 
     def children(self, session_id: str) -> list[str]:
-        """GET /session/{sid}/children -> the child session ids.
+        """The direct child session ids of ``session_id``.
 
-        opencode returns a list of child session objects each carrying ``id``;
-        a missing or non-list payload yields ``[]``. A read, so routed through
+        Reads the non-descendant jobs for the session and keeps the
+        ``kind == "subagent"`` entries carrying a truthy ``childSessionID``
+        (deduplicated, in discovery order). A read, so routed through
         :func:`_retry_read` like the other probes.
         """
-        url = self._url(f"/session/{urllib.parse.quote(session_id, safe='')}/children")
-        payload = _retry_read(
-            lambda: _http_json("GET", url, body=None, timeout=self.timeout),
-            what=f"children({session_id})",
-        )
-        if not isinstance(payload, list):
-            return []
+        found: list[str] = []
+        for job in self._jobs(session_id, descendants=False):
+            if not isinstance(job, dict) or job.get("kind") != "subagent":
+                continue
+            child = job.get("childSessionID")
+            if isinstance(child, str) and child and child not in found:
+                found.append(child)
+        return found
+
+    def running_shell_jobs(self, session_id: str) -> list[dict]:
+        """The lead's RUNNING background shell jobs (2.7.0 ``kind == "shell"``).
+
+        Read-only, routed through :func:`_retry_read` via :meth:`_jobs`
+        (``descendants=true``). A background command that never ends (a
+        server) keeps its job ``status == "running"`` forever; one that ends
+        leaves this list and wakes the agent with a synthetic
+        ``<background-result>`` message instead.
+        """
         return [
-            item["id"]
-            for item in payload
-            if isinstance(item, dict) and isinstance(item.get("id"), str) and item["id"]
+            job
+            for job in self._jobs(session_id, descendants=True)
+            if isinstance(job, dict)
+            and job.get("kind") == "shell"
+            and job.get("status") == "running"
         ]
 
     def descendants(self, session_id: str) -> list[str]:
@@ -494,51 +697,105 @@ class ServeClient:
         return found
 
     def family_busy(self, lead_id: str, *, helper_ids: list[str] | None = None) -> bool:
-        """GET /session/status once -> busy when the lead OR any helper works.
+        """Is the lead or any helper working?
 
         ``helper_ids`` given: ask about the lead and exactly those helpers (no
         children read on every poll). Omitted: the lead's current descendants
         at EVERY level, read via :meth:`descendants` (helpers of helpers are
-        part of the family too). Retried like :meth:`session_busy`; a transient
-        fault here must not read as "idle".
+        part of the family too).
+
+        Busy when ANY of: a ``kind == "subagent"`` job with ``status ==
+        "running"`` among the lead's jobs (``descendants=true``), a family
+        member is :meth:`session_busy` (active or non-empty inbox), or a family
+        member is in the active session map. Retried reads; a transient fault
+        here must not read as "idle".
         """
         helpers = (
             list(helper_ids) if helper_ids is not None else self.descendants(lead_id)
         )
-        payload = _retry_read(
-            lambda: _http_json(
-                "GET", self._url("/session/status"), body=None, timeout=self.timeout
-            ),
-            what="family_busy",
-        )
-        if not isinstance(payload, dict):
-            return False
-        return parse_busy_status(payload, [lead_id, *helpers])
+        family = [lead_id, *helpers]
+        for job in self._jobs(lead_id, descendants=True):
+            if (
+                isinstance(job, dict)
+                and job.get("kind") == "subagent"
+                and job.get("status") == "running"
+            ):
+                return True
+        for sid in family:
+            if self.session_busy(sid):
+                return True
+        active = self._active_session_ids()
+        return any(sid in active for sid in family)
+
+    # ── transcript + probes ─────────────────────────────────────────────────
 
     def get_messages(self, session_id: str) -> list:
-        """GET /session/{sid}/message -> parsed JSON message list.
+        """GET /api/session/{sid}/message -> the full oldest-first message list.
 
-        Retries transient observation faults (:func:`_retry_read`): this is the
-        endpoint D-SERVE-MESSAGE-500 intermittently 500s on, and it is also the
-        harness's only window onto the session — a single unretried failure
-        here previously voided a 32-minute cell.
+        Page 1 is ``?order=asc&limit=50``; later pages are
+        ``?limit=50&cursor=...`` (NO ``order``: opencode 2.7.0 answers 400
+        ``InvalidCursorError: Cursor cannot be combined with order`` when the
+        two are combined). Follows ``cursor.next`` until it is ``None`` or a
+        page returns an empty ``data`` list (2.7.0 may return a non-null
+        ``next`` even after a short page), at most 1000 pages, else
+        :class:`ServeClientError`. Retries transient observation faults
+        (:func:`_retry_read`): this is the harness's only window onto the
+        session, and a single unretried failure here previously voided a
+        32-minute cell.
         """
-        url = self._url(f"/session/{urllib.parse.quote(session_id, safe='')}/message")
-        payload = _retry_read(
-            lambda: _http_json("GET", url, body=None, timeout=self.timeout),
-            what=f"get_messages({session_id})",
+        quoted = urllib.parse.quote(session_id, safe="")
+        first_url = self._url(
+            f"/api/session/{quoted}/message?order=asc&limit={_MESSAGE_PAGE_LIMIT}"
         )
-        return _as_list(payload)
+        next_page = self._url(
+            f"/api/session/{quoted}/message?limit={_MESSAGE_PAGE_LIMIT}"
+        )
+
+        def _fetch(url: str) -> dict:
+            payload = _retry_read(
+                lambda u=url: _http_json(
+                    "GET", u, timeout=self.timeout, password=self._password
+                ),
+                what=f"get_messages({session_id})",
+            )
+            return payload if isinstance(payload, dict) else {}
+
+        messages: list = []
+        payload = _fetch(first_url)
+        messages.extend(_as_list(payload.get("data")))
+        cursor_box = payload.get("cursor")
+        next_cursor = cursor_box.get("next") if isinstance(cursor_box, dict) else None
+        pages = 1
+        while next_cursor:
+            if pages >= _MAX_MESSAGE_PAGES:
+                raise ServeClientError("message pagination did not terminate")
+            url = next_page + f"&cursor={urllib.parse.quote(next_cursor, safe='')}"
+            payload = _fetch(url)
+            page_data = _as_list(payload.get("data"))
+            if not page_data:
+                break
+            messages.extend(page_data)
+            cursor_box = payload.get("cursor")
+            next_cursor = (
+                cursor_box.get("next") if isinstance(cursor_box, dict) else None
+            )
+            pages += 1
+        return messages
 
     def health(self) -> dict:
-        """GET /global/health -> parsed JSON dict (``{"healthy": true, "version": ...}``).
+        """GET /api/info -> the raw JSON dict (NOT ``data``-wrapped).
 
-        A read, so routed through :func:`_retry_read` like the other probes.
-        Raises :class:`ServeClientError` on a non-2xx status or a non-object body.
+        Shape: ``{"version": "2.7.0", "pid": ..., "urls": [...], ...}`` — read
+        ``version`` from the top level. A read, so routed through
+        :func:`_retry_read` like the other probes. Raises
+        :class:`ServeClientError` on a non-2xx status or a non-object body.
         """
         payload = _retry_read(
             lambda: _http_json(
-                "GET", self._url("/global/health"), body=None, timeout=self.timeout
+                "GET",
+                self._url("/api/info"),
+                timeout=self.timeout,
+                password=self._password,
             ),
             what="health",
         )
@@ -546,46 +803,123 @@ class ServeClient:
             raise ServeClientError(f"health: expected a JSON object, got {payload!r}")
         return payload
 
-    def providers(self) -> dict:
-        """GET /config/providers -> parsed JSON dict (``{"providers": [...], "default": ...}``).
+    def providers(self) -> list:
+        """GET /api/model -> the served model list (unwrapped ``data``).
 
-        A read, so routed through :func:`_retry_read` like the other probes.
-        Raises :class:`ServeClientError` on a non-2xx status or a non-object body.
+        Each entry carries ``id``, ``modelID``, ``providerID`` and ``limit``
+        (``{"context", "output"}``). The model list populates asynchronously
+        after serve is ready, so an empty list is re-polled up to 10 times
+        with a short sleep (~5s total) before giving up; the list (possibly
+        empty) is returned. Raises :class:`ServeClientError` on a non-2xx
+        status.
         """
+
+        def _fetch() -> Any:
+            return _retry_read(
+                lambda: _http_json(
+                    "GET",
+                    self._url("/api/model"),
+                    timeout=self.timeout,
+                    password=self._password,
+                ),
+                what="providers",
+            )
+
+        models = _as_list(unwrap_data(_fetch()))
+        for _ in range(10):
+            if models:
+                break
+            time.sleep(0.5)
+            models = _as_list(unwrap_data(_fetch()))
+        return models
+
+    def context_usage(self, session_id: str) -> dict:
+        """GET /api/experimental/session/{sid}/context/usage -> unwrapped usage."""
+        quoted = urllib.parse.quote(session_id, safe="")
+        url = self._url(f"/api/experimental/session/{quoted}/context/usage")
         payload = _retry_read(
             lambda: _http_json(
-                "GET", self._url("/config/providers"), body=None, timeout=self.timeout
+                "GET", url, timeout=self.timeout, password=self._password
             ),
-            what="providers",
+            what=f"context_usage({session_id})",
         )
-        if not isinstance(payload, dict):
-            raise ServeClientError(
-                f"providers: expected a JSON object, got {payload!r}"
-            )
-        return payload
+        return unwrap_data(payload)
+
+    def permission_requests(self) -> list:
+        """GET /api/permission/request -> the pending permission requests."""
+        payload = _retry_read(
+            lambda: _http_json(
+                "GET",
+                self._url("/api/permission/request"),
+                timeout=self.timeout,
+                password=self._password,
+            ),
+            what="permission_requests",
+        )
+        return _as_list(unwrap_data(payload))
+
+    def reply_permission(
+        self, session_id: str, request_id: str, decision: str = "once"
+    ) -> None:
+        """POST /api/session/{sid}/permission/{rid}/reply -> 204."""
+        sid = urllib.parse.quote(session_id, safe="")
+        rid = urllib.parse.quote(request_id, safe="")
+        url = self._url(f"/api/session/{sid}/permission/{rid}/reply")
+        status = _http_status(
+            "POST",
+            url,
+            body={"decision": decision},
+            timeout=self.timeout,
+            password=self._password,
+        )
+        if status != 204:
+            raise ServeClientError(f"reply_permission: expected 204, got {status}")
+
+    def log(self, session_id: str, after: str | None = None) -> str:
+        """GET /api/experimental/session/{sid}/log -> the raw SSE text body.
+
+        This endpoint answers with SSE text, not JSON, so it is never routed
+        through :func:`_http_json`: a direct ``urlopen`` carrying the Basic
+        auth header, decoded as UTF-8.
+        """
+        quoted = urllib.parse.quote(session_id, safe="")
+        url = self._url(f"/api/experimental/session/{quoted}/log")
+        if after:
+            url += f"?after={urllib.parse.quote(after, safe='')}"
+        headers = {}
+        if self._password is not None:
+            headers["Authorization"] = _basic_auth(self._password)
+        req = urllib.request.Request(url, headers=headers, method="GET")
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                return resp.read().decode("utf-8", "replace")
+        except (urllib.error.HTTPError, urllib.error.URLError, OSError) as exc:
+            raise ServeClientError(f"GET {url} failed: {exc}") from exc
 
     def session_progress_token(self, session_id: str) -> tuple[int, int]:
         """A cheap-to-compare marker of how far the STORED transcript has got.
 
-        ``(messages, parts)``: new messages, steps and tool calls. It does NOT
-        move while one block of thinking or text streams (the part's text is
-        stored only when the block ends) — :meth:`wait_idle_detailed` adds the
-        streamed-delta count from :meth:`open_delta_counter` for that.
+        ``(messages, content entries)``: new messages, steps and tool calls. It
+        does NOT move while one block of thinking or text streams (the block's
+        content lands only when it ends) — :meth:`wait_idle_detailed` adds the
+        streamed event count from :meth:`open_delta_counter` for that.
         """
         return progress_token_of(_as_list(self.get_messages(session_id)))
 
     def open_delta_counter(
         self, session_id: str, *, helper_ids: list[str] | None = None
     ) -> DeltaCounter:
-        """Start counting this family's streamed deltas (``GET /event``).
+        """Start counting this family's streamed progress (``GET /api/event``).
 
-        ``helper_ids`` adds each helper's streamed tokens to the liveness
-        count; ``session.compacted`` stays LEAD-ONLY (see :class:`DeltaCounter`).
+        ``helper_ids`` adds each helper's streamed events to the liveness
+        count; ``session.compaction.ended`` stays LEAD-ONLY (see
+        :class:`DeltaCounter`).
         """
         return DeltaCounter(
-            self._url("/event"),
+            self._url("/api/event"),
             session_id,
             extra_session_ids=frozenset(helper_ids or ()),
+            password=self._password,
         )
 
     def _family_progress_token(self, session_ids: list[str]) -> tuple[int, int]:
@@ -617,12 +951,12 @@ class ServeClient:
         """Whether the two-SELF-compactions-before-grade rule has fired.
 
         COUNTS ONLY THE ENGINE'S OWN (UNASKED) COMPACTIONS. ``self_compactions``
-        reads the ``session.compacted`` events the current wait's DeltaCounter
-        observed on the serve's event stream. OpenDyno's asked ``summarize`` runs
-        between waits, so no wait's counter sees it and it can never count here.
-        ONE IS HEALTHY, TWO IS STUCK: the first self-compaction is recovery; a
-        second before any grade means the round rewrote context instead of
-        fixing.
+        reads the ``session.compaction.ended`` events the current wait's
+        DeltaCounter observed on the serve's event stream. OpenDyno's asked
+        ``compact`` runs between waits, so no wait's counter sees it and it can
+        never count here. ONE IS HEALTHY, TWO IS STUCK: the first
+        self-compaction is recovery; a second before any grade means the round
+        rewrote context instead of fixing.
         """
         return self_compactions() >= 2
 
@@ -665,20 +999,20 @@ class ServeClient:
         no helpers = the single-session behaviour). When present the wait is
         for the whole family: ``idle`` requires the lead AND every helper to
         be quiet (``family_busy``); sign-of-life counts the lead and every
-        helper's transcript progress AND streamed deltas, so a lead waiting
+        helper's transcript progress AND streamed events, so a lead waiting
         for a helper is never called stalled; a loop-kill marker on ANY of
         them ends the wait with ``loop_killed``. Two things stay LEAD-ONLY:
-        the ``session.compacted`` count (compaction rule) and the
+        the ``session.compaction.ended`` count (compaction rule) and the
         ``session_tool_running`` stall classification.
 
         COMPACTIONS BEFORE GRADE. ``compaction_watermark`` is the ARMING switch,
         not a count: a non-None value (feedback rounds) arms the rule for this
         wait, and None (build) leaves it off so a build's own compactions never
         count. When armed, the wait reads its own :class:`DeltaCounter`'s
-        ``session.compacted`` count on every busy tick and again on the idle
-        return, and returns ``compactions_before_grade`` at the SECOND
+        ``session.compaction.ended`` count on every busy tick and again on the
+        idle return, and returns ``compactions_before_grade`` at the SECOND
         self-compaction — opencode's own auto-compaction, never OpenDyno's
-        asked ``summarize`` (which happens between waits and is never observed
+        asked ``compact`` (which happens between waits and is never observed
         by a wait's counter). This is what closes the never-idle hole: a model
         calling tools continuously inside one endless agent turn, with opencode
         auto-compacting underneath, never reaches a turn boundary, so a check
@@ -689,9 +1023,8 @@ class ServeClient:
         A FULL CONTEXT IS NOT A REASON TO STOP WAITING. With auto-compaction on,
         a session at its token threshold compacts and keeps going, and a turn
         that overflows ends by itself (the session goes idle and the transcript
-        carries ``ContextOverflowError``). Either way the wait has nothing to
-        decide about the context — it ends on idle, a stall, or a liveness
-        signal.
+        carries the error). Either way the wait has nothing to decide about the
+        context — it ends on idle, a stall, or a liveness signal.
 
         WORKER DIED. A failed busy probe counts as busy (above) — right for a
         blip, wrong when the worker container itself has stopped: run 1789712833
@@ -739,7 +1072,7 @@ class ServeClient:
         stall_deadline: float | None = None
         last_token: tuple[int, ...] | None = None
         next_progress_check = time.monotonic()
-        # Streamed tokens are progress the stored transcript cannot show. The
+        # Streamed events are progress the stored transcript cannot show. The
         # self-compaction count rides the same stream, so the counter is also
         # opened when the compaction rule is armed even without a stall bound.
         if stall_timeout_s is not None or compaction_watermark is not None:
@@ -857,7 +1190,7 @@ class ServeClient:
     def wait_busy(self, session_id: str, *, timeout_s: float = 60.0) -> bool:
         """Poll :meth:`session_busy` until busy or timeout.
 
-        ``prompt_async`` is fire-and-forget: the serve marks the session busy
+        The prompt POST is fire-and-forget: the serve marks the session busy
         only when it picks the prompt up. A bare ``wait_idle`` started in that
         window sees a false idle and returns instantly (the 2026-08-09
         turns=0/gates-race-the-worktree void). Always confirm busy first.
@@ -881,7 +1214,7 @@ class ServeClient:
         """Return :func:`extract_transcript_metrics` for the session messages.
 
         ``since`` windows the scan to messages at index >= ``since``. A killed
-        turn's ``info.error`` persists in the transcript FOREVER, so a caller
+        turn's ``error`` field persists in the transcript FOREVER, so a caller
         that classifies transport anomalies must scan only what the current
         drive produced — a cumulative read re-matches the same kill on every
         later phase (the 2026-08-10 chunk-2 defect: a drive that had already
@@ -897,11 +1230,12 @@ class ServeClient:
 def founder_attach_command(host_port: int, session_id: str | None = None) -> str:
     """Return the one-line re-attach command for an ``opencode serve``.
 
-    Carries ``--session`` whenever the cell session id is known: without it the
-    TUI opens on the attach client's own default project view (a "new session"
+    2.7.0 dropped the ``attach`` subcommand: point the TUI at the running server with
+    ``--server``. Carries ``--session`` whenever the cell session id is known:
+    without it the TUI opens on its own default project view (a "new session"
     screen) instead of the live worker session (2026-08-09 founder trap).
     """
-    cmd = f"opencode attach http://127.0.0.1:{host_port}"
+    cmd = f"opencode --server http://127.0.0.1:{host_port}"
     if session_id:
         cmd += f" --session {session_id}"
     return cmd
@@ -910,9 +1244,13 @@ def founder_attach_command(host_port: int, session_id: str | None = None) -> str
 # Explicit public surface.
 __all__ = [
     "COMPACTIONS_BEFORE_GRADE_WAIT_REASON",
+    "COMPACT_TIMEOUT_S",
+    "DeltaCounter",
     "LOOP_GUARD_SIGNATURES",
     "LOOP_KILL_WAIT_REASON",
+    "NonJsonResponse",
     "REASON_LOOP_GUARD",
+    "REASON_MODEL_SILENT",
     "REASON_PROVIDER_UNAVAILABLE",
     "REASON_RELAY_STREAM_INCOMPLETE",
     "REASON_STREAM_FINALIZE_TIMEOUT",
@@ -929,9 +1267,12 @@ __all__ = [
     "extract_transcript_metrics",
     "founder_attach_command",
     "is_service_refusal",
+    "last_assistant_message",
     "loop_kill_marker_name",
-    "parse_busy_status",
+    "message_generation_tokens",
+    "message_has_tool_part",
     "read_any_loop_kill_marker",
     "read_loop_kill_marker",
     "set_read_retry_observer",
+    "unwrap_data",
 ]

@@ -195,9 +195,9 @@ def test_local_opencode_config_unchanged() -> None:
         gates_dir="/g",
         golden_dir="/g",
     )
-    provider = config["provider"]["local-llm-proxy"]
-    assert provider["options"]["apiKey"] == "{env:LOCAL_LLM_PROXY_API_KEY}"
-    assert provider["options"]["baseURL"] == "http://host.docker.internal:4545/v1"
+    provider = config["providers"]["local-llm-proxy"]
+    assert provider["settings"]["apiKey"] == "{env:LOCAL_LLM_PROXY_API_KEY}"
+    assert provider["settings"]["baseURL"] == "http://host.docker.internal:4545/v1"
     assert "qwen3.6-35b-a3b-bench" in provider["models"]
 
 
@@ -214,9 +214,9 @@ def test_cloud_config_uses_env_ref_not_literal() -> None:
         gates_dir="/g",
         golden_dir="/g",
     )
-    provider = config["provider"]["orcarouter"]
-    assert provider["options"]["apiKey"] == "{env:ORCAROUTER_API_KEY}"
-    assert provider["options"]["baseURL"] == "https://api.orcarouter.ai/v1"
+    provider = config["providers"]["orcarouter"]
+    assert provider["settings"]["apiKey"] == "{env:ORCAROUTER_API_KEY}"
+    assert provider["settings"]["baseURL"] == "https://api.orcarouter.ai/v1"
     assert config["model"] == CLOUD_MODEL_SLUG
     # THE MODEL UNDER TEST MUST BE IN THE BLOCK IT IS ROUTED THROUGH — that is
     # what makes this config usable at all. The COUNT is deliberately not pinned:
@@ -239,7 +239,7 @@ def test_cloud_config_baseurl_override_for_probe() -> None:
         golden_dir="/g",
     )
     assert (
-        config["provider"]["orcarouter"]["options"]["baseURL"]
+        config["providers"]["orcarouter"]["settings"]["baseURL"]
         == "http://127.0.0.1:9/api/v1"
     )
 

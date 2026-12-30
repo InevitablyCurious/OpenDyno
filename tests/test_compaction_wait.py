@@ -23,7 +23,7 @@ from harness.serve_client import COMPACTIONS_BEFORE_GRADE_WAIT_REASON, ServeClie
 
 
 class _FakeDeltas:
-    """The wait's streamed-delta counter, with a scripted ``session.compacted``
+    """The wait's streamed-delta counter, with a scripted ``session.compaction.ended``
     count (the self-compactions opencode performed during the wait)."""
 
     def __init__(self, compacted: int) -> None:

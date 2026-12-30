@@ -35,7 +35,17 @@ from tests.test_challenge_budget_stop import TASK_DIR, _patch_fake_docker, _stat
 from tests.test_layered_sequence import _L1_PROBLEM, _PASS, L1_CHECK, _roster
 
 
-def _checkpoint(root: Path, files: dict[str, str], **meta: Any) -> Path:
+def _checkpoint(
+    root: Path,
+    files: dict[str, str],
+    *,
+    fingerprint: str | None = "opencode@2.7.0",
+    **meta: Any,
+) -> Path:
+    if fingerprint is not None:
+        (root / "fingerprint.json").write_text(
+            json.dumps({"values": {"harness": fingerprint}}), encoding="utf-8"
+        )
     cp = root / "checkpoints" / "cp-03"
     for rel, text in files.items():
         (cp / "tree" / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -307,3 +317,37 @@ def test_an_old_checkpoint_needs_its_phase_named(tmp_path: Path) -> None:
             pause_after_grade=True,
             resume_checkpoint=cp,
         )
+
+
+# ── (e) THE OLD-OPENCODE RESUME BACKSTOP ─────────────────────────────────────
+
+
+_OLD_RUN_SENTENCE = (
+    "This run was made on an older opencode and cannot be resumed — start a new run."
+)
+
+
+def _resume_with_fingerprint(tmp_path: Path, cp: Path) -> ChallengeRunner:
+    return ChallengeRunner(
+        task_dir=TASK_DIR,
+        work_root=tmp_path / "w",
+        model="local-llm-proxy/okp-bench-worker",
+        pause_after_grade=True,
+        resume_checkpoint=cp,
+    )
+
+
+def test_a_run_made_on_an_older_opencode_is_refused(tmp_path: Path) -> None:
+    cp = _checkpoint(
+        tmp_path, {"a.txt": "a"}, fingerprint="opencode@0.0.0", build_phase=4
+    )
+    with pytest.raises(ValueError) as exc:
+        _resume_with_fingerprint(tmp_path, cp)
+    assert str(exc.value) == _OLD_RUN_SENTENCE
+
+
+def test_a_run_with_no_source_fingerprint_is_refused(tmp_path: Path) -> None:
+    cp = _checkpoint(tmp_path, {"a.txt": "a"}, fingerprint=None, build_phase=4)
+    with pytest.raises(ValueError) as exc:
+        _resume_with_fingerprint(tmp_path, cp)
+    assert str(exc.value) == _OLD_RUN_SENTENCE

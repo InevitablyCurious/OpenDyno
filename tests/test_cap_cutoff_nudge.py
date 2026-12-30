@@ -1,21 +1,21 @@
-"""WO-CUTOFF Part A: the cap cut-off — detection, wording, budget, context guard.
+"""WO-CUTOFF Part A: the cap cut-off — detection, "stand back", counting.
 
 A turn that ends ``finish_reason=length`` WITH its output+reasoning AT/above
 opencode's output cap (32,000) is not a provider truncation: the model ran
 into the fixed per-response limit. The serve drive maps it to
-``TURN_TERMINAL_CAP_CUTOFF``, nudges with the wording that matches HOW the
-turn was cut (plain prose -> cap-cutoff.md; a tool part -> cut-off.md),
-bounds the nudges with its OWN budget (``_MAX_CAP_CUTOFF_NUDGES``, separate
-from the transport-recovery budget), and refuses to nudge when the next
-full-cap response cannot fit the model's window. Every cut-off emits a
-``length_cutoff`` notice on the live stream.
+``TURN_TERMINAL_CAP_CUTOFF`` and STANDS BACK: opencode 2.7.0 self-continues a
+length-at-cap answer by itself (a synthetic message, same turn) and ends the
+turn as FAILED after the third cut. The harness never nudges a cap cut-off; it
+grades the turn as a normal capability FAIL (not voided, not an outage) and
+ends the drive. Every cut-off emits a ``length_cutoff`` notice on the live
+stream carrying the turn's ``cap_cutoffs`` count (so the board sees how many
+cuts the turn took).
 
 FAIL-BEFORE: against the pre-WO-CUTOFF code every one of these fails — a
 ``length`` finish was counted as a provider truncation unconditionally, the
-drive ended WITHOUT a nudge (``truncated_no_signal`` is not recoverable), no
-``length_cutoff`` notice existed, and ``_OpencodeRunStats`` carried
-``truncations`` instead of ``cap_cutoffs``/``cap_cutoffs_nudged``
-(AttributeError on the stats assertions).
+drive ended WITHOUT a notice (``truncated_no_signal``), no ``length_cutoff``
+notice existed, and ``_OpencodeRunStats`` carried ``truncations`` instead of
+``cap_cutoffs``.
 
 Shared fakes: tests/_serve_drive_fakes.py.
 """
@@ -30,9 +30,6 @@ import pytest
 
 from harness.adapters.challenge import ChallengeRunner
 from harness.adapters.challenge.constants import (
-    _CAP_CUTOFF_RECOVERY_NUDGE,
-    _FINALIZE_RECOVERY_NUDGE,
-    _MAX_CAP_CUTOFF_NUDGES,
     TURN_TERMINAL_CAP_CUTOFF,
     TURN_TERMINAL_TRUNCATED,
 )
@@ -61,7 +58,7 @@ def _cut_tokens(
     cache_read: int = 0,
     cache_write: int = 0,
 ) -> dict[str, Any]:
-    """info.tokens as opencode records them on a finished assistant message."""
+    """tokens as opencode records them on a finished assistant message."""
     return {
         "input": inp,
         "output": out,
@@ -149,16 +146,6 @@ def _drive(
     return stats, live_path
 
 
-def _nudge_file(name: str) -> str:
-    """The nudge wording as it sits on disk, read exactly as PromptPack.text
-    reads it (trailing newlines stripped, nothing else)."""
-    return (
-        (TASK_DIR / "prompts" / "nudges" / name)
-        .read_text(encoding="utf-8")
-        .rstrip("\n")
-    )
-
-
 def _make_runner_mode(tmp_path: Path, variant: str) -> ChallengeRunner:
     """The shared _make_runner, variant-parameterized: the drive must not branch
     on variant (RC-4), and this constructs both variants identically."""
@@ -172,178 +159,119 @@ def _make_runner_mode(tmp_path: Path, variant: str) -> ChallengeRunner:
     )
 
 
-class _ToolTurnServeClient(_FakeServeClient):
-    """The shared fake appends text-only assistant messages. A cap cut-off on
-    a TOOL turn needs a ``tool`` part on the cut message: the wording branch
-    keys on ``message_has_tool_part`` of the LAST assistant message."""
-
-    def send_prompt(self, session_id: str, prompt: str) -> None:
-        super().send_prompt(session_id, prompt)
-        for msg in reversed(self._messages):
-            info = msg.get("info") if isinstance(msg, dict) else None
-            if isinstance(info, dict) and info.get("role") == "assistant":
-                msg["parts"].append(
-                    {
-                        "type": "tool",
-                        "tool": "write",
-                        "callID": "call_cap",
-                        "state": {"status": "running"},
-                    }
-                )
-                break
+# ── 1. STAND BACK: a cap cut-off is graded, never nudged ────────────────────
 
 
-# ── 1. PROSE wording ────────────────────────────────────────────────────────
-
-
-def test_prose_cap_cutoff_nudges_with_the_cap_cutoff_wording(
-    tmp_path: Path,
-) -> None:
-    """A cut-off with NO tool part on the cut message gets the plain
-    "take the next concrete step" nudge — NOT the write-in-chunks directive,
-    which belongs to a tool call cut mid-write."""
+def test_cap_cutoff_is_graded_not_nudged(tmp_path: Path) -> None:
+    """A length-at-cap turn is a capability FAIL: the harness sends NO nudge
+    re-drive, records the unretried cap_cutoff anomaly, and reports the turn's
+    cut count on the live notice."""
     runner = _make_runner(tmp_path)
     client = _FakeServeClient()
     client.assistant_terminal_script = [_length_at_cap()]
     client.metrics_script = [
         dict(_ZERO_METRICS),  # phase baseline
         _cum_read(turns=1, out=_CAP, cap_cutoffs=1),  # the cut turn
-        _cum_read(turns=2, out=_CAP, cap_cutoffs=1),  # post-nudge, clean
     ]
 
     stats, live_path = _drive(runner, client, tmp_path)
 
     sent = [text for _, text in client.sent_prompts]
-    assert sent == [_PROMPT, _CAP_CUTOFF_RECOVERY_NUDGE]
-    # The nudge IS the prompt-file wording, and the wording is pinned.
-    assert _CAP_CUTOFF_RECOVERY_NUDGE == _nudge_file("cap-cutoff.md")
-    assert _CAP_CUTOFF_RECOVERY_NUDGE == (
-        "Your last message got cut off. Take the next concrete step."
-    )
-
+    assert sent == [_PROMPT], "a cap cut-off never re-drives"
     assert stats.cap_cutoffs == 1
-    assert stats.cap_cutoffs_nudged == 1
+    assert stats.cap_cutoffs_nudged == 0
     assert stats.exit_code == 0
     assert stats.killed_reason is None
 
-    # The anomaly carries the cap cut-off terminal and is retry-linked.
+    # The anomaly carries the cap cut-off terminal and is NOT retried.
     (anomaly,) = stats.turn_anomalies
     assert anomaly["terminal"] == TURN_TERMINAL_CAP_CUTOFF
     assert anomaly["finish_reason"] == "length"
-    assert anomaly["retried"] is True
-    assert anomaly["retry_kind"] == "cap_cutoff_nudge"
+    assert anomaly["retried"] is False
+    assert anomaly["retry_kind"] is None
 
     (notice,) = _cutoff_notices(live_path)
     assert notice["kind"] == "notice"
     assert notice["source"] == "harness"
-    assert notice["level"] == "warn"  # recovering as designed, not an error
+    assert notice["level"] == "error"  # a graded FAIL, nothing recovers
     assert notice["session_id"] == "ses_cap"
     assert notice["detail"] == {
         "phase": "feedback-1",
         "attempt": 1,
-        "nudged": True,
-        "reason": "nudged",
+        "cut_offs": 1,
         "output_tokens": _CAP,
         "reasoning_tokens": 0,
         "cap": _CAP,
-        "wording": "cap-cutoff",
     }
 
 
-# ── 2. TOOL-CALL wording ────────────────────────────────────────────────────
+# ── 2. THE MODEL SELF-CONTINUES: count the cuts on the one turn ─────────────
 
 
-def test_tool_turn_cap_cutoff_nudges_with_the_cut_off_wording(
+def test_a_turn_that_self_continued_three_times_reports_three_cut_offs(
     tmp_path: Path,
 ) -> None:
-    """A cut-off WITH a tool part on the cut message gets the resume wording
-    (cut-off.md) — the tool call was cut mid-flight, so the model is told to
-    continue from where it left off."""
+    """opencode 2.7.0 self-continues a length-at-cap answer by itself (synthetic
+    messages, same turn) and ends the turn as FAILED after the third cut. The
+    board sees the count: the classification window counted THREE length-at-cap
+    messages, the notice reports cut_offs=3, and the harness still sends no
+    nudge."""
     runner = _make_runner(tmp_path)
-    client = _ToolTurnServeClient()
+    client = _FakeServeClient()
+    # One send appends three assistant messages, each a length-at-cap cut.
+    client.assistant_texts = [["cut one", "cut two", "cut three"]]
     client.assistant_terminal_script = [_length_at_cap()]
     client.metrics_script = [
         dict(_ZERO_METRICS),
-        _cum_read(turns=1, out=_CAP, cap_cutoffs=1),
-        _cum_read(turns=2, out=_CAP, cap_cutoffs=1),
+        _cum_read(turns=3, out=3 * _CAP, cap_cutoffs=3),
     ]
 
     stats, live_path = _drive(runner, client, tmp_path)
 
-    sent = [text for _, text in client.sent_prompts]
-    assert sent == [_PROMPT, _FINALIZE_RECOVERY_NUDGE]
-    assert _FINALIZE_RECOVERY_NUDGE == _nudge_file("cut-off.md")
-    # Pinned WITH its trailing space — the file carries it, PromptPack.text
-    # strips only newlines, and the model reads every byte.
-    assert _FINALIZE_RECOVERY_NUDGE == (
-        "Your last message got cut off. Continue from where you left off. "
-    )
-
-    assert stats.cap_cutoffs == 1
-    assert stats.cap_cutoffs_nudged == 1
-
+    assert [text for _, text in client.sent_prompts] == [_PROMPT]
+    assert stats.cap_cutoffs == 3
+    (anomaly,) = stats.turn_anomalies
+    assert anomaly["terminal"] == TURN_TERMINAL_CAP_CUTOFF
+    assert anomaly["retried"] is False
     (notice,) = _cutoff_notices(live_path)
-    assert notice["detail"]["wording"] == "cut-off"
-    assert notice["detail"]["nudged"] is True
-    assert notice["detail"]["reason"] == "nudged"
+    assert notice["detail"]["cut_offs"] == 3
+    assert notice["level"] == "error"
 
 
-# ── 3. BUDGET EXHAUSTION ────────────────────────────────────────────────────
+# ── 3. NO RE-DRIVE EVEN WHEN THE CUT REPEATS ────────────────────────────────
 
 
-def test_cap_cutoff_nudge_budget_stops_at_two(tmp_path: Path) -> None:
-    """A model that keeps running into the cap gets at most
-    _MAX_CAP_CUTOFF_NUDGES nudges; the cut-off after that ends the drive
-    UNNUDGED, said out loud as budget_spent (error, not warn — nothing
-    recovers from here)."""
+def test_a_cap_cutoff_ends_the_drive_after_one_turn(tmp_path: Path) -> None:
+    """Stand back: if the model keeps returning a length-at-cap turn, the drive
+    ends at the first one. There is no nudge budget and no continuation."""
     runner = _make_runner(tmp_path)
     client = _FakeServeClient()
     client.assistant_terminal_script = [_length_at_cap()] * 3
     client.metrics_script = [
         dict(_ZERO_METRICS),
         _cum_read(turns=1, out=_CAP, cap_cutoffs=1),
-        _cum_read(turns=2, out=2 * _CAP, cap_cutoffs=2),
-        _cum_read(turns=3, out=3 * _CAP, cap_cutoffs=3),
     ]
 
     stats, live_path = _drive(runner, client, tmp_path)
 
-    assert _MAX_CAP_CUTOFF_NUDGES == 2
-    # Three cut-offs, only TWO nudges — the budget is the cap cut-off's own,
-    # and the third cut-off is counted, never nudged.
-    assert stats.cap_cutoffs == 3
-    assert stats.cap_cutoffs_nudged == 2
-    sent = [text for _, text in client.sent_prompts]
-    assert sent == [_PROMPT, _CAP_CUTOFF_RECOVERY_NUDGE, _CAP_CUTOFF_RECOVERY_NUDGE]
-
-    notices = _cutoff_notices(live_path)
-    assert [n["detail"]["reason"] for n in notices] == [
-        "nudged",
-        "nudged",
-        "budget_spent",
-    ]
-    assert [n["detail"]["nudged"] for n in notices] == [True, True, False]
-    assert [n["level"] for n in notices] == ["warn", "warn", "error"]
-
-    # The third anomaly stays unretried — it ended the drive.
-    assert [a["retried"] for a in stats.turn_anomalies] == [True, True, False]
-    assert all(a["terminal"] == TURN_TERMINAL_CAP_CUTOFF for a in stats.turn_anomalies)
+    assert [text for _, text in client.sent_prompts] == [_PROMPT]
+    assert stats.cap_cutoffs == 1
+    (anomaly,) = stats.turn_anomalies
+    assert anomaly["terminal"] == TURN_TERMINAL_CAP_CUTOFF
+    assert anomaly["retried"] is False
+    (notice,) = _cutoff_notices(live_path)
+    assert notice["detail"]["cut_offs"] == 1
 
 
-# ── 4. NO-CONTEXT-ROOM guard ────────────────────────────────────────────────
+# ── 4. NO CONTEXT-ROOM GUARD: there is nothing to nudge ─────────────────────
 
 
-def test_no_nudge_when_the_next_full_cap_response_cannot_fit(
+def test_a_cap_cutoff_in_a_tiny_window_is_still_graded_not_nudged(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Nudging is pointless when the last request's context plus ONE full-cap
-    response cannot fit the model's window — the re-drive would run straight
-    into the context wall. The cut-off is recorded and reported, never
-    nudged."""
-    # A tiny window via the serve module's own model_limits binding: the cut
-    # turn's request context (9,000) + one full-cap response (32,000) does
-    # not fit 40,000. (context_limit_tokens keeps the REAL registry binding,
-    # so the CONTEXT EXHAUSTED line — 230,144 — is untouched and not tripped.)
+    """The old "no_context_room" guard is gone with the nudge. Even when the
+    window is small enough that a full-cap answer never again fits, the cut is
+    graded and reported — never nudged."""
     monkeypatch.setattr(
         "harness.adapters.challenge.serve.model_limits",
         lambda model: {"context": 40_000, "output": _CAP},
@@ -358,30 +286,23 @@ def test_no_nudge_when_the_next_full_cap_response_cannot_fit(
 
     stats, live_path = _drive(runner, client, tmp_path)
 
-    # The nudge did NOT fire: the original prompt is the only one sent.
     assert [text for _, text in client.sent_prompts] == [_PROMPT]
     assert stats.cap_cutoffs == 1
-    assert stats.cap_cutoffs_nudged == 0
     (anomaly,) = stats.turn_anomalies
     assert anomaly["terminal"] == TURN_TERMINAL_CAP_CUTOFF
     assert anomaly["retried"] is False
-    assert anomaly["retry_kind"] is None
-
     (notice,) = _cutoff_notices(live_path)
     assert notice["level"] == "error"
-    assert notice["detail"]["nudged"] is False
-    assert notice["detail"]["reason"] == "no_context_room"
+    assert notice["detail"]["cut_offs"] == 1
     assert notice["detail"]["cap"] == _CAP
 
 
 def test_the_room_check_counts_the_cut_output_too(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The cut output is in the context the nudge's answer must fit beside.
-    Request side 20,000 + a 32,000 cut = 52,000 held; one more full-cap answer
-    needs 84,000 — over an 80,000 window. The request-side-only check
-    (20,000 + 32,000 = 52,000) nudged straight into the wall. The phase's
-    context peak is the same held size, prompt + output."""
+    """The cut output is still counted in the phase's context peak, prompt +
+    output (20,000 + 32,000 = 52,000), even though the harness no longer nudges
+    a cap cut-off. The phase's context peak is the same held size."""
     monkeypatch.setattr(
         "harness.adapters.challenge.serve.model_limits",
         lambda model: {"context": 80_000, "output": _CAP},
@@ -398,7 +319,8 @@ def test_the_room_check_counts_the_cut_output_too(
 
     assert [text for _, text in client.sent_prompts] == [_PROMPT]
     (notice,) = _cutoff_notices(live_path)
-    assert notice["detail"]["reason"] == "no_context_room"
+    assert notice["detail"]["cut_offs"] == 1
+    assert "reason" not in notice["detail"]
     assert stats.context_peak_tokens == 20_000 + _CAP
     assert runner._cell_context_peak == 20_000 + _CAP, (
         "maxed into the cell's peak for cell.end"
@@ -412,8 +334,8 @@ def test_length_below_the_cap_stays_a_provider_truncation(
     tmp_path: Path,
 ) -> None:
     """A ``length`` finish BELOW the cap is the provider stopping short — a
-    genuine provider truncation. It is NOT a cap cut-off: no nudge, no
-    length_cutoff notice, and the terminal stays the provider truncation."""
+    genuine provider truncation. It is NOT a cap cut-off: no length_cutoff
+    notice, and the terminal stays the provider truncation."""
     runner = _make_runner(tmp_path)
     client = _FakeServeClient()
     client.assistant_terminal_script = [
@@ -445,39 +367,35 @@ def test_cap_cutoff_behaviour_is_identical_across_variants_and_paths(
     tmp_path: Path, phase: str, variant: str
 ) -> None:
     """RC-4: there is NO variant branch and NO build/repair branch. The identical
-    cut-off produces the identical nudge, stats and notice under the build
-    path (initial-chunk-1) and the repair path (feedback-1), under
-    variants a and b. This pins the absence."""
+    cut-off produces the identical stats and notice under the build path
+    (initial-chunk-1) and the repair path (feedback-1), under variants a and b.
+    This pins the absence."""
     runner = _make_runner_mode(tmp_path, variant)
     client = _FakeServeClient()
     client.assistant_terminal_script = [_length_at_cap()]
     client.metrics_script = [
         dict(_ZERO_METRICS),
         _cum_read(turns=1, out=_CAP, cap_cutoffs=1),
-        _cum_read(turns=2, out=_CAP, cap_cutoffs=1),
     ]
 
     stats, live_path = _drive(runner, client, tmp_path, phase=phase)
 
-    sent = [text for _, text in client.sent_prompts]
-    assert sent == [_PROMPT, _CAP_CUTOFF_RECOVERY_NUDGE]
+    assert [text for _, text in client.sent_prompts] == [_PROMPT]
     assert stats.cap_cutoffs == 1
-    assert stats.cap_cutoffs_nudged == 1
+    assert stats.cap_cutoffs_nudged == 0
     assert stats.exit_code == 0
     assert stats.killed_reason is None
     (anomaly,) = stats.turn_anomalies
     assert anomaly["terminal"] == TURN_TERMINAL_CAP_CUTOFF
-    assert anomaly["retry_kind"] == "cap_cutoff_nudge"
+    assert anomaly["retried"] is False
     (notice,) = _cutoff_notices(live_path)
     assert notice["detail"] == {
         "phase": phase,
         "attempt": 1,
-        "nudged": True,
-        "reason": "nudged",
+        "cut_offs": 1,
         "output_tokens": _CAP,
         "reasoning_tokens": 0,
         "cap": _CAP,
-        "wording": "cap-cutoff",
     }
 
 

@@ -6,7 +6,7 @@ one (``pack.build_step_message``) — because a phase is only honest if the mode
 holds everything it has been asked to build up to it.
 
 A COMPACTION — the harness's own build summarize, or a live
-``session.compacted`` observed during a drive — does NOT re-hand the spec. A
+``session.compaction.ended`` observed during a drive — does NOT re-hand the spec. A
 compacted model reads the problems in the message as its task, so the next
 feedback message is the normal round's body: the told problems and nothing
 else. Prepending the whole plan buried the only news in it under a wall of

@@ -21,7 +21,7 @@ from harness.adapters.challenge.runner import (
 )
 from harness.harness_contract import SELF_REPORTED, HarnessStatement
 
-CONFIRMED_VERSION = "1.18.20"
+CONFIRMED_VERSION = "2.7.0"
 CONFIRMED_WINDOW = 262_144
 
 
@@ -86,7 +86,7 @@ def test_version_mismatch_raises_showing_both_values(
         )
     assert str(excinfo.value) == (
         "harness version mismatch before the first brief: confirmed opencode "
-        "1.18.20, running '1.17.0' — stop and rebuild the worker image"
+        "2.7.0, running '1.17.0' — stop and rebuild the worker image"
     )
 
 
@@ -143,3 +143,18 @@ def test_a_run_without_a_start_screen_gets_the_same_refusals() -> None:
     mute = HarnessStatement("other", "1", True, False, SELF_REPORTED, 230_144)
     with pytest.raises(RuntimeError, match="BENCH_COMPACT_ABOVE=off"):
         _assert_rule_fits(mute, pct=70, size=CONFIRMED_WINDOW)
+
+
+def test_helpers_on_is_refused_when_the_harness_has_no_helpers() -> None:
+    no_helpers = HarnessStatement(
+        "opencode", CONFIRMED_VERSION, True, True, SELF_REPORTED, 230_144
+    )
+    # helpers off (None) runs fine
+    _assert_rule_fits(no_helpers, pct=70, size=CONFIRMED_WINDOW, helpers=None)
+    # helpers on against a harness with none: refused with the ONE standard sentence
+    with pytest.raises(RuntimeError) as excinfo:
+        _assert_rule_fits(no_helpers, pct=70, size=CONFIRMED_WINDOW, helpers=2)
+    assert str(excinfo.value) == (
+        "the compaction rule can't run on this harness: "
+        "this harness has no helpers — set BENCH_HELPERS=off to run it"
+    )

@@ -388,7 +388,6 @@ class RealSessionRunner:
         compact_source: str = "default",
         helpers: int | None = None,
         helpers_source: str = "default",
-        require_todos: bool = False,
         pause_after_grade: bool = False,
         grader_worker_target: float | None = None,
         resume_checkpoint: str | None = None,
@@ -418,10 +417,6 @@ class RealSessionRunner:
         # whose variants disagree about it measures helpers, not the variant.
         self._helpers_line = helpers
         self._helpers_source = helpers_source
-        # PLAN BEFORE WORK, declared at launch and campaign-wide for the same
-        # reason as compaction: a campaign whose variants disagree about it measures
-        # the planning change, not the variant.
-        self._require_todos = bool(require_todos)
         # Operator pause between grades (WO-PAUSE-AFTER-GRADE), declared at
         # launch and threaded to the adapter. Campaign-wide for the same reason
         # as the flags above.
@@ -682,7 +677,6 @@ class RealSessionRunner:
                     if getattr(self, "_helpers_line", None) is None
                     else str(self._helpers_line)
                 ),
-                require_todos=bool(getattr(self, "_require_todos", False)),
                 grader_worker_target=getattr(self, "_grader_worker_target", None),
             )
             write_run_manifest(
@@ -1286,7 +1280,6 @@ class RealSessionRunner:
             # Declared by whoever launched this campaign; the adapter's worker
             # config switch and fingerprint both read this one answer.
             "helpers": getattr(self, "_helpers_line", None),
-            "require_todos": bool(getattr(self, "_require_todos", False)),
             "pause_after_grade": bool(getattr(self, "_pause_after_grade", False)),
             "resume_checkpoint": getattr(self, "_resume_checkpoint", None),
             "resume_phase": getattr(self, "_resume_phase", None),
@@ -1509,7 +1502,6 @@ def _build_real_runner(
         # Resolved from BENCH_HELPERS before load_bench_env() above.
         helpers=helpers_setting.value,
         helpers_source=helpers_setting.source,
-        require_todos=bool(getattr(args, "require_todos", False)),
         pause_after_grade=bool(getattr(args, "pause_after_grade", False)),
         grader_worker_target=getattr(args, "grader_worker_target", None),
         resume_checkpoint=getattr(args, "resume_checkpoint", None),

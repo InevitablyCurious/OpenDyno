@@ -7,8 +7,8 @@ crashed, capped, or killed mid-round. A record assembled from the in-memory
 ``result`` goes blank precisely on the cells an operator most needs priced.
 Everything needed is already on disk, written before the cell could die:
 
-* ``session-db/opencode.db`` — the exported session DB: every assistant
-  message's token counts, and the completed compactions.
+* ``session-db/opencode.db`` — the exported session DB: every assistant and
+  compaction message's token counts, and the completed compactions.
 * ``live.jsonl`` — the cell's wall anchors (``cell.start`` / ``cell.end``), the
   per-phase labels (``phase.start`` / ``attempt.end``), and the operator pauses.
 * ``attempt-N-report.json`` — each round's gate verdicts.
@@ -142,20 +142,26 @@ _AGENT_ADDITIVE_FIELDS = _HELPER_ADDITIVE_FIELDS
 _MODEL_ADDITIVE_FIELDS = _HELPER_ADDITIVE_FIELDS
 
 #: Message-data fields that name the model a request was served by, in the
-#: order they are read. A message that carries none belongs to the cell's lead
-#: model (``cell.start.model``); a cell that never named one leaves it ``None``.
+#: order they are read. opencode 2.7.0 writes ``model`` as a
+#: ``{"id", "providerID"}`` dict; the flat string fields are the legacy shape.
+#: A message that carries none belongs to the cell's lead model
+#: (``cell.start.model``); a cell that never named one leaves it ``None``.
 _MESSAGE_MODEL_FIELDS = ("modelID", "model", "providerID")
 
+#: Assistant AND compaction rows: opencode 2.7.0 makes a compaction its own
+#: ``session_message`` row (``type='compaction'``) carrying its ``tokens``. The
+#: completed ones are identified by :func:`compaction_timestamps` and counted as
+#: compactions rather than turns, while every row's tokens are still billed.
 _ASSISTANT_MESSAGES_SQL = (
-    "SELECT time_created, session_id, data FROM message "
-    "WHERE json_extract(data, '$.role') = 'assistant' "
+    "SELECT time_created, session_id, data FROM session_message "
+    "WHERE type IN ('assistant', 'compaction') "
     "ORDER BY time_created ASC, rowid ASC"
 )
 
-#: One session's assistant messages (the LEAD's), filtered in SQL.
+#: One session's assistant and compaction messages (the LEAD's), filtered in SQL.
 _SESSION_ASSISTANT_MESSAGES_SQL = (
-    "SELECT time_created, session_id, data FROM message "
-    "WHERE json_extract(data, '$.role') = 'assistant' "
+    "SELECT time_created, session_id, data FROM session_message "
+    "WHERE type IN ('assistant', 'compaction') "
     "AND session_id = ? "
     "ORDER BY time_created ASC, rowid ASC"
 )
@@ -648,10 +654,11 @@ class _PhaseTotals:
     THE SAME REQUESTS ARE ALSO SPLIT TWO ADDITIVE WAYS — BY AGENT AND BY MODEL.
     Every message absorbed into the flat sums is attributed once to an agent
     (``lead`` or ``helper:<session_id>``) and, when a model name was observed,
-    to that model (``data.modelID``/``data.model``/``data.providerID``, else the
-    cell's lead model). The two splits are views of the same requests: neither
-    changes the flat fields nor each other, and the run total still counts every
-    request exactly once.
+    to that model (``data.model``'s 2.7.0 ``{providerID, id}`` dict, or the
+    legacy flat ``data.modelID``/``data.model``/``data.providerID`` strings,
+    else the cell's lead model). The two splits are views of the same requests:
+    neither changes the flat fields nor each other, and the run total still
+    counts every request exactly once.
     """
 
     __slots__ = (
@@ -720,9 +727,23 @@ class _PhaseTotals:
 
     @staticmethod
     def model_of(message: Mapping[str, Any]) -> str | None:
-        """The model a message names in its own JSON, or ``None`` when silent."""
+        """The model a message names in its own JSON, or ``None`` when silent.
+
+        opencode 2.7.0 writes ``model`` as ``{"id", "providerID"}``; it is keyed
+        as ``providerID/id`` so it matches the ``cell.start.model`` convention
+        (``local-llm-proxy/testmodel``). The flat legacy string fields are still
+        read in order when no dict is present.
+        """
         for field in _MESSAGE_MODEL_FIELDS:
             value = message.get(field)
+            if isinstance(value, Mapping):
+                model_id = value.get("id") or value.get("modelID")
+                provider_id = value.get("providerID") or value.get("provider")
+                if isinstance(model_id, str) and model_id:
+                    if isinstance(provider_id, str) and provider_id:
+                        return f"{provider_id}/{model_id}"
+                    return model_id
+                continue
             if isinstance(value, str) and value:
                 return value
         return None
@@ -940,9 +961,8 @@ def _db_phase_totals(
             return totals
         # The DB's own receipt for a COMPLETED compaction: a message whose
         # time_created is one of these is a compaction, not a turn. Anything
-        # else (a killed compaction still flagged summary, a plain turn) counts
-        # as turns. Read for the LEAD's session only, so a helper's compaction
-        # is never the lead's.
+        # else (a failed compaction, a plain turn) counts as turns. Read for
+        # the LEAD's session only, so a helper's compaction is never the lead's.
         lead_stamps = compaction_timestamps(session_db, session_id=lead_session_id)
         all_stamps = compaction_timestamps(session_db)
     else:

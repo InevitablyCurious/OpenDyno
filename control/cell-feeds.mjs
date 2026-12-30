@@ -20,7 +20,7 @@
 // The ring's `connected` is the union: connected when any cell's feed is. With
 // nothing running it is not connected and says so.
 
-import { readRunState, cellServeUrl } from "./runstate.mjs";
+import { readRunState, cellServeUrl, cellServePassword } from "./runstate.mjs";
 import { subscribe } from "./events.mjs";
 
 const TICK_MS = 2000;
@@ -34,9 +34,10 @@ function keyOf(run) {
  * The reconcile core, dependency-injected so it is testable without sockets.
  *   listRunning()          -> [{run_dir, sequence_index}] running cells
  *   serveUrlFor(run)       -> the cell's serve_url, or null (not published yet)
- *   subscribeImpl(url, t)  -> stop(); feeds frames into t.push()
+ *   servePasswordFor(run)  -> the password its serve asks for, or null (not written yet)
+ *   subscribeImpl(url, t, password) -> stop(); feeds frames into t.push()
  */
-export function createCellFeeds({ ring, listRunning, serveUrlFor, subscribeImpl = subscribe }) {
+export function createCellFeeds({ ring, listRunning, serveUrlFor, servePasswordFor, subscribeImpl = subscribe }) {
   /** key -> { url, stop, status } */
   const feeds = new Map();
 
@@ -75,7 +76,8 @@ export function createCellFeeds({ ring, listRunning, serveUrlFor, subscribeImpl 
       // Absent until the harness writes cell.start (seconds after launch):
       // retried next tick, never guessed.
       const url = await serveUrlFor(run);
-      if (!url) continue;
+      const password = await servePasswordFor(run);
+      if (!url || !password) continue;
       // Each subscription writes its own connection state here, never onto the
       // shared ring — N feeds would otherwise overwrite each other.
       const status = {
@@ -84,7 +86,7 @@ export function createCellFeeds({ ring, listRunning, serveUrlFor, subscribeImpl 
         connected_at: null,
         push: (raw) => ring.push(raw, run.run_dir),
       };
-      const stop = subscribeImpl(`${url}/event`, status);
+      const stop = subscribeImpl(`${url}/api/event`, status, password);
       feeds.set(key, { url, stop, status });
     }
 
@@ -109,6 +111,7 @@ export function startCellFeeds({ ring, runsRoot }) {
       return (state?.runs ?? []).filter((r) => r.running === true);
     },
     serveUrlFor: (run) => cellServeUrl(runsRoot, run.run_dir, run.sequence_index),
+    servePasswordFor: (run) => cellServePassword(runsRoot, run.run_dir, run.sequence_index),
   });
   let busy = false;
   const tick = async () => {

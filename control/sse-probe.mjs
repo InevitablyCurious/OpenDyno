@@ -43,37 +43,49 @@ async function main() {
     });
     openRes = res;
 
-    sse(res, { id: "evt_conn", type: "server.connected", properties: {} });
+    sse(res, {
+      id: "evt_conn",
+      created: Date.now(),
+      type: "server.connected",
+      location: { directory: "/work" },
+      data: {},
+    });
 
     if (connections === 1) {
       // A real tool call, exactly as the worker's schema declares it.
       sse(res, {
         id: "evt_tool",
-        type: "session.next.tool.called",
-        properties: {
-          timestamp: Date.now(),
+        created: Date.now(),
+        type: "session.tool.called",
+        location: { directory: "/work" },
+        data: {
           sessionID: "ses_probe",
-          assistantMessageID: "msg_1",
-          callID: "call_1",
-          tool: "edit",
-          input: { filePath: "/work/src/game.ts" },
+          id: "call_1",
+          name: "edit",
+          input: { path: "/work/src/game.ts" },
         },
       });
       sse(res, {
-        id: "evt_file",
-        type: "file.edited",
-        properties: { file: "/work/src/game.ts" },
+        id: "evt_tool_done",
+        created: Date.now(),
+        type: "session.tool.success",
+        location: { directory: "/work" },
+        data: {
+          sessionID: "ses_probe",
+          id: "call_1",
+          name: "edit",
+          input: { path: "/work/src/game.ts" },
+        },
       });
 
       // ── SPLIT FRAME ── two TCP writes with a gap.
       const frame = `data: ${JSON.stringify({
         id: "evt_split",
-        type: "session.next.reasoning.delta",
-        properties: {
-          timestamp: Date.now(),
+        created: Date.now(),
+        type: "session.reasoning.delta",
+        location: { directory: "/work" },
+        data: {
           sessionID: "ses_probe",
-          assistantMessageID: "msg_1",
-          reasoningID: "r1",
           delta: "the doubling cube must be owned before it can be offered",
         },
       })}\n\n`;
@@ -87,11 +99,11 @@ async function main() {
       // Traffic after the reconnect proves recovery.
       sse(res, {
         id: "evt_after",
-        type: "session.next.step.ended",
-        properties: {
-          timestamp: Date.now(),
+        created: Date.now(),
+        type: "session.step.ended",
+        location: { directory: "/work" },
+        data: {
           sessionID: "ses_probe",
-          assistantMessageID: "msg_2",
           finish: "stop",
           tokens: { input: 1200, output: 340, reasoning: 88 },
         },
@@ -103,7 +115,7 @@ async function main() {
   const port = server.address().port;
   console.log(`live SSE probe on 127.0.0.1:${port}\n`);
 
-  const stop = subscribe(`http://127.0.0.1:${port}/event`, ring, {
+  const stop = subscribe(`http://127.0.0.1:${port}/event`, ring, null, {
     minBackoffMs: 200,
     maxBackoffMs: 400,
   });
@@ -117,8 +129,13 @@ async function main() {
     first.events.some((e) => e.kind === "tool" && e.tool === "edit"),
   );
   check(
-    "file edit mapped with its path",
-    first.events.some((e) => e.kind === "file" && e.file === "/work/src/game.ts"),
+    "tool success mapped with its path",
+    first.events.some(
+      (e) =>
+        e.kind === "tool" &&
+        e.type === "session.tool.success" &&
+        /\/work\/src\/game\.ts/.test(e.text ?? ""),
+    ),
   );
   check(
     "FRAME SPLIT ACROSS TCP CHUNKS was reassembled",
@@ -139,13 +156,19 @@ async function main() {
   check("feed reports itself connected again", ring.connected === true);
   check(
     "ingested events after the reconnect",
-    after.events.some((e) => e.type === "session.next.step.ended"),
+    after.events.some((e) => e.type === "session.step.ended"),
   );
 
   // Bounding must hold on a real feed.
   const small = new EventRing(3);
   for (let i = 0; i < 10; i += 1) {
-    small.push({ id: `e${i}`, type: "file.edited", properties: { file: `/f${i}` } });
+    small.push({
+      id: `e${i}`,
+      created: Date.now(),
+      type: "session.execution.succeeded",
+      location: { directory: "/work" },
+      data: { sessionID: "ses_probe" },
+    });
   }
   const snap = small.snapshot();
   check(

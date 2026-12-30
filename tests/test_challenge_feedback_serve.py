@@ -27,11 +27,11 @@ from tests._serve_drive_fakes import (
 )
 
 
-def test_run_cell_attempt_serve_driven_feedback_delivered_via_prompt_async(
+def test_run_cell_attempt_serve_driven_feedback_delivered_via_send_prompt(
     tmp_path: Path,
 ) -> None:
     """WO-WATCH-1F: when a serve session is available, the FEEDBACK attempt is
-    delivered over serve via ``send_prompt`` (prompt_async) to the persisted
+    delivered over serve via ``send_prompt`` (send_prompt) to the persisted
     cell session id, completion from wait_idle, metering from the transcript,
     with the serve-driven phase ``feedback-N``."""
     runner = _make_runner(tmp_path)
@@ -83,7 +83,7 @@ def test_run_cell_attempt_serve_send_error_returns_exit1(
     transport was purged 2026-09-03, so the guarantee is structural.)"""
     runner = _make_runner(tmp_path)
     client = _FakeServeClient()
-    client.send_error = ServeClientError("POST ... prompt_async failed: boom")
+    client.send_error = ServeClientError("POST ... send_prompt failed: boom")
     cell = _FakeCell()
     runner._serve_client = client
     runner._cell_session_id = "ses_cell_fb_err"
@@ -141,14 +141,18 @@ def test_run_cell_attempt_serve_driven_resume_truncation_writes_evidence(
     as it does on an initial one — proven by a deliberately induced truncation
     on a RESUME (serve-drive phase ``feedback-1``, attempt 2), not by
     inspection. The serve-path evidence write is gated on
-    ``classify_transport_anomaly`` returning a terminal; here ``provider_truncations: 1``
-    forces ``(TERMINAL_TRUNCATED, "stream-incomplete")``, so the anomaly entry
-    AND the truncation-evidence.jsonl record must both be produced. A hermetic
+    ``classify_transport_anomaly`` returning a terminal; here a 2.7.0
+    ``finish="length"`` below the output cap (15,000 < 32,000) forces
+    ``provider_truncations: 1`` and hence ``(TERMINAL_TRUNCATED,
+    "stream-incomplete")``, so the anomaly entry AND the
+    truncation-evidence.jsonl record must both be produced. A hermetic
     ``_FakeCell`` has no ``.config`` worktree, so the evidence falls back to
     the system temp dir."""
     runner = _make_runner(tmp_path)
     client = _FakeServeClient()
-    client.assistant_terminal_script = [{"step_finish": "stream-incomplete"}]
+    client.assistant_terminal_script = [
+        {"step_finish": "length", "tokens": {"output": 15_000, "reasoning": 0}}
+    ]
     client.metrics_result = {
         "turns": 3,
         "input_tokens": 90,

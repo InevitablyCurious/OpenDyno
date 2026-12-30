@@ -4,6 +4,11 @@
 // session on the serve: with helpers in flight the newest session is often a
 // helper, and its tokens would stand on the run's card. A helper view names
 // its own id via ctx.helper; an unknown id is a stated absence, not a fallback.
+//
+// 2.7.0 door: GET /api/session with HTTP Basic (user `opencode`, per-cell
+// password from the side file <cell dir>/serve-password), JSON content-type,
+// { data: [Session.Info], cursor } wrapper. A 200 HTML page from the HTML-200
+// door is rejected, never parsed as JSON.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { test } from "node:test";
@@ -19,16 +24,19 @@ const { readCell } = await import("./sources/opencode-serve.mjs");
 
 const runsRoot = mkdtempSync(join(tmpdir(), "opencode-serve-runs-"));
 const runDir = "run-A";
+const PASSWORD = "test-serve-secret";
 
 // The cell's own live.jsonl, headed by its cell.start record: the LEAD's
 // session id and the cell's serve address both live on this one record.
+// The serve password is a SIDE file beside it, never on cell.start.
 mkdirSync(join(runsRoot, runDir, "variantA", "cell-0000"), { recursive: true });
 writeFileSync(
   join(runsRoot, runDir, "variantA", "cell-0000", "live.jsonl"),
   JSON.stringify({ kind: "cell.start", cell_seq: 0, session_id: "ses_lead", serve_url: "http://127.0.0.1:1" }) + "\n",
 );
+writeFileSync(join(runsRoot, runDir, "variantA", "cell-0000", "serve-password"), PASSWORD + "\n");
 
-// The serve's /session list: the LEAD is OLD, a HELPER is NEW. Picking the
+// The serve's /api/session list: the LEAD is OLD, a HELPER is NEW. Picking the
 // newest session would put the helper's tokens on the run's card.
 const SESSIONS = [
   {
@@ -43,10 +51,29 @@ const SESSIONS = [
   },
 ];
 
+const seen = [];
 const realFetch = globalThis.fetch;
-globalThis.fetch = async (url) => {
-  if (String(url) !== "http://127.0.0.1:1/session") throw new Error(`unexpected fetch ${url}`);
-  return { ok: true, status: 200, json: async () => SESSIONS };
+globalThis.fetch = async (url, init) => {
+  const href = String(url);
+  seen.push({ url: href, headers: init?.headers ?? {} });
+  if (href === "http://127.0.0.1:2/api/session") {
+    // The HTML-200 door answers 200 with an HTML page — must never parse.
+    return {
+      ok: true,
+      status: 200,
+      headers: { get: (k) => (String(k).toLowerCase() === "content-type" ? "text/html; charset=utf-8" : null) },
+      json: async () => {
+        throw new Error("HTML body must never be parsed as JSON");
+      },
+    };
+  }
+  if (href !== "http://127.0.0.1:1/api/session") throw new Error(`unexpected fetch ${href}`);
+  return {
+    ok: true,
+    status: 200,
+    headers: { get: (k) => (String(k).toLowerCase() === "content-type" ? "application/json" : null) },
+    json: async () => ({ data: SESSIONS, cursor: { previous: null, next: null } }),
+  };
 };
 
 test.after(() => {
@@ -55,21 +82,30 @@ test.after(() => {
 
 const cell = { run_dir: runDir, sequence_index: 0, running: true };
 
-// Two more cells: one whose cell.start names NO session id, one whose id is
-// absent from the serve's list. Both must state an absence — never fall back.
-for (const [dir, start] of [
-  ["run-no-id", { kind: "cell.start", cell_seq: 0, serve_url: "http://127.0.0.1:1" }],
-  ["run-ghost", { kind: "cell.start", cell_seq: 0, session_id: "ses_ghost", serve_url: "http://127.0.0.1:1" }],
+// More cells: no session id, a ghost id, an HTML-200 door, and no serve
+// password file. Each must state an absence — never fall back.
+for (const [dir, start, password] of [
+  ["run-no-id", { kind: "cell.start", cell_seq: 0, serve_url: "http://127.0.0.1:1" }, PASSWORD],
+  ["run-ghost", { kind: "cell.start", cell_seq: 0, session_id: "ses_ghost", serve_url: "http://127.0.0.1:1" }, PASSWORD],
+  ["run-html", { kind: "cell.start", cell_seq: 0, session_id: "ses_lead", serve_url: "http://127.0.0.1:2" }, PASSWORD],
+  ["run-no-pass", { kind: "cell.start", cell_seq: 0, session_id: "ses_lead", serve_url: "http://127.0.0.1:1" }, null],
 ]) {
   mkdirSync(join(runsRoot, dir, "variantA", "cell-0000"), { recursive: true });
   writeFileSync(join(runsRoot, dir, "variantA", "cell-0000", "live.jsonl"), JSON.stringify(start) + "\n");
+  if (password !== null) {
+    writeFileSync(join(runsRoot, dir, "variantA", "cell-0000", "serve-password"), password + "\n");
+  }
 }
 
-test("readCell attributes the run to the LEAD session from cell.start, not the newest session", async () => {
+test("readCell calls /api/session with Basic auth and unwraps {data}, attributing the LEAD session from cell.start", async () => {
   const out = await readCell({ runsRoot, cell });
   assert.equal(out.ok, true);
   assert.equal(out.patch.run.session_id, "ses_lead");
   assert.equal(out.patch.run.tokens.input, 10);
+  assert.equal(out.provenance.path, "http://127.0.0.1:1/api/session");
+  const last = seen.at(-1);
+  assert.equal(last.url, "http://127.0.0.1:1/api/session");
+  assert.equal(last.headers.authorization, "Basic " + Buffer.from(`opencode:${PASSWORD}`).toString("base64"));
 });
 
 test("readCell attributes to the helper's own id when ctx.helper names it", async () => {
@@ -89,4 +125,17 @@ test("readCell states an absence when the run's session is not in the serve's li
   const out = await readCell({ runsRoot, cell: { run_dir: "run-ghost", sequence_index: 0, running: true } });
   assert.equal(out.ok, false);
   assert.match(out.reason, /not in the serve's session list/);
+});
+
+test("readCell rejects an HTML 200 from the HTML-200 door (non-JSON content-type)", async () => {
+  const out = await readCell({ runsRoot, cell: { run_dir: "run-html", sequence_index: 0, running: true } });
+  assert.equal(out.ok, false);
+  assert.match(out.reason, /non-JSON/);
+  assert.match(out.reason, /text\/html/);
+});
+
+test("readCell states an absence when no serve password file exists", async () => {
+  const out = await readCell({ runsRoot, cell: { run_dir: "run-no-pass", sequence_index: 0, running: true } });
+  assert.equal(out.ok, false);
+  assert.match(out.reason, /no serve password known for this cell/);
 });

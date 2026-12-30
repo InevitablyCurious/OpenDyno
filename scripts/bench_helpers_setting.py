@@ -36,7 +36,7 @@ from harness.worker_image import pinned_opencode_version
 
 _WORKER_DIR = _REPO_ROOT / "images" / "worker"
 
-# What opencode 1.18.20 states about its helpers (RESEARCH-HELPERS B1/D7): the
+# What opencode 2.7.0 states about its helpers (RESEARCH-HELPERS B1/D7): the
 # lead waits for them, its context is reported live, and the start screen shows
 # them. The adapter's statement lands these in parallel; pinning them here means
 # the control plane's verdict reads the canonical statement either way.

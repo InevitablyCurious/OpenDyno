@@ -219,9 +219,10 @@ export function restatement({ model, variant, org, kind, cloud = null, compact =
   ].join("\n");
 }
 
-// ── EVENT STREAM ── proxied from the worker's `opencode serve` GET /event and
-// mapped to a few kinds. Lossy on purpose; unmapped events are counted, not
-// dropped silently. Re-verify the mapping on any opencode version bump.
+// ── EVENT STREAM ── proxied from the worker's `opencode serve` 2.7.0
+// `GET /api/event` (SSE, Basic auth) and mapped to a few kinds. Lossy on
+// purpose; unmapped events are counted, not dropped silently. Re-verify the
+// mapping on any opencode version bump.
 
 /**
  * `user` rows are the harness's feedback messages, which reach the model as if
@@ -241,14 +242,10 @@ export function restatement({ model, variant, org, kind, cloud = null, compact =
 export const GATE_STALL_THRESHOLD_S = 600;
 
 /**
- * Upstream event type → board kind; anything absent is counted as unmapped.
- * `session.next.retried` is lifecycle, not error: a retry is the system working.
- */
-/**
- * Mapped from what the worker actually emits (checked live), not the schema,
- * which advertises session.next.* events the pinned worker never sends. The Part's
- * own type (tool, reasoning, patch …) decides the kind; see kindOf().
- * message.part.delta (per-token) is ignored.
+ * Upstream opencode 2.7.0 event type → board kind; anything absent is counted
+ * as unmapped. Names come from the real 2.7.0 `/api/event` stream, whose
+ * envelope is `{id, created, type, location, data}`. A retry is lifecycle, not
+ * error: a retry is the system working.
  */
 // ── NOTICES ── a process reporting something it did or had done to it.
 // `source` is who speaks, `event` what happened. Python owns the vocabulary
@@ -260,45 +257,65 @@ export const NOTICE_SOURCES = ["harness", "gates", "worker", "sequencer", "contr
 export const NOTICE_LEVELS = ["info", "warn", "error"];
 
 export const EVENT_MAP = {
-  // Substantive: kind is refined from the Part's own type by kindOf().
-  "message.part.updated": "lifecycle",
-
-  // File writes; `patch` parts are handled in kindOf().
-  "file.edited": "file",
-
-  // Terminal + error states.
-  "session.error": "error",
-  "session.idle": "lifecycle",
-
-  // Session-level lifecycle.
-  "session.compacted": "lifecycle",
+  // Session, step, shell and job lifecycle.
   "session.created": "lifecycle",
-  "session.status": "lifecycle",
-};
+  "session.execution.started": "lifecycle",
+  "session.execution.succeeded": "lifecycle",
+  "session.execution.interrupted": "lifecycle",
+  "session.step.started": "lifecycle",
+  "session.step.ended": "lifecycle",
+  "session.retry.scheduled": "lifecycle",
+  "session.compaction.started": "lifecycle",
+  "session.compaction.ended": "lifecycle",
+  "shell.created": "lifecycle",
+  "shell.exited": "lifecycle",
+  "experimental.job.updated": "lifecycle",
 
-/**
- * Part types that map to a kind on `message.part.updated`. `text` is left to
- * the transcript.
- */
-export const PART_KIND = {
-  tool: "tool",
-  reasoning: "thinking",
-  patch: "file",
-  "step-start": "lifecycle",
-  "step-finish": "lifecycle",
+  // Failures.
+  "session.execution.failed": "error",
+  "session.step.failed": "error",
+  "session.tool.failed": "error",
+  "session.compaction.failed": "error",
+
+  // Tool calls and reasoning.
+  "session.tool.called": "tool",
+  "session.tool.success": "tool",
+  "session.reasoning.delta": "thinking",
 };
 
 /** Envelope types that are real but deliberately never rendered as rows. */
 export const EVENT_IGNORED = new Set([
-  "message.part.delta",   // one row per token — the completed part is enough
-  "server.heartbeat",
+  // Per-token / streaming noise — the completed step or text row is enough.
+  "session.text.delta",
+  "session.text.started",
+  "session.text.ended",
+  "session.reasoning.started",
+  "session.reasoning.ended",
+  "session.step.first-token",
+  "session.step.streamed",
+  "session.tool.input.started",
+  "session.tool.input.ended",
+  "session.tool.progress",
+  // Session bookkeeping.
+  "session.usage.updated",
+  "session.inbox.enqueued",
+  "session.inbox.delivered",
+  "session.instructions.updated",
+  // Server / workspace / catalog churn, not agent activity.
   "server.connected",
-  "file.watcher.updated", // fires for every fs change, not agent activity
-  "message.updated",
-  "session.updated",
-  "session.diff",
-  "message.part.removed",
-  "message.removed",
+  "worktree.resolved",
+  "project.updated",
+  "integration.updated",
+  "provider.updated",
+  "model.updated",
+  "vcs.branch.updated",
+  "agent.updated",
+  "command.updated",
+  "skill.updated",
+  "artifact.updated",
+  "websearch.updated",
+  "reference.updated",
+  "plugin.updated",
 ]);
 
 /**

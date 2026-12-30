@@ -14,7 +14,7 @@ import { BENCH } from "./_shared.mjs";
 
 test("session id is read from what the runner already publishes", () => {
   assert.equal(sessionIdFrom("blah session_id=ses_abc123 more"), "ses_abc123");
-  assert.equal(sessionIdFrom("opencode attach http://x --session ses_XYZ"), "ses_XYZ");
+  assert.equal(sessionIdFrom("opencode --server http://x --session ses_XYZ"), "ses_XYZ");
   assert.equal(sessionIdFrom("nothing here"), null);
 });
 

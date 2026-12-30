@@ -69,24 +69,19 @@ test("resume is unsupported and says why", () => {
 
 // ── EVENTS ───────────────────────────────────────────────────────────────────
 //
-// FIXTURES ARE REAL WIRE SHAPES. These were rebuilt from a live 45s capture
-// against a running cell after the original fixtures — written from the `/doc`
-// OpenAPI Event union — were found to describe events the pinned worker never
-// emits. The schema advertises a full `session.next.*` family; the worker
-// actually emits `message.part.updated` carrying a Part. Testing against the
-// schema passed while production mapped 5 of 1635 events, so these fixtures
-// must stay wire-shaped, never schema-shaped.
+// FIXTURES ARE REAL WIRE SHAPES. The worker is opencode 2.7.0: its `/api/event`
+// SSE envelope is `{id, created, type, location, data}` — there is NO
+// `properties`, and the `type` is the raw 2.7.0 event name. These fixtures must
+// stay wire-shaped, never schema-shaped.
 
 test("a failed tool call is mapped to the error kind, not the tool kind", () => {
   const ev = mapEvent({
     id: "evt_1",
-    type: "message.part.updated",
-    properties: {
+    type: "session.tool.failed",
+    data: {
       sessionID: "ses_1",
-      part: {
-        id: "prt_1", sessionID: "ses_1", type: "tool", tool: "edit",
-        state: { status: "error", error: { data: { message: "boom" } } },
-      },
+      name: "edit",
+      error: { message: "boom" },
     },
   });
   assert.equal(ev.kind, "error");
@@ -100,30 +95,26 @@ test("a step is lifecycle, NOT error", () => {
   // instrument is behaving correctly.
   const ev = mapEvent({
     id: "evt_2",
-    type: "message.part.updated",
-    properties: {
+    type: "session.step.ended",
+    data: {
       sessionID: "ses_1",
-      part: {
-        id: "prt_2", sessionID: "ses_1", type: "step-finish",
-        reason: "tool-calls", tokens: { input: 41000, output: 120 },
-      },
+      tokens: { input: 41000, output: 120 },
     },
   });
   assert.equal(ev.kind, "lifecycle");
-  assert.ok(ev.detail.includes("tool-calls"));
+  assert.ok(ev.detail.includes("in 41000"));
+  assert.ok(ev.detail.includes("out 120"));
 });
 
 test("tool input is summarised, never dumped", () => {
   const big = "x".repeat(50000);
   const ev = mapEvent({
     id: "evt_3",
-    type: "message.part.updated",
-    properties: {
+    type: "session.tool.called",
+    data: {
       sessionID: "ses_1",
-      part: {
-        id: "prt_3", sessionID: "ses_1", type: "tool", tool: "write",
-        state: { status: "running", input: { filePath: "/a/b.ts", content: big } },
-      },
+      name: "write",
+      input: { path: "/a/b.ts", content: big },
     },
   });
   assert.equal(ev.text, "/a/b.ts");
@@ -133,13 +124,11 @@ test("tool input is summarised, never dumped", () => {
 test("long tool input text is truncated and says so", () => {
   const ev = mapEvent({
     id: "evt_4",
-    type: "message.part.updated",
-    properties: {
+    type: "session.tool.called",
+    data: {
       sessionID: "ses_1",
-      part: {
-        id: "prt_4", sessionID: "ses_1", type: "tool", tool: "bash",
-        state: { status: "running", input: { command: "y".repeat(5000) } },
-      },
+      name: "shell",
+      input: { command: "y".repeat(5000) },
     },
   });
   assert.equal(ev.truncated, true);
@@ -147,27 +136,24 @@ test("long tool input text is truncated and says so", () => {
 });
 
 test("the token stream is dropped, not rendered as one row per token", () => {
-  // message.part.delta is ~83% of all traffic and carries no standalone
-  // meaning — the completed part arrives separately. Mapping it would flood
-  // the feed and push every real event out of the ring.
+  // 2.7.0 emits a delta per token, and they carry no standalone meaning — the
+  // completed row arrives separately. Mapping them would flood the feed and
+  // push every real event out of the ring.
   const ev = mapEvent({
     id: "evt_5",
-    type: "message.part.delta",
-    properties: { sessionID: "ses_1", messageID: "msg_1", partID: "prt_1", field: "text", delta: "a" },
+    type: "session.text.delta",
+    data: { sessionID: "ses_1", delta: "a" },
   });
   assert.equal(ev, null);
 });
 
 test("assistant prose is not an activity row", () => {
-  // `text` parts belong in the TRANSCRIPT tab. In the EVENTS feed they would
+  // `text` events belong in the TRANSCRIPT tab. In the EVENTS feed they would
   // drown the tool calls the feed exists to show.
   const ev = mapEvent({
     id: "evt_6",
-    type: "message.part.updated",
-    properties: {
-      sessionID: "ses_1",
-      part: { id: "prt_6", sessionID: "ses_1", type: "text", text: "hello" },
-    },
+    type: "session.text.ended",
+    data: { sessionID: "ses_1" },
   });
   assert.equal(ev, null);
 });
@@ -177,18 +163,15 @@ test("an event with no timestamp keeps a null time, never a fabricated one", () 
   // ordering evidence the feed then displays as fact.
   const ev = mapEvent({
     id: "evt_7",
-    type: "message.part.updated",
-    properties: {
-      sessionID: "ses_1",
-      part: { id: "prt_7", sessionID: "ses_1", type: "step-start" },
-    },
+    type: "session.step.started",
+    data: { sessionID: "ses_1" },
   });
   assert.equal(ev.at, null);
 });
 
 test("an unmapped event is counted, never silently dropped", () => {
   const ring = new EventRing(10);
-  ring.push({ id: "e", type: "some.future.event", properties: {} });
+  ring.push({ id: "e", type: "some.future.event", data: {} });
   const snap = ring.snapshot();
   assert.equal(snap.total, 1);
   assert.equal(snap.unmapped, 1);

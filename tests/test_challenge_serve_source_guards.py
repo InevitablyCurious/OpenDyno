@@ -42,7 +42,7 @@ def test_serve_launch_carries_per_cell_config_env() -> None:
 
     The cell's actual attempt path is serve-drive: `opencode serve` is started
     once per cell and a session is driven through it via serve_client. That
-    serve is launched WITHOUT `--config` (opencode serve v1.18.15 has no such
+    serve is launched WITHOUT `--config` (an older opencode serve has no such
     flag), and `docker exec` does not forward host env, so the OPENCODE_CONFIG
     env var must be injected inline into the serve launch script. Without it
     the serve inherits the container's baked config and the serve-created

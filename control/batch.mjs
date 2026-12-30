@@ -82,7 +82,7 @@ export const FINGERPRINT_INPUTS = [
     name: "worker_source_digest",
     reason: "what was baked into the worker image from this source tree",
   },
-  { name: "harness", reason: "the agent harness name@version inside the worker (e.g. opencode@1.18.20)" },
+  { name: "harness", reason: "the agent harness name@version inside the worker (e.g. opencode@2.7.0)" },
   {
     name: "grader_image",
     reason: "the grader container that turns a run into a failure count",

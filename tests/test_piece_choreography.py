@@ -488,8 +488,8 @@ def test_every_piece_passes_creates_base_and_good_tags_and_ledger(
     # gone. Compaction is the send-point check inside the real serve drive,
     # and this cell's drive is scripted, so nothing summarizes and no
     # compaction row is written — even with the line armed at 70%.
-    assert h.client.summarize_calls == [], (
-        f"the loop must not compact after a piece good: {h.client.summarize_calls}"
+    assert h.client.compact_calls == [], (
+        f"the loop must not compact after a piece good: {h.client.compact_calls}"
     )
     assert "compaction" not in h.live_kinds()
 
@@ -551,7 +551,7 @@ def test_old_broke_rollback_to_good_base_is_verified_and_wins_the_piece(
 
     # (d) NO COMPACTION on the rollback path: compaction is the send-point
     # check inside the real serve drive (scripted here), never a piece hook.
-    assert h.client.summarize_calls == []
+    assert h.client.compact_calls == []
     assert "compaction" not in h.live_kinds()
 
     # (e) The record.
@@ -1137,9 +1137,9 @@ def test_non_piece_phases_send_no_piece_text_make_no_piece_events_and_do_not_com
     # no chunk boundary summarizes — whatever the line says.
     assert h.grades.calls[0]["layer"] == 3
     assert h.grades.calls[1]["layer"] == 3
-    assert h.client.summarize_calls == [], (
+    assert h.client.compact_calls == [], (
         f"compact_line={compact_line!r}: the loop never compacts at a chunk "
-        f"boundary: {h.client.summarize_calls}"
+        f"boundary: {h.client.compact_calls}"
     )
     assert not any(r["kind"] == "compaction" for r in h.live_rows())
     assert result.verdict == "PASS"

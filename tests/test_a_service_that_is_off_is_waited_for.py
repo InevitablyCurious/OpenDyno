@@ -55,12 +55,12 @@ LOGIN = {"info_error": 'Unauthorized: "login"', "error_name": "APIError", "statu
 
 
 def _refused(status, message='Unauthorized: "login"'):
-    data = {"message": message, "isRetryable": False}
+    error = {"type": "APIError", "message": message}
     if status is not None:
-        data["statusCode"] = status
+        error["status"] = status
     return [
-        {"info": {"role": "user"}, "parts": []},
-        {"info": {"role": "assistant", "error": {"name": "APIError", "data": data}}},
+        {"type": "user"},
+        {"type": "assistant", "finish": "error", "error": error, "content": []},
     ]
 
 
@@ -189,19 +189,17 @@ def test_a_service_that_never_comes_back_ends_the_cell_ungraded(tmp_path) -> Non
 
 def _compacting(tmp_path, cell, failures):
     client = _FakeServeClient()
-    client.summarize_failures = [ServeClientError("refused")] * failures
+    client.compact_failures = [ServeClientError("refused")] * failures
     client.metrics_script = [
         dict(_ZERO_METRICS),
         dict(_ZERO_METRICS, turns=5, output_tokens=120),
     ]
     client._messages.append(
         {
-            "info": {
-                "role": "assistant",
-                "finish": "stop",
-                "tokens": {"input": 200_000, "output": 10_000},
-            },
-            "parts": [{"type": "text", "text": "done"}],
+            "type": "assistant",
+            "finish": "stop",
+            "tokens": {"input": 200_000, "output": 10_000},
+            "content": [{"type": "text", "text": "done"}],
         }
     )
     runner, client, go = _drive(tmp_path, cell, client)
@@ -212,7 +210,7 @@ def _compacting(tmp_path, cell, failures):
 def test_a_compaction_the_service_refused_is_asked_for_again(tmp_path) -> None:
     runner, client, go = _compacting(tmp_path, _Cell(False, False, True), 2)
     go()
-    assert len(client.summarize_calls) == 3
+    assert len(client.compact_calls) == 3
     assert [text for _, text in client.sent_prompts] == ["wire it up"]
     assert _pauses(runner) == [("pause.start", "service"), ("pause.end", "service")]
     (done,) = [f for k, f in runner._live.events if k == "compaction"]
@@ -282,7 +280,7 @@ def test_the_worker_asks_for_one_token_with_its_own_settings(tmp_path, status) -
     }
     config.write_text(
         json.dumps(
-            {"model": "p/maker/model-1", "provider": {"p": {"options": options}}}
+            {"model": "p/maker/model-1", "providers": {"p": {"settings": options}}}
         )
     )
     env = {"OPENCODE_CONFIG": str(config), "SOME_KEY": "k1"}
@@ -302,3 +300,31 @@ def test_the_worker_asks_for_one_token_with_its_own_settings(tmp_path, status) -
         ask, env=env, capture_output=True, text=True, timeout=30, check=False
     )
     assert gone.stdout.strip() == "0", "nobody at the address"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_the_worker_probe_fails_against_the_old_config_shape(tmp_path) -> None:
+    """The old `provider.<id>.options` config must NOT produce a status.
+
+    2.7.0's config writes `providers.<id>.settings`. A probe that still read the
+    old name printed nothing, which the drive read as "model is off" and waited
+    24h for a service that was on. Against old-shaped config the probe must fail
+    loudly: stdout empty and a non-zero return code.
+    """
+    config = tmp_path / "opencode.json"
+    options = {
+        "apiKey": "{env:SOME_KEY}",
+        "baseURL": "http://127.0.0.1:9/v1",
+    }
+    config.write_text(
+        json.dumps(
+            {"model": "p/maker/model-1", "provider": {"p": {"options": options}}}
+        )
+    )
+    env = {"OPENCODE_CONFIG": str(config), "SOME_KEY": "k1"}
+    ask = [shutil.which("node"), "-e", docker_worker._MODEL_ANSWERS_JS]
+    done = subprocess.run(
+        ask, env=env, capture_output=True, text=True, timeout=30, check=False
+    )
+    assert done.stdout.strip() == "", done.stdout
+    assert done.returncode != 0, "old-format config must fail, not print a status"

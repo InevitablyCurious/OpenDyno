@@ -202,7 +202,7 @@ test("BASELINES-BATCH: the current code inputs cover the harness, git, worker/gr
     "worker_image",
     "worker_source_digest",
   ]);
-  assert.equal(current.harness, "opencode@1.18.20", "the harness name@version images/worker/Dockerfile pins");
+  assert.equal(current.harness, "opencode@2.7.0", "the harness name@version images/worker/Dockerfile pins");
   assert.equal(current.source_commit.length, 40, "the full sha, never --short");
   assert.equal(typeof current.source_dirty, "boolean", "dirty is an observed fact, never null");
   assert.deepEqual(current.grader_image.image, "bench-grader:backgammon");

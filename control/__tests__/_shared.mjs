@@ -36,7 +36,7 @@ export const FIXTURE_FP = {
   helper_kind: "lead-waits",
   helper_levels: "1",
   helper_models: "fixture-model",
-  harness_version: "1.18.20",
+  harness_version: "2.7.0",
   scaffold_hash: "s".repeat(64),
   golden_hash: "o".repeat(64),
   worker_image: { image_id: "sha256:fixture", created: "2026-09-01T00:00:00Z" },

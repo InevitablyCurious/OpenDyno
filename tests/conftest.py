@@ -38,6 +38,14 @@ def _a_faked_worker_counts_as_building(monkeypatch):
     monkeypatch.setattr(runner, "_code_state", lambda worktree: str(next(reads)))
 
 
+@pytest.fixture(autouse=True)
+def _no_wait_for_the_second_look(monkeypatch):
+    """The turn-end rule looks twice before a turn counts as over. Without the pause here."""
+    from harness.adapters.challenge import serve
+
+    monkeypatch.setattr(serve, "BACKGROUND_SETTLE_CONFIRM_S", 0.0)
+
+
 # The proxy's bench rows as `GET /v1/models` serves them (captured 2026-09-17).
 PROXY_BENCH_ROWS = [
     {

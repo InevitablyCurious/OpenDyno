@@ -255,8 +255,8 @@ def check_serve_drive_image(c: Check) -> None:
 def check_attach_client(c: Check) -> None:
     """Does the board's terminal mirror have an attach client of the worker's version?
 
-    The mirror runs `opencode attach` on the host. The host's own opencode is the
-    operator's (2.x dropped `attach`), so the bench installs its own. Not
+    The mirror runs `opencode --server` on the host. The host's own opencode is
+    the operator's (2.x dropped `attach`), so the bench installs its own. Not
     blocking: the mirror is a view; the run and its measurement never use it.
     """
     if str(REPO) not in sys.path:

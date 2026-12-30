@@ -3,7 +3,7 @@
 A variant enters the benchmark as an opencode plugin baked into the worker
 image. Listing it in a cell's opencode.json is what switches the variant on, so only a
 variant-B cell lists it — and it is the ONLY plugin listed: a variant-A cell's config
-carries no ``plugin`` key at all, because the harness compacts the build itself
+carries no ``plugins`` entry at all, because the harness compacts the build itself
 (``ServeClient.summarize``) and no worker plugin is involved.
 """
 
@@ -41,13 +41,13 @@ def _config(**kwargs) -> dict:
 
 def test_without_a_plugin_entry_no_plugin_is_listed_at_all() -> None:
     config = _config()
-    assert "plugin" not in config
+    assert "plugins" not in config
     assert "mcp" not in config
 
 
 def test_with_a_plugin_entry_the_variant_plugin_is_listed_alone() -> None:
     config = _config(plugin_entry=ENTRY)
-    assert config["plugin"] == [ENTRY]
+    assert config["plugins"] == [ENTRY]
     assert "mcp" not in config
 
 
@@ -71,9 +71,9 @@ def test_only_a_variant_b_cell_lists_the_baked_plugin(
         (worker_config_host_dir(worktree) / "opencode.json").read_text()
     )
     if listed:
-        assert written["plugin"] == [ENTRY]
+        assert written["plugins"] == [ENTRY]
     else:
-        assert "plugin" not in written, "a variant-A cell lists no plugin at all"
+        assert "plugins" not in written, "a variant-A cell lists no plugin at all"
 
 
 def _inspect_returning(monkeypatch, stdout: str, returncode: int = 0) -> None:

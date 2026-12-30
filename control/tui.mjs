@@ -1,15 +1,18 @@
-// TUI MIRROR — read-only capture of an `opencode attach` screen.
+// TUI MIRROR — read-only capture of a board cell's opencode screen.
 //
 // opencode has no endpoint that returns the rendered screen, so this runs
-// `opencode attach` in a pseudo-terminal and interprets what it paints. Strictly
-// read-only: nothing is ever written to the PTY (a keystroke could submit a
-// prompt or abort a live cell). A second attach is a second client with its own
-// scroll position, not a screen-share. The TUI uses only SGR (colour) and CUP
-// (cursor position) in practice, so a small cell-grid emulator suffices;
-// unimplemented sequences are skipped, never printed. The capture starts on
-// demand and stops itself when nothing has polled it for a while.
+// `opencode --server <url> --session <id>` in a pseudo-terminal and interprets
+// what it paints. Strictly read-only: nothing is ever written to the PTY (a
+// keystroke could submit a prompt or abort a live cell). A second client is a
+// second view with its own scroll position, not a screen-share. The capture
+// runs under a throw-away HOME/XDG of its own, so it can never touch the
+// operator's opencode database. Unimplemented sequences are skipped, never
+// printed. The capture starts on demand and stops itself when nothing has
+// polled it for a while.
 
 import { spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -46,9 +49,10 @@ export const TUI_RETRY_DELAYS_MS = [2000, 4000, 8000, 16000, 30000];
  */
 export const MAX_CAPTURES = 16;
 
-// The bench's own attach client, at the worker's pinned opencode version
+// The bench's own opencode client, at the worker's pinned version
 // (scripts/install_attach_client.py). Never the host's `opencode`: that is the
-// operator's, upgraded on its own schedule, and 2.x has no `attach` at all.
+// operator's, upgraded on its own schedule, and 2.x has no `attach` at all —
+// it connects with `opencode --server <url> --session <id>`.
 const DEFAULT_ATTACH_BIN = join(
   dirname(fileURLToPath(import.meta.url)), "..", ".attach-client", "opencode",
 );
@@ -56,7 +60,7 @@ const DEFAULT_ATTACH_BIN = join(
 // ── the screen ───────────────────────────────────────────────────────────────
 
 /** A cursor-addressable cell grid, style per cell (CUP can paint anywhere). */
-class Screen {
+export class Screen {
   constructor(rows = TUI_ROWS, cols = TUI_COLS) {
     this.rows = rows;
     this.cols = cols;
@@ -66,6 +70,8 @@ class Screen {
     this.bg = null;
     this.bold = false;
     this.dirty = true;
+    this.scrollTop = 0;
+    this.scrollBottom = rows - 1;
     this.cells = new Array(rows * cols);
     this.clear();
   }
@@ -75,6 +81,87 @@ class Screen {
       this.cells[i] = { ch: " ", fg: null, bg: null, bold: false };
     }
     this.dirty = true;
+  }
+
+  blankRow(row) {
+    const base = row * this.cols;
+    for (let c = 0; c < this.cols; c += 1) {
+      this.cells[base + c] = { ch: " ", fg: null, bg: null, bold: false };
+    }
+  }
+
+  /** Copy a row's cells as fresh objects: cells are mutated in place by put(). */
+  copyRow(dst, src) {
+    const d = dst * this.cols;
+    const s = src * this.cols;
+    for (let c = 0; c < this.cols; c += 1) {
+      this.cells[d + c] = { ...this.cells[s + c] };
+    }
+  }
+
+  insertLines(at, count) {
+    if (at < this.scrollTop || at > this.scrollBottom) return;
+    const n = Math.max(1, Math.min(count, this.scrollBottom - at + 1));
+    for (let r = this.scrollBottom; r >= at + n; r -= 1) this.copyRow(r, r - n);
+    for (let r = at; r < at + n; r += 1) this.blankRow(r);
+    this.dirty = true;
+  }
+
+  deleteLines(at, count) {
+    if (at < this.scrollTop || at > this.scrollBottom) return;
+    const n = Math.max(1, Math.min(count, this.scrollBottom - at + 1));
+    for (let r = at; r <= this.scrollBottom - n; r += 1) this.copyRow(r, r + n);
+    for (let r = this.scrollBottom - n + 1; r <= this.scrollBottom; r += 1) this.blankRow(r);
+    this.dirty = true;
+  }
+
+  scrollUp(count) {
+    const top = this.scrollTop;
+    const bottom = this.scrollBottom;
+    const n = Math.max(1, Math.min(count, bottom - top + 1));
+    for (let r = top; r <= bottom - n; r += 1) this.copyRow(r, r + n);
+    for (let r = bottom - n + 1; r <= bottom; r += 1) this.blankRow(r);
+    this.dirty = true;
+  }
+
+  scrollDown(count) {
+    const top = this.scrollTop;
+    const bottom = this.scrollBottom;
+    const n = Math.max(1, Math.min(count, bottom - top + 1));
+    for (let r = bottom; r >= top + n; r -= 1) this.copyRow(r, r - n);
+    for (let r = top; r < top + n; r += 1) this.blankRow(r);
+    this.dirty = true;
+  }
+
+  insertChars(count) {
+    if (this.row < 0 || this.row >= this.rows) return;
+    const n = Math.max(1, Math.min(count, this.cols - this.col));
+    const base = this.row * this.cols;
+    for (let c = this.cols - 1; c >= this.col + n; c -= 1) {
+      this.cells[base + c] = { ...this.cells[base + c - n] };
+    }
+    for (let c = this.col; c < this.col + n; c += 1) {
+      this.cells[base + c] = { ch: " ", fg: null, bg: null, bold: false };
+    }
+    this.dirty = true;
+  }
+
+  deleteChars(count) {
+    if (this.row < 0 || this.row >= this.rows) return;
+    const n = Math.max(1, Math.min(count, this.cols - this.col));
+    const base = this.row * this.cols;
+    for (let c = this.col; c < this.cols - n; c += 1) {
+      this.cells[base + c] = { ...this.cells[base + c + n] };
+    }
+    for (let c = this.cols - n; c < this.cols; c += 1) {
+      this.cells[base + c] = { ch: " ", fg: null, bg: null, bold: false };
+    }
+    this.dirty = true;
+  }
+
+  /** Cursor rows moved by relative sequences stay inside the scroll region. */
+  clampRow(row) {
+    return Math.max(this.scrollTop, Math.min(this.scrollBottom, row));
   }
 
   put(ch) {
@@ -120,7 +207,7 @@ class Screen {
  * Feed bytes, mutate the screen. A PTY read can split an escape sequence, so a
  * partial one is kept for the next chunk.
  */
-class AnsiParser {
+export class AnsiParser {
   constructor(screen) {
     this.s = screen;
     this.pending = "";
@@ -161,8 +248,9 @@ class AnsiParser {
         continue;
       }
 
-      // OSC/DCS/APC (terminated by BEL or ST) paint nothing: discard.
-      if (next === "]" || next === "P" || next === "_" || next === "^") {
+      // OSC/DCS/SOS/PM/APC (terminated by BEL or ST) paint nothing: discard.
+      // Kitty graphics use APC (`ESC _ G ... ST`), so this drops them whole.
+      if (next === "]" || next === "P" || next === "X" || next === "_" || next === "^") {
         const rest = buf.slice(i);
         const end = /\x07|\x1b\\/.exec(rest);
         if (!end) { this.pending = rest; return; }
@@ -195,8 +283,9 @@ class AnsiParser {
 
   csi(params, final) {
     const s = this.s;
-    // DEC private modes paint nothing.
-    if (params.startsWith("?")) return;
+    // DEC private (`?`), modifyOtherKeys (`>4;0m`/`>4;1m`), `=` and `<` forms
+    // paint nothing — never feed them to sgr().
+    if (params.startsWith("?") || params.startsWith(">") || params.startsWith("<") || params.startsWith("=")) return;
     const nums = params.split(";").map((x) => (x === "" ? null : Number.parseInt(x, 10)));
     const n = (idx, dflt) => (Number.isFinite(nums[idx]) ? nums[idx] : dflt);
 
@@ -205,12 +294,34 @@ class AnsiParser {
         s.row = n(0, 1) - 1;
         s.col = n(1, 1) - 1;
         return;
-      case "A": s.row = Math.max(0, s.row - n(0, 1)); return;
-      case "B": s.row = Math.min(s.rows - 1, s.row + n(0, 1)); return;
+      case "A": s.row = s.clampRow(s.row - n(0, 1)); return;
+      case "B": s.row = s.clampRow(s.row + n(0, 1)); return;
       case "C": s.col = Math.min(s.cols - 1, s.col + n(0, 1)); return;
       case "D": s.col = Math.max(0, s.col - n(0, 1)); return;
+      case "E": s.row = s.clampRow(s.row + n(0, 1)); s.col = 0; return; // CNL
+      case "F": s.row = s.clampRow(s.row - n(0, 1)); s.col = 0; return; // CPL
       case "G": s.col = n(0, 1) - 1; return;
       case "d": s.row = n(0, 1) - 1; return;
+      case "L": s.insertLines(s.row, n(0, 1)); return; // IL
+      case "M": s.deleteLines(s.row, n(0, 1)); return; // DL
+      case "S": s.scrollUp(n(0, 1)); return; // SU
+      case "T": s.scrollDown(n(0, 1)); return; // SD
+      case "@": s.insertChars(n(0, 1)); return; // ICH
+      case "P": s.deleteChars(n(0, 1)); return; // DCH
+      case "r": { // DECSTBM — set scroll region, cursor homes to its top
+        const top = n(0, 1);
+        const bottom = n(1, s.rows);
+        if (top >= 1 && bottom > top && bottom <= s.rows) {
+          s.scrollTop = top - 1;
+          s.scrollBottom = bottom - 1;
+        } else {
+          s.scrollTop = 0;
+          s.scrollBottom = s.rows - 1;
+        }
+        s.row = s.scrollTop;
+        s.col = 0;
+        return;
+      }
       case "J": { // ED
         const mode = n(0, 0);
         if (mode === 2 || mode === 3) { s.clear(); return; }
@@ -298,6 +409,49 @@ function xterm256(i) {
   return rgb(g, g, g);
 }
 
+// ── the mirror's isolated home ───────────────────────────────────────────────
+
+/**
+ * A throw-away home for one capture, in the system's temp folder. NEVER the
+ * operator's own: opencode opened there would convert their database for good.
+ * Holds a minimal opencode config (2.7.0 breaks on an empty OPENCODE_CONFIG_DIR).
+ */
+export function makeMirrorHome() {
+  const home = mkdtempSync(join(tmpdir(), "opendyno-mirror-"));
+  mkdirSync(join(home, "opencode"));
+  writeFileSync(join(home, "opencode", "opencode.json"), "{}\n");
+  return home;
+}
+
+/** Env for the isolated mirror: HOME + XDG + a NON-EMPTY OPENCODE_CONFIG_DIR. */
+export function mirrorEnv(home, password) {
+  return {
+    HOME: home,
+    XDG_CONFIG_HOME: join(home, ".config"),
+    XDG_DATA_HOME: join(home, ".local", "share"),
+    XDG_CACHE_HOME: join(home, ".cache"),
+    XDG_STATE_HOME: join(home, ".local", "state"),
+    OPENCODE_CONFIG_DIR: join(home, "opencode"),
+    OPENCODE_PASSWORD: password,
+    OPENCODE_SERVER_PASSWORD: password,
+  };
+}
+
+/** The `sh -c` inner command: stty size, then exec the 2.x client at the URL. */
+export function mirrorCommand(bin, serveUrl, sessionId) {
+  return (
+    `stty rows ${TUI_ROWS} cols ${TUI_COLS} 2>/dev/null; ` +
+    `exec ${shQuote(bin)} --server ${shQuote(serveUrl)} --session ${shQuote(sessionId)}`
+  );
+}
+
+/** Keep a password out of any status/error string the board can see. */
+function maskSecret(text, secret) {
+  const s = String(text ?? "");
+  if (!secret) return s;
+  return s.split(secret).join("***");
+}
+
 // ── the capture ──────────────────────────────────────────────────────────────
 
 /**
@@ -305,10 +459,14 @@ function xterm256(i) {
  * idle timer that stops it.
  */
 class Capture {
-  constructor({ sessionId, serveUrl, bin }) {
+  constructor({ sessionId, serveUrl, password, bin }) {
     this.sessionId = sessionId;
     this.serveUrl = serveUrl;
+    this.password = password;
     this.bin = bin;
+    this.home = null;
+    this.command = null;
+    this.env = null;
     this.screen = new Screen();
     this.parser = new AnsiParser(this.screen);
     this.child = null;
@@ -346,31 +504,44 @@ class Capture {
 
   start() {
     if (this.child) return;
-    // A fresh attach is not detached.
+    // A fresh capture is not detached.
     this.detached = false;
     // `script -q /dev/null <cmd>` gives a PTY without a native dependency; the
     // child's stdin is ignored, so nothing can reach the session. The PTY size must
     // be set inside it with `stty` before exec: apps read the size via ioctl, not
     // from COLUMNS/LINES (kept anyway, harmlessly), and without stty the PTY is 80×24.
-    const inner =
-      `stty rows ${TUI_ROWS} cols ${TUI_COLS} 2>/dev/null; ` +
-      `exec ${shQuote(this.bin)} attach ${shQuote(this.serveUrl)} --session ${shQuote(this.sessionId)}`;
+    const secret = this.password;
+    let home;
+    try {
+      home = makeMirrorHome();
+    } catch (err) {
+      this.error = maskSecret(`could not prepare mirror home: ${String(err?.message ?? err)}`, secret);
+      return;
+    }
+    const dropHome = () => rmSync(home, { recursive: true, force: true });
+    this.home = home;
+    const inner = mirrorCommand(this.bin, this.serveUrl, this.sessionId);
     const argv = ["-q", "/dev/null", "sh", "-c", inner];
+    const env = {
+      ...process.env,
+      ...mirrorEnv(home, secret),
+      TERM: "xterm-256color",
+      COLUMNS: String(TUI_COLS),
+      LINES: String(TUI_ROWS),
+      // Stop the client adapting to the terminal it thinks it has.
+      NO_COLOR: "",
+      CI: "",
+    };
+    this.command = inner;
+    this.env = env;
     try {
       this.child = spawn("script", argv, {
         stdio: ["ignore", "pipe", "pipe"],
-        env: {
-          ...process.env,
-          TERM: "xterm-256color",
-          COLUMNS: String(TUI_COLS),
-          LINES: String(TUI_ROWS),
-          // Stop the client adapting to the terminal it thinks it has.
-          NO_COLOR: "",
-          CI: "",
-        },
+        env,
       });
     } catch (err) {
-      this.error = `could not spawn capture: ${String(err?.message ?? err)}`;
+      this.error = maskSecret(`could not spawn capture: ${String(err?.message ?? err)}`, secret);
+      dropHome();
       return;
     }
 
@@ -384,12 +555,16 @@ class Capture {
     // stderr is for diagnosis only, never screen content.
     this.child.stderr.on("data", (chunk) => {
       const s = chunk.toString("utf8").trim();
-      if (s) this.error = s.slice(0, 300);
+      if (s) this.error = maskSecret(s.slice(0, 300), secret);
     });
-    this.child.on("error", (err) => { this.error = String(err?.message ?? err); });
+    this.child.on("error", (err) => {
+      this.error = maskSecret(String(err?.message ?? err), secret);
+      dropHome();
+    });
     this.child.on("exit", (code, signal) => {
       this.exited = { code, signal: signal ?? null, at: Date.now() };
       this.child = null;
+      dropHome();
     });
   }
 
@@ -491,11 +666,12 @@ export class TuiMirror {
    * Poll a frame of the cell identified by `key` (its address,
    * `<run_dir>::<sequence_index>`), starting its capture if needed. Polling is
    * the keepalive. `serveUrl` is that cell's own serve URL, from its
-   * cell.start record; with none there is nothing to attach to, and it says so.
+   * cell.start record, and `password` the one its serve asks for; with either
+   * missing there is nothing to attach to, and it says so.
    */
-  pollFor(key, sessionId, serveUrl) {
+  pollFor(key, sessionId, serveUrl, password) {
     const runId = key;
-    if (!sessionId || !serveUrl) {
+    if (!sessionId || !serveUrl || !password) {
       return {
         running: false,
         cell: key ?? null,
@@ -503,7 +679,9 @@ export class TuiMirror {
         frame: null,
         reason: !sessionId
           ? "no session observed yet — the mirror attaches once the cell has started its session"
-          : "the cell has not published its serve address yet",
+          : !serveUrl
+            ? "the cell has not published its serve address yet"
+            : "the cell has not published its serve password yet",
       };
     }
 
@@ -519,6 +697,7 @@ export class TuiMirror {
       capture = new Capture({
         sessionId,
         serveUrl,
+        password,
         bin: this.bin,
       });
       this.captures.set(runId, capture);

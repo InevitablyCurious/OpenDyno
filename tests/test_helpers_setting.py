@@ -152,31 +152,45 @@ def _worker_config(**kwargs: object) -> dict[str, Any]:
     return build_worker_opencode_config(**fields)  # type: ignore[arg-type]
 
 
-def test_helpers_off_keeps_task_deny_and_session_header() -> None:
+def _rule(config: dict[str, Any], action: str, resource: str = "*") -> dict[str, Any]:
+    matches = [
+        rule
+        for rule in config["permissions"]
+        if rule["action"] == action and rule["resource"] == resource
+    ]
+    assert matches, f"no permission rule for {action!r}/{resource!r}"
+    return matches[0]
+
+
+def test_helpers_off_denies_subagent_with_no_session_header() -> None:
     config = _worker_config()
-    assert config["permission"]["task"] == "deny"
+    assert _rule(config, "subagent")["effect"] == "deny"
     assert "subagent_depth" not in config
-    model_block = config["provider"]["local-llm-proxy"]["models"][
+    model_block = config["providers"]["local-llm-proxy"]["models"][
         "qwen3.6-35b-a3b-bench"
     ]
-    assert model_block["headers"] == {"X-Session-Id": "ses_lead"}
+    # 2.7.0 sends its own per-session x-session-id; the config carries no
+    # fixed X-Session-Id header (helpers off or on).
+    assert "headers" not in model_block
 
 
-def test_helpers_on_asks_task_with_no_depth_cap_and_no_session_header() -> None:
+def test_helpers_on_asks_subagent_with_no_depth_cap_and_no_session_header() -> None:
     config = _worker_config(helpers=3)
-    # helpers on = task asks (opencode's permission queue) so the live helper
-    # gate admits at most BENCH_HELPERS at once; "allow" would start them all.
-    assert config["permission"]["task"] == "ask"
+    # helpers on = subagent asks (opencode's permission queue) so the live
+    # helper gate admits at most BENCH_HELPERS at once; "allow" would start
+    # them all.
+    assert _rule(config, "subagent")["effect"] == "ask"
     # Helpers may start helpers: no subagent_depth cap — HelperGate counts
     # helpers at every level and is the concurrency authority.
     assert "subagent_depth" not in config
-    model_block = config["provider"]["local-llm-proxy"]["models"][
+    model_block = config["providers"]["local-llm-proxy"]["models"][
         "qwen3.6-35b-a3b-bench"
     ]
     assert "headers" not in model_block
     # No agent gets a model of its own: a helper uses the model its setup gives
     # it, defaulting to the lead's.
     assert "agent" not in config
+    assert "agents" not in config
     # The background helpers variables must never be set while helpers are on.
     dumped = json.dumps(config)
     assert "OPENCODE_EXPERIMENTAL_BACKGROUND_SUBAGENTS" not in dumped
@@ -184,11 +198,26 @@ def test_helpers_on_asks_task_with_no_depth_cap_and_no_session_header() -> None:
 
 
 def test_helpers_on_keeps_every_other_permission_ban() -> None:
-    off = _worker_config()["permission"]
-    on = _worker_config(helpers=2)["permission"]
-    for key in ("external_directory", "bash", "edit", "doom_loop", "question"):
-        assert on[key] == off[key]
-    assert on["*"] == off["*"] == "allow"
+    off = _worker_config()["permissions"]
+    on = _worker_config(helpers=2)["permissions"]
+    off_other = [rule for rule in off if rule["action"] != "subagent"]
+    on_other = [rule for rule in on if rule["action"] != "subagent"]
+    assert on_other == off_other
+    denies = {
+        (rule["action"], rule["resource"]) for rule in on if rule["effect"] == "deny"
+    }
+    assert {
+        ("external_directory", "*"),
+        ("shell", "*/grader*"),
+        ("shell", "*/golden*"),
+        ("shell", "*report.mjs*"),
+        ("shell", "*run.mjs*"),
+        ("edit", "*opencode.json"),
+        ("doom_loop", "*"),
+        ("question", "*"),
+        ("websearch", "*"),
+    } <= denies
+    assert {"action": "*", "resource": "*", "effect": "allow"} in on
 
 
 # ── cell_fingerprint ────────────────────────────────────────────────────────

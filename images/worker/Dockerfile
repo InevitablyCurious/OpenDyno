@@ -35,7 +35,7 @@ FROM ${SIDECAR_CONTEXT} AS sidecar-source
 
 FROM node:22.23.4-bookworm-slim@sha256:de170b39439eb0e5a3444ad7d60b015614a381e10fecae2e30ec9e735122f38d
 
-ARG OPENCODE_VERSION=1.18.20
+ARG OPENCODE_VERSION=2.7.0
 ARG PLAYWRIGHT_VERSION=1.64.1
 
 ENV DEBIAN_FRONTEND=noninteractive \
@@ -55,7 +55,7 @@ RUN set -eux; \
     rm -rf /var/lib/apt/lists/*
 
 RUN set -eux; \
-    npm i -g "opencode-ai@${OPENCODE_VERSION}"; \
+    npm i -g "@opencode/cli@${OPENCODE_VERSION}"; \
     npm i -g "@ai-sdk/openai-compatible@3.0.40"; \
     opencode --version
 

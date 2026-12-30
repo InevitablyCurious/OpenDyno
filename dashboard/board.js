@@ -269,9 +269,7 @@ import { setRouterDraft } from "./panels/routers.js";
 import {
   debounced,
   graderWorkerTarget,
-  requireTodosOn,
   setGraderWorkerTarget,
-  setRequireTodos,
 } from "./panels/switches.js";
 import {
   openTools,
@@ -532,7 +530,7 @@ export function followActiveCell(b, repaint) {
 }
 
 function onClick(e) {
-  const t = e.target.closest("[data-kind],[data-clearkinds],[data-feedtab],[data-bsource],[data-blevel],[data-bclear],#evjump,[data-tui-detach],[data-tui-detach-yes],[data-tui-cancel],[data-create-open],[data-create-cancel],[data-create-scrim],[data-create-next],[data-create-back],[data-create-kind],[data-create-challenge],[data-create-model],[data-create-baseline-continue],[data-create-accept],[data-baseline-expand],[data-superseded-toggle],[data-run-baseline],[data-feed-copy],[data-reset-open],[data-reset-confirm],[data-reset-cancel],[data-reset-scrim],[data-restore-open],[data-restore-pick],[data-restore-confirm],[data-restore-back],[data-restore-cancel],[data-restore-scrim],[data-preflight-fix],[data-tools-open],[data-tools-close],[data-tools-scrim],[data-tool-detail],[data-tool-run],[data-archive-historical],[data-router-save],[data-stop-open],[data-stop-confirm],[data-stop-cancel],[data-devmode-set],[data-requiretodos-set],[data-gradertarget-set],[data-cell-pick]");
+  const t = e.target.closest("[data-kind],[data-clearkinds],[data-feedtab],[data-bsource],[data-blevel],[data-bclear],#evjump,[data-tui-detach],[data-tui-detach-yes],[data-tui-cancel],[data-create-open],[data-create-cancel],[data-create-scrim],[data-create-next],[data-create-back],[data-create-kind],[data-create-challenge],[data-create-model],[data-create-baseline-continue],[data-create-accept],[data-baseline-expand],[data-superseded-toggle],[data-run-baseline],[data-feed-copy],[data-reset-open],[data-reset-confirm],[data-reset-cancel],[data-reset-scrim],[data-restore-open],[data-restore-pick],[data-restore-confirm],[data-restore-back],[data-restore-cancel],[data-restore-scrim],[data-preflight-fix],[data-tools-open],[data-tools-close],[data-tools-scrim],[data-tool-detail],[data-tool-run],[data-archive-historical],[data-router-save],[data-stop-open],[data-stop-confirm],[data-stop-cancel],[data-devmode-set],[data-gradertarget-set],[data-cell-pick]");
   if (!t) return;
 
   if (t.dataset.feedtab) { setFeedTab(t.dataset.feedtab); render(); return; }
@@ -615,8 +613,6 @@ function onClick(e) {
 
   if (t.dataset.routerSave) { void doSaveRouterKey(t.dataset.routerSave); return; }
 
-  // REQUIRE TODOS — a preference for this browser, sent with the next launch.
-
   // Debounced: a switch is a thing people double-tap.
 
   // MACHINE SHARE — how much of the grading machine to use. Changes how long
@@ -627,19 +623,6 @@ function onClick(e) {
     render();
     return;
   }
-
-  if (t.dataset.requiretodosSet) {
-
-    if (debounced("requiretodos")) return;
-
-    setRequireTodos(t.dataset.requiretodosSet === "on");
-
-    render();
-
-    return;
-
-  }
-
 
   if (t.dataset.devmodeSet) {
 

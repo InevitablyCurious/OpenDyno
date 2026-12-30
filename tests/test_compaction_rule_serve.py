@@ -13,8 +13,8 @@ configured compaction line BEFORE any prompt goes out:
   failure, never sending the message.
 
 The two-compactions-before-grade rule counts ONLY the engine's OWN unasked
-compactions (``session.compacted`` events on the wait's DeltaCounter), never
-OpenDyno's asked ``summarize``. Shared fakes: tests/_serve_drive_fakes.py.
+compactions (``session.compaction.ended`` events on the wait's DeltaCounter),
+never OpenDyno's asked ``compact``. Shared fakes: tests/_serve_drive_fakes.py.
 """
 
 from __future__ import annotations
@@ -28,6 +28,8 @@ import pytest
 import harness.adapters.challenge.serve as serve_mod
 import harness.adapters.opencode_harness as opencode_mod
 from harness.adapters.challenge.exceptions import CompactionFailureError
+from harness.compaction_driver import CompactionOutcome, compact_with_retry
+from harness.harness_contract import CompactResult
 from harness.live_stream import LiveStream
 from harness.serve_client import ServeClient, ServeClientError
 from tests._serve_drive_fakes import (
@@ -44,10 +46,12 @@ _OVER_LINE = 200_000
 
 
 def _assistant_with_tokens(total: int) -> dict[str, Any]:
-    """A finished assistant message carrying the size opencode persisted."""
+    """A finished assistant message carrying the size opencode 2.7.0 persisted."""
     return {
-        "info": {"role": "assistant", "finish": "stop", "tokens": {"total": total}},
-        "parts": [],
+        "type": "assistant",
+        "finish": "stop",
+        "tokens": {"total": total},
+        "content": [],
     }
 
 
@@ -98,7 +102,7 @@ def _script_clean_drive(client: _FakeServeClient) -> None:
 
 
 def test_compacts_before_send_when_over_line(tmp_path: Path) -> None:
-    """Over the line -> summarize BEFORE send_prompt, and the live record
+    """Over the line -> compact BEFORE send_prompt, and the live record
     says who/status/size_before/line/duration_ms."""
     runner = _make_runner(tmp_path, compact_line=70)
     client = _FakeServeClient()
@@ -108,11 +112,9 @@ def test_compacts_before_send_when_over_line(tmp_path: Path) -> None:
     stats, live_path = _drive(runner, client, tmp_path)
 
     assert stats.exit_code == 0
-    assert client.summarize_calls == [
-        ("ses_rule", "local-llm-proxy", "qwen3.6-35b-a3b-bench", False)
-    ]
+    assert client.compact_calls == ["ses_rule"]
     seq = client.call_sequence
-    assert seq.index("summarize") < seq.index("send_prompt"), (
+    assert seq.index("compact") < seq.index("send_prompt"), (
         f"the compaction must precede the send, got {seq}"
     )
 
@@ -157,7 +159,7 @@ def test_no_compaction_under_or_at_line(
     stats, live_path = _drive(runner, client, tmp_path)
 
     assert stats.exit_code == 0
-    assert client.summarize_calls == []
+    assert client.compact_calls == []
     assert len(client.sent_prompts) == 1, "the prompt still goes out"
     assert _compaction_rows(live_path) == []
 
@@ -173,7 +175,7 @@ def test_off_never_compacts(tmp_path: Path) -> None:
     stats, live_path = _drive(runner, client, tmp_path)
 
     assert stats.exit_code == 0
-    assert client.summarize_calls == []
+    assert client.compact_calls == []
     assert len(client.sent_prompts) == 1
     assert _compaction_rows(live_path) == []
 
@@ -187,13 +189,10 @@ def test_off_never_compacts(tmp_path: Path) -> None:
         [],
         [
             {
-                "info": {
-                    "role": "assistant",
-                    "summary": True,
-                    "finish": "stop",
-                    "tokens": {"total": 250_000},
-                },
-                "parts": [],
+                "type": "compaction",
+                "status": "completed",
+                "reason": "manual",
+                "time": {"created": 1_000, "completed": 251_000},
             }
         ],
     ],
@@ -209,7 +208,7 @@ def test_unknown_size_sends(tmp_path: Path, preloaded: list[dict[str, Any]]) -> 
     stats, live_path = _drive(runner, client, tmp_path)
 
     assert stats.exit_code == 0
-    assert client.summarize_calls == []
+    assert client.compact_calls == []
     assert len(client.sent_prompts) == 1
     assert _compaction_rows(live_path) == []
 
@@ -226,7 +225,7 @@ def test_broken_contract_stops_run(tmp_path: Path) -> None:
         _drive(runner, client, tmp_path)
 
     assert excinfo.value.reason == "turn_size_missing"
-    assert client.summarize_calls == []
+    assert client.compact_calls == []
     assert client.sent_prompts == [], "the prompt must never be sent"
 
 
@@ -238,15 +237,15 @@ def test_compaction_retry_then_success(tmp_path: Path) -> None:
     runner = _make_runner(tmp_path, compact_line=70)
     client = _FakeServeClient()
     client._messages.append(_assistant_with_tokens(_OVER_LINE))
-    client.summarize_failures = [ServeClientError("first summarize failed")]
+    client.compact_failures = [ServeClientError("first compact failed")]
     _script_clean_drive(client)
 
     stats, live_path = _drive(runner, client, tmp_path)
 
     assert stats.exit_code == 0
-    assert len(client.summarize_calls) == 2, "one failure, one retry"
+    assert len(client.compact_calls) == 2, "one failure, one retry"
     # The failed one is aborted first, so the second doesn't join its loop.
-    assert client.call_sequence[:3] == ["summarize", "abort", "summarize"]
+    assert client.call_sequence[:3] == ["compact", "abort", "compact"]
     rows = _compaction_rows(live_path)
     assert len(rows) == 1
     assert rows[0]["status"] == "done"
@@ -260,9 +259,9 @@ def test_compaction_fails_twice_aborts_run(tmp_path: Path) -> None:
     runner = _make_runner(tmp_path, compact_line=70)
     client = _FakeServeClient()
     client._messages.append(_assistant_with_tokens(_OVER_LINE))
-    client.summarize_failures = [
-        ServeClientError("first summarize failed"),
-        ServeClientError("second summarize failed"),
+    client.compact_failures = [
+        ServeClientError("first compact failed"),
+        ServeClientError("second compact failed"),
     ]
     _script_clean_drive(client)
 
@@ -271,12 +270,9 @@ def test_compaction_fails_twice_aborts_run(tmp_path: Path) -> None:
 
     assert excinfo.value.reason == "compaction_failed"
     assert str(excinfo.value) == "compaction_failed"
-    assert (
-        client.summarize_calls
-        == [("ses_rule", "local-llm-proxy", "qwen3.6-35b-a3b-bench", False)] * 2
-    )
+    assert client.compact_calls == ["ses_rule"] * 2
     assert client.sent_prompts == [], "a failed compaction never sends"
-    assert client.call_sequence == ["summarize", "abort"] * 2
+    assert client.call_sequence == ["compact", "abort"] * 2
 
     live_path = tmp_path / "live.jsonl"
     rows = _compaction_rows(live_path)
@@ -288,6 +284,66 @@ def test_compaction_fails_twice_aborts_run(tmp_path: Path) -> None:
     assert isinstance(rows[0]["duration_ms"], int) and rows[0]["duration_ms"] >= 0
 
 
+# ── NOTHING TO COMPACT IS A NO-OP, NOT A FAILURE ───────────────────────────
+
+
+class _ScriptedCompactHarness:
+    """A minimal harness whose compact() answers from a script."""
+
+    def __init__(self, results: list[CompactResult | Exception]) -> None:
+        self.results = list(results)
+        self.compact_calls: list[str] = []
+
+    def compact(self, session: str) -> CompactResult:
+        self.compact_calls.append(session)
+        result = self.results.pop(0)
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+
+def test_compact_with_retry_does_not_retry_nothing_to_compact():
+    """A no-op compaction is terminal-success: 1 compact() call, 0 retries."""
+    harness = _ScriptedCompactHarness(
+        [CompactResult("nothing_to_compact", "nothing to compact", _OVER_LINE)]
+    )
+    outcome = compact_with_retry(harness, "ses_rule")
+    assert outcome == CompactionOutcome(
+        "nothing_to_compact", 1, "nothing to compact", _OVER_LINE
+    )
+    assert harness.compact_calls == ["ses_rule"]
+
+
+def test_compact_with_retry_retries_a_real_failure_once():
+    """A real failed compaction is still retried exactly once."""
+    harness = _ScriptedCompactHarness(
+        [
+            CompactResult(
+                "failed",
+                "Compaction summary did not match the required template",
+                _OVER_LINE,
+            ),
+            CompactResult("completed", "", _OVER_LINE),
+        ]
+    )
+    outcome = compact_with_retry(harness, "ses_rule")
+    assert outcome == CompactionOutcome("completed", 2, "", _OVER_LINE)
+    assert harness.compact_calls == ["ses_rule", "ses_rule"]
+
+
+def test_compact_with_retry_stops_after_two_real_failures():
+    """Never more than one retry: two real failures end failed at attempts=2."""
+    harness = _ScriptedCompactHarness(
+        [
+            CompactResult("failed", "first failed", _OVER_LINE),
+            CompactResult("failed", "second failed", _OVER_LINE),
+        ]
+    )
+    outcome = compact_with_retry(harness, "ses_rule")
+    assert outcome == CompactionOutcome("failed", 2, "second failed", _OVER_LINE)
+    assert harness.compact_calls == ["ses_rule", "ses_rule"]
+
+
 # ── TWO SELF COMPACTIONS BEFORE A GRADE ────────────────────────────────────
 
 
@@ -295,7 +351,7 @@ def test_two_self_compactions_end_turn_one_does_not() -> None:
     """ONE self-compaction is healthy recovery; TWO before a grade is stuck.
 
     ``_compaction_abort_due`` reads the wait's DeltaCounter (the engine's own
-    ``session.compacted`` events); OpenDyno's asked summarize runs between
+    ``session.compaction.ended`` events); OpenDyno's asked compact runs between
     waits and can never be counted here.
     """
     assert ServeClient._compaction_abort_due(lambda: 0) is False
@@ -318,10 +374,10 @@ def test_no_compaction_after_last_turn(tmp_path: Path) -> None:
 
     assert stats.exit_code == 0
     assert client.call_sequence == [
-        "summarize",
+        "compact",
         "send_prompt",
         "wait_busy",
         "wait_idle_detailed",
     ]
-    assert len(client.summarize_calls) == 1, "exactly the pre-send compaction"
+    assert len(client.compact_calls) == 1, "exactly the pre-send compaction"
     assert len(_compaction_rows(live_path)) == 1

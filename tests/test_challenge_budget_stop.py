@@ -190,10 +190,10 @@ def _patch_fake_docker(monkeypatch: pytest.MonkeyPatch) -> dict[str, int]:
             # completed_compactions_since count it. Empty by default, which
             # keeps every existing budget_stop test's behaviour unchanged.
             self._messages: list[dict[str, Any]] = []
-            # The harness's send-point compaction write, recorded — scriptable
-            # to fail N times first, like the shared fake.
-            self.summarize_calls: list[tuple[str, str, str, bool]] = []
-            self.summarize_failures: list[Exception] = []
+            # The harness's compaction write, recorded — scriptable to fail N
+            # times first, like the shared fake.
+            self.compact_calls: list[str] = []
+            self.compact_failures: list[Exception] = []
 
         def create_session(self, title: str | None = None) -> str:
             return "ses_hermetic"
@@ -202,63 +202,49 @@ def _patch_fake_docker(monkeypatch: pytest.MonkeyPatch) -> dict[str, int]:
         # version and the window conftest's model registry declares for
         # `local-llm-proxy/okp-bench-worker` (262144/32768).
         def health(self) -> dict:
-            return {"healthy": True, "version": "1.18.20"}
+            return {"healthy": True, "version": "2.7.0"}
 
-        def providers(self) -> dict:
-            return {
-                "providers": [
-                    {
-                        "id": "local-llm-proxy",
-                        "models": {
-                            "okp-bench-worker": {
-                                "limit": {"context": 262144, "output": 32768}
-                            }
-                        },
-                    }
-                ],
-                "default": {},
-            }
+        def providers(self) -> list:
+            return [
+                {
+                    "providerID": "local-llm-proxy",
+                    "modelID": "okp-bench-worker",
+                    "limit": {"context": 262144, "output": 32768},
+                }
+            ]
 
         def get_messages(self, session_id: str) -> list[dict[str, Any]]:
             return list(self._messages)
 
         def completed_compactions_since(self, session_id: str, watermark: int) -> int:
-            """Mirror of the real predicate: assistant + summary + finish, no error."""
+            """Mirror of the real predicate: a ``compaction`` message completed."""
             found = 0
             for msg in self._messages[watermark:]:
-                info = msg.get("info") if isinstance(msg, dict) else None
-                if not isinstance(info, dict) or info.get("role") != "assistant":
+                if not isinstance(msg, dict):
                     continue
-                if info.get("summary") is not True:
+                if msg.get("type") != "compaction":
                     continue
-                if not isinstance(info.get("finish"), str) or not info.get("finish"):
-                    continue
-                if info.get("error"):
+                if msg.get("status") != "completed":
                     continue
                 found += 1
             return found
 
-        def summarize(
-            self,
-            session_id: str,
-            *,
-            provider_id: str,
-            model_id: str,
-            auto: bool = False,
-        ) -> None:
+        def compact(self, session_id: str) -> None:
             """Mirror of the harness's send-point write against no real session.
 
             Recorded (with an optional scripted failure) and, on success, the
-            finished-summary message lands on the growable transcript — the
+            finished-compaction message lands on the growable transcript — the
             same receipt ``completed_compactions_since`` counts.
             """
-            self.summarize_calls.append((session_id, provider_id, model_id, auto))
-            if self.summarize_failures:
-                raise self.summarize_failures.pop(0)
+            self.compact_calls.append(session_id)
+            if self.compact_failures:
+                raise self.compact_failures.pop(0)
             self._messages.append(
                 {
-                    "info": {"role": "assistant", "summary": True, "finish": "stop"},
-                    "parts": [],
+                    "type": "compaction",
+                    "status": "completed",
+                    "reason": "manual",
+                    "time": {"created": 1_000, "completed": 251_000},
                 }
             )
 
@@ -947,22 +933,16 @@ def test_serve_session_create_failure_aborts_the_cell(
         # The handshake runs BEFORE create_session, so this client must answer
         # both probes for the cell to reach the session-create failure under test.
         def health(self) -> dict:
-            return {"healthy": True, "version": "1.18.20"}
+            return {"healthy": True, "version": "2.7.0"}
 
-        def providers(self) -> dict:
-            return {
-                "providers": [
-                    {
-                        "id": "local-llm-proxy",
-                        "models": {
-                            "okp-bench-worker": {
-                                "limit": {"context": 262144, "output": 32768}
-                            }
-                        },
-                    }
-                ],
-                "default": {},
-            }
+        def providers(self) -> list:
+            return [
+                {
+                    "providerID": "local-llm-proxy",
+                    "modelID": "okp-bench-worker",
+                    "limit": {"context": 262144, "output": 32768},
+                }
+            ]
 
         def create_session(self, title: str | None = None) -> str:
             raise challenge_mod.ServeClientError("connection refused")

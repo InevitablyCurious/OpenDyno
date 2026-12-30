@@ -28,51 +28,80 @@ _HEADING = re.compile(r"^## (\d+)\. (.+)$")
 
 
 def _make_session_db(db_path: Path, turns: list[tuple[str, list[dict]]]) -> None:
-    """Build a synthetic session DB on the REAL projection schema.
+    """Build a synthetic session DB on the opencode 2.7.0 schema.
 
-    turns: list of (role, [part_dict, ...]) in time order. The projection
-    queries `part JOIN message` ordered by message time/rowid then part
-    time/rowid, so all three tables with their ordering columns must exist.
+    turns: list of (role, [part_dict, ...]) in time order. A user turn's
+    text parts become one `session_message` row of type "user" carrying
+    `data.text` (user messages have NO parts); an assistant turn's parts
+    become `session_part` rows ordered by `ordinal` under an "assistant"
+    `session_message` row. All three tables (session_v2, session_message,
+    session_part) with their ordering columns must exist.
     """
     conn = sqlite3.connect(db_path)
     try:
         conn.execute(
-            "CREATE TABLE session ("
+            "CREATE TABLE session_v2 ("
             "id TEXT PRIMARY KEY, time_created INTEGER, directory TEXT)"
         )
         conn.execute(
-            "CREATE TABLE message ("
-            "id TEXT PRIMARY KEY, session_id TEXT, "
-            "time_created INTEGER, data TEXT)"
-        )
-        conn.execute(
-            "CREATE TABLE part ("
-            "id TEXT PRIMARY KEY, message_id TEXT, session_id TEXT, "
+            "CREATE TABLE session_message ("
+            "id TEXT PRIMARY KEY, session_id TEXT, type TEXT, seq INTEGER, "
             "time_created INTEGER, time_updated INTEGER, data TEXT)"
         )
         conn.execute(
-            "INSERT INTO session (id, time_created, directory) "
+            "CREATE TABLE session_part ("
+            "message_id TEXT, session_id TEXT, ordinal INTEGER, type TEXT, "
+            "call_id TEXT, time_created INTEGER, time_updated INTEGER, data TEXT)"
+        )
+        conn.execute(
+            "INSERT INTO session_v2 (id, time_created, directory) "
             "VALUES ('ses-1', 1, '/synthetic')"
         )
         mtime = 100
         ptime = 100
         mid = 0
-        pid = 0
         for role, parts in turns:
             mid += 1
             mtime += 100
+            if role == "user":
+                text = "".join(
+                    p["text"] for p in parts if isinstance(p.get("text"), str)
+                )
+                mdata = {"time": {"created": mtime}, "text": text}
+                conn.execute(
+                    "INSERT INTO session_message (id, session_id, type, seq, "
+                    "time_created, time_updated, data) VALUES (?,?,?,?,?,?,?)",
+                    (f"m{mid}", "ses-1", "user", mid, mtime, mtime, json.dumps(mdata)),
+                )
+                continue
+            mdata = {
+                "time": {"created": mtime},
+                "agent": "build",
+                "model": {"id": "m", "providerID": "p"},
+                "content": [],
+                "finish": "stop",
+            }
             conn.execute(
-                "INSERT INTO message (id, session_id, time_created, data) "
-                "VALUES (?,?,?,?)",
-                (f"m{mid}", "ses-1", mtime, json.dumps({"role": role})),
+                "INSERT INTO session_message (id, session_id, type, seq, "
+                "time_created, time_updated, data) VALUES (?,?,?,?,?,?,?)",
+                (f"m{mid}", "ses-1", role, mid, mtime, mtime, json.dumps(mdata)),
             )
-            for part in parts:
-                pid += 1
+            for ordinal, part in enumerate(parts):
                 ptime += 10
                 conn.execute(
-                    "INSERT INTO part (id, message_id, session_id, "
-                    "time_created, time_updated, data) VALUES (?,?,?,?,?,?)",
-                    (f"p{pid}", f"m{mid}", "ses-1", ptime, ptime, json.dumps(part)),
+                    "INSERT INTO session_part (message_id, session_id, ordinal, "
+                    "type, call_id, time_created, time_updated, data) "
+                    "VALUES (?,?,?,?,?,?,?,?)",
+                    (
+                        f"m{mid}",
+                        "ses-1",
+                        ordinal,
+                        part.get("type"),
+                        None,
+                        ptime,
+                        ptime,
+                        json.dumps(part),
+                    ),
                 )
         conn.commit()
     finally:
@@ -139,10 +168,11 @@ def test_mapping_ranges_agree_with_transcript(tmp_path: Path) -> None:
                     {"type": "step-start"},
                     {
                         "type": "tool",
-                        "tool": "bash",
+                        "name": "shell",
                         "state": {
+                            "status": "completed",
                             "input": {"command": "ls"},
-                            "output": "x",
+                            "content": [{"type": "text", "text": "x"}],
                             "metadata": {"exit": 0},
                         },
                     },
@@ -156,10 +186,11 @@ def test_mapping_ranges_agree_with_transcript(tmp_path: Path) -> None:
                 [
                     {
                         "type": "tool",
-                        "tool": "edit",
+                        "name": "edit",
                         "state": {
+                            "status": "completed",
                             "input": {"filePath": "a.py"},
-                            "output": "",
+                            "content": [],
                             "metadata": {"exit": 0},
                         },
                     },
@@ -172,10 +203,11 @@ def test_mapping_ranges_agree_with_transcript(tmp_path: Path) -> None:
                 [
                     {
                         "type": "tool",
-                        "tool": "write",
+                        "name": "write",
                         "state": {
+                            "status": "completed",
                             "input": {"filePath": "b.py"},
-                            "output": "",
+                            "content": [],
                             "metadata": {"exit": 0},
                         },
                     },

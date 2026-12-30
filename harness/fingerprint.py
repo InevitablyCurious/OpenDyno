@@ -4,7 +4,7 @@ WHAT IS IN IT. The fingerprint records everything that determines what was
 measured: the eight original inputs (the prompt/scaffold/golden/grader trees,
 model, challenge, compaction, the worker image id) plus the harness code, the
 source commit and whether the tree was dirty, the worker image's source digest,
-the agent harness name@version (e.g. ``opencode@1.18.20``), and the grader
+the agent harness name@version (e.g. ``opencode@2.7.0``), and the grader
 image identity. The six newer inputs are
 appended only when the caller observed them — an input nobody could read is
 absent, never filled with a placeholder, so a later change to it reads as
@@ -130,7 +130,7 @@ def cell_fingerprint(
     written and always first. The six later inputs are appended only when their
     argument is not None — the fingerprint is absent-not-fake, so a caller that
     could not read the harness tree, the git state, the worker digest, the
-    harness (name@version, e.g. ``opencode@1.18.20``) or the grader image
+    harness (name@version, e.g. ``opencode@2.7.0``) or the grader image
     leaves the key out rather than writing a value that would later compare
     equal to itself.
 

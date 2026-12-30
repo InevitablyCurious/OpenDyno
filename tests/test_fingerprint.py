@@ -84,7 +84,7 @@ def test_the_nineteen_inputs_carry_control_batch_mjs_names(tmp_path: Path) -> No
         helper_kind="lead-waits",
         helper_levels=1,
         allowed_models=("model-b", "model-a"),
-        harness_version="1.18.20",
+        harness_version="2.7.0",
     )
     src = (REPO / "control" / "batch.mjs").read_text(encoding="utf-8")
     block = src[
@@ -116,7 +116,7 @@ def test_the_nineteen_inputs_carry_control_batch_mjs_names(tmp_path: Path) -> No
     assert values["helper_kind"] == "lead-waits"
     assert values["helper_levels"] == "1"
     assert values["helper_models"] == "model-a,model-b"
-    assert values["harness_version"] == "1.18.20"
+    assert values["harness_version"] == "2.7.0"
     assert values["worker_image"] == {"image_id": "sha256:x", "created": "t"}
     # harness_hash covers harness code only: __pycache__ never determines a run.
     assert values["harness_hash"] == _expected(harness, {"fingerprint.py": b"h"})
@@ -179,7 +179,7 @@ def test_helper_fields_are_helpers_on_only(tmp_path: Path) -> None:
         "helper_kind": "lead-waits",
         "helper_levels": 1,
         "allowed_models": ("model-a", "model-b"),
-        "harness_version": "1.18.20",
+        "harness_version": "2.7.0",
     }
     off = cell_fingerprint(**base)
     off_with_helper_args = cell_fingerprint(**base, helpers=None, **helper_fields)
@@ -191,7 +191,7 @@ def test_helper_fields_are_helpers_on_only(tmp_path: Path) -> None:
     assert on["helper_kind"] == "lead-waits"
     assert on["helper_levels"] == "1"
     assert on["helper_models"] == "model-a,model-b"
-    assert on["harness_version"] == "1.18.20"
+    assert on["harness_version"] == "2.7.0"
 
 
 def _minimal_fingerprint(tmp_path: Path, compaction: str) -> dict[str, object]:

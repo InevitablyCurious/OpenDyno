@@ -33,8 +33,10 @@ from tests._serve_drive_fakes import (
 def _assistant_with_tokens(total: int) -> dict[str, Any]:
     """A finished assistant message carrying the size opencode persisted."""
     return {
-        "info": {"role": "assistant", "finish": "stop", "tokens": {"total": total}},
-        "parts": [],
+        "type": "assistant",
+        "finish": "stop",
+        "tokens": {"total": total},
+        "content": [],
     }
 
 
@@ -169,6 +171,13 @@ def test_each_one_is_recorded_once_across_drives(tmp_path: Path) -> None:
     client = _FakeServeClient()
     client._messages.append(_assistant_with_tokens(200_000))  # over: we compact
     client.compactions_per_send = [1, 0]
+    # Every finished assistant message carries its token counts in 2.7.0; the
+    # second drive reads the first drive's response, so keep its size below the
+    # line (5000 < 70% of 262144) and only the pre-seeded 200_000 turn compacts.
+    client.assistant_terminal_script = [
+        {"tokens": {"total": 5_000}},
+        {"tokens": {"total": 5_000}},
+    ]
     client.metrics_script = [
         dict(_ZERO_METRICS),
         _metrics(2, 10, 5),

@@ -10,7 +10,7 @@ runs stayed 11–48k tokens under the line; nothing enforced it.
 
 WHAT A FULL CONTEXT MEANS NOW. Automatic compaction is ON, and the harness
 drives its own compaction at the boundaries it chooses through
-``/session/{id}/summarize``. So reaching the token threshold is NOT an ending
+``POST /api/session/{id}/compact``. So reaching the token threshold is NOT an ending
 of its own: the context gets compacted — by opencode, or by the harness at a
 chunk boundary — and the session continues.
 
@@ -18,17 +18,18 @@ THE ONE GENUINE ENDING IS ``ContextOverflowError``: the request was too large
 to compact at all, so there is nothing left to continue with. That alone ends
 the cell (``context_exhausted``).
 
-THE LIMIT IS STILL OPENCODE'S OWN. opencode compacts when a finished turn's
-tokens reach ``context - min(output limit, output cap)``, with the cap 32,000
-unless OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX sets it. Measured on run
-1789580246 (context 262,144, output 32,768): a turn at 229,535 did not compact,
-the next at 230,340 did — 230,144 sits between them. :func:`context_limit_tokens`
-still reports that line (it is recorded on the run's stats and shown to the
-operator); it no longer gates a turn.
+THE LIMIT IS STILL OPENCODE'S OWN — 85% OF THE CONTEXT WINDOW. opencode
+2.7.0 self-compacts at ``ceil(context * 0.85)``: for a 262,144 window that
+is 222,823. The output token cap no longer moves the line (it is fixed at
+85% of the context window; ``output_cap`` stays for the serve drive's
+cap cut-off detection). :func:`context_limit_tokens` still reports that line
+(it is recorded on the run's stats and shown to the operator); it no longer
+gates a turn.
 """
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from harness.config import CLOUD_ORCAROUTER_PROVIDER
@@ -74,13 +75,19 @@ def model_limits(model: str) -> dict[str, int]:
 
 
 def context_limit_tokens(model: str, *, output_token_max: int | None = None) -> int:
-    """The token count at which this model's session is out of room."""
+    """The token count at which this model's session self-compacts.
+
+    opencode 2.7.0's self-compaction line is 85% of the context window
+    (``ceil``): 222,823 for a 262,144 window. ``output_token_max`` no longer
+    moves the line; the keyword is still accepted because the serve drive
+    passes the run's output cap.
+    """
     limits = model_limits(model)
-    cap = output_cap(output_token_max)
-    return limits["context"] - min(limits["output"], cap)
+    return math.ceil(limits["context"] * 0.85)
 
 
 def _info(message: Any) -> dict[str, Any]:
+    """The message's field dict: tolerates a wrapped ``info`` and a flat message."""
     if not isinstance(message, dict):
         return {}
     info = message.get("info")
@@ -107,25 +114,24 @@ def message_context_tokens(message: Any) -> int:
     )
 
 
+def _is_assistant(message: Any) -> bool:
+    return isinstance(message, dict) and message.get("type") == "assistant"
+
+
 def max_context_tokens(messages: list[Any]) -> int | None:
     """The largest context an assistant message occupied, counted as opencode
     counts it (:func:`message_context_tokens`: prompt + output — the size the
     out-of-room check compares and opencode's own TUI shows). None when no
     message reported tokens (absent, never 0); an aborted turn reports none.
     """
-    sizes = [
-        message_context_tokens(m)
-        for m in messages or []
-        if _info(m).get("role") == "assistant"
-    ]
+    sizes = [message_context_tokens(m) for m in messages or [] if _is_assistant(m)]
     return max((s for s in sizes if s > 0), default=None)
 
 
 def latest_context_tokens(messages: list[Any]) -> int:
     """The newest assistant message's size; 0 when none has reported tokens."""
     for message in reversed(messages or []):
-        info = _info(message)
-        if info.get("role") != "assistant":
+        if not _is_assistant(message):
             continue
         size = message_context_tokens(message)
         if size > 0:
@@ -137,7 +143,7 @@ def has_context_overflow(messages: list[Any]) -> bool:
     """True when any assistant message in ``messages`` hit ContextOverflowError."""
     for message in messages or []:
         error = _info(message).get("error")
-        if isinstance(error, dict) and error.get("name") == CONTEXT_OVERFLOW_ERROR_NAME:
+        if isinstance(error, dict) and error.get("type") == CONTEXT_OVERFLOW_ERROR_NAME:
             return True
     return False
 

@@ -3,18 +3,23 @@
 No live server, no docker, no model. All HTTP IO is made injectable via the
 module-level ``_http_json`` / ``_http_status`` helpers, which these tests
 monkeypatch. Covers create_session, send_prompt, abort, session_busy,
-get_messages, wait_idle, metrics() composition and the D-SERVE-MESSAGE-500
-transient observation-read retry contract. Never hits the network.
+get_messages, wait_idle, metrics() composition, Basic password auth, HTML-200
+rejection, {data} unwrapping, message cursor pagination and the
+D-SERVE-MESSAGE-500 transient observation-read retry contract. Never hits the
+network.
 """
 
+import base64
 import urllib.error
 
 import pytest
 
 from harness.serve_client import (
+    NonJsonResponse,
     ServeClient,
     ServeClientError,
     build_prompt_body,
+    unwrap_data,
 )
 
 
@@ -25,7 +30,7 @@ def _fake_json(monkeypatch, responses):
     """Pop a (payload) from ``responses`` per call to ``_http_json``."""
     calls = []
 
-    def fake(method, url, body=None, timeout=5.0):
+    def fake(method, url, body=None, timeout=5.0, *, password=None):
         calls.append((method, url, body))
         if isinstance(responses, Exception):
             raise responses
@@ -36,52 +41,53 @@ def _fake_json(monkeypatch, responses):
 
 
 def test_create_session_parses_id(monkeypatch):
-    calls = _fake_json(monkeypatch, [{"id": "ses_abc"}])
+    calls = _fake_json(monkeypatch, [{"data": {"id": "ses_abc"}}])
     client = ServeClient("http://127.0.0.1:4096")
     assert client.create_session() == "ses_abc"
     method, url, body = calls[0]
     assert method == "POST"
-    assert url == "http://127.0.0.1:4096/session"
+    assert url == "http://127.0.0.1:4096/api/session"
     assert body == {}
 
 
 def test_create_session_sends_title_in_body_when_provided(monkeypatch):
     """WO-STRIP-2b: a titled create seeds session DB ``session.title``."""
-    calls = _fake_json(monkeypatch, [{"id": "ses_titled"}])
+    calls = _fake_json(monkeypatch, [{"data": {"id": "ses_titled"}}])
     client = ServeClient("http://127.0.0.1:4096")
     title = "bench-a-1786777435"
     assert client.create_session(title=title) == "ses_titled"
     method, url, body = calls[0]
     assert method == "POST"
-    assert url == "http://127.0.0.1:4096/session"
+    assert url == "http://127.0.0.1:4096/api/session"
     assert body == {"title": title}
 
 
 def test_create_session_missing_id(monkeypatch):
-    _fake_json(monkeypatch, [{}])
+    _fake_json(monkeypatch, [{"data": {}}])
     with pytest.raises(ServeClientError):
         ServeClient("http://127.0.0.1:4096").create_session()
 
 
-def test_send_prompt_accepts_204(monkeypatch):
+def test_send_prompt_accepts_200(monkeypatch):
     seen = {}
 
-    def fake(method, url, body=None, timeout=5.0):
+    def fake(method, url, body=None, timeout=5.0, *, password=None):
         seen.update(method=method, url=url, body=body)
-        return 204
+        return 200
 
     monkeypatch.setattr("harness.serve_client._http_status", fake)
     client = ServeClient("http://127.0.0.1:4096")
     client.send_prompt("ses_1", "run it")
     assert seen["method"] == "POST"
+    assert seen["url"] == "http://127.0.0.1:4096/api/session/ses_1/prompt"
+    assert seen["body"] == {"text": "run it"}
     assert seen["body"] == build_prompt_body("run it")
-    assert "/ses_1/prompt_async" in seen["url"]
 
 
-def test_send_prompt_rejects_non_204(monkeypatch):
+def test_send_prompt_rejects_non_200(monkeypatch):
     monkeypatch.setattr(
         "harness.serve_client._http_status",
-        lambda method, url, body=None, timeout=5.0: 500,
+        lambda method, url, body=None, timeout=5.0, *, password=None: 500,
     )
     with pytest.raises(ServeClientError):
         ServeClient("http://127.0.0.1:4096").send_prompt("ses_1", "x")
@@ -90,22 +96,30 @@ def test_send_prompt_rejects_non_204(monkeypatch):
 def test_abort_accepts_2xx(monkeypatch):
     seen = {}
 
-    def fake(method, url, body=None, timeout=5.0):
+    def fake_status(method, url, body=None, timeout=5.0, *, password=None):
         seen.update(method=method, url=url, body=body)
         return 200
 
-    monkeypatch.setattr("harness.serve_client._http_status", fake)
+    def fake_json(method, url, body=None, timeout=5.0, *, password=None):
+        seen["jobs_url"] = url
+        return {"data": []}
+
+    monkeypatch.setattr("harness.serve_client._http_status", fake_status)
+    monkeypatch.setattr("harness.serve_client._http_json", fake_json)
     client = ServeClient("http://127.0.0.1:4096")
     assert client.abort("ses_1") is None
     assert seen["method"] == "POST"
     assert seen["body"] is None
-    assert seen["url"] == "http://127.0.0.1:4096/session/ses_1/abort"
+    assert seen["url"] == "http://127.0.0.1:4096/api/session/ses_1/interrupt"
+    assert seen["jobs_url"] == (
+        "http://127.0.0.1:4096/api/experimental/job?sessionID=ses_1&descendants=true"
+    )
 
 
 def test_abort_rejects_non_2xx(monkeypatch):
     monkeypatch.setattr(
         "harness.serve_client._http_status",
-        lambda method, url, body=None, timeout=5.0: 500,
+        lambda method, url, body=None, timeout=5.0, *, password=None: 500,
     )
     with pytest.raises(ServeClientError):
         ServeClient("http://127.0.0.1:4096").abort("ses_1")
@@ -122,20 +136,23 @@ def test_abort_wraps_transport_error(monkeypatch):
         ServeClient("http://127.0.0.1:4096").abort("ses_1")
 
 
-def test_session_busy_parses(monkeypatch):
-    _fake_json(monkeypatch, [{"ses_1": {"type": "busy"}}])
+def test_session_busy_active_is_busy(monkeypatch):
+    _fake_json(monkeypatch, [{"data": []}, {"data": {"ses_1": {"type": "busy"}}}])
     assert ServeClient("http://127.0.0.1:4096").session_busy("ses_1") is True
 
 
 def test_session_busy_idle(monkeypatch):
-    _fake_json(monkeypatch, [{}])
+    _fake_json(monkeypatch, [{"data": []}, {"data": {}}])
     assert ServeClient("http://127.0.0.1:4096").session_busy("ses_1") is False
 
 
 def test_get_messages(monkeypatch):
-    _fake_json(monkeypatch, [[{"info": {"role": "assistant"}, "parts": []}]])
+    _fake_json(
+        monkeypatch,
+        [{"data": [{"type": "assistant", "id": "m1"}], "cursor": {"next": None}}],
+    )
     msgs = ServeClient("http://127.0.0.1:4096").get_messages("ses_1")
-    assert msgs[0]["info"]["role"] == "assistant"
+    assert msgs[0]["type"] == "assistant"
 
 
 def test_wait_idle_returns_true(monkeypatch):
@@ -161,28 +178,107 @@ def test_wait_idle_times_out(monkeypatch):
 def test_metrics_composition(monkeypatch):
     transcript = [
         {
-            "info": {"role": "assistant"},
-            "parts": [{"type": "step-finish", "reason": "stop"}],
+            "id": "m1",
+            "type": "assistant",
+            "finish": "stop",
+            "content": [],
         }
     ]
-    _fake_json(monkeypatch, [transcript])
+    _fake_json(monkeypatch, [{"data": transcript, "cursor": {"next": None}}])
     m = ServeClient("http://127.0.0.1:4096").metrics("ses_1")
-    # Bare step-finish with no tokens/text/tool is a placeholder -> 0 turns.
+    # A bare assistant message with no tokens/text/tool is not a real turn.
     assert m["turns"] == 0
     assert m["last_finish"] == "stop"
 
 
 # ---------------------------------------------------------------------------
+# 2.7.0 transport seams: Basic auth, HTML-200 rejection, {data} unwrap and
+# cursor pagination.
+# ---------------------------------------------------------------------------
+class _FakeResp:
+    def __init__(self, body: bytes, content_type: str) -> None:
+        self._body = body
+        self.headers = {"content-type": content_type}
+        self.status = 200
+
+    def read(self) -> bytes:
+        return self._body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc) -> None:
+        return None
+
+
+def test_password_sends_http_basic_authorization(monkeypatch):
+    from harness import serve_client as sc
+
+    captured = {}
+
+    def fake_urlopen(req, timeout=None):
+        captured["req"] = req
+        return _FakeResp(b'{"data": {"id": "x"}}', "application/json")
+
+    monkeypatch.setattr(sc.urllib.request, "urlopen", fake_urlopen)
+    client = ServeClient("http://127.0.0.1:4096", password="pw")
+    assert client.create_session() == "x"
+    expected = "Basic " + base64.b64encode(b"opencode:pw").decode()
+    headers = {k.lower(): v for k, v in captured["req"].headers.items()}
+    assert headers["authorization"] == expected
+
+
+def test_html_200_is_rejected_by_name(monkeypatch):
+    from harness import serve_client as sc
+
+    def fake_urlopen(req, timeout=None):
+        return _FakeResp(b"<html>old door</html>", "text/html; charset=utf-8")
+
+    monkeypatch.setattr(sc.urllib.request, "urlopen", fake_urlopen)
+    client = ServeClient("http://127.0.0.1:4096")
+    with pytest.raises(NonJsonResponse) as excinfo:
+        client.create_session()
+    assert "http://127.0.0.1:4096/api/session" in excinfo.value.reason
+    assert "text/html" in excinfo.value.reason
+
+
+def test_unwrap_data():
+    assert unwrap_data({"data": 1}) == 1
+    assert unwrap_data({"no": "wrap"}) == {"no": "wrap"}
+    assert unwrap_data([1, 2]) == [1, 2]
+    assert unwrap_data(None) is None
+
+
+def test_get_messages_rebuilds_from_cursor_pages(monkeypatch):
+    calls = _fake_json(
+        monkeypatch,
+        [
+            {"data": [1, 2, 3], "cursor": {"next": "c1"}},
+            {"data": [4, 5], "cursor": {"next": None}},
+        ],
+    )
+    msgs = ServeClient("http://127.0.0.1:4096").get_messages("s")
+    assert msgs == [1, 2, 3, 4, 5]
+    assert len(calls) == 2
+    first_url = calls[0][1]
+    second_url = calls[1][1]
+    assert "order=asc" in first_url
+    assert "cursor=c1" in second_url
+    # 2.7.0 rejects cursor combined with order (400 InvalidCursorError).
+    assert "order=asc" not in second_url
+
+
+# ---------------------------------------------------------------------------
 # D-SERVE-MESSAGE-500 — transient observation-read retry (2026-08-11)
 #
-# A single HTTP 500 from GET /session/{id}/message killed a 32-minute cell.
+# A single HTTP 500 from GET /api/session/{id}/message killed a 32-minute cell.
 # The session was alive; only the harness's ability to OBSERVE it failed, and
 # recovery could not fire because the nudge decision reads that same endpoint.
 # These tests pin the retry contract that closes it.
 # ---------------------------------------------------------------------------
 def _http_error(code):
     return urllib.error.HTTPError(
-        url="http://127.0.0.1:4096/session/ses_1/message",
+        url="http://127.0.0.1:4096/api/session/ses_1/message",
         code=code,
         msg="Internal Server Error",
         hdrs=None,
@@ -194,7 +290,7 @@ def _flaky_json(monkeypatch, outcomes, sleeps=None):
     """Pop an outcome per _http_json call; Exceptions are raised, else returned."""
     calls = []
 
-    def fake(method, url, body=None, timeout=5.0):
+    def fake(method, url, body=None, timeout=5.0, *, password=None):
         calls.append(url)
         item = outcomes.pop(0)
         if isinstance(item, Exception):
@@ -211,13 +307,12 @@ def _flaky_json(monkeypatch, outcomes, sleeps=None):
 
 def test_get_messages_retries_through_the_exact_500_that_voided_the_cell(monkeypatch):
     """Two consecutive 500s then success -> the read succeeds, cell survives."""
-    payload = [{"info": {"role": "assistant"}, "parts": []}]
+    messages = [{"type": "assistant", "id": "m1"}]
+    page = {"data": messages, "cursor": {"next": None}}
     sleeps = []
-    calls = _flaky_json(
-        monkeypatch, [_http_error(500), _http_error(500), payload], sleeps
-    )
+    calls = _flaky_json(monkeypatch, [_http_error(500), _http_error(500), page], sleeps)
     msgs = ServeClient("http://127.0.0.1:4096").get_messages("ses_1")
-    assert msgs == payload
+    assert msgs == messages
     assert len(calls) == 3, "must retry until the read lands"
     assert sleeps == [0.5, 1.0], "linear backoff between attempts"
 
@@ -240,7 +335,10 @@ def test_get_messages_never_retries_a_real_answer(monkeypatch):
 
 def test_session_busy_retries_transient_faults(monkeypatch):
     """The completion signal must not read 'idle' because of a transient 500."""
-    calls = _flaky_json(monkeypatch, [_http_error(503), {"ses_1": {"type": "busy"}}])
+    calls = _flaky_json(
+        monkeypatch,
+        [_http_error(503), {"data": [{"id": "queued-entry"}]}],
+    )
     assert ServeClient("http://127.0.0.1:4096").session_busy("ses_1") is True
     assert len(calls) == 2
 

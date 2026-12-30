@@ -1,18 +1,22 @@
 """Unit tests for the opencode helper concurrency gate (``harness/helpers_gate``).
 
-No real opencode binary: the fake serve answers ``GET /permission``,
-``GET /session/status``, ``GET /session/{lead}/children`` and records each
-``POST /permission/{id}/reply``. Covers the cap (working + freshly admitted),
-admitting all when places are free, repair after a failed reply / dropped
-connection / failed read, the run loop stopping on ``stop_event`` and logging
-one line per distinct failure, and the thin serve-drive wiring (started before
-the family wait, stopped in the finally, helpers-off starts nothing).
+No real opencode binary: the fake serve answers the 2.7.0 doors —
+``GET /api/permission/request``, the subagent-job / inbox / active seams
+(``children``/``descendants``/``session_busy`` or the ``/api/experimental/job``
+and ``/api/session/...`` HTTP routes) — and records each
+``POST /api/session/{sid}/permission/{rid}/reply {"decision": "once"}``.
+Covers the cap (working + freshly admitted), admitting all when places are
+free, repair after a failed reply / dropped connection / failed read, the run
+loop stopping on ``stop_event`` and logging one line per distinct failure, and
+the thin serve-drive wiring (started before the family wait, stopped in the
+finally, helpers-off starts nothing).
 """
 
 from __future__ import annotations
 
 import threading
 import time
+import urllib.parse
 from pathlib import Path
 from typing import Any
 
@@ -29,10 +33,11 @@ from harness.helpers_gate import HelperGate, HelperGateError
 from tests._serve_drive_fakes import _FakeCell, _FakeServeClient, _make_runner, _metrics
 
 LEAD = "ses_lead"
+JOB_PATH_LEAD_DESC = f"/api/experimental/job?sessionID={LEAD}&descendants=true"
 
 
 class FakeServe:
-    """In-memory opencode serve: permission queue, status, children, replies."""
+    """In-memory opencode 2.7.0 serve: permission queue, jobs, inbox/active."""
 
     def __init__(self, lead_id: str = LEAD, *, admit_marks_busy: bool = True) -> None:
         self.base_url = "http://fake.invalid"
@@ -40,9 +45,14 @@ class FakeServe:
         self.asks: list[dict[str, Any]] = []
         self.child_ids: list[str] = []
         self.children_by_session: dict[str, list[str]] = {}
-        self.status: dict[str, dict[str, Any]] = {}
-        # Every reply attempt, in order: (ask_id, body).
-        self.replies: list[tuple[str, dict[str, Any]]] = []
+        # Sessions whose OWN status is working (active or non-empty inbox).
+        self.busy_sessions: set[str] = set()
+        # Sessions whose inbox is non-empty (HTTP fallback inbox door).
+        self.inbox_sessions: set[str] = set()
+        # Child sessions whose ``subagent`` job has status ``running``.
+        self.running_children: set[str] = set()
+        # Every reply attempt, in order: (session_id, request_id, body).
+        self.replies: list[tuple[str, str, dict[str, Any]]] = []
         self.reply_statuses: list[int] = []
         # Scripted failures (popped one per reply / one per GET path).
         self.reply_status_script: list[int] = []
@@ -61,39 +71,104 @@ class FakeServe:
                 }
             )
 
+    # ── 2.7.0 seams (what ServeClient exposes) ─────────────────────────────
+
+    def children(self, session_id: str) -> list[str]:
+        if session_id in self.children_by_session:
+            return list(self.children_by_session[session_id])
+        if session_id != self.lead_id:
+            return []
+        return list(self.child_ids)
+
+    def descendants(self, session_id: str) -> list[str]:
+        found: list[str] = []
+        seen: set[str] = {session_id}
+        queue = [session_id]
+        while queue:
+            for child in self.children(queue.pop(0)):
+                if child in seen:
+                    continue
+                seen.add(child)
+                found.append(child)
+                queue.append(child)
+        return found
+
+    def session_busy(self, session_id: str) -> bool:
+        return session_id in self.busy_sessions
+
+    # ── generic JSON seam (GET /api/... + POST reply) ──────────────────────
+
+    def _jobs(self, session_id: str, *, descendants: bool) -> list[dict[str, Any]]:
+        parents = (
+            [session_id, *self.descendants(session_id)] if descendants else [session_id]
+        )
+        jobs: list[dict[str, Any]] = []
+        seen: set[tuple[str, str]] = set()
+        for parent in parents:
+            for child in self.children(parent):
+                key = (parent, child)
+                if key in seen:
+                    continue
+                seen.add(key)
+                jobs.append(
+                    {
+                        "kind": "subagent",
+                        "id": f"job-{child}",
+                        "sessionID": parent,
+                        "status": (
+                            "running" if child in self.running_children else "completed"
+                        ),
+                        "childSessionID": child,
+                        "agent": "helper",
+                        "description": f"Part {child}",
+                    }
+                )
+        return jobs
+
     def get_json(self, path: str) -> Any:
         self.get_calls.append(path)
         errors = self.get_error_script.get(path)
         if errors:
             raise errors.pop(0)
-        if path == "/permission":
-            return [dict(ask) for ask in self.asks]
-        if path == "/session/status":
-            return {sid: dict(state) for sid, state in self.status.items()}
-        if path.startswith("/session/") and path.endswith("/children"):
-            sid = path[len("/session/") : -len("/children")]
-            if sid in self.children_by_session:
-                return [{"id": c} for c in self.children_by_session[sid]]
-            if sid != self.lead_id:
-                return []
-            return [{"id": child_id} for child_id in self.child_ids]
+        if path == "/api/permission/request":
+            return {"data": [dict(ask) for ask in self.asks]}
+        if path == "/api/session/active":
+            return {"data": {sid: {} for sid in self.busy_sessions}}
+        parsed = urllib.parse.urlsplit(path)
+        if parsed.path == "/api/experimental/job":
+            query = urllib.parse.parse_qs(parsed.query)
+            sid = query.get("sessionID", [self.lead_id])[0]
+            desc = query.get("descendants", ["false"])[0] == "true"
+            return {"data": self._jobs(sid, descendants=desc)}
+        if parsed.path.startswith("/api/session/") and parsed.path.endswith("/inbox"):
+            sid = parsed.path[len("/api/session/") : -len("/inbox")]
+            return {"data": [{"text": "wake"}] if sid in self.inbox_sessions else []}
         raise AssertionError(f"unexpected GET {path}")
 
     def post_json(self, path: str, body: dict[str, Any]) -> int:
-        assert path.startswith("/permission/") and path.endswith("/reply"), path
-        ask_id = path[len("/permission/") : -len("/reply")]
-        self.replies.append((ask_id, dict(body)))
+        parts = urllib.parse.urlsplit(path).path.strip("/").split("/")
+        # api/session/<sid>/permission/<rid>/reply
+        assert (
+            len(parts) == 6
+            and parts[0] == "api"
+            and parts[1] == "session"
+            and parts[3] == "permission"
+            and parts[5] == "reply"
+        ), path
+        session_id = urllib.parse.unquote(parts[2])
+        request_id = urllib.parse.unquote(parts[4])
+        self.replies.append((session_id, request_id, dict(body)))
         if self.reply_error_script:
             raise self.reply_error_script.pop(0)
-        status = self.reply_status_script.pop(0) if self.reply_status_script else 200
+        status = self.reply_status_script.pop(0) if self.reply_status_script else 204
         self.reply_statuses.append(status)
-        if not (200 <= status < 300):
+        if status != 204:
             return status
-        self.asks = [ask for ask in self.asks if ask.get("id") != ask_id]
+        self.asks = [ask for ask in self.asks if ask.get("id") != request_id]
         if self.admit_marks_busy:
-            child_id = f"child-{ask_id}"
+            child_id = f"child-{request_id}"
             self.child_ids.append(child_id)
-            self.status[child_id] = {"type": "busy"}
+            self.busy_sessions.add(child_id)
         return status
 
 
@@ -117,11 +192,14 @@ def test_admit_ready_admits_up_to_the_cap_and_never_beyond() -> None:
     first = gate.admit_ready()
 
     assert first == {"pending": 5, "admitted": 2, "working": 0, "cap": 2}
-    assert [ask_id for ask_id, _ in fake.replies] == ["ask-0", "ask-1"]
-    assert all(body == {"reply": "once"} for _, body in fake.replies)
+    assert [(sid, rid) for sid, rid, _ in fake.replies] == [
+        (LEAD, "ask-0"),
+        (LEAD, "ask-1"),
+    ]
+    assert all(body == {"decision": "once"} for _, _, body in fake.replies)
     assert [ask["id"] for ask in fake.asks] == ["ask-2", "ask-3", "ask-4"]
 
-    # The two admitted helpers are now busy in /session/status: no more places.
+    # The two admitted helpers are now busy in the session/job view: no places.
     second = gate.admit_ready()
 
     assert second == {"pending": 3, "admitted": 0, "working": 2, "cap": 2}
@@ -149,18 +227,15 @@ def test_admit_ready_admits_all_when_places_are_free() -> None:
     summary = gate.admit_ready()
 
     assert summary == {"pending": 3, "admitted": 3, "working": 0, "cap": 3}
-    assert [ask_id for ask_id, _ in fake.replies] == ["ask-0", "ask-1", "ask-2"]
+    assert [rid for _, rid, _ in fake.replies] == ["ask-0", "ask-1", "ask-2"]
     assert fake.asks == []
 
 
-def test_working_counts_busy_and_retry_children_only() -> None:
+def test_working_counts_busy_and_running_job_children_only() -> None:
     fake = FakeServe(admit_marks_busy=False)
-    fake.child_ids = ["c-busy", "c-retry", "c-idle"]
-    fake.status = {
-        "c-busy": {"type": "busy"},
-        "c-retry": {"type": "retry"},
-        "c-idle": {"type": "idle"},
-    }
+    fake.child_ids = ["c-busy", "c-running", "c-idle"]
+    fake.busy_sessions = {"c-busy"}
+    fake.running_children = {"c-running"}
     fake.add_asks(2)
     gate = HelperGate(fake, 3, LEAD)
 
@@ -168,17 +243,14 @@ def test_working_counts_busy_and_retry_children_only() -> None:
 
     assert summary["working"] == 2
     assert summary["admitted"] == 1, "one free place admits exactly one helper"
-    assert [ask_id for ask_id, _ in fake.replies] == ["ask-0"]
+    assert [rid for _, rid, _ in fake.replies] == ["ask-0"]
 
 
 def test_working_counts_busy_descendants_at_every_level() -> None:
     fake = FakeServe(admit_marks_busy=False)
     fake.child_ids = ["c-level-1"]
     fake.children_by_session["c-level-1"] = ["c-level-2"]
-    fake.status = {
-        "c-level-1": {"type": "busy"},
-        "c-level-2": {"type": "busy"},
-    }
+    fake.busy_sessions = {"c-level-1", "c-level-2"}
     fake.add_asks(2)
     gate = HelperGate(fake, 3, LEAD)
 
@@ -186,19 +258,17 @@ def test_working_counts_busy_descendants_at_every_level() -> None:
 
     assert summary["working"] == 2, "helpers at every level count toward the cap"
     assert summary["admitted"] == 1
-    assert [ask_id for ask_id, _ in fake.replies] == ["ask-0"]
+    assert [rid for _, rid, _ in fake.replies] == ["ask-0"]
 
 
 def test_helper_waiting_for_its_own_helpers_takes_no_slot() -> None:
-    # The parent helper is only waiting on its child (not busy/retry); it must
-    # not hold a place, so cap 2 admits the child and one queued ask.
+    # The parent helper is only waiting on its child (not busy, no running job
+    # of its own); it must not hold a place, so cap 2 admits the child and one
+    # queued ask.
     fake = FakeServe(admit_marks_busy=False)
     fake.child_ids = ["c-parent"]
     fake.children_by_session["c-parent"] = ["c-waiting"]
-    fake.status = {
-        "c-parent": {"type": "idle"},
-        "c-waiting": {"type": "busy"},
-    }
+    fake.busy_sessions = {"c-waiting"}
     fake.add_asks(2)
     gate = HelperGate(fake, 2, LEAD)
 
@@ -206,7 +276,7 @@ def test_helper_waiting_for_its_own_helpers_takes_no_slot() -> None:
 
     assert summary["working"] == 1, "waiting parent takes no slot"
     assert summary["admitted"] == 1
-    assert [ask_id for ask_id, _ in fake.replies] == ["ask-0"]
+    assert [rid for _, rid, _ in fake.replies] == ["ask-0"]
 
 
 def test_a_drained_queue_never_exceeds_the_cap() -> None:
@@ -219,17 +289,18 @@ def test_a_drained_queue_never_exceeds_the_cap() -> None:
         gate.admit_ready()
         busy = [
             child_id
-            for child_id, state in fake.status.items()
-            if state.get("type") in ("busy", "retry")
+            for child_id in fake.descendants(LEAD)
+            if fake.session_busy(child_id)
         ]
         max_busy = max(max_busy, len(busy))
         assert len(busy) <= 2, "gate admitted past the cap"
         if busy:
-            fake.status[busy[0]] = {"type": "idle"}
+            fake.busy_sessions.discard(busy[0])
+            fake.running_children.discard(busy[0])
         time.sleep(0.06)  # let the freshly-admitted window expire
 
     assert max_busy == 2
-    assert [ask_id for ask_id, _ in fake.replies] == [
+    assert [rid for _, rid, _ in fake.replies] == [
         "ask-0",
         "ask-1",
         "ask-2",
@@ -267,6 +338,55 @@ def test_gate_requires_a_positive_whole_cap() -> None:
             HelperGate(FakeServe(), bad, LEAD)
 
 
+# ── the dedicated 2.7.0 seams are preferred ────────────────────────────────
+
+
+def test_gate_prefers_the_dedicated_270_seams_over_generic_json() -> None:
+    class SeamOnly:
+        base_url = "http://fake.invalid"
+
+        def __init__(self) -> None:
+            self.asks = [
+                {
+                    "id": "ask-0",
+                    "sessionID": LEAD,
+                    "metadata": {"description": "Part 0"},
+                }
+            ]
+            self.replies: list[tuple[str, str, str]] = []
+
+        def permission_requests(self) -> list[dict[str, Any]]:
+            return [dict(ask) for ask in self.asks]
+
+        def reply_permission(
+            self, session_id: str, request_id: str, decision: str = "once"
+        ) -> None:
+            self.replies.append((session_id, request_id, decision))
+            self.asks = [a for a in self.asks if a["id"] != request_id]
+
+        def descendants(self, session_id: str) -> list[str]:
+            return ["c-busy"]
+
+        def session_busy(self, session_id: str) -> bool:
+            return session_id == "c-busy"
+
+        def get_json(self, path: str) -> Any:
+            if path.startswith("/api/experimental/job?"):
+                return {"data": []}  # no running subagent job; busy comes from the seam
+            raise AssertionError(f"generic get_json must not be used: {path}")
+
+        def post_json(self, path: str, body: dict[str, Any]) -> Any:
+            raise AssertionError(f"generic post_json must not be used: {path}")
+
+    seam = SeamOnly()
+    gate = HelperGate(seam, 2, LEAD)
+
+    summary = gate.admit_ready()
+
+    assert summary == {"pending": 1, "admitted": 1, "working": 1, "cap": 2}
+    assert seam.replies == [(LEAD, "ask-0", "once")]
+
+
 # ── the base_url HTTP seam is monkeypatchable ──────────────────────────────
 
 
@@ -300,10 +420,57 @@ def test_gate_drives_a_plain_base_url_client_through_the_module_seam(
 
     assert summary == {"pending": 1, "admitted": 1, "working": 0, "cap": 1}
     assert calls == [
-        "GET http://fake.invalid/permission",
-        "GET http://fake.invalid/session/status",
-        "POST http://fake.invalid/permission/ask-0/reply",
+        "GET http://fake.invalid/api/permission/request",
+        f"GET http://fake.invalid{JOB_PATH_LEAD_DESC}",
+        f"POST http://fake.invalid/api/session/{LEAD}/permission/ask-0/reply",
     ]
+    assert fake.replies == [(LEAD, "ask-0", {"decision": "once"})]
+
+
+def test_plain_base_url_fallback_reads_270_jobs_inbox_active(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = FakeServe(admit_marks_busy=False)
+    fake.child_ids = ["c-job", "c-inbox", "c-active", "c-idle"]
+    fake.running_children = {"c-job"}
+    fake.inbox_sessions = {"c-inbox"}
+    fake.busy_sessions = {"c-active"}  # active session map only
+    fake.add_asks(1)
+    calls: list[str] = []
+
+    def fake_get(url: str, timeout: float) -> Any:
+        calls.append(f"GET {url}")
+        return fake.get_json(url[len("http://fake.invalid") :])
+
+    def fake_post(url: str, body: dict[str, Any], timeout: float) -> int:
+        calls.append(f"POST {url}")
+        return fake.post_json(url[len("http://fake.invalid") :], body)
+
+    monkeypatch.setattr(helpers_gate_mod, "_http_get_json", fake_get)
+    monkeypatch.setattr(helpers_gate_mod, "_http_post_status", fake_post)
+
+    class PlainServeClient:
+        base_url = "http://fake.invalid/"
+        poll_interval = 0.0
+
+    gate = HelperGate(PlainServeClient(), 5, LEAD)
+    summary = gate.admit_ready()
+
+    assert summary["working"] == 3
+    assert summary["admitted"] == 1
+    assert calls[:2] == [
+        "GET http://fake.invalid/api/permission/request",
+        f"GET http://fake.invalid/api/experimental/job?sessionID={LEAD}&descendants=false",
+    ]
+    assert f"GET http://fake.invalid{JOB_PATH_LEAD_DESC}" in calls
+    assert any("/api/session/c-inbox/inbox" in c for c in calls)
+    assert "GET http://fake.invalid/api/session/active" in calls
+    # Every door is an opencode 2.7.0 /api/... route: none of the old
+    # pre-/api doors can have been used.
+    assert all(
+        c.startswith(("GET http://fake.invalid/api/", "POST http://fake.invalid/api/"))
+        for c in calls
+    )
 
 
 # ── repair: failed replies / dropped connections / failed reads ────────────
@@ -323,7 +490,7 @@ def test_gate_repairs_after_a_non_2xx_reply() -> None:
 
     assert summary["admitted"] == 1
     assert fake.asks == []
-    assert [ask_id for ask_id, _ in fake.replies] == ["ask-0", "ask-0"]
+    assert [rid for _, rid, _ in fake.replies] == ["ask-0", "ask-0"]
 
 
 def test_gate_repairs_after_a_connection_drop() -> None:
@@ -345,7 +512,7 @@ def test_gate_repairs_after_a_connection_drop() -> None:
 def test_gate_repairs_after_a_failed_read() -> None:
     fake = FakeServe()
     fake.add_asks(1)
-    fake.get_error_script["/session/status"] = [ConnectionResetError("dropped")]
+    fake.get_error_script[JOB_PATH_LEAD_DESC] = [ConnectionResetError("dropped")]
     gate = HelperGate(fake, 1, LEAD)
 
     with pytest.raises(ConnectionResetError):
@@ -373,7 +540,7 @@ def test_run_loop_stops_on_stop_event() -> None:
         stop.set()
         thread.join(timeout=2.0)
 
-    assert fake.replies == [("ask-0", {"reply": "once"})]
+    assert fake.replies == [(LEAD, "ask-0", {"decision": "once"})]
     assert not thread.is_alive()
 
 
@@ -402,17 +569,17 @@ def test_run_loop_logs_each_distinct_failure_once_and_recovers() -> None:
     assert any("recovered" in line for line in logs), logs
     assert any("admitted helper id=ask-0" in line for line in logs), logs
     assert fake.replies == [
-        ("ask-0", {"reply": "once"}),
-        ("ask-0", {"reply": "once"}),
-        ("ask-0", {"reply": "once"}),
+        (LEAD, "ask-0", {"decision": "once"}),
+        (LEAD, "ask-0", {"decision": "once"}),
+        (LEAD, "ask-0", {"decision": "once"}),
     ]
 
 
 def test_run_loop_never_crashes_on_a_malformed_permission_payload() -> None:
     class Malformed(FakeServe):
         def get_json(self, path: str) -> Any:
-            if path == "/permission":
-                return {"not": "a list"}
+            if path == "/api/permission/request":
+                return {"data": {"not": "a list"}}
             return super().get_json(path)
 
     logs: list[str] = []
@@ -481,7 +648,7 @@ def test_start_helper_gate_starts_an_daemon_that_answers_and_stops() -> None:
     try:
         assert thread.daemon is True
         assert _wait_until(lambda: bool(fake.replies))
-        assert [ask_id for ask_id, _ in fake.replies] == ["ask-0"]
+        assert [rid for _, rid, _ in fake.replies] == ["ask-0"]
         assert any("step=helper-gate" in line for line in runner.lines)
     finally:
         _stop_helper_gate(handle)
@@ -491,7 +658,7 @@ def test_start_helper_gate_starts_an_daemon_that_answers_and_stops() -> None:
 
 
 class _GateAwareServeClient(_FakeServeClient):
-    """A drive fake that also speaks the gate's /permission seam."""
+    """A drive fake that also speaks the gate's 2.7.0 permission queue."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -500,27 +667,45 @@ class _GateAwareServeClient(_FakeServeClient):
         self.answered = threading.Event()
 
     def get_json(self, path: str) -> Any:
-        if path == "/permission":
-            return [dict(ask) for ask in self.permission_asks]
-        if path == "/session/status":
-            return {sid: {"type": "busy"} for sid in self.busy_sessions}
+        if path == "/api/permission/request":
+            return {"data": [dict(ask) for ask in self.permission_asks]}
+        if path.startswith("/api/experimental/job?"):
+            return {"data": []}
         raise AssertionError(path)
 
     def post_json(self, path: str, body: dict[str, Any]) -> int:
-        assert body == {"reply": "once"}
-        ask_id = path[len("/permission/") : -len("/reply")]
-        self.permission_replies.append(ask_id)
+        parts = urllib.parse.urlsplit(path).path.strip("/").split("/")
+        assert (
+            len(parts) == 6
+            and parts[0] == "api"
+            and parts[1] == "session"
+            and parts[3] == "permission"
+            and parts[5] == "reply"
+        ), path
+        assert body == {"decision": "once"}
+        request_id = urllib.parse.unquote(parts[4])
+        self.permission_replies.append(request_id)
         self.permission_asks = [
-            ask for ask in self.permission_asks if ask["id"] != ask_id
+            ask for ask in self.permission_asks if ask["id"] != request_id
         ]
-        child_id = f"child-{ask_id}"
+        child_id = f"child-{request_id}"
         self.children_ids.append(child_id)
         self.busy_sessions.add(child_id)
         self.messages_by_session[child_id] = [
-            {"info": {"role": "assistant", "finish": "stop"}, "parts": []}
+            {
+                "type": "assistant",
+                "finish": "stop",
+                "content": [],
+                "tokens": {
+                    "input": 0,
+                    "output": 0,
+                    "reasoning": 0,
+                    "cache": {"read": 0, "write": 0},
+                },
+            }
         ]
         self.answered.set()
-        return 200
+        return 204
 
     def wait_idle_detailed(self, session_id: str, **kwargs: Any) -> tuple[bool, str]:
         # Let the gate thread answer an ask while the family wait is in flight.

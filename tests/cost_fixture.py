@@ -58,9 +58,9 @@ CELL_END_MS = 1_793_882_487_321
 STOPPED_PHASE_INDEX = 1
 STOPPED_PHASE_NAME = "Backend 1 — engine"
 
-#: Context peak the whole stopped-while-paused fixture reports (its largest
+#: Context peak the stopped-while-paused fixture reports (its largest
 #: assistant message), mirrored onto the live stream's own peak rows.
-STOPPED_PEAK_TOKENS = 4_000
+STOPPED_PEAK_TOKENS = 3_600
 
 
 def tokens(
@@ -71,14 +71,15 @@ def tokens(
     cache_read: int,
     cache_write: int,
 ) -> dict[str, Any]:
-    """A full ``tokens`` object whose ``total`` is the sum of its parts.
+    """A 2.7.0 ``tokens`` object: the five counts and NO ``total``.
 
-    The identity is not decoration: ``message_context_tokens`` prefers ``total``
-    while the phase sums add the parts, so a fixture whose total disagreed with
-    its parts would have peak and sums silently describing different messages.
+    opencode 2.7.0 dropped ``tokens.total``. ``message_context_tokens`` sums
+    input + output + cache.read + cache.write when the total is absent (the
+    context size leaves reasoning out), while the cost sums keep ``reasoning``
+    as its own field — so a fixture that invented a total would pin a peak no
+    2.7.0 DB could produce.
     """
     return {
-        "total": input_ + output + reasoning + cache_read + cache_write,
         "input": input_,
         "output": output,
         "reasoning": reasoning,
@@ -86,13 +87,39 @@ def tokens(
     }
 
 
+def _assistant_model(message: dict[str, Any]) -> dict[str, str] | None:
+    """The 2.7.0 ``model`` dict a fixture message names, or ``None``.
+
+    A fixture may pass the 2.7.0 shape directly (``model`` as a dict), or the
+    legacy flat strings ``modelID`` / ``model`` / ``providerID``. A
+    ``provider/model`` string becomes ``{"id", "providerID"}``; a bare value is
+    kept as the legacy flat field by :func:`write_session_db` so the reader's
+    string fallback stays exercised.
+    """
+    model = message.get("model")
+    if isinstance(model, dict):
+        return dict(model)
+    for key in ("modelID", "model", "providerID"):
+        value = message.get(key)
+        if not isinstance(value, str) or not value:
+            continue
+        if "/" in value:
+            provider, _, model_id = value.partition("/")
+            return {"id": model_id, "providerID": provider}
+        return None
+    return None
+
+
 def write_session_db(run_dir: Path, messages: Sequence[dict[str, Any]]) -> Path:
-    """Write ``session-db/opencode.db`` in opencode's ``message``/``part`` schema.
+    """Write ``session-db/opencode.db`` in opencode 2.7.0's schema.
 
     Each message dict carries ``time_created``, ``mode``, ``tokens`` and
-    optionally ``summary`` / ``finish`` / ``error`` — the fields of the real
-    assistant row this derivation reads. A compaction gets its ``part`` row too,
-    because that is what a real completed compaction leaves behind.
+    optionally ``summary`` (a completed compaction), ``model`` / ``modelID`` /
+    ``providerID`` and ``finish``. Assistant rows are written as
+    ``session_message`` rows with ``type='assistant'``; a ``summary`` row is a
+    completed compaction's own ``type='compaction'`` transcript message
+    (``data.status='completed'``, ``data.reason='manual'``) — the shape
+    ``compaction_timestamps`` reads.
 
     A message may also carry ``session_id`` to place it in a NON-LEAD session
     (a helper); omitted, it belongs to :data:`SESSION_ID`.
@@ -103,44 +130,50 @@ def write_session_db(run_dir: Path, messages: Sequence[dict[str, Any]]) -> Path:
     try:
         conn.execute("PRAGMA journal_mode=DELETE")
         conn.execute(
-            "CREATE TABLE message (id TEXT PRIMARY KEY, session_id TEXT, "
-            "time_created INTEGER, time_updated INTEGER, data TEXT NOT NULL)"
-        )
-        conn.execute(
-            "CREATE TABLE part (id TEXT PRIMARY KEY, message_id TEXT, "
-            "session_id TEXT, data TEXT)"
+            "CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT, "
+            "type TEXT, seq INTEGER, time_created INTEGER, time_updated INTEGER, "
+            "data TEXT NOT NULL)"
         )
         for index, message in enumerate(messages):
             stamp = int(message["time_created"])
             row_session = str(message.get("session_id") or SESSION_ID)
-            data: dict[str, Any] = {
-                "role": "assistant",
-                "mode": message["mode"],
-                "finish": message.get("finish", "stop"),
-                "tokens": message["tokens"],
-            }
             if message.get("summary"):
-                data["summary"] = True
-            if "error" in message:
-                data["error"] = message["error"]
-            for key in ("modelID", "model", "providerID"):
-                if key in message:
-                    data[key] = message[key]
-            message_id = f"msg_{index:03d}"
+                row_type = "compaction"
+                data: dict[str, Any] = {
+                    "status": "completed",
+                    "reason": "manual",
+                    "summary": f"compaction {index}",
+                    "tokens": message["tokens"],
+                }
+            else:
+                row_type = "assistant"
+                data = {
+                    "time": {"created": stamp, "updated": stamp},
+                    "agent": message.get("mode") or "build",
+                    "finish": message.get("finish", "stop"),
+                    "tokens": message["tokens"],
+                }
+                model = _assistant_model(message)
+                if model is not None:
+                    data["model"] = model
+                else:
+                    for key in ("modelID", "model", "providerID"):
+                        value = message.get(key)
+                        if isinstance(value, str) and value:
+                            data[key] = value
+                            break
             conn.execute(
-                "INSERT INTO message VALUES (?, ?, ?, ?, ?)",
-                (message_id, row_session, stamp, stamp, json.dumps(data)),
+                "INSERT INTO session_message VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (
+                    f"msg_{index:03d}",
+                    row_session,
+                    row_type,
+                    index,
+                    stamp,
+                    stamp,
+                    json.dumps(data),
+                ),
             )
-            if message.get("summary"):
-                conn.execute(
-                    "INSERT INTO part VALUES (?, ?, ?, ?)",
-                    (
-                        f"part_{index:03d}",
-                        message_id,
-                        row_session,
-                        json.dumps({"type": "compaction"}),
-                    ),
-                )
         conn.commit()
     finally:
         conn.close()
@@ -344,8 +377,8 @@ def recombine_buckets(phases: dict[str, Any], *kinds: str) -> dict[str, Any]:
 # compactions all land inside that phase's own build span
 # (``STOPPED_PHASE_START_MS`` → its first ``attempt.end``), and the grade that
 # reads them is the phase's only grade. Chosen so every figure the record
-# asserts is small enough to read off the fixture: token totals
-# 1000/2000/500/4000/600/700/800/900.
+# asserts is small enough to read off the fixture: 2.7.0 context sizes
+# 900/1800/440/3600/528/616/704/792 (reasoning is not part of the size).
 
 STOPPED_WHILE_PAUSED_MESSAGES: tuple[dict[str, Any], ...] = (
     {
@@ -559,7 +592,7 @@ def write_partitioned(run_dir: Path) -> None:
                 PARTITION_BOUNDARY_MS,
                 PARTITION_PHASE_LAYER,
                 verdict="FAIL",
-                context_peak=2_000,
+                context_peak=1_800,
             ),
             attempt_end(
                 2,
@@ -569,14 +602,14 @@ def write_partitioned(run_dir: Path) -> None:
                 PARTITION_END_MS,
                 PARTITION_PHASE_LAYER,
                 verdict="PASS",
-                context_peak=3_000,
+                context_peak=2_700,
             ),
             {
                 "v": 1,
                 "ts": PARTITION_END_MS,
                 "kind": "cell.end",
                 "terminal_reason": "gates_green",
-                "context_peak": 3_000,
+                "context_peak": 2_700,
             },
         ],
     )

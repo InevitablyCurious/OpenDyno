@@ -32,7 +32,7 @@ def test_registry_docs_equals_the_docs_page() -> None:
 
 
 def test_the_two_known_versions_are_proven() -> None:
-    assert proven_version("opencode", "1.18.20") is not None
+    assert proven_version("opencode", "2.7.0") is not None
     assert proven_version("pi", "1.12.0") is not None
 
 
@@ -43,7 +43,7 @@ def test_an_unproven_version_is_refused_by_name() -> None:
 
 
 def test_a_proven_version_has_no_refusal() -> None:
-    assert refusal_text("opencode", "1.18.20") is None
+    assert refusal_text("opencode", "2.7.0") is None
 
 
 def test_the_pi_sentence_is_in_the_docs_and_the_generated_page() -> None:
@@ -65,8 +65,8 @@ def test_registry_json_is_json_safe_and_covers_every_entry() -> None:
     data = registry_json()
     assert set(data) == set(VERSIONS)
     json.dumps(data)
-    assert data["opencode 1.18.20"]["helper_kind"] == "lead-waits"
-    assert data["opencode 1.18.20"]["helper_levels"] == 1
+    assert data["opencode 2.7.0"]["helper_kind"] == "background"
+    assert data["opencode 2.7.0"]["helper_levels"] == 2
     assert data["pi 1.12.0"]["cant_do"] == [
         "no stop-one-helper",
         "no helper reuse",

@@ -1,4 +1,4 @@
-"""Scripted pretend model for the opencode 1.18.20 conformance test.
+"""Scripted pretend model for the harness conformance test.
 
 A local HTTP server speaking the OpenAI Chat Completions wire format
 (``POST /v1/chat/completions`` + ``GET /v1/models``) so opencode can be driven

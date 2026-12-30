@@ -9,62 +9,59 @@ the ``harness.serve_client._http_json`` / ``._http_status`` bindings the unit
 tests monkeypatch (the ``ServeClient`` method bodies resolve those names as
 bare globals in serve_client's namespace).
 
-HTTP IO uses ONLY the standard-library ``urllib`` package (consistent with the
-rest of the harness -- no requests/httpx). The endpoint shapes this module's
-primitives drive are documented in ``harness/serve_client.py``'s module
-docstring (empirically validated against opencode 1.18.10).
+Speaks opencode 2.7.0 ONLY. HTTP IO uses ONLY the standard-library ``urllib``
+package (consistent with the rest of the harness -- no requests/httpx):
+
+- Every request carries HTTP Basic auth (user ``opencode``, password from the
+  caller). Most responses wrap the payload as ``{"data": ...}``; use
+  :func:`unwrap_data` to reach it.
+- Endpoints live under ``/api/*`` (for example ``POST /api/session/{id}/prompt``
+  with body ``{"text": ...}``). A 200 that is not JSON (an HTML web page from an
+  old door) raises :class:`NonJsonResponse` and is never retried.
+- Messages are FLAT dicts — no ``info`` wrapper and no separate part list:
+  ``type`` ("user" | "assistant" | "idle" | "synthetic" | "compaction"),
+  ``tokens`` {input, output, reasoning, cache: {read, write}}, ``finish``,
+  ``rawFinish``, ``error`` {type, message, status}, ``cost``, ``content``
+  (entries of {type: "text"|"reasoning"|"tool", ...}), ``model``, ``time``.
 
 Field semantics for :func:`extract_transcript_metrics` (defensive -- missing
 keys default safely):
 
 - ``turns``: count of assistant messages that carry positive generation
-  content (positive output/reasoning tokens, a non-empty text part, or a tool
-  part); bare step-finish placeholder rows with no content are NOT counted.
-  The served transcript does not reliably carry a ``step-finish`` part per
-  assistant message (relay stream-finalize is best-effort), so counting
-  step-finish parts undercounts real turns.
-- ``input_tokens``: max ``info.tokens.input`` across assistant messages
+  content (positive output/reasoning tokens, a non-empty text content entry, or
+  a tool content entry); bare placeholder rows with no content are NOT counted.
+- ``input_tokens``: max ``tokens.input`` across assistant messages
   (default 0).
-- ``output_tokens``: sum ``info.tokens.output`` across assistant messages.
-- ``cache_read_tokens`` / ``cache_write_tokens``: sum ``info.tokens.cache.read``
+- ``output_tokens``: sum ``tokens.output`` across assistant messages.
+- ``cache_read_tokens`` / ``cache_write_tokens``: sum ``tokens.cache.read``
   and ``.write`` across assistant messages. SUMMED, because each turn is billed
   for its own cache read. These are what make ``input_tokens`` legible: on a
   caching provider ``tokens.input`` carries only the uncached remainder.
-- ``reasoning_tokens``: sum ``info.tokens.reasoning`` across assistant
-  messages.
-- ``cost_usd``: sum ``info.cost`` across assistant messages.
-- ``provider_truncations``: count of genuine provider truncations —
-  ``step-finish`` parts whose ``reason`` is in {unknown, stream-incomplete},
-  plus ``length`` finishes whose message output+reasoning is BELOW the output
-  cap.
-- ``cap_cutoffs``: count of ``length`` ``step-finish`` parts whose message
-  output+reasoning is AT/ABOVE the output cap (opencode cut the turn at its
-  built-in output cap).
-- ``last_finish``: the ``reason`` of the LAST step-finish part seen, else
-  ``None``.
-- ``error_parts``: count of parts whose ``type`` is "error".
-- ``info_errors``: count of assistant messages whose ``info.error`` is set.
-  This is where a mid-stream provider/relay failure actually lands: on the
-  pinned worker opencode (1.18.1; verified against source
-  ``session/processor.ts`` halt path + ``session/message-v2.ts``
-  ``fromError``, and against a live 1.18.15 session DB) a stream kill sets
-  ``assistantMessage.error = {name, data:{message, ...}}`` and publishes
-  ``Session.Event.Error`` — it does NOT write an "error" part. ``error_parts``
-  stays for forward/backward shape tolerance; ``info_errors`` is the
-  operative count on 1.18.x.
-- ``service_refusals``: how many of those carry an HTTP status by which the
+- ``reasoning_tokens``: sum ``tokens.reasoning`` across assistant messages.
+- ``cost_usd``: sum ``cost`` across assistant messages.
+- ``provider_truncations``: count of genuine provider truncations — assistant
+  messages whose ``finish`` is ``length`` but whose output+reasoning is BELOW
+  the output cap.
+- ``cap_cutoffs``: count of assistant messages whose ``finish`` is ``length``
+  and whose output+reasoning is AT/ABOVE the output cap (opencode cut the turn
+  at its built-in output cap).
+- ``last_finish``: the normalized ``finish`` of the LAST assistant message
+  seen, else ``None``.
+- ``error_parts``: always 0 on 2.7.0 (errors live on the message's ``error``
+  field, not as a content entry); kept for the metrics key contract.
+- ``info_errors``: count of assistant messages whose ``error`` is set.
+- ``service_refusals``: how many of those carry an HTTP ``status`` by which the
   model's service refused the request (:func:`is_service_refusal`).
 - ``error_texts``: bounded list of bounded error strings (at most
   ``_MAX_ERROR_TEXTS`` entries, each truncated to ``_MAX_ERROR_TEXT_CHARS``),
-  collected from both "error" parts (``message``/``text``) and assistant
-  ``info.error`` — for the latter the error's TYPE FIELDS (``name``,
-  ``data.type``, ``data.code``) are prefixed onto ``data.message`` in one
-  entry. This is the classification surface, and the type prefix is what lets
-  it key on the relay's own typed codes (``relay_loop_detected``,
-  ``relay_stream_finalize_timeout``, ``relay_stream_incomplete``) rather than
-  on the prose of a message that can be reworded upstream at any time.
-- ``assistant_messages``: count of messages with ``info.role == "assistant"``.
-- ``user_messages``: count of messages with ``info.role == "user"``.
+  collected from assistant ``error`` objects — the error's ``type`` is
+  prefixed onto ``message`` in one entry. This is the classification surface,
+  and the type prefix is what lets it key on the relay's own typed codes
+  (``relay_loop_detected``, ``relay_stream_finalize_timeout``,
+  ``relay_stream_incomplete``) rather than on the prose of a message that can
+  be reworded upstream at any time.
+- ``assistant_messages``: count of messages with ``type == "assistant"``.
+- ``user_messages``: count of messages with ``type == "user"``.
 
 Transport-anomaly terminal mapping (mirrors the harness ``TURN_TERMINAL_*``
 semantics in ``harness/adapters/challenge.py``; the exact strings here
@@ -87,16 +84,17 @@ are the documented surface of :func:`classify_transport_anomaly`):
 
 from __future__ import annotations
 
+import base64
 import json
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from typing import Any
 
 from harness.context_budget import OPENCODE_OUTPUT_TOKEN_CAP
 
-# Truncation step-finish reasons (mirrors the challenge adapter
+# Truncation finish reasons (mirrors the challenge adapter
 # ``TRUNCATED_STEP_FINISH_REASONS = frozenset({"unknown", "stream-incomplete"})``,
 # extended with "length").
 TRUNCATED_STEP_FINISH_REASONS = frozenset({"unknown", "stream-incomplete", "length"})
@@ -247,35 +245,30 @@ class ServeClientError(Exception):
         self.reason = reason
 
 
+class NonJsonResponse(ServeClientError):
+    """A 200 that is not JSON — an old door answering with an HTML web page."""
+
+    def __init__(self, url: str, content_type: str | None) -> None:
+        super().__init__(
+            f"non-JSON response from {url} "
+            f"(content-type: {content_type or 'unknown'}) — old door or HTML, not the JSON API"
+        )
+        self.url = url
+        self.content_type = content_type
+
+
 def build_prompt_body(prompt: str) -> dict:
-    """Return the JSON body for ``POST /session/{sid}/prompt_async``."""
-    return {"parts": [{"type": "text", "text": prompt}]}
-
-
-def parse_busy_status(payload: dict, session_id: str | Iterable[str]) -> bool:
-    """Return True iff ``payload`` (parsed ``GET /session/status``) marks ANY
-    of ``session_id`` busy.
-
-    ``session_id`` may be one id or an iterable of ids (a lead and its
-    helpers). ``payload`` maps session_id -> {"type":"busy"} while generating;
-    a session that is retrying ({"type":"retry"}) is still working, so it reads
-    as busy too. Sessions are absent or the map empty once idle.
-    """
-    session_ids = (session_id,) if isinstance(session_id, str) else session_id
-    for sid in session_ids:
-        entry = payload.get(sid)
-        if bool(entry) and entry.get("type") in ("busy", "retry"):
-            return True
-    return False
+    """Return the JSON body for ``POST /api/session/{id}/prompt``."""
+    return {"text": prompt}
 
 
 def classify_step_finish_reason(reason: str | None) -> str:
-    """Return a normalized terminal reason string for a step-finish reason.
+    """Return a normalized terminal reason string for a message finish reason.
 
     Maps: "stop"->"stop", "length"->"length", "tool-calls"/"tool_calls" ->
-    "tool-calls" (a normal tool-call turn close, NOT a truncation); values in
-    {"unknown", "stream-incomplete"} are returned unchanged (truncation
-    signals); anything else (including None) -> "unknown".
+    "tool-calls" (a normal tool-call turn close, NOT a truncation), "error"->
+    "error"; values in {"unknown", "stream-incomplete"} are returned unchanged
+    (truncation signals); anything else (including None) -> "unknown".
     """
     if reason == "stop":
         return "stop"
@@ -283,6 +276,8 @@ def classify_step_finish_reason(reason: str | None) -> str:
         return "length"
     if reason in {"tool-calls", "tool_calls"}:
         return "tool-calls"
+    if reason == "error":
+        return "error"
     if reason in {"unknown", "stream-incomplete"}:
         return reason
     return "unknown"
@@ -297,19 +292,19 @@ def _is_real_assistant_turn(msg: dict) -> bool:
 
     Defensive: missing/None keys are treated as 0/absent. An assistant message
     counts as a real turn when it has positive output tokens, positive
-    reasoning tokens, at least one non-empty ``text`` part, or at least one
-    ``tool`` part. A bare ``step-finish`` placeholder row with no such content
-    is NOT a real turn.
+    reasoning tokens, at least one non-empty ``text`` content entry, or at least
+    one ``tool`` content entry. A bare placeholder row with no such content is
+    NOT a real turn.
     """
-    info = msg.get("info") if isinstance(msg.get("info"), dict) else {}
-    tokens = info.get("tokens") if isinstance(info.get("tokens"), dict) else {}
+    tokens = _message_tokens(msg)
     if int(tokens.get("output", 0) or 0) > 0:
         return True
     if int(tokens.get("reasoning", 0) or 0) > 0:
         return True
     has_text = False
     has_tool = False
-    for part in _as_list(msg.get("parts")):
+    content = msg.get("content") if isinstance(msg, dict) else None
+    for part in _as_list(content):
         if not isinstance(part, dict):
             continue
         ptype = part.get("type")
@@ -321,10 +316,8 @@ def _is_real_assistant_turn(msg: dict) -> bool:
 
 
 def _message_info(message: Any) -> dict[str, Any]:
-    if not isinstance(message, dict):
-        return {}
-    info = message.get("info")
-    return info if isinstance(info, dict) else {}
+    """2.7.0 messages are flat dicts: the message IS the info."""
+    return message if isinstance(message, dict) else {}
 
 
 def _message_tokens(message: Any) -> dict[str, Any]:
@@ -339,7 +332,8 @@ def message_generation_tokens(message: Any) -> tuple[int, int]:
 
 
 def message_has_tool_part(message: Any) -> bool:
-    for part in _as_list(message.get("parts") if isinstance(message, dict) else None):
+    content = message.get("content") if isinstance(message, dict) else None
+    for part in _as_list(content):
         if isinstance(part, dict) and part.get("type") == "tool":
             return True
     return False
@@ -350,7 +344,7 @@ def last_assistant_message(messages: list) -> dict | None:
     for msg in reversed(_as_list(messages)):
         if not isinstance(msg, dict):
             continue
-        if _message_info(msg).get("role") == "assistant":
+        if msg.get("type") == "assistant":
             return msg
     return None
 
@@ -358,14 +352,14 @@ def last_assistant_message(messages: list) -> dict | None:
 def extract_transcript_metrics(
     messages: list, output_cap: int = OPENCODE_OUTPUT_TOKEN_CAP
 ) -> dict:
-    """Compute transcript metrics from a ``GET /session/{sid}/message`` payload.
+    """Compute transcript metrics from the session's message list.
 
     See the module docstring for exact field semantics. Defensive: malformed
     or empty payloads yield safe zeros/None.
     """
     assistant_msgs: list[dict] = []
     user_count = 0
-    step_finish_reasons: list[str] = []
+    last_finish: str | None = None
     provider_truncations = 0
     cap_cutoffs = 0
     error_parts = 0
@@ -384,37 +378,38 @@ def extract_transcript_metrics(
     for msg in _as_list(messages):
         if not isinstance(msg, dict):
             continue
-        # Per-message generation size, computed ONCE: a `length` step-finish is
-        # a cap cut-off iff this message's output+reasoning reached the cap.
+        mtype = msg.get("type")
+        # Per-message generation size, computed ONCE: a `length` finish is a
+        # cap cut-off iff this message's output+reasoning reached the cap.
         msg_tokens = _message_tokens(msg)
         msg_output = int(msg_tokens.get("output", 0) or 0)
         msg_reasoning = int(msg_tokens.get("reasoning", 0) or 0)
-        info = msg.get("info")
-        role = info.get("role") if isinstance(info, dict) else None
-        if role == "assistant":
+        if mtype == "assistant":
             assistant_msgs.append(msg)
-            # A mid-stream provider/relay failure persists HERE on opencode
-            # 1.18.x (processor halt -> assistantMessage.error), not as a part.
-            err = info.get("error") if isinstance(info, dict) else None
+            finish = msg.get("finish")
+            reason = classify_step_finish_reason(finish)
+            last_finish = reason
+            if finish == "length":
+                # AT/ABOVE the cap: opencode cut the turn at its output cap
+                # (a cap cut-off — nudgeable, not a provider fault). BELOW
+                # the cap: the provider itself stopped short (a genuine
+                # provider truncation).
+                if (msg_output + msg_reasoning) >= output_cap:
+                    cap_cutoffs += 1
+                else:
+                    provider_truncations += 1
+            # A mid-stream provider/relay failure persists on the message's
+            # ``error`` object ({type, message, status}).
+            err = msg.get("error")
             if isinstance(err, dict):
                 info_errors += 1
-                err_data = err.get("data") if isinstance(err.get("data"), dict) else {}
-                service_refusals += is_service_refusal(err_data.get("statusCode"))
+                service_refusals += is_service_refusal(err.get("status"))
                 # TYPE FIRST, THEN PROSE. The relay stamps a machine-readable
-                # `type`/`code` on every terminal it raises; the message is
-                # human text that can be reworded upstream without notice.
-                # Both ride in ONE entry so the capture cap still counts
-                # errors, not fields.
-                err_kind = " ".join(
-                    str(v)
-                    for v in (
-                        err.get("name"),
-                        err_data.get("type"),
-                        err_data.get("code"),
-                    )
-                    if v
-                )
-                err_text = str(err_data.get("message") or err.get("message") or "")
+                # `type` on every terminal it raises; the message is human text
+                # that can be reworded upstream without notice. Both ride in ONE
+                # entry so the capture cap still counts errors, not fields.
+                err_kind = str(err.get("type") or "")
+                err_text = str(err.get("message") or "")
                 _capture_error_text(f"{err_kind} {err_text}".strip())
                 # Turn-aligned signature counts (WO-TURNACCT-1): only a killed
                 # message that ALSO counts as a real turn may be subtracted from
@@ -426,30 +421,8 @@ def extract_transcript_metrics(
                         guard_aborted_turns += 1
                     elif any(sig in haystack for sig in STREAM_DEATH_SIGNATURES):
                         finalize_timeouts += 1
-        elif role == "user":
+        elif mtype == "user":
             user_count += 1
-
-        for part in _as_list(msg.get("parts")):
-            if not isinstance(part, dict):
-                continue
-            ptype = part.get("type")
-            if ptype == "step-finish":
-                reason = classify_step_finish_reason(part.get("reason"))
-                step_finish_reasons.append(reason)
-                if reason == "length":
-                    # AT/ABOVE the cap: opencode cut the turn at its output cap
-                    # (a cap cut-off — nudgeable, not a provider fault). BELOW
-                    # the cap: the provider itself stopped short (a genuine
-                    # provider truncation).
-                    if (msg_output + msg_reasoning) >= output_cap:
-                        cap_cutoffs += 1
-                    else:
-                        provider_truncations += 1
-                elif reason in {"unknown", "stream-incomplete"}:
-                    provider_truncations += 1
-            elif ptype == "error":
-                error_parts += 1
-                _capture_error_text(part.get("message") or part.get("text"))
 
     input_tokens = 0
     output_tokens = 0
@@ -458,10 +431,7 @@ def extract_transcript_metrics(
     cache_write_tokens = 0
     cost_usd = 0.0
     for msg in assistant_msgs:
-        info = msg.get("info") if isinstance(msg, dict) else {}
-        tokens = info.get("tokens") if isinstance(info, dict) else {}
-        if not isinstance(tokens, dict):
-            tokens = {}
+        tokens = _message_tokens(msg)
         input_tokens = max(input_tokens, tokens.get("input", 0) or 0)
         output_tokens += tokens.get("output", 0) or 0
         reasoning_tokens += tokens.get("reasoning", 0) or 0
@@ -482,7 +452,7 @@ def extract_transcript_metrics(
             cache = {}
         cache_read_tokens += cache.get("read", 0) or 0
         cache_write_tokens += cache.get("write", 0) or 0
-        cost_usd += info.get("cost", 0.0) or 0.0
+        cost_usd += msg.get("cost", 0.0) or 0.0
 
     return {
         "turns": sum(_is_real_assistant_turn(msg) for msg in assistant_msgs),
@@ -494,7 +464,7 @@ def extract_transcript_metrics(
         "cost_usd": cost_usd,
         "provider_truncations": provider_truncations,
         "cap_cutoffs": cap_cutoffs,
-        "last_finish": step_finish_reasons[-1] if step_finish_reasons else None,
+        "last_finish": last_finish,
         "error_parts": error_parts,
         "info_errors": info_errors,
         "service_refusals": service_refusals,
@@ -552,29 +522,60 @@ def classify_transport_anomaly(metrics: dict) -> tuple:
 # serve_client's namespace, so the patch reaches the call sites) ----
 
 
-def _read_json_response(resp) -> Any:
-    """Read and parse a JSON response body, tolerating an empty body."""
+def _basic_auth(password: str) -> str:
+    """Return the HTTP Basic ``Authorization`` header value for the serve API."""
+    token = base64.b64encode(f"opencode:{password}".encode("utf-8")).decode("ascii")
+    return f"Basic {token}"
+
+
+def unwrap_data(payload: Any) -> Any:
+    """2.7.0 wraps most responses as {data: ...}; return the payload when absent."""
+    if isinstance(payload, dict) and "data" in payload:
+        return payload["data"]
+    return payload
+
+
+def _read_json_response(resp, url: str) -> Any:
+    """Read and parse a JSON response body, tolerating an empty body.
+
+    A 200 that is not JSON is an old door answering with an HTML web page (or
+    some other non-JSON body): raise :class:`NonJsonResponse` rather than
+    letting a parse error escape.
+    """
     raw = resp.read()
     if not raw:
         return None
-    return json.loads(raw.decode("utf-8"))
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except Exception:
+        raise NonJsonResponse(url, resp.headers.get("content-type"))
 
 
-def _http_json(method: str, url: str, body=None, timeout: float = 5.0) -> Any:
+def _http_json(
+    method: str,
+    url: str,
+    body=None,
+    timeout: float = 5.0,
+    *,
+    password: str | None = None,
+) -> Any:
     """Perform an HTTP request expecting a JSON (or empty) response body.
 
-    ``body`` is a dict or None; ``None`` is sent as an empty JSON object.
-    Raises :class:`ServeClientError` on HTTP error or network failure.
+    ``body`` is a JSON-serializable object or None. ``password`` adds HTTP
+    Basic auth for user ``opencode``. Raises :class:`ServeClientError` on HTTP
+    error or network failure, :class:`NonJsonResponse` on a non-JSON 200.
     """
     data = None
     headers = {}
     if body is not None:
         data = json.dumps(body).encode("utf-8")
         headers["Content-Type"] = "application/json"
+    if password is not None:
+        headers["Authorization"] = _basic_auth(password)
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return _read_json_response(resp)
+            return _read_json_response(resp, url)
     except (urllib.error.HTTPError, urllib.error.URLError, OSError) as exc:
         raise ServeClientError(f"{method} {url} failed: {exc}") from exc
 
@@ -585,6 +586,9 @@ def _is_transient(exc: BaseException) -> bool:
     A 5xx, a 429, or any socket-level failure is the serve failing to ANSWER —
     the session behind it is untouched. A 4xx other than 429 is a real answer
     (bad request, unknown session) and must never be retried into a false read.
+    Anything else — :class:`NonJsonResponse` (an old door answering with HTML)
+    and :class:`ServeClientError` included — returns False, so it is never
+    retried.
     """
     if isinstance(exc, urllib.error.HTTPError):
         return exc.code >= 500 or exc.code == 429
@@ -602,7 +606,7 @@ def _retry_read(
 ):
     """Run an IDEMPOTENT read ``call``, retrying transient observation faults.
 
-    D-SERVE-MESSAGE-500 (2026-08-11): a single ``GET /session/{id}/message``
+    D-SERVE-MESSAGE-500 (2026-08-11): a single ``GET /api/session/{id}/message``
     returning HTTP 500 from an opencode-internal Drizzle query killed a cell
     32 minutes in. The session was alive and generating; only the harness's
     ability to OBSERVE it failed. Recovery could not fire, because the drive
@@ -610,8 +614,8 @@ def _retry_read(
     sensor reports no anomaly to recover from.
 
     Retrying here is safe ONLY because every caller is a read (GET). Writes
-    (prompt_async, abort) are NEVER routed through this: replaying
-    a prompt would duplicate a turn and corrupt the measurement.
+    (``POST /api/session/{id}/prompt``, abort) are NEVER routed through this:
+    replaying a prompt would duplicate a turn and corrupt the measurement.
 
     Raises the LAST :class:`ServeClientError` when every attempt fails, so a
     genuinely dead serve still surfaces loudly rather than hanging.
@@ -636,16 +640,32 @@ def _retry_read(
     ) from last
 
 
-def _http_status(method: str, url: str, body=None, timeout: float = 5.0) -> int:
-    """Perform an HTTP request and return the response status code."""
+def _http_status(
+    method: str,
+    url: str,
+    body=None,
+    timeout: float = 5.0,
+    *,
+    password: str | None = None,
+) -> int:
+    """Perform an HTTP request and return the response status code.
+
+    An HTML answer (an old door serving a web page) raises
+    :class:`NonJsonResponse` instead of returning its 200.
+    """
     data = None
     headers = {}
     if body is not None:
         data = json.dumps(body).encode("utf-8")
         headers["Content-Type"] = "application/json"
+    if password is not None:
+        headers["Authorization"] = _basic_auth(password)
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
+            ct = resp.headers.get("content-type")
+            if "html" in (ct or "").lower():
+                raise NonJsonResponse(url, ct)
             return resp.status
     except (urllib.error.HTTPError, urllib.error.URLError, OSError) as exc:
         raise ServeClientError(f"{method} {url} failed: {exc}") from exc

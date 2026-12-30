@@ -212,33 +212,6 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     )
     run_parser.add_argument("--proxy-token-file", default=None)
 
-    # PLAN BEFORE WORK — a benchmark run-condition, off by default.
-    #
-    # OFF is the honest default because turning it on CHANGES WHAT THE AGENT
-    # DOES: an agent made to plan before it edits may simply perform better, for
-    # reasons that have nothing to do with the variant. A run with it and a run
-    # without it are not comparable, and the OFF floor has to be re-established
-    # after a change. Nothing enforces it harness-side — a plugin honours the
-    # exported REQUIRE_TODOS, or nothing happens.
-    todos_group = run_parser.add_mutually_exclusive_group()
-    todos_group.add_argument(
-        "--require-todos",
-        dest="require_todos",
-        action="store_true",
-        default=False,
-        help=(
-            "Refuse mutating tools until the agent has written a todo list "
-            "(reading stays open). Requires a variant plugin that honours "
-            "REQUIRE_TODOS; the harness only declares the condition."
-        ),
-    )
-    todos_group.add_argument(
-        "--no-require-todos",
-        dest="require_todos",
-        action="store_false",
-        help="Let the agent work without planning first (the default).",
-    )
-
     # ── OPERATOR PAUSE BETWEEN GRADES (WO-PAUSE-AFTER-GRADE) ────────────────
     #
     # DEV MODE ONLY — the CONTROL PLANE refuses this option when dev mode is

@@ -197,7 +197,7 @@ class TestProgressToken:
         monkeypatch.setattr(
             ServeClient,
             "get_messages",
-            lambda self, sid: [{"parts": [1, 2, 3]}, {"parts": [4]}, "junk"],
+            lambda self, sid: [{"content": [1, 2, 3]}, {"content": [4]}, "junk"],
         )
         assert ServeClient.session_progress_token(c, "sid") == (3, 4)
 
@@ -247,13 +247,13 @@ class TestStallIsNotAModelFailure:
 class TestToolCallRunning:
     @staticmethod
     def _assistant(*parts):
-        return {"info": {"role": "assistant"}, "parts": list(parts)}
+        return {"type": "assistant", "content": list(parts)}
 
-    def test_a_pending_or_running_tool_part_is_running(self):
-        for status in ("pending", "running"):
+    def test_a_running_or_streaming_tool_part_is_running(self):
+        for status in ("running", "streaming"):
             msgs = [
                 self._assistant(
-                    {"type": "step-start"},
+                    {"type": "reasoning", "text": ""},
                     {"type": "tool", "state": {"status": status}},
                 )
             ]
@@ -288,5 +288,5 @@ class TestToolCallRunning:
     def test_only_the_newest_assistant_message_counts(self):
         older = self._assistant({"type": "tool", "state": {"status": "running"}})
         newer = self._assistant({"type": "reasoning", "text": ""})
-        user = {"info": {"role": "user"}, "parts": [{"type": "text", "text": "hi"}]}
+        user = {"type": "user", "content": [{"type": "text", "text": "hi"}]}
         assert tool_call_running([older, newer, user]) is False

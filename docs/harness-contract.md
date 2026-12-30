@@ -150,8 +150,7 @@ no model tokens.
 ## How to prove it
 
 The conformance test runs a real harness against a scripted pretend model server — no real model, no cost, exact
-numbers — and checks 28 shared rows (rows 1–28 in `tests/conformance/shared/rows.py`). Rows 29–34 (per-model
-helpers, multi-level, versions) arrive in a later step:
+numbers — and checks 34 shared rows (rows 1–34 in `tests/conformance/shared/rows.py`):
 
 1. A normal answer ends `idle`, `finished`.
 2. Two requests in one turn: 60,000, then 100,000 prompt (90,000 cached) plus 5,000 output — `used` is 105,000, not the sum, not without the cache, not without the output.
@@ -166,9 +165,9 @@ helpers, multi-level, versions) arrive in a later step:
 11. The window is reported — `size` equals the window we configured.
 
 Rows 6 to 8 are left out for a harness that states it can't compact; that harness runs only with the rule off.
-The conformance test for opencode lives in `tests/conformance/opencode_11820/`.
+The conformance test for opencode lives in `tests/conformance/opencode_270/`.
 
-> The opencode 1.18.20 adapter passes all eleven. Row 8 is the adapter's own work: left alone, opencode goes on
+> The opencode 2.7.0 adapter passes all eleven. Row 8 is the adapter's own work: left alone, opencode goes on
 > retrying a compaction that never answered, so the adapter aborts it before it says `failed`.
 
 For our own fast tests the rule is proven against a **fake harness**: a small class with the same operations and a

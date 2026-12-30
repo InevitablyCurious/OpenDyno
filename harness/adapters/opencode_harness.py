@@ -2,9 +2,10 @@
 
 Wraps :class:`harness.serve_client.ServeClient` behind the harness-agnostic
 contract in :mod:`harness.harness_contract` so the compaction rule never sees
-opencode's message/field/error/event shapes. Everything specific to opencode's
-transcript (``info.role``, ``info.summary``, ``info.error.name``, ``tokens``)
-lives here; the rule only asks the contract methods.
+opencode's message/field/error/event shapes. Everything specific to opencode
+2.7.0's flat transcript (``type``, ``finish``, ``error``, ``tokens``, ``time``,
+``model``, compaction messages) lives here; the rule only asks the contract
+methods.
 
 :meth:`OpencodeHarness.version_probe` and :meth:`OpencodeHarness.window_probe`
 are extra: the cell-start handshake asks them.
@@ -12,16 +13,15 @@ are extra: the cell-start handshake asks them.
 
 from __future__ import annotations
 
-from harness.context_budget import (
-    context_limit_tokens,
-    message_context_tokens,
-    model_limits,
-)
+import math
+import time
+
+from harness.context_budget import message_context_tokens, model_limits
 from harness.harness_contract import (
     HELPER_ABORTED,
     HELPER_ERROR,
     HELPER_FINISHED,
-    HELPER_KIND_LEAD_WAITS,
+    HELPER_KIND_BACKGROUND,
     HELPER_UNKNOWN,
     HELPER_WORKING,
     SELF_REPORTED,
@@ -33,42 +33,48 @@ from harness.harness_contract import (
     SelfCompaction,
     TurnSizeMissing,
 )
-from harness.serve_client import ServeClientError
+from harness.serve_client import COMPACT_TIMEOUT_S, ServeClientError
 
 # How long an aborted compaction may take to let go of the session.
 ABORT_WAIT_S = 60.0
-# One cache slot for ``GET /config/providers`` on a harness instance: the serve
-# config declares every model's window, so a poll need not refetch it per helper.
+# opencode 2.7.0's exact failed-compaction message when there is nothing to
+# summarize: a no-op, never a failure. Compared case-insensitively, exact.
+_NOTHING_TO_COMPACT_MESSAGE = "nothing to compact yet"
+# One cache slot for ``GET /api/model`` on a harness instance: the serve
+# declares every model's window, so a poll need not refetch it per helper.
 _PROVIDERS_CACHE_KEY = object()
 # A helper's name is one line, never more than this many characters (D2).
 HELPER_NAME_MAX = 60
-# Sub-agent task part / message error markers (opencode 1.18.20, RESEARCH-HELPERS
-# C1 and D5): how "Task cancelled" differs from "Subagent failed".
+# Assistant message error markers (opencode 2.7.0): an error dict whose ``type``
+# is ``"aborted"`` is aborted outright; these signatures are the fallback on
+# the joined error text.
 _ABORTED_SIGNATURES = (
+    "aborted",
+    "step interrupted",
+    "interrupted",
     "task cancelled",
     "tool execution aborted",
-    "interrupted",
-    "messageabortederror",
 )
 
 
 def _info(message) -> dict:
-    info = message.get("info") if isinstance(message, dict) else None
-    return info if isinstance(info, dict) else {}
+    return message if isinstance(message, dict) else {}
 
 
-def _is_compaction(info: dict) -> bool:
-    """A summary that was finished: the same receipt ``summarize`` asks for."""
+def _is_compaction(message) -> bool:
+    """A compaction message that finished: the receipt ``compact()`` waits for."""
     return (
-        info.get("summary") is True
-        and bool(info.get("finish"))
-        and not info.get("error")
+        isinstance(message, dict)
+        and message.get("type") == "compaction"
+        and message.get("status") == "completed"
     )
 
 
-def _took_ms(info: dict) -> int | None:
-    time = info.get("time") if isinstance(info.get("time"), dict) else {}
-    began, done = time.get("created"), time.get("completed")
+def _took_ms(message) -> int | None:
+    times = message.get("time") if isinstance(message, dict) else None
+    if not isinstance(times, dict):
+        return None
+    began, done = times.get("created"), times.get("completed")
     if isinstance(began, int) and isinstance(done, int) and done >= began:
         return done - began
     return None
@@ -78,27 +84,18 @@ def _as_int(value) -> int | None:
     return value if isinstance(value, int) else None
 
 
-def _time_value(info: dict, key: str) -> int | None:
-    time = info.get("time")
-    if not isinstance(time, dict):
+def _time_value(message, key: str) -> int | None:
+    times = message.get("time") if isinstance(message, dict) else None
+    if not isinstance(times, dict):
         return None
-    return _as_int(time.get(key))
+    return _as_int(times.get(key))
 
 
 def _error_text(err) -> str:
-    """The same join ``ended()`` reports: name, type, code, message."""
+    """The joined 2.7.0 error dict: type, message, status."""
     if not isinstance(err, dict):
         return ""
-    name = err.get("name")
-    data = err.get("data")
-    if not isinstance(data, dict):
-        data = {}
-    parts = [
-        name,
-        data.get("type"),
-        data.get("code"),
-        data.get("message") or err.get("message"),
-    ]
+    parts = [err.get("type"), err.get("message"), err.get("status")]
     return " ".join(str(part) for part in parts if part)
 
 
@@ -110,12 +107,11 @@ def _short_name(value) -> str:
 
 
 def _model_label(value) -> str | None:
-    """A model as ``providerID/modelID`` from opencode's model shapes.
+    """A model as ``providerID/modelID`` from opencode 2.7.0's model shapes.
 
-    opencode 1.18.20 reports a model as either a string or a dict carrying
-    ``modelID`` + ``providerID`` (task part metadata and assistant message
-    info both use the dict; ``metadata.model`` is
-    ``{"modelID": ..., "providerID": ...}``).
+    opencode 2.7.0 reports a model as either a string or a dict carrying
+    ``id``/``modelID`` + ``providerID`` (an assistant message's ``model`` is
+    ``{"id": ..., "providerID": ...}``).
     """
     if isinstance(value, str):
         return value or None
@@ -136,56 +132,24 @@ def _looks_aborted(text: str) -> bool:
 
 
 def _child_entries(children) -> list[tuple[str, dict]]:
-    """``(id, child)`` for each child the serve listed.
-
-    ``ServeClient.children()`` returns the child ids; the route itself answers
-    with the child session objects (``id``, ``title``, ``agent``,
-    ``parentID``, ``time``). Either shape is taken, so a client handing back
-    the full object keeps the child's own title, agent and creation time.
-    """
-    entries: list[tuple[str, dict]] = []
-    for item in children or ():
-        if isinstance(item, dict):
-            child_id, meta = item.get("id"), item
-        elif isinstance(item, str):
-            child_id, meta = item, {}
-        else:
-            continue
-        if isinstance(child_id, str) and child_id:
-            entries.append((child_id, meta))
-    return entries
+    """``(id, {})`` for each child id the serve listed."""
+    return [
+        (child_id, {})
+        for child_id in children or ()
+        if isinstance(child_id, str) and child_id
+    ]
 
 
 def _newest_assistant(messages) -> dict | None:
     for message in reversed(messages or []):
-        if _info(message).get("role") == "assistant":
+        if _info(message).get("type") == "assistant":
             return message
-    return None
-
-
-def _newest_step_finish_total(messages) -> int | None:
-    """The newest request's ``step-finish.tokens.total`` (never a sum)."""
-    for message in reversed(messages or []):
-        if not isinstance(message, dict):
-            continue
-        parts = message.get("parts")
-        if not isinstance(parts, list):
-            continue
-        for part in reversed(parts):
-            if not isinstance(part, dict) or part.get("type") != "step-finish":
-                continue
-            tokens = part.get("tokens")
-            if not isinstance(tokens, dict):
-                continue
-            total = tokens.get("total")
-            if isinstance(total, int) and total > 0:
-                return total
     return None
 
 
 def _newest_time(messages, key: str) -> int | None:
     for message in reversed(messages or []):
-        value = _time_value(_info(message), key)
+        value = _time_value(message, key)
         if value is not None:
             return value
     return None
@@ -194,12 +158,31 @@ def _newest_time(messages, key: str) -> int | None:
 def _newest_moved(messages) -> int | None:
     """Its last sign of life: the newest message's completion or creation."""
     for message in reversed(messages or []):
-        info = _info(message)
-        value = _time_value(info, "completed")
+        value = _time_value(message, "completed")
         if value is None:
-            value = _time_value(info, "created")
+            value = _time_value(message, "created")
         if value is not None:
             return value
+    return None
+
+
+def _model_window(models, model: str) -> int | None:
+    """The declared context window of ``model`` inside a ``GET /api/model`` list."""
+    if not isinstance(models, list):
+        return None
+    provider_id, _, model_id = model.partition("/")
+    for entry in models:
+        if not isinstance(entry, dict):
+            continue
+        if entry.get("providerID") != provider_id or entry.get("modelID") != model_id:
+            continue
+        limit = entry.get("limit")
+        if not isinstance(limit, dict):
+            return None
+        context = limit.get("context")
+        if isinstance(context, int) and context > 0:
+            return context
+        return None
     return None
 
 
@@ -211,7 +194,7 @@ class OpencodeHarness:
         self._serve_client = serve_client
         self._model = model
         self._version = version
-        # ``/config/providers`` payload, fetched once per harness instance.
+        # ``GET /api/model`` payload, fetched once per harness instance.
         self._providers_cache: dict[object, object] = {}
 
     @property
@@ -222,17 +205,16 @@ class OpencodeHarness:
             reports_size=True,
             can_compact=True,
             self_compaction=SELF_REPORTED,
-            self_compacts_at=context_limit_tokens(self._model),
-            # 1.18.20's lead stays busy until every helper it started ends
-            # (RESEARCH-HELPERS D5, opencode 1.18.20 column).
-            helpers="joined",
+            # 2.7.0 compacts by itself at 85% of the context window.
+            self_compacts_at=math.ceil(model_limits(self._model)["context"] * 0.85),
+            # 2.7.0 starts helpers in their own child sessions, each a
+            # background job that may outlive the lead's turn.
+            helpers="none",  # Part A: helpers refused; Part B flips to "detached"
             helpers_at_once=None,  # no limit of its own was found
-            helper_context="live",  # step-finish.tokens.total per request
-            helper_view="screen",  # watchable via `opencode attach --session H`
-            # 1.18.20 config keeps subagent_depth at 1: a helper asking for a
-            # helper is refused ("Subagent depth limit reached").
-            helper_kind=HELPER_KIND_LEAD_WAITS,
-            helper_levels=1,
+            helper_context="live",  # the child's newest assistant message tokens
+            helper_view="screen",  # watchable via `opencode --server <url> --session H`
+            helper_kind=HELPER_KIND_BACKGROUND,
+            helper_levels=2,
             # The lead and its helpers all run the model this harness was built
             # with; no other model is allowed in the run.
             allowed_models=(self._model,),
@@ -249,14 +231,12 @@ class OpencodeHarness:
     def state(self, session: str) -> str:
         """``busy`` | ``waiting`` | ``idle`` over the lead and its helpers.
 
-        ``waiting``: the lead itself is idle and a helper below it still works
-        (or retries). It counts as busy everywhere. ``idle`` means the whole
-        family is quiet.
+        ``waiting``: the lead itself is idle and a helper below it still works.
+        It counts as busy everywhere. ``idle`` means the whole family is quiet.
         """
         if self._serve_client.session_busy(session):
             return "busy"
-        entries = _child_entries(self._serve_client.children(session))
-        helper_ids = [child_id for child_id, _ in entries]
+        helper_ids = self._serve_client.children(session)
         if helper_ids and self._serve_client.family_busy(
             session, helper_ids=helper_ids
         ):
@@ -267,107 +247,47 @@ class OpencodeHarness:
         self._serve_client.abort(session)
 
     def helpers(self, session: str) -> list[Helper]:
-        """The lead's helpers, oldest first, from children + its task parts.
+        """The lead's helpers, oldest first, from 2.7.0 subagent jobs.
 
-        The list can be asked at any time and only grows. ``children`` gives
-        the helper ids; the lead's own ``task`` tool parts carry the task's
-        name, kind, start and round; each helper's own transcript carries its
-        live state, newest request's tokens and last sign of life. A missing
-        or unreadable child transcript yields an ``unknown`` helper, never a
-        crash.
+        The list can be asked at any time and only grows. The lead's
+        non-descendant jobs give each helper's child session id (in discovery
+        order), description, agent and status; each helper's own transcript
+        carries its live state, newest request's tokens and last sign of life.
+        A missing or unreadable child transcript yields an ``unknown`` helper,
+        never a crash.
         """
         entries = _child_entries(self._serve_client.children(session))
         if not entries:
             return []
         try:
-            lead_messages = self._serve_client.get_messages(session)
+            jobs = self._serve_client._jobs(session, descendants=False)
         except ServeClientError:
-            lead_messages = []
-        tasks = self._task_parts_by_child(lead_messages)
+            jobs = []
+        by_child: dict[str, dict] = {}
+        for job in jobs or ():
+            if not isinstance(job, dict) or job.get("kind") != "subagent":
+                continue
+            child_id = job.get("childSessionID")
+            if isinstance(child_id, str) and child_id and child_id not in by_child:
+                by_child[child_id] = job
         return [
-            self._helper(child_id, meta, tasks.get(child_id, []))
-            for child_id, meta in entries
+            self._helper(child_id, by_child.get(child_id) or {})
+            for child_id, _ in entries
         ]
 
     def stop_helper(self, session: str, id: str) -> None:
         """Stop ONLY this helper; the lead is told and goes on.
 
-        opencode's abort route is per session, so posting to the helper's own
-        id leaves the lead running.
+        FACTS caveat: cancelling a helper's job wakes the lead even with
+        ``?quiet=true``. opencode's abort route is per session, so posting to
+        the helper's own id leaves the lead running.
         """
         self._serve_client.abort(id)
 
     # ── helper translation (opencode's own shapes stay here) ────────────────
 
-    @staticmethod
-    def _task_parts_by_child(messages) -> dict[str, list[dict]]:
-        """Per helper id, the lead's ``task`` tool parts that point at it.
-
-        A helper's id rides in the tool part's ``state.metadata.sessionId``
-        (or the ``task_id`` input when the same helper gets work again). The
-        list keeps the lead's order, so its length is the helper's round.
-        """
-        found: dict[str, list[dict]] = {}
-        for message in messages or []:
-            if not isinstance(message, dict):
-                continue
-            parts = message.get("parts")
-            if not isinstance(parts, list):
-                continue
-            for part in parts:
-                if (
-                    not isinstance(part, dict)
-                    or part.get("type") != "tool"
-                    or part.get("tool") != "task"
-                ):
-                    continue
-                part_state = part.get("state")
-                if not isinstance(part_state, dict):
-                    continue
-                metadata = part_state.get("metadata")
-                if not isinstance(metadata, dict):
-                    metadata = {}
-                inputs = part_state.get("input")
-                if not isinstance(inputs, dict):
-                    inputs = {}
-                child_id = metadata.get("sessionId") or metadata.get("sessionID")
-                if not isinstance(child_id, str) or not child_id:
-                    child_id = inputs.get("task_id")
-                if isinstance(child_id, str) and child_id:
-                    found.setdefault(child_id, []).append(part)
-        return found
-
-    def _helper(
-        self,
-        child_id: str,
-        meta: dict,
-        task_parts: list[dict],
-    ) -> Helper:
-        latest = task_parts[-1] if task_parts else {}
-        part_state = (
-            latest.get("state") if isinstance(latest.get("state"), dict) else {}
-        )
-        inputs = (
-            part_state.get("input") if isinstance(part_state.get("input"), dict) else {}
-        )
-        timing = (
-            part_state.get("time") if isinstance(part_state.get("time"), dict) else {}
-        )
-        child_time = meta.get("time") if isinstance(meta.get("time"), dict) else {}
-        task_error = part_state.get("error")
-        if not isinstance(task_error, str) or not task_error:
-            task_error = None
-        task_status = part_state.get("status")
-
-        name = _short_name(inputs.get("description")) or _short_name(meta.get("title"))
-        kind = inputs.get("subagent_type") or meta.get("agent") or None
-        # One helper can get work a second time (task_id reuse): each task part
-        # the lead wrote for it is one round.
-        round_no = max(1, len(task_parts))
-        started = _as_int(child_time.get("created"))
-        if started is None:
-            started = _as_int(timing.get("start"))
-
+    def _helper(self, child_id: str, job: dict) -> Helper:
+        job = job if isinstance(job, dict) else {}
         try:
             messages = self._serve_client.get_messages(child_id)
         except ServeClientError:
@@ -377,25 +297,35 @@ class OpencodeHarness:
         except ServeClientError:
             busy = False
 
-        assistant = _newest_assistant(messages) if messages is not None else None
-        info = _info(assistant) if assistant is not None else {}
-        err = info.get("error")
+        name = (
+            _short_name(job.get("description"))
+            or _short_name(job.get("title"))
+            or _short_name(job.get("agent"))
+        )
+        kind = job.get("agent") or None
+        # 2.7.0 spawns a fresh child session per helper; reuse is a later
+        # concern, so every helper is round one.
+        round_no = 1
+        job_time = job.get("time") if isinstance(job.get("time"), dict) else {}
+        started = _as_int(job_time.get("started") or job_time.get("created"))
+
+        assistant = _newest_assistant(messages or []) if messages is not None else None
+        err = assistant.get("error") if assistant is not None else None
         error_text = _error_text(err)
-        err_name = err.get("name") if isinstance(err, dict) else None
+        job_status = job.get("status")
 
         if messages is None:
             helper_state = HELPER_UNKNOWN
         elif (
-            err_name == "MessageAbortedError"
-            or (error_text and _looks_aborted(error_text))
-            or (task_error is not None and _looks_aborted(task_error))
-        ):
+            isinstance(err, dict)
+            and (err.get("type") == "aborted" or _looks_aborted(error_text))
+        ) or job_status == "cancelled":
             helper_state = HELPER_ABORTED
-        elif error_text or task_error is not None:
+        elif error_text or job_status == "error":
             helper_state = HELPER_ERROR
-        elif busy or task_status == "running":
+        elif busy or job_status == "running":
             helper_state = HELPER_WORKING
-        elif assistant is not None and info.get("finish"):
+        elif assistant is not None and assistant.get("finish"):
             helper_state = HELPER_FINISHED
         elif assistant is not None:
             # No finish and no error: it has not gone idle yet.
@@ -403,39 +333,35 @@ class OpencodeHarness:
         else:
             helper_state = HELPER_UNKNOWN
 
-        used = _newest_step_finish_total(messages) if messages is not None else None
-        if used is None and assistant is not None:
-            used = message_context_tokens(assistant) or None
-        moved = _newest_moved(messages)
+        used = (
+            (message_context_tokens(assistant) or None)
+            if messages is not None and assistant is not None
+            else None
+        )
+        moved = _newest_moved(messages) if messages is not None else None
         ended = (
             None
             if helper_state == HELPER_WORKING
-            else _newest_time(messages, "completed")
+            else _newest_time(messages or [], "completed")
         )
-        error = error_text or task_error or None
-        # The model that answered the helper's newest request: the latest task
-        # part's metadata.model first (C1 step 3), else the newest assistant
-        # message's info.modelID/providerID (or info.model).
-        part_metadata = (
-            part_state.get("metadata")
-            if isinstance(part_state.get("metadata"), dict)
-            else {}
+        error = error_text or None
+        model = (
+            _model_label(assistant.get("model")) or _model_label(assistant)
+            if assistant is not None
+            else None
         )
-        model = _model_label(part_metadata.get("model"))
-        if model is None and assistant is not None:
-            model = _model_label(info) or _model_label(info.get("model"))
         # A helper's size is its OWN model's context window; a helper that runs
         # the lead's model (or whose model is unknown) keeps the lead's window.
         if isinstance(model, str) and model and model != self._model:
             try:
-                window = self._context_window_for(model)
+                size = self._context_window_for(model)
             except Exception:  # noqa: BLE001 - unknown limits stay None, never a crash
-                window = None
+                size = None
         else:
             try:
-                window = model_limits(self._model)["context"]
+                size = model_limits(self._model)["context"]
             except Exception:  # noqa: BLE001 - unknown limits stay None, never a crash
-                window = None
+                size = None
         return Helper(
             id=child_id,
             round=round_no,
@@ -446,78 +372,66 @@ class OpencodeHarness:
             started=started,
             ended=ended,
             used=used,
-            size=window,
+            size=size,
             moved=moved,
             error=error,
-            level=1,  # 1.18.20 is depth 1 only: helpers are the lead's direct children
+            level=1,  # the lead's direct children
             model=model,
         )
 
     def self_compactions(self, session: str) -> list[SelfCompaction]:
         """The compactions opencode made by itself, read from its transcript.
 
-        opencode marks every compaction with a user message whose ``compaction``
-        part says ``auto``: true for its own, false for one asked through
-        ``/summarize``. The summary answering it carries the clock times. An
-        unreadable transcript raises: a count must never go down.
+        A 2.7.0 transcript records every compaction as its own ``compaction``
+        message carrying ``reason`` ("auto" for its own, "manual" for one
+        asked through ``compact``) and lifecycle ``status``. The size before it
+        is the newest assistant message's tokens (any compaction resets it).
+        An unreadable transcript raises: a count must never go down.
         """
         messages = self._serve_client.get_messages(session)
         found: list[SelfCompaction] = []
         size = None
-        own = False
         for message in messages:
-            info = _info(message)
-            if info.get("role") == "user":
-                own = any(
-                    part.get("type") == "compaction" and part.get("auto") is True
-                    for part in message.get("parts") or []
-                    if isinstance(part, dict)
-                )
-            elif _is_compaction(info):
-                if own:
-                    found.append(SelfCompaction(size, _took_ms(info)))
-                own, size = False, None
-            elif info.get("role") == "assistant" and info.get("summary") is not True:
+            if not isinstance(message, dict):
+                continue
+            kind = message.get("type")
+            if kind == "compaction":
+                if (
+                    message.get("reason") == "auto"
+                    and message.get("status") == "completed"
+                ):
+                    found.append(SelfCompaction(size, _took_ms(message)))
+                size = None
+            elif kind == "assistant":
                 size = message_context_tokens(message) or size
         return found
 
     def ended(self, session: str) -> Ended:
-        """Classify the newest transcript message: finished / error / aborted."""
+        """Classify the newest assistant message: finished / error / aborted."""
         try:
             messages = self._serve_client.get_messages(session)
         except ServeClientError:
             return Ended("error", "transcript read failed")
         if not messages:
             return Ended("error", "transcript read failed")
-        newest = messages[-1]
-        info = newest.get("info") if isinstance(newest, dict) else None
-        if not isinstance(info, dict):
-            info = {}
-        err = info.get("error")
+        assistant = _newest_assistant(messages)
+        if assistant is None:
+            return Ended("finished")
+        err = assistant.get("error")
         if isinstance(err, dict):
-            name = err.get("name")
-            data = err.get("data")
-            if not isinstance(data, dict):
-                data = {}
-            parts = [
-                name,
-                data.get("type"),
-                data.get("code"),
-                data.get("message") or err.get("message"),
-            ]
-            text = " ".join(str(part) for part in parts if part)
-            if name == "MessageAbortedError":
+            text = _error_text(err)
+            if err.get("type") == "aborted" or _looks_aborted(text):
                 return Ended("aborted", text)
             return Ended("error", text)
-        # idle, no error: a turn with a finish (or no finish at all) is over
         return Ended("finished")
 
     def context(self, session: str) -> Context:
-        """Prompt plus output of the newest completed request in the session.
+        """Tokens of the newest assistant message since the latest compaction.
 
-        Read back from the end to the latest compaction. A request that was
-        aborted or failed states no size, so the one before it stands. Nothing
-        between here and the latest compaction means unknown, never an old number.
+        Read back from the end to the latest compaction. An assistant message
+        that was aborted or failed states no size, so the one before it stands.
+        Nothing between here and the latest compaction means unknown, never an
+        old number.
         """
         size = model_limits(self._model)["context"]
         try:
@@ -525,121 +439,128 @@ class OpencodeHarness:
         except ServeClientError:
             return Context(None, size)
         for message in reversed(messages):
-            info = _info(message)
-            if _is_compaction(info):
+            if _is_compaction(message):
                 break
-            if info.get("role") != "assistant" or info.get("summary") is True:
+            if not isinstance(message, dict) or message.get("type") != "assistant":
                 continue
             used = message_context_tokens(message)
             if used > 0:
                 return Context(used, size)
-            if info.get("finish") and not info.get("error"):
+            if message.get("finish") and not message.get("error"):
                 raise TurnSizeMissing(
                     "opencode finished a turn without its token counts"
                 )
         return Context(None, size)
 
     def compact(self, session: str) -> CompactResult:
-        """ONE summarize attempt. The session is idle again whatever comes of it.
+        """ONE compaction attempt. The session is idle again whatever comes of it.
 
-        opencode goes on retrying a compaction that never answered, and a second
-        request would join that same loop. So a failed one is aborted here.
+        opencode 2.7.0 runs compaction asynchronously: the POST returns at once
+        and the outcome lands in the transcript as a ``compaction`` message.
+        This polls for the newest one up to COMPACT_TIMEOUT_S. A completed
+        receipt is ours only when it carries BOTH ``status == "completed"`` AND
+        ``reason == "manual"``; a completed ``reason == "auto"`` message is
+        opencode's own background compaction, not our result, so we keep
+        waiting. A ``status == "failed"`` message whose error text is exactly
+        ``"Nothing to compact yet"`` (case-insensitive) is a no-op and returns
+        ``nothing_to_compact``, never a failure; any other failed message is
+        reported with its own error text, verbatim.
+        A POST failure or a timeout is aborted here so the session goes quiet.
         """
         used_before = self.context(session).used
-        provider_id, _, model_id = self._model.partition("/")
         try:
-            self._serve_client.summarize(
-                session, provider_id=provider_id, model_id=model_id, auto=False
-            )
+            before = len(self._serve_client.get_messages(session))
+        except ServeClientError:
+            before = 0
+        try:
+            self._serve_client.compact(session)
         except ServeClientError as exc:
-            reason = str(exc)
+            return self._compact_failed(session, str(exc), used_before)
+        deadline = time.monotonic() + COMPACT_TIMEOUT_S
+        while time.monotonic() < deadline:
+            time.sleep(0.5)
             try:
-                self._serve_client.abort(session)
-                if not self._serve_client.wait_idle(session, timeout_s=ABORT_WAIT_S):
-                    reason += f"; still busy {ABORT_WAIT_S:.0f} s after the abort"
-            except ServeClientError as abort_exc:
-                reason += f"; the abort failed too: {abort_exc}"
-            return CompactResult("failed", reason, used_before)
-        return CompactResult("completed", "", used_before)
+                messages = self._serve_client.get_messages(session)
+            except ServeClientError:
+                continue
+            tail = [
+                m
+                for m in messages[before:]
+                if isinstance(m, dict) and m.get("type") == "compaction"
+            ]
+            if tail:
+                newest = tail[-1]
+                status = newest.get("status")
+                if status == "completed" and newest.get("reason") == "manual":
+                    return CompactResult("completed", "", used_before)
+                if status == "failed":
+                    err = newest.get("error")
+                    message = err.get("message") if isinstance(err, dict) else None
+                    if (
+                        isinstance(message, str)
+                        and message.lower() == _NOTHING_TO_COMPACT_MESSAGE
+                    ):
+                        return CompactResult(
+                            "nothing_to_compact", "nothing to compact", used_before
+                        )
+                    reason = message or "compaction failed"
+                    return CompactResult("failed", reason, used_before)
+        return self._compact_failed(
+            session,
+            f"compaction timed out after {COMPACT_TIMEOUT_S:.0f} s",
+            used_before,
+        )
+
+    def _compact_failed(
+        self, session: str, reason: str, used_before: int | None
+    ) -> CompactResult:
+        try:
+            self._serve_client.abort(session)
+        except ServeClientError as abort_exc:
+            return CompactResult(
+                "failed",
+                f"{reason}; the abort failed too: {abort_exc}",
+                used_before,
+            )
+        if not self._serve_client.wait_idle(session, timeout_s=ABORT_WAIT_S):
+            reason += f"; still busy {ABORT_WAIT_S:.0f} s after the abort"
+        return CompactResult("failed", reason, used_before)
 
     # ── the two probes of the cell-start handshake (opencode's own routes) ──
 
     def version_probe(self) -> str | None:
-        """The running serve's version from ``GET /global/health``, or None."""
+        """The running serve's version from ``GET /api/info``, or None."""
         try:
-            version = self._serve_client.health().get("version")
+            payload = self._serve_client.health()
         except Exception:  # noqa: BLE001 - probe failure is None, never a crash
             return None
+        version = payload.get("version") if isinstance(payload, dict) else None
         return version if isinstance(version, str) and version else None
 
     def window_probe(self) -> int | None:
-        """The served model's declared context window from ``/config/providers``."""
+        """The served model's declared context window from ``GET /api/model``."""
         try:
-            payload = self._serve_client.providers()
+            models = self._serve_client.providers()
         except Exception:  # noqa: BLE001 - probe failure is None, never a crash
             return None
-        if not isinstance(payload, dict):
-            return None
-        providers = payload.get("providers")
-        if not isinstance(providers, list):
-            return None
-        provider_id, _, model_id = self._model.partition("/")
-        for item in providers:
-            if not isinstance(item, dict) or item.get("id") != provider_id:
-                continue
-            models = item.get("models")
-            if not isinstance(models, dict):
-                return None
-            entry = models.get(model_id)
-            if not isinstance(entry, dict):
-                return None
-            limit = entry.get("limit")
-            if not isinstance(limit, dict):
-                return None
-            context = limit.get("context")
-            if isinstance(context, int) and context > 0:
-                return context
-            return None
-        return None
+        return _model_window(models, self._model)
 
     def _context_window_for(self, model: str) -> int | None:
-        """Any served model's declared context window from ``/config/providers``.
+        """Any served model's declared context window from ``GET /api/model``.
 
         The static worker registry only knows the lead's model; the running
-        serve declares every model it serves in its provider config. The
-        payload is cached on the instance so one poll's helpers share it.
+        serve declares every model it serves in its model list. The payload is
+        cached on the instance so one poll's helpers share it.
         """
         if _PROVIDERS_CACHE_KEY in self._providers_cache:
-            payload = self._providers_cache[_PROVIDERS_CACHE_KEY]
+            models = self._providers_cache[_PROVIDERS_CACHE_KEY]
         else:
             try:
-                payload = self._serve_client.providers()
+                models = self._serve_client.providers()
             except Exception:  # noqa: BLE001 - probe failure is None, never a crash
                 return None
-            self._providers_cache[_PROVIDERS_CACHE_KEY] = payload
-        if not isinstance(payload, dict):
-            return None
-        providers = payload.get("providers")
-        if not isinstance(providers, list):
-            return None
-        provider_id, _, model_id = model.partition("/")
-        for item in providers:
-            if not isinstance(item, dict) or item.get("id") != provider_id:
-                continue
-            models = item.get("models")
-            if not isinstance(models, dict):
-                return None
-            entry = models.get(model_id)
-            if not isinstance(entry, dict):
-                return None
-            limit = entry.get("limit")
-            if not isinstance(limit, dict):
-                return None
-            context = limit.get("context")
-            if isinstance(context, int) and context > 0:
-                return context
-            return None
-        return None
+            self._providers_cache[_PROVIDERS_CACHE_KEY] = models
+        return _model_window(models, model)
 
 
 __all__ = ["OpencodeHarness"]

@@ -14,12 +14,10 @@ import { esc, dur, render } from "../board.js";
 import { renderRoutersSection } from "./routers.js";
 // So does dev mode (server state, read from the board).
 import { renderDevModeSection } from "./devmode.js";
-// Require-todos is a local launch preference (see switches.js).
+// The grading-machine share is a local launch preference (see switches.js).
 import {
   GRADER_TARGET_CHOICES,
   graderWorkerTarget,
-  renderSwitch,
-  requireTodosOn,
   setGraderWorkerTarget,
 } from "./switches.js";
 
@@ -321,19 +319,6 @@ export function renderToolsDrawer(board) {
             </p>
 
             ${renderDevModeSection(board)}
-
-            ${renderSwitch({
-              name: "REQUIRE TODOS",
-              desc:
-                "Refuse edits, writes and shell until the agent has written a todo list. " +
-                "Reading stays open. Needs a plugin that honours it — the benchmark " +
-                "declares the condition, a plugin enforces it.",
-              state: requireTodosOn() ? "on" : "off",
-              attr: "data-requiretodos-set",
-              warn: requireTodosOn()
-                ? "This changes what the agent does, so it is a measurement variable. A run with it on and a run with it off are not comparable — re-establish the OFF floor after switching."
-                : null,
-            })}
 
           </section>
 

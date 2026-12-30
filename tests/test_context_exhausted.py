@@ -1,9 +1,10 @@
 """CONTEXT EXHAUSTED: only a context too large to compact ends a cell.
 
-Automatic compaction is ON (opencode's default, and the worker config no
-longer writes a `compaction` key at all). A session that reaches its token
-threshold compacts and keeps going — in troubleshooting, and at each build
-chunk boundary, where the HARNESS fires its own ``summarize``.
+Automatic compaction is ON (opencode's default). The worker config writes only
+`compaction: {"background": false}` — 2.7.0's own background summary pass is
+off, while auto-compaction stays at its default (on). A session that reaches its
+token threshold compacts and keeps going — in troubleshooting, and at each build
+chunk boundary, where the HARNESS fires its own ``compact``.
 
 So the token line is no longer a verdict. ``context_exhausted`` reports True
 only for the one genuine residual: ``ContextOverflowError``, a request too
@@ -15,6 +16,7 @@ anything about the context for the same reason.
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Any
 
@@ -44,15 +46,14 @@ QWEN = "local-llm-proxy/qwen3.6-35b-a3b-bench"
 # ── the line ────────────────────────────────────────────────────────────────
 
 
-def test_the_line_is_where_opencode_compacted_in_run_1789580246() -> None:
+def test_the_line_is_85_percent_of_the_context_window() -> None:
     limit = context_limit_tokens(QWEN)
-    assert limit == 262_144 - 32_000
-    # Measured: a turn at 229,535 did not compact; the next at 230,340 did.
-    assert 229_535 < limit <= 230_340
+    assert limit == math.ceil(262_144 * 0.85) == 222_823
 
 
-def test_an_output_cap_moves_the_line_like_it_moves_opencodes() -> None:
-    assert context_limit_tokens(QWEN, output_token_max=16_000) == 262_144 - 16_000
+def test_the_output_cap_no_longer_moves_the_line() -> None:
+    line = context_limit_tokens(QWEN)
+    assert context_limit_tokens(QWEN, output_token_max=16_000) == line == 222_823
 
 
 def test_a_model_with_no_declared_limit_refuses_rather_than_runs_unguarded() -> None:
@@ -69,16 +70,14 @@ def test_only_an_overflow_error_ends_a_cell_never_the_token_line() -> None:
     """
     messages = [
         {
-            "info": {
-                "role": "assistant",
-                "tokens": {
-                    "input": 10,
-                    "output": 5,
-                    "cache": {"read": 100, "write": 0},
-                },
-            }
+            "type": "assistant",
+            "tokens": {
+                "input": 10,
+                "output": 5,
+                "cache": {"read": 100, "write": 0},
+            },
         },
-        {"info": {"role": "user"}},
+        {"type": "user"},
     ]
     assert latest_context_tokens(messages) == 115
     assert context_exhausted(messages, 200) == (False, 115)
@@ -86,20 +85,26 @@ def test_only_an_overflow_error_ends_a_cell_never_the_token_line() -> None:
     assert context_exhausted(messages, 115) == (False, 115)
     assert context_exhausted(messages, 10) == (False, 115)
     overflow = messages + [
-        {"info": {"role": "assistant", "error": {"name": "ContextOverflowError"}}}
+        {
+            "type": "assistant",
+            "finish": "error",
+            "error": {
+                "type": "ContextOverflowError",
+                "message": "This model's maximum context length is 262144 tokens.",
+            },
+        }
     ]
     assert context_exhausted(overflow, 10_000_000) == (True, 115)
     assert context_exhausted(overflow) == (True, 115)
 
 
-def test_the_worker_config_leaves_auto_compaction_at_opencodes_default() -> None:
-    """No `compaction` key: the engine's own default (ON) is left alone.
+def test_the_worker_config_turns_off_background_compaction_only() -> None:
+    """`compaction: {background: false}`: auto-compaction (on by default) stays
+    on; 2.7.0's background summary pass is off.
 
-    The benchmark does not switch compaction off and does not force it on from
-    the worker side either — the build's compaction is the harness's own
-    ``summarize`` call, which needs no config. And the variant plugin is the only
-    plugin listed: the worker-fired self-compact plugin is gone with the
-    sentinel it armed on.
+    The build's compaction is the harness's own ``compact`` call, which needs no
+    config. And the variant plugin is the only plugin listed: the worker-fired
+    self-compact plugin is gone with the sentinel it armed on.
     """
     config = build_worker_opencode_config(
         model=QWEN,
@@ -109,14 +114,15 @@ def test_the_worker_config_leaves_auto_compaction_at_opencodes_default() -> None
         golden_dir="/x",
         plugin_entry="/opt/bench/memory-plugin.js",
     )
-    assert "compaction" not in config, (
-        "auto-compaction stays at opencode's default (ON); writing a compaction "
-        "block is what the old threshold-ends-the-cell world needed"
+    assert config["compaction"] == {"background": False}, (
+        "auto-compaction stays at opencode's default (ON); only the 2.7.0 "
+        "background summary pass is switched off"
     )
-    assert config["plugin"] == ["/opt/bench/memory-plugin.js"], (
+    assert "auto" not in config["compaction"]
+    assert config["plugins"] == ["/opt/bench/memory-plugin.js"], (
         "the variant plugin is the only plugin listed — no worker self-compact plugin"
     )
-    assert "plugin" not in build_worker_opencode_config(
+    assert "plugins" not in build_worker_opencode_config(
         model=QWEN,
         reasoning_effort=None,
         proxy_base_url=None,
@@ -161,7 +167,7 @@ def test_a_turn_that_ends_past_the_line_no_longer_stops_the_phase(
     """The inversion, at the drive: a saturated turn is not an ending.
 
     This is the shape that used to end the cell (a turn at 230,280 against the
-    230,144 line). With auto-compaction on, the session compacts and continues,
+    222,823 line). With auto-compaction on, the session compacts and continues,
     so the turn ends clean, nothing is nudged, and the size is still MEASURED —
     the peak is recorded for the operator, it just no longer decides anything.
     """
@@ -183,7 +189,7 @@ def test_a_turn_that_ends_past_the_line_no_longer_stops_the_phase(
     assert stats.context_peak_tokens == 230_280, (
         "the size is still measured and recorded; it just does not end the cell"
     )
-    assert stats.context_limit_tokens == 230_144
+    assert stats.context_limit_tokens == 222_823
     assert len(client.sent_prompts) == 1, "no nudge, no re-drive"
     assert stats.turn_anomalies == (), (
         "running out of room is a result, not an instrument anomaly"
@@ -241,7 +247,7 @@ def test_the_waiter_never_ends_a_turn_for_a_full_context() -> None:
             return True
 
         def get_messages(self, session_id: str) -> list:
-            return [{"info": {"role": "assistant", "tokens": {"total": 240_000}}}]
+            return [{"type": "assistant", "tokens": {"total": 240_000}}]
 
     idle, reason = Busy().wait_idle_detailed("s", timeout_s=0.05)
     assert (idle, reason) == (False, "timeout"), (
@@ -299,7 +305,7 @@ def _cell(
                 killed_reason=CONTEXT_EXHAUSTED,
                 context_exhausted=True,
                 context_tokens=231_000,
-                context_limit_tokens=230_144,
+                context_limit_tokens=222_823,
             )
         return _stats()
 
@@ -341,7 +347,7 @@ def test_the_peak_is_counted_as_opencode_counts_it() -> None:
 
     def msg(total: int | None = None, **tokens: object) -> dict:
         body = {**tokens, **({"total": total} if total is not None else {})}
-        return {"info": {"role": "assistant", "tokens": body}}
+        return {"type": "assistant", "tokens": body}
 
     cut = msg(
         total=224_334,
@@ -358,7 +364,7 @@ def test_the_peak_is_counted_as_opencode_counts_it() -> None:
         reasoning=0,
         cache={"read": 188_416, "write": 0},
     )
-    user = {"info": {"role": "user"}}
+    user = {"type": "user"}
     assert max_context_tokens([user, cut, killed, last, killed]) == 256_688
     assert max_context_tokens([user, killed]) is None, "absent, never 0"
     assert max_context_tokens([]) is None

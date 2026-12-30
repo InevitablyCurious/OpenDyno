@@ -133,7 +133,7 @@ def test_build_phase_compactions_never_count_or_end_the_build(
     assert len(client.sent_prompts) == 1, (
         "the build chunk completes; it is not ended by compaction"
     )
-    assert client.summarize_calls == [], (
+    assert client.compact_calls == [], (
         "no chunk-boundary compaction exists: an unknown end-of-turn fill "
         "never compacts"
     )

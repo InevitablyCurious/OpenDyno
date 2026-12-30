@@ -20,7 +20,7 @@ test("ADMIT: the same row keeps its seq no matter how far the ring advances", ()
 
   // The ring moves on, exactly as it does during a live run.
   for (let i = 0; i < 12; i += 1) {
-    ring.push({ id: `e${i}`, type: "file.edited", properties: { file: `/f${i}` } });
+    ring.push({ id: `e${i}`, type: "session.tool.success", data: { sessionID: "ses_1", name: "write", input: { path: `/f${i}` } } });
   }
 
   // Every later poll re-offers the SAME row, rebuilt from the same file.
@@ -39,9 +39,9 @@ test("ADMIT: an admitted seq can never collide with a pushed one", () => {
   // structurally impossible. A collision would make the renderer drop one of
   // the two rows, since it only ever appends strictly-increasing seqs.
   const ring = new EventRing(50);
-  ring.push({ id: "a", type: "file.edited", properties: { file: "/a" } });
+  ring.push({ id: "a", type: "session.tool.success", data: { sessionID: "ses_1", name: "write", input: { path: "/a" } } });
   ring.admit({ id: "harness:x", kind: "harness", type: "harness:gate-start" });
-  ring.push({ id: "b", type: "file.edited", properties: { file: "/b" } });
+  ring.push({ id: "b", type: "session.tool.success", data: { sessionID: "ses_1", name: "write", input: { path: "/b" } } });
   ring.admit({ id: "harness:y", kind: "harness", type: "harness:gate-end" });
 
   const seqs = ring.snapshot({ limit: 100 }).events.map((e) => e.seq);
@@ -75,7 +75,7 @@ test("ADMIT: `since` excludes an already-rendered row, so it is sent once", () =
 test("the ring is bounded and reports that it capped", () => {
   const ring = new EventRing(5);
   for (let i = 0; i < 20; i += 1) {
-    ring.push({ id: `e${i}`, type: "file.edited", properties: { file: `/f${i}` } });
+    ring.push({ id: `e${i}`, type: "session.tool.success", data: { sessionID: "ses_1", name: "write", input: { path: `/f${i}` } } });
   }
   const snap = ring.snapshot();
   assert.equal(snap.retained, 5);
@@ -87,12 +87,12 @@ test("the feed is OLDEST-FIRST — it is a transcript, not a ticker", () => {
   // A reversed transcript is unreadable as narrative, and a reasoning delta
   // rendered above the tool call it preceded actively misleads.
   const ring = new EventRing(50);
-  ring.push({ id: "a", type: "file.edited", properties: { file: "/first" } });
-  ring.push({ id: "b", type: "file.edited", properties: { file: "/second" } });
+  ring.push({ id: "a", type: "session.tool.success", data: { sessionID: "ses_1", name: "write", input: { path: "/first" } } });
+  ring.push({ id: "b", type: "session.tool.success", data: { sessionID: "ses_1", name: "write", input: { path: "/second" } } });
   const snap = ring.snapshot();
   assert.equal(snap.order, "oldest_first");
-  assert.equal(snap.events[0].file, "/first");
-  assert.equal(snap.events[1].file, "/second");
+  assert.equal(snap.events[0].text, "status completed · /first");
+  assert.equal(snap.events[1].text, "status completed · /second");
 });
 
 test("per-kind counts survive an active filter", () => {
@@ -104,16 +104,16 @@ test("per-kind counts survive an active filter", () => {
   for (let i = 0; i < 3; i += 1) {
     ring.push({
       id: `t${i}`,
-      type: "message.part.updated",
-      properties: { sessionID: "ses_1", part: { id: `prt_${i}`, type: "reasoning", time: { start: 1, end: 2000 } } },
+      type: "session.reasoning.delta",
+      data: { sessionID: "ses_1", delta: `step ${i}` },
     });
   }
-  ring.push({ id: "f", type: "file.edited", properties: { file: "/one" } });
+  ring.push({ id: "f", type: "session.tool.success", data: { sessionID: "ses_1", name: "write", input: { path: "/one" } } });
 
-  const filtered = ring.snapshot({ kinds: ["file"] });
+  const filtered = ring.snapshot({ kinds: ["tool"] });
   assert.equal(filtered.events.length, 1);
   assert.equal(filtered.counts.thinking, 3, "thinking count must survive being filtered out");
-  assert.equal(filtered.counts.file, 1);
+  assert.equal(filtered.counts.tool, 1);
   assert.equal(filtered.hidden_by_filter, 3);
 });
 
@@ -123,7 +123,7 @@ test("a render window is not reported as data loss", () => {
   // operator data was lost when it was only paged.
   const ring = new EventRing(100);
   for (let i = 0; i < 10; i += 1) {
-    ring.push({ id: `e${i}`, type: "file.edited", properties: { file: `/f${i}` } });
+    ring.push({ id: `e${i}`, type: "session.tool.success", data: { sessionID: "ses_1", name: "write", input: { path: `/f${i}` } } });
   }
   const snap = ring.snapshot({ limit: 4 });
   assert.equal(snap.capped, false, "nothing was dropped from the ring");
@@ -142,11 +142,11 @@ test("retention exceeds the render cap so filters stay honest", () => {
 
 test("events are filterable by kind", () => {
   const ring = new EventRing(50);
-  ring.push({ id: "a", type: "file.edited", properties: { file: "/one" } });
-  ring.push({ id: "b", type: "message.part.updated", properties: { sessionID: "ses_1", part: { id: "prt_b", type: "reasoning", time: { start: 1, end: 2000 } } } });
-  const files = ring.snapshot({ kinds: ["file"] });
-  assert.equal(files.events.length, 1);
-  assert.equal(files.events[0].file, "/one");
+  ring.push({ id: "a", type: "session.tool.success", data: { sessionID: "ses_1", name: "write", input: { path: "/one" } } });
+  ring.push({ id: "b", type: "session.reasoning.delta", data: { sessionID: "ses_1", delta: "why" } });
+  const tools = ring.snapshot({ kinds: ["tool"] });
+  assert.equal(tools.events.length, 1);
+  assert.equal(tools.events[0].text, "status completed · /one");
 });
 
 // ── PINNING: grading rows are never evicted ─────────────────────────────────
@@ -163,7 +163,7 @@ test("PIN: grading rows survive eviction that would otherwise drop them", () => 
   // Without pinning, these 8 pushes would evict both grading rows and retain
   // only the last 5 agent events.
   for (let i = 0; i < 8; i += 1) {
-    ring.push({ id: `e${i}`, type: "file.edited", properties: { file: `/f${i}` } });
+    ring.push({ id: `e${i}`, type: "session.tool.success", data: { sessionID: "ses_1", name: "write", input: { path: `/f${i}` } } });
   }
 
   const ids = ring.items.map((e) => e.id);

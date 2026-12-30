@@ -414,10 +414,18 @@ def test_egress_sidecar_mounts_loop_kill_marker_dir(
     assert not any("BENCH_LOOP_KILL_MARKER_DIR" in part for part in worker_argv)
 
 
-def test_kill_worker_processes_uses_exec_pkill_without_container_rm(
+def test_kill_worker_processes_is_a_noop_preserving_serve_without_container_rm(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
+    """ABORT-path kill hook is a no-op that preserves the serve tree.
+
+    On 2.7.0 the serve-drive path runs no transient `opencode run` process
+    inside the container (the drive talks HTTP to the persistent serve from the
+    host), so there is nothing to kill by PID and killing by name would take
+    out the serve tree itself. The hook only reports PROGRESS and never calls
+    docker (no exec kill, no `docker rm`).
+    """
     calls: list[list[str]] = []
     progress_lines: list[str] = []
 
@@ -443,19 +451,7 @@ def test_kill_worker_processes_uses_exec_pkill_without_container_rm(
 
     cell.kill_worker_processes()
 
-    assert calls == [
-        [
-            "docker",
-            "exec",
-            "-i",
-            "-w",
-            "/work",
-            container_name,
-            "sh",
-            "-lc",
-            "pkill -9 -f '[o]pencode' || true",
-        ]
-    ]
+    assert calls == []
     assert not any(
         len(argv) >= 2 and argv[0] == "docker" and argv[1] == "rm" for argv in calls
     )
@@ -800,7 +796,11 @@ def test_no_seed_keystore_corpus_env_or_mounts_in_either_variant(
 
     with _started_cell(worktree_variant_b, variant="b") as b_cell:
         b_env = _container_env(b_cell)
-        for env_name in b_env:
+        # OPENCODE_SERVER_PASSWORD is the harness's own per-cell random serve
+        # secret (2.7.0 requires it; never an operator credential). It is the
+        # one credential-shaped name a cell carries; every other env name must
+        # still pass the shape rule.
+        for env_name in (name for name in b_env if name != "OPENCODE_SERVER_PASSWORD"):
             assert not is_secret_name(env_name), (
                 f"variant B cell env carries credential-shaped name {env_name!r}"
             )
@@ -815,7 +815,7 @@ def test_no_seed_keystore_corpus_env_or_mounts_in_either_variant(
 
     with _started_cell(worktree_variant_a, variant="a") as a_cell:
         a_env = _container_env(a_cell)
-        for env_name in a_env:
+        for env_name in (name for name in a_env if name != "OPENCODE_SERVER_PASSWORD"):
             assert not is_secret_name(env_name), (
                 f"variant A cell env carries credential-shaped name {env_name!r}"
             )
@@ -868,7 +868,6 @@ def test_credential_shape_rule_supersedes_the_old_brand_deny_list() -> None:
         "HONCHO_BASE_URL",
         "HONCHO_WORKSPACE_ID",
         "OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX",
-        "REQUIRE_TODOS",
         "AUTH_USE_AUTH",
         "LLM_OPENAI_API_KEY",
     )

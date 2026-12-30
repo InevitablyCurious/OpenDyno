@@ -39,7 +39,7 @@ _NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 #: worker's runtime. A variant's settings may not use them.
 _RESERVED = re.compile(
     r"^(HOME|PATH|XDG_.*|OPENCODE_.*|BENCH_.*|LOCAL_LLM_PROXY_API_KEY"
-    r"|ORCAROUTER_API_KEY|REQUIRE_TODOS|NODE_PATH|NODE_OPTIONS|PLAYWRIGHT_.*"
+    r"|ORCAROUTER_API_KEY|NODE_PATH|NODE_OPTIONS|PLAYWRIGHT_.*"
     r"|DOCKER_.*|(HTTP|HTTPS|ALL|NO)_PROXY)$",
     re.IGNORECASE,
 )

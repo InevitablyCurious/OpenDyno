@@ -349,6 +349,21 @@ export async function cellServeUrl(runsRoot, runDir, sequenceIndex) {
 }
 
 /**
+ * The cell's own agent-serve password (2.7.0 HTTP Basic), from a SIDE file
+ * beside the cell's live.jsonl: <cell dir>/serve-password, plain text. NEVER
+ * from the cell.start record — the password must not be published on
+ * cell.start/live.jsonl. Same location logic as cellServeUrl (the cell's own
+ * directory resolved from cell.start), then a bounded head read; trimmed.
+ * null when the cell dir or the file is absent or empty.
+ */
+export async function cellServePassword(runsRoot, runDir, sequenceIndex) {
+  const cell = await cellDirForRun(runsRoot, runDir, sequenceIndex);
+  if (!cell) return null;
+  const text = (await readHead(join(runsRoot, cell.cellDir, "serve-password"))).trim();
+  return text || null;
+}
+
+/**
  * Did the process we just spawned survive startup? A harness can die seconds
  * after spawn (usage error, import error, drift guard); this polls liveness for a
  * bounded window and returns the log tail so the refusal carries the traceback.

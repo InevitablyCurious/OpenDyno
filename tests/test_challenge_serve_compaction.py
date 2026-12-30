@@ -4,10 +4,11 @@ The harness no longer compacts at a build chunk boundary (``_compact_after_chunk
 and ``_compact_after_drive`` are deleted). Every scoring drive passes through
 ``_run_opencode_serve``, which checks the END-OF-TURN fill against the
 configured compaction line (``_compact_line``; ``None`` = off) BEFORE any
-prompt goes out. Over the line -> one ``ServeClient.summarize`` with
-``auto=False`` (the harness drives the next prompt itself); at or below the
-line, unknown size, or off -> nothing. The call BLOCKS until the rewrite is
-done, so the next prompt lands in the compacted window.
+prompt goes out. Over the line -> one ``ServeClient.compact`` (the adapter
+drives the 2.7.0 ``POST /api/session/{sid}/compact`` and waits for the receipt);
+at or below the line, unknown size, or off -> nothing. The rewrite BLOCKS the
+harness until its compaction message completes, so the next prompt lands in the
+compacted window.
 
 What the harness still ACTS on is the relay loop guard killing a compaction.
 opencode auto-retries those, so one kill is a self-sustaining storm: the drive
@@ -22,11 +23,13 @@ send and wait complete. Shared fakes: tests/_serve_drive_fakes.py.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from harness.live_stream import LiveStream
 from harness.serve_client import ServeClient
 from tests._serve_drive_fakes import (
     _LOOP_SIG,
@@ -44,8 +47,13 @@ _OVER_LINE = 200_000
 
 
 def _assistant_with_tokens(total: int) -> dict[str, Any]:
-    """A finished assistant message as opencode persists its size."""
-    return {"info": {"role": "assistant", "tokens": {"total": total}}, "parts": []}
+    """A finished assistant message as opencode 2.7.0 persists its size."""
+    return {
+        "type": "assistant",
+        "finish": "stop",
+        "tokens": {"total": total},
+        "content": [],
+    }
 
 
 # ── THE SEND-POINT CHECK ────────────────────────────────────────────────────
@@ -54,12 +62,11 @@ def _assistant_with_tokens(total: int) -> dict[str, Any]:
 def test_the_harness_compacts_once_before_the_send_when_over_the_line(
     tmp_path: Path,
 ) -> None:
-    """One summarize BEFORE the prompt, in order, and the receipt says so.
+    """One compact BEFORE the prompt, in order, and the receipt says so.
 
-    Both ends are pinned here — the WRITE (one ``summarize``, with the run's
-    own provider/model and ``auto=False``) and its POSITION (the call sequence
-    puts it before ``send_prompt``), plus the completion proof: the session
-    carries one finished compaction afterwards.
+    Both ends are pinned here — the WRITE (one ``compact``) and its POSITION
+    (the call sequence puts it before ``send_prompt``), plus the completion
+    proof: the session carries one finished compaction afterwards.
     """
     runner = _make_runner(tmp_path, compact_line=70)
     client = _FakeServeClient()
@@ -82,10 +89,8 @@ def test_the_harness_compacts_once_before_the_send_when_over_the_line(
 
     assert stats.exit_code == 0
     assert stats.turns == 2, "the compaction is a write, not a metered turn"
-    assert client.summarize_calls == [
-        ("ses_cc", "local-llm-proxy", "qwen3.6-35b-a3b-bench", False)
-    ]
-    assert client.call_sequence.index("summarize") < client.call_sequence.index(
+    assert client.compact_calls == ["ses_cc"]
+    assert client.call_sequence.index("compact") < client.call_sequence.index(
         "send_prompt"
     ), "the compaction must happen before the message goes out"
     said = [line for line in lines if "step=self-compact" in line]
@@ -95,6 +100,65 @@ def test_the_harness_compacts_once_before_the_send_when_over_the_line(
     ]
     # And it LANDED on the transcript — one finished compaction.
     assert client.completed_compactions_since("ses_cc", 0) == 1
+
+
+class _NothingToCompactServeClient(_FakeServeClient):
+    """opencode 2.7.0's 'Nothing to compact yet' receipt: the POST succeeds and
+    the transcript records a failed compaction carrying that exact message."""
+
+    def compact(self, session_id: str) -> None:
+        self.call_sequence.append("compact")
+        self.compact_calls.append(session_id)
+        self._messages.append(
+            {
+                "type": "compaction",
+                "status": "failed",
+                "reason": "manual",
+                "error": {
+                    "type": "compaction.failed",
+                    "message": "Nothing to compact yet",
+                },
+            }
+        )
+
+
+def test_nothing_to_compact_is_a_no_op_and_the_message_still_goes_out(
+    tmp_path: Path,
+) -> None:
+    """A 'Nothing to compact yet' outcome is NOT a compaction failure: the
+    drive does not wait-for-service, does not raise CompactionFailureError, and
+    the prompt goes out uncompacted. The live compaction record says not_needed."""
+    runner = _make_runner(tmp_path, compact_line=70)
+    live_path = tmp_path / "live.jsonl"
+    runner._live = LiveStream(live_path, run_id="r-nothing")
+    client = _NothingToCompactServeClient()
+    client._messages.append(_assistant_with_tokens(_OVER_LINE))
+    client.metrics_script = [
+        dict(_ZERO_METRICS),
+        _metrics(2, 10, 5),
+    ]
+
+    stats = runner._run_opencode_serve(
+        active_cell=_FakeCell(),
+        serve_client=client,
+        session_id="ses_nothing",
+        prompt="CHUNK ONE",
+        run_label="cell-nothing",
+        phase="initial-chunk-1",
+    )
+
+    assert stats.exit_code == 0
+    assert client.compact_calls == ["ses_nothing"], "one call, no retry"
+    assert len(client.sent_prompts) == 1, "the message still goes out"
+    rows = [
+        json.loads(line)
+        for line in live_path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    compaction_rows = [r for r in rows if r.get("kind") == "compaction"]
+    assert len(compaction_rows) == 1
+    assert compaction_rows[0]["status"] == "not_needed"
+    assert compaction_rows[0]["who"] == "opendyno"
 
 
 def test_a_run_without_the_line_never_summarizes(tmp_path: Path) -> None:
@@ -121,7 +185,7 @@ def test_a_run_without_the_line_never_summarizes(tmp_path: Path) -> None:
     )
 
     assert stats.exit_code == 0
-    assert client.summarize_calls == []
+    assert client.compact_calls == []
     assert client.completed_compactions_since("ses_off", 0) == 0
     assert len(client.sent_prompts) == 1
 
@@ -158,7 +222,7 @@ def test_a_chunk_that_ran_out_of_room_is_not_compacted(tmp_path: Path) -> None:
     assert stats.exit_code == 0
     assert stats.context_exhausted is True
     assert stats.killed_reason == "context_exhausted"
-    assert client.summarize_calls == []
+    assert client.compact_calls == []
     assert len(client.sent_prompts) == 1, "the next chunk never starts"
 
 
@@ -200,7 +264,7 @@ def test_a_repair_drive_never_compacts_on_an_unknown_fill(
             )
         )
 
-    assert client.summarize_calls == [], (
+    assert client.compact_calls == [], (
         f"compact_line={compact_line!r}: a fresh repair session has an unknown "
         "fill, so the send-point check never compacts"
     )
@@ -239,15 +303,10 @@ def test_a_guard_killed_compaction_fails_fast(tmp_path: Path) -> None:
         # pre-drive classification watermark sees it.
         client._messages.append(
             {
-                "info": {
-                    "role": "assistant",
-                    "agent": "compaction",
-                    "summary": True,
-                    "error": {
-                        "name": "UnknownError",
-                        "data": {"message": _LOOP_SIG},
-                    },
-                }
+                "type": "compaction",
+                "status": "failed",
+                "reason": "auto",
+                "error": {"type": "UnknownError", "message": _LOOP_SIG},
             }
         )
 
@@ -266,7 +325,7 @@ def test_a_guard_killed_compaction_fails_fast(tmp_path: Path) -> None:
     assert stats.recovery_nudges == 0, (
         "the build-turn nudge path must not be consulted for a compaction kill"
     )
-    assert client.summarize_calls == [], (
+    assert client.compact_calls == [], (
         "the send point saw an empty transcript (unknown fill); the kill landed "
         "inside the drive itself"
     )
@@ -274,16 +333,15 @@ def test_a_guard_killed_compaction_fails_fast(tmp_path: Path) -> None:
 
 # ── THE COMPLETION PREDICATE ────────────────────────────────────────────────
 #
-# A compaction counts as FINISHED only when the transcript says so: an
-# assistant message flagged `summary`, a non-empty `finish` (written when the
-# stream that rewrites the context returns) and no `info.error`. The
-# `agent == "compaction"` arm is gone — the flag marks the rewrite, the finish
-# proves it landed.
+# A compaction counts as FINISHED only when the transcript says so: a 2.7.0
+# ``compaction`` message carrying ``status == "completed"``. A killed or
+# failed rewrite leaves ``status == "failed"`` (or no status at all), and an
+# assistant message with ``agent == "compaction"`` is not a compaction
+# message and never counts.
 #
-# WHY THE FINISH IS REQUIRED: a compaction killed by the process group carries
-# summary=True, NO finish and NO error (the kill never reached the transcript),
-# so an error-only receipt counted 68 killed compactions as successes in run
-# 1788415430.
+# WHY THE STATUS IS REQUIRED: a compaction killed by the process group never
+# completed, so an error-only receipt counted 68 killed compactions as
+# successes in run 1788415430.
 
 
 def _client_reading(messages: list[dict[str, Any]]) -> ServeClient:
@@ -294,40 +352,38 @@ def _client_reading(messages: list[dict[str, Any]]) -> ServeClient:
 
 
 @pytest.mark.parametrize(
-    ("info", "counted"),
+    ("message", "counted"),
     [
-        ({"role": "assistant", "summary": True, "finish": "stop"}, 1),
-        # A process-group kill: the rewrite never returned, so no finish.
-        ({"role": "assistant", "summary": True}, 0),
-        # A relay kill: the error is kept in the transcript.
+        ({"type": "compaction", "status": "completed", "reason": "auto"}, 1),
+        # A process-group kill: the rewrite never completed, so no status.
+        ({"type": "compaction", "reason": "auto"}, 0),
+        # A relay kill: the failed status and error stay in the transcript.
         (
             {
-                "role": "assistant",
-                "summary": True,
-                "finish": "stop",
-                "error": {"name": "UnknownError", "data": {"message": _LOOP_SIG}},
+                "type": "compaction",
+                "status": "failed",
+                "reason": "auto",
+                "error": {"type": "UnknownError", "message": _LOOP_SIG},
             },
             0,
         ),
-        # `agent=compaction` alone no longer marks a rewrite.
-        ({"role": "assistant", "agent": "compaction", "finish": "stop"}, 0),
+        # `agent=compaction` on an assistant message is not a compaction.
+        ({"type": "assistant", "agent": "compaction", "finish": "stop"}, 0),
     ],
-    ids=["finished", "killed-no-finish", "errored", "agent-arm-is-gone"],
+    ids=["finished", "killed-no-status", "errored", "agent-arm-is-gone"],
 )
 def test_completed_compactions_counts_only_a_finished_compaction(
-    info: dict[str, Any], counted: int
+    message: dict[str, Any], counted: int
 ) -> None:
-    assert _client_reading([{"info": info}]).completed_compactions_since("s", 0) == (
-        counted
-    )
+    assert _client_reading([message]).completed_compactions_since("s", 0) == counted
 
 
 def test_the_watermark_excludes_compactions_before_it() -> None:
     """A compaction from an EARLIER chunk is not this chunk's evidence."""
     client = _client_reading(
         [
-            {"info": {"role": "user"}},
-            {"info": {"role": "assistant", "summary": True, "finish": "stop"}},
+            {"type": "user"},
+            {"type": "compaction", "status": "completed", "reason": "auto"},
         ]
     )
     assert client.completed_compactions_since("s", 0) == 1

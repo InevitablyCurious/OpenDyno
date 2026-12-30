@@ -1,18 +1,20 @@
-"""Unit tests for the opencode harness adapter.
+"""Unit tests for the opencode harness adapter (opencode 2.7.0 shapes).
 
 A fake serve client stands in for the real ServeClient (no network): each test
-feeds transcript shapes / health / providers dicts directly and checks the
-adapter's contract translation.
+feeds flat transcript messages / health / model-list payloads directly and
+checks the adapter's contract translation.
 """
 
 from __future__ import annotations
+
+import math
 
 import pytest
 
 from harness.adapters import opencode_harness
 from harness.adapters.opencode_harness import OpencodeHarness
-from harness.context_budget import OPENCODE_OUTPUT_TOKEN_CAP
 from harness.harness_contract import (
+    HELPER_KIND_BACKGROUND,
     SELF_REPORTED,
     CompactResult,
     Context,
@@ -25,33 +27,33 @@ from harness.serve_client import ServeClientError
 QWEN = "local-llm-proxy/qwen3.6-35b-a3b-bench"
 SIZE = 262_144
 OUTPUT = 32_768
-LIMIT_LINE = SIZE - min(OUTPUT, OPENCODE_OUTPUT_TOKEN_CAP)
 
 
 class FakeServeClient:
-    """Duck-typed stand-in for ServeClient with scripted responses."""
+    """Duck-typed stand-in for the 2.7.0 ServeClient with scripted responses."""
 
     def __init__(self, messages=None):
         self.messages = [] if messages is None else messages
         self.busy = False
         self.helper_busy = False
-        self.children_result: list = []
-        self.health_result = {"healthy": True, "version": "1.18.20"}
-        self.providers_result = {
-            "providers": [
-                {
-                    "id": "local-llm-proxy",
-                    "models": {"qwen3.6-35b-a3b-bench": {"limit": {"context": SIZE}}},
-                }
-            ],
-            "default": {},
-        }
-        self.summarize_error: Exception | None = None
-        self.summarize_calls: list[tuple] = []
+        self.children_result: list[str] = []
+        self.jobs_result: list = []
+        self.health_result = {"version": "2.7.0"}
+        self.providers_result = [
+            {
+                "providerID": "local-llm-proxy",
+                "modelID": "qwen3.6-35b-a3b-bench",
+                "limit": {"context": SIZE},
+            }
+        ]
+        self.compaction_message: dict | None = None
+        self.compact_error: Exception | None = None
+        self.compact_calls: list[str] = []
         self.created: list[str | None] = []
         self.sent: list[tuple[str, str]] = []
         self.aborted: list[str] = []
         self.abort_error: Exception | None = None
+        self.idle_waits: list[tuple[str, float]] = []
         self.goes_idle = True
 
     def get_messages(self, session_id: str) -> list:
@@ -59,19 +61,14 @@ class FakeServeClient:
             raise self.messages
         return list(self.messages)
 
-    def summarize(self, session_id, *, provider_id, model_id, auto=False) -> None:
-        self.summarize_calls.append((session_id, provider_id, model_id, auto))
-        if self.summarize_error is not None:
-            raise self.summarize_error
-
-    def completed_compactions_since(self, session_id: str, watermark: int) -> int:
-        return 0
-
     def session_busy(self, session_id: str) -> bool:
         return self.busy
 
-    def children(self, session_id: str) -> list:
+    def children(self, session_id: str) -> list[str]:
         return list(self.children_result)
+
+    def _jobs(self, session_id: str, *, descendants: bool = False) -> list:
+        return list(self.jobs_result)
 
     def family_busy(self, lead_id: str, *, helper_ids=None) -> bool:
         return self.busy or self.helper_busy
@@ -88,7 +85,15 @@ class FakeServeClient:
         if self.abort_error is not None:
             raise self.abort_error
 
+    def compact(self, session_id: str) -> None:
+        self.compact_calls.append(session_id)
+        if self.compact_error is not None:
+            raise self.compact_error
+        if self.compaction_message is not None and isinstance(self.messages, list):
+            self.messages.append(self.compaction_message)
+
     def wait_idle(self, session_id: str, *, timeout_s: float) -> bool:
+        self.idle_waits.append((session_id, timeout_s))
         return self.goes_idle
 
     def health(self) -> dict:
@@ -96,25 +101,38 @@ class FakeServeClient:
             raise self.health_result
         return self.health_result
 
-    def providers(self) -> dict:
+    def providers(self) -> list:
         if isinstance(self.providers_result, Exception):
             raise self.providers_result
         return self.providers_result
 
 
-def _assistant(total: int | None = None, **info_extra) -> dict:
-    info = {"role": "assistant", **info_extra}
+def _assistant(total: int | None = None, **extra) -> dict:
+    message = {"type": "assistant", **extra}
     if total is not None:
-        info["tokens"] = {"total": total}
-    return {"info": info, "parts": []}
+        message["tokens"] = {"total": total}
+    return message
 
 
 def _user() -> dict:
-    return {"info": {"role": "user"}, "parts": []}
+    return {"type": "user"}
+
+
+def _compaction(status: str = "completed", reason: str = "manual", **extra) -> dict:
+    return {
+        "type": "compaction",
+        "status": status,
+        "reason": reason,
+        **extra,
+    }
+
+
+def _aborted() -> dict:
+    return _assistant(error={"type": "aborted", "message": "Step interrupted"})
 
 
 def _harness(client: FakeServeClient, *, model: str = QWEN) -> OpencodeHarness:
-    return OpencodeHarness(client, model=model, version="1.18.20")
+    return OpencodeHarness(client, model=model, version="2.7.0")
 
 
 @pytest.fixture(autouse=True)
@@ -124,6 +142,9 @@ def _fixed_limits(monkeypatch: pytest.MonkeyPatch) -> None:
         "model_limits",
         lambda model: {"context": SIZE, "output": OUTPUT},
     )
+    # compact() polls with a 0.5 s sleep; let scripted compaction messages be
+    # read on the first pass without slowing the suite.
+    monkeypatch.setattr(opencode_harness.time, "sleep", lambda _seconds: None)
 
 
 # ── context ─────────────────────────────────────────────────────────────────
@@ -134,28 +155,17 @@ def test_context_reads_used_and_size_from_finished_assistant_message():
     assert _harness(client).context("ses") == Context(used=1234, size=SIZE)
 
 
-def _summary(total: int = 600, **info_extra) -> dict:
-    return _assistant(total, summary=True, finish="stop", **info_extra)
-
-
-def _marker(auto: bool) -> dict:
-    return {
-        "info": {"role": "user"},
-        "parts": [{"type": "compaction", "auto": auto, "overflow": False}],
-    }
-
-
-def _aborted() -> dict:
-    return _assistant(0, error={"name": "MessageAbortedError"})
-
-
 def test_context_unknown_after_a_compaction_never_the_old_number():
-    client = FakeServeClient([_assistant(1234), _marker(False), _summary()])
+    client = FakeServeClient(
+        [_assistant(1234), _compaction(status="completed"), _user()]
+    )
     assert _harness(client).context("ses") == Context(None, SIZE)
 
 
 def test_context_is_the_first_answer_after_a_compaction():
-    client = FakeServeClient([_assistant(9000), _summary(), _user(), _assistant(700)])
+    client = FakeServeClient(
+        [_assistant(9000), _compaction(status="completed"), _user(), _assistant(700)]
+    )
     assert _harness(client).context("ses") == Context(700, SIZE)
 
 
@@ -167,8 +177,9 @@ def test_an_unanswered_or_aborted_request_leaves_the_size_before_it(last):
 
 
 def test_a_failed_compaction_changed_nothing():
-    failed = _assistant(5, summary=True, error={"name": "UnknownError"})
-    client = FakeServeClient([_assistant(200_000), _marker(False), failed])
+    client = FakeServeClient(
+        [_assistant(200_000), _compaction(status="failed", reason="manual")]
+    )
     assert _harness(client).context("ses") == Context(200_000, SIZE)
 
 
@@ -187,27 +198,26 @@ def test_a_finished_turn_without_a_size_breaks_the_contract():
 # ── compact ─────────────────────────────────────────────────────────────────
 
 
-def test_compact_completed_records_used_before_and_splits_model_slug():
+def test_compact_completed_records_used_before():
     client = FakeServeClient([_assistant(4321)])
+    client.compaction_message = _compaction(status="completed", reason="manual")
     result = _harness(client).compact("ses")
     assert result == CompactResult("completed", "", 4321)
-    assert client.summarize_calls == [
-        ("ses", "local-llm-proxy", "qwen3.6-35b-a3b-bench", False)
-    ]
+    assert client.compact_calls == ["ses"]
     assert client.aborted == []
 
 
-def test_a_failed_compaction_is_aborted_so_the_session_is_idle():
+def test_a_post_failure_is_aborted_so_the_session_is_idle():
     client = FakeServeClient([_assistant(4321)])
-    client.summarize_error = ServeClientError("summarize: timed out")
+    client.compact_error = ServeClientError("compact: timed out")
     result = _harness(client).compact("ses")
-    assert result == CompactResult("failed", "summarize: timed out", 4321)
+    assert result == CompactResult("failed", "compact: timed out", 4321)
     assert client.aborted == ["ses"]
 
 
 def test_a_session_that_will_not_let_go_is_said_in_the_reason():
     client = FakeServeClient([_assistant(4321)])
-    client.summarize_error = ServeClientError("summarize: timed out")
+    client.compact_error = ServeClientError("compact: timed out")
     client.goes_idle = False
     assert "still busy 60 s after the abort" in _harness(client).compact("ses").reason
     client.abort_error = ServeClientError("no route")
@@ -216,44 +226,156 @@ def test_a_session_that_will_not_let_go_is_said_in_the_reason():
 
 def test_compact_with_unknown_fill_has_no_used_before():
     client = FakeServeClient([])
+    client.compaction_message = _compaction(status="completed", reason="manual")
     result = _harness(client).compact("ses")
     assert result == CompactResult("completed", "", None)
+
+
+@pytest.mark.parametrize(
+    "message",
+    ["Nothing to compact yet", "nothing to compact yet", "NOTHING TO COMPACT YET"],
+)
+def test_compact_nothing_to_compact_yet_is_a_no_op_not_a_failure(message):
+    """opencode reports 'nothing to compact' as status failed, 0 model requests:
+    it is a no-op and must never be treated as a compaction failure."""
+    client = FakeServeClient([_assistant(4321)])
+    client.compaction_message = _compaction(
+        status="failed",
+        reason="manual",
+        error={"type": "compaction.failed", "message": message},
+    )
+    result = _harness(client).compact("ses")
+    assert result == CompactResult("nothing_to_compact", "nothing to compact", 4321)
+    assert client.aborted == []
+
+
+class _ArrivingCompactionClient(FakeServeClient):
+    """POST arms a sequence of compaction messages, one read per poll."""
+
+    def __init__(self, messages, arriving):
+        super().__init__(messages)
+        self.arriving = list(arriving)
+        self._armed = False
+
+    def compact(self, session_id: str) -> None:
+        self.compact_calls.append(session_id)
+        self._armed = True
+
+    def get_messages(self, session_id: str) -> list:
+        if self._armed and self.arriving:
+            self.messages.append(self.arriving.pop(0))
+        return super().get_messages(session_id)
+
+
+def test_compact_waits_past_opencodes_auto_compaction_for_our_manual_one():
+    """A completed reason==auto receipt is opencode's own background compaction,
+    not our result: keep waiting until our reason==manual receipt lands."""
+    client = _ArrivingCompactionClient(
+        [_assistant(4321)],
+        [
+            _compaction(status="completed", reason="auto"),
+            _compaction(status="completed", reason="manual"),
+        ],
+    )
+    result = _harness(client).compact("ses")
+    assert result == CompactResult("completed", "", 4321)
+    assert client.compact_calls == ["ses"]
+    assert client.aborted == []
+
+
+def test_compact_template_mismatch_reports_the_compaction_error():
+    client = FakeServeClient([_assistant(4321)])
+    client.compaction_message = _compaction(
+        status="failed",
+        reason="manual",
+        error={
+            "type": "compaction.failed",
+            "message": "Compaction summary did not match the required template",
+        },
+    )
+    result = _harness(client).compact("ses")
+    assert result == CompactResult(
+        "failed",
+        "Compaction summary did not match the required template",
+        4321,
+    )
+    assert client.aborted == []
+
+
+class _SmallClock:
+    """A monotonic clock that ticks 1 s per read so the compact poll ends."""
+
+    def __init__(self):
+        self.now = 0.0
+
+    def monotonic(self) -> float:
+        self.now += 1.0
+        return self.now
+
+    def sleep(self, _seconds: float) -> None:
+        pass
+
+
+@pytest.mark.parametrize(
+    "tail",
+    [
+        None,
+        {"type": "assistant"},
+        {"type": "compaction", "status": "running", "reason": "manual"},
+        {"type": "compaction", "status": "completed", "reason": "auto"},
+    ],
+    ids=["missing", "not-a-compaction", "still-running", "completed-auto"],
+)
+def test_compact_without_a_finished_compaction_message_times_out_and_aborts(
+    monkeypatch: pytest.MonkeyPatch, tail
+):
+    monkeypatch.setattr(opencode_harness, "COMPACT_TIMEOUT_S", 2.0)
+    monkeypatch.setattr(opencode_harness, "time", _SmallClock())
+    client = FakeServeClient([_assistant(4321)])
+    client.compaction_message = tail
+    result = _harness(client).compact("ses")
+    assert result == CompactResult("failed", "compaction timed out after 2 s", 4321)
+    assert client.compact_calls == ["ses"]
+    assert client.aborted == ["ses"]
+    assert client.idle_waits == [("ses", opencode_harness.ABORT_WAIT_S)]
 
 
 # ── ended ───────────────────────────────────────────────────────────────────
 
 
 def test_ended_aborted_error_maps_to_aborted():
+    client = FakeServeClient([_aborted()])
+    assert _harness(client).ended("ses") == Ended("aborted", "aborted Step interrupted")
+
+
+def test_ended_aborted_signature_inside_the_error_text_maps_to_aborted():
     client = FakeServeClient(
-        [_assistant(10, error={"name": "MessageAbortedError", "data": {}})]
+        [_assistant(error={"type": "error", "message": "Step interrupted"})]
     )
-    assert _harness(client).ended("ses") == Ended("aborted", "MessageAbortedError")
+    assert _harness(client).ended("ses") == Ended("aborted", "error Step interrupted")
 
 
-def test_ended_other_error_joins_name_type_code_message():
+def test_ended_other_error_joins_type_message_status():
     client = FakeServeClient(
         [
             _assistant(
                 0,
                 error={
-                    "name": "APIError",
-                    "data": {
-                        "type": "provider_unavailable",
-                        "code": 503,
-                        "message": "upstream down",
-                    },
+                    "type": "provider_unavailable",
+                    "message": "upstream down",
+                    "status": 503,
                 },
             )
         ]
     )
     assert _harness(client).ended("ses") == Ended(
-        "error", "APIError provider_unavailable 503 upstream down"
+        "error", "provider_unavailable upstream down 503"
     )
 
 
 def test_ended_error_message_falls_back_to_err_message():
     client = FakeServeClient(
-        [_assistant(0, error={"name": "APIError", "message": "oops"})]
+        [_assistant(0, error={"type": "APIError", "message": "oops"})]
     )
     assert _harness(client).ended("ses") == Ended("error", "APIError oops")
 
@@ -262,6 +384,10 @@ def test_ended_finished_on_finish_or_idle():
     client = FakeServeClient([_assistant(10, finish="stop")])
     assert _harness(client).ended("ses") == Ended("finished")
     client = FakeServeClient([_assistant(10)])
+    assert _harness(client).ended("ses") == Ended("finished")
+    client = FakeServeClient(
+        [_assistant(10, finish="stop"), {"type": "idle", "outcome": "succeeded"}]
+    )
     assert _harness(client).ended("ses") == Ended("finished")
 
 
@@ -276,49 +402,66 @@ def test_ended_error_on_empty_or_failed_read():
 # ── statement & delegation ──────────────────────────────────────────────────
 
 
-def test_statement_reports_opencode_capabilities_and_self_compaction_line(
-    monkeypatch,
-):
-    monkeypatch.setattr(opencode_harness, "context_limit_tokens", lambda model: 230_144)
+def test_statement_reports_opencode_capabilities_and_self_compaction_line():
     stmt = _harness(FakeServeClient()).statement
     assert stmt.name == "opencode"
-    assert stmt.version == "1.18.20"
+    assert stmt.version == "2.7.0"
     assert stmt.reports_size is True
     assert stmt.can_compact is True
     assert stmt.self_compaction == SELF_REPORTED
-    assert stmt.self_compacts_at == 230_144
+    assert stmt.self_compacts_at == math.ceil(SIZE * 0.85)
+    assert stmt.helpers == "none"
+    assert stmt.helpers_at_once is None
+    assert stmt.helper_context == "live"
+    assert stmt.helper_view == "screen"
+    assert stmt.helper_kind == HELPER_KIND_BACKGROUND
+    assert stmt.helper_levels == 2
+    assert stmt.allowed_models == (QWEN,)
 
 
-def test_statement_self_compacts_at_uses_context_limit_tokens(monkeypatch):
+def test_statement_self_compacts_at_uses_model_limits_context(monkeypatch):
     seen = []
     monkeypatch.setattr(
         opencode_harness,
-        "context_limit_tokens",
-        lambda model: seen.append(model) or LIMIT_LINE,
+        "model_limits",
+        lambda model: seen.append(model) or {"context": 200_000, "output": 10_000},
     )
     stmt = _harness(FakeServeClient(), model=QWEN).statement
     assert seen == [QWEN]
-    assert stmt.self_compacts_at == LIMIT_LINE
+    assert stmt.self_compacts_at == 170_000
 
 
-def test_self_compactions_are_the_ones_marked_auto_with_opencodes_own_numbers():
+def test_self_compactions_are_auto_completed_with_opencodes_own_numbers():
     took = {"created": 1_798_033_439_491, "completed": 1_798_033_727_044}
     client = FakeServeClient(
         [
             _assistant(190_000),
-            _marker(False),  # asked for by OpenDyno
-            _summary(),
+            _compaction(status="completed", reason="manual"),  # asked by OpenDyno
             _assistant(231_000),
-            _marker(True),  # opencode's own
-            _summary(time=took),
+            _compaction(status="completed", reason="auto", time=took),  # opencode's
             _assistant(30_000),
-            _marker(True),  # its own, killed before it finished
-            _assistant(0, summary=True, error={"name": "MessageAbortedError"}),
+            _compaction(status="failed", reason="auto"),  # killed before finishing
         ]
     )
     assert _harness(client).self_compactions("ses") == [
         SelfCompaction(231_000, 287_553)
     ]
+
+
+@pytest.mark.parametrize(
+    "reason,status,expected",
+    [
+        ("auto", "completed", [SelfCompaction(1_000, None)]),
+        ("manual", "completed", []),
+        ("auto", "failed", []),
+        ("manual", "failed", []),
+    ],
+)
+def test_self_compactions_counts_only_completed_auto(reason, status, expected):
+    client = FakeServeClient(
+        [_assistant(1_000), _compaction(status=status, reason=reason)]
+    )
+    assert _harness(client).self_compactions("ses") == expected
 
 
 def test_self_compactions_never_go_down_on_a_failed_read():
@@ -344,10 +487,10 @@ def test_open_send_state_abort_delegate():
 # ── probes ──────────────────────────────────────────────────────────────────
 
 
-def test_version_probe_parses_health_dict():
+def test_version_probe_parses_health_version():
     client = FakeServeClient()
-    client.health_result = {"healthy": True, "version": "1.18.20"}
-    assert _harness(client).version_probe() == "1.18.20"
+    client.health_result = {"version": "2.7.0"}
+    assert _harness(client).version_probe() == "2.7.0"
 
 
 def test_version_probe_none_on_failure_or_bad_shape():
@@ -358,32 +501,30 @@ def test_version_probe_none_on_failure_or_bad_shape():
     assert _harness(client).version_probe() is None
 
 
-def test_window_probe_parses_providers_dict():
+def test_window_probe_parses_model_list():
     client = FakeServeClient()
     assert _harness(client).window_probe() == SIZE
 
 
 def test_window_probe_none_when_model_or_shape_missing():
     client = FakeServeClient()
-    client.providers_result = {
-        "providers": [{"id": "other", "models": {}}],
-        "default": {},
-    }
+    client.providers_result = [
+        {"providerID": "other", "modelID": "other", "limit": {"context": SIZE}}
+    ]
     assert _harness(client).window_probe() is None
-    client.providers_result = {"providers": "not-a-list"}
+    client.providers_result = "not-a-list"
     assert _harness(client).window_probe() is None
-    client.providers_result = {
-        "providers": [{"id": "local-llm-proxy", "models": "nope"}]
-    }
+    client.providers_result = [
+        {"providerID": "local-llm-proxy", "modelID": "qwen3.6-35b-a3b-bench"}
+    ]
     assert _harness(client).window_probe() is None
-    client.providers_result = {
-        "providers": [
-            {
-                "id": "local-llm-proxy",
-                "models": {"qwen3.6-35b-a3b-bench": {"limit": {}}},
-            }
-        ]
-    }
+    client.providers_result = [
+        {
+            "providerID": "local-llm-proxy",
+            "modelID": "qwen3.6-35b-a3b-bench",
+            "limit": {},
+        }
+    ]
     assert _harness(client).window_probe() is None
 
 

@@ -198,6 +198,7 @@ class PiDriver(BaseDriver):
     """Pi 1.12.0 behind the harness-neutral conformance driver."""
 
     helper_tool_name = SUBAGENT_TOOL
+    shell_tool_name = "bash"
     harness_name = "pi"
     stop_one_supported = False
     helper_reuse_supported = False

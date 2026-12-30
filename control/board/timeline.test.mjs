@@ -49,8 +49,8 @@ const START = [
 const phase = (s, n, kind, name = `Phase ${n}`, more = {}) => ({ kind: "phase.start", ts: at(s), phase_index: n, phase_name: name, phase_kind: kind, ...more });
 const grade = (s, n, kind, failed, more = {}) => ({ kind: "attempt.end", ts: at(s), session_id: "ses_a", phase_index: n, phase_name: `Phase ${n}`, phase_kind: kind, failed, verdict: failed ? "FAIL" : "PASS", context_window: 1000, ...more });
 const step = (from, to, sent, used, session_id = "ses_a") => [
-  { type: "message.part.updated:step-start", at: at(from), session_id },
-  { type: "message.part.updated:step-finish", at: at(to), session_id, context: { sent, used } },
+  { type: "session.step.started", at: at(from), session_id },
+  { type: "session.step.ended", at: at(to), session_id, context: { sent, used } },
 ];
 
 // ── the real run ─────────────────────────────────────────────────────────────
@@ -123,11 +123,11 @@ test("TIMELINE, real run: read as it grows, it ends the same as read whole", asy
 // ── the recorder ─────────────────────────────────────────────────────────────
 
 test("RECORDER: a finished step keeps how full the context was, the cached part included", () => {
-  const ev = (tokens) => mapEvent({ type: "message.part.updated", properties: { sessionID: "s", time: 5, part: { type: "step-finish", id: "p", reason: "stop", tokens } } });
-  // A real step (run 1798284829): the row used to say "in 1245" of a context that held 73,109.
-  assert.deepEqual(ev({ total: 73109, input: 1245, output: 147, reasoning: 6181, cache: { write: 0, read: 65536 } }).context, { sent: 66781, used: 73109 });
-  // No total stated: counted from its parts, as harness/context_budget.py does.
-  assert.deepEqual(ev({ input: 10, output: 5, cache: { read: 100, write: 1 } }).context, { sent: 111, used: 116 });
+  const ev = (tokens) => mapEvent({ type: "session.step.ended", data: { sessionID: "s", tokens } });
+  // 2.7.0 states input and cache.read: used = input + cache.read, sent = input alone.
+  assert.deepEqual(ev({ input: 1245, output: 147, reasoning: 6181, cache: { write: 0, read: 65536 } }).context, { sent: 1245, used: 66781 });
+  // A step's cache write is not in used; only the read is, beside the input.
+  assert.deepEqual(ev({ input: 10, output: 5, cache: { read: 100, write: 1 } }).context, { sent: 10, used: 110 });
   // An aborted step states nothing, and nothing is made of it.
   assert.equal(ev({ input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } }).context, null);
   assert.equal(ev(undefined).context, null);
@@ -181,7 +181,7 @@ test("TIMELINE: a compaction is placed where it began, in the record's new shape
 });
 
 test("TIMELINE: a compaction the agent made inside a turn is placed when it happened, not when it was written down", async () => {
-  const compacted = { type: "session.compacted", at: null, session_id: "ses_a" };
+  const compacted = { type: "session.compaction.ended", at: null, session_id: "ses_a" };
   for (const [duration_ms, cut] of [[30000, { at: 100, took: 30 }], [undefined, { at: 110, took: null }]]) {
     await withRun(async (r) => {
       // Its own step reads the 900 and is done at 130; the turn goes on, and it is written at 200.
@@ -220,8 +220,8 @@ test("TIMELINE: the rule and the window are known from the fingerprint, before a
 test("TIMELINE: a run from before the context was recorded says so with an empty line", async () => {
   await withRun(async (r) => {
     await r.live([...START, phase(0, 1, "build"), grade(60, 1, "build", 2)]);
-    await r.steps([{ type: "message.part.updated:step-start", at: at(1), session_id: "ses_a" },
-      { type: "message.part.updated:step-finish", at: at(9), session_id: "ses_a", detail: "stop · in 5 · out 112" }]);
+    await r.steps([{ type: "session.step.started", at: at(1), session_id: "ses_a" },
+      { type: "session.step.ended", at: at(9), session_id: "ses_a", detail: "in 5 · out 112 · reason 0" }]);
     const t = await r.timeline();
     assert.deepEqual(t.context, []);
     assert.equal(t.tries.length, 1);

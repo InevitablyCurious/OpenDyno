@@ -3,10 +3,15 @@
 //
 //   cd control && node --test events-map.test.mjs
 //
-// Pins the opencode 1.18.20 shapes for helpers:
-//   - session.status carries an OBJECT ({type:"busy"}) as well as a string;
-//   - session.created carries the helper's birth/parent (info.* in 1.18.20,
-//     direct on properties in 2.x);
+// Pins the opencode 2.7.0 shapes for helpers:
+//   - `/api/event` envelope `{id, created, type, location, data}` (no
+//     `properties`), `created` epoch ms and `data.sessionID` the session;
+//   - `session.execution.*` status events (started busy, ended idle), with
+//     missing data tolerated;
+//   - `session.created` carries the helper's birth/parent/agent
+//     (`{sessionID, title, parentID, agent}`);
+//   - `session.tool.failed` is an error row and `session.reasoning.delta` a
+//     thinking row;
 //   - EventRing.snapshot accepts a `session` filter parallel to `kinds`,
 //     while whole-ring counts/total/mapped/cursor stay unfiltered facts.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -15,87 +20,176 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { mapEvent, EventRing } from "./events.mjs";
+import { EVENT_TEXT_MAX } from "./contract.mjs";
 
-// ── session.status ───────────────────────────────────────────────────────────
+const envelope = (type, data, extra = {}) => ({
+  id: "evt_1",
+  created: 1798293885098,
+  type,
+  location: { directory: "/work" },
+  data,
+  ...extra,
+});
 
-test("session.status: object form ({type:'busy'}) maps to name/text/detail 'busy'", () => {
-  const row = mapEvent({
-    type: "session.status",
-    properties: { sessionID: "ses_h", status: { type: "busy" } },
-  });
-  assert.ok(row, "object status must not be dropped");
-  assert.equal(row.name, "status");
+// ── session.execution.* status ──────────────────────────────────────────────
+
+test("session.execution.started maps to lifecycle 'busy'", () => {
+  const row = mapEvent(envelope("session.execution.started", { sessionID: "ses_h" }));
+  assert.ok(row, "started must not be dropped");
+  assert.equal(row.kind, "lifecycle");
+  assert.equal(row.type, "session.execution.started");
   assert.equal(row.text, "busy");
   assert.equal(row.detail, "busy");
-  assert.equal(row.kind, "lifecycle");
   assert.equal(row.session_id, "ses_h");
+  assert.equal(row.at, 1798293885098);
 });
 
-test("session.status: text form ('idle') still maps", () => {
-  const row = mapEvent({
-    type: "session.status",
-    properties: { sessionID: "ses_h", status: "idle" },
-  });
+test("session.execution.succeeded/interrupted map to lifecycle 'idle'", () => {
+  for (const type of ["session.execution.succeeded", "session.execution.interrupted"]) {
+    const row = mapEvent(envelope(type, { sessionID: "ses_h" }));
+    assert.ok(row);
+    assert.equal(row.kind, "lifecycle");
+    assert.equal(row.type, type);
+    assert.equal(row.text, "idle");
+    assert.equal(row.session_id, "ses_h");
+  }
+});
+
+test("session.execution.* tolerates missing data (no throw, session null)", () => {
+  const row = mapEvent({ type: "session.execution.started" });
   assert.ok(row);
-  assert.equal(row.name, "status");
-  assert.equal(row.text, "idle");
-  assert.equal(row.detail, "idle");
-  assert.equal(row.session_id, "ses_h");
-});
-
-test("session.status: null/empty status returns null", () => {
-  assert.equal(
-    mapEvent({ type: "session.status", properties: { status: null } }),
-    null,
-  );
-  assert.equal(
-    mapEvent({ type: "session.status", properties: { sessionID: "ses_h" } }),
-    null,
-  );
-  assert.equal(
-    mapEvent({ type: "session.status", properties: { status: { type: "" } } }),
-    null,
-  );
+  assert.equal(row.kind, "lifecycle");
+  assert.equal(row.session_id, null);
+  assert.equal(row.at, null);
 });
 
 // ── session.created ──────────────────────────────────────────────────────────
 
-test("session.created: 1.18.20 info shape maps birth + parent", () => {
-  const row = mapEvent({
-    type: "session.created",
-    properties: {
-      info: { id: "ses_h", parentID: "ses_lead", title: "Write the rules", agent: "general" },
-    },
-  });
+test("session.created: 2.7.0 {sessionID,title} maps birth", () => {
+  const row = mapEvent(
+    envelope("session.created", { sessionID: "ses_h", title: "Write the rules" }),
+  );
   assert.ok(row, "session.created must be mapped, not counted unmapped");
+  assert.equal(row.type, "session.created");
   assert.equal(row.session_id, "ses_h");
-  assert.equal(row.parent_id, "ses_lead");
   assert.equal(row.kind, "lifecycle");
-  assert.equal(row.name, "created");
-  assert.equal(row.detail, "Write the rules");
-  assert.equal(row.agent, "general");
+  assert.equal(row.name, "Write the rules");
+  assert.equal(row.text, "ses_h");
+  assert.equal(row.parent_id, null);
+  assert.equal(row.agent, null);
 });
 
-test("session.created: 2.x direct shape maps birth + parent", () => {
-  const row = mapEvent({
-    type: "session.created",
-    properties: { sessionID: "ses_h", parentID: "ses_lead" },
-  });
+test("session.created: parent/agent map when present", () => {
+  const row = mapEvent(
+    envelope("session.created", {
+      sessionID: "ses_h",
+      title: "Write the rules",
+      parentID: "ses_lead",
+      agent: "general",
+    }),
+  );
   assert.ok(row);
   assert.equal(row.session_id, "ses_h");
   assert.equal(row.parent_id, "ses_lead");
   assert.equal(row.kind, "lifecycle");
-  assert.equal(row.name, "created");
-  assert.equal(row.agent, null);
+  assert.equal(row.agent, "general");
+});
+
+// ── session.tool.failed / session.reasoning.delta ──────────────────────────
+
+test("session.tool.failed maps to error kind with name and error text", () => {
+  const row = mapEvent(
+    envelope("session.tool.failed", {
+      sessionID: "ses_h",
+      id: "toolu_1",
+      name: "shell",
+      error: { type: "ToolError", message: "exit code 1" },
+    }),
+  );
+  assert.ok(row);
+  assert.equal(row.kind, "error");
+  assert.equal(row.type, "session.tool.failed");
+  assert.equal(row.name, "shell");
+  assert.equal(row.tool, "shell");
+  assert.equal(row.text, "ToolError: exit code 1");
+  assert.equal(row.detail, "ToolError: exit code 1");
+  assert.equal(row.session_id, "ses_h");
+});
+
+test("session.reasoning.delta maps to thinking kind and truncates", () => {
+  const row = mapEvent(
+    envelope("session.reasoning.delta", { sessionID: "ses_h", delta: "weighing move 1" }),
+  );
+  assert.ok(row);
+  assert.equal(row.kind, "thinking");
+  assert.equal(row.type, "session.reasoning.delta");
+  assert.equal(row.text, "weighing move 1");
+  assert.equal(row.truncated, false);
+
+  const long = "x".repeat(EVENT_TEXT_MAX + 10);
+  const cut = mapEvent(envelope("session.reasoning.delta", { sessionID: "ses_h", delta: long }));
+  assert.equal(cut.text.length, EVENT_TEXT_MAX);
+  assert.equal(cut.truncated, true);
+});
+
+// ── step + tool rows ────────────────────────────────────────────────────────
+
+test("session.step.ended summarises tokens and sets context", () => {
+  const row = mapEvent(
+    envelope("session.step.ended", {
+      sessionID: "ses_h",
+      finish: "tool-calls",
+      tokens: { input: 32576, output: 55, reasoning: 123, cache: { read: 1000, write: 0 } },
+    }),
+  );
+  assert.ok(row);
+  assert.equal(row.kind, "lifecycle");
+  assert.equal(row.name, "step");
+  assert.equal(row.text, "in 32576 · out 55 · reason 123");
+  assert.equal(row.detail, row.text);
+  assert.deepEqual(row.context, { used: 33576, sent: 32576 });
+});
+
+test("session.tool.called and success map to tool kind with input summary", () => {
+  const called = mapEvent(
+    envelope("session.tool.called", {
+      sessionID: "ses_h",
+      id: "toolu_1",
+      name: "read",
+      input: { path: "/work/a.js" },
+    }),
+  );
+  assert.ok(called);
+  assert.equal(called.kind, "tool");
+  assert.equal(called.name, "read");
+  assert.equal(called.tool, "read");
+  assert.equal(called.text, "/work/a.js");
+
+  const done = mapEvent(
+    envelope("session.tool.success", {
+      sessionID: "ses_h",
+      id: "toolu_1",
+      name: "read",
+      input: { path: "/work/a.js" },
+    }),
+  );
+  assert.ok(done);
+  assert.equal(done.kind, "tool");
+  assert.equal(done.text, "status completed · /work/a.js");
+});
+
+test("ignored 2.7.0 noise events map to null", () => {
+  assert.equal(mapEvent(envelope("session.text.delta", { sessionID: "ses_h", delta: "a" })), null);
+  assert.equal(mapEvent(envelope("server.connected", {})), null);
 });
 
 // ── EventRing.snapshot session filter ────────────────────────────────────────
 
 test("EventRing.snapshot: session filter returns only that session; unfiltered returns all", () => {
   const ring = new EventRing();
-  ring.push({ type: "session.status", properties: { sessionID: "ses_h", status: { type: "busy" } } });
-  ring.push({ type: "session.status", properties: { sessionID: "ses_lead", status: { type: "busy" } } });
-  ring.push({ type: "session.created", properties: { info: { id: "ses_h", parentID: "ses_lead" } } });
+  ring.push(envelope("session.execution.started", { sessionID: "ses_h" }));
+  ring.push(envelope("session.execution.started", { sessionID: "ses_lead" }));
+  ring.push(envelope("session.created", { sessionID: "ses_h", parentID: "ses_lead" }));
 
   const all = ring.snapshot();
   assert.equal(all.events.length, 3);

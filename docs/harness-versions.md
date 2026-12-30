@@ -4,17 +4,17 @@ This page is the single source of truth for the harness versions OpenDyno has pr
 
 A run refuses any harness version not listed here, naming the version and saying how to prove a new one: run the conformance rows against it (`tests/conformance`). A version that fails row 17, 19, or any of 29-32 is NOT proven and must not enter the list.
 
-## opencode 1.18.20
+## opencode 2.7.0
 
-- Version: 1.18.20
-- Source: npm @opencode-ai/opencode@1.18.20
-- Helper kind: lead-waits
-- Helper levels: 1
-- Can't do: does not report a leftover background helper process
-- Source checksum: 7248bc19
+- Version: 2.7.0
+- Source: npm @opencode/cli@2.7.0
+- Helper kind: background
+- Helper levels: 2
+- Can't do: none recorded
+- Source checksum: sha512-tPsF4X3FBAcdcfKIanxLFDG8xv7N+zbMDErWo1/U+EqgKrwxbj5bF9km0MY4Rhe+RvUk26TBXRtGe/D4vq2AEA==
 - Rows date: 2026-12-29
-- Rows result: 29/34 PASS; FAIL row 25 (honest: leftover background process not reported); CANT rows 29-32
-- Note: lead-waits; depth 1; helper model = agent's own else lead's; rows 17 and 19 pass strict; goes out with the next order
+- Rows result: 13/13 shared conformance rows (1-12,33) PASS on real 2.7.0; golden re-capture 11 PASS + 1 SKIP (recovery-cap-cutoff, 2.7.0 self-continues), OpenDyno model-facing text byte-identical; Part-A O-rows O1-O16 PASS (O6 24h-outage and O9 in-container no-wake legs at unit/time-injection/seam level, Docker denied; O13 board/mirror at unit/fixture level, control 624 + dashboard 368); helpers not yet conformance-proven (Part B).
+- Note: Part A proven on the real 2.7.0 binary (one agent alone): contract rows, golden re-capture, O-rows O1-O16. Helpers (rows 13-32, 34) are conformance-proven in Part B; helpers stay off until then.
 
 ## pi 1.12.0
 

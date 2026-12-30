@@ -208,7 +208,7 @@ export async function stopRuns(runs) {
   }
   const survivors = targets.filter((t) => pidAlive(t.pid)).length;
 
-  // The TUI mirror is the control plane's own `opencode attach` child, so no
+  // The TUI mirror is the control plane's own `opencode --server` child, so no
   // harness teardown owns it; left alive it keeps animating a stopped cell's
   // terminal as live. The other runs' mirrors stay up.
   try {

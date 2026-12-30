@@ -1,15 +1,25 @@
-"""Isolated opencode 1.18.20 configuration, state dirs and ``serve`` process.
+"""Isolated opencode 2.7.0 configuration, state dirs and ``serve`` process.
+
+Host helper for the golden capture rig: it starts the host opencode 2.7.0
+binary (``OPENCODE_BIN_PATH`` overrides the default bundled binary) as an
+isolated ``opencode serve`` child.
 
 Everything here is confined to a fresh temp root: XDG dirs, HOME, the project
 workdir, the opencode config, and the child process's log all live under it.
 Nothing touches the control plane, the board, the proxies, oMLX, containers or
 ``runs/``.
+
+opencode 2.7.0 requires HTTP Basic auth (user ``opencode``, password from
+``OPENCODE_SERVER_PASSWORD``) on every door, and answers API routes under
+``/api/*`` with ``{"data": ...}`` wrappers.
 """
 
 from __future__ import annotations
 
+import base64
 import json
 import os
+import secrets
 import signal
 import subprocess
 import time
@@ -20,20 +30,14 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OPENCODE_BIN = (
-    REPO_ROOT
-    / ".attach-client"
+    REPO_ROOT.parent
+    / "programs"
+    / "opencode-2.7.0"
     / "node_modules"
-    / "opencode-darwin-arm64"
+    / "@opencode"
+    / "cli-darwin-arm64"
     / "bin"
     / "opencode"
-)
-SERVER_ENTRY = (
-    REPO_ROOT
-    / ".attach-client"
-    / "node_modules"
-    / "opencode-ai"
-    / "bin"
-    / "opencode.exe"
 )
 
 MODEL = "local-llm-proxy/testmodel"
@@ -43,6 +47,15 @@ CONTEXT_WINDOW = 262144
 OUTPUT_LIMIT = 32000
 PRETEND_API_KEY_ENV = "PRETEND_API_KEY"
 PRETEND_API_KEY = "pretend-conformance-key"
+SERVE_PASSWORD_ENV = "OPENCODE_SERVER_PASSWORD"
+
+
+def resolved_binary() -> Path:
+    """The opencode binary to execute: ``OPENCODE_BIN_PATH`` if set, else the default."""
+    override = os.environ.get("OPENCODE_BIN_PATH")
+    if override:
+        return Path(override).expanduser()
+    return OPENCODE_BIN
 
 
 def build_opencode_config(
@@ -52,37 +65,40 @@ def build_opencode_config(
     helper_model_id: str | None = None,
     helper_window: int | None = None,
 ) -> dict[str, Any]:
-    """The opencode config pointing the ``local-llm-proxy`` provider at the pretend server.
+    """The opencode 2.7.0 config pointing ``local-llm-proxy`` at the pretend server.
 
-    The shape ``build_worker_opencode_config`` writes: top-level ``$schema``,
-    ``model`` and an ``@ai-sdk/openai-compatible`` provider block with
-    ``options.baseURL`` + ``options.apiKey`` and a model ``limit``.
+    The shape verified on the 2.7.0 binary: top-level ``$schema``, ``model``,
+    ``permission`` and an ``@ai-sdk/openai-compatible`` provider block with
+    ``options.baseURL`` + ``options.apiKey`` and a model ``limit`` with
+    ``tool_call: true`` (2.7.0 requires the ``capabilities``/``tool_call`` flag
+    for the shell/edit tools to appear). 2.7.0 still accepts the legacy
+    ``provider`` key with this shape; the newer ``providers`` list is
+    unnecessary for a single OpenAI-compatible pretend model.
 
-    ``task_permission`` gates the helper tool: ``"deny"`` removes it (row 12),
-    ``"ask"`` holds each helper in opencode's permission queue (row 27), and
-    ``"allow"`` keeps the default. No fixed provider ``headers`` block is set:
-    opencode 1.18.20 sends each session's own ``X-Session-Id`` automatically,
-    and the pretend model's ``[H<N>]`` marker is the fallback when a client
-    does not.
+    ``task_permission`` gates the helper tool: ``"deny"`` removes it, ``"ask"``
+    holds each helper in opencode's permission queue, and ``"allow"`` keeps the
+    default. No fixed provider ``headers`` block is set: opencode 2.7.0 sends
+    each session's own ``x-session-id`` automatically, and the pretend model's
+    ``[H<N>]`` marker is the fallback when a client does not.
 
-    When ``helper_model_id`` is set (row 34) the provider also declares that
-    second model with ``helper_window`` as its context limit, and the
-    ``general`` agent (the ``subagent_type`` helpers are started with) uses
-    ``PROVIDER_ID/helper_model_id`` while the lead keeps the top-level
-    ``model``. opencode 1.18.20's config schema puts a per-agent model at
-    ``agent.<name>.model`` as a ``provider/model`` string; its task tool then
-    runs the helper on that model.
+    When ``helper_model_id`` is set the provider also declares that second model
+    with ``helper_window`` as its context limit, and the ``general`` agent (the
+    ``subagent_type`` helpers are started with) uses ``PROVIDER_ID/helper_model_id``
+    while the lead keeps the top-level ``model``. The config schema puts a
+    per-agent model at ``agent.<name>.model`` as a ``provider/model`` string;
+    its subagent tool then runs the helper on that model.
     """
     if helper_model_id is not None and helper_window is None:
         raise ValueError("helper_window is required when helper_model_id is set")
     permission: dict[str, str] = {"*": "allow"}
     if task_permission == "deny":
-        permission["task"] = "deny"
+        permission["subagent"] = "deny"
     elif task_permission == "ask":
-        permission["task"] = "ask"
+        permission["subagent"] = "ask"
     models: dict[str, Any] = {
         MODEL_ID: {
             "name": MODEL_ID,
+            "tool_call": True,
             "limit": {
                 "context": CONTEXT_WINDOW,
                 "output": OUTPUT_LIMIT,
@@ -92,6 +108,7 @@ def build_opencode_config(
     if helper_model_id is not None:
         models[helper_model_id] = {
             "name": helper_model_id,
+            "tool_call": True,
             "limit": {
                 "context": helper_window,
                 "output": OUTPUT_LIMIT,
@@ -112,14 +129,24 @@ def build_opencode_config(
             }
         },
         "permission": permission,
+        # opencode 2.7.0 prepares its own compaction in the background by
+        # default; the production worker config disables that pass so the
+        # harness drives compaction itself (worker_config.py
+        # ``compaction.background = False``). Auto-compaction stays on.
+        "compaction": {"background": False},
     }
     if helper_model_id is not None:
         config["agent"] = {"general": {"model": f"{PROVIDER_ID}/{helper_model_id}"}}
     return config
 
 
+def _basic_auth(password: str) -> str:
+    token = base64.b64encode(f"opencode:{password}".encode("utf-8")).decode("ascii")
+    return f"Basic {token}"
+
+
 class OpencodeServeProcess:
-    """One isolated ``opencode serve`` child process."""
+    """One isolated ``opencode serve`` child process (2.7.0, password-protected)."""
 
     def __init__(
         self,
@@ -139,6 +166,7 @@ class OpencodeServeProcess:
         self.config_path = self.workdir / "opencode.json"
         self.log_path = self.root / "opencode-serve.log"
         self.port = 0
+        self.password = secrets.token_urlsafe(24)
         self.proc: subprocess.Popen[bytes] | None = None
         self._log_file: Any = None
         self.serve_url = ""
@@ -156,14 +184,14 @@ class OpencodeServeProcess:
             "workdir",
         ):
             (self.root / sub).mkdir(parents=True, exist_ok=True)
-        # opencode 1.18.20 auto-installs ``@opencode-ai/plugin`` from npm into
-        # every directory opencode's ConfigPaths.directories() returns (always
-        # including $XDG_CONFIG_HOME/opencode) the first time it loads config:
-        # a detached package install writes package.json + node_modules and
-        # balloons memory until /global/health times out. No config key or env
-        # flag turns it off in 1.18.20 (``plugin: []`` and ``OPENCODE_PURE=1``
-        # were tested and still fetch); its Npm.install skips any directory it
-        # cannot write, so keep the isolated config dir read-only.
+        # opencode auto-installs its plugin package from npm into every
+        # directory its ConfigPaths.directories() returns (always including
+        # $XDG_CONFIG_HOME/opencode) the first time it loads config: a detached
+        # package install writes package.json + node_modules and balloons memory
+        # until serve readiness times out. No config key or env flag turns it off
+        # (``plugin: []`` and ``OPENCODE_PURE=1`` were tested and still fetch);
+        # its Npm.install skips any directory it cannot write, so keep the
+        # isolated config dir read-only.
         isolated_config_dir = self.root / "xdg-config" / "opencode"
         isolated_config_dir.mkdir(parents=True, exist_ok=True)
         os.chmod(isolated_config_dir, 0o555)
@@ -197,6 +225,7 @@ class OpencodeServeProcess:
                 "XDG_STATE_HOME": str(self.root / "xdg-state"),
                 "TMPDIR": str(self.root / "tmp"),
                 "OPENCODE_CONFIG": str(self.config_path),
+                SERVE_PASSWORD_ENV: self.password,
                 PRETEND_API_KEY_ENV: PRETEND_API_KEY,
             }
         )
@@ -206,9 +235,30 @@ class OpencodeServeProcess:
 
     @property
     def binary(self) -> Path:
-        if OPENCODE_BIN.is_file():
-            return OPENCODE_BIN
-        return SERVER_ENTRY
+        path = resolved_binary()
+        if not path.is_file():
+            raise RuntimeError(
+                f"opencode binary not found at {path}; set OPENCODE_BIN_PATH to point at one"
+            )
+        return path
+
+    def _ready(self) -> tuple[bool, str]:
+        request = urllib.request.Request(
+            f"{self.serve_url}/api/session",
+            headers={
+                "Authorization": _basic_auth(self.password),
+                "Content-Type": "application/json",
+            },
+            method="GET",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=1.0) as resp:
+                if int(resp.status) != 200:
+                    return False, f"status {resp.status}"
+                json.loads(resp.read().decode("utf-8"))
+            return True, ""
+        except (OSError, ValueError, urllib.error.URLError) as exc:
+            return False, str(exc)
 
     def start(self, *, ready_timeout_s: float = 40.0) -> str:
         self.prepare()
@@ -222,7 +272,7 @@ class OpencodeServeProcess:
             str(self.port),
             "--print-logs",
             "--log-level",
-            "WARN",
+            "warn",
         ]
         # Kept open for the child's lifetime; closed in stop().
         self._log_file = open(self.log_path, "wb")  # noqa: SIM115
@@ -243,19 +293,13 @@ class OpencodeServeProcess:
                     f"opencode serve exited early rc={self.proc.returncode}: "
                     f"{self.log_tail()}"
                 )
-            try:
-                with urllib.request.urlopen(
-                    f"{self.serve_url}/global/health", timeout=1.0
-                ) as resp:
-                    payload = json.loads(resp.read().decode("utf-8"))
-                if isinstance(payload, dict) and payload.get("healthy"):
-                    return self.serve_url
-                last_error = f"unhealthy payload {payload!r}"
-            except (OSError, ValueError, urllib.error.URLError) as exc:
-                last_error = str(exc)
+            ready, error = self._ready()
+            if ready:
+                return self.serve_url
+            last_error = error
             time.sleep(0.2)
         raise RuntimeError(
-            f"opencode serve did not become healthy in {ready_timeout_s}s "
+            f"opencode serve did not become ready in {ready_timeout_s}s "
             f"({last_error}); log: {self.log_tail()}"
         )
 

@@ -114,7 +114,12 @@ def test_compaction_off_fires_no_compaction_at_all(tmp_path: Path) -> None:
     # An over-line finished turn is sitting in the transcript: with a line set
     # the send point would compact before CHUNK ONE; with OFF it is never read.
     client._messages.append(
-        {"info": {"role": "assistant", "tokens": {"total": 250_000}}, "parts": []}
+        {
+            "type": "assistant",
+            "finish": "stop",
+            "tokens": {"total": 250_000},
+            "content": [],
+        }
     )
     client.metrics_script = [
         dict(_ZERO_METRICS),  # chunk-1 baseline
@@ -136,7 +141,7 @@ def test_compaction_off_fires_no_compaction_at_all(tmp_path: Path) -> None:
     # The write is the observable: compaction is the harness's own POST, so an
     # OFF drive makes no summarize call and leaves no finished compaction on the
     # transcript behind.
-    assert client.summarize_calls == []
+    assert client.compact_calls == []
     assert client.completed_compactions_since("ses_zero_compact", 0) == 0
 
 

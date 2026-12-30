@@ -101,7 +101,7 @@ end.
 
 > **`serve_url`/`serve_host_port` is the agent attach, not the built app.** On
 > `cell.start` those fields name the cell's opencode AGENT live-view (the
-> `opencode attach` endpoint) — not the graded backgammon app. The built app's
+> `opencode --server` endpoint) — not the graded backgammon app. The built app's
 > live address is persisted only in the play registry (`runs/servers/<pid>.json`
 > → `GET /api/play`) after an operator clicks Play. Do not wire "view the built
 > app" to `cell.serve_url`. (And `attempt.end`'s `told`/`withheld`/`unevaluated`

@@ -3,15 +3,17 @@
 // cell.start record: token burn and elapsed while a chunk is still running.
 // It read one fixed --serve-url (:8719) until per-cell ports left nothing
 // there. No live cell, or an unreachable one = unwired; the board loses only
-// this liveness. Read-only, GET /session only: counters, never the transcript (the
-// model's raw output; everything on the board is public).
+// this liveness. Read-only, GET /api/session with Basic auth only: counters,
+// never the transcript (the model's raw output; everything on the board is
+// public). The serve's password comes from a side file beside live.jsonl, not
+// the cell.start record, and is never logged.
 //
 // The TUI's "context" figure is a different quantity (occupancy of the last
 // message) and would need the per-message transcript, so the board doesn't show
 // it and says so in words.
 
 import { int, str } from "../contract.mjs";
-import { cellServeUrl, cellSessionId } from "../../runstate.mjs";
+import { cellServePassword, cellServeUrl, cellSessionId } from "../../runstate.mjs";
 
 export const id = "opencode-serve";
 export const fields = ["run.tokens", "run.elapsed_s", "run.session_id"];
@@ -24,12 +26,19 @@ export async function readCell(ctx) {
   if (!cell.running) return { ok: false, reason: "this cell is not running" };
   const base = await cellServeUrl(ctx.runsRoot, cell.run_dir, cell.sequence_index);
   if (!base) return { ok: false, reason: "the running cell has not published its serve address yet" };
+  const password = await cellServePassword(ctx.runsRoot, cell.run_dir, cell.sequence_index);
+  if (password === null) {
+    return { ok: false, reason: "no serve password known for this cell — cannot authenticate to /api/session" };
+  }
 
   let res;
   try {
-    res = await fetch(`${base}/session`, {
+    res = await fetch(`${base}/api/session`, {
       signal: AbortSignal.timeout(1500),
-      headers: { accept: "application/json" },
+      headers: {
+        accept: "application/json",
+        authorization: `Basic ${btoa(`opencode:${password}`)}`,
+      },
     });
   } catch (err) {
     return { ok: false, reason: `agent serve unreachable at ${base}` };
@@ -37,13 +46,25 @@ export async function readCell(ctx) {
 
   if (!res.ok) return { ok: false, reason: `agent serve returned HTTP ${res.status}` };
 
-  let sessions;
+  // 2.7.0 answers the pre-`/api` doors with an HTML web page (200, not JSON):
+  // never parse HTML as JSON. Only a JSON content-type is a real session door.
+  const contentType = res.headers?.get?.("content-type") ?? "";
+  if (!contentType.toLowerCase().includes("application/json")) {
+    return { ok: false, reason: `agent serve returned non-JSON (content-type ${contentType || "missing"})` };
+  }
+
+  let payload;
   try {
-    sessions = await res.json();
+    payload = await res.json();
   } catch {
     return { ok: false, reason: "agent serve returned non-JSON" };
   }
-  if (!Array.isArray(sessions) || !sessions.length) {
+  // 2.7.0 wraps the list: { data: [Session.Info], cursor: {...} }.
+  const sessions = payload?.data;
+  if (!Array.isArray(sessions)) {
+    return { ok: false, reason: "agent serve returned no session list" };
+  }
+  if (!sessions.length) {
     return { ok: false, reason: "agent serve has no sessions" };
   }
 
@@ -67,7 +88,7 @@ export async function readCell(ctx) {
 
   return {
     ok: true,
-    provenance: { path: `${base}/session`, mtime: updated, bytes: null },
+    provenance: { path: `${base}/api/session`, mtime: updated, bytes: null },
     patch: {
       run: {
         session_id: str(s?.id),

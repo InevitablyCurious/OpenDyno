@@ -1,36 +1,11 @@
-// SWITCHES — the drawer's MODES block. A switch shows a state by its position.
-// The two look alike but have different owners:
-//   DEV MODE       server state (control.capabilities.dev_mode): rendered and
-//                  POSTed, never copied locally.
-//   REQUIRE TODOS  a launch preference of this browser, sent with the next
-//                  launch: localStorage.
+// SWITCHES — the drawer's switches. A switch shows a state by its position.
+// SERVER-OWNED switches (DEV MODE — control.capabilities.dev_mode) are rendered
+// and POSTed, never copied locally. Browser-local launch preferences (the
+// grading-machine share) live in localStorage.
 // localStorage can throw on access (private windows, blocked storage); every read
 // and write is wrapped and falls back to the default.
 
 import { esc } from "../board.js";
-
-const REQUIRE_TODOS_KEY = "bench.requireTodos";
-
-/**
- * Require-todos, default OFF: it changes what the agent does (a measurement
- * variable), so a change needs a fresh OFF floor.
- */
-export function requireTodosOn() {
-  try {
-    return window.localStorage.getItem(REQUIRE_TODOS_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-/** Persist the preference. Silent no-op when storage is unavailable. */
-export function setRequireTodos(on) {
-  try {
-    window.localStorage.setItem(REQUIRE_TODOS_KEY, on ? "1" : "0");
-  } catch {
-    /* Storage blocked: the choice just won't stick. */
-  }
-}
 
 const GRADER_WORKER_TARGET_KEY = "bench.graderWorkerTarget";
 
@@ -41,10 +16,10 @@ export const GRADER_TARGET_DEFAULT = 0.7;
 export const GRADER_TARGET_CHOICES = [0.25, 0.5, 0.7, 0.9, 1];
 
 /**
- * How much of the grading machine to use, default 70%. Unlike require-todos this
- * is not a measurement variable: it changes how many grading workers start, never
- * the verdicts (scripts/verify_worker_parity.py checks this). A share of what is
- * free at grading time.
+ * How much of the grading machine to use, default 70%. This is not a measurement
+ * variable: it changes how many grading workers start, never the verdicts
+ * (scripts/verify_worker_parity.py checks this). A share of what is free at
+ * grading time.
  */
 export function graderWorkerTarget() {
   try {

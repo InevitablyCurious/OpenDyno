@@ -52,8 +52,8 @@ test("AGENT EVENTS: append + read round-trips the same BoardEvent row shape", as
     const runDir = "my-run";
     const path = agentEventsPath(root, runDir);
     const rows = [
-      { id: "evt_1", kind: "tool", type: "message.part.updated:tool", at: 1000, session_id: "ses_1", tool: "edit", file: null, name: null, detail: null, text: "boom", truncated: false, seq: 1 },
-      { id: "evt_2", kind: "error", type: "session.error", at: 1001, session_id: "ses_1", tool: null, file: null, name: "error", detail: "boom", text: "boom", truncated: false, seq: 2 },
+      { id: "evt_1", kind: "tool", type: "session.tool.success", at: 1000, session_id: "ses_1", tool: "edit", file: null, name: null, detail: null, text: "boom", truncated: false, seq: 1 },
+      { id: "evt_2", kind: "error", type: "session.execution.failed", at: 1001, session_id: "ses_1", tool: null, file: null, name: "error", detail: "boom", text: "boom", truncated: false, seq: 2 },
     ];
     await appendAgentEvents(path, rows);
     const result = await readAgentEvents({ runsRoot: root, runDir });
@@ -106,7 +106,7 @@ test("AGENT EVENTS: read honors since + limit", async () => {
     const runDir = "my-run";
     const path = agentEventsPath(root, runDir);
     const rows = [1, 2, 3, 4, 5].map((n) => ({
-      id: `evt_${n}`, kind: "tool", type: "message.part.updated:tool", at: 1000 + n,
+      id: `evt_${n}`, kind: "tool", type: "session.tool.success", at: 1000 + n,
       session_id: "ses_1", tool: "edit", file: null, name: null, detail: null,
       text: null, truncated: false, seq: n,
     }));
@@ -124,24 +124,18 @@ test("AGENT EVENTS: read honors since + limit", async () => {
 
 test("AGENT EVENTS: ring sink enqueues pushed events", async () => {
   // The ring hands every MAPPED event to the injected sink (events.mjs push():
-  // `this.sink?.enqueue(ev)`). NOTE: the state here is `completed`, not `error`
-  // — fromPart reclassifies an errored tool part to kind "error"
-  // (events.mjs:157-161), and this test pins the tool row reaching the sink.
+  // `this.sink?.enqueue(ev)`). Here 2.7.0's `session.tool.success` maps to the
+  // tool kind, and this test pins the tool row reaching the sink.
   const ring = new EventRing();
   const seen = [];
   ring.sink = { enqueue: (r) => seen.push(r) };
   ring.push({
     id: "evt_1",
-    type: "message.part.updated",
-    properties: {
+    type: "session.tool.success",
+    data: {
       sessionID: "ses_1",
-      part: {
-        id: "prt_1",
-        sessionID: "ses_1",
-        type: "tool",
-        tool: "edit",
-        state: { status: "completed", input: { filePath: "x.txt" } },
-      },
+      name: "edit",
+      input: { path: "x.txt" },
     },
   });
   assert.equal(seen.length, 1);
@@ -158,7 +152,7 @@ test("AGENT EVENTS: every row is saved with the run it came from, however many g
     const sink = createAgentEventSink({ runsRoot: root });
     const ring = new EventRing();
     ring.sink = sink;
-    const step = (sessionID, total) => ({ type: "message.part.updated", properties: { sessionID, time: 5, part: { type: "step-finish", id: `p${total}`, reason: "stop", tokens: { total } } } });
+    const step = (sessionID, total) => ({ type: "session.step.ended", data: { sessionID, tokens: { input: total } } });
     ring.push(step("ses_a", 10), "t/model-a");
     ring.push(step("ses_b", 20), "t/model-b");
     ring.push(step("ses_a", 30), "t/model-a");
@@ -281,9 +275,9 @@ function writeCellFixture(root) {
 
   writeFileSync(
     join(runRoot, "agent-events.jsonl"),
-    J({ id: "evt_1", kind: "tool", type: "message.part.updated:tool", at: 1001, session_id: "ses_A", seq: 1 }) +
-      J({ id: "evt_2", kind: "tool", type: "message.part.updated:tool", at: 1002, session_id: "ses_A", seq: 2 }) +
-      J({ id: "evt_3", kind: "tool", type: "message.part.updated:tool", at: 1003, session_id: "ses_B", seq: 3 }),
+    J({ id: "evt_1", kind: "tool", type: "session.tool.success", at: 1001, session_id: "ses_A", seq: 1 }) +
+      J({ id: "evt_2", kind: "tool", type: "session.tool.success", at: 1002, session_id: "ses_A", seq: 2 }) +
+      J({ id: "evt_3", kind: "tool", type: "session.tool.success", at: 1003, session_id: "ses_B", seq: 3 }),
   );
 }
 
@@ -435,11 +429,11 @@ test("SERVER WIRING: both routes read ?sequence_index= and pin their reads to it
 test("a rebuilt transcript keeps every row: append for agent rows, admit for prompts", () => {
   // THE DEFECT THIS PINS. The historical assembly first routed EVERY row through
   // EventRing.admit(), which dedupes on `id`. Agent rows legitimately share one:
-  // a streaming part emits `message.part.updated` repeatedly as it grows, all
-  // carrying the same `prt_…`. Measured on a real 4,312-row transcript, 2,116
-  // rows survived and the tool count fell from 2,181 to 468 — while the response
-  // went on reporting the total it had just discarded.
-  const part = (id, at) => ({ id, kind: "tool", type: "message.part.updated:tool", at, session_id: "ses_a" });
+  // a streamed row repeats as it grows, all carrying the same `prt_…`/`evt_…`.
+  // Measured on a real 4,312-row transcript, 2,116 rows survived and the tool
+  // count fell from 2,181 to 468 — while the response went on reporting the
+  // total it had just discarded.
+  const part = (id, at) => ({ id, kind: "tool", type: "session.tool.success", at, session_id: "ses_a" });
   const agent = [part("prt_1", 1), part("prt_1", 2), part("prt_1", 3), part("prt_2", 4)];
   const prompt = { id: "user-event:r:c:1", kind: "user", at: 2, name: "task chunk" };
 
@@ -508,8 +502,8 @@ test("BACKEND FEED: a structural record's own facts reach the row", async () => 
 
 test("the historical rebuild preserves ARRIVAL order and drops prompts into it", async () => {
   // THE DEFECT THIS PINS. 201 rows of a real 4,457-row transcript carry no `at`
-  // at all — file.edited (145), session.idle (39), session.error (11),
-  // session.compacted (6). Sorting the merge by `at` read every one of them as
+  // at all — file edits, idles, errors and compactions, as the worker then
+  // named them. Sorting the merge by `at` read every one of them as
   // timestamp 0 and filed them at the TOP of the feed: a run whose first 145
   // events were file edits that actually happened throughout, and whose errors
   // all appeared before the work that caused them.

@@ -2,14 +2,12 @@
 /*
  * bench supervised shell — process-group reaper for tool commands.
  *
- * PURPOSE. opencode's bash tool runs `shell -c "<command>"` and waits for EOF
- * on the stdout pipe. A command that backgrounds a child (`node … &`) leaves
- * that child holding the pipe open after the command itself exits, so EOF
- * never arrives and the turn stalls until opencode's ~600s watchdog aborts
- * it. This wrapper runs the command in its OWN process group (detached spawn
- * → setsid) and SIGKILLs the ENTIRE group when the command exits — on normal
- * exit as well as on timeout — so no descendant can outlive the turn holding
- * a pipe.
+ * PURPOSE. opencode's shell tool runs `shell -c "<command>"` and reads its
+ * output until the pipe closes. A command that backgrounds a child (`node … &`)
+ * leaves that child holding the pipe after the command itself is over. This
+ * wrapper runs the command in its OWN process group (detached spawn → setsid)
+ * and SIGKILLs the ENTIRE group when the command ends, however it ends, so no
+ * descendant outlives it.
  *
  * INVOCATION CONTRACT. Drop-in shell replacement:
  *   supervised-shell -c "cmd" …   →   bash -c "cmd" …
@@ -19,25 +17,32 @@
  * bash itself cannot spawn, 124 when this wrapper's timeout fires (GNU
  * timeout convention).
  *
- * TIMEOUT CONSTRAINT [HARD]. The default 90s timeout (BENCH_TOOL_TIMEOUT_S
- * overrides) MUST stay BELOW opencode's ~120s binary-internal bash cap. That
- * cap is not settable, and when it fires it force-kills only the DIRECT child
- * — leaving backgrounded grandchildren alive and re-introducing exactly the
- * orphan this wrapper exists to prevent. This wrapper must always cut first.
+ * TIMEOUT [HARD]. A command the agent waits for is cut after 90s
+ * (BENCH_TOOL_TIMEOUT_S overrides). It MUST stay BELOW the 120s opencode 2.7.0
+ * waits by default: after that opencode moves the command to the background and
+ * the agent goes on beside it. Cut first, the agent hears at once that it hung.
+ *
+ * NO TIMEOUT for a command the agent started in the background on purpose
+ * (`background: true` or `persistent: true`): that is how 2.7.0 asks for a dev
+ * server, and a server cut after 90s looks to the agent like a fault in its own
+ * code. OpenDyno ends it when the turn is over (_settle_turn_end in
+ * harness/adapters/challenge/serve.py). The wrapper is started the same way in
+ * both cases, so at the limit it looks itself up in opencode's own list of
+ * commands (GET /api/shell, by pid). Anything but a clear yes means: cut.
  *
  * On timeout, if BENCH_TOOL_TIMEOUT_MARKER_DIR is set, ONE marker file
  * `timeout-<wrapper pid>` is written there: "<unix seconds> <command, first
  * 200 chars>\n" — the same best-effort forensic-marker pattern as
  * loop-kill-scanner.cjs.
  *
- * WATCHDOG (run 1789474325). The timer below lives in THIS process, so it dies
- * with it. The model sets its own short tool timeouts, and opencode then kills
- * the wrapper before the 90s cut: the command's group was orphaned and a test
- * server spun at 100% CPU until the harness's 600s stall watchdog. A separate
- * watchdog process — detached, in its own session, stdio ignored so it never
- * holds opencode's pipe — kills the whole group at the timeout plus a short
- * grace (so a live wrapper still cuts first and reports 124), and exits as
- * soon as the group is gone.
+ * WHEN THE WRAPPER ITSELF IS STOPPED. opencode tells the agent this wrapper's
+ * pid as the pid of its server, and ends a command by ending this process. So
+ * a TERM, INT or HUP goes on to the whole group (KILL after a short grace), and
+ * a separate watchdog process — detached, in its own session, stdio ignored so
+ * it never holds opencode's pipe — kills the group as soon as the wrapper is
+ * gone without having done so (SIGKILL; run 1789474325: an orphaned test server
+ * spun at 100% CPU). Otherwise the agent stops its server and the port stays
+ * taken.
  */
 'use strict';
 
@@ -54,9 +59,14 @@ const timeoutS =
   Number.isFinite(parsedTimeoutS) && parsedTimeoutS > 0 ? parsedTimeoutS : DEFAULT_TIMEOUT_S;
 const timeoutMs = timeoutS * 1000;
 
+// How long a stopped command may take to end by itself before the group is killed.
+const STOP_GRACE_MS = 2000;
+const SIGNO = { SIGHUP: 1, SIGINT: 2, SIGQUIT: 3, SIGKILL: 9, SIGTERM: 15 };
+
 const markerDir = process.env.BENCH_TOOL_TIMEOUT_MARKER_DIR;
 
 let timedOut = false;
+let stoppedBy = null;
 
 // detached:true → libuv calls setsid() on POSIX, so the child is a session
 // and process-group leader and `-child.pid` names the WHOLE group (bash plus
@@ -75,28 +85,29 @@ const child = spawn('bash', ['-c', GATE, 'bash', ...args], {
   stdio: ['inherit', 'inherit', 'inherit', 'pipe'],
 });
 
-// Out-of-process backstop (see WATCHDOG in the header). Argv: <pgid> <deadline
-// epoch ms>. EPERM means the group exists but is not ours to signal — alive.
-const WATCHDOG_GRACE_MS = 2000;
+// Out-of-process backstop (see the header). Argv: <pgid> <wrapper pid>. EPERM
+// means it exists but is not ours to signal — alive. A dead wrapper nobody has
+// collected yet (state Z) is gone.
 const WATCHDOG_SRC = `
-const [pgid, deadline] = process.argv.slice(1).map(Number);
-const alive = () => { try { process.kill(-pgid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+const fs = require('node:fs');
+const [pgid, wrapper] = process.argv.slice(1).map(Number);
+const alive = (id) => { try { process.kill(id, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+const zombie = (pid) => { try { return fs.readFileSync('/proc/' + pid + '/stat', 'utf8').split(') ').pop()[0] === 'Z'; } catch { return false; } };
 const tick = () => {
-  if (!alive()) process.exit(0);
-  if (Date.now() >= deadline) {
+  if (!alive(-pgid)) process.exit(0);
+  if (!alive(wrapper) || zombie(wrapper)) {
     try { process.kill(-pgid, 'SIGKILL'); } catch {}
     process.exit(0);
   }
-  setTimeout(tick, 500);
+  setTimeout(tick, 200);
 };
 tick();
 `;
 if (child.pid) {
-  spawn(
-    process.execPath,
-    ['-e', WATCHDOG_SRC, String(child.pid), String(Date.now() + timeoutMs + WATCHDOG_GRACE_MS)],
-    { detached: true, stdio: 'ignore' }
-  ).unref();
+  spawn(process.execPath, ['-e', WATCHDOG_SRC, String(child.pid), String(process.pid)], {
+    detached: true,
+    stdio: 'ignore',
+  }).unref();
   // spawn() returns after the watchdog has exec'd: it exists, so open the gate.
   child.stdio[3].end('\n');
 }
@@ -109,13 +120,67 @@ function killGroup() {
   }
 }
 
-// Backstop: cut the whole group at timeoutMs. unref() so this timer alone
-// never keeps the wrapper alive — the child handle owns the event loop.
-const timer = setTimeout(() => {
+// Did the agent start this command in the background on purpose? Asked only at
+// the limit. No password, no answer, not in the list: no.
+function startedInBackground() {
+  return new Promise((resolve) => {
+    const password = process.env.OPENCODE_SERVER_PASSWORD;
+    if (!password) return resolve(false);
+    const request = require('node:http').get(
+      {
+        host: '127.0.0.1',
+        port: Number(process.env.BENCH_SERVE_PORT) || 4096,
+        path: '/api/shell',
+        timeout: 5000,
+        headers: {
+          authorization: `Basic ${Buffer.from(`opencode:${password}`).toString('base64')}`,
+        },
+      },
+      (response) => {
+        let body = '';
+        response.setEncoding('utf8');
+        response.on('data', (part) => (body += part));
+        response.on('error', () => resolve(false));
+        response.on('end', () => {
+          try {
+            const answer = JSON.parse(body);
+            const commands = Array.isArray(answer) ? answer : answer.data;
+            const own = commands.find((c) => c.pid === process.pid && c.status === 'running');
+            resolve(own?.metadata?.background === true);
+          } catch {
+            resolve(false);
+          }
+        });
+      }
+    );
+    request.on('timeout', () => request.destroy());
+    request.on('error', () => resolve(false));
+  });
+}
+
+// Cut the whole group at timeoutMs, unless it is a server started on purpose.
+// unref() so this timer alone never keeps the wrapper alive — the child handle
+// owns the event loop.
+const timer = setTimeout(async () => {
+  if (await startedInBackground()) return;
   timedOut = true;
   killGroup();
 }, timeoutMs);
 timer.unref();
+
+// Stopped from outside: the command is stopped, not only this wrapper.
+for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
+  process.on(signal, () => {
+    if (stoppedBy) return;
+    stoppedBy = signal;
+    try {
+      process.kill(-child.pid, signal);
+    } catch {
+      // Group already gone — the exit handler below ends the wrapper.
+    }
+    setTimeout(killGroup, STOP_GRACE_MS).unref();
+  });
+}
 
 child.on('error', (err) => {
   process.stderr.write(`supervised-shell: ${err.message}\n`);
@@ -146,10 +211,8 @@ child.on('exit', (code, signal) => {
     process.exit(124); // GNU timeout convention
   }
 
-  if (signal) {
-    const SIGNO = { SIGHUP: 1, SIGINT: 2, SIGQUIT: 3, SIGKILL: 9, SIGTERM: 15 };
-    process.exit(128 + (SIGNO[signal] ?? 1));
-  }
+  const endedBy = stoppedBy ?? signal;
+  if (endedBy) process.exit(128 + (SIGNO[endedBy] ?? 1));
 
   process.exit(code == null ? 1 : code);
 });

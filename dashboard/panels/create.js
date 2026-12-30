@@ -8,7 +8,7 @@
 // mode-specific step, so both variants are configured through one surface.
 
 import { esc } from "../board.js";
-import { graderWorkerTarget, requireTodosOn } from "./switches.js";
+import { graderWorkerTarget } from "./switches.js";
 import {
   challengeById,
   refreshChallenges,
@@ -841,7 +841,6 @@ export async function launchCell({ model, kind, variant = null } = {}) {
     // The challenge: the server refuses an unknown one, or a second challenge on a
     // baseline that already built another.
     if (ui.challenge) payload.challenge = ui.challenge;
-    payload.requireTodos = requireTodosOn();
     // Grading machine share, read at send time and recorded with the run.
     payload.graderWorkerTarget = graderWorkerTarget();
 

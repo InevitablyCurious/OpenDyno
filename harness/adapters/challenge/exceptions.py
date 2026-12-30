@@ -119,7 +119,7 @@ class CompactionFailureError(RuntimeError):
 
     Raised from the send point when the pre-send compaction check decides the
     context must be summarized and the write does not land — ``reason`` is
-    ``"compaction_failed"`` when ``summarize`` fails twice (one retry allowed),
+    ``"compaction_failed"`` when ``compact`` fails twice (one retry allowed),
     and ``"turn_size_missing"`` when a finished turn carries no size at all
     (a broken transcript contract: never send into an unjudgeable context).
     The runner maps this to the compaction-failed infrastructure terminal.

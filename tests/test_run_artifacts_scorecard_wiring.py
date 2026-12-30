@@ -507,7 +507,7 @@ def test_cell_measured_blind_is_void_instrument_never_a_capability_fail(
 ) -> None:
     """D-SERVE-MESSAGE-500 end-to-end: a blind cell must not be published as FAIL.
 
-    On 2026-08-11 a single HTTP 500 on GET /session/{id}/message ended a cell
+    On 2026-08-11 a single HTTP 500 on GET /api/session/{id}/message ended a cell
     32 minutes in. Gates then ran against a worktree the harness had never
     observed and returned 43 problems. Published as-is that reads as a
     capability FAIL; it is an instrument failure. This pins the distinction on
