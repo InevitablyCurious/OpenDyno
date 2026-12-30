@@ -21,7 +21,6 @@ import pytest
 
 from harness.adapters.challenge import build_worker_opencode_config
 from harness.cumulative.run_artifacts import RunManifest
-from harness.fingerprint import cell_fingerprint
 from harness.helpers_setting import (
     HELPERS_ENV,
     HelpersSetting,
@@ -54,25 +53,6 @@ def _run_reader(*, helpers: str, model: str = "") -> subprocess.CompletedProcess
         text=True,
         check=False,
     )
-
-
-def _fingerprint(tmp_path: Path, **kwargs: object) -> dict[str, Any]:
-    for d in ("prompts", "scaffold", "golden"):
-        (tmp_path / d).mkdir(parents=True, exist_ok=True)
-        (tmp_path / d / "f").write_bytes(b"x")
-    grader = tmp_path / "grader"
-    grader.mkdir(parents=True, exist_ok=True)
-    (grader / "g").write_bytes(b"g")
-    fields: dict[str, object] = {
-        "task_dir": tmp_path,
-        "grader_dir": grader,
-        "model": "m",
-        "challenge": "backgammon",
-        "compaction": "70% of 262144",
-        "worker_image": {"image_id": "sha256:x", "created": "t"},
-    }
-    fields.update(kwargs)
-    return cell_fingerprint(**fields)  # type: ignore[arg-type]
 
 
 # ── parse_helpers_setting ───────────────────────────────────────────────────
@@ -218,21 +198,6 @@ def test_helpers_on_keeps_every_other_permission_ban() -> None:
         ("websearch", "*"),
     } <= denies
     assert {"action": "*", "resource": "*", "effect": "allow"} in on
-
-
-# ── cell_fingerprint ────────────────────────────────────────────────────────
-
-
-def test_fingerprint_off_adds_no_helpers_key(tmp_path: Path) -> None:
-    without = _fingerprint(tmp_path / "a")
-    explicit_none = _fingerprint(tmp_path / "b", helpers=None)
-    assert "helpers" not in without
-    assert without == explicit_none
-
-
-def test_fingerprint_on_records_the_setting_string(tmp_path: Path) -> None:
-    values = _fingerprint(tmp_path, helpers=3)
-    assert values["helpers"] == "3"
 
 
 # ── RunManifest ─────────────────────────────────────────────────────────────

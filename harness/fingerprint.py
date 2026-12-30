@@ -1,21 +1,22 @@
-"""What a cell ran on: every fingerprint input, recorded when it starts.
+"""What a run ran on, recorded when it starts.
 
-WHAT IS IN IT. The fingerprint records everything that determines what was
-measured: the prompt/scaffold/golden/grader trees, the model, where it was served
-with its context size and prices (the model card), the challenge, the compaction
-rule, the worker image, the harness code, the source commit and whether the tree
-was dirty, the worker image's source digest, the agent harness name@version (e.g.
-``opencode@2.7.0``), and the grader image identity. The newer inputs are appended
-only when the caller observed them — an input nobody could read is absent, never
-filled with a placeholder.
+``fingerprint.json`` has two parts:
 
-WHY IT IS RECORDED WHEN THE CELL STARTS. Hashed from the repository later, it would
-describe the code of that moment, not the code the cell ran on. So each cell writes
-``fingerprint.json`` beside its live stream before it does anything, and the short
-code people see is worked out from that file alone (control/fingerprint.mjs).
+    values  everything that decides a result. The code people see is made of these alone
+            (control/fingerprint.mjs), so one change gives another code.
+    noted   what is good to know and decides nothing: when a container was built, the
+            commit, the names somebody gave things, the computer.
 
-THE HASH OF A DIRECTORY: sha256 over each regular file's POSIX path relative to the
-root (utf-8), then its raw bytes, in sorted path order; symlinks and any path
+BUILD TIMES DON'T COUNT, CONTENTS DO. A container counts by its recipe and by the programs
+in it with their versions (harness/programs.py), so the same things built on another day,
+or by somebody else, are the same. OpenDyno's code counts by its bytes and not by its
+commit: a new line in the README is another commit and the same run.
+
+WHY AT THE START. Worked out from the repository later, it would describe the code of that
+moment, not the code the run used.
+
+THE HASH OF A DIRECTORY: sha256 over each regular file's POSIX path relative to the root
+(utf-8), then its raw bytes, in sorted path order; symlinks, ``.DS_Store`` and any path
 containing an excluded segment are skipped.
 """
 
@@ -23,16 +24,18 @@ from __future__ import annotations
 
 import hashlib
 import json
-import logging
 import os
+import platform
 import subprocess
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from harness.programs import programs_hash
+
 FILENAME = "fingerprint.json"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 #: Somebody's own working notes. git ignores them, so no other checkout has them.
 NOTES = "INFO.md"
@@ -46,7 +49,9 @@ GRADER_EXCLUDED: frozenset[str] = frozenset(
 #: is hashed from the working tree, where ``__pycache__`` churns on any import.
 PYCACHE_EXCLUDED: frozenset[str] = frozenset({"__pycache__", NOTES})
 
-_LOG = logging.getLogger(__name__)
+#: OpenDyno's own code that drives a run. The board, the docs and the control service
+#: don't: what a start asks for is in the fingerprint itself.
+RUN_CODE = ("harness", "scripts/run_cumulative", "scripts/run_cumulative.py")
 
 
 def dir_hash(root: Path, exclude: frozenset[str] = frozenset()) -> str:
@@ -58,7 +63,7 @@ def dir_hash(root: Path, exclude: frozenset[str] = frozenset()) -> str:
     for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
         dirnames[:] = [d for d in dirnames if d not in exclude]
         for name in filenames:
-            if name in exclude:
+            if name in exclude or name == ".DS_Store":  # left by the Mac's Finder
                 continue
             full = Path(dirpath) / name
             if full.is_symlink() or not full.is_file():
@@ -71,125 +76,99 @@ def dir_hash(root: Path, exclude: frozenset[str] = frozenset()) -> str:
     return digest.hexdigest()
 
 
-def git_status_dirty(repo_root: Path) -> bool:
-    """Whether ``repo_root`` has uncommitted changes.
-
-    WHY THE DIRTY BIT IS ITS OWN INPUT AND NOT A CONVENIENCE: a cell run from a
-    modified tree measured code that no commit names, so the commit alone cannot
-    reproduce the run.
-
-    Raises when git cannot answer: a cell whose cleanliness is unknown cannot be
-    fingerprinted, and an unfingerprinted cell must not run (no silent fallback).
-    """
-    completed = subprocess.run(
-        ["git", "status", "--porcelain"],
-        cwd=str(repo_root),
-        capture_output=True,
-        text=True,
-        timeout=10,
-        check=False,
-    )
-    if completed.returncode != 0:
-        raise RuntimeError(
-            f"fingerprint: git status failed in {repo_root}: {completed.stderr.strip()}"
+def git_status_dirty(repo_root: Path) -> bool | None:
+    """Whether ``repo_root`` has uncommitted changes; None when git can't say."""
+    try:
+        completed = subprocess.run(
+            ["git", "status", "--porcelain"],
+            cwd=str(repo_root),
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
         )
-    return bool(completed.stdout.strip())
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return bool(completed.stdout.strip()) if completed.returncode == 0 else None
+
+
+def code_hash(repo_root: Path) -> str:
+    """OpenDyno's own code that drives a run, whatever else changes in the project."""
+    digest = hashlib.sha256()
+    for part in RUN_CODE:
+        path = Path(repo_root) / part
+        one = (
+            dir_hash(path, PYCACHE_EXCLUDED)
+            if path.is_dir()
+            else hashlib.sha256(path.read_bytes()).hexdigest()
+        )
+        digest.update(f"{part}\0{one}\n".encode())
+    return digest.hexdigest()
 
 
 def cell_fingerprint(
     *,
+    repo_root: Path,
     task_dir: Path,
     grader_dir: Path,
-    model: str,
-    challenge: str,
+    grader_image: Mapping[str, str],
+    grader_programs: Sequence[str],
+    harness: str,
+    worker_source_digest: str,
+    worker_programs: Sequence[str],
+    model_card: Mapping[str, Any],
+    reasoning_effort: str | None,
     compaction: str,
-    worker_image: Mapping[str, Any],
-    harness_dir: Path | None = None,
-    source_commit: str | None = None,
-    source_dirty: bool | None = None,
-    worker_source_digest: str | None = None,
-    harness: str | None = None,
-    grader_image: dict[str, str] | None = None,
-    helpers: int | None = None,
-    helper_kind: str | None = None,
-    helper_levels: int | None = None,
-    allowed_models: tuple[str, ...] | None = None,
-    harness_version: str | None = None,
-    model_card: Mapping[str, Any] | None = None,
-    setup: Mapping[str, Any] | None = None,
+    helpers: int | None,
+    helper_levels: int,
+    limits: Mapping[str, Any],
+    container: Mapping[str, Any],
+    setup: Mapping[str, Any] | None,
 ) -> dict[str, Any]:
-    """The fingerprint inputs, keyed exactly as control/fingerprint.mjs names them.
+    """What decides a result: change one of these and the run has another fingerprint.
 
-    The NAMES are that list's contract, so the eight original keys are always
-    written and always first. The six later inputs are appended only when their
-    argument is not None — the fingerprint is absent-not-fake, so a caller that
-    could not read the harness tree, the git state, the worker digest, the
-    harness (name@version, e.g. ``opencode@2.7.0``) or the grader image
-    leaves the key out rather than writing a value that would later compare
-    equal to itself.
+    The names are the contract with ``control/fingerprint.mjs``, which makes the code of
+    them. Every one is always there. What a run doesn't have is said ("off", null), so a
+    missing one is a mistake and never a silent difference.
 
-    ``compaction`` is the value in force plus window — the string
-    ``"new phases, and above 70% of 262144"``, or ``"off"`` — recorded verbatim.
-    ``helpers`` is the helpers setting in force (the whole number 1–8) when
-    helpers are on; off (None) leaves the key out, so a helpers-off fingerprint
-    is byte-identical to a run before the setting existed.
-
-    ``helper_kind``, ``helper_levels``, ``allowed_models`` (written as the
-    sorted-comma ``helper_models``) and ``harness_version`` are helpers-on only:
-    each is appended only when ``helpers`` is not None and the value is not
-    None, so a helpers-off fingerprint stays byte-identical.
-
-    ``setup`` is :meth:`harness.setup.SetupInUse.identity`: the person's tools and who ran
-    on what. ``model_card`` is :meth:`harness.model_card.ModelCard.identity`: the address the
-    model was served at, its context size and its prices.
+    ``model_card`` is :meth:`harness.model_card.ModelCard.identity` and ``setup``
+    :meth:`harness.setup.SetupInUse.identity`.
     """
     task_dir = Path(task_dir)
-    values: dict[str, Any] = {
+    return {
+        "challenge": task_dir.name,
         "chunk_plan_hash": dir_hash(task_dir / "prompts"),
-        "grader_hash": dir_hash(Path(grader_dir), GRADER_EXCLUDED),
-        "model": str(model),
-        "challenge": str(challenge),
-        "compaction": compaction,
         "scaffold_hash": dir_hash(task_dir / "scaffold"),
         "golden_hash": dir_hash(task_dir / "golden"),
-        "worker_image": {
-            "image_id": str(worker_image["image_id"]),
-            "created": str(worker_image["created"]),
-        },
+        "grader_hash": dir_hash(Path(grader_dir), GRADER_EXCLUDED),
+        "grader_image": dict(grader_image),
+        "grader_programs": programs_hash(grader_programs),
+        "harness": harness,
+        "worker_source_digest": worker_source_digest,
+        "worker_programs": programs_hash(worker_programs),
+        "harness_hash": code_hash(repo_root),
+        "model_card": dict(model_card),
+        "reasoning_effort": reasoning_effort,
+        "compaction": compaction,
+        "helpers": "off"
+        if helpers is None
+        else {"at_once": helpers, "levels": helper_levels},
+        "limits": dict(limits),
+        "container": dict(container),
+        "setup": None if setup is None else dict(setup),
     }
-    # Appended in FINGERPRINT_INPUTS order: code first, then the identity that
-    # says where that code came from. str()/bool() keep the record JSON-typed;
-    # compaction is the value in force string, never a truthy flag.
-    if harness_dir is not None:
-        values["harness_hash"] = dir_hash(Path(harness_dir), PYCACHE_EXCLUDED)
-    if source_commit is not None:
-        values["source_commit"] = str(source_commit)
-    if source_dirty is not None:
-        values["source_dirty"] = bool(source_dirty)
-    if worker_source_digest is not None:
-        values["worker_source_digest"] = str(worker_source_digest)
-    if harness is not None:
-        values["harness"] = str(harness)
-    if grader_image is not None:
-        values["grader_image"] = dict(grader_image)
-    if helpers is not None:
-        values["helpers"] = str(helpers)
-    if helpers is not None and helper_kind is not None:
-        values["helper_kind"] = str(helper_kind)
-    if helpers is not None and helper_levels is not None:
-        values["helper_levels"] = str(helper_levels)
-    if helpers is not None and allowed_models is not None:
-        values["helper_models"] = ",".join(sorted(allowed_models))
-    if helpers is not None and harness_version is not None:
-        values["harness_version"] = str(harness_version)
-    if model_card is not None:
-        values["model_card"] = dict(model_card)
-    if setup is not None:
-        values["setup"] = dict(setup)
-    return values
 
 
-def write_cell_fingerprint(cell_dir: Path, values: Mapping[str, Any]) -> Path:
+def this_computer() -> dict[str, str]:
+    return {
+        "system": f"{platform.system()} {platform.release()}",
+        "chip": platform.machine(),
+    }
+
+
+def write_cell_fingerprint(
+    cell_dir: Path, values: Mapping[str, Any], noted: Mapping[str, Any]
+) -> Path:
     """Write ``fingerprint.json`` into the cell directory, atomically."""
     cell_dir = Path(cell_dir)
     cell_dir.mkdir(parents=True, exist_ok=True)
@@ -199,6 +178,7 @@ def write_cell_fingerprint(cell_dir: Path, values: Mapping[str, Any]) -> Path:
         "schema_version": SCHEMA_VERSION,
         "recorded_at": datetime.now(UTC).isoformat(),
         "values": dict(values),
+        "noted": dict(noted),
     }
     tmp.write_text(
         json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8"
@@ -211,8 +191,11 @@ __all__ = [
     "FILENAME",
     "GRADER_EXCLUDED",
     "PYCACHE_EXCLUDED",
+    "RUN_CODE",
     "cell_fingerprint",
+    "code_hash",
     "dir_hash",
     "git_status_dirty",
+    "this_computer",
     "write_cell_fingerprint",
 ]

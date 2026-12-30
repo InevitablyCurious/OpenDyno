@@ -247,16 +247,7 @@ test("START with a folder: one that isn't checked as it is now is checked first"
   assert.match(text(), /Tools the skill `x` never reaches the model/);
   assert.deepEqual(sent("/api/run/start"), [], "what isn't ready doesn't start");
 
-  // Known to be wrong as it is now: said at once, without checking again.
-  calls = [];
-  await click("close");
-  openStart();
-  await settled();
-  await click("go");
-  assert.match(text(), /Tools the skill `x` never/);
-  assert.deepEqual(sent("/api/setups/check"), []);
-
-  setups = [{ ...LOOP, check: { ...READY, holds: false } }];
+  // The folder is as it was. What was wrong may be put right outside it, like a key: it is checked again.
   answers["/api/setups/check"] = () => { setups = [LOOP]; return { ok: true }; };
   await click("close");
   openStart();

@@ -110,7 +110,7 @@ A run is over when `make runs` no longer says `running`. What it used and cost i
 | `why_not` | why its numbers are no result (stopped, started from a save, ...), else `null` |
 | `cost_usd` | dollars, `null` when a price is not known |
 | `tokens`, `turns`, `context_peak`, `seconds` | everything the model read and wrote, how often it was asked, the most context it held, time without pauses |
-| `fingerprint` | the code of what it ran on: model, address, size, prices, harness, grader, prompts, settings, containers and code. Same code, same conditions |
+| `fingerprint` | the code of what it ran on. Same code, same conditions; [everything that counts](comparing.md#what-the-fingerprint-tells-you) |
 
 `null` always means "not known", never zero. Everything a run left behind is in `runs/<name without ::0>/`: `model-card.json`
 is the model as it was used, `variantA/cell-0000/cost.json` the numbers step by step, `fingerprint.json` beside it what went

@@ -418,6 +418,7 @@ def patch_seams(monkeypatch: Any, rig_state: RigState) -> None:
     HostOpencodeCell.state = rig_state
 
     monkeypatch.setattr(challenge_mod, "docker_available", lambda: (True, "ok"))
+    monkeypatch.setattr(challenge_mod, "programs_of", lambda _image: ["node 22"])
     monkeypatch.setattr(
         challenge_mod,
         "worker_image_fingerprint",

@@ -1,115 +1,46 @@
-// FINGERPRINT — what a run ran on, as one short code. The harness writes every input
-// into the run's fingerprint.json when it starts (harness/fingerprint.py); this turns
-// that record into the code. Two runs with the same code ran on the same things.
+// FINGERPRINT — what a run ran on, as one short code. The harness writes the record when
+// the run starts (harness/fingerprint.py); this turns it into the code. Two runs with the
+// same code ran on the same things. docs/comparing.md has the list in words.
 
 import { createHash } from "node:crypto";
 
-/** The inputs, in the order they go into the code. */
+/** What goes into the code, in this order. The record's `noted` part never does. */
 export const FINGERPRINT_INPUTS = [
-  {
-    name: "chunk_plan_hash",
-    reason: "build prompts + AGENTS.md notes + failure prompts (the whole prompts dir)",
-  },
-  {
-    name: "grader_hash",
-    reason: "grader/gate suite — a changed test changes what a failure count means",
-  },
-  { name: "model", reason: "which model was measured" },
-  { name: "model_card", reason: "where it was served, its context size and its prices" },
-  { name: "challenge", reason: "which task was measured" },
-  {
-    name: "compaction",
-    reason: "the compaction rule in force (e.g. new phases, and above 70% of 262144, or off)",
-  },
-  {
-    name: "helpers",
-    reason: "the helper switch in force (off, or the max helpers at once)",
-  },
+  { name: "challenge", reason: "the job" },
+  { name: "chunk_plan_hash", reason: "everything the agent is told: steps, rules, answers to a failed check" },
   { name: "scaffold_hash", reason: "the starter files" },
-  { name: "golden_hash", reason: "the reference solution" },
-  {
-    name: "worker_image",
-    reason: "the container build (pinned opencode/node/playwright/chromium)",
-  },
-  {
-    name: "harness_hash",
-    reason: "the harness code that drove the cell (git status is not enough alone)",
-  },
-  {
-    name: "source_commit",
-    reason: "the commit the tree stood on when the cell started",
-  },
-  {
-    name: "source_dirty",
-    reason: "uncommitted changes — a dirty run is not reproducible from its commit",
-  },
-  {
-    name: "worker_source_digest",
-    reason: "what was baked into the worker image from this source tree",
-  },
-  { name: "harness", reason: "the agent harness name@version inside the worker (e.g. opencode@2.7.0)" },
-  {
-    name: "grader_image",
-    reason: "the grader container that turns a run into a failure count",
-  },
-  {
-    name: "helper_kind",
-    reason: "how helpers work relative to the lead (lead-waits or background) — helpers on only",
-  },
-  {
-    name: "helper_levels",
-    reason: "how many levels of helpers are allowed or knowable — helpers on only",
-  },
-  {
-    name: "helper_models",
-    reason: "the sorted allowed models for lead + helpers, comma-joined — helpers on only",
-  },
-  {
-    name: "harness_version",
-    reason: "the running harness version behind the harness@version input — helpers on only",
-  },
-  { name: "setup", reason: "the person's tools: name, files, and which agent ran on which model — with a setup only" },
+  { name: "golden_hash", reason: "the example solution" },
+  { name: "grader_hash", reason: "every file of the grader" },
+  { name: "grader_image", reason: "how the grader's container is built" },
+  { name: "grader_programs", reason: "every program in it, with its version" },
+  { name: "harness", reason: "the harness and its version, like opencode@2.7.0" },
+  { name: "worker_source_digest", reason: "how the agent's container is built, the time limit for one command included" },
+  { name: "worker_programs", reason: "every program in it, with its version; with tools, theirs too" },
+  { name: "harness_hash", reason: "OpenDyno's own code that drives a run" },
+  { name: "model_card", reason: "the model: its name, address, context size, longest answer and prices" },
+  { name: "reasoning_effort", reason: "how much the model is asked to think" },
+  { name: "compaction", reason: "when the context is cleaned up" },
+  { name: "helpers", reason: "how many helpers at once, and how deep they go" },
+  { name: "limits", reason: "steps in one try, and how long the agent may stay silent" },
+  { name: "container", reason: "the processors, memory and processes the agent gets" },
+  { name: "setup", reason: "the person's tools: every file, and which agent runs on which model" },
 ];
 
-/**
- * Inputs whose ABSENCE is a recorded fact, not a gap. Runs from before the model card
- * have no `model_card`, a run without a setup has no `setup`; Python writes `helpers`
- * and the four helper fields (`helper_kind`, `helper_levels`, `helper_models`,
- * `harness_version`) only when the helpers setting is on
- * (harness/fingerprint.py), so a helpers-off cell and every cell recorded
- * before the setting existed carry none of those keys and must still
- * fingerprint — the hash omits them, byte-identical to before.
- */
-const OPTIONAL_INPUTS = new Set([
-  "model_card",
-  "helpers",
-  "helper_kind",
-  "helper_levels",
-  "helper_models",
-  "harness_version",
-  "setup",
-]);
+/** The same value with its keys in order, so the order in the file doesn't matter. */
+const inOrder = (value) => {
+  if (Array.isArray(value)) return value.map(inOrder);
+  if (value === null || typeof value !== "object") return value;
+  return Object.fromEntries(Object.keys(value).sort().map((key) => [key, inOrder(value[key])]));
+};
 
 /**
- * Canonical fingerprint: values copied in FINGERPRINT_INPUTS order, hash over
- * the JSON.stringify of each value joined with "\n" in that same order — so
- * the hash is independent of the caller's key insertion order. Fails loud on
- * a missing required input rather than hashing an empty slot; an optional
- * input that is absent (`helpers` off) is left out of both copy and hash.
+ * The code of a record's `values`. A missing one is an error: "not there" is written down
+ * as such by the harness, and a gap would make two different runs look the same.
  */
 export function computeFingerprint(values) {
-  const canonical = {};
-  const parts = [];
-  for (const { name } of FINGERPRINT_INPUTS) {
-    const value = values == null ? undefined : values[name];
-    if (value === undefined) {
-      if (OPTIONAL_INPUTS.has(name)) continue;
-      throw new Error("fingerprint input missing: " + name);
-    }
-    canonical[name] =
-      typeof value === "object" && value !== null ? structuredClone(value) : value;
-    parts.push(JSON.stringify(value));
-  }
-  const hash = createHash("sha256").update(parts.join("\n"), "utf8").digest("hex");
-  return { values: canonical, hash };
+  const parts = FINGERPRINT_INPUTS.map(({ name }) => {
+    if (values?.[name] === undefined) throw new Error(`fingerprint input missing: ${name}`);
+    return JSON.stringify(inOrder(values[name]));
+  });
+  return createHash("sha256").update(parts.join("\n"), "utf8").digest("hex");
 }

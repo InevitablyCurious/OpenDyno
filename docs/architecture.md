@@ -43,7 +43,7 @@ runs/<tree>/<provider>/<model>/run-<n>/   one start
   variantA/cell-0000/                     the run itself
 ```
 
-The last folder holds `fingerprint.json` (everything the result depends on), `cost.json` (tokens in every
+The last folder holds `fingerprint.json` (everything the result depends on, and `programs-*.txt` beside it), `cost.json` (tokens in every
 category, cache included, and wall time), `live.jsonl` (every event, as it happened), `attempt-N-report.json`
 and `attempt-N-board.png` for every grade, the per-suite grader logs, and `checkpoints/`.
 
@@ -57,8 +57,8 @@ each step had used. The board's PROGRESS section is drawn from that file and `li
 - **Counted per run:** whether each step passed and in how many attempts, the checks still failing, tokens in every category
   (cache included), turns, the most context held, time without pauses, and the cost: every token at the price in the run's model
   card.
-- **The fingerprint** covers everything the result depends on: the model with its address, size and prices, the challenge, the
-  spec, the grader, the lines, the containers, the harness (`name@version`), the clean-up rule, the helpers setting and the code.
+- **The fingerprint** covers everything the result depends on, and nothing else ([the list](comparing.md#what-the-fingerprint-tells-you)).
+  A container counts by its recipe and by every program in it with its version (`harness/programs.py`), not by when it was built.
   Same fingerprint, same conditions.
 - **What it cannot see:** a provider changing the weights behind a model's name. It also does not prove the grader is right.
 - **Runs that measured nothing** (stopped, an infrastructure fault, a grader alarm) say so, and never show a zero.

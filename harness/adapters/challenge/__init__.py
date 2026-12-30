@@ -126,8 +126,8 @@ from .worker_config import (
     bench_session_title,
 )
 
-# PATCH SEAMS from ..docker_worker: tests monkeypatch DockerCell /
-# DockerCellConfig / docker_available / worker_image_fingerprint ON THIS
+# PATCH SEAMS from ..docker_worker and harness.programs: tests monkeypatch DockerCell /
+# DockerCellConfig / docker_available / worker_image_fingerprint / programs_of ON THIS
 # PACKAGE; .runner (_run_cell_impl) and .bootstrap (_build_cell_config)
 # late-bind them at CALL time (a local read of the package attribute)
 # instead of importing them. LOOP_KILL_MARKER_DIRNAME is a plain
@@ -139,6 +139,8 @@ from ..docker_worker import (
     docker_available,
     worker_image_fingerprint,
 )
+
+from harness.programs import programs_of
 
 # PATCH SEAM: tests monkeypatch ServeClient ON THIS PACKAGE; .runner
 # (_run_cell_impl) late-binds it at CALL time. serve.py references it ONLY

@@ -109,7 +109,7 @@ pretend model, and tries every part. It ends with `READY` and what arrived, or w
 | `its plugin ... doesn't load` | mostly a package that `package.json` doesn't name |
 | `helper ... never reached its model` | its file can't be read, or it is switched off |
 
-A result holds until you change something in the folder.
+A `READY` holds until you change something in the folder. A folder that wasn't ready is checked again at every start.
 
 ## What a run keeps
 

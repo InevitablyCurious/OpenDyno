@@ -35,6 +35,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from harness.egress import public_address
+
 #: Where a run keeps its card, beside its ``manifest.json``.
 CARD_FILENAME = "model-card.json"
 #: With a setup, beside it: which agent runs on which model, and the other cards.
@@ -152,10 +154,21 @@ class ModelCard:
             ),
         )
 
+    @property
+    def served(self) -> str:
+        """The model as anybody would name it, whatever its provider is called here."""
+        return f"{self.model} at {public_address(self.base_url)}"
+
     def identity(self) -> dict[str, Any]:
-        """What of it decides a result. Not the name of its key, nor its provider's title."""
-        card = self.to_dict()
-        return {k: v for k, v in card.items() if k not in ("key", "provider_name")}
+        """What of it decides a result. Not its key, nor the names somebody gave its
+        provider."""
+        return {
+            "address": public_address(self.base_url),
+            "model": self.model,
+            "context": self.context,
+            "output": self.output,
+            "price": self.price.to_dict(),
+        }
 
     def to_dict(self) -> dict[str, Any]:
         return {

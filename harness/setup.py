@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from harness.dotenv import read_dotenv
-from harness.egress import TOOLS_UPSTREAM_ENV
+from harness.egress import TOOLS_UPSTREAM_ENV, public_address
 from harness.harness_versions import VERSIONS
 
 SETUPS_DIR = "setups"
@@ -248,30 +248,39 @@ class SetupInUse:
     def identity(
         self, *, agents: Mapping[str, str], cards: list[dict[str, Any]]
     ) -> dict[str, Any]:
-        """What the run's fingerprint says about it: the files, and who runs on what."""
+        """What the run's fingerprint says about it: the files, and who runs on what.
+
+        Not its name: the same tools in a folder of another name are the same tools.
+        """
         return {
-            "name": self.name,
             "digest": self.digest,
+            "server": self.upstream and public_address(self.upstream),
             "agents": dict(sorted(agents.items())),
-            "cards": sorted(cards, key=lambda c: (c["provider"], c["model"])),
+            "cards": sorted(cards, key=lambda c: (c["model"], c["address"])),
         }
 
 
 def what_changed(
-    then: Mapping[str, Any] | None, now: Mapping[str, Any] | None
+    then: Mapping[str, Any] | None,
+    now: Mapping[str, Any] | None,
+    *,
+    then_name: str | None = None,
+    now_name: str | None = None,
 ) -> str | None:
     """Why a run can't go on from a save made with ``then``, or None if it can."""
     if then == now:
         return None
     if not then or not now:
-        made = f"with the setup {then['name']}" if then else "without a setup"
+        made = f"with the setup {then_name}" if then else "without a setup"
         return f"the save was made {made}"
-    if then["name"] != now["name"]:
-        return (
-            f"the save was made with the setup {then['name']}, not with {now['name']}"
-        )
     if then["digest"] != now["digest"]:
-        return f"the setup {now['name']} has changed since: its folder or {INSTALL_FILE_NAME}"
+        if then_name != now_name:
+            return f"the save was made with the setup {then_name}, not with {now_name}"
+        return (
+            f"the setup {now_name} has changed since: its folder or {INSTALL_FILE_NAME}"
+        )
+    if then["server"] != now["server"]:
+        return f"the server of {TOOLS_UPSTREAM_ENV}= is another one since"
     other = sorted(
         agent
         for agent in {*then["agents"], *now["agents"]}

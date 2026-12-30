@@ -173,7 +173,10 @@ def run(settings: dict[str, str]) -> tuple[Any, str]:
     seen = ask("/api/run/preview", request)
     if settings.get("PREVIEW"):
         return seen, seen["restatement"]
-    if (setup := seen.get("setup")) and not (setup["check"] or {}).get("holds"):
+    setup = seen.get("setup")
+    last = setup and setup["check"] or {}
+    # Only a READY is remembered: what was wrong may be put right outside the folder.
+    if setup and not (last.get("holds") and last["ready"]):
         setup = checked(setup["name"])
     if setup and not setup["check"]["ready"]:
         raise Refused(

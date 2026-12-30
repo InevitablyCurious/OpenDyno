@@ -106,6 +106,27 @@ def test_preview_and_a_check_that_fails_start_nothing(command, capsys) -> None:
     assert "disk" not in said
 
 
+def test_only_a_ready_folder_starts_without_another_check(command) -> None:
+    """What was wrong may be put right outside the folder, like a key."""
+    ready = {**{"holds": True, "ready": True, "lines": []}, "arrived": []}
+    answers = command.server.answers
+    for last, asked in (
+        (ready, False),
+        ({**ready, "ready": False}, True),
+        (None, True),
+    ):
+        command.server.asked.clear()
+        seen = {**answers["/api/run/preview"][1], "setup": {"name": "x", "check": last}}
+        answers["/api/run/preview"] = (200, seen)
+        answers["/api/setups/check"] = (200, {"ok": True})
+        now = {"name": "x", "checking": None, "check": ready}
+        answers["/api/setups"] = (200, {"setups": [now]})
+        assert command.main(["run", "MODEL=openrouter/a/m", "TOOLS=x"]) == 0
+        paths = [path for path, _ in command.server.asked]
+        assert ("/api/setups/check" in paths) is asked
+        assert paths[-1] == "/api/run/start"
+
+
 @pytest.mark.parametrize(
     ("argv", "code", "says"),
     [

@@ -239,8 +239,8 @@ def _identity(**over: Any) -> dict[str, Any]:
         ({}, {}, None),
         (None, {}, "the save was made without a setup"),
         ({}, None, "the save was made with the setup my-loop"),
-        ({}, {"name": "other"}, "with the setup my-loop, not with other"),
         ({}, {"digest": "d2"}, "my-loop has changed since: its folder or install.sh"),
+        ({}, {"server": None}, "the server of UPSTREAM= is another one since"),
         ({}, {"agents": {"gather": "a/b"}}, "another model since then for gather"),
         ({}, {"cards": []}, "the address, size or price of a model has changed"),
     ],
@@ -248,8 +248,15 @@ def _identity(**over: Any) -> dict[str, Any]:
 def test_what_has_changed_since_a_save(then, now, said) -> None:
     before = None if then is None else _identity(**then)
     after = None if now is None else _identity(**now)
-    found = what_changed(before, after)
+    found = what_changed(before, after, then_name="my-loop", now_name="my-loop")
     assert found is None if said is None else said in found
+
+
+def test_another_folder_with_the_same_tools_is_the_same_setup() -> None:
+    names = {"then_name": "my-loop", "now_name": "other"}
+    assert what_changed(_identity(), _identity(), **names) is None
+    said = what_changed(_identity(), _identity(digest="d2"), **names)
+    assert said == "the save was made with the setup my-loop, not with other"
 
 
 def test_a_save_goes_on_only_with_the_setup_it_was_made_with(
@@ -260,9 +267,10 @@ def test_a_save_goes_on_only_with_the_setup_it_was_made_with(
     recorded = json.loads(path.read_text())
     use_cards(make_card(), [], {"gather": make_card().full_name})
     same = MINE.identity(
-        agents={"gather": make_card().full_name}, cards=[make_card().identity()]
+        agents={"gather": make_card().served}, cards=[make_card().identity()]
     )
     recorded["values"]["setup"] = same
+    recorded["noted"] = {"setup": "my-loop"}
     path.write_text(json.dumps(recorded))
     _resumed_runner(tmp_path, monkeypatch, cp, setup=MINE)
     other = SetupInUse("my-loop", "d2", "opendyno-setup:y")

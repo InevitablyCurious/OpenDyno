@@ -186,12 +186,12 @@ export async function readRunCells(runsRoot, relative) {
     const cellDir = cell.dir;
     const meas = folded.get(seq) ?? null;
 
-    // What the cell recorded it ran on, at its start (harness/fingerprint.py);
-    // null for a cell that recorded nothing.
-    const fingerprint = await readCellFingerprint(cellDir);
+    // What the cell recorded it ran on, at its start (harness/fingerprint.py), and
+    // what it noted beside that; null for a cell that recorded nothing.
+    const { values: fingerprint, noted } = await readCellFingerprint(cellDir);
 
     const opening = await readOpening(cellDir);
-    const { provider, model } = modelParts(opening.model ?? str(fingerprint?.model));
+    const { provider, model } = modelParts(opening.model ?? str(noted?.model));
 
     // The cell's cost stamp, and with it the void verdict; null for a cell
     // that ended before the stamp existed (pre-standard, not void).
@@ -243,6 +243,7 @@ export async function readRunCells(runsRoot, relative) {
       terminal_exception: ended?.terminal_exception ?? null,
       created_at: str(manifest.created_at),
       fingerprint,
+      setup: str(noted?.setup),
       // The harness's per-cell cost stamp (scripts/run_cumulative/runner.py):
       // { outcome, phases: { build?, troubleshooting?, total? }, paused_seconds?,
       //   void: { is_void, reason } }. Carried whole — its `void.reason` is the
@@ -290,10 +291,11 @@ export async function readCellResume(cellDir) {
   return rec && typeof rec === "object" && rec.measurement === false ? rec : null;
 }
 
-/** A cell's recorded fingerprint values (harness/fingerprint.py), or null. */
+/** A cell's record of what it ran on (harness/fingerprint.py), each part or null. */
 async function readCellFingerprint(cellDir) {
   const rec = await readJsonOrNull(join(cellDir, "fingerprint.json"));
-  return rec?.values && typeof rec.values === "object" ? rec.values : null;
+  const part = (name) => (rec?.[name] && typeof rec[name] === "object" ? rec[name] : null);
+  return { values: part("values"), noted: part("noted") };
 }
 
 /** How much of a run's live stream is read for its opening; the rest is long. */
@@ -338,7 +340,7 @@ async function readOpening(cellDir) {
  * left neither (there is no identity to invent).
  */
 export async function readCellModel(cellDir) {
-  return (await readOpening(cellDir)).model ?? str((await readCellFingerprint(cellDir))?.model);
+  return (await readOpening(cellDir)).model ?? str((await readCellFingerprint(cellDir)).noted?.model);
 }
 
 /**
@@ -374,7 +376,7 @@ function whyNot(cell) {
 
 function fingerprintOf(cell) {
   try {
-    return computeFingerprint(cell.fingerprint).hash;
+    return computeFingerprint(cell.fingerprint);
   } catch {
     return null; // nothing recorded, or a record from before the current inputs
   }
@@ -404,7 +406,7 @@ export function resultOf(cell, { running = false } = {}) {
     model: cell.model,
     harness: str(cell.fingerprint?.harness),
     // The folder in setups/ whose tools it worked with.
-    setup: str(cell.fingerprint?.setup?.name),
+    setup: cell.setup,
     running,
     passed: cell.verdict === "PASS",
     terminal_reason: cell.terminal_reason,

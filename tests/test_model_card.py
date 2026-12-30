@@ -123,6 +123,6 @@ def test_one_run_one_model() -> None:
 
 def test_the_fingerprint_gets_what_decides_a_result_and_not_the_keys_name() -> None:
     identity = ModelCard.from_dict(CARD).identity()
-    assert identity["base_url"] == "https://openrouter.ai/api/v1"
+    assert identity["address"] == "https://openrouter.ai/api/v1"
     assert identity["price"]["cache_write"] == 3.75
-    assert not {"key", "provider_name"} & set(identity)
+    assert not {"key", "provider", "provider_name"} & set(identity)

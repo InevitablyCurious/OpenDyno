@@ -53,7 +53,7 @@ async function checkSetup(name, tell) {
 }
 
 /**
- * Checks first, then the setup if it isn't checked as it is now, then the preview for its
+ * Checks first, then the setup unless it is known to be ready as it is now, then the preview for its
  * token, then the start; stops at the first no.
  */
 export async function launchRun(wanted, repaint, setup = null) {
@@ -74,8 +74,9 @@ export async function launchRun(wanted, repaint, setup = null) {
     step("checks", ROW.ok, `${(pf.checks ?? []).length} passed`);
     if (setup) {
       step("tools", ROW.going);
-      const known = setup.check?.holds ? setup.check : null;
-      const wrong = known ? (known.ready ? null : known.lines.join("\n")) : await checkSetup(setup.name, (s) => step("tools", ROW.going, s));
+      // Only a READY is remembered: what was wrong may be put right outside the folder, like a key.
+      const ready = setup.check?.holds && setup.check.ready;
+      const wrong = ready ? null : await checkSetup(setup.name, (s) => step("tools", ROW.going, s));
       if (wrong !== null) return step("tools", ROW.bad, wrong);
       step("tools", ROW.ok, `${setup.name}: everything arrives`);
     }

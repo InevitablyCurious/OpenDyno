@@ -24,32 +24,31 @@ const CELL_CONTAINERS = ["variantA"];
  * real one).
  */
 export const FIXTURE_FP = {
-  chunk_plan_hash: "p".repeat(64),
-  grader_hash: "g".repeat(64),
-  model: "fixture-model",
   challenge: "backgammon",
-  compaction: "new phases, and above 70% of 262144",
-  helpers: "2",
-  helper_kind: "lead-waits",
-  helper_levels: "1",
-  helper_models: "fixture-model",
-  harness_version: "2.7.0",
+  chunk_plan_hash: "p".repeat(64),
   scaffold_hash: "s".repeat(64),
   golden_hash: "o".repeat(64),
-  worker_image: { image_id: "sha256:fixture", created: "2026-09-01T00:00:00Z" },
-  harness_hash: "h".repeat(64),
-  source_commit: "c".repeat(40),
-  source_dirty: false,
-  worker_source_digest: "w".repeat(64),
+  grader_hash: "g".repeat(64),
+  grader_image: { image: "bench-grader:backgammon", source_digest: "gd1" },
+  grader_programs: "a".repeat(64),
   harness: "opencode@1.0.0-fixture",
-  grader_image: { image: "grader-img-1", source_digest: "gd1" },
+  worker_source_digest: "w".repeat(64),
+  worker_programs: "b".repeat(64),
+  harness_hash: "h".repeat(64),
+  model_card: { address: "https://p.example/v1", model: "m", context: 10, output: 5, price: { in: 1, out: 2, cache_read: null, cache_write: null } },
+  reasoning_effort: null,
+  compaction: "new phases, and above 70% of 262144",
+  helpers: { at_once: 2, levels: 1 },
+  limits: { steps_per_attempt: null, silence_s: 600 },
+  container: { cpus: "8", memory: "4g", processes: 512 },
+  setup: null,
 };
 
 /** A cell's recorded fingerprint, where the harness writes it. */
-export function writeCellFingerprint(runDir, seq, { variant = "a", values = FIXTURE_FP } = {}) {
+export function writeCellFingerprint(runDir, seq, { variant = "a", values = FIXTURE_FP, noted = {} } = {}) {
   const cell = join(runDir, `variant${String(variant).toUpperCase()}`, `cell-${String(seq).padStart(4, "0")}`);
   mkdirSync(cell, { recursive: true });
-  writeFileSync(join(cell, "fingerprint.json"), JSON.stringify({ schema_version: 1, values }));
+  writeFileSync(join(cell, "fingerprint.json"), JSON.stringify({ schema_version: 2, values, noted }));
 }
 
 /**

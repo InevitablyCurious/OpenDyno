@@ -16,11 +16,35 @@ cheaper model.
    got equally far.
 6. **Look at the spread, not at the best run.** If the two groups overlap, you haven't found a difference yet. Run more.
 
-**What the fingerprint tells you.** Two runs with the same fingerprint ran under the same conditions. Between your two groups it
-differs, because you changed something. `fingerprint.json` in each run's folder lists every part, so you can see that the thing
-you changed is the only thing that did. It says what was run. It can't show that nobody changed a number afterwards, and it
-can't see a provider changing the model behind a name.
+## What to count
 
-**What to count.** Cost is the number most people want. Beside it, look at `turns` (how often the model was asked), `tokens`
+Cost is the number most people want. Beside it, look at `turns` (how often the model was asked), `tokens`
 (everything it read and wrote), `context_peak` (how full it got) and `seconds`. If your change has costs of its own that don't
 go through the run's model, such as a server that calls another model, add them yourself.
+
+## What the fingerprint tells you
+
+Same fingerprint, same conditions. Change one thing, and it is another one. So your two groups have two fingerprints, and
+`fingerprint.json` in each run's folder shows every part: what you changed should be the only thing that differs.
+
+| Part | What counts |
+|---|---|
+| The job | what the agent is told, the starter files, the example solution |
+| The grader | every file, how its container is built, and every program in there with its version |
+| The harness | which one, in which version |
+| The agent's container | how it is built, and every program in there with its version |
+| OpenDyno | its own code that drives a run |
+| The model | name, address, context size, longest answer, prices |
+| The settings | thinking effort, when the context is cleaned up, how many helpers at once and how deep they go |
+| Your tools | every file in the folder, `install.sh` and what it installs, which agent runs on which model |
+| The limits | steps in one try, time for one command, how long the agent may stay silent |
+| The container's size | processors, memory, processes |
+
+**Written down beside it, without a say:** when and where a container was built, the commit, the names you gave your provider
+and your folder, the address of a model on your own computer, a spend limit, dev mode, and your computer.
+
+A container you build again next week gives the same fingerprint, as long as the same programs go in. System programs get an
+update now and then, and that counts. `programs-agent.txt` and `programs-grader.txt` beside `fingerprint.json` list every
+program, so you can see which one it was.
+
+**What it can't see:** a provider changing the model behind a name, and a number somebody changed afterwards.

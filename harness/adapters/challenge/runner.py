@@ -56,13 +56,13 @@ from harness.container_images import harness_source_digest
 from harness.context_budget import CONTEXT_EXHAUSTED, model_limits
 from harness.egress import EGRESS_MODEL_PORT, ModelRoute, egress_container_name
 from harness.harness_contract import (
-    HELPER_KIND_BACKGROUND,
     HarnessStatement,
     check_capabilities,
 )
 from harness.fingerprint import (
     cell_fingerprint,
     git_status_dirty,
+    this_computer,
     write_cell_fingerprint,
 )
 from harness.harness_versions import OPENCODE_VERSION, refusal_text
@@ -85,7 +85,10 @@ from ...cell_isolation import (
 )
 from ...prompt_pack import Phase, PromptPack, phase_label
 from ..docker_worker import (
+    WORKER_CPUS,
     WORKER_IMAGE,
+    WORKER_MEMORY,
+    WORKER_PIDS_LIMIT,
     ImageFingerprint,
 )
 from ..mapping import write_session_mapping
@@ -98,6 +101,7 @@ from .constants import (
     _REPO_ROOT,
     _WORKER_AGENTS_MD,
     DEFAULT_GATE_TIMEOUT_S,
+    DEFAULT_TURN_STALL_TIMEOUT_S,
     TURN_TERMINAL_GUARD_ABORT,
     TURN_TERMINAL_OBSERVATION_LOST,
     TURN_TERMINAL_STALLED,
@@ -618,8 +622,9 @@ class ChallengeRunner(
                     (source_cell / "fingerprint.json").read_text(encoding="utf-8")
                 )
                 recorded_values = dict(recorded.get("values", {}))
+                recorded_name = recorded.get("noted", {}).get("setup")
             except (OSError, ValueError, AttributeError, TypeError):
-                recorded_values = {}
+                recorded_values, recorded_name = {}, None
             harness_record = recorded_values.get("harness")
             recorded_version = (
                 harness_record.rsplit("@", 1)[-1]
@@ -631,7 +636,12 @@ class ChallengeRunner(
                     "This run was made on an older opencode and cannot be "
                     "resumed — start a new run."
                 )
-            changed = what_changed(recorded_values.get("setup"), self._setup_identity())
+            changed = what_changed(
+                recorded_values.get("setup"),
+                self._setup_identity(),
+                then_name=recorded_name,
+                now_name=None if setup is None else setup.name,
+            )
             if changed is not None:
                 raise ValueError(f"This save can't be resumed: {changed}.")
             phase_k = (
@@ -662,8 +672,8 @@ class ChallengeRunner(
         self._session_title: str | None = None
         # The corpus identity this cell runs against. Produced by the campaign
         # layer and threaded in — never re-derived here: a number computed twice
-        # is two numbers that can disagree. `_source_commit` is an input to the
-        # cell fingerprint.
+        # is two numbers that can disagree. The commit is noted with the
+        # fingerprint and is no part of it.
         self._source_commit = source_commit
         self.resume_budget = int(resume_budget)
         if self.resume_budget < 0:
@@ -794,12 +804,87 @@ class ChallengeRunner(
         # last attempt.end said 192,334). Reset when each cell's session opens.
         self._cell_context_peak: int | None = None
 
+    def _record_what_it_runs_on(self, run_dir: Path, built: ImageFingerprint) -> None:
+        """Write the run's fingerprint before it runs (harness/fingerprint.py).
+
+        Whatever can't be read raises: a run that can't say what it ran on must not run
+        at all.
+        """
+        import harness.adapters.challenge as _pkg
+
+        self._harness_version = OPENCODE_VERSION
+        programs = {
+            "agent": _pkg.programs_of(
+                WORKER_IMAGE if self._setup is None else self._setup.image
+            ),
+            "grader": _pkg.programs_of(grader_image_mod.IMAGE),
+        }
+        for whose, found in programs.items():
+            # Beside the fingerprint, so that anybody can see which program differs.
+            (run_dir / f"programs-{whose}.txt").write_text(
+                "\n".join(found) + "\n", encoding="utf-8"
+            )
+        grader_built = _pkg.worker_image_fingerprint(grader_image_mod.IMAGE)
+        write_cell_fingerprint(
+            run_dir,
+            cell_fingerprint(
+                repo_root=self._repo_root,
+                task_dir=self.task_dir,
+                grader_dir=_GRADER_DIR,
+                grader_image={
+                    "image": grader_image_mod.IMAGE,
+                    "source_digest": grader_image_mod.source_digest(
+                        _GRADER_DIR,
+                        self._repo_root / "images" / "grader" / "Dockerfile",
+                    ),
+                },
+                grader_programs=programs["grader"],
+                harness=f"{_HARNESS_NAME}@{self._harness_version}",
+                worker_source_digest=harness_source_digest(
+                    _HARNESS_NAME, OPENCODE_VERSION
+                ),
+                worker_programs=programs["agent"],
+                model_card=card_for(self.model).identity(),
+                reasoning_effort=self.reasoning_effort,
+                compaction=line_text(
+                    self._compact_line, model_limits(self.model)["context"]
+                ),
+                helpers=self._helpers,
+                # The pinned harness's: its own statement comes later, from its server.
+                helper_levels=2,
+                limits={
+                    "steps_per_attempt": self.max_steps_per_attempt,
+                    "silence_s": DEFAULT_TURN_STALL_TIMEOUT_S,
+                },
+                container={
+                    "cpus": WORKER_CPUS,
+                    "memory": WORKER_MEMORY,
+                    "processes": WORKER_PIDS_LIMIT,
+                },
+                setup=self._setup_identity(),
+            ),
+            noted={
+                "model": self.model,
+                "model_address": card_for(self.model).base_url,
+                "setup": None if self._setup is None else self._setup.name,
+                "agent_container": built.to_dict(),
+                "grader_container": grader_built and grader_built.to_dict(),
+                "commit": self._source_commit,
+                "uncommitted_changes": git_status_dirty(self._repo_root),
+                "spend_limit_usd": self.spend_limit_usd,
+                "dev_mode": self.pause_after_grade,
+                "computer": this_computer(),
+            },
+        )
+
     def _setup_identity(self) -> dict[str, Any] | None:
         """The setup as the fingerprint says it, or None for a run without one."""
         if self._setup is None:
             return None
+        cards = {card.full_name: card for card in all_cards()}
         return self._setup.identity(
-            agents=agent_models(), cards=[card.identity() for card in all_cards()]
+            agents={a: cards[model].served for a, model in agent_models().items()},
+            cards=[card.identity() for card in cards.values()],
         )
 
     def _record_checkpoint(
@@ -1296,61 +1381,7 @@ class ChallengeRunner(
         # an old image silently ignores a scope flag it does not know and runs a
         # full grade: a cell that looked scoped and measured everything.
         self._assert_grader_image_current_once()
-        # WHAT THIS CELL RUNS ON, recorded before it runs (harness/fingerprint.py).
-        # The batch is fingerprinted from these files alone; a cell that
-        # cannot record one refuses to start rather than run unrecorded.
-        #
-        # The last three inputs read LOCAL FILES (the image sources) rather
-        # than the running containers. Any failure to read one raises: a cell
-        # whose fingerprint is incomplete cannot join a baseline, so it must
-        # not run at all (no silent fallback).
-        self._harness_version = OPENCODE_VERSION
-        worker_digest = harness_source_digest(_HARNESS_NAME, OPENCODE_VERSION)
-        harness = f"{_HARNESS_NAME}@{self._harness_version}"
-        grader_image_input = {
-            "image": grader_image_mod.IMAGE,
-            "source_digest": grader_image_mod.source_digest(
-                _GRADER_DIR,
-                self._repo_root / "images" / "grader" / "Dockerfile",
-            ),
-        }
-        helper_fields: dict[str, Any] = {}
-        if self._helpers is not None:
-            # The harness statement is not built yet at this point (the serve
-            # client comes later), so the pinned opencode facts are stated here:
-            # helpers are background (they outlive the lead's turn), two levels
-            # deep, and restricted to the models of the run's cards.
-            helper_fields = {
-                "helper_kind": HELPER_KIND_BACKGROUND,
-                "helper_levels": 2,
-                "allowed_models": tuple(
-                    dict.fromkeys([self.model, *(c.full_name for c in all_cards())])
-                ),
-                "harness_version": self._harness_version,
-            }
-        write_cell_fingerprint(
-            run_dir,
-            cell_fingerprint(
-                task_dir=self.task_dir,
-                grader_dir=_GRADER_DIR,
-                model=self.model,
-                challenge=self.task_dir.name,
-                compaction=line_text(
-                    self._compact_line, model_limits(self.model)["context"]
-                ),
-                worker_image=worker_image_identity.to_dict(),
-                harness_dir=self._repo_root / "harness",
-                source_commit=self._source_commit,
-                source_dirty=git_status_dirty(self._repo_root),
-                worker_source_digest=worker_digest,
-                harness=harness,
-                grader_image=grader_image_input,
-                helpers=self._helpers,
-                model_card=card_for(self.model).identity(),
-                setup=self._setup_identity(),
-                **helper_fields,
-            ),
-        )
+        self._record_what_it_runs_on(run_dir, worker_image_identity)
         sanitized_label = re.sub(r"[^a-zA-Z0-9_.-]", "-", run_label)
         container_name = f"bench-cell-{sanitized_label}-{run_identity}"
         stale_rm = subprocess.run(

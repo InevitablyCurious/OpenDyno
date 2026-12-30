@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { computeFingerprint } from "../fingerprint.mjs";
+import { computeFingerprint, FINGERPRINT_INPUTS } from "../fingerprint.mjs";
 import { modelParts, readResults } from "../results.mjs";
 import { FIXTURE_FP, writeCellCost, writeCellFingerprint, writeRun } from "./_shared.mjs";
 
@@ -25,7 +25,7 @@ test("a finished run: cost, all five kinds of tokens, turns, peak, time without 
       { run: row.run, provider: row.provider, model: row.model, harness: row.harness, passed: row.passed, why_not: row.why_not, running: row.running, cost_usd: row.cost_usd, tokens: row.tokens, turns: row.turns, peak: row.context_peak, seconds: row.seconds },
       { run: "cumulative-x::0", provider: "openrouter", model: "anthropic/claude-sonnet-5.6", harness: FIXTURE_FP.harness, passed: true, why_not: null, running: false, cost_usd: 4.82, tokens: 100, turns: 9, peak: 77, seconds: 60 },
     );
-    assert.equal(row.fingerprint, computeFingerprint(FIXTURE_FP).hash);
+    assert.equal(row.fingerprint, computeFingerprint(FIXTURE_FP));
   });
 });
 
@@ -62,23 +62,30 @@ test("a run that doesn't count says why; one that is going doesn't have to", asy
   });
 });
 
-test("the fingerprint changes with every input, and prices are one of them", () => {
-  const code = (over) => computeFingerprint({ ...FIXTURE_FP, ...over }).hash;
-  const card = (price) => ({ model_card: { base_url: "http://p/v1", context: 10, price } });
-  assert.notEqual(code(card({ in: 1 })), code(card({ in: 2 })));
-  assert.notEqual(code({}), code(card({ in: 1 })));
-  assert.notEqual(code({}), code({ grader_hash: "x" }));
-  assert.equal(code({}), computeFingerprint(Object.fromEntries(Object.entries(FIXTURE_FP).reverse())).hash, "the order it was written in doesn't matter");
-  assert.equal(code({}), "4cb7eb0e0fe907dcf3cd24c9d1374ed414e93763d8843eb2412de600cd4ab56e", "a no-setup run keeps the code it had before the setup inputs existed");
+test("one change anywhere is another fingerprint, a gap is an error, the order says nothing", () => {
+  const code = computeFingerprint(FIXTURE_FP);
+  assert.match(code, /^[0-9a-f]{64}$/);
+  assert.deepEqual(FINGERPRINT_INPUTS.map((i) => i.name), Object.keys(FIXTURE_FP), "the fixture is the whole list");
+  for (const { name } of FINGERPRINT_INPUTS) {
+    assert.notEqual(computeFingerprint({ ...FIXTURE_FP, [name]: "another" }), code, name);
+    const { [name]: _gone, ...rest } = FIXTURE_FP;
+    assert.throws(() => computeFingerprint(rest), new RegExp(`missing: ${name}`));
+  }
+  const reversed = (o) => (o && typeof o === "object" ? Object.fromEntries(Object.entries(o).reverse().map(([k, v]) => [k, reversed(v)])) : o);
+  assert.equal(computeFingerprint(reversed(FIXTURE_FP)), code);
+  assert.equal(computeFingerprint({ ...FIXTURE_FP, commit: "c2" }), code, "what isn't on the list doesn't count");
 });
 
-test("a setup is part of the code, and a run without one keeps the code it had", () => {
-  const base = computeFingerprint(FIXTURE_FP);
-  assert.equal("setup" in base.values, false);
-  const mine = { name: "my-loop", digest: "d", agents: { gather: "p/m" }, cards: [] };
-  const withSetup = computeFingerprint({ ...FIXTURE_FP, setup: mine });
-  assert.notEqual(withSetup.hash, base.hash);
-  assert.notEqual(computeFingerprint({ ...FIXTURE_FP, setup: { ...mine, agents: { gather: "p/other" } } }).hash, withSetup.hash);
+test("the folder's name is only noted, and a record from before today's list has no code", async () => {
+  await inRuns(async (root) => {
+    const dir = writeRun(root, "cumulative-x", { model: "p/m", status: graded });
+    writeCellFingerprint(dir, 0, { noted: { setup: "my-loop" } });
+    const old = writeRun(root, "cumulative-old", { model: "p/old", status: graded });
+    writeCellFingerprint(old, 0, { values: { ...FIXTURE_FP, worker_programs: undefined } });
+    const rows = Object.fromEntries((await readResults(root)).map((r) => [r.model, r]));
+    assert.deepEqual([rows.m.setup, rows.m.fingerprint], ["my-loop", computeFingerprint(FIXTURE_FP)]);
+    assert.deepEqual([rows.old.setup, rows.old.fingerprint], [null, null]);
+  });
 });
 
 test("a model's own name may have slashes", () => {

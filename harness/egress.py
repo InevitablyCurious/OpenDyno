@@ -83,14 +83,24 @@ def egress_container_name(run_label: str) -> str:
     return f"bench-egress-{hashlib.sha256(run_label.encode('utf-8')).hexdigest()[:12]}"
 
 
-def _is_this_machine(host: str) -> bool:
-    if host == "localhost" or host.endswith(".localhost"):
+def is_this_machine(host: str) -> bool:
+    if host in ("localhost", _HOST_FROM_A_CONTAINER) or host.endswith(".localhost"):
         return True
     try:
         address = ipaddress.ip_address(host)
     except ValueError:
         return False
     return address.is_loopback or address.is_unspecified
+
+
+#: What an address on this computer is called wherever it is only said, not used.
+OWN_COMPUTER = "own computer"
+
+
+def public_address(url: str) -> str:
+    """An address as it means something to somebody else. A server on this computer is
+    on one port here and on another there, and that says nothing about it."""
+    return OWN_COMPUTER if is_this_machine(urlsplit(url).hostname or "") else url
 
 
 def model_upstream(base_url: str) -> str:
@@ -101,7 +111,7 @@ def model_upstream(base_url: str) -> str:
     """
     parts = urlsplit(base_url)
     host = parts.hostname or ""
-    if _is_this_machine(host):
+    if is_this_machine(host):
         host = _HOST_FROM_A_CONTAINER
     elif ":" in host:
         host = f"[{host}]"

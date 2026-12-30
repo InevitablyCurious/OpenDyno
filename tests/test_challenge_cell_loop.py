@@ -150,10 +150,11 @@ def _patch_fake_docker(monkeypatch: pytest.MonkeyPatch) -> dict[str, int]:
     monkeypatch.setattr(challenge_mod, "DockerCellConfig", _FakeDockerCellConfig)
     monkeypatch.setattr(challenge_mod, "DockerCell", _FakeDockerCell)
     monkeypatch.setattr(challenge_mod, "docker_available", lambda: (True, "ok"))
+    monkeypatch.setattr(challenge_mod, "programs_of", lambda _image: ["node 22"])
     monkeypatch.setattr(
         challenge_mod,
         "worker_image_fingerprint",
-        lambda: ImageFingerprint(
+        lambda *_: ImageFingerprint(
             image_id="sha256:fake-test-worker",
             created="2026-07-31T01:25:11Z",
         ),

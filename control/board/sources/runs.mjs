@@ -370,7 +370,7 @@ export async function read(ctx) {
   // A card's run-level manifest.json is read once per run_dir: the cells of one
   // campaign share it, and `system_epoch`/`class` are properties of the run.
   const runManifestCache = new Map();
-  // The cell's fingerprint.json (its `values.setup` names the setup).
+  // The cell's fingerprint.json (its `noted.setup` names the setup).
   const fingerprintCache = new Map();
   const cards = [];
   for (const b of visible) {
@@ -455,7 +455,7 @@ export async function read(ctx) {
     const fingerprint = cellDir
       ? await memo(fingerprintCache, cellDir, () => readJson(join(cellDir, "fingerprint.json")))
       : null;
-    const setup = str(fingerprint?.values?.setup?.name);
+    const setup = str(fingerprint?.noted?.setup);
 
     cards.push({
       sort_key: b.sort_key,
