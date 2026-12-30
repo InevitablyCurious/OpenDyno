@@ -25,6 +25,7 @@ sys.path.insert(0, str(REPO))
 
 from harness.worker_image import (
     ATTACH_CLIENT_DIR,
+    attach_client_version,
     pinned_opencode_version,
 )
 
@@ -69,12 +70,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     client_bin.unlink(missing_ok=True)
     client_bin.symlink_to(natives[0].relative_to(target_dir))
-    got = subprocess.run(
-        [str(client_bin), "--version"],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout.strip()
+    got = attach_client_version(client_bin)
     if got != version:
         print(
             f"installed opencode {got}, but the worker pins {version}", file=sys.stderr

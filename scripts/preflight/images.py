@@ -261,7 +261,11 @@ def check_attach_client(c: Check) -> None:
     """
     if str(REPO) not in sys.path:
         sys.path.insert(0, str(REPO))
-    from harness.worker_image import ATTACH_CLIENT_BIN, pinned_opencode_version
+    from harness.worker_image import (
+        ATTACH_CLIENT_BIN,
+        attach_client_version,
+        pinned_opencode_version,
+    )
 
     want = pinned_opencode_version(REPO / "images" / "worker")
     fix = ".venv/bin/python scripts/install_attach_client.py"
@@ -273,14 +277,8 @@ def check_attach_client(c: Check) -> None:
             blocking=False,
         )
         return
-    proc = subprocess.run(
-        [str(ATTACH_CLIENT_BIN), "--version"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    got = proc.stdout.strip()
-    ok = proc.returncode == 0 and got == want
+    got = attach_client_version()
+    ok = got == want
     c.add(
         "attach client",
         ok,
