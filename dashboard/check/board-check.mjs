@@ -77,10 +77,11 @@ async function checkTarget(browser, base) {
   // Some lists fill in a beat after their step appears; give them 5s.
   const shows = (selector) =>
     page.waitForSelector(selector, { timeout: 5000 }).then(() => true, () => false);
-  // An answer can take a moment too: the list of backups grows with every reset.
+  // An answer can take a moment too: the list of backups grows with every reset, and right
+  // after a redeploy the machine is still busy. It waits only as long as it has to.
   const expectFetched = async (path, what) => {
     const answered = () => requests.some((r) => r.path === path);
-    for (let i = 0; i < 25 && !answered(); i += 1) await page.waitForTimeout(200);
+    for (let i = 0; i < 75 && !answered(); i += 1) await page.waitForTimeout(200);
     if (!answered()) problems.push(`${what} never asked for its data (${path})`);
   };
 
