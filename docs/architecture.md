@@ -1,5 +1,7 @@
 # How it's built
 
+Setting OpenDyno up by hand, step by step, and a map of the docs: [setup.md](setup.md).
+
 ## The parts
 
 | Part | What it does |
