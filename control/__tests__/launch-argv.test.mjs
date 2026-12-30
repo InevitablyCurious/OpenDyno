@@ -28,14 +28,16 @@ test("LAUNCH: the argv builder's flags come from `check` or from server state, n
   // The subcommand statement itself: the variant and nothing about compaction —
   // the resolved BENCH_COMPACT_ABOVE setting travels on the spawned env below.
   // The mapping sits just above the spawn, so it is pinned on the file, not on
-  // the sliced region.
+  // the sliced region. Helpers travel the same way: on the env, never argv.
   assert.match(src, /env\.BENCH_COMPACT_ABOVE = compactSetting\.off \? "off" : String\(compactSetting\.pct\)/);
+  assert.match(src, /env\.BENCH_HELPERS = helperSetting\.off \? "off" : String\(helperSetting\.value\)/);
   assert.match(
     region,
     /argv\.push\("run", "--variant", variant\)/,
     "the builder states the variant and nothing about cell position or compaction",
   );
   assert.doesNotMatch(region, /compactFlag|--compact|--no-compact/, "no compaction flag on the argv");
+  assert.doesNotMatch(region, /helpersFlag|--helpers|--no-helpers/, "no helpers flag on the argv");
 
   const pushes = [...region.matchAll(/if \((\w+)\)\s*argv\.push\("--[\w-]+"/g)].map((m) => m[1]);
   const guarded = [...region.matchAll(/if \((\w+) != null\) \{\s*\n\s*argv\.push\("--[\w-]+"/g)].map(

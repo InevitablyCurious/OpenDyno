@@ -69,6 +69,7 @@ a breaking change; readers must tolerate both.
 | `backend` | a backend announces itself | `ns`, `name`, `version` |
 | `heartbeat` | **every 15s while a cell is live** | `phase`, `attempt`, `since_ms` |
 | `compaction` | a compaction is over, written **after** the result | `who`, `status`, `size_before`, `line`, `duration_ms` |
+| `helper` | one helper round starts, changes (`state`/`used`/`size`), or ends | `helper_id`, `round`, `parent_id`, `name`, `agent`, `model` (the model that answered this helper's newest request, as the harness reported it; null = unknown), `level` (1 = the lead's direct helper, 2 = a helper's helper), `state`, `started_at`, `ended_at`, `used`, `size`, `error`, `lead_waiting`; `session_id` is ALWAYS the lead's |
 
 `gate.result` is per gate, per attempt, **as it happens** — that is what lets a
 gate wall fill in during a run rather than snapping to a finished state at cell
@@ -90,6 +91,13 @@ end.
 > `method`. `roll-back` means this round rolled the build back to the last good
 > tag and rebuilt, `non-roll-back` means ordinary feedback — so a reader can
 > tell at a glance whether a round rewound or just asked for changes.
+
+> **`run.models` is per-model token totals.** Beside `run.tokens` (whole-DB,
+> five categories) and `run.helpers` (the helpers' share), the board's
+> status-stream source carries `run.models`: the per-model breakdown read
+> verbatim from `cost.json` `phases.total.models` (each model ->
+> `{input_tokens, output_tokens, reasoning_tokens, cache_read_tokens,
+> cache_write_tokens, turns, agents, price}`), null when the stamp carries none.
 
 > **`serve_url`/`serve_host_port` is the agent attach, not the built app.** On
 > `cell.start` those fields name the cell's opencode AGENT live-view (the

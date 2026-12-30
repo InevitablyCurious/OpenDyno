@@ -6,16 +6,18 @@ the whole point of having a spec.
 """
 
 import json
-import os
 import time
 
 from harness.live_stream import (
-    HEARTBEAT_INTERVAL_S,
-    Heartbeat,
+    CORE_KINDS,
     ENV_NS,
     ENV_PATH,
+    HEARTBEAT_INTERVAL_S,
+    HELPER_FIELDS,
+    HELPER_STATES,
     SCHEMA_VERSION,
     STREAM_FILENAME,
+    Heartbeat,
     LiveStream,
 )
 
@@ -174,6 +176,82 @@ def test_no_namespace_exports_path_only(tmp_path):
     assert ENV_NS not in s.env("")
 
 
+# ── helper records ───────────────────────────────────────────────────────────
+#
+# RESEARCH-HELPERS D3: one line per helper round, the whole truth about that
+# round. The helper's id must NEVER stand in `session_id`, or the board takes
+# the helper for one of the run's own sessions.
+
+
+def test_helper_is_a_core_kind():
+    assert "helper" in CORE_KINDS
+    assert set(HELPER_STATES) == {"working", "finished", "error", "aborted", "unknown"}
+
+
+def test_helper_record_keeps_lead_session_id_and_helper_id_apart(tmp_path):
+    s = LiveStream.for_run(tmp_path, run_id="r1")
+    s.emit(
+        "helper",
+        cell_seq=3,
+        session_id="ses_lead",
+        helper_id="ses_h",
+        round=1,
+        parent_id=None,
+        name="Check the doubling cube",
+        agent="general",
+        model="deepseek/deepseek-v4.1-flash",
+        state="working",
+        started_at=1798487940000,
+        ended_at=None,
+        used=41250,
+        size=262144,
+        error=None,
+        lead_waiting=True,
+    )
+    (rec,) = _lines(s.path)
+    assert set(rec) == {
+        "v",
+        "ts",
+        "kind",
+        "run_id",
+        "cell_seq",
+        *HELPER_FIELDS,
+    } - {"parent_id", "ended_at", "error"}
+    assert rec["kind"] == "helper"
+    assert rec["run_id"] == "r1"
+    assert rec["cell_seq"] == 3
+    assert rec["session_id"] == "ses_lead"
+    assert rec["helper_id"] == "ses_h"
+    assert rec["round"] == 1
+    assert rec["name"] == "Check the doubling cube"
+    assert rec["agent"] == "general"
+    assert rec["model"] == "deepseek/deepseek-v4.1-flash"
+    assert rec["state"] == "working"
+    assert rec["started_at"] == 1798487940000
+    assert rec["used"] == 41250
+    assert rec["size"] == 262144
+    assert rec["lead_waiting"] is True
+
+
+def test_helper_record_none_fields_are_dropped(tmp_path):
+    # D3: what we don't know is null, and emit drops nulls — the key is absent.
+    s = LiveStream.for_run(tmp_path, run_id="r1")
+    s.emit(
+        "helper",
+        session_id="ses_lead",
+        helper_id="ses_h",
+        round=1,
+        parent_id=None,
+        ended_at=None,
+        error=None,
+        state="finished",
+    )
+    (rec,) = _lines(s.path)
+    assert "parent_id" not in rec
+    assert "ended_at" not in rec
+    assert "error" not in rec
+
+
 # ── heartbeat ────────────────────────────────────────────────────────────────
 #
 # The one kind that is not a transition. Every other record marks something
@@ -255,6 +333,28 @@ def test_a_heartbeat_that_cannot_be_written_never_fails_the_cell(tmp_path):
     hb.stop()  # no raise
     assert stream.ok is False, "the stream knows it is failing"
     assert stream.written == 0
+
+
+def test_heartbeat_carries_lead_waiting_and_drops_it_when_unset(tmp_path):
+    stream = LiveStream.for_run(tmp_path, run_id="r1")
+    hb = Heartbeat(stream, interval_s=3600)
+    # Nobody said: the key is absent (None is dropped by emit).
+    hb.beat()
+    # Waiting: True rides the beat.
+    hb.set_lead_waiting(True)
+    hb.beat()
+    # Not waiting: False is a real answer, NOT absence — it must be written.
+    hb.set_lead_waiting(False)
+    hb.beat()
+    # Reset to "nobody said": absent again.
+    hb.set_lead_waiting(None)
+    hb.beat()
+    beats = _lines(tmp_path / STREAM_FILENAME)
+    assert [b["kind"] for b in beats] == ["heartbeat"] * 4
+    assert "lead_waiting" not in beats[0]
+    assert beats[1]["lead_waiting"] is True
+    assert beats[2]["lead_waiting"] is False
+    assert "lead_waiting" not in beats[3]
 
 
 def test_a_heartbeat_with_no_stream_is_inert(tmp_path):

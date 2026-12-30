@@ -45,14 +45,59 @@ PRETEND_API_KEY_ENV = "PRETEND_API_KEY"
 PRETEND_API_KEY = "pretend-conformance-key"
 
 
-def build_opencode_config(base_url: str) -> dict[str, Any]:
+def build_opencode_config(
+    base_url: str,
+    *,
+    task_permission: str = "allow",
+    helper_model_id: str | None = None,
+    helper_window: int | None = None,
+) -> dict[str, Any]:
     """The opencode config pointing the ``local-llm-proxy`` provider at the pretend server.
 
     The shape ``build_worker_opencode_config`` writes: top-level ``$schema``,
     ``model`` and an ``@ai-sdk/openai-compatible`` provider block with
     ``options.baseURL`` + ``options.apiKey`` and a model ``limit``.
+
+    ``task_permission`` gates the helper tool: ``"deny"`` removes it (row 12),
+    ``"ask"`` holds each helper in opencode's permission queue (row 27), and
+    ``"allow"`` keeps the default. No fixed provider ``headers`` block is set:
+    opencode 1.18.20 sends each session's own ``X-Session-Id`` automatically,
+    and the pretend model's ``[H<N>]`` marker is the fallback when a client
+    does not.
+
+    When ``helper_model_id`` is set (row 34) the provider also declares that
+    second model with ``helper_window`` as its context limit, and the
+    ``general`` agent (the ``subagent_type`` helpers are started with) uses
+    ``PROVIDER_ID/helper_model_id`` while the lead keeps the top-level
+    ``model``. opencode 1.18.20's config schema puts a per-agent model at
+    ``agent.<name>.model`` as a ``provider/model`` string; its task tool then
+    runs the helper on that model.
     """
-    return {
+    if helper_model_id is not None and helper_window is None:
+        raise ValueError("helper_window is required when helper_model_id is set")
+    permission: dict[str, str] = {"*": "allow"}
+    if task_permission == "deny":
+        permission["task"] = "deny"
+    elif task_permission == "ask":
+        permission["task"] = "ask"
+    models: dict[str, Any] = {
+        MODEL_ID: {
+            "name": MODEL_ID,
+            "limit": {
+                "context": CONTEXT_WINDOW,
+                "output": OUTPUT_LIMIT,
+            },
+        }
+    }
+    if helper_model_id is not None:
+        models[helper_model_id] = {
+            "name": helper_model_id,
+            "limit": {
+                "context": helper_window,
+                "output": OUTPUT_LIMIT,
+            },
+        }
+    config: dict[str, Any] = {
         "$schema": "https://opencode.ai/config.json",
         "model": MODEL,
         "provider": {
@@ -63,27 +108,33 @@ def build_opencode_config(base_url: str) -> dict[str, Any]:
                     "baseURL": f"{base_url.rstrip('/')}/v1",
                     "apiKey": f"{{env:{PRETEND_API_KEY_ENV}}}",
                 },
-                "models": {
-                    MODEL_ID: {
-                        "name": MODEL_ID,
-                        "limit": {
-                            "context": CONTEXT_WINDOW,
-                            "output": OUTPUT_LIMIT,
-                        },
-                    }
-                },
+                "models": models,
             }
         },
-        "permission": {"*": "allow"},
+        "permission": permission,
     }
+    if helper_model_id is not None:
+        config["agent"] = {"general": {"model": f"{PROVIDER_ID}/{helper_model_id}"}}
+    return config
 
 
 class OpencodeServeProcess:
     """One isolated ``opencode serve`` child process."""
 
-    def __init__(self, root: Path, pretend_base_url: str) -> None:
+    def __init__(
+        self,
+        root: Path,
+        pretend_base_url: str,
+        *,
+        task_permission: str = "allow",
+        helper_model_id: str | None = None,
+        helper_window: int | None = None,
+    ) -> None:
         self.root = Path(root)
         self.pretend_base_url = pretend_base_url
+        self.task_permission = task_permission
+        self.helper_model_id = helper_model_id
+        self.helper_window = helper_window
         self.workdir = self.root / "workdir"
         self.config_path = self.workdir / "opencode.json"
         self.log_path = self.root / "opencode-serve.log"
@@ -105,8 +156,28 @@ class OpencodeServeProcess:
             "workdir",
         ):
             (self.root / sub).mkdir(parents=True, exist_ok=True)
+        # opencode 1.18.20 auto-installs ``@opencode-ai/plugin`` from npm into
+        # every directory opencode's ConfigPaths.directories() returns (always
+        # including $XDG_CONFIG_HOME/opencode) the first time it loads config:
+        # a detached package install writes package.json + node_modules and
+        # balloons memory until /global/health times out. No config key or env
+        # flag turns it off in 1.18.20 (``plugin: []`` and ``OPENCODE_PURE=1``
+        # were tested and still fetch); its Npm.install skips any directory it
+        # cannot write, so keep the isolated config dir read-only.
+        isolated_config_dir = self.root / "xdg-config" / "opencode"
+        isolated_config_dir.mkdir(parents=True, exist_ok=True)
+        os.chmod(isolated_config_dir, 0o555)
         self.config_path.write_text(
-            json.dumps(build_opencode_config(self.pretend_base_url), indent=2) + "\n",
+            json.dumps(
+                build_opencode_config(
+                    self.pretend_base_url,
+                    task_permission=self.task_permission,
+                    helper_model_id=self.helper_model_id,
+                    helper_window=self.helper_window,
+                ),
+                indent=2,
+            )
+            + "\n",
             encoding="utf-8",
         )
         # A tiny file the pretend model's scripted ``read`` tool call can read.

@@ -143,6 +143,43 @@ class _FakeServeClient:
         # is how many FINISHED compactions that turn appends to the transcript
         # after its user message. Empty (the default) appends none.
         self.compactions_per_send: list[int] = []
+        # Helper family (RESEARCH-HELPERS): the lead's children, each session's
+        # transcript/busy state, and per-session metrics. Empty by default, so
+        # every existing case is the helpers-off drive it always was.
+        self.children_ids: list[str] = []
+        self.children_calls: list[str] = []
+        self.busy_sessions: set[str] = set()
+        self.messages_by_session: dict[str, list[dict[str, Any]]] = {}
+        self.metrics_by_session: dict[str, dict[str, Any]] = {}
+        self.helper_ids_seen: list[str] | None = None
+        self.family_busy_calls: list[tuple[str, list[str] | None]] = []
+        self.family_busy_script: list[bool] = []
+
+    def children(self, session_id: str) -> list[str]:
+        # NOT recorded in call_sequence: it is a per-turn read, and existing
+        # tests pin call_sequence to the send/abort/compaction methods.
+        self.children_calls.append(session_id)
+        return list(self.children_ids)
+
+    def descendants(self, session_id: str) -> list[str]:
+        # Multi-level discovery (Change-1): the fake family is flat, so every
+        # descendant is one of the direct children it carries.
+        return self.children(session_id)
+
+    def session_busy(self, session_id: str | list[str]) -> bool:
+        ids = [session_id] if isinstance(session_id, str) else list(session_id)
+        return any(sid in self.busy_sessions for sid in ids)
+
+    def family_busy(self, lead_id: str, *, helper_ids: list[str] | None = None) -> bool:
+        self.call_sequence.append("family_busy")
+        self.family_busy_calls.append(
+            (lead_id, None if helper_ids is None else list(helper_ids))
+        )
+        if self.family_busy_script:
+            return self.family_busy_script.pop(0)
+        ids = [lead_id]
+        ids += list(self.children_ids) if helper_ids is None else list(helper_ids)
+        return any(sid in self.busy_sessions for sid in ids)
 
     def send_prompt(self, session_id: str, prompt: str) -> None:
         self.call_sequence.append("send_prompt")
@@ -231,6 +268,8 @@ class _FakeServeClient:
             self._messages.append({"info": info_ok, "parts": parts})
 
     def get_messages(self, session_id: str) -> list[dict[str, Any]]:
+        if session_id in self.messages_by_session:
+            return list(self.messages_by_session[session_id])
         return list(self._messages)
 
     # ── the cell-start handshake probes ────────────────────────────────────
@@ -357,6 +396,7 @@ class _FakeServeClient:
         loop_kill_marker_dir: str | None = None,
         turn_start_ts_ms: int | None = None,
         compaction_watermark: int | None = None,
+        helper_ids: list[str] | None = None,
         **kwargs,
     ) -> tuple[bool, str]:
         # Mirrors the real client: the drive needs to tell a no-progress ending
@@ -371,6 +411,7 @@ class _FakeServeClient:
         self.loop_kill_marker_dir = loop_kill_marker_dir
         self.turn_start_ts_ms = turn_start_ts_ms
         self.compaction_watermark = compaction_watermark
+        self.helper_ids_seen = None if helper_ids is None else list(helper_ids)
         # WO-LOOPKILL-1: mirrors the real client's marker fast path (a fresh
         # marker for THIS session ends the wait immediately with loop_killed)
         # through the REAL reader, consume included. Consumption is no longer
@@ -424,6 +465,8 @@ class _FakeServeClient:
             # extractor, so a persisted kill stays visible (and windowed-out)
             # exactly as the opencode serve transcript behaves.
             return extract_transcript_metrics(self._messages[since:])
+        if session_id in self.metrics_by_session:
+            return dict(self.metrics_by_session[session_id])
         if self.metrics_error is not None:
             raise self.metrics_error
         if self.metrics_error_after_baseline is not None:

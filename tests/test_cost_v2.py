@@ -257,3 +257,447 @@ def test_cost_meta_without_compaction_event_still_parses(tmp_path: Path) -> None
     # No session DB and no grade, so wall is the only thing observed — the
     # phase's two spans fold into its build, net of the (empty) pause booking.
     assert phases["by_phase"][str(LAYER_INDEX)]["build"]["wall_seconds"] == 158.0
+
+
+# ── HELPERS: THE LEAD'S COUNTERS vs THE HELPERS' AGGREGATE ───────────────────
+#
+# A cell with helpers has the lead's session and each helper's in the same DB.
+# The run's TOKEN sums stay across every session (helpers are billed into the
+# total — "cost" keeps its meaning), while turns, context peak and compactions
+# are the LEAD's alone and the helpers' aggregate is given apart under
+# ``helpers``.
+
+LEAD_SESSION = "ses_lead"
+HELPER_SESSION = "ses_helper"
+SPLIT_BASE_MS = 1_795_000_000_000
+SPLIT_PHASE_INDEX = 1
+SPLIT_PHASE_NAME = "Backend 1 — engine"
+
+
+def _write_split_cell(
+    run_dir: Path, *, lead_session_id: str | None = LEAD_SESSION
+) -> None:
+    """One phase with three lead messages and three helper messages.
+
+    Lead: turn (total 435), compaction (106), turn (870) — peak 870, 2 turns,
+    1 compaction. Helper: turn (2175), compaction (154), turn (3040).
+    """
+    base = SPLIT_BASE_MS
+    messages = [
+        {
+            "time_created": base + 10_000,
+            "mode": "build",
+            "session_id": LEAD_SESSION,
+            "tokens": cost_fixture.tokens(
+                input_=100, output=20, reasoning=5, cache_read=300, cache_write=10
+            ),
+        },
+        {
+            "time_created": base + 20_000,
+            "mode": "compaction",
+            "summary": True,
+            "session_id": LEAD_SESSION,
+            "tokens": cost_fixture.tokens(
+                input_=40, output=10, reasoning=2, cache_read=50, cache_write=4
+            ),
+        },
+        {
+            "time_created": base + 30_000,
+            "mode": "build",
+            "session_id": LEAD_SESSION,
+            "tokens": cost_fixture.tokens(
+                input_=200, output=40, reasoning=10, cache_read=600, cache_write=20
+            ),
+        },
+        {
+            "time_created": base + 15_000,
+            "mode": "build",
+            "session_id": HELPER_SESSION,
+            "tokens": cost_fixture.tokens(
+                input_=500, output=100, reasoning=25, cache_read=1500, cache_write=50
+            ),
+        },
+        {
+            "time_created": base + 25_000,
+            "mode": "compaction",
+            "summary": True,
+            "session_id": HELPER_SESSION,
+            "tokens": cost_fixture.tokens(
+                input_=60, output=15, reasoning=3, cache_read=70, cache_write=6
+            ),
+        },
+        {
+            "time_created": base + 35_000,
+            "mode": "build",
+            "session_id": HELPER_SESSION,
+            "tokens": cost_fixture.tokens(
+                input_=700, output=140, reasoning=30, cache_read=2100, cache_write=70
+            ),
+        },
+    ]
+    cost_fixture.write_session_db(run_dir, messages)
+    cell_start: dict[str, Any] = {"v": 1, "ts": base, "kind": "cell.start"}
+    if lead_session_id is not None:
+        cell_start["session_id"] = lead_session_id
+    cost_fixture.write_live(
+        run_dir,
+        [
+            cell_start,
+            cost_fixture.phase_start(
+                SPLIT_PHASE_INDEX, SPLIT_PHASE_NAME, "build", base
+            ),
+            cost_fixture.attempt_end(
+                1,
+                SPLIT_PHASE_INDEX,
+                SPLIT_PHASE_NAME,
+                "build",
+                base + 100_000,
+                verdict="PASS",
+            ),
+            {
+                "v": 1,
+                "ts": base + 160_000,
+                "kind": "cell.end",
+                "terminal_reason": "gates_green",
+            },
+        ],
+    )
+    cost_fixture.write_report(run_dir, 1, ["pass"])
+
+
+def test_helpers_are_split_from_the_leads_turns_peak_and_compactions(
+    tmp_path: Path,
+) -> None:
+    """Tokens stay whole-DB; turns, peak and compactions are the lead's alone."""
+    run_dir = tmp_path / "cell-0000"
+    run_dir.mkdir()
+    _write_split_cell(run_dir)
+
+    phases = derive_cost_from_disk(run_dir)["phases"]
+    build = phases["by_phase"][str(SPLIT_PHASE_INDEX)]["build"]
+
+    # TOKENS: whole-DB (lead + helper) — the original meaning is kept.
+    assert build["input_tokens"] == 1_600
+    assert build["output_tokens"] == 325
+    assert build["reasoning_tokens"] == 75
+    assert build["cache_read_tokens"] == 4_620
+    assert build["cache_write_tokens"] == 160
+
+    # LEAD-ONLY counters: the helper's turns and compaction are not the lead's,
+    # and its 3_040-token request is not the lead's largest context.
+    assert build["turns"] == 2
+    assert build["compactions"] == 1
+    assert build["context_peak"] == 870
+
+    # THE HELPERS' AGGREGATE, given apart (tokens + turns).
+    assert build["helpers"] == {
+        "input_tokens": 1_260,
+        "output_tokens": 255,
+        "reasoning_tokens": 58,
+        "cache_read_tokens": 3_670,
+        "cache_write_tokens": 126,
+        "turns": 2,
+    }
+
+    # The roll-ups fold the helpers' part the same way as the buckets.
+    total = phases["total"]
+    assert total["helpers"] == build["helpers"]
+    assert total["turns"] == 2
+    assert total["compactions"] == 1
+    assert total["context_peak"] == 870
+    assert total["input_tokens"] == 1_600
+
+
+def test_a_legacy_cell_without_cell_start_session_reads_the_whole_db_as_lead(
+    tmp_path: Path,
+) -> None:
+    """No ``cell.start.session_id``: degrade to whole-DB, never silently read zero."""
+    run_dir = tmp_path / "cell-0000"
+    run_dir.mkdir()
+    _write_split_cell(run_dir, lead_session_id=None)
+
+    build = derive_cost_from_disk(run_dir)["phases"]["by_phase"][
+        str(SPLIT_PHASE_INDEX)
+    ]["build"]
+    # Every message is read as the lead (the pre-helpers meaning), not filtered
+    # to an unknown id and not dropped.
+    assert build["turns"] == 4
+    assert build["compactions"] == 2
+    assert build["context_peak"] == 3_040
+    assert "helpers" not in build
+    assert build["input_tokens"] == 1_600
+
+
+# ── PER-AGENT AND PER-MODEL SPLIT ────────────────────────────────────────────
+#
+# The flat token fields stay whole-DB, and the SAME requests are also split
+# additively by agent (lead / helper:<session_id>) and by model. Neither view
+# changes the flat sums or each other: the run total still counts every request
+# exactly once. A model whose price is unknown (or local) carries price=null,
+# never a zeroed row, and cost_usd is never emitted here.
+
+SPLIT_LEAD_MODEL = "local-llm-proxy/lead-model"
+MODEL_A = "z-ai/glm-5.2"
+MODEL_B = "local-llm-proxy/qwen3.6-35b-a3b-bench"
+PROVIDER_ONLY = "local-llm-proxy"
+
+
+def _write_agent_model_cell(run_dir: Path) -> None:
+    """One phase, build + troubleshooting, lead + helper, named models.
+
+    Model identity is read from each message's own JSON (modelID > model >
+    providerID); a message that names none falls back to ``cell.start.model``.
+    """
+    base = SPLIT_BASE_MS
+    messages = [
+        {
+            "time_created": base + 10_000,
+            "mode": "build",
+            "session_id": LEAD_SESSION,
+            "modelID": MODEL_A,
+            "tokens": cost_fixture.tokens(
+                input_=100, output=20, reasoning=5, cache_read=300, cache_write=10
+            ),
+        },
+        {
+            "time_created": base + 15_000,
+            "mode": "build",
+            "session_id": HELPER_SESSION,
+            "model": MODEL_B,
+            "tokens": cost_fixture.tokens(
+                input_=500, output=100, reasoning=25, cache_read=1_500, cache_write=50
+            ),
+        },
+        {
+            "time_created": base + 20_000,
+            "mode": "build",
+            "session_id": LEAD_SESSION,
+            "tokens": cost_fixture.tokens(
+                input_=40, output=10, reasoning=2, cache_read=50, cache_write=4
+            ),
+        },
+        {
+            "time_created": base + 110_000,
+            "mode": "build",
+            "session_id": LEAD_SESSION,
+            "modelID": MODEL_A,
+            "tokens": cost_fixture.tokens(
+                input_=200, output=40, reasoning=10, cache_read=600, cache_write=20
+            ),
+        },
+        {
+            "time_created": base + 120_000,
+            "mode": "build",
+            "session_id": HELPER_SESSION,
+            "providerID": PROVIDER_ONLY,
+            "tokens": cost_fixture.tokens(
+                input_=60, output=15, reasoning=3, cache_read=70, cache_write=6
+            ),
+        },
+    ]
+    cost_fixture.write_session_db(run_dir, messages)
+    cost_fixture.write_live(
+        run_dir,
+        [
+            {
+                "v": 1,
+                "ts": base,
+                "kind": "cell.start",
+                "session_id": LEAD_SESSION,
+                "model": SPLIT_LEAD_MODEL,
+            },
+            cost_fixture.phase_start(
+                SPLIT_PHASE_INDEX, SPLIT_PHASE_NAME, "build", base
+            ),
+            cost_fixture.attempt_end(
+                1,
+                SPLIT_PHASE_INDEX,
+                SPLIT_PHASE_NAME,
+                "build",
+                base + 100_000,
+                verdict="FAIL",
+            ),
+            cost_fixture.attempt_end(
+                2,
+                SPLIT_PHASE_INDEX,
+                SPLIT_PHASE_NAME,
+                "troubleshooting",
+                base + 160_000,
+                verdict="PASS",
+            ),
+            {
+                "v": 1,
+                "ts": base + 160_000,
+                "kind": "cell.end",
+                "terminal_reason": "gates_green",
+            },
+        ],
+    )
+    cost_fixture.write_report(run_dir, 1, ["fail"])
+    cost_fixture.write_report(run_dir, 2, ["pass"])
+
+
+def test_agents_and_models_split_the_same_requests_additively(tmp_path: Path) -> None:
+    """Per-agent and per-model buckets view the same requests as the flat sums.
+
+    The flat token fields are unchanged (whole-DB), and the tokens attributed to
+    ``agents`` and to ``models`` each re-sum to them exactly once. A message
+    naming no model falls back to the cell's lead model; an agent seen on two
+    models reports the first named one. Price is always null on this path.
+    """
+    run_dir = tmp_path / "cell-0000"
+    run_dir.mkdir()
+    _write_agent_model_cell(run_dir)
+
+    phases = derive_cost_from_disk(run_dir)["phases"]
+    build = phases["by_phase"][str(SPLIT_PHASE_INDEX)]["build"]
+    troubleshooting = phases["by_phase"][str(SPLIT_PHASE_INDEX)]["troubleshooting"]
+
+    # Flat sums: still whole-DB (lead + helper), unchanged.
+    assert build["input_tokens"] == 640
+    assert build["output_tokens"] == 130
+    assert build["reasoning_tokens"] == 32
+    assert build["cache_read_tokens"] == 1_850
+    assert build["cache_write_tokens"] == 64
+
+    assert build["agents"] == {
+        "lead": {
+            "model": MODEL_A,
+            "input_tokens": 140,
+            "output_tokens": 30,
+            "reasoning_tokens": 7,
+            "cache_read_tokens": 350,
+            "cache_write_tokens": 14,
+            "turns": 2,
+        },
+        f"helper:{HELPER_SESSION}": {
+            "model": MODEL_B,
+            "input_tokens": 500,
+            "output_tokens": 100,
+            "reasoning_tokens": 25,
+            "cache_read_tokens": 1_500,
+            "cache_write_tokens": 50,
+            "turns": 1,
+        },
+    }
+    assert build["models"] == {
+        MODEL_A: {
+            "input_tokens": 100,
+            "output_tokens": 20,
+            "reasoning_tokens": 5,
+            "cache_read_tokens": 300,
+            "cache_write_tokens": 10,
+            "turns": 1,
+            "agents": 1,
+            "price": None,
+        },
+        MODEL_B: {
+            "input_tokens": 500,
+            "output_tokens": 100,
+            "reasoning_tokens": 25,
+            "cache_read_tokens": 1_500,
+            "cache_write_tokens": 50,
+            "turns": 1,
+            "agents": 1,
+            "price": None,
+        },
+        SPLIT_LEAD_MODEL: {
+            "input_tokens": 40,
+            "output_tokens": 10,
+            "reasoning_tokens": 2,
+            "cache_read_tokens": 50,
+            "cache_write_tokens": 4,
+            "turns": 1,
+            "agents": 1,
+            "price": None,
+        },
+    }
+
+    assert troubleshooting["agents"] == {
+        "lead": {
+            "model": MODEL_A,
+            "input_tokens": 200,
+            "output_tokens": 40,
+            "reasoning_tokens": 10,
+            "cache_read_tokens": 600,
+            "cache_write_tokens": 20,
+            "turns": 1,
+        },
+        f"helper:{HELPER_SESSION}": {
+            "model": PROVIDER_ONLY,
+            "input_tokens": 60,
+            "output_tokens": 15,
+            "reasoning_tokens": 3,
+            "cache_read_tokens": 70,
+            "cache_write_tokens": 6,
+            "turns": 1,
+        },
+    }
+    assert troubleshooting["models"] == {
+        MODEL_A: {
+            "input_tokens": 200,
+            "output_tokens": 40,
+            "reasoning_tokens": 10,
+            "cache_read_tokens": 600,
+            "cache_write_tokens": 20,
+            "turns": 1,
+            "agents": 1,
+            "price": None,
+        },
+        PROVIDER_ONLY: {
+            "input_tokens": 60,
+            "output_tokens": 15,
+            "reasoning_tokens": 3,
+            "cache_read_tokens": 70,
+            "cache_write_tokens": 6,
+            "turns": 1,
+            "agents": 1,
+            "price": None,
+        },
+    }
+
+    # Every request counted exactly once in each split, for every category.
+    token_fields = (
+        "input_tokens",
+        "output_tokens",
+        "reasoning_tokens",
+        "cache_read_tokens",
+        "cache_write_tokens",
+    )
+    for bucket in (build, troubleshooting, phases["total"]):
+        for field in token_fields:
+            assert (
+                sum(part[field] for part in bucket["agents"].values()) == bucket[field]
+            )
+            assert (
+                sum(part[field] for part in bucket["models"].values()) == bucket[field]
+            )
+
+    # Roll-ups: agents sum by key; model agents are a UNION, so the lead on
+    # MODEL_A in both build and troubleshooting is still ONE agent.
+    total = phases["total"]
+    assert total["agents"]["lead"] == {
+        "model": MODEL_A,
+        "input_tokens": 340,
+        "output_tokens": 70,
+        "reasoning_tokens": 17,
+        "cache_read_tokens": 950,
+        "cache_write_tokens": 34,
+        "turns": 3,
+    }
+    assert total["models"][MODEL_A] == {
+        "input_tokens": 300,
+        "output_tokens": 60,
+        "reasoning_tokens": 15,
+        "cache_read_tokens": 900,
+        "cache_write_tokens": 30,
+        "turns": 2,
+        "agents": 1,
+        "price": None,
+    }
+    # A priced remote model still has price=null on the disk path (pricing is
+    # deferred), and no bucket emits cost_usd.
+    assert total["models"][MODEL_A]["price"] is None
+    assert total["models"][MODEL_B]["price"] is None
+    for bucket in (build, troubleshooting, phases["total"]):
+        assert "cost_usd" not in bucket

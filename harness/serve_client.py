@@ -51,7 +51,7 @@ import urllib.parse
 # seam), so the submodule is imported explicitly rather than left to ride in
 # transitively on serve_transport's import.
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 # ── EXPLICIT RE-EXPORTS (never ``import *``) ────────────────────────────────
@@ -75,6 +75,7 @@ WORKER_DIED = "worker_died"
 from harness.loop_kill_marker import (
     LOOP_KILL_WAIT_REASON,
     loop_kill_marker_name,
+    read_any_loop_kill_marker,
     read_loop_kill_marker,
 )
 from harness.serve_transport import (
@@ -141,7 +142,7 @@ def tool_call_running(messages: list) -> bool:
 
 
 class DeltaCounter:
-    """Counts ONE session's streamed deltas on the serve's ``GET /event`` stream.
+    """Counts the family's streamed deltas on the serve's ``GET /event`` stream.
 
     The stored transcript does not move while the model thinks: a reasoning
     part is created with empty text and its text lands only when the block
@@ -153,8 +154,17 @@ class DeltaCounter:
     makes generation progress, while a wedged tool call or a silent model
     still counts nothing.
 
-    It also counts this session's ``session.compacted`` events, kept in a
-    SEPARATE field: a compaction is a fact observed on the same stream, while
+    FAMILY DELTAS, LEAD-ONLY COMPACTIONS. ``session_id`` is the LEAD and
+    ``extra_session_ids`` are its helpers. A helper's streamed tokens are
+    signs of life of the family, so ``count()`` counts the lead AND every
+    helper (a lead that waits for a helper moves nothing of its own). But
+    ``session.compacted`` is a fact about the session that compacts itself:
+    ``compacted_count()`` counts ONLY ``self._session_id`` (the lead), never a
+    helper's, because the two-self-compactions-before-grade rule is the
+    lead's.
+
+    It also counts the lead's ``session.compacted`` events, kept in a SEPARATE
+    field: a compaction is a fact observed on the same stream, while
     ``count()`` is token progress the stall bound reads as liveness. Folding the
     two would make a compaction look like a streamed token.
 
@@ -167,10 +177,16 @@ class DeltaCounter:
     """
 
     def __init__(
-        self, url: str, session_id: str, *, read_timeout_s: float = 30.0
+        self,
+        url: str,
+        session_id: str,
+        *,
+        extra_session_ids: frozenset[str] = frozenset(),
+        read_timeout_s: float = 30.0,
     ) -> None:
         self._url = url
         self._session_id = session_id
+        self._extra_session_ids = frozenset(extra_session_ids) - {session_id}
         self._read_timeout_s = read_timeout_s
         self._count = 0
         self._compacted = 0
@@ -185,7 +201,7 @@ class DeltaCounter:
         return self._count
 
     def compacted_count(self) -> int:
-        """This session's ``session.compacted`` events seen on the stream."""
+        """The LEAD's ``session.compacted`` events seen on the stream."""
         return self._compacted
 
     def close(self) -> None:
@@ -226,12 +242,21 @@ class DeltaCounter:
         if not isinstance(event, dict):
             return
         properties = event.get("properties") or {}
-        if properties.get("sessionID") != self._session_id:
+        sid = properties.get("sessionID")
+        if not isinstance(sid, str):
             return
-        if event.get("type") == "message.part.delta":
+        event_type = event.get("type")
+        if sid == self._session_id:
+            if event_type == "message.part.delta":
+                self._count += 1
+            elif event_type == "session.compacted":
+                # Compaction counting stays with the LEAD: a helper's self
+                # compaction is its own, never a reason to end the round.
+                self._compacted += 1
+        elif sid in self._extra_session_ids and event_type == "message.part.delta":
+            # A helper's streamed tokens are family signs of life, never a
+            # compaction count.
             self._count += 1
-        elif event.get("type") == "session.compacted":
-            self._compacted += 1
 
 
 class ServeClient:
@@ -407,11 +432,13 @@ class ServeClient:
                 "summarize: 2xx but no completed compaction appeared in the transcript"
             )
 
-    def session_busy(self, session_id: str) -> bool:
+    def session_busy(self, session_id: str | Iterable[str]) -> bool:
         """GET /session/status -> parse_busy_status for ``session_id``.
 
-        Retried: this is the completion signal polled by :meth:`wait_idle` and
-        :meth:`wait_busy`. A transient fault here must not read as "idle".
+        ``session_id`` may be one session id or an iterable of ids (busy iff
+        ANY is busy). Retried: this is the completion signal polled by
+        :meth:`wait_idle` and :meth:`wait_busy`. A transient fault here must
+        not read as "idle".
         """
         payload = _retry_read(
             lambda: _http_json(
@@ -422,6 +449,71 @@ class ServeClient:
         if not isinstance(payload, dict):
             return False
         return parse_busy_status(payload, session_id)
+
+    def children(self, session_id: str) -> list[str]:
+        """GET /session/{sid}/children -> the child session ids.
+
+        opencode returns a list of child session objects each carrying ``id``;
+        a missing or non-list payload yields ``[]``. A read, so routed through
+        :func:`_retry_read` like the other probes.
+        """
+        url = self._url(f"/session/{urllib.parse.quote(session_id, safe='')}/children")
+        payload = _retry_read(
+            lambda: _http_json("GET", url, body=None, timeout=self.timeout),
+            what=f"children({session_id})",
+        )
+        if not isinstance(payload, list):
+            return []
+        return [
+            item["id"]
+            for item in payload
+            if isinstance(item, dict) and isinstance(item.get("id"), str) and item["id"]
+        ]
+
+    def descendants(self, session_id: str) -> list[str]:
+        """Every descendant session id under ``session_id``, at every level.
+
+        Walks :meth:`children` breadth-first. Ids are deduplicated in discovery
+        order and ``session_id`` itself is never returned; an ancestor that
+        points back at the walk is skipped by the same ``seen`` set, so a cycle
+        in the session tree cannot loop. A children read that fails past its
+        retries raises :class:`ServeClientError`, exactly as :meth:`children`
+        does — the caller decides whether an unreadable tree is busy or empty.
+        """
+        found: list[str] = []
+        seen: set[str] = {session_id}
+        queue: list[str] = [session_id]
+        while queue:
+            parent = queue.pop(0)
+            for child in self.children(parent):
+                if child in seen:
+                    continue
+                seen.add(child)
+                found.append(child)
+                queue.append(child)
+        return found
+
+    def family_busy(self, lead_id: str, *, helper_ids: list[str] | None = None) -> bool:
+        """GET /session/status once -> busy when the lead OR any helper works.
+
+        ``helper_ids`` given: ask about the lead and exactly those helpers (no
+        children read on every poll). Omitted: the lead's current descendants
+        at EVERY level, read via :meth:`descendants` (helpers of helpers are
+        part of the family too). Retried like :meth:`session_busy`; a transient
+        fault here must not read as "idle".
+        """
+        helpers = (
+            list(helper_ids) if helper_ids is not None else self.descendants(lead_id)
+        )
+        payload = _retry_read(
+            lambda: _http_json(
+                "GET", self._url("/session/status"), body=None, timeout=self.timeout
+            ),
+            what="family_busy",
+        )
+        if not isinstance(payload, dict):
+            return False
+        return parse_busy_status(payload, [lead_id, *helpers])
 
     def get_messages(self, session_id: str) -> list:
         """GET /session/{sid}/message -> parsed JSON message list.
@@ -482,9 +574,29 @@ class ServeClient:
         """
         return progress_token_of(_as_list(self.get_messages(session_id)))
 
-    def open_delta_counter(self, session_id: str) -> DeltaCounter:
-        """Start counting this session's streamed deltas (``GET /event``)."""
-        return DeltaCounter(self._url("/event"), session_id)
+    def open_delta_counter(
+        self, session_id: str, *, helper_ids: list[str] | None = None
+    ) -> DeltaCounter:
+        """Start counting this family's streamed deltas (``GET /event``).
+
+        ``helper_ids`` adds each helper's streamed tokens to the liveness
+        count; ``session.compacted`` stays LEAD-ONLY (see :class:`DeltaCounter`).
+        """
+        return DeltaCounter(
+            self._url("/event"),
+            session_id,
+            extra_session_ids=frozenset(helper_ids or ()),
+        )
+
+    def _family_progress_token(self, session_ids: list[str]) -> tuple[int, int]:
+        """Sum of ``session_progress_token`` over the lead and its helpers."""
+        messages = 0
+        parts = 0
+        for sid in session_ids:
+            m, p = self.session_progress_token(sid)
+            messages += m
+            parts += p
+        return (messages, parts)
 
     def session_tool_running(self, session_id: str) -> bool:
         """:func:`tool_call_running` over the session's stored messages."""
@@ -526,6 +638,8 @@ class ServeClient:
         turn_start_ts_ms: int | None = None,
         worker_alive: Callable[[], bool] | None = None,
         compaction_watermark: int | None = None,
+        helper_ids: list[str] | None = None,
+        settle_s: float = 0.3,
     ) -> tuple[bool, str]:
         """Poll until idle, a stall/liveness signal fires, or the caller's
         explicit ``timeout_s`` deadline (if any) expires.
@@ -536,6 +650,26 @@ class ServeClient:
         (no tool call running and the model server sent nothing for the whole
         stall bound), ``compactions_before_grade``, ``loop_killed`` or
         ``worker_died``.
+
+        SETTLE RE-CHECK (Change-1). The family first reading NOT busy is a
+        moment, not proof the turn is over: a helper finishing and its waiting
+        message reaching the lead can land between that status read and the
+        lead being woken again, so a single idle read would release the harness
+        "in between" and grade work the family is still doing. Once the family
+        reads not busy, the wait sleeps ``settle_s`` and reads the family (or
+        the session when there are no helpers) ONE more time; only a family
+        that is STILL quiet returns ``(True, "idle")``. ``settle_s=0`` disables
+        the re-check (the old single-read behaviour, kept for tests).
+
+        FAMILY WAIT. ``helper_ids`` names the lead's helpers (default None =
+        no helpers = the single-session behaviour). When present the wait is
+        for the whole family: ``idle`` requires the lead AND every helper to
+        be quiet (``family_busy``); sign-of-life counts the lead and every
+        helper's transcript progress AND streamed deltas, so a lead waiting
+        for a helper is never called stalled; a loop-kill marker on ANY of
+        them ends the wait with ``loop_killed``. Two things stay LEAD-ONLY:
+        the ``session.compacted`` count (compaction rule) and the
+        ``session_tool_running`` stall classification.
 
         COMPACTIONS BEFORE GRADE. ``compaction_watermark`` is the ARMING switch,
         not a count: a non-None value (feedback rounds) arms the rule for this
@@ -592,7 +726,8 @@ class ServeClient:
         the transcript after the turn ends, so a loop-killed turn otherwise
         sits busy until the stall bound ends it. When
         ``loop_kill_marker_dir`` is given, each poll also checks for THIS
-        session's marker (``loop-kill-<session_id>.json``) at least as new as
+        session's marker (``loop-kill-<session_id>.json``) — and, with
+        ``helper_ids``, each helper's — at least as new as
         ``turn_start_ts_ms`` (epoch ms; None means any timestamp counts) and
         ends the wait immediately with ``loop_killed``. The marker is CONSUMED
         on the way out, so it can end this turn and no other. With the default
@@ -600,46 +735,72 @@ class ServeClient:
         unchanged.
         """
         deadline = None if timeout_s is None else time.monotonic() + timeout_s
+        helpers = [sid for sid in dict.fromkeys(helper_ids or ()) if sid != session_id]
         stall_deadline: float | None = None
         last_token: tuple[int, ...] | None = None
         next_progress_check = time.monotonic()
         # Streamed tokens are progress the stored transcript cannot show. The
         # self-compaction count rides the same stream, so the counter is also
         # opened when the compaction rule is armed even without a stall bound.
-        deltas = (
-            self.open_delta_counter(session_id)
-            if stall_timeout_s is not None or compaction_watermark is not None
-            else None
-        )
+        if stall_timeout_s is not None or compaction_watermark is not None:
+            deltas = (
+                self.open_delta_counter(session_id, helper_ids=helpers)
+                if helpers
+                else self.open_delta_counter(session_id)
+            )
+        else:
+            deltas = None
         try:
             while True:
                 if deadline is not None and time.monotonic() >= deadline:
                     return False, "timeout"
-                if loop_kill_marker_dir is not None and read_loop_kill_marker(
-                    loop_kill_marker_dir,
-                    turn_start_ts_ms,
-                    session_id=session_id,
-                    consume=True,
-                ):
-                    return False, LOOP_KILL_WAIT_REASON
+                if loop_kill_marker_dir is not None:
+                    killed = read_any_loop_kill_marker(
+                        loop_kill_marker_dir,
+                        turn_start_ts_ms,
+                        session_ids=[session_id, *helpers],
+                        consume=True,
+                    )
+                    if killed is not None:
+                        return False, LOOP_KILL_WAIT_REASON
                 try:
-                    busy = self.session_busy(session_id)
+                    busy = (
+                        self.family_busy(session_id, helper_ids=helpers)
+                        if helpers
+                        else self.session_busy(session_id)
+                    )
                 except ServeClientError:
                     busy = True
                     if worker_alive is not None and not worker_alive():
                         return False, WORKER_DIED
                 if not busy:
-                    # Final count before releasing the harness. The busy tick
-                    # below covers the never-idle turn; this covers the turn that
-                    # compacted and THEN went idle, whose last compaction can land
-                    # between the final busy tick and the idle transition.
-                    if (
-                        compaction_watermark is not None
-                        and deltas is not None
-                        and self._compaction_abort_due(deltas.compacted_count)
-                    ):
-                        return False, COMPACTIONS_BEFORE_GRADE_WAIT_REASON
-                    return True, "idle"
+                    # SETTLE RE-CHECK: one short poll after the first not-busy
+                    # read, so the in-between moment (a helper just finished
+                    # and is about to wake the lead) is never read as done.
+                    if settle_s > 0:
+                        time.sleep(settle_s)
+                        try:
+                            busy = (
+                                self.family_busy(session_id, helper_ids=helpers)
+                                if helpers
+                                else self.session_busy(session_id)
+                            )
+                        except ServeClientError:
+                            busy = True
+                            if worker_alive is not None and not worker_alive():
+                                return False, WORKER_DIED
+                    if not busy:
+                        # Final count before releasing the harness. The busy tick
+                        # below covers the never-idle turn; this covers the turn that
+                        # compacted and THEN went idle, whose last compaction can land
+                        # between the final busy tick and the idle transition.
+                        if (
+                            compaction_watermark is not None
+                            and deltas is not None
+                            and self._compaction_abort_due(deltas.compacted_count)
+                        ):
+                            return False, COMPACTIONS_BEFORE_GRADE_WAIT_REASON
+                        return True, "idle"
 
                 # Busy tick: the ONLY place the compactions-before-grade rule can
                 # be enforced for a turn that never ends -- the drive used to
@@ -656,7 +817,11 @@ class ServeClient:
                 if stall_timeout_s is not None and now >= next_progress_check:
                     next_progress_check = now + progress_interval_s
                     try:
-                        token = self.session_progress_token(session_id)
+                        token = (
+                            self._family_progress_token([session_id, *helpers])
+                            if helpers
+                            else self.session_progress_token(session_id)
+                        )
                     except ServeClientError:
                         # A probe outage is not evidence of a stall. Leave the
                         # existing deadline alone rather than start counting down
@@ -763,8 +928,10 @@ __all__ = [
     "classify_transport_anomaly",
     "extract_transcript_metrics",
     "founder_attach_command",
+    "is_service_refusal",
     "loop_kill_marker_name",
     "parse_busy_status",
+    "read_any_loop_kill_marker",
     "read_loop_kill_marker",
     "set_read_retry_observer",
 ]

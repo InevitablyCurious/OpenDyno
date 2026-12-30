@@ -56,7 +56,7 @@ def test_a_missing_directory_fails_loud(tmp_path: Path) -> None:
         dir_hash(tmp_path / "absent")
 
 
-def test_the_fourteen_inputs_carry_control_batch_mjs_names(tmp_path: Path) -> None:
+def test_the_nineteen_inputs_carry_control_batch_mjs_names(tmp_path: Path) -> None:
     for d in ("prompts", "scaffold", "golden"):
         (tmp_path / d).mkdir()
         (tmp_path / d / "f").write_bytes(d.encode())
@@ -80,6 +80,11 @@ def test_the_fourteen_inputs_carry_control_batch_mjs_names(tmp_path: Path) -> No
         worker_source_digest="sha256:w",
         harness="opencode@1.2.3",
         grader_image={"image": "bench-grader:v1", "source_digest": "sha256:g"},
+        helpers=3,
+        helper_kind="lead-waits",
+        helper_levels=1,
+        allowed_models=("model-b", "model-a"),
+        harness_version="1.18.20",
     )
     src = (REPO / "control" / "batch.mjs").read_text(encoding="utf-8")
     block = src[
@@ -88,11 +93,12 @@ def test_the_fourteen_inputs_carry_control_batch_mjs_names(tmp_path: Path) -> No
         )
     ]
     names = re.findall(r'name: "([a-z_]+)"', block)
-    assert len(names) == 14
+    assert len(names) == 19
     assert sorted(values) == sorted(names)
-    # The six later inputs are pinned HERE, literally, as well as by the parity
+    # The later inputs are pinned HERE, literally, as well as by the parity
     # assert above: parity alone would still pass if both files dropped one of
-    # them together, and these six are the ones added after the original eight.
+    # them together. The helper fields are optional: absent when helpers is
+    # off, which is why the parity test above passes them explicitly.
     assert {
         "harness_hash",
         "source_commit",
@@ -100,7 +106,17 @@ def test_the_fourteen_inputs_carry_control_batch_mjs_names(tmp_path: Path) -> No
         "worker_source_digest",
         "harness",
         "grader_image",
+        "helpers",
+        "helper_kind",
+        "helper_levels",
+        "helper_models",
+        "harness_version",
     } <= set(values)
+    assert values["helpers"] == "3"
+    assert values["helper_kind"] == "lead-waits"
+    assert values["helper_levels"] == "1"
+    assert values["helper_models"] == "model-a,model-b"
+    assert values["harness_version"] == "1.18.20"
     assert values["worker_image"] == {"image_id": "sha256:x", "created": "t"}
     # harness_hash covers harness code only: __pycache__ never determines a run.
     assert values["harness_hash"] == _expected(harness, {"fingerprint.py": b"h"})
@@ -140,6 +156,42 @@ def test_an_unobserved_input_is_absent_never_faked(tmp_path: Path) -> None:
         "scaffold_hash",
         "worker_image",
     ]
+
+
+def test_helper_fields_are_helpers_on_only(tmp_path: Path) -> None:
+    """A helpers-off call ignores the helper fields (byte-identical off); a
+    helpers-on call carries all four when observed."""
+    for d in ("prompts", "scaffold", "golden"):
+        (tmp_path / d).mkdir()
+        (tmp_path / d / "f").write_bytes(d.encode())
+    grader = tmp_path / "grader"
+    grader.mkdir()
+    (grader / "g").write_bytes(b"g")
+    base = {
+        "task_dir": tmp_path,
+        "grader_dir": grader,
+        "model": "m",
+        "challenge": "backgammon",
+        "compaction": "70% of 262144",
+        "worker_image": {"image_id": "sha256:x", "created": "t"},
+    }
+    helper_fields = {
+        "helper_kind": "lead-waits",
+        "helper_levels": 1,
+        "allowed_models": ("model-a", "model-b"),
+        "harness_version": "1.18.20",
+    }
+    off = cell_fingerprint(**base)
+    off_with_helper_args = cell_fingerprint(**base, helpers=None, **helper_fields)
+    assert off_with_helper_args == off
+    for name in ("helper_kind", "helper_levels", "helper_models", "harness_version"):
+        assert name not in off_with_helper_args
+    on = cell_fingerprint(**base, helpers=2, **helper_fields)
+    assert on["helpers"] == "2"
+    assert on["helper_kind"] == "lead-waits"
+    assert on["helper_levels"] == "1"
+    assert on["helper_models"] == "model-a,model-b"
+    assert on["harness_version"] == "1.18.20"
 
 
 def _minimal_fingerprint(tmp_path: Path, compaction: str) -> dict[str, object]:

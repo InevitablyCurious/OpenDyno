@@ -28,7 +28,7 @@ export async function validateStart(
   payload,
   roster,
   run,
-  { requireConfirm = true, runsRoot = null, allowRefresh = false, devPause = false, compactSetting = null, allowBlockedCapability = false } = {},
+  { requireConfirm = true, runsRoot = null, allowRefresh = false, devPause = false, compactSetting = null, helperSetting = null, allowBlockedCapability = false } = {},
 ) {
   const model = typeof payload?.model === "string" ? payload.model.trim() : "";
   const variant = payload?.variant === "b" || payload?.variant === "a" ? payload.variant : null;
@@ -109,7 +109,7 @@ export async function validateStart(
       retired_reason: null,
     };
     return await finishValidate(
-      { model, variant, kind, entry: cloudEntry, cloud, compactSetting, requireTodos, graderWorkerTarget, challengeId },
+      { model, variant, kind, entry: cloudEntry, cloud, compactSetting, helperSetting, requireTodos, graderWorkerTarget, challengeId },
       { requireConfirm, runsRoot, payload, devPause, allowBlockedCapability },
     );
   }
@@ -135,7 +135,7 @@ export async function validateStart(
   }
 
   return await finishValidate(
-    { model, variant, kind, entry, cloud: null, compactSetting, requireTodos, challengeId },
+    { model, variant, kind, entry, cloud: null, compactSetting, helperSetting, requireTodos, challengeId },
     { requireConfirm, runsRoot, payload, devPause, allowBlockedCapability },
   );
 }
@@ -200,7 +200,7 @@ export async function resolveResume(raw, { runsRoot, devPause }) {
  * synthesised row of the same shape for cloud.
  */
 export async function finishValidate(
-  { model, variant, kind, entry, cloud, compactSetting = null, requireTodos = false, graderWorkerTarget = null, challengeId = "" },
+  { model, variant, kind, entry, cloud, compactSetting = null, helperSetting = null, requireTodos = false, graderWorkerTarget = null, challengeId = "" },
   { requireConfirm, runsRoot, payload, devPause = false, allowBlockedCapability = false },
 ) {
   // ── NO BASELINE GATE ── a variant B cell launches standalone. There is no floor to
@@ -240,6 +240,35 @@ export async function finishValidate(
   }
   const compact = compactSetting.off ? "off" : String(compactSetting.pct);
 
+  // The route resolves BENCH_HELPERS through its one Python resolver (env,
+  // then .env, then off) and passes the setting in. A setting that did not
+  // resolve is refused BY NAME; otherwise it binds as "off" or the whole
+  // number (1–8). Absence is a fact (helpers off), so the fingerprint omits it.
+  if (!helperSetting || helperSetting.ok === false) {
+    return refuse(
+      "bad_helper_setting",
+      helperSetting?.reason ?? "the helpers setting could not be resolved",
+    );
+  }
+  // The harness statement is checked against what the helpers rule needs. A
+  // missing required capability refuses the run by name; preview opts out so
+  // the start screen can show the refusal as a dead line instead of a blank field.
+  if (helperSetting.blocked === true && !allowBlockedCapability) {
+    const first = Array.isArray(helperSetting.refusals) ? helperSetting.refusals[0] : null;
+    return refuse(
+      "harness_capability_missing",
+      first
+        ? `${first.item}: ${first.message}`
+        : "a required harness capability is missing for the helpers setting",
+      {
+        harness: helperSetting.harness ?? null,
+        refusals: helperSetting.refusals ?? [],
+        warnings: helperSetting.warnings ?? [],
+      },
+    );
+  }
+  const helpers = helperSetting.off ? "off" : String(helperSetting.value);
+
   const resumed = await resolveResume(payload?.resume, { runsRoot, devPause });
   if (resumed.refused) return resumed.refused;
   const resume = resumed.resume;
@@ -247,7 +276,7 @@ export async function finishValidate(
   // The pause after each grade is the server's dev mode (devmode.mjs), derived
   // by the route and passed in: it halts the run for a human every grade, which
   // is not a scorable automated measurement, and no request field can turn it on.
-  const expected = confirmationToken({ model, variant, kind, compact, devPause, resume });
+  const expected = confirmationToken({ model, variant, kind, compact, helpers, devPause, resume });
   if (requireConfirm && payload?.confirm !== expected) {
     return refuse(
       "bad_confirmation",
@@ -255,7 +284,7 @@ export async function finishValidate(
         "preview was shown. Review the restatement and confirm again.",
       {
         expected_token: expected,
-        restatement: restatement({ model, variant, kind, cloud, compact, devPause, resume }),
+        restatement: restatement({ model, variant, kind, cloud, compact, helpers, devPause, resume }),
       },
     );
   }
@@ -273,5 +302,5 @@ export async function finishValidate(
     }
   }
 
-  return { ok: true, model, variant, kind, entry, cloud, compact, requireTodos, graderWorkerTarget, challenge, resume };
+  return { ok: true, model, variant, kind, entry, cloud, compact, helpers, requireTodos, graderWorkerTarget, challenge, resume };
 }

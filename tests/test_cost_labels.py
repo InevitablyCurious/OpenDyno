@@ -192,6 +192,17 @@ def test_every_phase_keeps_its_own_buckets_and_the_rollups_are_their_sum(
         "context_peak": 370,
         "grades": {"count": 1, "last": {"total": 3, "passed": 2, "failed": 1}},
         "wall_seconds": 50.0,
+        "agents": {
+            "lead": {
+                "model": None,
+                "input_tokens": 300,
+                "output_tokens": 150,
+                "reasoning_tokens": 30,
+                "cache_read_tokens": 60,
+                "cache_write_tokens": 15,
+                "turns": 1,
+            }
+        },
     }
 
     # Layered phase: two turns and a grade before the boundary...
@@ -206,6 +217,17 @@ def test_every_phase_keeps_its_own_buckets_and_the_rollups_are_their_sum(
         "context_peak": 2_035,
         "grades": {"count": 1, "last": {"total": 2, "passed": 1, "failed": 1}},
         "wall_seconds": 50.0,
+        "agents": {
+            "lead": {
+                "model": None,
+                "input_tokens": 2_100,
+                "output_tokens": 1_050,
+                "reasoning_tokens": 210,
+                "cache_read_tokens": 420,
+                "cache_write_tokens": 105,
+                "turns": 2,
+            }
+        },
     }
     # ... then a repair turn, a repair compaction and the repair's own grade.
     assert layered["troubleshooting"] == {
@@ -219,6 +241,17 @@ def test_every_phase_keeps_its_own_buckets_and_the_rollups_are_their_sum(
         "context_peak": 1_480,
         "grades": {"count": 1, "last": {"total": 1, "passed": 1, "failed": 0}},
         "wall_seconds": 50.0,
+        "agents": {
+            "lead": {
+                "model": None,
+                "input_tokens": 1_200,
+                "output_tokens": 600,
+                "reasoning_tokens": 120,
+                "cache_read_tokens": 240,
+                "cache_write_tokens": 60,
+                "turns": 1,
+            }
+        },
     }
 
     # RULE: the roll-ups ARE the sum over the buckets above — 300+2_100 in, 1+2
@@ -234,6 +267,17 @@ def test_every_phase_keeps_its_own_buckets_and_the_rollups_are_their_sum(
         "context_peak": 2_035,
         "grades": {"count": 2, "last": {"total": 2, "passed": 1, "failed": 1}},
         "wall_seconds": 100.0,
+        "agents": {
+            "lead": {
+                "model": None,
+                "input_tokens": 2_400,
+                "output_tokens": 1_200,
+                "reasoning_tokens": 240,
+                "cache_read_tokens": 480,
+                "cache_write_tokens": 120,
+                "turns": 3,
+            }
+        },
     }
     assert phases["troubleshooting"] == layered["troubleshooting"]
     assert phases["total"] == {
@@ -247,6 +291,17 @@ def test_every_phase_keeps_its_own_buckets_and_the_rollups_are_their_sum(
         "context_peak": 2_035,
         "grades": {"count": 3, "last": {"total": 1, "passed": 1, "failed": 0}},
         "wall_seconds": 150.0,
+        "agents": {
+            "lead": {
+                "model": None,
+                "input_tokens": 3_600,
+                "output_tokens": 1_800,
+                "reasoning_tokens": 360,
+                "cache_read_tokens": 720,
+                "cache_write_tokens": 180,
+                "turns": 4,
+            }
+        },
     }
 
     # ... and the same numbers read back out of ``by_phase``, the way a consumer

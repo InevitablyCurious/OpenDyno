@@ -44,6 +44,11 @@ function makeValues(overrides = {}) {
     model: "m-a",
     challenge: "backgammon",
     compaction: "off",
+    helpers: "2",
+    helper_kind: "lead-waits",
+    helper_levels: "1",
+    helper_models: "m-a",
+    harness_version: "1.18.20",
     scaffold_hash: "scaffold-1",
     golden_hash: "golden-1",
     worker_image: { image_id: "sha256:img-1", created: "2026-01-01T00:00:00Z" },
@@ -220,6 +225,30 @@ test("BATCH: fingerprintVerdict names the first changed input with its reason", 
   assert.equal(compactionFlipped.valid, false);
   assert.equal(compactionFlipped.changedInput, "compaction");
 
+  const helpersFlipped = fingerprintVerdict(
+    fp,
+    computeFingerprint(makeValues({ helpers: "3" })),
+  );
+  assert.equal(helpersFlipped.valid, false);
+  assert.equal(helpersFlipped.changedInput, "helpers");
+
+  // A helpers-OFF cell omits the key entirely (harness/fingerprint.py writes it
+  // only when set), and the four helper fields with it, so absent-vs-absent is
+  // equal and present-vs-absent is a difference — never a crash.
+  const withoutHelpers = makeValues();
+  for (const name of ["helpers", "helper_kind", "helper_levels", "helper_models", "harness_version"]) {
+    delete withoutHelpers[name];
+  }
+  const offFp = computeFingerprint(withoutHelpers);
+  assert.deepEqual(
+    fingerprintVerdict(offFp, computeFingerprint({ ...withoutHelpers })),
+    { valid: true, changedInput: null, changedReason: null },
+  );
+  assert.equal(fingerprintVerdict(fp, offFp).changedInput, "helpers");
+  for (const name of ["helpers", "helper_kind", "helper_levels", "helper_models", "harness_version"]) {
+    assert.equal(name in offFp.values, false, `off leaves ${name} out of the canonical copy`);
+  }
+
   const multi = fingerprintVerdict(
     fp,
     computeFingerprint(makeValues({ chunk_plan_hash: "chunk-2", grader_hash: "grader-2" })),
@@ -235,8 +264,9 @@ test("BATCH: fingerprintVerdict names the first changed input with its reason", 
 
 test("BATCH: CODE_INPUTS is the eleven code ingredients, never the experiment's identity", () => {
   // What a later edit/commit/rebuild can move under a batch — including the six
-  // that say where the measurement came from. Model, challenge and compaction
-  // stay out: they are what the batch IS, not the code it ran on.
+  // that say where the measurement came from. Model, challenge, compaction,
+  // helpers and the four helper fields stay out: they are what the batch IS,
+  // not the code it ran on.
   assert.deepEqual(CODE_INPUTS, [
     "chunk_plan_hash",
     "grader_hash",
@@ -250,7 +280,16 @@ test("BATCH: CODE_INPUTS is the eleven code ingredients, never the experiment's 
     "harness",
     "grader_image",
   ]);
-  for (const identity of ["model", "challenge", "compaction"]) {
+  for (const identity of [
+    "model",
+    "challenge",
+    "compaction",
+    "helpers",
+    "helper_kind",
+    "helper_levels",
+    "helper_models",
+    "harness_version",
+  ]) {
     assert.equal(CODE_INPUTS.includes(identity), false, `${identity} is never compared as code`);
   }
   for (const name of CODE_INPUTS) {
@@ -271,6 +310,7 @@ test("BATCH: computeFingerprint is insertion-order independent and canonical", (
       "model",
       "challenge",
       "compaction",
+      "helpers",
       "scaffold_hash",
       "golden_hash",
       "worker_image",
@@ -280,6 +320,10 @@ test("BATCH: computeFingerprint is insertion-order independent and canonical", (
       "worker_source_digest",
       "harness",
       "grader_image",
+      "helper_kind",
+      "helper_levels",
+      "helper_models",
+      "harness_version",
     ],
     "contract order is pinned",
   );
@@ -431,7 +475,7 @@ test("BATCH: assembleBatch carries per-run contention and surfaces the scored-on
     median_request_ms: 100, // MAX over scored
   });
   // Contention is deliberately NOT fingerprinted: the canonical values stay
-  // the fourteen contract inputs (pinned by the FINGERPRINT_INPUTS order test).
+  // the nineteen contract inputs (pinned by the FINGERPRINT_INPUTS order test).
   assert.deepEqual(
     Object.keys(batch.fingerprint.values),
     FINGERPRINT_INPUTS.map((input) => input.name),

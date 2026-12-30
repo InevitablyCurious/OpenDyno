@@ -111,3 +111,29 @@ def read_loop_kill_marker(
             # Best-effort: a marker we cannot delete still ended this turn.
             pass
     return True
+
+
+def read_any_loop_kill_marker(
+    marker_dir,
+    since_ts_ms=None,
+    session_ids=(),
+    *,
+    consume: bool = True,
+) -> str | None:
+    """Return the first id in ``session_ids`` with a fresh loop-kill marker.
+
+    Family-aware waiting asks for the lead AND every helper: a helper stopped
+    by the relay's loop guard ends the wait exactly like the lead. ``None``
+    means no session in the list has a fresh marker. The match is consumed
+    (``consume=True`` by default) through :func:`read_loop_kill_marker`, so one
+    marker can end at most one turn, and the returned id says WHICH session
+    was killed.
+    """
+    if isinstance(session_ids, str):
+        session_ids = (session_ids,)
+    for session_id in session_ids:
+        if read_loop_kill_marker(
+            marker_dir, since_ts_ms, session_id=session_id, consume=consume
+        ):
+            return session_id
+    return None

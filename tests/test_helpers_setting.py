@@ -1,0 +1,286 @@
+"""The helpers setting ``BENCH_HELPERS``: parse, resolve, and thread.
+
+Mirrors the compaction setting's tests: the reader accepts off/1-8 and refuses
+anything else, process env wins over .env which wins over off, the worker config
+switch keeps every other permission ban, the cell fingerprint records it only
+when on, and the control-plane resolver emits the one JSON object.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from harness.adapters.challenge import build_worker_opencode_config
+from harness.cumulative.run_artifacts import RunManifest
+from harness.fingerprint import cell_fingerprint
+from harness.helpers_setting import (
+    HELPERS_ENV,
+    HelpersSetting,
+    parse_helpers_setting,
+    resolve_helpers_setting,
+)
+
+REPO = Path(__file__).resolve().parents[1]
+SCRIPT = REPO / "scripts" / "bench_helpers_setting.py"
+LOCAL_MODEL = "local-llm-proxy/qwen3.6-35b-a3b-bench"
+
+
+def _load_script() -> Any:
+    spec = importlib.util.spec_from_file_location("bench_helpers_setting", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _run_reader(*, helpers: str, model: str = "") -> subprocess.CompletedProcess[str]:
+    env = os.environ.copy()
+    env["BENCH_HELPERS"] = helpers
+    env["BENCH_COMPACT_ABOVE"] = "off"
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), "--json", "--model", model],
+        cwd=REPO,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def _fingerprint(tmp_path: Path, **kwargs: object) -> dict[str, Any]:
+    for d in ("prompts", "scaffold", "golden"):
+        (tmp_path / d).mkdir(parents=True, exist_ok=True)
+        (tmp_path / d / "f").write_bytes(b"x")
+    grader = tmp_path / "grader"
+    grader.mkdir(parents=True, exist_ok=True)
+    (grader / "g").write_bytes(b"g")
+    fields: dict[str, object] = {
+        "task_dir": tmp_path,
+        "grader_dir": grader,
+        "model": "m",
+        "challenge": "backgammon",
+        "compaction": "70% of 262144",
+        "worker_image": {"image_id": "sha256:x", "created": "t"},
+    }
+    fields.update(kwargs)
+    return cell_fingerprint(**fields)  # type: ignore[arg-type]
+
+
+# ── parse_helpers_setting ───────────────────────────────────────────────────
+
+
+def test_parse_off_is_none() -> None:
+    assert parse_helpers_setting("off") is None
+
+
+@pytest.mark.parametrize("value", [str(n) for n in range(1, 9)])
+def test_parse_accepts_whole_numbers_one_to_eight(value: str) -> None:
+    assert parse_helpers_setting(value) == int(value)
+
+
+@pytest.mark.parametrize("value", ["", "0", "9", "on", "%", "3.0", "+3", "true", "ten"])
+def test_parse_refuses_anything_else_naming_the_value(value: str) -> None:
+    with pytest.raises(ValueError) as excinfo:
+        parse_helpers_setting(value)
+    assert str(excinfo.value) == (
+        f"BENCH_HELPERS={value} is not allowed — 'off' or a whole number 1–8"
+    )
+
+
+def test_parse_refuses_a_non_string() -> None:
+    with pytest.raises(ValueError):
+        parse_helpers_setting(3)  # type: ignore[arg-type]
+
+
+# ── resolve_helpers_setting ─────────────────────────────────────────────────
+
+
+def test_resolve_default_is_off(tmp_path: Path) -> None:
+    setting = resolve_helpers_setting(env={}, dotenv_path=tmp_path / "absent.env")
+    assert setting == HelpersSetting(None, "default")
+
+
+def test_resolve_reads_dotenv_when_env_unset(tmp_path: Path) -> None:
+    dotenv = tmp_path / ".env"
+    dotenv.write_text("BENCH_HELPERS=3\n", encoding="utf-8")
+    assert resolve_helpers_setting(env={}, dotenv_path=dotenv) == HelpersSetting(
+        3, ".env"
+    )
+
+
+def test_resolve_env_wins_over_dotenv(tmp_path: Path) -> None:
+    dotenv = tmp_path / ".env"
+    dotenv.write_text("BENCH_HELPERS=3\n", encoding="utf-8")
+    setting = resolve_helpers_setting(env={HELPERS_ENV: "off"}, dotenv_path=dotenv)
+    assert setting == HelpersSetting(None, "environment")
+
+
+def test_resolve_invalid_env_raises_not_falls_back(tmp_path: Path) -> None:
+    with pytest.raises(ValueError):
+        resolve_helpers_setting(env={HELPERS_ENV: "9"}, dotenv_path=tmp_path / "x")
+
+
+def test_resolve_invalid_dotenv_raises(tmp_path: Path) -> None:
+    dotenv = tmp_path / ".env"
+    dotenv.write_text("BENCH_HELPERS=\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        resolve_helpers_setting(env={}, dotenv_path=dotenv)
+
+
+# ── worker config switch ────────────────────────────────────────────────────
+
+
+def _worker_config(**kwargs: object) -> dict[str, Any]:
+    fields: dict[str, object] = {
+        "model": LOCAL_MODEL,
+        "reasoning_effort": None,
+        "proxy_base_url": None,
+        "gates_dir": "/grader",
+        "golden_dir": "/golden",
+        "session_id": "ses_lead",
+    }
+    fields.update(kwargs)
+    return build_worker_opencode_config(**fields)  # type: ignore[arg-type]
+
+
+def test_helpers_off_keeps_task_deny_and_session_header() -> None:
+    config = _worker_config()
+    assert config["permission"]["task"] == "deny"
+    assert "subagent_depth" not in config
+    model_block = config["provider"]["local-llm-proxy"]["models"][
+        "qwen3.6-35b-a3b-bench"
+    ]
+    assert model_block["headers"] == {"X-Session-Id": "ses_lead"}
+
+
+def test_helpers_on_asks_task_with_no_depth_cap_and_no_session_header() -> None:
+    config = _worker_config(helpers=3)
+    # helpers on = task asks (opencode's permission queue) so the live helper
+    # gate admits at most BENCH_HELPERS at once; "allow" would start them all.
+    assert config["permission"]["task"] == "ask"
+    # Helpers may start helpers: no subagent_depth cap — HelperGate counts
+    # helpers at every level and is the concurrency authority.
+    assert "subagent_depth" not in config
+    model_block = config["provider"]["local-llm-proxy"]["models"][
+        "qwen3.6-35b-a3b-bench"
+    ]
+    assert "headers" not in model_block
+    # No agent gets a model of its own: a helper uses the model its setup gives
+    # it, defaulting to the lead's.
+    assert "agent" not in config
+    # The background helpers variables must never be set while helpers are on.
+    dumped = json.dumps(config)
+    assert "OPENCODE_EXPERIMENTAL_BACKGROUND_SUBAGENTS" not in dumped
+    assert "OPENCODE_EXPERIMENTAL" not in dumped
+
+
+def test_helpers_on_keeps_every_other_permission_ban() -> None:
+    off = _worker_config()["permission"]
+    on = _worker_config(helpers=2)["permission"]
+    for key in ("external_directory", "bash", "edit", "doom_loop", "question"):
+        assert on[key] == off[key]
+    assert on["*"] == off["*"] == "allow"
+
+
+# ── cell_fingerprint ────────────────────────────────────────────────────────
+
+
+def test_fingerprint_off_adds_no_helpers_key(tmp_path: Path) -> None:
+    without = _fingerprint(tmp_path / "a")
+    explicit_none = _fingerprint(tmp_path / "b", helpers=None)
+    assert "helpers" not in without
+    assert without == explicit_none
+
+
+def test_fingerprint_on_records_the_setting_string(tmp_path: Path) -> None:
+    values = _fingerprint(tmp_path, helpers=3)
+    assert values["helpers"] == "3"
+
+
+# ── RunManifest ─────────────────────────────────────────────────────────────
+
+
+def test_manifest_defaults_helpers_to_off_and_round_trips() -> None:
+    manifest = RunManifest(run_id="run-1")
+    assert manifest.helpers == "off"
+    assert manifest.to_dict()["helpers"] == "off"
+    assert RunManifest.from_dict({}).helpers == "off"
+
+    on = replace(manifest, helpers="3")
+    decoded = RunManifest.from_dict(on.to_dict())
+    assert decoded.helpers == "3"
+
+
+# ── bench_helpers_setting.py control-plane resolver ─────────────────────────
+
+
+def test_reader_json_reports_helpers_setting_and_statement() -> None:
+    proc = _run_reader(helpers="3")
+    assert proc.returncode == 0, proc.stderr
+    data = json.loads(proc.stdout.strip().splitlines()[-1])
+    assert set(data) == {
+        "ok",
+        "off",
+        "value",
+        "source",
+        "harness",
+        "blocked",
+        "refusals",
+        "warnings",
+    }
+    assert data["ok"] is True
+    assert data["off"] is False
+    assert data["value"] == 3
+    assert data["source"] == "environment"
+    assert data["harness"]["helpers"] == "joined"
+    assert data["harness"]["helpers_at_once"] is None
+    assert data["harness"]["helper_context"] == "live"
+    assert data["harness"]["helper_view"] == "screen"
+    assert data["blocked"] is False
+    assert data["refusals"] == []
+    assert data["warnings"] == []
+
+
+def test_reader_json_off_is_not_blocked() -> None:
+    proc = _run_reader(helpers="off")
+    assert proc.returncode == 0, proc.stderr
+    data = json.loads(proc.stdout.strip().splitlines()[-1])
+    assert data["ok"] is True
+    assert data["off"] is True
+    assert data["value"] is None
+    assert data["blocked"] is False
+
+
+def test_reader_json_invalid_setting_exits_one() -> None:
+    proc = _run_reader(helpers="9")
+    assert proc.returncode == 1
+    data = json.loads(proc.stdout.strip().splitlines()[-1])
+    assert data == {
+        "ok": False,
+        "reason": "BENCH_HELPERS=9 is not allowed — 'off' or a whole number 1–8",
+    }
+
+
+def test_reader_capability_fields_refuse_a_harness_with_no_helpers() -> None:
+    module = _load_script()
+    stmt = replace(
+        module._harness_statement(""),
+        helpers="none",
+        helper_context="none",
+        helper_view="none",
+    )
+    fields = module._capability_fields(stmt, pct=None, size=None, helpers=1)
+    assert fields["blocked"] is True
+    assert [r["item"] for r in fields["refusals"]] == ["helpers"]
+    assert fields["refusals"][0]["message"] == (
+        "this harness has no helpers — set BENCH_HELPERS=off to run it"
+    )

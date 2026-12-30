@@ -93,6 +93,9 @@ def write_session_db(run_dir: Path, messages: Sequence[dict[str, Any]]) -> Path:
     optionally ``summary`` / ``finish`` / ``error`` — the fields of the real
     assistant row this derivation reads. A compaction gets its ``part`` row too,
     because that is what a real completed compaction leaves behind.
+
+    A message may also carry ``session_id`` to place it in a NON-LEAD session
+    (a helper); omitted, it belongs to :data:`SESSION_ID`.
     """
     db = run_dir / "session-db" / "opencode.db"
     db.parent.mkdir(parents=True, exist_ok=True)
@@ -109,6 +112,7 @@ def write_session_db(run_dir: Path, messages: Sequence[dict[str, Any]]) -> Path:
         )
         for index, message in enumerate(messages):
             stamp = int(message["time_created"])
+            row_session = str(message.get("session_id") or SESSION_ID)
             data: dict[str, Any] = {
                 "role": "assistant",
                 "mode": message["mode"],
@@ -119,10 +123,13 @@ def write_session_db(run_dir: Path, messages: Sequence[dict[str, Any]]) -> Path:
                 data["summary"] = True
             if "error" in message:
                 data["error"] = message["error"]
+            for key in ("modelID", "model", "providerID"):
+                if key in message:
+                    data[key] = message[key]
             message_id = f"msg_{index:03d}"
             conn.execute(
                 "INSERT INTO message VALUES (?, ?, ?, ?, ?)",
-                (message_id, SESSION_ID, stamp, stamp, json.dumps(data)),
+                (message_id, row_session, stamp, stamp, json.dumps(data)),
             )
             if message.get("summary"):
                 conn.execute(
@@ -130,7 +137,7 @@ def write_session_db(run_dir: Path, messages: Sequence[dict[str, Any]]) -> Path:
                     (
                         f"part_{index:03d}",
                         message_id,
-                        SESSION_ID,
+                        row_session,
                         json.dumps({"type": "compaction"}),
                     ),
                 )
@@ -238,6 +245,17 @@ _ADDITIVE = (
     "wall_seconds",
 )
 
+#: Additive fields of a bucket's ``helpers`` part (the helpers' aggregate,
+#: given apart from the lead's counters).
+_HELPER_ADDITIVE = (
+    "input_tokens",
+    "output_tokens",
+    "reasoning_tokens",
+    "cache_read_tokens",
+    "cache_write_tokens",
+    "turns",
+)
+
 
 def recombine_buckets(phases: dict[str, Any], *kinds: str) -> dict[str, Any]:
     """The roll-up ``kinds`` MUST equal, computed from ``phases["by_phase"]``.
@@ -260,6 +278,54 @@ def recombine_buckets(phases: dict[str, Any], *kinds: str) -> dict[str, Any]:
         values = [bucket[field] for bucket in buckets if field in bucket]
         if values:
             combined[field] = sum(values)
+    helper_parts = [bucket["helpers"] for bucket in buckets if "helpers" in bucket]
+    if helper_parts:
+        helpers: dict[str, Any] = {}
+        for field in _HELPER_ADDITIVE:
+            values = [part[field] for part in helper_parts if field in part]
+            if values:
+                helpers[field] = sum(values)
+        if helpers:
+            combined["helpers"] = helpers
+    agent_parts: dict[str, list[dict[str, Any]]] = {}
+    model_parts: dict[str, list[dict[str, Any]]] = {}
+    model_agents: dict[str, set[str]] = {}
+    for bucket in buckets:
+        for agent, part in (bucket.get("agents") or {}).items():
+            agent_parts.setdefault(agent, []).append(part)
+            model = part.get("model")
+            if isinstance(model, str) and model:
+                model_agents.setdefault(model, set()).add(agent)
+        for model, part in (bucket.get("models") or {}).items():
+            model_parts.setdefault(model, []).append(part)
+    if agent_parts:
+        agents: dict[str, Any] = {}
+        for agent, parts in agent_parts.items():
+            entry: dict[str, Any] = {"model": None}
+            for part in parts:
+                candidate = part.get("model")
+                if entry["model"] is None and isinstance(candidate, str):
+                    entry["model"] = candidate
+            for field in _HELPER_ADDITIVE:
+                values = [part[field] for part in parts if field in part]
+                if values:
+                    entry[field] = sum(values)
+            agents[agent] = entry
+        combined["agents"] = agents
+    if model_parts:
+        models: dict[str, Any] = {}
+        for model, parts in model_parts.items():
+            entry = {
+                field: sum(part[field] for part in parts if field in part)
+                for field in _HELPER_ADDITIVE
+            }
+            entry["agents"] = max(
+                len(model_agents.get(model, ())),
+                max(int(part.get("agents") or 0) for part in parts),
+            )
+            entry["price"] = None
+            models[model] = entry
+        combined["models"] = models
     peaks = [bucket["context_peak"] for bucket in buckets if "context_peak" in bucket]
     if peaks:
         combined["context_peak"] = max(peaks)

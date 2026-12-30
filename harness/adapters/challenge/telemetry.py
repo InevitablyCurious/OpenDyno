@@ -142,7 +142,7 @@ class TelemetryMixin:
         )
 
     def _extract_event_counts(
-        self, session_db_path: Path
+        self, session_db_path: Path, session_id: str | None = None
     ) -> tuple[int | None, int | None]:
         """Return (tool_calls, test_invocations) from the exported session DB.
 
@@ -156,6 +156,10 @@ class TelemetryMixin:
         ``test_invocations`` counts ``bash`` tool parts whose
         ``state.input.command`` contains any DECLARED_TEST_COMMANDS entry
         (plain case-sensitive substring match), unchanged from the old shape.
+
+        ``session_id`` filters to ONE session (the LEAD's): a helper's tool calls
+        are its own and must not be reported as the lead's. Omitted reads every
+        session, the pre-helpers default.
 
         ABSENCE IS STILL ABSENCE: a missing or unreadable DB returns
         ``(None, None)`` with a warning, never ``(0, 0)``. Zero tool calls is a
@@ -189,7 +193,12 @@ class TelemetryMixin:
             return None, None
 
         try:
-            rows = conn.execute("SELECT data FROM part").fetchall()
+            if session_id is None:
+                rows = conn.execute("SELECT data FROM part").fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT data FROM part WHERE session_id = ?", (session_id,)
+                ).fetchall()
         except sqlite3.Error as exc:
             _LOG.warning(
                 "challenge tool telemetry unreadable path=%s error_class=%s",

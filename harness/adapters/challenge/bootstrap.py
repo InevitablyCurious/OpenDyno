@@ -41,6 +41,7 @@ class BootstrapMixin:
         # beside the image-identity probe.
         baked = getattr(self, "_baked_plugin", None)
         plugin_entry = baked.entry if (self.variant == "b" and baked) else None
+        helpers = getattr(self, "_helpers", None)
         config = build_worker_opencode_config(
             model=self.model,
             reasoning_effort=self.reasoning_effort,
@@ -49,6 +50,7 @@ class BootstrapMixin:
             golden_dir=golden_dir,
             session_id=self.session_id,
             plugin_entry=plugin_entry,
+            helpers=helpers,
         )
         session_header_set = bool(self.session_id)
         provider_id, _, model_id = self.model.partition("/")
@@ -81,9 +83,10 @@ class BootstrapMixin:
         (config_dir / "opencode.json").write_text(
             json.dumps(config, indent=2) + "\n", encoding="utf-8"
         )
+        task_state = "task_ask=active" if helpers is not None else "task_deny=active"
         self._progress(
             "PROGRESS step=worker-permission-config external_directory=deny "
-            "oracle_bash_deny=active task_deny=active skip_permissions_removed=true"
+            f"oracle_bash_deny=active {task_state} skip_permissions_removed=true"
         )
 
     def _build_cell_config(

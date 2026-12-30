@@ -20,6 +20,18 @@ test("COMPACTION: the setting is read-only in the panel — the server resolves 
   assert.match(src, /\$\{compactLine\(ui\.compactSetting, ui\.compactError\)\}/);
 });
 
+test("HELPERS: the setting is read-only in the panel — the server resolves it", () => {
+  const src = readFileSync(join(BENCH, "dashboard", "panels", "create.js"), "utf8");
+  // The setting lives in BENCH_HELPERS and is resolved by the server's
+  // confirmation preview: the panel sends no helpers field and renders the
+  // returned line read-only.
+  assert.ok(!/payload\.helpers\s*=/.test(src), "the panel must not send a helpers choice");
+  assert.ok(!/data-create-helpers/.test(src), "no helpers toggle in the confirm frame");
+  assert.match(src, /function helpersLine\(c, error\)/);
+  assert.match(src, /\$\{helpersLine\(ui\.helperSetting, ui\.helperError\)\}/);
+  assert.match(src, /ui\.helperSetting = data\.helpers/);
+});
+
 test("COMPACTION: the variant B cell gets a confirmation frame too", () => {
   // [+ run] used to jump straight to the launch checklist, so a variant B cell
   // was the only cell that started without the operator seeing how it was

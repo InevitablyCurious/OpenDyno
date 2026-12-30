@@ -20,7 +20,9 @@ A model is an alias with an OpenAI-compatible endpoint: local (oMLX, LM Studio, 
 or cloud. The model alias and the compaction line are part of every cell's fingerprint, so a run on a different
 alias, or with a different compaction line, is a different baseline. The line is `BENCH_COMPACT_ABOVE`: a whole
 number from 1 to 99, or `off`, default 70. Once the session's context passes the line, OpenDyno compacts it
-before the next message; `off` never compacts. Every phase follows the same rule. The proxy's live context window and output limit are not in the
+before the next message; `off` never compacts. Every phase follows the same rule. Helpers are off by default
+(`BENCH_HELPERS`: `off`, or a whole number 1–8 at once); a run with helpers is its own fingerprint. The proxy's
+live context window and output limit are not in the
 fingerprint; a change there is outside what it can see. The README's quick start shows the local and cloud setup.
 
 ## Running

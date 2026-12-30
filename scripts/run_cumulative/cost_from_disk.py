@@ -39,6 +39,22 @@ Pre-standard cells carry no labels at all (unlabelled data is a throwaway by the
 owner's decision 7), so they produce NO phases — there is no fallback split and
 no guessed boundary.
 
+A SESSION SPLIT, NOT A WHOLE-DB SUM. With helpers a cell's session DB holds the
+lead's session and each helper's. ``cell.start.session_id`` names the lead:
+turns, ``context_peak`` and compactions count THAT session alone, while the
+token sums stay across every session (helpers are billed into the run's total)
+and the helpers' aggregate is given apart under the bucket's ``helpers`` key. A
+legacy cell with no ``cell.start.session_id`` degrades to the whole DB.
+
+TWO ADDITIVE SPLITS ON TOP: BY AGENT AND BY MODEL. Each bucket also carries
+``agents`` (``lead`` and ``helper:<session_id>``, each with its model and five
+token counts + turns) and ``models`` (five token counts + turns + distinct
+``agents`` count + ``price``, always ``null`` here — pricing is never computed
+on this path). Both splits view the SAME requests the flat fields already sum,
+so the run total still counts every request exactly once; a message whose JSON
+names no model is attributed to ``cell.start.model``, and one with no model
+anywhere contributes to ``agents`` but to no ``models`` entry.
+
 ABSENT, NEVER ZERO. Every field is omitted when it was not observed: no session
 DB means no token sums and no turn counts, no anchors mean no wall, an ungraded
 phase carries no ``grades``. A genuinely observed zero (a run that never wrote
@@ -103,9 +119,44 @@ _ADDITIVE_PHASE_FIELDS = (
     "wall_seconds",
 )
 
+#: Additive fields inside a bucket's ``helpers`` part — the helpers' aggregate
+#: tokens and turns, given apart from the lead's counters. The helpers' context
+#: peak and compactions are not reported; those figures are the lead's alone.
+_HELPER_ADDITIVE_FIELDS = (
+    "input_tokens",
+    "output_tokens",
+    "reasoning_tokens",
+    "cache_read_tokens",
+    "cache_write_tokens",
+    "turns",
+)
+
+#: Additive fields inside a bucket's per-AGENT entry under ``agents``. Each
+#: agent (``lead`` and ``helper:<session_id>``) carries the same six counters
+#: plus the ONE model it was observed on.
+_AGENT_ADDITIVE_FIELDS = _HELPER_ADDITIVE_FIELDS
+
+#: Additive fields inside a bucket's per-MODEL entry under ``models``. ``agents``
+#: is a distinct-agent count (folded by union, never summed) and ``price`` is
+#: the model's pricing row — ``None`` here, because this path prices nothing.
+_MODEL_ADDITIVE_FIELDS = _HELPER_ADDITIVE_FIELDS
+
+#: Message-data fields that name the model a request was served by, in the
+#: order they are read. A message that carries none belongs to the cell's lead
+#: model (``cell.start.model``); a cell that never named one leaves it ``None``.
+_MESSAGE_MODEL_FIELDS = ("modelID", "model", "providerID")
+
 _ASSISTANT_MESSAGES_SQL = (
-    "SELECT time_created, data FROM message "
+    "SELECT time_created, session_id, data FROM message "
     "WHERE json_extract(data, '$.role') = 'assistant' "
+    "ORDER BY time_created ASC, rowid ASC"
+)
+
+#: One session's assistant messages (the LEAD's), filtered in SQL.
+_SESSION_ASSISTANT_MESSAGES_SQL = (
+    "SELECT time_created, session_id, data FROM message "
+    "WHERE json_extract(data, '$.role') = 'assistant' "
+    "AND session_id = ? "
     "ORDER BY time_created ASC, rowid ASC"
 )
 
@@ -532,8 +583,13 @@ def _paused_ms(
     return booked, total
 
 
-def _session_messages(session_db: Path) -> list[tuple[Any, ...]] | None:
-    """Every assistant message as ``(time_created, data)``; None if unreadable.
+def _session_messages(
+    session_db: Path, session_id: str | None = None
+) -> list[tuple[Any, ...]] | None:
+    """Every assistant message as ``(time_created, session_id, data)``.
+
+    None when the DB is unreadable. ``session_id`` filters to ONE session (the
+    LEAD's) in SQL; omitted reads every session.
 
     Opened ``mode=ro`` through the URI, never ``immutable=1`` and never
     ``-readonly``: the export's last writes can still be sitting in its WAL tail,
@@ -547,7 +603,9 @@ def _session_messages(session_db: Path) -> list[tuple[Any, ...]] | None:
     except sqlite3.Error:
         return None
     try:
-        return conn.execute(_ASSISTANT_MESSAGES_SQL).fetchall()
+        if session_id is None:
+            return conn.execute(_ASSISTANT_MESSAGES_SQL).fetchall()
+        return conn.execute(_SESSION_ASSISTANT_MESSAGES_SQL, (session_id,)).fetchall()
     except sqlite3.Error:
         return None
     finally:
@@ -580,20 +638,45 @@ class _PhaseTotals:
     report ``cache_write_tokens: 0`` for every message it took — that zero is
     observed and is KEPT, which is precisely why absence has to be an empty dict
     at this level and not a zero-filled one.
+
+    TOKENS ARE WHOLE-DB; TURNS, COMPACTIONS AND CONTEXT PEAK ARE THE LEAD'S.
+    The billed token sums stay across every session (a helper's spend is part of
+    the run's total), so the flat token fields keep their old meaning. The
+    per-session counters count only the lead's messages; the helpers' own
+    aggregate is carried apart (``helper_*``) and emitted under ``helpers``.
+
+    THE SAME REQUESTS ARE ALSO SPLIT TWO ADDITIVE WAYS — BY AGENT AND BY MODEL.
+    Every message absorbed into the flat sums is attributed once to an agent
+    (``lead`` or ``helper:<session_id>``) and, when a model name was observed,
+    to that model (``data.modelID``/``data.model``/``data.providerID``, else the
+    cell's lead model). The two splits are views of the same requests: neither
+    changes the flat fields nor each other, and the run total still counts every
+    request exactly once.
     """
 
     __slots__ = (
+        "_agents",
+        "_models",
         "cache_read_tokens",
         "cache_write_tokens",
         "compactions",
         "context_peak",
+        "helper_cache_read_tokens",
+        "helper_cache_write_tokens",
+        "helper_input_tokens",
+        "helper_output_tokens",
+        "helper_reasoning_tokens",
+        "helper_seen",
+        "helper_turns",
         "input_tokens",
+        "lead_model",
         "output_tokens",
         "reasoning_tokens",
         "turns",
     )
 
-    def __init__(self) -> None:
+    def __init__(self, *, lead_model: str | None = None) -> None:
+        self.lead_model = lead_model
         self.input_tokens = 0
         self.output_tokens = 0
         self.reasoning_tokens = 0
@@ -602,32 +685,154 @@ class _PhaseTotals:
         self.turns = 0
         self.compactions = 0
         self.context_peak: int | None = None
+        self.helper_input_tokens = 0
+        self.helper_output_tokens = 0
+        self.helper_reasoning_tokens = 0
+        self.helper_cache_read_tokens = 0
+        self.helper_cache_write_tokens = 0
+        self.helper_seen = False
+        self.helper_turns = 0
+        self._agents: dict[str, dict[str, Any]] = {}
+        self._models: dict[str, dict[str, Any]] = {}
 
     def absorbed(self) -> bool:
         """Whether any message was attributed to this phase."""
-        return bool(self.turns or self.compactions)
+        return bool(
+            self.turns
+            or self.compactions
+            or self.helper_seen
+            or self.input_tokens
+            or self.output_tokens
+            or self.reasoning_tokens
+            or self.cache_read_tokens
+            or self.cache_write_tokens
+        )
 
-    def absorb(self, message: Mapping[str, Any], *, compaction: bool) -> None:
-        """Fold one assistant message in, compaction or turn as the DB says."""
+    @staticmethod
+    def _tokens_of(
+        message: Mapping[str, Any],
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
         tokens = message.get("tokens")
         tokens = tokens if isinstance(tokens, dict) else {}
         cache = tokens.get("cache")
         cache = cache if isinstance(cache, dict) else {}
-        self.input_tokens += _count(tokens.get("input"))
-        self.output_tokens += _count(tokens.get("output"))
-        self.reasoning_tokens += _count(tokens.get("reasoning"))
-        self.cache_read_tokens += _count(cache.get("read"))
-        self.cache_write_tokens += _count(cache.get("write"))
+        return tokens, cache
+
+    @staticmethod
+    def model_of(message: Mapping[str, Any]) -> str | None:
+        """The model a message names in its own JSON, or ``None`` when silent."""
+        for field in _MESSAGE_MODEL_FIELDS:
+            value = message.get(field)
+            if isinstance(value, str) and value:
+                return value
+        return None
+
+    def _agent_entry(self, agent: str, model: str | None) -> dict[str, Any]:
+        entry = self._agents.get(agent)
+        if entry is None:
+            entry = {
+                "model": None,
+                "input_tokens": 0,
+                "output_tokens": 0,
+                "reasoning_tokens": 0,
+                "cache_read_tokens": 0,
+                "cache_write_tokens": 0,
+                "turns": 0,
+            }
+            self._agents[agent] = entry
+        if entry["model"] is None and model is not None:
+            entry["model"] = model
+        return entry
+
+    def _model_entry(self, model: str, agent: str) -> dict[str, Any]:
+        entry = self._models.get(model)
+        if entry is None:
+            entry = {
+                "input_tokens": 0,
+                "output_tokens": 0,
+                "reasoning_tokens": 0,
+                "cache_read_tokens": 0,
+                "cache_write_tokens": 0,
+                "turns": 0,
+                "agents": set(),
+                "price": None,
+            }
+            self._models[model] = entry
+        entry["agents"].add(agent)
+        return entry
+
+    def absorb_tokens(
+        self,
+        message: Mapping[str, Any],
+        *,
+        agent: str = "lead",
+        compaction: bool = False,
+    ) -> None:
+        """Add one message's token counts to the WHOLE-DB sums (every session).
+
+        The same five counts are ALSO folded once into the message's agent
+        (``lead`` or ``helper:<session_id>``) and once into its model (the
+        message's own model field, else ``lead_model``; omitted when neither
+        names one). ``compaction`` is a compaction, not a turn, so it never
+        increments either split's ``turns``.
+        """
+        tokens, cache = self._tokens_of(message)
+        input_tokens = _count(tokens.get("input"))
+        output_tokens = _count(tokens.get("output"))
+        reasoning_tokens = _count(tokens.get("reasoning"))
+        cache_read_tokens = _count(cache.get("read"))
+        cache_write_tokens = _count(cache.get("write"))
+        self.input_tokens += input_tokens
+        self.output_tokens += output_tokens
+        self.reasoning_tokens += reasoning_tokens
+        self.cache_read_tokens += cache_read_tokens
+        self.cache_write_tokens += cache_write_tokens
+        model = self.model_of(message) or self.lead_model
+        agent_entry = self._agent_entry(agent, model)
+        counts = {
+            "input_tokens": input_tokens,
+            "output_tokens": output_tokens,
+            "reasoning_tokens": reasoning_tokens,
+            "cache_read_tokens": cache_read_tokens,
+            "cache_write_tokens": cache_write_tokens,
+        }
+        for field, value in counts.items():
+            agent_entry[field] += value
+        if not compaction:
+            agent_entry["turns"] += 1
+        if model is None:
+            return
+        model_entry = self._model_entry(model, agent)
+        for field, value in counts.items():
+            model_entry[field] += value
+        if not compaction:
+            model_entry["turns"] += 1
+
+    def absorb_lead(self, message: Mapping[str, Any], *, compaction: bool) -> None:
+        """Fold the LEAD's assistant message in: turns, compactions and peak."""
         if compaction:
             self.compactions += 1
         else:
             self.turns += 1
+        tokens, _cache = self._tokens_of(message)
         # The same size opencode's own out-of-room check compares
         # (harness/context_budget.py): 0 for an aborted request, so a request
         # that reported nothing never becomes a peak of zero.
         size = message_context_tokens({"tokens": tokens})
         if size > 0 and (self.context_peak is None or size > self.context_peak):
             self.context_peak = size
+
+    def absorb_helper(self, message: Mapping[str, Any], *, compaction: bool) -> None:
+        """Fold a HELPER's message into the helpers' aggregate, apart from the lead."""
+        tokens, cache = self._tokens_of(message)
+        self.helper_seen = True
+        self.helper_input_tokens += _count(tokens.get("input"))
+        self.helper_output_tokens += _count(tokens.get("output"))
+        self.helper_reasoning_tokens += _count(tokens.get("reasoning"))
+        self.helper_cache_read_tokens += _count(cache.get("read"))
+        self.helper_cache_write_tokens += _count(cache.get("write"))
+        if not compaction:
+            self.helper_turns += 1
 
     def to_dict(self) -> dict[str, Any]:
         """Observed fields only; ``{}`` when the phase took no message."""
@@ -644,6 +849,41 @@ class _PhaseTotals:
         }
         if self.context_peak is not None:
             observed["context_peak"] = self.context_peak
+        if self.helper_seen:
+            observed["helpers"] = {
+                "input_tokens": self.helper_input_tokens,
+                "output_tokens": self.helper_output_tokens,
+                "reasoning_tokens": self.helper_reasoning_tokens,
+                "cache_read_tokens": self.helper_cache_read_tokens,
+                "cache_write_tokens": self.helper_cache_write_tokens,
+                "turns": self.helper_turns,
+            }
+        observed["agents"] = {
+            agent: {
+                "model": entry["model"],
+                "input_tokens": entry["input_tokens"],
+                "output_tokens": entry["output_tokens"],
+                "reasoning_tokens": entry["reasoning_tokens"],
+                "cache_read_tokens": entry["cache_read_tokens"],
+                "cache_write_tokens": entry["cache_write_tokens"],
+                "turns": entry["turns"],
+            }
+            for agent, entry in self._agents.items()
+        }
+        if self._models:
+            observed["models"] = {
+                model: {
+                    "input_tokens": entry["input_tokens"],
+                    "output_tokens": entry["output_tokens"],
+                    "reasoning_tokens": entry["reasoning_tokens"],
+                    "cache_read_tokens": entry["cache_read_tokens"],
+                    "cache_write_tokens": entry["cache_write_tokens"],
+                    "turns": entry["turns"],
+                    "agents": len(entry["agents"]),
+                    "price": entry["price"],
+                }
+                for model, entry in self._models.items()
+            }
         return observed
 
 
@@ -662,30 +902,93 @@ def _bucket_at(spans: list[_PhaseSpan], ms: int) -> tuple[int, str] | None:
 
 
 def _db_phase_totals(
-    session_db: Path, spans: list[_PhaseSpan]
+    session_db: Path,
+    spans: list[_PhaseSpan],
+    lead_session_id: str | None = None,
+    lead_model: str | None = None,
 ) -> dict[tuple[int, str], _PhaseTotals]:
     """Per ``(phase index, kind)`` totals, attributed by the labelled windows.
 
     An unreadable DB yields an EMPTY mapping: every bucket then carries no
     token, turn or compaction key at all, which is the honest encoding of a
     session that was never exported.
+
+    ``lead_session_id`` names the LEAD's session (``cell.start.session_id``):
+    token sums stay across EVERY session (helpers are billed into the run's
+    total, so ``cost`` still means what it meant), while turns, compactions and
+    context peak are the lead's alone and the helpers' aggregate is carried
+    apart under ``helpers``. When the id is None — a legacy cell that predates
+    ``cell.start.session_id``, or a stream whose start could not be read — the
+    WHOLE DB is read as the lead, the pre-helpers behaviour, so nothing silently
+    reads zero. That is the ONLY case that does not filter.
+
+    ``lead_model`` (``cell.start.model``) is the model a message belongs to when
+    its own JSON names none; it only labels the additive ``agents``/``models``
+    splits, never the flat sums.
     """
     totals: dict[tuple[int, str], _PhaseTotals] = {}
-    rows = _session_messages(session_db)
-    if rows is None:
+
+    def bucket_totals(bucket: tuple[int, str]) -> _PhaseTotals:
+        return totals.setdefault(bucket, _PhaseTotals(lead_model=lead_model))
+
+    all_rows = _session_messages(session_db)
+    if all_rows is None:
         return totals
-    # The DB's own receipt for a COMPLETED compaction: a message whose
-    # time_created is one of these is a compaction, not a turn. Anything else
-    # (a killed compaction still flagged summary, a plain turn) counts as turns.
-    stamps = compaction_timestamps(session_db)
-    compactions = frozenset(stamps or ())
-    for time_created, raw in rows:
+    if lead_session_id is not None:
+        lead_rows = _session_messages(session_db, lead_session_id)
+        if lead_rows is None:
+            return totals
+        # The DB's own receipt for a COMPLETED compaction: a message whose
+        # time_created is one of these is a compaction, not a turn. Anything
+        # else (a killed compaction still flagged summary, a plain turn) counts
+        # as turns. Read for the LEAD's session only, so a helper's compaction
+        # is never the lead's.
+        lead_stamps = compaction_timestamps(session_db, session_id=lead_session_id)
+        all_stamps = compaction_timestamps(session_db)
+    else:
+        # LEGACY DEGRADE: no lead session id was published. Read the whole DB as
+        # the lead (pre-helpers meaning of every counter), never zero.
+        lead_rows = all_rows
+        lead_stamps = compaction_timestamps(session_db)
+        all_stamps = lead_stamps
+    lead_compactions = frozenset(lead_stamps or ())
+    all_compactions = frozenset(all_stamps or ())
+    for time_created, session_id, raw in all_rows:
+        stamp = _count(time_created)
+        bucket = _bucket_at(spans, stamp)
+        if bucket is None:
+            continue
+        if (
+            lead_session_id is None
+            or session_id is None
+            or session_id == lead_session_id
+        ):
+            agent = "lead"
+            compaction = stamp in lead_compactions
+        else:
+            agent = f"helper:{session_id}"
+            compaction = stamp in all_compactions
+        bucket_totals(bucket).absorb_tokens(
+            _json_object(raw), agent=agent, compaction=compaction
+        )
+    for time_created, _session_id, raw in lead_rows:
         bucket = _bucket_at(spans, _count(time_created))
         if bucket is None:
             continue
-        totals.setdefault(bucket, _PhaseTotals()).absorb(
-            _json_object(raw), compaction=_count(time_created) in compactions
+        bucket_totals(bucket).absorb_lead(
+            _json_object(raw), compaction=_count(time_created) in lead_compactions
         )
+    if lead_session_id is not None:
+        for time_created, session_id, raw in all_rows:
+            if session_id is None or session_id == lead_session_id:
+                continue
+            bucket = _bucket_at(spans, _count(time_created))
+            if bucket is None:
+                continue
+            bucket_totals(bucket).absorb_helper(
+                _json_object(raw),
+                compaction=_count(time_created) in all_compactions,
+            )
     return totals
 
 
@@ -720,6 +1023,57 @@ def _total_phase(*phases: Mapping[str, Any]) -> dict[str, Any]:
         values = [phase[field] for phase in phases if field in phase]
         if values:
             total[field] = sum(values)
+    helper_parts = [phase["helpers"] for phase in phases if "helpers" in phase]
+    if helper_parts:
+        helpers: dict[str, Any] = {}
+        for field in _HELPER_ADDITIVE_FIELDS:
+            values = [part[field] for part in helper_parts if field in part]
+            if values:
+                helpers[field] = sum(values)
+        if helpers:
+            total["helpers"] = helpers
+    agent_parts: dict[str, list[Mapping[str, Any]]] = {}
+    model_parts: dict[str, list[Mapping[str, Any]]] = {}
+    model_agents: dict[str, set[str]] = {}
+    for phase in phases:
+        for agent, part in (phase.get("agents") or {}).items():
+            if not isinstance(part, Mapping):
+                continue
+            agent_parts.setdefault(agent, []).append(part)
+            model = part.get("model")
+            if isinstance(model, str) and model:
+                model_agents.setdefault(model, set()).add(agent)
+        for model, part in (phase.get("models") or {}).items():
+            if isinstance(part, Mapping):
+                model_parts.setdefault(model, []).append(part)
+    if agent_parts:
+        agents: dict[str, Any] = {}
+        for agent, parts in agent_parts.items():
+            entry: dict[str, Any] = {"model": None}
+            for part in parts:
+                candidate = part.get("model")
+                if entry["model"] is None and isinstance(candidate, str):
+                    entry["model"] = candidate
+            for field in _AGENT_ADDITIVE_FIELDS:
+                entry[field] = sum(int(part.get(field) or 0) for part in parts)
+            agents[agent] = entry
+        total["agents"] = agents
+    if model_parts:
+        models: dict[str, Any] = {}
+        for model, parts in model_parts.items():
+            entry = {
+                field: sum(int(part.get(field) or 0) for part in parts)
+                for field in _MODEL_ADDITIVE_FIELDS
+            }
+            # Agents are a UNION across buckets, never a sum: the same agent
+            # working on one model in build and in troubleshooting is ONE agent.
+            entry["agents"] = max(
+                len(model_agents.get(model, ())),
+                max(int(part.get("agents") or 0) for part in parts),
+            )
+            entry["price"] = None
+            models[model] = entry
+        total["models"] = models
     peaks = [phase["context_peak"] for phase in phases if "context_peak" in phase]
     if peaks:
         total["context_peak"] = max(peaks)
@@ -825,7 +1179,21 @@ def derive_cost_from_disk(run_dir: Path) -> dict[str, Any]:
     timeline = _timeline(events)
     spans = _phase_spans(labels, timeline.end_ms)
     booked, paused_ms = _paused_ms(spans, timeline.pauses)
-    totals = _db_phase_totals(run_dir / _SESSION_DB_PATH, spans)
+    # The lead's own session id, as `cell.start` published it (runner.py). With
+    # helpers, only this session's turns/compactions/peak are the lead's; the
+    # token sums stay across every session. None on a legacy cell degrades to
+    # the whole DB inside `_db_phase_totals`.
+    lead_session_id = _first_text(events, "cell.start", "session_id")
+    # The cell's lead model, as `cell.start` published it: a message whose own
+    # JSON names no model is attributed to THIS model (and to no model at all
+    # when even this is absent — never a fabricated name).
+    lead_model = _first_text(events, "cell.start", "model")
+    totals = _db_phase_totals(
+        run_dir / _SESSION_DB_PATH,
+        spans,
+        lead_session_id=lead_session_id,
+        lead_model=lead_model,
+    )
     slices = _grade_slices(labels.attempts, _attempt_report_indices(run_dir))
 
     by_phase: dict[str, Any] = {}

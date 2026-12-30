@@ -13,12 +13,12 @@ from harness.adapters import opencode_harness
 from harness.adapters.opencode_harness import OpencodeHarness
 from harness.context_budget import OPENCODE_OUTPUT_TOKEN_CAP
 from harness.harness_contract import (
-    SelfCompaction,
-    TurnSizeMissing,
     SELF_REPORTED,
     CompactResult,
     Context,
     Ended,
+    SelfCompaction,
+    TurnSizeMissing,
 )
 from harness.serve_client import ServeClientError
 
@@ -34,6 +34,8 @@ class FakeServeClient:
     def __init__(self, messages=None):
         self.messages = [] if messages is None else messages
         self.busy = False
+        self.helper_busy = False
+        self.children_result: list = []
         self.health_result = {"healthy": True, "version": "1.18.20"}
         self.providers_result = {
             "providers": [
@@ -67,6 +69,12 @@ class FakeServeClient:
 
     def session_busy(self, session_id: str) -> bool:
         return self.busy
+
+    def children(self, session_id: str) -> list:
+        return list(self.children_result)
+
+    def family_busy(self, lead_id: str, *, helper_ids=None) -> bool:
+        return self.busy or self.helper_busy
 
     def create_session(self, title: str | None = None) -> str:
         self.created.append(title)

@@ -21,8 +21,10 @@ export function groupTuiSubscribers(clients) {
     if (res.benchWantsTui !== true) continue;
     // Its board frame is not written yet (routes/board.mjs); frames wait for it.
     if (res.benchBoardSent === false) continue;
-    const key = res.benchTuiCell || null;
-    if (key === null) continue;
+    const cell = res.benchTuiCell || null;
+    if (cell === null) continue;
+    const helper = res.benchTuiHelper || null;
+    const key = helper ? `${cell}::${helper}` : cell;
     const subs = groups.get(key);
     if (subs) subs.push(res);
     else groups.set(key, [res]);
@@ -65,7 +67,10 @@ async function pushTuiGroup(base, runId, subs) {
   if (memo.inFlight) return;
   memo.inFlight = true;
   try {
-    const url = `${base}/api/tui?cell=${encodeURIComponent(runId)}`;
+    const sub = subs[0];
+    const cell = sub.benchTuiCell;
+    const helper = sub.benchTuiHelper || null;
+    const url = `${base}/api/tui?cell=${encodeURIComponent(cell)}${helper ? `&helper=${encodeURIComponent(helper)}` : ""}`;
     const res = await fetch(url, {
       signal: AbortSignal.timeout(2000),
       headers: { accept: "application/json" },

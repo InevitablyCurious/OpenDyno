@@ -133,6 +133,14 @@ export function emptyBoard() {
         cache_read: null,
         cache_write: null,
       },
+      // The helpers' token share, apart from `tokens` (which stays whole-DB:
+      // lead + helpers). Null when the cell had no helpers.
+      helpers: null,
+      // Per-model token totals from cost.json `phases.total.models`: a dict of
+      // model -> {input_tokens, output_tokens, reasoning_tokens,
+      // cache_read_tokens, cache_write_tokens, turns, agents, price}, same five
+      // categories as `tokens`. Null when the stamp carries no breakdown.
+      models: null,
       // stalled and failed come only from the control plane's /api/run verdict (via
       // reconcileRunLiveness); no source derives them.
       state: null,

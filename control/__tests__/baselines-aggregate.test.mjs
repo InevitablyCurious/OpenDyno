@@ -40,14 +40,16 @@ async function writeCell(root, dir, { model = "m-a", status = STATUS(), values =
   return d;
 }
 
-// The 14-input fingerprint fixture, minus every input that comes after
-// `worker_image` — the shape a cell recorded before the newer inputs existed.
+// The fingerprint fixture before the newer inputs existed, minus every input
+// that comes after `worker_image` — the shape a cell recorded before the newer
+// inputs existed.
 const PRE_STANDARD_FP = {
   chunk_plan_hash: FIXTURE_FP.chunk_plan_hash,
   grader_hash: FIXTURE_FP.grader_hash,
   model: FIXTURE_FP.model,
   challenge: FIXTURE_FP.challenge,
   compaction: FIXTURE_FP.compaction,
+  helpers: FIXTURE_FP.helpers,
   scaffold_hash: FIXTURE_FP.scaffold_hash,
   golden_hash: FIXTURE_FP.golden_hash,
   worker_image: FIXTURE_FP.worker_image,

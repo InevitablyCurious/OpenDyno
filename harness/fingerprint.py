@@ -38,9 +38,10 @@ import json
 import logging
 import os
 import subprocess
-from datetime import datetime, timezone
+from collections.abc import Mapping
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
 FILENAME = "fingerprint.json"
 SCHEMA_VERSION = 1
@@ -94,6 +95,7 @@ def git_status_dirty(repo_root: Path) -> bool:
         capture_output=True,
         text=True,
         timeout=10,
+        check=False,
     )
     if completed.returncode != 0:
         raise RuntimeError(
@@ -116,6 +118,11 @@ def cell_fingerprint(
     worker_source_digest: str | None = None,
     harness: str | None = None,
     grader_image: dict[str, str] | None = None,
+    helpers: int | None = None,
+    helper_kind: str | None = None,
+    helper_levels: int | None = None,
+    allowed_models: tuple[str, ...] | None = None,
+    harness_version: str | None = None,
 ) -> dict[str, Any]:
     """The fingerprint inputs, keyed exactly as control/batch.mjs FINGERPRINT_INPUTS.
 
@@ -129,6 +136,14 @@ def cell_fingerprint(
 
     ``compaction`` is the value in force plus window — the string
     ``"new phases, and above 70% of 262144"``, or ``"off"`` — recorded verbatim.
+    ``helpers`` is the helpers setting in force (the whole number 1–8) when
+    helpers are on; off (None) leaves the key out, so a helpers-off fingerprint
+    is byte-identical to a run before the setting existed.
+
+    ``helper_kind``, ``helper_levels``, ``allowed_models`` (written as the
+    sorted-comma ``helper_models``) and ``harness_version`` are helpers-on only:
+    each is appended only when ``helpers`` is not None and the value is not
+    None, so a helpers-off fingerprint stays byte-identical.
     """
     task_dir = Path(task_dir)
     values: dict[str, Any] = {
@@ -159,6 +174,16 @@ def cell_fingerprint(
         values["harness"] = str(harness)
     if grader_image is not None:
         values["grader_image"] = dict(grader_image)
+    if helpers is not None:
+        values["helpers"] = str(helpers)
+    if helpers is not None and helper_kind is not None:
+        values["helper_kind"] = str(helper_kind)
+    if helpers is not None and helper_levels is not None:
+        values["helper_levels"] = str(helper_levels)
+    if helpers is not None and allowed_models is not None:
+        values["helper_models"] = ",".join(sorted(allowed_models))
+    if helpers is not None and harness_version is not None:
+        values["harness_version"] = str(harness_version)
     return values
 
 
@@ -170,7 +195,7 @@ def write_cell_fingerprint(cell_dir: Path, values: Mapping[str, Any]) -> Path:
     tmp = cell_dir / f"{FILENAME}.{os.getpid()}.tmp"
     record = {
         "schema_version": SCHEMA_VERSION,
-        "recorded_at": datetime.now(timezone.utc).isoformat(),
+        "recorded_at": datetime.now(UTC).isoformat(),
         "values": dict(values),
     }
     tmp.write_text(

@@ -400,3 +400,166 @@ test("TIMELINE: how a run ended is carried as the harness said it; no stream is 
     assert.deepEqual([t.outcome, t.ended - t.started, t.end], ["stopped", 50000, 50]);
   });
 });
+
+// ── helpers ──────────────────────────────────────────────────────────────────
+
+/** One helper line as the harness writes it: `session_id` is the LEAD's, null fields are absent. */
+const helper = (s, h = "ses_h1", more = {}) => ({
+  kind: "helper", ts: at(s), session_id: "ses_a", helper_id: h, round: 1,
+  name: "Write the rules", agent: "general", state: "working", started_at: at(s), ...more,
+});
+
+test("HELPERS: a finished helper folds to one whole shape", async () => {
+  await withRun(async (r) => {
+    await r.live([...START,
+      helper(10, "ses_h1", { used: 5000, size: 100000, lead_waiting: true }),
+      helper(20, "ses_h1", { started_at: at(10), state: "finished", ended_at: at(20), used: 8000, size: 100000, lead_waiting: false })]);
+    const t = await r.timeline();
+    assert.deepEqual(t.helpers, [{
+      id: "ses_h1", by: null, name: "Write the rules", kind: "general",
+      model: null, level: null,
+      spans: [{ from: 10, to: 20 }], state: "finished", now: 8, most: 8, why: null,
+    }]);
+    assert.equal(t.lead_waiting, false);
+  });
+});
+
+test("HELPERS: a working helper has no end, and now is of its own size, not the lead's window", async () => {
+  await withRun(async (r) => {
+    await r.print({ compaction: "70% of 1000" });
+    await r.live([...START, helper(10, "ses_h1", { used: 4000, size: 10000 })]);
+    const t = await r.timeline();
+    const h = t.helpers[0];
+    assert.deepEqual(h.spans, [{ from: 10, to: null }]);
+    assert.deepEqual([h.state, h.now, h.most, h.why], ["working", 40, 40, null]);
+    assert.equal(h.window, undefined, "a helper has no window of the lead's");
+  });
+});
+
+test("HELPERS: rounds are spans oldest first, and most is the highest share seen in any of them", async () => {
+  await withRun(async (r) => {
+    await r.live([...START,
+      helper(10, "ses_h1", { used: 40000, size: 100000 }),
+      helper(20, "ses_h1", { started_at: at(10), state: "finished", ended_at: at(20), used: 50000, size: 100000 }),
+      helper(30, "ses_h1", { round: 2, used: 7000, size: 100000 })]);
+    const t = await r.timeline();
+    const h = t.helpers[0];
+    assert.deepEqual(h.spans, [{ from: 10, to: 20 }, { from: 30, to: null }]);
+    assert.deepEqual([h.state, h.now, h.most], ["working", 7, 50]);
+  });
+});
+
+test("HELPERS: an errored helper says its state and its error word as they were written", async () => {
+  await withRun(async (r) => {
+    await r.live([...START,
+      helper(10, "ses_h1", { used: 2000, size: 10000, state: "error", ended_at: at(12), error: "timed out after 600 s" })]);
+    const h = (await r.timeline()).helpers[0];
+    assert.deepEqual([h.state, h.why, h.now, h.most], ["error", "timed out after 600 s", 20, 20]);
+    assert.deepEqual(h.spans, [{ from: 10, to: 12 }]);
+    // A later line that states no error has none: the line is the whole truth.
+    await r.live([helper(15, "ses_h1", { started_at: at(10), state: "aborted", ended_at: at(15), used: 2000, size: 10000 })]);
+    assert.deepEqual([(await r.timeline()).helpers[0].state, (await r.timeline()).helpers[0].why], ["aborted", null]);
+  });
+});
+
+test("HELPERS: used or size unknown leaves now and most unsaid, never zero", async () => {
+  await withRun(async (r) => {
+    await r.live([...START,
+      helper(10, "ses_h1", { state: "finished", ended_at: at(20) }),
+      helper(25, "ses_h2", { state: "finished", ended_at: at(30), used: 5000 }),
+      helper(35, "ses_h3", { state: "finished", ended_at: at(40), used: 5000, size: 0 })]);
+    const t = await r.timeline();
+    assert.deepEqual(t.helpers.map((h) => [h.id, h.now, h.most]), [["ses_h1", null, null], ["ses_h2", null, null], ["ses_h3", null, null]]);
+  });
+});
+
+test("HELPERS: lead_waiting is true, false, or unsaid — from a helper line or a heartbeat", async () => {
+  await withRun(async (r) => {
+    await r.live([...START, phase(0, 1, "build")]);
+    assert.equal((await r.timeline()).lead_waiting, null, "nobody said");
+    await r.live([helper(10, "ses_h1", { lead_waiting: true })]);
+    assert.equal((await r.timeline()).lead_waiting, true);
+    await r.live([{ kind: "heartbeat", ts: at(12), lead_waiting: false }]);
+    assert.equal((await r.timeline()).lead_waiting, false);
+    await r.live([{ kind: "heartbeat", ts: at(14) }]);
+    assert.equal((await r.timeline()).lead_waiting, false, "a beat that does not say keeps the last word");
+    await r.live([helper(16, "ses_h1", { started_at: at(10), state: "finished", ended_at: at(16), lead_waiting: true })]);
+    assert.equal((await r.timeline()).lead_waiting, true);
+  });
+  await withRun(async (r) => {
+    await r.live([...START, { kind: "heartbeat", ts: at(12) }]);
+    assert.equal((await r.timeline()).lead_waiting, null, "a run that says nothing of it is unsaid");
+  });
+});
+
+test("HELPERS: a run with no helpers has an empty list and an unsaid lead_waiting", async () => {
+  await withRun(async (r) => {
+    await r.live([...START, phase(0, 1, "build"), grade(60, 1, "build", 0)]);
+    const t = await r.timeline();
+    assert.deepEqual(t.helpers, []);
+    assert.equal(t.lead_waiting, null);
+  });
+});
+
+test("HELPERS: by names the parent only when it is another helper, and helpers stand oldest first", async () => {
+  await withRun(async (r) => {
+    await r.live([...START,
+      helper(40, "ses_h2", { name: "Check the rules", parent_id: "ses_h1", used: 1000, size: 10000 }),
+      helper(10, "ses_h1", { parent_id: "ses_a", used: 1000, size: 10000 }),
+      helper(20, "ses_h3", { name: "Third" })]);
+    const t = await r.timeline();
+    assert.deepEqual(t.helpers.map((h) => [h.id, h.by, h.name]), [
+      ["ses_h1", null, "Write the rules"], ["ses_h3", null, "Third"], ["ses_h2", "ses_h1", "Check the rules"],
+    ]);
+  });
+});
+
+test("HELPERS: model and level are carried from the helper line, null when unsaid", async () => {
+  await withRun(async (r) => {
+    await r.live([...START,
+      helper(10, "ses_h1", { model: "deepseek/deepseek-v4.1-flash", level: 1, used: 1000, size: 10000 }),
+      helper(20, "ses_h2", { parent_id: "ses_h1", model: "glm-5", level: 2, used: 1000, size: 10000 })]);
+    const t = await r.timeline();
+    assert.deepEqual(t.helpers.map((h) => [h.id, h.model, h.level]), [
+      ["ses_h1", "deepseek/deepseek-v4.1-flash", 1],
+      ["ses_h2", "glm-5", 2],
+    ]);
+  });
+});
+
+test("HELPERS: a helper_id is never a lead session — its steps, tries and phases stay its own", async () => {
+  await withRun(async (r) => {
+    await r.print({ compaction: "70% of 1000" });
+    await r.live([...START, phase(0, 1, "build"), helper(10, "ses_h1", { used: 5000, size: 100000 })]);
+    await r.steps(step(5, 20, 90, 150, "ses_h1"));
+    let t = await r.timeline();
+    assert.deepEqual(t.context, [], "a helper's session is not the lead's");
+    assert.deepEqual(t.tries, []);
+    assert.deepEqual(t.phases.map((p) => p.n), [1], "only the lead's phases");
+    assert.deepEqual(t.helpers.map((h) => h.id), ["ses_h1"], "the helper still folds, as a helper");
+    await r.steps(step(30, 40, 100, 200));
+    t = await r.timeline();
+    assert.deepEqual(t.context, [[30, 10], [40, 20]], "the lead's own steps still fold");
+  });
+});
+
+test("RESUMED: the helpers of the run before stand in front of this run's own", async () => {
+  await withRuns(async ({ write, read, save }) => {
+    const firstHelpers = [
+      helper(100, "ses_h1", { used: 1000, size: 10000 }),
+      helper(200, "ses_h1", { started_at: at(100), state: "finished", ended_at: at(200), used: 2000, size: 10000, lead_waiting: true }),
+    ];
+    await write("1700000000", [...FIRST.slice(0, -1), ...firstHelpers, FIRST.at(-1)], { steps: FIRST_STEPS });
+    const againHelpers = [
+      helper(4040, "ses_h2", { session_id: "ses_b", used: 3000, size: 10000 }),
+      helper(4060, "ses_h2", { session_id: "ses_b", started_at: at(4040), state: "finished", ended_at: at(4060), used: 3000, size: 10000 }),
+    ];
+    await write("1700004000", [...AGAIN, ...againHelpers], { from: save("1700000000", "cp-03"), attempt: 3, steps: step(4040, 4120, 50, 150, "ses_b") });
+    const t = await read("1700004000");
+    assert.deepEqual(t.helpers, [
+      { id: "ses_h1", by: null, name: "Write the rules", kind: "general", model: null, level: null, spans: [{ from: 100, to: 200 }], state: "finished", now: 20, most: 20, why: null },
+      { id: "ses_h2", by: null, name: "Write the rules", kind: "general", model: null, level: null, spans: [{ from: 310, to: 330 }], state: "finished", now: 30, most: 30, why: null },
+    ]);
+    assert.equal(t.lead_waiting, null, "the run before's lead_waiting is not this run's");
+  });
+});

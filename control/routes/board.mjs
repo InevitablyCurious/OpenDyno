@@ -146,6 +146,9 @@ export const routes = [
       // Which cell this client mirrors; the TUI fast path (board/lib/tui.mjs)
       // fetches and pushes that cell's frames to it — and only to it.
       res.benchTuiCell = url.searchParams.get("cell") || null;
+      // Which helper stream this client mirrors, if any (`?helper=<id>`); null
+      // mirrors the lead's own session.
+      res.benchTuiHelper = url.searchParams.get("helper") || null;
 
       try {
         const board = await getBoard(cfg);

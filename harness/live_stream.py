@@ -83,6 +83,8 @@ __all__ = [
     "ENV_NOTICES",
     "run_notice",
     "CORE_KINDS",
+    "HELPER_FIELDS",
+    "HELPER_STATES",
     "NOTICE_SOURCES",
     "NOTICE_LEVELS",
     "LiveStream",
@@ -145,10 +147,56 @@ CORE_KINDS = (
     "notice",  # a PROCESS reporting something it did or something done to it
     "compaction",  # written when the compaction is over: who ∈ {"opendyno","harness"}, status ∈ {"done","failed"}, size_before (tokens, an int), line (whole-number percentage int when the rule is on, null when off — the key is ALWAYS present), duration_ms (int ≥ 0)
     "turn.tokens",  # one completed turn's token DELTA + session cumulative
+    "helper",  # one helper round's whole-truth line — written at round start, on state/used/size change, and at end; `session_id` is ALWAYS the lead's, the helper's own id lives in `helper_id`
     "piece.commit",  # a piece turn's worktree was committed (model or harness)
     "piece.good",  # a piece phase passed and was tagged/snapshotted good
     "piece.rollback",  # a piece phase broke an earlier one and rolled back
 )
+
+#: THE ``helper`` RECORD. One line per helper ROUND (a helper may be started again
+#: with the same id, and each start is a new round): written at round start, when
+#: ``state``/``used``/``size`` changes, and at end. Each line is the WHOLE TRUTH
+#: about that round, never a difference — the newest line wins, so a lost line is
+#: healed by the next. Callers write it with ``stream.emit("helper", ...)``; the
+#: cell's emit convention adds ``run_id`` and ``cell_seq`` like every other core
+#: kind.
+#:
+#:   session_id    the LEAD's session id, NEVER the helper's (a reader would
+#:                 otherwise take the helper for one of the run's own sessions)
+#:   helper_id     the helper's own id
+#:   round         integer, 1 for the first round of this helper
+#:   parent_id     id of who started it, or null for the lead's own helper
+#:   name          its task in a few words (<= 60 chars, cut never reworded)
+#:   agent         the harness's word for the type of helper (e.g. "general")
+#:   model         the model that answered this helper's newest request, as the
+#:                 harness reported it; null = unknown
+#:   state         "working" | "finished" | "error" | "aborted" | "unknown"
+#:   started_at    epoch ms
+#:   ended_at      epoch ms, null while working
+#:   used          tokens of the newest completed request, or null
+#:   size          full context window in tokens, or null
+#:   error         why it failed, or null
+#:   lead_waiting  bool: is the lead waiting for its helpers right now
+#:
+#: What is not known is null (dropped by ``emit``), never 0 and never a guess.
+#: No task text beyond ``name`` and no answer text.
+HELPER_FIELDS = (
+    "session_id",
+    "helper_id",
+    "round",
+    "parent_id",
+    "name",
+    "agent",
+    "model",
+    "state",
+    "started_at",
+    "ended_at",
+    "used",
+    "size",
+    "error",
+    "lead_waiting",
+)
+HELPER_STATES = ("working", "finished", "error", "aborted", "unknown")
 
 #: WHO IS TALKING. The `source` axis of a ``notice``, and the ONLY values it may
 #: carry natively.
@@ -418,6 +466,7 @@ class Heartbeat:
         self._phase: str | None = None
         self._phase_label: dict[str, Any] | None = None
         self._attempt: int | None = None
+        self._lead_waiting: bool | None = None
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -447,6 +496,13 @@ class Heartbeat:
             if attempt is not None:
                 self._attempt = int(attempt)
 
+    def set_lead_waiting(self, value: bool | None) -> None:
+        """Say whether the lead is waiting for its helpers, or ``None`` for
+        "nobody said". Thread-safe; ``None`` is dropped from the beat by
+        :meth:`LiveStream.emit`, so unset means the key is absent."""
+        with self._lock:
+            self._lead_waiting = None if value is None else bool(value)
+
     def beat(self) -> bool:
         """Emit one beat now. Public so a test can drive it without a clock."""
         if self._stream is None:
@@ -454,11 +510,13 @@ class Heartbeat:
         with self._lock:
             phase, attempt = self._phase, self._attempt
             phase_label = dict(self._phase_label or {})
+            lead_waiting = self._lead_waiting
         return self._stream.emit(
             "heartbeat",
             phase=phase,
             attempt=attempt,
             since_ms=int((time.monotonic() - self._started_at) * 1000),
+            lead_waiting=lead_waiting,
             **phase_label,
             **self._fields,
         )

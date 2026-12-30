@@ -20,7 +20,7 @@ import re
 import sqlite3
 from pathlib import Path
 
-from harness.adapters.transcript import write_session_transcript
+from harness.adapters.transcript import read_kept_entries, write_session_transcript
 
 USER_VERBATIM = "USER-SENTINEL-7f3a please fix the login bug before Friday"
 REASONING_VERBATIM = (
@@ -180,3 +180,104 @@ def test_transcript_is_valid_markdown(tmp_path: Path) -> None:
     # is skipped and does not consume a number)
     assert numbers == list(range(1, len(numbers) + 1))
     assert numbers == [1, 2, 3]
+
+
+def _make_two_session_db(db_path: Path) -> None:
+    """A lead session and a helper session in the same exported DB."""
+    conn = sqlite3.connect(db_path)
+    try:
+        conn.execute(
+            "CREATE TABLE session ("
+            "id TEXT PRIMARY KEY, time_created INTEGER, directory TEXT)"
+        )
+        conn.execute(
+            "CREATE TABLE message ("
+            "id TEXT PRIMARY KEY, session_id TEXT, "
+            "time_created INTEGER, data TEXT)"
+        )
+        conn.execute(
+            "CREATE TABLE part ("
+            "id TEXT PRIMARY KEY, message_id TEXT, session_id TEXT, "
+            "time_created INTEGER, time_updated INTEGER, data TEXT)"
+        )
+        conn.execute("INSERT INTO session VALUES (?, ?, ?)", ("ses_lead", 1, "/s"))
+        conn.execute("INSERT INTO session VALUES (?, ?, ?)", ("ses_helper", 2, "/s"))
+        rows = [
+            (
+                "ses_lead",
+                "msg_lead_u",
+                100,
+                {"role": "user"},
+                "part_lead_u",
+                101,
+                {"type": "text", "text": "LEAD-PROMPT"},
+            ),
+            (
+                "ses_lead",
+                "msg_lead_a",
+                200,
+                {"role": "assistant"},
+                "part_lead_a",
+                201,
+                {"type": "text", "text": "LEAD-ANSWER"},
+            ),
+            (
+                "ses_helper",
+                "msg_helper_u",
+                300,
+                {"role": "user"},
+                "part_helper_u",
+                301,
+                {"type": "text", "text": "HELPER-PROMPT"},
+            ),
+            (
+                "ses_helper",
+                "msg_helper_a",
+                400,
+                {"role": "assistant"},
+                "part_helper_a",
+                401,
+                {"type": "text", "text": "HELPER-ANSWER"},
+            ),
+        ]
+        for sid, mid, mcreated, mdata, pid, pcreated, pdata in rows:
+            conn.execute(
+                "INSERT INTO message VALUES (?, ?, ?, ?)",
+                (mid, sid, mcreated, json.dumps(mdata)),
+            )
+            conn.execute(
+                "INSERT INTO part VALUES (?, ?, ?, ?, ?, ?)",
+                (pid, mid, sid, pcreated, pcreated, json.dumps(pdata)),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def test_each_session_gets_its_own_heading(tmp_path: Path) -> None:
+    """A lead session and a helper session are separated by a heading each."""
+    db_path = tmp_path / "opencode.db"
+    transcript_path = tmp_path / "transcript.md"
+    _make_two_session_db(db_path)
+
+    assert write_session_transcript(db_path, transcript_path) == "ok"
+    content = transcript_path.read_text(encoding="utf-8")
+
+    lead_heading = content.index("# session ses_lead")
+    helper_heading = content.index("# session ses_helper")
+    # Each heading heads its own session's entries, in session order.
+    assert lead_heading < content.index("LEAD-PROMPT") < helper_heading
+    assert helper_heading < content.index("HELPER-PROMPT")
+    # One running sequence across sessions, not reset per session.
+    assert "## 1. User" in content
+    assert "## 3. User" in content
+
+    # read_kept_entries stays flat for the mapping consumer, same running seq.
+    entries = read_kept_entries(db_path)
+    assert [entry["seq"] for entry in entries] == [1, 2, 3, 4]
+    assert [entry["text"] for entry in entries] == [
+        "LEAD-PROMPT",
+        "LEAD-ANSWER",
+        "HELPER-PROMPT",
+        "HELPER-ANSWER",
+    ]

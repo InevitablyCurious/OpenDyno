@@ -40,6 +40,7 @@ from harness.cumulative.run_artifacts import (
 )
 from harness.cumulative.types import SessionRecord
 from harness.egress import worker_model_base_url
+from harness.helpers_setting import resolve_helpers_setting
 from harness.preflight import verify_worker_model_acceptance
 from harness.proxy_meter import SpendMeter
 from harness.spend_key import (
@@ -385,6 +386,8 @@ class RealSessionRunner:
         cloud_slug: str | None = None,
         compact_line: int | None = None,
         compact_source: str = "default",
+        helpers: int | None = None,
+        helpers_source: str = "default",
         require_todos: bool = False,
         pause_after_grade: bool = False,
         grader_worker_target: float | None = None,
@@ -410,6 +413,11 @@ class RealSessionRunner:
         # about this measures compaction, not the variant.
         self._compact_line = compact_line
         self._compact_source = compact_source
+        # The helpers setting, as resolved at launch (BENCH_HELPERS, or None =
+        # off). Campaign-wide for the same reason as compaction: a campaign
+        # whose variants disagree about it measures helpers, not the variant.
+        self._helpers_line = helpers
+        self._helpers_source = helpers_source
         # PLAN BEFORE WORK, declared at launch and campaign-wide for the same
         # reason as compaction: a campaign whose variants disagree about it measures
         # the planning change, not the variant.
@@ -668,6 +676,11 @@ class RealSessionRunner:
                         self._compact_line,
                         model_limits(str(session.model))["context"],
                     )
+                ),
+                helpers=(
+                    OFF
+                    if getattr(self, "_helpers_line", None) is None
+                    else str(self._helpers_line)
                 ),
                 require_todos=bool(getattr(self, "_require_todos", False)),
                 grader_worker_target=getattr(self, "_grader_worker_target", None),
@@ -1270,6 +1283,9 @@ class RealSessionRunner:
             # one place this decision is made.
             "compact_line": getattr(self, "_compact_line", None),
             "compact_source": getattr(self, "_compact_source", "default"),
+            # Declared by whoever launched this campaign; the adapter's worker
+            # config switch and fingerprint both read this one answer.
+            "helpers": getattr(self, "_helpers_line", None),
             "require_todos": bool(getattr(self, "_require_todos", False)),
             "pause_after_grade": bool(getattr(self, "_pause_after_grade", False)),
             "resume_checkpoint": getattr(self, "_resume_checkpoint", None),
@@ -1405,6 +1421,9 @@ def _build_real_runner(
     # BENCH_COMPACT_ABOVE (process env, then repo .env, then default 70), and
     # config/bench.env must never become a second place it is set from.
     setting = resolve_compact_above()
+    # The helpers setting is resolved the same way, before load_bench_env(), for
+    # the same reason: BENCH_HELPERS is process env, then repo .env, then off.
+    helpers_setting = resolve_helpers_setting()
     load_bench_env()
     layout.runs_dir.mkdir(parents=True, exist_ok=True)
 
@@ -1487,6 +1506,9 @@ def _build_real_runner(
         # Resolved from BENCH_COMPACT_ABOVE before load_bench_env() above.
         compact_line=setting.line,
         compact_source=setting.source,
+        # Resolved from BENCH_HELPERS before load_bench_env() above.
+        helpers=helpers_setting.value,
+        helpers_source=helpers_setting.source,
         require_todos=bool(getattr(args, "require_todos", False)),
         pause_after_grade=bool(getattr(args, "pause_after_grade", False)),
         grader_worker_target=getattr(args, "grader_worker_target", None),

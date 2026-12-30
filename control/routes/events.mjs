@@ -39,19 +39,25 @@ export const routes = [
         // Parsed here: the live branch's binding is declared later (a TDZ throw).
         const kindsRaw = url.searchParams.get("kinds");
         const kinds = kindsRaw ? kindsRaw.split(",").filter(Boolean) : null;
+        // ?helper=<session_id> scopes the transcript to one helper stream; the
+        // helper's id IS its session_id.
+        const helper = url.searchParams.get("helper") || null;
         // The historical read is assembled like the live one: the agent transcript
         // plus the verbatim prompts (worktree.user-events.jsonl), in one EventRing.
-        const persisted = await readAgentEvents({ runsRoot: RUNS_ROOT, runDir: requestedRunDir, since: 0, limit: null, sequenceIndex });
+        const persisted = await readAgentEvents({ runsRoot: RUNS_ROOT, runDir: requestedRunDir, since: 0, limit: null, sequenceIndex, helper });
 
         // The prompts, scoped to the cell by sequence_index (absent or
         // unresolvable reads empty, never the newest cell). A read failure
-        // degrades to the agent rows alone.
+        // degrades to the agent rows alone. A helper view is the helper's
+        // transcript alone — the prompts are the lead's, never the helper's.
         let promptRows = [];
-        try {
-          const fb = await readFeedback({ runsRoot: RUNS_ROOT, runDir: requestedRunDir, sequenceIndex, limit: 0 });
-          if (fb.ok) promptRows = feedbackRows(fb.messages, { runDir: fb.run_dir, cell: fb.cell });
-        } catch {
-          promptRows = [];
+        if (!helper) {
+          try {
+            const fb = await readFeedback({ runsRoot: RUNS_ROOT, runDir: requestedRunDir, sequenceIndex, limit: 0 });
+            if (fb.ok) promptRows = feedbackRows(fb.messages, { runDir: fb.run_dir, cell: fb.cell });
+          } catch {
+            promptRows = [];
+          }
         }
 
         // Prompts are slotted into the transcript in arrival order (interleaveByArrival),
@@ -60,9 +66,13 @@ export const routes = [
         // Agent rows are appended (a streaming part legitimately repeats its id);
         // prompt rows are admitted once by identity. Same as the live path.
         const promptIds = new Set(promptRows.map((r) => r.id));
-        for (const r of interleaveByArrival(persisted.rows, promptRows)) {
-          if (promptIds.has(r.id)) histRing.admit(r);
-          else histRing.append(r);
+        if (helper) {
+          for (const r of persisted.rows) histRing.append(r);
+        } else {
+          for (const r of interleaveByArrival(persisted.rows, promptRows)) {
+            if (promptIds.has(r.id)) histRing.admit(r);
+            else histRing.append(r);
+          }
         }
 
         // Unbounded: a concluded record is finite and complete (the live ring caps
@@ -99,7 +109,7 @@ export const routes = [
           sequence_index: sequenceIndex,
           source: "agent-events.jsonl + worktree.user-events.jsonl",
           attached: persisted.attached,
-          prompts: promptRows.length,
+          prompts: helper ? 0 : promptRows.length,
         });
         return;
       }
@@ -108,6 +118,8 @@ export const routes = [
       const since = Number(url.searchParams.get("since") ?? 0) || 0;
       const kindsRaw = url.searchParams.get("kinds");
       const kinds = kindsRaw ? kindsRaw.split(",").filter(Boolean) : null;
+      // ?helper=<session_id> filters the live ring to one helper's session.
+      const helper = url.searchParams.get("helper") || null;
       // The ring is scoped to one run: if the active run changed, reset it before
       // admitting anything. cell_in_flight comes from the same owner as the launch
       // buttons.
@@ -153,7 +165,7 @@ export const routes = [
       // from the ring's own counter (numbering them per request re-appended the same
       // row every poll). Admitted before the snapshot.
       for (const r of feedback.rows) ring.admit(r);
-      const snapshot = ring.snapshot({ since, limit, kinds });
+      const snapshot = ring.snapshot({ since, limit, kinds, session: helper });
 
       // On a fresh connect, deliver grading rows that aged out of the delta tail,
       // so the chips' counts are filterable.

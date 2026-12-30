@@ -134,7 +134,7 @@ export const STALL_THRESHOLD_S = 900;
  * The confirmation token is a pure function of the submitted parameters, so a
  * preview for one configuration cannot confirm a different one.
  */
-export function confirmationToken({ model, variant, org, kind, compact, devPause = false, resume = null }) {
+export function confirmationToken({ model, variant, org, kind, compact, helpers, devPause = false, resume = null }) {
   const parts = [
     `model=${model ?? ""}`,
     `variant=${variant ?? ""}`,
@@ -146,6 +146,10 @@ export function confirmationToken({ model, variant, org, kind, compact, devPause
     // The caller passes the resolved BENCH_COMPACT_ABOVE setting ("70" or "off");
     // the model and its context window are already bound by the model= field.
     `compact=${compact ?? "off"}`,
+    // Helpers are in the token: they change what the cell does and its scale.
+    // The caller passes the resolved BENCH_HELPERS setting ("off" or a whole
+    // number 1-8); the model and its context window are bound by model=.
+    `helpers=${helpers ?? "off"}`,
   ];
   // The pause after each grade is the SERVER's dev mode, not a request field,
   // and it changes what the run does (halts for a human every grade) — so it is
@@ -171,13 +175,23 @@ const compactionLine = (compact) =>
       `inside a phase only once the context passes ${compact}% full`;
 
 /**
+ * The one helpers sentence in the restatement, read from the resolved
+ * BENCH_HELPERS setting so the words read are the words acted on.
+ */
+const helpersLine = (helpers) =>
+  helpers === "off"
+    ? "helpers: OFF — the agent works alone"
+    : `helpers: up to ${helpers} at once`;
+
+/**
  * The restatement shown before START, composed by the server so the words read
  * are the words acted on.
  */
-export function restatement({ model, variant, org, kind, cloud = null, compact = "off", devPause = false, resume = null }) {
+export function restatement({ model, variant, org, kind, cloud = null, compact = "off", helpers = "off", devPause = false, resume = null }) {
   const variantWord = variant === "b" ? "variant B" : variant === "a" ? "variant A" : "UNKNOWN VARIANT";
   const isCloud = kind === "cloud";
   const setting = compact ?? "off";
+  const helperSetting = helpers ?? "off";
   return [
     `Start a ${variantWord} cell`,
     `subject model: ${model ?? "(none)"}`,
@@ -187,6 +201,8 @@ export function restatement({ model, variant, org, kind, cloud = null, compact =
       : "substrate: LOCAL — the resident model behind the relay proxy, unbilled",
     // Stated plainly: the resolved compaction setting the cell will run.
     compactionLine(setting),
+    // Stated plainly: the resolved helpers setting the cell will run.
+    helpersLine(helperSetting),
     org ? `org: ${org}` : "org: not applicable to a variant A cell",
     // Stated only when on: the run halts for a human after every grade, because
     // this control plane is in dev mode — not because the request asked for it.
@@ -256,6 +272,7 @@ export const EVENT_MAP = {
 
   // Session-level lifecycle.
   "session.compacted": "lifecycle",
+  "session.created": "lifecycle",
   "session.status": "lifecycle",
 };
 

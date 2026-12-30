@@ -78,13 +78,32 @@ export function mapEvent(raw) {
       base.detail = "context compacted";
       return base;
 
-    // Only when it actually carries a status.
+    // Only when it actually carries a status. opencode 1.18.20 sends the status
+    // as an object ({type:"busy"}); older/some sends a bare string. Accept both.
     case "session.status": {
-      const s = typeof p.status === "string" ? p.status : null;
-      if (!s) return null;
+      const raw = p.status;
+      const s = typeof raw === "string"
+        ? raw
+        : (raw && typeof raw === "object" ? (raw.type ?? raw.status ?? null) : null);
+      if (typeof s !== "string" || !s) return null;
       base.name = "status";
       Object.assign(base, clipText(s));
       base.detail = base.text;
+      return base;
+    }
+
+    // A helper's birth (and parent): 1.18.20 nests the session under
+    // properties.info = { id, parentID, title, agent, time }; 2.x puts
+    // sessionID/parentID/title/agent directly on properties. Read both.
+    case "session.created": {
+      const info = (p.info && typeof p.info === "object") ? p.info : p;
+      const id = (typeof info.id === "string" && info.id) || (typeof info.sessionID === "string" && info.sessionID) || (typeof p.sessionID === "string" && p.sessionID) || null;
+      const parent = (typeof info.parentID === "string" && info.parentID) || (typeof p.parentID === "string" && p.parentID) || null;
+      base.session_id = id ?? base.session_id;
+      base.name = "created";
+      base.detail = (typeof info.title === "string" && info.title) ? info.title : (parent ? "session created" : "session created");
+      base.parent_id = parent;   // additive field: who started it, or null
+      base.agent = (typeof info.agent === "string" && info.agent) ? info.agent : null;  // additive
       return base;
     }
 
@@ -333,7 +352,7 @@ export class EventRing {
    * counters. `counts` covers the whole ring, not the returned slice, so a filter
    * never hides its own count.
    */
-  snapshot({ limit = 100, kinds = null, since = 0 } = {}) {
+  snapshot({ limit = 100, kinds = null, since = 0, session = null } = {}) {
     const counts = { tool: 0, file: 0, thinking: 0, error: 0, lifecycle: 0 };
     for (const e of this.items) {
       if (counts[e.kind] !== undefined) counts[e.kind] += 1;
@@ -342,10 +361,11 @@ export class EventRing {
     let rows = this.items;
     if (kinds && kinds.length) rows = rows.filter((e) => kinds.includes(e.kind));
     if (since > 0) rows = rows.filter((e) => e.seq > since);
+    if (session) rows = rows.filter((e) => e.session_id === session);
 
     // The most recent `limit`, in chronological order.
     const returned = rows.slice(-limit);
-    const filtered = kinds && kinds.length;
+    const filtered = (kinds && kinds.length) || Boolean(session);
 
     return {
       connected: this.connected,

@@ -8,11 +8,16 @@ is deterministic and scriptable: the test sets ``script_context``,
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from harness.harness_contract import (
+    HELPER_ABORTED,
+    HELPER_WORKING,
     CompactResult,
     Context,
     Ended,
     HarnessStatement,
+    Helper,
     SelfCompaction,
 )
 
@@ -29,6 +34,7 @@ class FakeHarness:
         self_compaction_count: int = 0,
         script_state: list[str] | None = None,
         script_ended: list[Ended] | None = None,
+        script_helpers: list[Helper] | None = None,
     ) -> None:
         self.statement = statement
         self.script_context = list(script_context or [])
@@ -36,10 +42,18 @@ class FakeHarness:
         self.self_compaction_count = self_compaction_count
         self.script_state = list(script_state or [])
         self.script_ended = list(script_ended or [])
+        self.script_helpers = list(script_helpers or [])
+        # Convenience: when no scripted state is left, say "waiting" while a
+        # scripted helper is still working. Off by default.
+        self.helpers_waiting = False
+        # A message queued to wake the lead means the family is not quiet:
+        # state() says "busy" until it is cleared. Off by default.
+        self.wake_pending = False
         self.opened: list[str] = []
         self.sent: list[str] = []
         self.compact_calls: list[str] = []
         self.aborts: list[str] = []
+        self.stopped_helpers: list[str] = []
         self._handles = 0
 
     def open(self, title: str) -> str:
@@ -53,6 +67,12 @@ class FakeHarness:
     def state(self, session: str) -> str:
         if self.script_state:
             return self.script_state.pop(0)
+        if self.wake_pending:
+            return "busy"
+        if self.helpers_waiting and any(
+            helper.state == HELPER_WORKING for helper in self.script_helpers
+        ):
+            return "waiting"
         return "idle"
 
     def ended(self, session: str) -> Ended:
@@ -78,5 +98,27 @@ class FakeHarness:
     def self_compactions(self, session: str) -> list[SelfCompaction]:
         return [SelfCompaction(230_144, 250_000)] * self.self_compaction_count
 
+    def helpers(self, session: str) -> list[Helper]:
+        return list(self.script_helpers)
+
+    def stop_helper(self, session: str, id: str) -> None:
+        self.stopped_helpers.append(id)
+        self.script_helpers = [
+            helper for helper in self.script_helpers if helper.id != id
+        ]
+
+    def set_helper_state(self, id: str, state: str) -> None:
+        """Move one scripted helper (at any level) to a new state."""
+        self.script_helpers = [
+            replace(helper, state=state) if helper.id == id else helper
+            for helper in self.script_helpers
+        ]
+
     def abort(self, session: str) -> None:
+        """Leave every level quiet: no working helper, no pending wake."""
         self.aborts.append(session)
+        self.script_state = []
+        self.wake_pending = False
+        self.script_helpers = [
+            replace(helper, state=HELPER_ABORTED) for helper in self.script_helpers
+        ]

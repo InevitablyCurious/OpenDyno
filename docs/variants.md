@@ -6,7 +6,8 @@ gets in.
 The model, the challenge (including its rules and spec) and the compaction line are baseline settings; a
 variant B holds them fixed. The line is `BENCH_COMPACT_ABOVE` — a whole-number percentage from 1 to 99, or
 `off`, default 70. Once the context passes the line, OpenDyno compacts the session before the next message;
-`off` never compacts, and every phase follows the same rule. Any harness that keeps the contract in
+`off` never compacts, and every phase follows the same rule. Helpers are off by default (`BENCH_HELPERS`,
+`off` or 1–8 at once); a run with helpers is its own fingerprint. Any harness that keeps the contract in
 [harness-contract.md](harness-contract.md) runs under it.
 
 ## Plugging a change in

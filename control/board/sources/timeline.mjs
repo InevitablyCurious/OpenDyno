@@ -37,7 +37,7 @@ export function describe() {
 }
 
 /** The kinds the fold reads; the rest of a 6 MB stream is skipped before JSON.parse. */
-const LIVE_KINDS = ['"run.start"', '"cell.start"', '"phase.start"', '"attempt.end"', '"pause.', '"compaction"', '"cell.end"'];
+const LIVE_KINDS = ['"run.start"', '"cell.start"', '"phase.start"', '"attempt.end"', '"pause.', '"compaction"', '"cell.end"', '"helper"', '"heartbeat"'];
 const STEP_KINDS = ['"message.part.updated:step-', '"session.compacted"'];
 
 const LIVE = "live.jsonl";
@@ -103,6 +103,8 @@ function newRun(livePath, eventsPath) {
     tries: [], // graded tries, in order
     open: null, // the try being worked on
     waits: [], waiting: null, waiting_for: null,
+    helpersById: new Map(), // helper id -> its rounds and totals
+    lead_waiting: null, // true while the lead waits on its helpers; null when nobody said
     cuts: [], // compactions, as they were written down
     made: [], // the steps that made them
     steps: [], stepStart: new Map(), // session -> when its current step began
@@ -127,6 +129,7 @@ function foldLive(run, r) {
   const phase = int(r.phase_index);
   if (phase !== null && str(r.phase_name)) run.names.set(phase, str(r.phase_name));
   run.window = int(r.context_window) ?? run.window;
+  if (r.lead_waiting === true || r.lead_waiting === false) run.lead_waiting = r.lead_waiting;
 
   switch (r.kind) {
     case "phase.start": {
@@ -178,8 +181,49 @@ function foldLive(run, r) {
       run.outcome = str(r.outcome);
       run.reason = str(r.terminal_reason);
       return;
+    case "helper":
+      foldHelper(run, r);
+      return;
     default:
   }
+}
+
+/**
+ * A helper's line states it whole: every field is the truth NOW, and a null
+ * field is left off the line, not written as 0. `session_id` is the LEAD's id;
+ * the helper's own is `helper_id` and never joins `run.sessions`.
+ */
+function foldHelper(run, r) {
+  const id = str(r.helper_id);
+  if (!id) return;
+  const lead = str(r.session_id);
+  const parent = str(r.parent_id);
+  let h = run.helpersById.get(id);
+  if (!h) {
+    h = { id, by: null, name: null, kind: null, model: null, level: null, firstAt: null, most: null, rounds: new Map() };
+    run.helpersById.set(id, h);
+  }
+  h.by = parent !== null && parent !== lead ? parent : null;
+  h.name = str(r.name) ?? h.name;
+  h.kind = str(r.agent) ?? h.kind;
+  h.model = str(r.model) ?? h.model;
+  h.level = int(r.level) ?? h.level;
+  const startedAt = int(r.started_at);
+  if (startedAt !== null) h.firstAt = h.firstAt === null ? startedAt : Math.min(h.firstAt, startedAt);
+  const round = int(r.round) ?? 1;
+  let rs = h.rounds.get(round);
+  if (!rs) {
+    rs = { started_at: null, ended_at: null, state: null, used: null, size: null, error: null };
+    h.rounds.set(round, rs);
+  }
+  rs.started_at = startedAt ?? rs.started_at;
+  rs.ended_at = int(r.ended_at); // null: still working
+  rs.state = str(r.state) ?? rs.state;
+  rs.used = int(r.used) ?? rs.used;
+  rs.size = int(r.size) ?? rs.size;
+  rs.error = str(r.error); // null: none
+  const p = hpct(rs.used, rs.size);
+  if (p !== null && (h.most === null || p > h.most)) h.most = p;
 }
 
 function foldStep(run, row) {
@@ -269,6 +313,9 @@ function workClock(run) {
   };
 }
 
+/** A helper's round as % of its OWN size — never the lead's window. */
+const hpct = (used, size) => (used == null || size == null || size <= 0 ? null : Math.round((1000 * used) / size) / 10);
+
 /** A run as the panel draws it. Pure over the folded run. */
 export function timelineOf(run, total) {
   const sec = workClock(run);
@@ -322,6 +369,26 @@ export function timelineOf(run, total) {
     waiting_for: run.waiting_for,
     context,
     cuts,
+    lead_waiting: run.lead_waiting,
+    helpers: [...run.helpersById.values()]
+      .sort((a, b) => (a.firstAt ?? 0) - (b.firstAt ?? 0))
+      .map((h) => {
+        const rounds = [...h.rounds.entries()].sort((x, y) => x[0] - y[0]);
+        const cur = rounds[rounds.length - 1]?.[1] ?? null;
+        return {
+          id: h.id,
+          by: h.by,
+          name: h.name,
+          kind: h.kind,
+          model: h.model ?? null,
+          level: h.level ?? null,
+          spans: rounds.map(([, r]) => ({ from: r.started_at === null ? null : sec(r.started_at), to: r.ended_at === null ? null : sec(r.ended_at) })),
+          state: cur?.state ?? null,
+          now: cur ? hpct(cur.used, cur.size) : null,
+          most: h.most,
+          why: cur?.error ?? null,
+        };
+      }),
   };
 }
 
@@ -394,6 +461,10 @@ function joined(past, own, run) {
     ],
     context: [...before, ...drop, ...since],
     cuts: [...t.cuts.filter((c) => c.at < at), ...later(own.cuts, "at").map((c) => ({ ...c, at: on(c.at) }))],
+    helpers: [
+      ...t.helpers.map((h) => ({ ...h, spans: h.spans.filter((s) => s.to !== null && s.to <= at) })),
+      ...own.helpers.map((h) => ({ ...h, spans: h.spans.map((s) => ({ ...s, from: on(s.from), to: s.to === null ? null : on(s.to) })) })),
+    ],
   };
 }
 

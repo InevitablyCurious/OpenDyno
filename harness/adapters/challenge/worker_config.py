@@ -27,7 +27,9 @@ def build_worker_opencode_config(
     golden_dir: str,
     session_id: str | None = None,
     plugin_entry: str | None = None,
+    helpers: int | None = None,
 ) -> dict[str, Any]:
+    helpers_on = helpers is not None
     config: dict[str, Any] = {
         "$schema": "https://opencode.ai/config.json",
         "model": model,
@@ -57,8 +59,22 @@ def build_worker_opencode_config(
         "edit": {"*": "allow", "*opencode.json": "deny"},
         "doom_loop": "deny",
         "question": "deny",
-        "task": "deny",
+        # The switch: helpers off = the task tool is denied (as today). Helpers
+        # on = the lead may ask for helpers, and every ask waits in opencode's
+        # permission queue until the harness's HelperGate admits it while a
+        # helper place is free (permission.task="ask", never "allow" — opencode
+        # has no limit of its own, so "allow" would start them all at once).
+        # Helpers may start helpers of their own: `subagent_depth` is left
+        # unset, so opencode's default (no depth cap) applies and HelperGate,
+        # which counts helpers at every level, is the concurrency authority.
+        # No `model` is set on any agent: a helper uses the model its setup
+        # gives it, defaulting to the lead's. Every other ban above stays in
+        # force.
+        "task": "ask" if helpers_on else "deny",
     }
+    # NOTE: OPENCODE_EXPERIMENTAL_BACKGROUND_SUBAGENTS and OPENCODE_EXPERIMENTAL
+    # must never be set while helpers are on — they make opencode start
+    # detached/background helpers, which a lead does not wait for.
     provider_id, _, model_id = model.partition("/")
     if not provider_id or not model_id:
         return config
@@ -95,7 +111,9 @@ def build_worker_opencode_config(
     # NOTE: Never force tool_choice="required" here. Moonshot/kimi rejects it (hard 400),
     # and harness policy is to allow normal tool autonomy.
     model_block["interleaved"] = {"field": "reasoning_content"}
-    if session_id:
+    # With helpers on, the fixed lead session header is never sent: opencode
+    # then sends each session's own id (a helper's request gets its own).
+    if session_id and not helpers_on:
         model_block["headers"] = {"X-Session-Id": session_id}
     if reasoning_effort is not None:
         options = model_block.setdefault("options", {})

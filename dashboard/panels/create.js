@@ -47,6 +47,13 @@ const ui = {
   compactFor: null,
   compactSetting: null,
   compactError: null,
+  // ── the helpers setting in force ── resolved by the same confirmation
+  // preview: `{ off, value, source, blocked, refusals, warnings }`. Read-only —
+  // the setting lives in the environment or .env (BENCH_HELPERS), never in
+  // this dialog. `helperFor` is the selection it was requested for.
+  helperFor: null,
+  helperSetting: null,
+  helperError: null,
   // ── the harness statement + capability verdict the same preview returns ──
   // `harness` is the adapter's own statement; `blocked`/`refusals`/`warnings`
   // are the Python reader's verdict. Rendered, never recomputed here.
@@ -81,6 +88,9 @@ export function openCreate() {
   ui.compactFor = null;
   ui.compactSetting = null;
   ui.compactError = null;
+  ui.helperFor = null;
+  ui.helperSetting = null;
+  ui.helperError = null;
   ui.harness = null;
   ui.blocked = false;
   ui.refusals = [];
@@ -159,6 +169,9 @@ export function setCreateKind(kind) {
   ui.compactFor = null;
   ui.compactSetting = null;
   ui.compactError = null;
+  ui.helperFor = null;
+  ui.helperSetting = null;
+  ui.helperError = null;
   ui.harness = null;
   ui.blocked = false;
   ui.refusals = [];
@@ -170,6 +183,9 @@ export function setCreateModel(id) {
   ui.compactFor = null;
   ui.compactSetting = null;
   ui.compactError = null;
+  ui.helperFor = null;
+  ui.helperSetting = null;
+  ui.helperError = null;
   ui.harness = null;
   ui.blocked = false;
   ui.refusals = [];
@@ -463,6 +479,7 @@ function baselineConfirm(ledger) {
         })
       : ""}
     ${compactLine(ui.compactSetting, ui.compactError)}
+    ${helpersLine(ui.helperSetting, ui.helperError)}
     ${harnessLine()}
     ${capabilityLines()}
     ${isB
@@ -541,6 +558,55 @@ function compactLine(c, error) {
 }
 
 /**
+ * The helpers setting in force, read-only. The control plane resolves
+ * BENCH_HELPERS (environment, then .env, then off) and the confirmation preview
+ * returns it; this dialog only states it — the setting is never changed here.
+ */
+function helpersLine(c, error) {
+  if (error) {
+    return line({
+      glyph: "·",
+      text: "helpers: not resolved",
+      meta: error,
+      kind: "ghost",
+    });
+  }
+  if (!c) {
+    return line({
+      glyph: "·",
+      text: "helpers: reading BENCH_HELPERS…",
+      kind: "ghost",
+    });
+  }
+  if (c.blocked === true) {
+    const first = (c.refusals ?? [])[0] ?? null;
+    return line({
+      glyph: "✕",
+      text: "helpers: refused",
+      meta: first?.item
+        ? `${first.item}: ${first.message}`
+        : "a required harness capability is missing for the helpers setting",
+      kind: "dead",
+    });
+  }
+  const where = compactSource(c);
+  if (c.off === true) {
+    return line({
+      glyph: "·",
+      text: "helpers: off — the agent works alone",
+      meta: where,
+      kind: "ghost",
+    });
+  }
+  return line({
+    glyph: "·",
+    text: `helpers: up to ${c.value} at once`,
+    meta: where,
+    kind: "ghost",
+  });
+}
+
+/**
  * The harness's own statement, as the Python reader returned it: name and
  * pinned version, then what it can do. Rendered only — no rule decision here.
  */
@@ -601,10 +667,10 @@ function capabilityLines() {
 
 /**
  * Fetch the confirmation preview once per selection, for its `compact`,
- * `harness`, `blocked`, `refusals` and `warnings` fields. The server's own
- * reader resolves the setting and the capability verdict; a refusal or a
- * missing field leaves the rows stating it could not be resolved rather than
- * guessing.
+ * `helpers`, `harness`, `blocked`, `refusals` and `warnings` fields. The
+ * server's own reader resolves the settings and the capability verdict; a
+ * refusal or a missing field leaves the rows stating it could not be resolved
+ * rather than guessing.
  */
 async function loadCompactSetting(want) {
   if (!ui.model || !ui.kind) return;
@@ -616,29 +682,45 @@ async function loadCompactSetting(want) {
     });
     const data = await res.json().catch(() => null);
     if (ui.compactFor !== want) return;
-    if (res.ok && data?.ok !== false && data?.compact) {
-      ui.compactSetting = data.compact;
+    if (res.ok && data?.ok !== false) {
       ui.harness = data.harness ?? null;
       ui.blocked = data.blocked === true;
       ui.refusals = Array.isArray(data.refusals) ? data.refusals : [];
       ui.warnings = Array.isArray(data.warnings) ? data.warnings : [];
-      ui.compactError = null;
+      if (data.compact) {
+        ui.compactSetting = data.compact;
+        ui.compactError = null;
+      } else {
+        ui.compactSetting = null;
+        ui.compactError = "the preview returned no compaction setting";
+      }
+      if (data.helpers) {
+        ui.helperSetting = data.helpers;
+        ui.helperError = null;
+      } else {
+        ui.helperSetting = null;
+        ui.helperError = "the preview returned no helper setting";
+      }
     } else {
       ui.compactSetting = null;
+      ui.helperSetting = null;
       ui.harness = null;
       ui.blocked = false;
       ui.refusals = [];
       ui.warnings = [];
       ui.compactError = data?.reason ?? (res.ok ? "the preview returned no compaction setting" : `HTTP ${res.status}`);
+      ui.helperError = data?.reason ?? (res.ok ? "the preview returned no helper setting" : `HTTP ${res.status}`);
     }
   } catch (err) {
     if (ui.compactFor !== want) return;
     ui.compactSetting = null;
+    ui.helperSetting = null;
     ui.harness = null;
     ui.blocked = false;
     ui.refusals = [];
     ui.warnings = [];
     ui.compactError = String(err?.message ?? err);
+    ui.helperError = String(err?.message ?? err);
   }
 }
 
@@ -646,8 +728,11 @@ function ensureCompactSetting() {
   const want = `${ui.kind ?? ""}|${ui.model ?? ""}|${ui.variant ?? "a"}`;
   if (ui.compactFor === want) return;
   ui.compactFor = want;
+  ui.helperFor = want;
   ui.compactSetting = null;
   ui.compactError = null;
+  ui.helperSetting = null;
+  ui.helperError = null;
   ui.harness = null;
   ui.blocked = false;
   ui.refusals = [];
@@ -713,6 +798,9 @@ export function openCellConfirm({ model, kind, variant = "a" } = {}) {
   ui.compactFor = null;
   ui.compactSetting = null;
   ui.compactError = null;
+  ui.helperFor = null;
+  ui.helperSetting = null;
+  ui.helperError = null;
   ui.harness = null;
   ui.blocked = false;
   ui.refusals = [];

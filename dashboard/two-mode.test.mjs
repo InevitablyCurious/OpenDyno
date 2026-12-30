@@ -109,9 +109,12 @@ test("the confirm frame is identical in both modes, and still offers one START",
     assert.ok(!html.includes("data-create-pause"), "no pause toggle");
     assert.ok(!html.includes("data-create-concurrency"), "no concurrency toggle");
     // Both frames state the read-only compaction line (the setting lives in
-    // BENCH_COMPACT_ABOVE, resolved by the server) and offer no toggle for it.
+    // BENCH_COMPACT_ABOVE, resolved by the server) and the helpers line (same,
+    // BENCH_HELPERS), and offer no toggle for either.
     assert.ok(html.includes("compaction:"), "the compaction line is shown in both modes");
+    assert.ok(html.includes("helpers:"), "the helpers line is shown in both modes");
     assert.ok(!html.includes("data-create-compact"), "no compaction toggle");
+    assert.ok(!html.includes("data-create-helpers"), "no helpers toggle");
     assert.ok(html.includes("data-create-baseline-continue"), "one START in both modes");
   }
 });
@@ -129,6 +132,7 @@ test("a start sends neither continuous, pauseAfterGrade nor concurrency", async 
   assert.ok(!("continuous" in body), "there is no chain key to send");
   assert.ok(!("pauseAfterGrade" in body), "the pause is the server's dev-mode state, not a flag");
   assert.ok(!("concurrency" in body), "one click is one cell");
+  assert.ok(!("helpers" in body), "the server resolves BENCH_HELPERS, like compaction");
   assert.equal(body.variant, "a");
   assert.equal(body.model, "a/model");
 });

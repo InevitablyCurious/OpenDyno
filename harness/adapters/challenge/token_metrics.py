@@ -54,6 +54,37 @@ def metrics_to_cumulative(metrics: dict | None) -> dict:
     return out
 
 
+def metrics_for_models(
+    per_model: dict[str, dict[str, int | None]],
+) -> dict[str, dict[str, int | None]]:
+    """Given ``{model: {input_tokens/cache_read_tokens/...: int|None}}``, return
+    the same with each category defaulted to ``None`` when absent and a
+    ``'total'`` = sum of the five (``None`` if all ``None``).
+
+    Unlike :func:`metrics_to_cumulative`, this NEVER zero-fills: an unobserved
+    category stays ``None`` so a model that reported nothing is not billed as a
+    free model. A model with all five ``None`` (no token data, per
+    :func:`has_token_data`) has ``total=None``.
+    """
+    out: dict[str, dict[str, int | None]] = {}
+    for model, metrics in per_model.items():
+        values = {
+            key: _observed_int(metrics.get(key) if isinstance(metrics, dict) else None)
+            for key in METRIC_KEYS.values()
+        }
+        observed = [value for value in values.values() if value is not None]
+        values["total"] = sum(observed) if observed else None
+        out[model] = values
+    return out
+
+
+def _observed_int(value: Any) -> int | None:
+    """A token count as int; ``None`` when it was never observed."""
+    if value is None:
+        return None
+    return int(value)
+
+
 def compute_delta(prev: dict | None, cur: dict) -> dict:
     """Per-field ``cur - prev`` clamped at >= 0, plus the sum of the clamps.
 

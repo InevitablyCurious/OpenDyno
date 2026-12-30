@@ -16,7 +16,15 @@ import { readCellCost } from "../../baselines.mjs";
 
 export const id = "status-stream";
 /** What readCell adds to one cell's view. */
-export const cellFields = ["run.variant", "run.attempt", "run.turns", "run.tokens", "honesty"];
+export const cellFields = [
+  "run.variant",
+  "run.attempt",
+  "run.turns",
+  "run.tokens",
+  "run.helpers",
+  "run.models",
+  "honesty",
+];
 export function describe() {
   return "append-only per-attempt status stream (RC-5) — authoritative for gates, variant, verdict";
 }
@@ -53,6 +61,12 @@ export async function readCell(ctx) {
           cache_read: c.cache_read_tokens,
           cache_write: c.cache_write_tokens,
         },
+        // The helpers' share, apart from `tokens` (which stays whole-DB:
+        // lead + helpers). Null when the cell had no helpers.
+        helpers: c.helpers,
+        // Per-model token totals from cost.json `phases.total.models`, verbatim;
+        // null when the stamp carries no per-model breakdown.
+        models: c.models,
       },
       honesty: {
         transport: {
@@ -99,6 +113,10 @@ function cellsFromRecords(records, dirName) {
         reasoning_tokens: null,
         cache_read_tokens: null,
         cache_write_tokens: null,
+        // Helpers' share from cost.json `phases.total.helpers`, null when absent.
+        helpers: null,
+        // Per-model breakdown from cost.json `phases.total.models`, null when absent.
+        models: null,
         truncated_turns: 0,
         guard_aborted_turns: 0,
         finalize_timeout_turns: 0,
@@ -171,6 +189,20 @@ async function attachCostStamp(cells, runDir) {
     c.reasoning_tokens = int(total?.reasoning_tokens);
     c.cache_read_tokens = int(total?.cache_read_tokens);
     c.cache_write_tokens = int(total?.cache_write_tokens);
+    const helpers = total?.helpers ?? null;
+    c.helpers =
+      helpers === null
+        ? null
+        : {
+            input: int(helpers.input_tokens),
+            output: int(helpers.output_tokens),
+            reasoning: int(helpers.reasoning_tokens),
+            cache_read: int(helpers.cache_read_tokens),
+            cache_write: int(helpers.cache_write_tokens),
+            turns: int(helpers.turns),
+          };
+    const models = total?.models ?? null;
+    c.models = models && typeof models === "object" && !Array.isArray(models) ? models : null;
   }
   return cells;
 }

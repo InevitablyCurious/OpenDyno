@@ -19,8 +19,8 @@ import path from "node:path";
  * the agent harness name@version, the grader image). A recorded fingerprint is compared
  * against the current tree on these only, so a moved instrument voids the batch
  * instead of letting a new run's Δ be measured against a foreign median. Model,
- * challenge and compaction stay out: they are the experiment's own identity,
- * never code.
+ * challenge, compaction and helpers stay out: they are the experiment's own
+ * identity, never code.
  */
 export const CODE_INPUTS = [
   "chunk_plan_hash",
@@ -56,6 +56,10 @@ export const FINGERPRINT_INPUTS = [
     name: "compaction",
     reason: "the compaction rule in force (e.g. new phases, and above 70% of 262144, or off)",
   },
+  {
+    name: "helpers",
+    reason: "the helper switch in force (off, or the max helpers at once)",
+  },
   { name: "scaffold_hash", reason: "the starter files" },
   { name: "golden_hash", reason: "the reference solution" },
   {
@@ -82,6 +86,22 @@ export const FINGERPRINT_INPUTS = [
   {
     name: "grader_image",
     reason: "the grader container that turns a run into a failure count",
+  },
+  {
+    name: "helper_kind",
+    reason: "how helpers work relative to the lead (lead-waits or background) — helpers on only",
+  },
+  {
+    name: "helper_levels",
+    reason: "how many levels of helpers are allowed or knowable — helpers on only",
+  },
+  {
+    name: "helper_models",
+    reason: "the sorted allowed models for lead + helpers, comma-joined — helpers on only",
+  },
+  {
+    name: "harness_version",
+    reason: "the running harness version behind the harness@version input — helpers on only",
   },
 ];
 
@@ -119,10 +139,27 @@ export async function hashDir(dirPath, { exclude = new Set() } = {}) {
 }
 
 /**
+ * Inputs whose ABSENCE is a recorded fact, not a gap: Python writes `helpers`
+ * and the four helper fields (`helper_kind`, `helper_levels`, `helper_models`,
+ * `harness_version`) only when the helpers setting is on
+ * (harness/fingerprint.py), so a helpers-off cell and every cell recorded
+ * before the setting existed carry none of those keys and must still
+ * fingerprint — the hash omits them, byte-identical to before.
+ */
+const OPTIONAL_INPUTS = new Set([
+  "helpers",
+  "helper_kind",
+  "helper_levels",
+  "helper_models",
+  "harness_version",
+]);
+
+/**
  * Canonical fingerprint: values copied in FINGERPRINT_INPUTS order, hash over
  * the JSON.stringify of each value joined with "\n" in that same order — so
  * the hash is independent of the caller's key insertion order. Fails loud on
- * a missing input rather than hashing an empty slot.
+ * a missing required input rather than hashing an empty slot; an optional
+ * input that is absent (`helpers` off) is left out of both copy and hash.
  */
 export function computeFingerprint(values) {
   const canonical = {};
@@ -130,6 +167,7 @@ export function computeFingerprint(values) {
   for (const { name } of FINGERPRINT_INPUTS) {
     const value = values == null ? undefined : values[name];
     if (value === undefined) {
+      if (OPTIONAL_INPUTS.has(name)) continue;
       throw new Error("fingerprint input missing: " + name);
     }
     canonical[name] =

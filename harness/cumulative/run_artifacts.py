@@ -146,6 +146,10 @@ class RunManifest:
     # actually ran it — e.g. "new phases, and above 70% of 262144", or "off". A record that does not
     # say the line it ran under cannot be compared with another run.
     compact: str = "off"
+    # The helpers setting IN FORCE, as the cell actually ran it — "off" or the
+    # whole number 1-8. Recorded for the same reason as `compact`: helpers change
+    # what the agent does, so two runs that disagree about it are not comparable.
+    helpers: str = "off"
     # PLAN BEFORE WORK, as the cell actually ran it. Recorded for the same reason
     # as `compact`: it changes what the agent does, so two runs that disagree
     # about it are not comparable, and a run that does not record the condition
@@ -182,6 +186,7 @@ class RunManifest:
             "roster_fingerprint": self.roster_fingerprint,
             "grader_worker_target": self.grader_worker_target,
             "compact": self.compact,
+            "helpers": self.helpers,
             "require_todos": bool(self.require_todos),
         }
 
@@ -203,6 +208,7 @@ class RunManifest:
             challenge=str(d.get("challenge") or ""),
             roster_fingerprint=d.get("roster_fingerprint"),
             compact=d.get("compact", "off"),
+            helpers=d.get("helpers", "off"),
             require_todos=bool(d.get("require_todos", False)),
             grader_worker_target=d.get("grader_worker_target", None),
         )

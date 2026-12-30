@@ -46,7 +46,9 @@ VARIANT_RECORD_FILENAME = "variant.json"
 VARIANT_ROUTE_FILENAME = "variant-route.json"
 
 
-def _rows(session_db: Path, sql: str) -> list[tuple[Any, ...]] | None:
+def _rows(
+    session_db: Path, sql: str, params: tuple[Any, ...] = ()
+) -> list[tuple[Any, ...]] | None:
     """Rows from the exported session DB, read-only; None if it cannot be read."""
     if not session_db.is_file():
         return None
@@ -55,7 +57,7 @@ def _rows(session_db: Path, sql: str) -> list[tuple[Any, ...]] | None:
     except sqlite3.Error:
         return None
     try:
-        return conn.execute(sql).fetchall()
+        return conn.execute(sql, params).fetchall()
     except sqlite3.Error as exc:
         _LOG.warning(
             "variant_record session db unreadable path=%s error_class=%s",
@@ -75,11 +77,20 @@ def _json(raw: Any) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
-def first_prompt_tokens(session_db: Path) -> int | None:
-    """Tokens in the cell's first model request; None if none was recorded."""
-    rows = _rows(
-        session_db, "SELECT data FROM message ORDER BY time_created ASC, rowid ASC"
-    )
+def first_prompt_tokens(session_db: Path, session_id: str | None = None) -> int | None:
+    """Tokens in the cell's first model request; None if none was recorded.
+
+    ``session_id`` filters to ONE session (the LEAD's) so a helper's first
+    request cannot be mistaken for the cell's; omitted reads the whole DB, the
+    pre-helpers default every other caller keeps.
+    """
+    sql = "SELECT data FROM message"
+    params: tuple[Any, ...] = ()
+    if session_id is not None:
+        sql += " WHERE session_id = ?"
+        params = (session_id,)
+    sql += " ORDER BY time_created ASC, rowid ASC"
+    rows = _rows(session_db, sql, params)
     if rows is None:
         return None
     for (raw,) in rows:
@@ -97,9 +108,20 @@ def first_prompt_tokens(session_db: Path) -> int | None:
     return None
 
 
-def tool_calls_by_name(session_db: Path) -> dict[str, int] | None:
-    """Tool calls in the cell, by tool name; None if the DB cannot be read."""
-    rows = _rows(session_db, "SELECT data FROM part")
+def tool_calls_by_name(
+    session_db: Path, session_id: str | None = None
+) -> dict[str, int] | None:
+    """Tool calls in the cell, by tool name; None if the DB cannot be read.
+
+    ``session_id`` filters to ONE session (the LEAD's); omitted reads every
+    session, the pre-helpers default.
+    """
+    sql = "SELECT data FROM part"
+    params: tuple[Any, ...] = ()
+    if session_id is not None:
+        sql += " WHERE session_id = ?"
+        params = (session_id,)
+    rows = _rows(session_db, sql, params)
     if rows is None:
         return None
     counts: Counter[str] = Counter()
@@ -110,7 +132,9 @@ def tool_calls_by_name(session_db: Path) -> dict[str, int] | None:
     return dict(sorted(counts.items()))
 
 
-def compaction_timestamps(session_db: Path) -> list[int] | None:
+def compaction_timestamps(
+    session_db: Path, session_id: str | None = None
+) -> list[int] | None:
     """ms-epoch ``time_created`` of every COMPLETED compaction; None if unreadable.
 
     WHY the three-part predicate and not ``summary = 1``: the flag says what a
@@ -126,16 +150,23 @@ def compaction_timestamps(session_db: Path) -> list[int] | None:
     The timestamps, not a count, because the caller splits compactions across a
     cell's build and troubleshooting phases against a wall-clock boundary the
     adapter recorded, and only the DB can say which side each one fell on.
+
+    ``session_id`` filters to ONE session (the LEAD's) so a helper that compacts
+    itself is never counted as the lead; omitted reads every session.
     """
-    rows = _rows(
-        session_db,
+    sql = (
         "SELECT time_created FROM message "
         "WHERE json_extract(data, '$.role') = 'assistant' "
         "AND json_extract(data, '$.summary') = 1 "
         "AND json_extract(data, '$.finish') <> '' "
         "AND json_extract(data, '$.error') IS NULL "
-        "ORDER BY time_created ASC, rowid ASC",
     )
+    params: tuple[Any, ...] = ()
+    if session_id is not None:
+        sql += "AND session_id = ? "
+        params = (session_id,)
+    sql += "ORDER BY time_created ASC, rowid ASC"
+    rows = _rows(session_db, sql, params)
     if rows is None:
         return None
     stamps: list[int] = []
@@ -187,15 +218,29 @@ class VariantRecordMixin:
             )
         self._variant_record = record
 
-    def _variant_finish(self, *, run_label: str, run_dir: Path) -> None:
-        """After the cell: measure delivery, wait for the variant, take the cost."""
+    def _variant_finish(
+        self,
+        *,
+        run_label: str,
+        run_dir: Path,
+        session_id: str | None = None,
+    ) -> None:
+        """After the cell: measure delivery, wait for the variant, take the cost.
+
+        ``session_id`` is the LEAD's session id: the two per-session figures
+        (first prompt, tool calls) are read for that session alone, so a helper's
+        request or tool call is never recorded as the cell's. Omitted reads the
+        whole DB, the pre-helpers behaviour.
+        """
         record = getattr(self, "_variant_record", None)
         if record is None:
             return
         run_dir = Path(run_dir).expanduser().resolve()
         session_db = run_dir / "session-db" / "opencode.db"
-        record["first_prompt_tokens"] = first_prompt_tokens(session_db)
-        record["tool_calls"] = tool_calls_by_name(session_db)
+        record["first_prompt_tokens"] = first_prompt_tokens(
+            session_db, session_id=session_id
+        )
+        record["tool_calls"] = tool_calls_by_name(session_db, session_id=session_id)
         if self.variant == "b":
             baked = getattr(self, "_baked_plugin", None)
             record["plugin"] = baked.identity if baked else None

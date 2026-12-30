@@ -11,7 +11,7 @@
 // it and says so in words.
 
 import { int, str } from "../contract.mjs";
-import { cellServeUrl } from "../../runstate.mjs";
+import { cellServeUrl, cellSessionId } from "../../runstate.mjs";
 
 export const id = "opencode-serve";
 export const fields = ["run.tokens", "run.elapsed_s", "run.session_id"];
@@ -47,10 +47,20 @@ export async function readCell(ctx) {
     return { ok: false, reason: "agent serve has no sessions" };
   }
 
-  // Newest by updated time.
-  const s = sessions
-    .slice()
-    .sort((a, b) => (b?.time?.updated ?? 0) - (a?.time?.updated ?? 0))[0];
+  // The run's own session: the lead's id from the cell's cell.start record
+  // (never the newest session — with helpers in flight the newest one is
+  // often a helper, and its tokens would stand on the run's card). A helper
+  // view names its own id via ctx.helper. Unknown id = stated absence, never
+  // a fallback to the newest session.
+  const wanted =
+    typeof ctx.helper === "string" && ctx.helper
+      ? ctx.helper
+      : await cellSessionId(ctx.runsRoot, cell.run_dir, cell.sequence_index);
+  if (wanted === null) {
+    return { ok: false, reason: "no session id known for this cell — cannot attribute the run's session" };
+  }
+  const s = sessions.find((x) => String(x?.id) === wanted);
+  if (!s) return { ok: false, reason: "the run's session is not in the serve's session list" };
 
   const created = int(s?.time?.created);
   const updated = int(s?.time?.updated);

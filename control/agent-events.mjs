@@ -20,11 +20,13 @@ export async function appendAgentEvents(path, rows) {
 
 // Read a past run's persisted agent events in arrival order; a half-written
 // last line (crash mid-append) is skipped.
-export async function readAgentEvents({ runsRoot, runDir, since = 0, limit = null, sequenceIndex = null }) {
+export async function readAgentEvents({ runsRoot, runDir, since = 0, limit = null, sequenceIndex = null, helper = null }) {
   let sid = null;
-  if (sequenceIndex != null) {
-    sid = await cellSessionId(runsRoot, runDir, sequenceIndex);
-    if (sid == null) return { ok: true, rows: [], total: 0, returned: 0, cursor: 0, attached: false, path: null };
+  if (typeof helper !== "string" || !helper) {
+    if (sequenceIndex != null) {
+      sid = await cellSessionId(runsRoot, runDir, sequenceIndex);
+      if (sid == null) return { ok: true, rows: [], total: 0, returned: 0, cursor: 0, attached: false, path: null };
+    }
   }
   const path = agentEventsPath(runsRoot, runDir);
   let raw;
@@ -44,7 +46,7 @@ export async function readAgentEvents({ runsRoot, runDir, since = 0, limit = nul
       // torn tail line — expected, skipped
     }
   }
-  const cellRows = sequenceIndex != null ? rows.filter((r) => r.session_id === sid) : rows;
+  const cellRows = (typeof helper === "string" && helper) ? rows.filter((r) => r.session_id === helper) : (sequenceIndex != null ? rows.filter((r) => r.session_id === sid) : rows);
   const sinceNum = Number(since) || 0;
   const filtered = sinceNum > 0 ? cellRows.filter((r) => typeof r.seq === "number" && r.seq > sinceNum) : cellRows;
   const total = filtered.length;

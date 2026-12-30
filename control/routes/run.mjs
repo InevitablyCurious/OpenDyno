@@ -125,6 +125,53 @@ export async function resolveCompactSetting(payload) {
   };
 }
 
+/**
+ * Resolve BENCH_HELPERS through its one Python entry point (process env, then
+ * the repo .env, then off) — the same resolver the runner reads. Same shape
+ * and parsing as resolveCompactSetting: the last stdout line starting with
+ * `{` is the verdict, and an unreadable answer is a refusal, never a guess.
+ */
+export async function resolveHelpersSetting(payload) {
+  const argv = [
+    join(BENCH_ROOT, "scripts", "bench_helpers_setting.py"),
+    "--json",
+    "--model",
+    harnessModelName(payload),
+  ];
+  const out = await new Promise((done) => {
+    execFile(PYTHON, argv, { cwd: BENCH_ROOT, timeout: 30000 }, (err, stdout) =>
+      done({ err, stdout: String(stdout ?? "") }),
+    );
+  });
+  for (const line of out.stdout.split("\n").map((l) => l.trim()).reverse()) {
+    if (!line.startsWith("{")) continue;
+    try {
+      const parsed = JSON.parse(line);
+      if (parsed && typeof parsed === "object") {
+        // The reader's capability verdict rides the same object: the preview
+        // renders it and the start refuses on `blocked`, never guessing here.
+        return {
+          ...parsed,
+          harness: parsed.harness ?? null,
+          blocked: parsed.blocked === true,
+          refusals: Array.isArray(parsed.refusals) ? parsed.refusals : [],
+          warnings: Array.isArray(parsed.warnings) ? parsed.warnings : [],
+        };
+      }
+    } catch {
+      /* keep looking */
+    }
+  }
+  return {
+    ok: false,
+    reason: "unreadable",
+    harness: null,
+    blocked: false,
+    refusals: [],
+    warnings: [],
+  };
+}
+
 export const routes = [
   {
     // ── GET /api/run ─────────────────────────────────────────────────────
@@ -158,22 +205,26 @@ export const routes = [
       // default 70) for the requested model's window; validation refuses an
       // invalid value by name and binds the rest into the token.
       const compactSetting = await resolveCompactSetting(payload);
+      // The helpers setting comes from its one resolver (env, then .env, then
+      // off) for the same requested model; validation refuses an invalid value
+      // by name and binds the rest into the token.
+      const helperSetting = await resolveHelpersSetting(payload);
       const check = await validateStart(
         payload,
         roster,
         { ...run, can_start: true, blocked_reason: null },
-        { requireConfirm: false, runsRoot: RUNS_ROOT, allowRefresh: true, devPause, compactSetting, allowBlockedCapability: true },
+        { requireConfirm: false, runsRoot: RUNS_ROOT, allowRefresh: true, devPause, compactSetting, helperSetting, allowBlockedCapability: true },
       );
       if (check.ok === false) {
         sendJson(res, 400, check);
         return;
       }
 
-      const { model, variant, kind, cloud, compact, requireTodos, graderWorkerTarget, challenge, resume } = check;
+      const { model, variant, kind, cloud, compact, helpers, requireTodos, graderWorkerTarget, challenge, resume } = check;
       sendJson(res, 200, {
         ok: true,
-        token: confirmationToken({ model, variant, kind, compact, devPause, resume }),
-        restatement: restatement({ model, variant, kind, cloud, compact, devPause, resume }),
+        token: confirmationToken({ model, variant, kind, compact, helpers, devPause, resume }),
+        restatement: restatement({ model, variant, kind, cloud, compact, helpers, devPause, resume }),
         resume: resume ? { checkpoint: resume.rel, phase: resume.phase } : null,
         // The resolved compaction setting and where it came from, so the start
         // screen can state the line the token was minted for.
@@ -184,6 +235,16 @@ export const routes = [
           size: compactSetting.size,
           line_text: compactSetting.line_text,
           line_tokens: compactSetting.line_tokens,
+        },
+        // The resolved helpers setting and where it came from, with the
+        // harness's own verdict, for the same reason.
+        helpers: {
+          off: helperSetting.off,
+          value: helperSetting.value,
+          source: helperSetting.source,
+          blocked: helperSetting.blocked === true,
+          refusals: helperSetting.refusals ?? [],
+          warnings: helperSetting.warnings ?? [],
         },
         // The harness's own statement and the capability verdict. Preview shows
         // a refusal as a dead line on the confirm screen; start refuses it.
@@ -256,6 +317,8 @@ export const routes = [
       // The confirmed compaction setting, resolved by its Python entry point
       // exactly as preview resolved it — so the token check binds the same one.
       const compactSetting = await resolveCompactSetting(payload);
+      // The confirmed helpers setting, resolved the same way as preview.
+      const helperSetting = await resolveHelpersSetting(payload);
 
       // A missing required harness capability is refused HERE, before anything
       // is prepared or launched — with the item and the harness's own words.
@@ -275,11 +338,28 @@ export const routes = [
         ));
         return;
       }
+      if (helperSetting.blocked === true) {
+        const first = (helperSetting.refusals ?? [])[0] ?? null;
+        const reason = first
+          ? `${first.item}: ${first.message}`
+          : "a required harness capability is missing for the helpers setting";
+        sendJson(res, 400, refuse(
+          "harness_capability_missing",
+          reason,
+          {
+            harness: helperSetting.harness ?? null,
+            refusals: helperSetting.refusals ?? [],
+            warnings: helperSetting.warnings ?? [],
+          },
+        ));
+        return;
+      }
 
       const check = await validateStart(payload, roster, run, {
         runsRoot: RUNS_ROOT,
         devPause,
         compactSetting,
+        helperSetting,
       });
       if (!check.ok) {
         sendJson(res, 409, check);
@@ -385,6 +465,9 @@ export const routes = [
       // The resolved compaction line the operator confirmed: the harness reads
       // BENCH_COMPACT_ABOVE at import, and the process env wins over .env.
       env.BENCH_COMPACT_ABOVE = compactSetting.off ? "off" : String(compactSetting.pct);
+      // The resolved helpers setting the operator confirmed: the harness reads
+      // BENCH_HELPERS at import, and the process env wins over .env.
+      env.BENCH_HELPERS = helperSetting.off ? "off" : String(helperSetting.value);
       // Read by the harness at import; unset = its own default.
       if (challenge?.dir) env.BENCH_TASK_DIR = challenge.dir;
       // The harness writes run-scoped notices to the same file; `source` says
@@ -630,11 +713,17 @@ export const routes = [
         sendJson(res, 400, { error: "cell required: <run_dir>::<sequence_index>" });
         return;
       }
-      const sessionId = await cellSessionId(RUNS_ROOT, cell.runDir, cell.sequenceIndex);
+      // ?helper=<session_id> mirrors a helper stream: its session id wins over
+      // the lead's, and its capture key is distinct so both can coexist.
+      const helper = url.searchParams.get("helper") || null;
+      const sessionId = helper ?? (await cellSessionId(RUNS_ROOT, cell.runDir, cell.sequenceIndex));
       const serveUrl = await cellServeUrl(RUNS_ROOT, cell.runDir, cell.sequenceIndex);
+      const key = helper ? `${cell.key}::${helper}` : cell.key;
       const running = (await liveRunDirs()).includes(cell.runDir);
       sendJson(res, 200, {
-        ...(running ? tui.pollFor(cell.key, sessionId, serveUrl) : tui.notRunning(cell.key, sessionId)),
+        ...(running ? tui.pollFor(key, sessionId, serveUrl) : tui.notRunning(key, sessionId)),
+        cell: cell.key,
+        helper: helper ?? null,
         // Stated on the surface: this is a second client, not a screen-share.
         note: "second attach client — same session, independent scroll position",
       });

@@ -254,3 +254,73 @@ def test_drive_emits_nothing_when_the_observation_was_lost(tmp_path) -> None:
     assert _turn_records(live_path) == [], (
         "an unobservable turn must emit NOTHING, never a fabricated zero"
     )
+
+
+# ── per-model token maps ────────────────────────────────────────────────────
+# ``metrics_for_models`` is additive: the five categories default to None when
+# absent (never zero-filled) and a model with no token data has total=None.
+
+
+def test_metrics_for_models_maps_the_five_and_totals_them() -> None:
+    from harness.adapters.challenge.token_metrics import metrics_for_models
+
+    out = metrics_for_models(
+        {
+            "z-ai/glm-5.2": {
+                "input_tokens": 100,
+                "output_tokens": 20,
+                "reasoning_tokens": 5,
+                "cache_read_tokens": 300,
+                "cache_write_tokens": 0,
+            }
+        }
+    )
+    assert out == {
+        "z-ai/glm-5.2": {
+            "input_tokens": 100,
+            "output_tokens": 20,
+            "reasoning_tokens": 5,
+            "cache_read_tokens": 300,
+            "cache_write_tokens": 0,
+            "total": 425,
+        }
+    }
+
+
+def test_metrics_for_models_keeps_absence_as_none_not_zero() -> None:
+    from harness.adapters.challenge.token_metrics import metrics_for_models
+
+    out = metrics_for_models(
+        {
+            "model-a": {"output_tokens": 123, "cache_read_tokens": 5_000},
+            "model-b": {"input_tokens": None, "output_tokens": 0},
+            "model-c": {},
+        }
+    )
+    assert out["model-a"] == {
+        "input_tokens": None,
+        "output_tokens": 123,
+        "reasoning_tokens": None,
+        "cache_read_tokens": 5_000,
+        "cache_write_tokens": None,
+        "total": 5_123,
+    }
+    # A genuinely observed zero stays 0 and still counts as observed data.
+    assert out["model-b"] == {
+        "input_tokens": None,
+        "output_tokens": 0,
+        "reasoning_tokens": None,
+        "cache_read_tokens": None,
+        "cache_write_tokens": None,
+        "total": 0,
+    }
+    # No token data at all -> total None, never a fabricated 0.
+    assert out["model-c"] == {
+        "input_tokens": None,
+        "output_tokens": None,
+        "reasoning_tokens": None,
+        "cache_read_tokens": None,
+        "cache_write_tokens": None,
+        "total": None,
+    }
+    assert metrics_for_models({}) == {}

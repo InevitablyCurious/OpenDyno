@@ -25,6 +25,7 @@ grading.py's grader_run imports.
 from __future__ import annotations
 
 import tempfile
+import threading
 import time
 import uuid
 from collections.abc import Callable
@@ -43,7 +44,12 @@ from harness.context_budget import (
     model_limits,
     output_cap,
 )
-from harness.harness_contract import HarnessAdapter, TurnSizeMissing
+from harness.harness_contract import (
+    HELPER_WORKING,
+    HarnessAdapter,
+    TurnSizeMissing,
+)
+from harness.helpers_gate import HelperGate
 from harness.serve_client import (
     COMPACTIONS_BEFORE_GRADE_WAIT_REASON,
     LOOP_KILL_WAIT_REASON,
@@ -60,6 +66,7 @@ from harness.serve_client import (
     set_read_retry_observer,
 )
 from harness.serve_transport import (
+    is_service_refusal,
     last_assistant_message,
     message_generation_tokens,
     message_has_tool_part,
@@ -92,6 +99,268 @@ from .exceptions import CompactionFailureError, ServeTransportError
 from .models import _OpencodeRunStats
 from .token_metrics import compute_delta, has_token_data, metrics_to_cumulative
 from .transport import _build_truncation_evidence, _provider_backoff_seconds
+
+# How long the family abort waits for the lead and every helper to go quiet.
+FAMILY_ABORT_QUIET_TIMEOUT_S = 10.0
+# How long the family must STAY quiet after an abort before it counts as
+# stopped (a helper finishing or a new wake-up re-busies the family in between),
+# and how often that window is polled. Bounded overall by the quiet timeout.
+FAMILY_ABORT_STAY_QUIET_S = 2.0
+FAMILY_ABORT_STAY_QUIET_POLL_S = 0.2
+
+# The helper token categories summed into the per-turn ``helpers`` number.
+_HELPER_METRIC_KEYS = (
+    "turns",
+    "input_tokens",
+    "output_tokens",
+    "reasoning_tokens",
+    "cache_read_tokens",
+    "cache_write_tokens",
+)
+
+
+def _discover_helper_ids(serve_client: Any, session_id: str) -> list[str]:
+    """The lead's current helpers at EVERY level; ``[]`` when it has none.
+
+    Uses :meth:`descendants` (helpers of helpers are part of the family too).
+    A failed read must never fail the drive: with no ids the wait stays the
+    single-session wait it was before helpers existed.
+    """
+    try:
+        children = serve_client.descendants(session_id)
+    except ServeClientError:
+        return []
+    return [
+        sid
+        for sid in dict.fromkeys(children or ())
+        if isinstance(sid, str) and sid and sid != session_id
+    ]
+
+
+def _emit_helper_records(
+    live: Any,
+    harness: Any,
+    lead_id: str,
+    *,
+    serve_client: Any = None,
+    heartbeat: Any = None,
+    cell_seq: int | None = None,
+) -> bool:
+    """Write one whole-truth ``helper`` line per helper and set lead_waiting.
+
+    Called after every wait return (idle or a non-idle terminal). The helper's
+    id is NEVER ``session_id``: that key is always the LEAD's session id, the
+    helper's own id lives in ``helper_id``. A failed read is swallowed -- a
+    record must never fail the drive.
+
+    ``lead_waiting`` is True while a helper works and the lead itself is not
+    busy. With no helpers the behaviour is exactly as before helpers existed:
+    no line is written and the heartbeat's ``lead_waiting`` stays unset.
+    """
+    try:
+        helpers = list(harness.helpers(lead_id))
+    except Exception:  # noqa: BLE001 - a record read must never fail the drive.
+        helpers = []
+    working = any(h.state == HELPER_WORKING for h in helpers)
+    lead_busy = False
+    if working and serve_client is not None:
+        try:
+            lead_busy = bool(serve_client.session_busy(lead_id))
+        except ServeClientError:
+            # Cannot tell the lead is quiet -> do not claim it is waiting.
+            lead_busy = True
+    lead_waiting = working and not lead_busy
+    if live is not None:
+        for h in helpers:
+            live.emit(
+                "helper",
+                cell_seq=cell_seq,
+                session_id=lead_id,
+                helper_id=h.id,
+                round=h.round,
+                parent_id=h.parent,
+                name=h.name,
+                agent=h.kind,
+                state=h.state,
+                started_at=h.started,
+                ended_at=h.ended,
+                used=h.used,
+                size=h.size,
+                error=h.error,
+                lead_waiting=lead_waiting,
+            )
+    if heartbeat is not None:
+        # None (unset) with no helpers keeps the old beat shape; False says
+        # the family is quiet once helpers exist.
+        heartbeat.set_lead_waiting(lead_waiting if helpers else None)
+    return lead_waiting
+
+
+def _helpers_turn_metrics(
+    serve_client: Any, helper_ids: list[str]
+) -> dict[str, int] | None:
+    """Combined transcript metrics of the lead's helpers, or None with none.
+
+    Each helper's own cumulative read is summed into a second number on the
+    ``turn.tokens`` record; the lead's delta arithmetic is untouched. A helper
+    whose transcript cannot be read is skipped, never counted as zero.
+    """
+    ids = [sid for sid in dict.fromkeys(helper_ids or ()) if sid]
+    if not ids:
+        return None
+    totals = {key: 0 for key in _HELPER_METRIC_KEYS}
+    seen = 0
+    for helper_id in ids:
+        try:
+            metrics = serve_client.metrics(helper_id)
+        except ServeClientError:
+            continue
+        if not isinstance(metrics, dict):
+            continue
+        seen += 1
+        for key in _HELPER_METRIC_KEYS:
+            totals[key] += int(metrics.get(key, 0) or 0)
+    if not seen:
+        return None
+    totals["total_tokens"] = sum(
+        totals[key]
+        for key in (
+            "input_tokens",
+            "output_tokens",
+            "reasoning_tokens",
+            "cache_read_tokens",
+            "cache_write_tokens",
+        )
+    )
+    return totals
+
+
+def _wait_family_quiet(
+    serve_client: Any,
+    lead_id: str,
+    helper_ids: list[str],
+    *,
+    timeout_s: float = FAMILY_ABORT_QUIET_TIMEOUT_S,
+) -> bool:
+    """Poll ``family_busy`` until the lead and every helper are quiet.
+
+    Bounded by ``timeout_s``; a failed probe reads as busy (keep waiting),
+    never as quiet. Returns True when quiet, False when the bound ran out.
+    """
+    deadline = time.monotonic() + timeout_s
+    interval = float(getattr(serve_client, "poll_interval", 0.0) or 0.0)
+    sleep_s = min(max(interval, 0.01), 0.5)
+    while True:
+        try:
+            busy = serve_client.family_busy(lead_id, helper_ids=helper_ids)
+        except ServeClientError:
+            busy = True
+        if not busy:
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(sleep_s)
+
+
+def _helper_service_refusal(
+    serve_client: Any,
+    helper_ids: list[str],
+    watermarks: dict[str, int],
+) -> str | None:
+    """First helper whose NEW transcript records a service refusal, else None.
+
+    CHANGE-1 STEP 2a (WIRED): a helper's provider outage is the service's, not
+    the model's, and must never be graded as a clean pass. Walks each helper's
+    messages via the ``serve_client.get_messages`` seam (the same observation
+    read the lead's metrics uses) and tests each recorded
+    ``info.error.data.statusCode`` with :func:`is_service_refusal` — a status
+    >= 400 that is not the request's own fault. ``watermarks`` is the per-helper
+    message index already classified, so a refusal that was recovered (wait for
+    service, re-drive) is never classified again on the next turn or phase; it
+    advances past every message read. A helper whose transcript cannot be read
+    decides nothing: it is skipped, never a refusal and never a clean result.
+
+    DEFERRED TO STEP 2b: per-helper outage accounting/backoff and a
+    helper-side re-drive. This only folds a helper refusal into the LEAD's
+    existing provider-unavailable recovery (provider nudge, wait for service,
+    re-drive).
+    """
+    for helper_id in helper_ids:
+        try:
+            messages = serve_client.get_messages(helper_id)
+        except ServeClientError:
+            continue
+        start = int(watermarks.get(helper_id, 0) or 0)
+        window = messages[start:]
+        watermarks[helper_id] = max(start, len(messages))
+        for msg in window:
+            info = msg.get("info") if isinstance(msg, dict) else None
+            err = info.get("error") if isinstance(info, dict) else None
+            data = err.get("data") if isinstance(err, dict) else None
+            status = data.get("statusCode") if isinstance(data, dict) else None
+            if is_service_refusal(status):
+                return helper_id
+    return None
+
+
+def _helpers_cap(runner: Any) -> int | None:
+    """The runner's positive helpers cap, or None when helpers are off.
+
+    ``ChallengeRunner`` stores the resolved ``BENCH_HELPERS`` count on
+    ``self._helpers`` (None = off). Only a positive whole number starts the
+    permission gate; helpers-off drives are untouched.
+    """
+    cap = getattr(runner, "_helpers", None)
+    if isinstance(cap, bool) or not isinstance(cap, int) or cap < 1:
+        return None
+    return cap
+
+
+def _start_helper_gate(
+    runner: Any,
+    serve_client: Any,
+    session_id: str,
+    *,
+    run_label: str,
+    phase: str,
+) -> tuple[threading.Event, threading.Thread] | None:
+    """Start the helper permission-gate daemon for one family wait.
+
+    Its rounds answer queued ``task`` asks (``permission.task="ask"``) while a
+    helper place is free, so helpers beyond the cap wait their turn instead of
+    all starting at once. Returns the stop event + thread so the caller stops
+    and joins it in a ``finally`` after the wait; with helpers off nothing is
+    started and None is returned.
+    """
+    cap = _helpers_cap(runner)
+    if cap is None:
+        return None
+    gate = HelperGate(
+        serve_client,
+        cap,
+        session_id,
+        log=lambda line: runner._progress(
+            f"PROGRESS run_label={run_label} step=helper-gate phase={phase} {line}"
+        ),
+    )
+    stop_event = threading.Event()
+    thread = threading.Thread(
+        target=gate.run,
+        args=(stop_event,),
+        name="helper-gate",
+        daemon=True,
+    )
+    thread.start()
+    return stop_event, thread
+
+
+def _stop_helper_gate(handle: tuple[threading.Event, threading.Thread] | None) -> None:
+    """Signal the gate thread to stop and join it (bounded)."""
+    if handle is None:
+        return
+    stop_event, thread = handle
+    stop_event.set()
+    thread.join(timeout=2.0)
 
 
 class ServeMixin:
@@ -308,6 +577,14 @@ class ServeMixin:
         # whole phase, including any recovery re-drives.
         context_peak_watermark = class_watermark
 
+        # CHANGE-1 STEP 2a: per-helper message index already scanned for a
+        # helper-side provider refusal (:func:`_helper_service_refusal`). Kept
+        # on the runner like ``_token_prev`` so it spans turns and phases: a
+        # helper refusal already recovered is never re-classified.
+        helper_outage_watermarks: dict[str, int] = self.__dict__.setdefault(
+            "_helper_outage_watermarks", {}
+        )
+
         # WO-LOOPREC-1/FINALIZE-REC-1 transport recovery: a guard-killed or
         # finalize-killed turn is metered (its tokens burned) but must NOT read
         # as completed work. When the terminal classification is recoverable,
@@ -412,6 +689,10 @@ class ServeMixin:
             #    (a turn that raced past the busy window is metered, not voided).
             busy_grace_s = 60.0
             went_busy = serve_client.wait_busy(session_id, timeout_s=busy_grace_s)
+            # RESEARCH-HELPERS E step 2: the FAMILY wait. Discover the lead's
+            # helpers ONCE for this turn; with helpers off (no children) this
+            # is ``[]`` and every call below is the single-session one it was.
+            helper_ids = _discover_helper_ids(serve_client, session_id)
             killed_reason = None
             exit_code = 0
             loop_killed_this_turn = False
@@ -461,22 +742,56 @@ class ServeMixin:
                 # only a marker written at/after this instant (epoch ms) counts,
                 # so a stale marker from an earlier turn can never kill this one.
                 turn_start_ts_ms = int(time.time() * 1000)
-                idle, wait_reason = serve_client.wait_idle_detailed(
+                # HELPER CONCURRENCY GATE (permission.task="ask"): with helpers
+                # on and a positive cap, a daemon admits queued helper asks up
+                # to the cap for the whole family wait and is stopped in the
+                # finally. Waiting helpers are never a stall: the family wait
+                # already counts helper progress (stall classification is
+                # unchanged).
+                gate_handle = _start_helper_gate(
+                    self,
+                    serve_client,
                     session_id,
-                    stall_timeout_s=DEFAULT_TURN_STALL_TIMEOUT_S,
-                    loop_kill_marker_dir=loop_kill_marker_dir,
-                    turn_start_ts_ms=turn_start_ts_ms,
-                    worker_alive=_worker_alive,
-                    # Feedback rounds arm the compactions-before-grade rule; the
-                    # chunked build leaves it None, so a build's own compaction
-                    # is never counted (feedback-only BY CONSTRUCTION).
-                    compaction_watermark=compaction_watermark,
+                    run_label=run_label,
+                    phase=phase,
                 )
+                try:
+                    idle, wait_reason = serve_client.wait_idle_detailed(
+                        session_id,
+                        stall_timeout_s=DEFAULT_TURN_STALL_TIMEOUT_S,
+                        loop_kill_marker_dir=loop_kill_marker_dir,
+                        turn_start_ts_ms=turn_start_ts_ms,
+                        worker_alive=_worker_alive,
+                        # Feedback rounds arm the compactions-before-grade rule; the
+                        # chunked build leaves it None, so a build's own compaction
+                        # is never counted (feedback-only BY CONSTRUCTION).
+                        compaction_watermark=compaction_watermark,
+                        # Whole-family wait: idle means lead AND helpers quiet, and
+                        # family progress/deltas keep a lead waiting on a helper
+                        # from being called stalled.
+                        helper_ids=helper_ids,
+                    )
+                finally:
+                    _stop_helper_gate(gate_handle)
                 # Recorded before the two-compactions stop below, so they are on
                 # record even when that ends the turn.
                 self._record_self_compactions(
                     harness, session_id, run_label=run_label, phase=phase
                 )
+            # ── HELPER RECORDS + LEAD_WAITING ──────────────────────────────
+            #
+            # After every wait return -- an idle release or any non-idle
+            # terminal -- write one whole-truth line per helper and tell the
+            # heartbeat whether the lead is waiting. The lead's session id is
+            # `session_id`; a helper's own id never stands in for it.
+            _emit_helper_records(
+                live,
+                harness,
+                session_id,
+                serve_client=serve_client,
+                heartbeat=heartbeat,
+                cell_seq=getattr(self, "_cell_seq", None),
+            )
             # ── TWO COMPACTIONS BEFORE A GRADE ENDS THE CELL (IN-DRIVE) ─────
             #
             # The wait counted two completed compactions since the grade
@@ -548,18 +863,15 @@ class ServeMixin:
                 # below and the stall is counted from its anomaly record.
                 # WO-WATCH-1F: genuinely stop serve-side generation before teardown.
                 # An abort failure is logged but must NOT mask the timeout outcome.
-                try:
-                    serve_client.abort(session_id)
-                except Exception as exc:  # noqa: BLE001 - never mask the timeout outcome.
-                    self._progress(
-                        f"PROGRESS run_label={run_label} step=serve-drive phase={phase} "
-                        f"status=abort_failed reason={exc}"
-                    )
-                else:
-                    self._progress(
-                        f"PROGRESS run_label={run_label} step=serve-drive phase={phase} "
-                        f"status=abort_issued session_id={session_id}"
-                    )
+                # FAMILY ABORT (RESEARCH-HELPERS E step 2): stop each helper,
+                # then the lead, then wait (bounded) for the family to be quiet.
+                self._abort_family(
+                    serve_client,
+                    session_id,
+                    helper_ids,
+                    run_label=run_label,
+                    phase=phase,
+                )
                 try:
                     kill_hook()
                 except Exception as exc:  # noqa: BLE001 - never mask the timeout outcome.
@@ -627,6 +939,12 @@ class ServeMixin:
                         token_prev = {}
                         self._token_prev = token_prev
                     prev = token_prev.get(session_id)
+                    # A SECOND number for the helpers: each helper's own
+                    # transcript metrics summed (RESEARCH-HELPERS E step 6).
+                    # Cumulative, so the lead's delta arithmetic and
+                    # `_token_prev` bookkeeping are untouched; None (dropped by
+                    # emit) with helpers off keeps the old record shape.
+                    helpers_metrics = _helpers_turn_metrics(serve_client, helper_ids)
                     label = phase_label or {}
                     live.emit(
                         "turn.tokens",
@@ -636,6 +954,7 @@ class ServeMixin:
                         phase_kind=label.get("phase_kind"),
                         delta=compute_delta(prev, cur),
                         cumulative=cur,
+                        helpers=helpers_metrics,
                     )
                     token_prev[session_id] = cur
 
@@ -761,6 +1080,24 @@ class ServeMixin:
                 break
 
             terminal, reason = classify_transport_anomaly(m_window)
+            # CHANGE-1 STEP 2a: a helper's provider refusal is the service's,
+            # not the model's — fold it into the same provider_unavailable
+            # outcome the lead classifier produces so the recovery branch
+            # below nudges, waits for service and re-drives instead of grading.
+            helper_outage_id = _helper_service_refusal(
+                serve_client, helper_ids, helper_outage_watermarks
+            )
+            if helper_outage_id is not None:
+                self._progress(
+                    f"PROGRESS run_label={run_label} step=helper-provider-outage "
+                    f"phase={phase} helper_id={helper_outage_id} "
+                    f"session_id={session_id}"
+                )
+                if terminal is None:
+                    terminal, reason = (
+                        TERMINAL_TRANSPORT_ERROR,
+                        REASON_PROVIDER_UNAVAILABLE,
+                    )
             if loop_killed_this_turn:
                 # WO-LOOPKILL-1: the marker IS the kill evidence. The sidecar
                 # killed the request mid-turn, so the relay's loop signature
@@ -1505,6 +1842,136 @@ class ServeMixin:
             )
         recorded[session_id] = len(found)
 
+    def _abort_family(
+        self,
+        serve_client: ServeClient,
+        session_id: str,
+        helper_ids: list[str],
+        *,
+        run_label: str,
+        phase: str,
+    ) -> None:
+        """Stop serve-side generation for the whole family and KEEP it stopped.
+
+        Helpers first, then the lead, then a bounded wait for the family to go
+        quiet (RESEARCH-HELPERS E step 2), then a bounded STAY-QUIET window
+        (Change-1): the family must keep reading quiet for
+        ``FAMILY_ABORT_STAY_QUIET_S``. A family that re-busies inside that
+        window (a helper re-woke the lead, or new work started) is aborted again
+        and the window restarts; ``FAMILY_ABORT_QUIET_TIMEOUT_S`` is the overall
+        ceiling, so the loop can never hang. Every abort is best-effort: a
+        failure is logged and must never mask the timeout outcome. With helpers
+        off (no helper ids) this is the old single lead abort, plus no extra
+        wait.
+        """
+        helpers = [
+            hid for hid in dict.fromkeys(helper_ids or ()) if hid and hid != session_id
+        ]
+        overall_deadline = time.monotonic() + FAMILY_ABORT_QUIET_TIMEOUT_S
+
+        def _abort_once() -> None:
+            for helper_id in helpers:
+                try:
+                    serve_client.abort(helper_id)
+                except Exception as exc:  # noqa: BLE001 - never mask the timeout outcome.
+                    self._progress(
+                        f"PROGRESS run_label={run_label} step=serve-drive phase={phase} "
+                        f"status=helper_abort_failed helper_id={helper_id} reason={exc}"
+                    )
+                else:
+                    self._progress(
+                        f"PROGRESS run_label={run_label} step=serve-drive phase={phase} "
+                        f"status=helper_abort_issued helper_id={helper_id}"
+                    )
+            try:
+                serve_client.abort(session_id)
+            except Exception as exc:  # noqa: BLE001 - never mask the timeout outcome.
+                self._progress(
+                    f"PROGRESS run_label={run_label} step=serve-drive phase={phase} "
+                    f"status=abort_failed reason={exc}"
+                )
+            else:
+                self._progress(
+                    f"PROGRESS run_label={run_label} step=serve-drive phase={phase} "
+                    f"status=abort_issued session_id={session_id}"
+                )
+
+        _abort_once()
+        # The lead's abort is not a promise its helpers stopped. Wait (bounded)
+        # for the whole family to be quiet; with helpers off there is no family
+        # beyond the lead, so the old behaviour is kept exactly.
+        if not helpers:
+            return
+        if not _wait_family_quiet(
+            serve_client,
+            session_id,
+            helpers,
+            timeout_s=max(0.0, overall_deadline - time.monotonic()),
+        ):
+            self._progress(
+                f"PROGRESS run_label={run_label} step=serve-drive phase={phase} "
+                f"status=family_abort_wait_expired "
+                f"timeout_s={FAMILY_ABORT_QUIET_TIMEOUT_S:.0f} session_id={session_id}"
+            )
+            return
+        # STAY-QUIET WINDOW: quiet once is not stopped. Observe the family for
+        # the full window; a re-busied family is aborted again and the window
+        # restarts, all of it bounded by the overall ceiling above.
+        while True:
+            quiet_since = time.monotonic()
+            while True:
+                try:
+                    busy = serve_client.family_busy(session_id, helper_ids=helpers)
+                except ServeClientError:
+                    busy = True
+                now = time.monotonic()
+                if busy:
+                    break
+                if now - quiet_since >= FAMILY_ABORT_STAY_QUIET_S:
+                    self._progress(
+                        f"PROGRESS run_label={run_label} step=serve-drive phase={phase} "
+                        f"status=family_stayed_quiet "
+                        f"stay_quiet_s={FAMILY_ABORT_STAY_QUIET_S:.1f} "
+                        f"session_id={session_id}"
+                    )
+                    return
+                if now >= overall_deadline:
+                    self._progress(
+                        f"PROGRESS run_label={run_label} step=serve-drive phase={phase} "
+                        f"status=family_abort_stay_quiet_timeout "
+                        f"timeout_s={FAMILY_ABORT_QUIET_TIMEOUT_S:.0f} "
+                        f"session_id={session_id}"
+                    )
+                    return
+                time.sleep(FAMILY_ABORT_STAY_QUIET_POLL_S)
+            # The family re-busied inside the stay-quiet window.
+            self._progress(
+                f"PROGRESS run_label={run_label} step=serve-drive phase={phase} "
+                f"status=family_reawakened action=re-abort session_id={session_id}"
+            )
+            _abort_once()
+            if not _wait_family_quiet(
+                serve_client,
+                session_id,
+                helpers,
+                timeout_s=max(0.0, overall_deadline - time.monotonic()),
+            ):
+                self._progress(
+                    f"PROGRESS run_label={run_label} step=serve-drive phase={phase} "
+                    f"status=family_abort_wait_expired "
+                    f"timeout_s={FAMILY_ABORT_QUIET_TIMEOUT_S:.0f} "
+                    f"session_id={session_id}"
+                )
+                return
+            if time.monotonic() >= overall_deadline:
+                self._progress(
+                    f"PROGRESS run_label={run_label} step=serve-drive phase={phase} "
+                    f"status=family_abort_stay_quiet_timeout "
+                    f"timeout_s={FAMILY_ABORT_QUIET_TIMEOUT_S:.0f} "
+                    f"session_id={session_id}"
+                )
+                return
+
     def _wait_for_service(
         self,
         active_cell: DockerCell,
@@ -1521,6 +1988,12 @@ class ServeMixin:
         pause on the run's clock like any other, and one token is asked for until
         one comes. Off past SERVICE_WAIT_LIMIT_S, the cell ends as a transport
         failure. A cell that can't ask (a test fake) waits the first wait only.
+
+        HELPERS ARE HELD TOO. A helper whose model is refused reads ``retry``,
+        which counts as busy, so the whole-family wait never releases and never
+        grades it; the helper waits out the pause like the lead. This pause is
+        RUN-GLOBAL, so it asks once here and the ``about`` payload keeps the
+        lead's session id (no per-helper wait or record is needed here).
         """
         self._provider_backoff(first_wait_s)
         answers = getattr(active_cell, "model_answers", None)
@@ -1538,6 +2011,9 @@ class ServeMixin:
         began, waited_s, asked = time.monotonic(), 0.0, 1
         try:
             while waited_s < SERVICE_WAIT_LIMIT_S:
+                # The wait loop holds helper ``retry`` too: a refused helper is
+                # busy to the family wait, so it is never graded and never
+                # declared stalled while the service is off.
                 asked += 1
                 wait_s = _provider_backoff_seconds(asked)
                 self._provider_backoff(wait_s)

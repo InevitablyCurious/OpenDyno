@@ -53,12 +53,17 @@ from harness.checkpoint import (
 from harness.compaction_rule import line_text
 from harness.context_budget import CONTEXT_EXHAUSTED, model_limits
 from harness.egress import egress_container_name
-from harness.harness_contract import HarnessStatement, check_capabilities
+from harness.harness_contract import (
+    HELPER_KIND_LEAD_WAITS,
+    HarnessStatement,
+    check_capabilities,
+)
 from harness.fingerprint import (
     cell_fingerprint,
     git_status_dirty,
     write_cell_fingerprint,
 )
+from harness.harness_versions import refusal_text
 from harness.live_stream import Heartbeat, LiveStream
 from harness.outcomes.predicate_emitter import STATE_ALG
 from harness.runner import AgentRunner
@@ -188,6 +193,10 @@ COMPACTIONS_BEFORE_GRADE = "compactions_before_grade"
 # cannot import it from there (the campaign layer sits above the adapter, never
 # below it), so the number is stated here rather than reached for.
 _GATE_ROSTER_TIMEOUT_S = 300
+
+#: The harness name this challenge runner speaks (the proven-versions registry is
+#: keyed by harness name + version; the Pi runner is not part of this adapter).
+_HARNESS_NAME = "opencode"
 
 # WO-77: the first pass is a sequence of chunk prompts (task/backgammon/prompts/
 # chunk-NN.md), driven one per user message over the one serve session.
@@ -524,6 +533,7 @@ class ChallengeRunner(
         gate_roster_path: Path | str | None = None,
         compact_line: int | None = None,
         compact_source: str = "default",
+        helpers: int | None = None,
         require_todos: bool = False,
         pause_after_grade: bool = False,
         source_commit: str | None = None,
@@ -561,6 +571,10 @@ class ChallengeRunner(
         # (tests, direct callers) keeps today's behaviour.
         self._compact_line = compact_line
         self._compact_source = compact_source
+        # The helpers setting, declared by the operator (BENCH_HELPERS) or None
+        # = off. A whole number 1..8 turns the task tool on in the worker config
+        # and is recorded in the cell fingerprint; None leaves today's behaviour.
+        self._helpers = helpers
         # Benchmark run-condition, off unless the operator asked for it.
         self.require_todos = bool(require_todos)
         # Operator pause between grades (WO-PAUSE-AFTER-GRADE). Off by default:
@@ -700,6 +714,10 @@ class ChallengeRunner(
         # serve is up. None until/unless a serve session is established.
         self._serve_client: ServeClient | None = None
         self._cell_session_id: str | None = None
+        # Set to the pinned opencode version before the fingerprint is written,
+        # then confirmed against the running serve by the cell-start handshake
+        # (same value on any cell that proceeds).
+        self._harness_version: str | None = None
         # Piece-phase durable records; re-set per cell at `_run_cell_impl` start.
         self._piece_events: list[dict[str, Any]] = []
         self._piece_rollback_count = 0
@@ -917,7 +935,11 @@ class ChallengeRunner(
                 task_id=task_id,
                 run_identity=run_identity,
             )
-            self._variant_finish(run_label=run_label, run_dir=run_dir)
+            self._variant_finish(
+                run_label=run_label,
+                run_dir=run_dir,
+                session_id=getattr(self, "_cell_session_id", None),
+            )
             verdict = str(getattr(result, "verdict", "") or "") or None
             # THE FIELD IS `termination_reason`. This read `terminal_reason`,
             # which ChallengeCellResult does not have and never had, so the
@@ -1278,9 +1300,10 @@ class ChallengeRunner(
         # whose fingerprint is incomplete cannot join a baseline, so it must
         # not run at all (no silent fallback).
         worker_digest = worker_source_digest(self._repo_root / "images" / "worker")
-        harness = "opencode@" + pinned_opencode_version(
+        self._harness_version = pinned_opencode_version(
             self._repo_root / "images" / "worker"
         )
+        harness = f"{_HARNESS_NAME}@{self._harness_version}"
         grader_image_input = {
             "image": grader_image_mod.IMAGE,
             "source_digest": grader_image_mod.source_digest(
@@ -1288,6 +1311,17 @@ class ChallengeRunner(
                 self._repo_root / "images" / "grader" / "Dockerfile",
             ),
         }
+        helper_fields: dict[str, Any] = {}
+        if self._helpers is not None:
+            # The harness statement is not built yet at this point (the serve
+            # client comes later), so the pinned opencode facts are stated here:
+            # lead waits for its helpers, one level, no model restriction named.
+            helper_fields = {
+                "helper_kind": HELPER_KIND_LEAD_WAITS,
+                "helper_levels": 1,
+                "allowed_models": None,
+                "harness_version": self._harness_version,
+            }
         write_cell_fingerprint(
             run_dir,
             cell_fingerprint(
@@ -1305,6 +1339,8 @@ class ChallengeRunner(
                 worker_source_digest=worker_digest,
                 harness=harness,
                 grader_image=grader_image_input,
+                helpers=self._helpers,
+                **helper_fields,
             ),
         )
         # Read the image-baked variant plugin ONCE per cell, next to the image
@@ -1437,6 +1473,9 @@ class ChallengeRunner(
                 confirmed_version=confirmed_version,
                 confirmed_window=model_limits(self.model)["context"],
             )
+            refusal = refusal_text(_HARNESS_NAME, self._harness_version)
+            if refusal is not None:
+                raise RuntimeError(refusal)
             _assert_rule_fits(
                 harness.statement,
                 pct=self._compact_line,
@@ -3443,7 +3482,8 @@ class ChallengeRunner(
         # The session DB is exported by the cell's teardown, which has already
         # run — the cell context closed above. Path mirrors `_cell_config`.
         tool_calls_count, test_invocations_count = self._extract_event_counts(
-            worktree.parent / "session-db" / "opencode.db"
+            worktree.parent / "session-db" / "opencode.db",
+            session_id=getattr(self, "_cell_session_id", None),
         )
         transcript_status = write_session_transcript(
             worktree.parent / "session-db" / "opencode.db",

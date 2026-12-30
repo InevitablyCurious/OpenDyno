@@ -224,6 +224,38 @@ def test_extract_event_counts_handles_corruption_and_missing_paths(
     assert runner._extract_event_counts(not_a_db) == (None, None)
 
 
+def test_extract_event_counts_filters_to_one_session(tmp_path: Path) -> None:
+    """A helper's tool calls are its own, not the lead's."""
+    runner = _make_runner(tmp_path)
+    path = tmp_path / "split" / "opencode.db"
+    path.parent.mkdir(parents=True)
+    conn = sqlite3.connect(path)
+    try:
+        conn.execute(
+            "CREATE TABLE part (id TEXT PRIMARY KEY, session_id TEXT, "
+            "data TEXT NOT NULL)"
+        )
+        rows = [
+            ("lead-1", "ses_lead", _tool_part("bash")),
+            ("lead-2", "ses_lead", _bash_tool_part("npm test")),
+            ("helper-1", "ses_helper", _tool_part("bash")),
+            ("helper-2", "ses_helper", _bash_tool_part("npm test")),
+        ]
+        for pid, sid, part in rows:
+            conn.execute(
+                "INSERT INTO part VALUES (?, ?, ?)",
+                (pid, sid, json.dumps(part, separators=(",", ":"))),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+
+    assert runner._extract_event_counts(path, session_id="ses_lead") == (2, 1)
+    assert runner._extract_event_counts(path, session_id="ses_helper") == (2, 1)
+    # Omitted session_id keeps the whole-DB default.
+    assert runner._extract_event_counts(path) == (4, 2)
+
+
 def test_extract_agentic_cycles_counts_distinct_attempts(tmp_path: Path) -> None:
     runner = _make_runner(tmp_path)
     user_events = _write_jsonl(

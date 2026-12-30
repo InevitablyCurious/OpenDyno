@@ -139,8 +139,8 @@ def test_get_messages(monkeypatch):
 
 
 def test_wait_idle_returns_true(monkeypatch):
-    # First poll busy, second poll idle -> True.
-    busy = iter([True, False])
+    # First poll busy, second poll idle, settle re-check confirms idle -> True.
+    busy = iter([True, False, False])
     monkeypatch.setattr(
         "harness.serve_client.ServeClient.session_busy",
         lambda self, sid: next(busy),
@@ -262,7 +262,7 @@ def test_wait_idle_treats_a_dead_probe_as_busy_never_idle(monkeypatch):
 
 def test_wait_idle_returns_true_once_a_probe_recovers(monkeypatch):
     """A transient probe outage mid-wait resolves to a real idle reading."""
-    results = iter([ServeClientError("down"), True, False])
+    results = iter([ServeClientError("down"), True, False, False])
 
     def flaky(self, sid):
         item = next(results)

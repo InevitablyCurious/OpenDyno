@@ -98,39 +98,54 @@ def write_session_transcript(session_db_path: Path, transcript_path: Path) -> st
 
 def read_kept_entries(session_db_path: Path) -> list[dict]:
     """ordered kept entries shared with the renderer; same skip rule as
-    write_session_transcript; [] on missing/unreadable"""
+    write_session_transcript; [] on missing/unreadable.
+
+    Flat across sessions with one running ``seq`` — the shape
+    ``harness/adapters/mapping.py`` joins on."""
     if not session_db_path.is_file():
         return []
     try:
-        rows = _read_part_rows(session_db_path)
+        groups = _read_part_rows(session_db_path)
     except Exception:
         return []
-    return _select_entries(rows)
+    kept: list[dict] = []
+    for _session_id, rows in groups:
+        kept.extend(_select_entries(rows, seq_offset=len(kept)))
+    return kept
 
 
 def _write_notice(transcript_path: Path) -> None:
     transcript_path.write_text(_NOTICE, encoding="utf-8")
 
 
-def _read_part_rows(session_db_path: Path) -> list[tuple[str, str]]:
-    """Return (pdata, mdata) rows for every session, in canonical order."""
+def _read_part_rows(
+    session_db_path: Path,
+) -> list[tuple[str, list[tuple[str, str]]]]:
+    """Return ``[(session_id, [(pdata, mdata), ...]), ...]``, grouped per session.
+
+    Grouped (not flattened) so the renderer can head each session and keep one
+    session's entries apart from the next — helpers write to their own session
+    in the same DB. Sessions keep their creation order and each group the
+    canonical message/part order.
+    """
     conn = sqlite3.connect(f"file:{session_db_path}?mode=ro", uri=True, timeout=5.0)
     try:
         session_ids = [row[0] for row in conn.execute(_SESSION_IDS_SQL)]
-        rows: list[tuple[str, str]] = []
-        for session_id in session_ids:
-            rows.extend(conn.execute(_PARTS_SQL, (session_id,)))
-        return rows
+        return [
+            (session_id, conn.execute(_PARTS_SQL, (session_id,)).fetchall())
+            for session_id in session_ids
+        ]
     finally:
         conn.close()
 
 
-def _select_entries(rows: list[tuple[str, str]]) -> list[dict]:
+def _select_entries(rows: list[tuple[str, str]], *, seq_offset: int = 0) -> list[dict]:
     """Select the transcriptable rows into structured entries, in order.
 
     Entries are numbered sequentially (``seq``) with a running counter across
-    all sessions; non-transcriptable part types (step-start, step-finish,
-    compaction, patch, anything else) are skipped silently.
+    all sessions — ``seq_offset`` continues the numbering when sessions are
+    selected one group at a time; non-transcriptable part types (step-start,
+    step-finish, compaction, patch, anything else) are skipped silently.
     """
     kept: list[dict] = []
     for pdata, mdata in rows:
@@ -159,7 +174,7 @@ def _select_entries(rows: list[tuple[str, str]]) -> list[dict]:
                 label = "User" if role == "user" else "Assistant"
             kept.append(
                 {
-                    "seq": len(kept) + 1,
+                    "seq": seq_offset + len(kept) + 1,
                     "role": role,
                     "type": part_type,
                     "label": label,
@@ -169,7 +184,7 @@ def _select_entries(rows: list[tuple[str, str]]) -> list[dict]:
         elif part_type == "tool":
             kept.append(
                 {
-                    "seq": len(kept) + 1,
+                    "seq": seq_offset + len(kept) + 1,
                     "role": None,
                     "type": "tool",
                     "label": None,
@@ -180,16 +195,31 @@ def _select_entries(rows: list[tuple[str, str]]) -> list[dict]:
     return kept
 
 
-def _render_entries(rows: list[tuple[str, str]]) -> list[str]:
-    """Render each selected entry into a numbered Markdown entry block."""
+def _render_entries(
+    groups: list[tuple[str, list[tuple[str, str]]]],
+) -> list[str]:
+    """Render each session's entries under its own heading, in order.
+
+    One ``# session <id>`` heading precedes each non-empty session so a
+    helper's entries never run on from the lead's and a reader can see whose
+    turns they are. Entry numbers keep ONE running counter across sessions —
+    the same ``seq`` the mapping joins on.
+    """
     entries: list[str] = []
-    for entry in _select_entries(rows):
-        if entry["type"] == "tool":
-            entries.append(_render_tool_entry(entry["part"], entry["seq"]))
-        else:
-            entries.append(
-                f"## {entry['seq']}. {entry['label']}\n\n{entry['text']}\n\n"
-            )
+    numbered = 0
+    for session_id, rows in groups:
+        session_entries = _select_entries(rows, seq_offset=numbered)
+        if not session_entries:
+            continue
+        entries.append(f"# session {session_id}\n\n")
+        for entry in session_entries:
+            if entry["type"] == "tool":
+                entries.append(_render_tool_entry(entry["part"], entry["seq"]))
+            else:
+                entries.append(
+                    f"## {entry['seq']}. {entry['label']}\n\n{entry['text']}\n\n"
+                )
+        numbered += len(session_entries)
     return entries
 
 

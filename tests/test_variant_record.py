@@ -11,6 +11,7 @@ import pytest
 from harness.adapters.challenge.variant_record import (
     VARIANT_RECORD_FILENAME,
     VariantRecordMixin,
+    compaction_timestamps,
     first_prompt_tokens,
     read_variant_route,
     tool_calls_by_name,
@@ -167,3 +168,117 @@ def test_a_busy_variant_stops_the_cell_before_it_starts(
     monkeypatch.setenv("BENCH_VARIANT_READY_TIMEOUT_S", "0.01")
     with pytest.raises(VariantNotReady):
         _Cell("b")._variant_begin(run_label="busy")
+
+
+def _two_session_db(run_dir: Path) -> Path:
+    """One DB with the LEAD's session and a HELPER's, the helper first in time.
+
+    The helper's first request (51 tokens) precedes the lead's (9150), so an
+    unfiltered read would report the helper's figure as the cell's.
+    """
+    db = run_dir / "session-db" / "opencode.db"
+    db.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(db)
+    try:
+        conn.execute(
+            "CREATE TABLE message (id TEXT PRIMARY KEY, session_id TEXT, "
+            "time_created INTEGER, data TEXT)"
+        )
+        conn.execute(
+            "CREATE TABLE part (id TEXT PRIMARY KEY, message_id TEXT, "
+            "session_id TEXT, time_created INTEGER, time_updated INTEGER, data TEXT)"
+        )
+        messages = [
+            (
+                "ses_helper",
+                10,
+                {
+                    "role": "assistant",
+                    "tokens": {"input": 50, "cache": {"read": 1, "write": 0}},
+                },
+            ),
+            (
+                "ses_helper",
+                15,
+                {
+                    "role": "assistant",
+                    "summary": True,
+                    "finish": "stop",
+                    "tokens": {"input": 2},
+                },
+            ),
+            (
+                "ses_lead",
+                20,
+                {
+                    "role": "assistant",
+                    "tokens": {"input": 120, "cache": {"read": 9000, "write": 30}},
+                },
+            ),
+            (
+                "ses_lead",
+                30,
+                {
+                    "role": "assistant",
+                    "summary": True,
+                    "finish": "stop",
+                    "tokens": {"input": 1},
+                },
+            ),
+        ]
+        for i, (sid, ts, data) in enumerate(messages):
+            conn.execute(
+                "INSERT INTO message VALUES (?, ?, ?, ?)",
+                (f"msg_{i}", sid, ts, json.dumps(data)),
+            )
+        parts = [
+            ("ses_helper", 10, {"type": "tool", "tool": "bash"}),
+            ("ses_helper", 11, {"type": "tool", "tool": "task"}),
+            ("ses_lead", 20, {"type": "tool", "tool": "bash"}),
+            ("ses_lead", 21, {"type": "tool", "tool": "read"}),
+        ]
+        for i, (sid, ts, data) in enumerate(parts):
+            conn.execute(
+                "INSERT INTO part VALUES (?, ?, ?, ?, ?, ?)",
+                (f"part_{i}", "msg_0", sid, ts, ts, json.dumps(data)),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+    return db
+
+
+def test_per_session_queries_filter_to_the_lead(tmp_path: Path) -> None:
+    """First prompt, tool calls and compactions read the lead's session only."""
+    db = _two_session_db(tmp_path)
+
+    assert first_prompt_tokens(db, session_id="ses_lead") == 9_150
+    assert first_prompt_tokens(db, session_id="ses_helper") == 51
+    # Omitted: the whole-DB default every other caller keeps.
+    assert first_prompt_tokens(db) == 51
+
+    assert tool_calls_by_name(db, session_id="ses_lead") == {"bash": 1, "read": 1}
+    assert tool_calls_by_name(db, session_id="ses_helper") == {"bash": 1, "task": 1}
+    assert tool_calls_by_name(db) == {"bash": 2, "read": 1, "task": 1}
+
+    # A helper's compaction is not the lead's.
+    assert compaction_timestamps(db, session_id="ses_lead") == [30]
+    assert compaction_timestamps(db, session_id="ses_helper") == [15]
+    assert compaction_timestamps(db) == [15, 30]
+
+
+def test_a_cell_records_the_leads_first_prompt_and_tools_not_a_helpers(
+    tmp_path: Path,
+) -> None:
+    run_dir = tmp_path / "cell-0003"
+    cell = _Cell("a")
+    cell._variant_begin(run_label="cell-0003")
+    _two_session_db(run_dir)
+    cell._variant_finish(run_label="cell-0003", run_dir=run_dir, session_id="ses_lead")
+
+    record = json.loads((run_dir / VARIANT_RECORD_FILENAME).read_text())
+    assert record == {
+        "variant": "a",
+        "first_prompt_tokens": 9_150,
+        "tool_calls": {"bash": 1, "read": 1},
+    }

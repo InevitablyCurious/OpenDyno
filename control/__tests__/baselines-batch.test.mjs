@@ -1,4 +1,4 @@
-// Pins the batch groundwork in baselines.mjs: the fourteen fingerprint inputs
+// Pins the batch groundwork in baselines.mjs: the nineteen fingerprint inputs
 // collected from the measured repo + run-manifest, and batch assembly —
 // median over SCORED runs, voids excluded and never counted as failures —
 // persisted to batch.json. Temp dirs for runDir; repo hashes are live.

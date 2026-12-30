@@ -17,6 +17,19 @@ import { HERE, BENCH } from "./_shared.mjs";
 // differently-tagged proxy usable at all.)
 process.env.BENCH_PROXY_PURPOSE = "opendyno-bench";
 
+// A resolved, unblocked BENCH_HELPERS=off setting — the shape the route hands
+// finishValidate when the installation leaves helpers off (the default).
+const OFF_HELPERS = {
+  ok: true,
+  off: true,
+  value: null,
+  source: "default",
+  harness: { name: "opencode", version: "1.18.20" },
+  blocked: false,
+  refusals: [],
+  warnings: [],
+};
+
 test("ROSTER: declared context comes from the proxy, never a local table", async () => {
   // The bench used to keep its own copy of each alias's window, and that copy
   // drifted. The proxy now reports context_length live from the runtime, and
@@ -140,6 +153,8 @@ test("changing ANY parameter invalidates the token", () => {
   // different turn/token scale than an uncompacted one. A token minted for one
   // resolved setting must never confirm another.
   assert.notEqual(t, confirmationToken({ ...base, compact: "70" }));
+  // Helpers change what the cell DOES too — the token binds the resolved setting.
+  assert.notEqual(t, confirmationToken({ ...base, helpers: "3" }));
 });
 
 test("NO CHAIN, NO SEED: a start payload has no chain/seed concept at all", async () => {
@@ -163,7 +178,7 @@ test("NO CHAIN, NO SEED: a start payload has no chain/seed concept at all", asyn
   const ok = await finishValidate(
     // compactSetting, not `compact`: the server resolves the setting, and it
     // decides the token.
-    { ...base, compactSetting: { ok: true, off: true, pct: null }, entry: {}, cloud: null },
+    { ...base, compactSetting: { ok: true, off: true, pct: null }, helperSetting: OFF_HELPERS, entry: {}, cloud: null },
     { requireConfirm: true, runsRoot: null, payload: { ...chainish, confirm: confirmationToken(base) } },
   );
   assert.equal(ok.ok, true, "a stale chain/seed field must not block a run");
@@ -199,6 +214,92 @@ test("COMPACTION: the token binds the resolved setting, and the restatement name
   assert.match(confirmationToken(base), /compact=off/);
 });
 
+test("HELPERS: the token binds the resolved setting, and the restatement names it", () => {
+  const base = { model: "m", variant: "a", org: null, kind: "local" };
+  const off = confirmationToken({ ...base, helpers: "off" });
+  const on = confirmationToken({ ...base, helpers: "3" });
+  assert.notEqual(off, on, "each resolved setting is its own token");
+  assert.match(off, /helpers=off/);
+  assert.match(on, /helpers=3/);
+  // STATED PLAINLY. An operator who sees nothing cannot tell which helpers
+  // setting the cell will run.
+  assert.match(restatement({ ...base, helpers: "off" }), /helpers: OFF/);
+  assert.match(restatement({ ...base, helpers: "3" }), /helpers: up to 3 at once/);
+  // A refused-by-omission setting never reaches the words: the default is OFF.
+  assert.match(restatement(base), /helpers: OFF/);
+  assert.match(confirmationToken(base), /helpers=off/);
+});
+
+test("HELPERS: a setting that did not resolve is refused BY NAME, with the resolver's reason", async () => {
+  const src = readFileSync(join(BENCH, "control", "lib", "validate.mjs"), "utf8");
+  assert.match(src, /refuse\(\s*"bad_helper_setting"/);
+
+  const reason = "BENCH_HELPERS=nine is not allowed — 'off' or a whole number 1–8";
+  const refused = await finishValidate(
+    {
+      model: "m",
+      variant: "a",
+      kind: "local",
+      entry: {},
+      cloud: null,
+      compactSetting: { ok: true, off: true, pct: null },
+      helperSetting: { ok: false, reason },
+      challengeId: "",
+    },
+    { requireConfirm: false, runsRoot: null, payload: {} },
+  );
+  assert.equal(refused.ok, false);
+  assert.equal(refused.code, "bad_helper_setting");
+  assert.equal(refused.reason, reason, "the resolver's own reason names the bad value");
+});
+
+test("HELPERS: a missing harness capability is refused by name, naming the item and message", async () => {
+  const blockedSetting = {
+    ok: true,
+    off: false,
+    value: 3,
+    source: ".env",
+    harness: { name: "opencode", version: "1.18.20" },
+    blocked: true,
+    refusals: [{ item: "helpers", message: "this harness has no helpers — set BENCH_HELPERS=off to run it" }],
+    warnings: [],
+  };
+  const refusal = await finishValidate(
+    {
+      model: "m",
+      variant: "a",
+      kind: "local",
+      entry: {},
+      cloud: null,
+      compactSetting: { ok: true, off: true, pct: null },
+      helperSetting: blockedSetting,
+      challengeId: "",
+    },
+    { requireConfirm: false, runsRoot: null, payload: {} },
+  );
+  assert.equal(refusal.ok, false);
+  assert.equal(refusal.code, "harness_capability_missing");
+  assert.match(refusal.reason, /helpers/);
+  assert.match(refusal.reason, /this harness has no helpers/);
+
+  // Preview opts out so the confirm frame can show the refusal as a dead line.
+  const previewed = await finishValidate(
+    {
+      model: "m",
+      variant: "a",
+      kind: "local",
+      entry: {},
+      cloud: null,
+      compactSetting: { ok: true, off: true, pct: null },
+      helperSetting: blockedSetting,
+      challengeId: "",
+    },
+    { requireConfirm: false, runsRoot: null, payload: {}, allowBlockedCapability: true },
+  );
+  assert.equal(previewed.ok, true);
+  assert.equal(previewed.helpers, "3", "the resolved setting still binds the token");
+});
+
 test("COMPACTION: a setting that did not resolve is refused BY NAME, with the resolver's reason", async () => {
   // The setting comes from BENCH_COMPACT_ABOVE through scripts/bench_compact_setting.py.
   // A bad value is refused rather than coerced to something the operator never saw.
@@ -214,6 +315,7 @@ test("COMPACTION: a setting that did not resolve is refused BY NAME, with the re
       entry: {},
       cloud: null,
       compactSetting: { ok: false, reason },
+      helperSetting: OFF_HELPERS,
       challengeId: "",
     },
     { requireConfirm: false, runsRoot: null, payload: {} },
@@ -245,6 +347,7 @@ test("COMPACTION: a missing harness capability is refused by name, naming the it
       entry: {},
       cloud: null,
       compactSetting: blockedSetting,
+      helperSetting: OFF_HELPERS,
       challengeId: "",
     },
     { requireConfirm: false, runsRoot: null, payload: {} },
@@ -263,6 +366,7 @@ test("COMPACTION: a missing harness capability is refused by name, naming the it
       entry: {},
       cloud: null,
       compactSetting: blockedSetting,
+      helperSetting: OFF_HELPERS,
       challengeId: "",
     },
     { requireConfirm: false, runsRoot: null, payload: {}, allowBlockedCapability: true },
@@ -299,6 +403,34 @@ test("COMPACTION: preview surfaces the harness statement and verdict; start refu
   for (const field of ["harness", "blocked", "refusals", "warnings"]) {
     assert.match(resolver, new RegExp(`${field}:`), `resolveCompactSetting must expose ${field}`);
   }
+});
+
+test("HELPERS: preview surfaces the resolved setting and verdict; start refuses a blocked setting", () => {
+  const preview = previewHandlerSource();
+  assert.match(preview, /resolveHelpersSetting\(payload\)/, "preview must resolve BENCH_HELPERS");
+  assert.match(preview, /helperSetting,/, "preview must pass the resolved setting to validation");
+  for (const field of ["off", "value", "source", "blocked", "refusals", "warnings"]) {
+    assert.match(
+      preview,
+      new RegExp(`${field}:\\s*helperSetting\\.${field}`),
+      `preview must return helperSetting.${field}`,
+    );
+  }
+
+  const startIdx = RUN_ROUTES_SRC.indexOf('path: "/api/run/start"');
+  const start = RUN_ROUTES_SRC.slice(startIdx);
+  assert.match(start, /resolveHelpersSetting\(payload\)/, "start must resolve BENCH_HELPERS");
+  assert.match(start, /if \(helperSetting\.blocked === true\)/);
+  assert.match(start, /sendJson\(res, 400, refuse\(\s*"harness_capability_missing"/);
+
+  const resolver = RUN_ROUTES_SRC.slice(
+    RUN_ROUTES_SRC.indexOf("export async function resolveHelpersSetting"),
+    RUN_ROUTES_SRC.indexOf("export const routes"),
+  );
+  for (const field of ["harness", "blocked", "refusals", "warnings"]) {
+    assert.match(resolver, new RegExp(`${field}:`), `resolveHelpersSetting must expose ${field}`);
+  }
+  assert.match(resolver, /bench_helpers_setting\.py/, "the helpers resolver is its one Python entry point");
 });
 
 test("COMPACTION: the confirm frame renders the capability refusal and warnings from the preview", () => {
@@ -438,6 +570,7 @@ test("PAUSE AFTER GRADE: the pause is derived from dev mode, bound into the toke
     {
       model: "m-a", variant: "a", org: null, kind: "local", entry: {}, cloud: null, challengeId: "",
       compactSetting: { ok: true, off: true, pct: null },
+      helperSetting: OFF_HELPERS,
     },
     { requireConfirm: false, runsRoot: null, payload: {}, devPause: false },
   );

@@ -91,7 +91,8 @@ import json
 import time
 import urllib.error
 import urllib.request
-from typing import Any, Callable, Optional
+from collections.abc import Callable, Iterable
+from typing import Any
 
 from harness.context_budget import OPENCODE_OUTPUT_TOKEN_CAP
 
@@ -251,19 +252,24 @@ def build_prompt_body(prompt: str) -> dict:
     return {"parts": [{"type": "text", "text": prompt}]}
 
 
-def parse_busy_status(payload: dict, session_id: str) -> bool:
-    """Return True iff ``payload`` (parsed ``GET /session/status``) marks the
-    session busy.
+def parse_busy_status(payload: dict, session_id: str | Iterable[str]) -> bool:
+    """Return True iff ``payload`` (parsed ``GET /session/status``) marks ANY
+    of ``session_id`` busy.
 
-    ``payload`` maps session_id -> {"type":"busy"} while generating; a session
-    that is retrying ({"type":"retry"}) is still working, so it reads as busy
-    too. The session is absent or the map empty once idle.
+    ``session_id`` may be one id or an iterable of ids (a lead and its
+    helpers). ``payload`` maps session_id -> {"type":"busy"} while generating;
+    a session that is retrying ({"type":"retry"}) is still working, so it reads
+    as busy too. Sessions are absent or the map empty once idle.
     """
-    entry = payload.get(session_id)
-    return bool(entry) and entry.get("type") in ("busy", "retry")
+    session_ids = (session_id,) if isinstance(session_id, str) else session_id
+    for sid in session_ids:
+        entry = payload.get(sid)
+        if bool(entry) and entry.get("type") in ("busy", "retry"):
+            return True
+    return False
 
 
-def classify_step_finish_reason(reason: Optional[str]) -> str:
+def classify_step_finish_reason(reason: str | None) -> str:
     """Return a normalized terminal reason string for a step-finish reason.
 
     Maps: "stop"->"stop", "length"->"length", "tool-calls"/"tool_calls" ->
