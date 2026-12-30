@@ -1,6 +1,6 @@
 import { type Locator, type Page, type Route } from "@playwright/test";
 import { boardUp, expect, expectPopupShown, hintPositions, nothingMovedByItself, pickUpAPiece, pictureChange, playerClick, playerClickUntilShown, playMoveThroughServer, playTheHint, press, rollAndCheck, seedRolled, settledHintPositions, setupState, test } from "./fixtures.ts";
-import { readColumnBox, readDrawnBoard, readPointBoxes, sampleBoxContrast, sampleBoxStandout, sampleBoxMedianColour, waitForBoardSettled, waitForDiceSettled, diceAppearance, diceBackdropBox, luminance, effectiveDieOpacities, recoverFill, dieBodies, noDiceInWords } from "./board-geometry.ts";
+import { readColumnBox, readDrawnBoard, numbersOnMarkers, readPointBoxes, sampleBoxContrast, sampleBoxStandout, sampleBoxMedianColour, waitForBoardSettled, waitForDiceSettled, diceAppearance, diceBackdropBox, luminance, effectiveDieOpacities, recoverFill, dieBodies, noDiceInWords } from "./board-geometry.ts";
 import {
   clickedInWords,
   diceInWords,
@@ -1728,6 +1728,37 @@ test("[G05] REQ-HIGHER-DIE — the server lists only the bigger number when one 
   ).toEqual([]);
 });
 
+// ── F103: the number on a hint can be read ────────────────────────────────────
+// Two finished games had it about 8 px tall, dark on green, in the hint's corner, and passed: the
+// spec only said it must be there. Since 12-25 it says how it stands (chunk-04-l3).
+test("[F103] REQ-HINT-NUMBER — a mover can make out which die each marker uses", async ({ page }) => {
+  await openApp(page);
+  // 13 with a 3 and a 2: one marker on each colour of point, neither on a piece.
+  await setupState(page, { points: startingPoints(), bar: { white: 0, black: 0 }, off: { white: 0, black: 0 }, turn: "white", phase: "roll", dice: [], remainingDice: [], cube: { value: 1, owner: null }, difficulty: "easy", winner: null, message: "" });
+  await postJson(page, "/api/debug/roll", { dice: [3, 2] });
+  await page.reload();
+  await boardUp(page, "after I reloaded the page");
+  await rollAndCheck(page, [3, 2], () => page.getByTestId("rollBtn").click());
+  await waitForDiceSettled(page);
+  const hints = page.getByTestId("hint");
+  await playerClickUntilShown(page.locator('[data-testid="checker"][data-color="white"][data-loc="13"]').last(), hints);
+  await expect(hints, `[aspect: nohints] [needs: F03 F04 F75] ${seenMarker("my piece on point 13, with a 3 and a 2 to play")} a picked piece showed no two hints`).toHaveCount(2);
+  const words = (await hints.allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
+  await page.mouse.move(2, 2);
+  const seen = await numbersOnMarkers(page, '[data-testid="hint"]');
+  const faults = seen.flatMap((n, i) => {
+    if (!n) return [];
+    const wrong = [
+      n.height < 11 ? `about ${Math.round(n.height)} px tall` : "",
+      Math.max(Math.abs(n.dx), Math.abs(n.dy)) > 5 ? `${Math.round(Math.max(Math.abs(n.dx), Math.abs(n.dy)))} px off the middle` : "",
+      n.contrast < 2.9 ? `hard to tell from what's behind it (${n.contrast.toFixed(1)} to 1)` : "",
+    ].filter(Boolean);
+    return wrong.length ? [`the ${words[i]} is ${listInWords(wrong)}`] : [];
+  });
+  expect(seen.some(Boolean), "[aspect: blank] [needs: F04] the hints carry their numbers, but none can be seen on them").toBe(true);
+  expect(faults.length, `${seenMarker(faults.join(", and "))} the number on a hint can't be read at a glance: ${faults.join(", and ")}`).toBe(0);
+});
+
 test("[F75] REQ-HINT — the hints are the picked piece's own moves", async ({ page }) => {
   // Every hint a player meets after picking up a piece is a move of THAT piece.
   // The operator, run 1792221909 round 2: "i click on piece on top right. it shows hints
@@ -3293,6 +3324,68 @@ async function bearOffTheLastPiece(page: Page): Promise<void> {
   expect(offHint, `[aspect: nooff] [needs: F03] [needs: F04] ${seenMarker("it was my last one, on point 1")} no hint said "off" for the bear-off`).not.toBeNull();
   await playerClick(offHint!);
 }
+
+// ── F102: the finishing pop-up is one box ─────────────────────────────────────
+// The finished game of run 1798263148 showed its title, its words and its button in three boxes of
+// their own, side by side and off the middle, and passed: nothing looked at the pop-up's shape. The
+// spec says it since 12-25 (chunk-04-l3), with the 40 px the middle may be off.
+test("[F102] REQ-ENDSCREEN-SHAPE — the finishing banner is a single centred panel", async ({ page }) => {
+  await bearOffTheLastPiece(page);
+  await expectPopupShown(page, "[aspect: nowin] [needs: F53] no pop-up came up after the last bear-off", 10_000);
+  await page.waitForTimeout(700); // its entrance, if it has one
+  const seen = await page.evaluate(() => {
+    const at = (name: string) => document.querySelector<HTMLElement>(`[data-testid="${name}"]`);
+    const around = (rects: DOMRect[]) => {
+      const all = rects.filter((r) => r.width > 0 && r.height > 0);
+      if (!all.length) return null;
+      const x = Math.min(...all.map((r) => r.left)), y = Math.min(...all.map((r) => r.top));
+      return { x, y, width: Math.max(...all.map((r) => r.right)) - x, height: Math.max(...all.map((r) => r.bottom)) - y };
+    };
+    const words = (el: HTMLElement | null) => {
+      if (!el) return null;
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return around([...range.getClientRects()]);
+    };
+    return {
+      title: words(at("modalTitle")),
+      words: words(at("modalBody")),
+      button: around([...(at("modalOverlay")?.querySelectorAll("button, [role=button], a") ?? [])].map((b) => b.getBoundingClientRect())),
+      page: { width: window.innerWidth, height: window.innerHeight },
+    };
+  });
+  type Box = { x: number; y: number; width: number; height: number };
+  const parts = ([["its title", seen.title], ["its words", seen.words], ["its button", seen.button]] as [string, Box | null][]).filter((p): p is [string, Box] => p[1] !== null);
+  // Its title is F53's to miss, and its points F51's: a title that says it all needs no words under it.
+  expect(seen.title, "[aspect: nowin] [needs: F53] the pop-up has no title").not.toBeNull();
+  // Qwen 4's finished game (run 1798364976) ended on two lines of words with nothing to press.
+  expect(seen.button, "[aspect: button] the finishing pop-up has no button in it").not.toBeNull();
+  const faults: string[] = [];
+  const beside = parts.slice(1).filter(([, b], i) => b.y < parts[i]![1].y + parts[i]![1].height - 4);
+  if (beside.length) faults.push("its title, its words and its button don't stand one under another");
+  // One box: between two of its parts there is what is painted behind them. Row by row, as a thin
+  // line between them, a band behind the title or a shade that runs down the box are all one box.
+  else {
+    const beyond = (b: Box) => ({ x: b.x - 6, y: b.y, width: 5, height: b.height });
+    const behind = (await sampleBoxMedianColour(page, parts.map(([, b]) => beyond(b)))) as number[][];
+    for (let i = 1; i < parts.length && !faults.length; i++) {
+      const a = parts[i - 1]![1], b = parts[i]![1], from = Math.max(a.x, b.x), top = a.y + a.height;
+      const width = Math.max(4, Math.min(a.x + a.width, b.x + b.width) - from);
+      const rows = Array.from({ length: Math.max(0, Math.floor((b.y - top) / 2)) }, (_, n) => ({ x: from, y: top + 2 * n, width, height: 2 }));
+      const colours = (await sampleBoxMedianColour(page, rows)) as number[][];
+      const other = colours.map((c) => c.some((v, k) => v < Math.min(behind[i - 1]![k]!, behind[i]![k]!) - 8 || v > Math.max(behind[i - 1]![k]!, behind[i]![k]!) + 8));
+      if (other.some((o, n) => o && other[n + 1])) faults.push("its title, its words and its button stand in boxes of their own");
+    }
+  }
+  const x = Math.min(...parts.map(([, b]) => b.x)), y = Math.min(...parts.map(([, b]) => b.y));
+  const middle = { x: (x + Math.max(...parts.map(([, b]) => b.x + b.width))) / 2 - seen.page.width / 2, y: (y + Math.max(...parts.map(([, b]) => b.y + b.height))) / 2 - seen.page.height / 2 };
+  const off = [
+    Math.abs(middle.x) > 42 ? `${Math.abs(middle.x).toFixed(0)} px to the ${middle.x > 0 ? "right" : "left"} of the middle of the page` : "",
+    Math.abs(middle.y) > 42 ? `${Math.abs(middle.y).toFixed(0)} px ${middle.y > 0 ? "below" : "above"} the middle of the page` : "",
+  ].filter(Boolean);
+  if (off.length) faults.push(`it sits ${off.join(" and ")}`);
+  expect(faults.length, `${seenMarker(faults.join(", and "))} the finishing pop-up isn't one box in the middle: ${faults.join(", and ")}`).toBe(0);
+});
 
 test("[F53] REQ-ENDGAME — bearing off the last piece opens the win pop-up", async ({ page }) => {
   // The server answers the last bear-off with a winner, and the page's own move

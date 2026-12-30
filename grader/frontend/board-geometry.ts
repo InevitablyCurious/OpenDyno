@@ -2120,3 +2120,53 @@ export async function readCheckerBadges(page: Page): Promise<CheckerBadge[]> {
     })),
   );
 }
+
+/** How a number is drawn on its marker: how tall, how far its middle is from the marker's, and how much it
+ * stands out from what is behind it. Read from the picture, by taking the number away: what changes is the
+ * number, whatever draws it. Null when nothing changed (no words on it). */
+export interface NumberSeen { height: number; dx: number; dy: number; contrast: number }
+export async function numbersOnMarkers(page: Page, selector: string): Promise<(NumberSeen | null)[]> {
+  const still = await page.addStyleTag({ content: "*, *::before, *::after { animation: none !important; transition: none !important; }" });
+  await page.waitForTimeout(100);
+  const boxes = await page.locator(selector).evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }));
+  const withIt = await page.screenshot({ type: "png" });
+  const all = ["", "::before", "::after"].flatMap((p) => [`${selector}${p}`, `${selector} *${p}`]).join(", ");
+  const gone = await page.addStyleTag({ content: `${all} { color: transparent !important; -webkit-text-fill-color: transparent !important; -webkit-text-stroke-color: transparent !important; text-shadow: none !important; } ${selector} text, ${selector} tspan { fill: transparent !important; stroke: transparent !important; }` });
+  const without = await page.screenshot({ type: "png" });
+  await gone.evaluate((el) => (el as Element).remove());
+  await still.evaluate((el) => (el as Element).remove());
+  return page.evaluate(async ({ shots, boxes }) => {
+    const read = async (url: string) => {
+      const img = new Image();
+      await new Promise<void>((resolve, reject) => { img.onload = () => resolve(); img.onerror = () => reject(new Error("screenshot PNG failed to decode in-browser")); img.src = url; });
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(img, 0, 0);
+      return { ctx, dpr: img.naturalWidth / window.innerWidth };
+    };
+    const [a, b] = [await read(shots[0]!), await read(shots[1]!)];
+    const light = (d: Uint8ClampedArray, i: number) => {
+      const c = [0, 1, 2].map((k) => { const v = d[i + k]! / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+      return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+    };
+    return boxes.map((box) => {
+      const w = Math.round(box.width * a.dpr), h = Math.round(box.height * a.dpr);
+      if (w < 2 || h < 2) return null;
+      const at = [Math.round(box.x * a.dpr), Math.round(box.y * a.dpr)] as const;
+      const p = a.ctx.getImageData(at[0], at[1], w, h).data, q = b.ctx.getImageData(at[0], at[1], w, h).data;
+      let top = h, bottom = -1, left = w, right = -1;
+      const ratios: number[] = [];
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = 4 * (y * w + x);
+        if (Math.abs(p[i]! - q[i]!) + Math.abs(p[i + 1]! - q[i + 1]!) + Math.abs(p[i + 2]! - q[i + 2]!) <= 24) continue;
+        top = Math.min(top, y); bottom = Math.max(bottom, y); left = Math.min(left, x); right = Math.max(right, x);
+        const m = light(p, i), n = light(q, i);
+        ratios.push((Math.max(m, n) + 0.05) / (Math.min(m, n) + 0.05));
+      }
+      if (bottom < 0) return null;
+      ratios.sort((m, n) => n - m); // the strokes' own colour: their edges blend into what is behind
+      return { height: (bottom - top + 1) / a.dpr, dx: ((left + right + 1) / 2 - w / 2) / a.dpr, dy: ((top + bottom + 1) / 2 - h / 2) / a.dpr, contrast: ratios[Math.floor(ratios.length * 0.2)]! };
+    });
+  }, { shots: [withIt, without].map((s) => "data:image/png;base64," + s.toString("base64")), boxes });
+}

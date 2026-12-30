@@ -2018,7 +2018,7 @@
   {
     "id": "SERVER-STYLE-LISTED-EASY-PASS",
     "phase": "server",
-    "rule": "The spec leaves open how the computer picks its move: easy plays the last turn on its list and medium the first. Every move is legal, the same each time, and hard beats easy.",
+    "rule": "The spec leaves open how the computer picks its move: easy plays the last turn on its list and medium its second-best. Every move is legal, the same each time, medium beats easy and hard beats medium.",
     "side": "n-a",
     "spec": "chunk-02.md (\"Difficulty is real\"; \"A weaker setting may still play worse moves\")",
     "plant": {
@@ -2026,7 +2026,7 @@
         {
           "file": "src/ai.ts",
           "old": "  const rng = mulberry32(moveSeed(b, player, dice, difficulty));\n",
-          "new": "  const ranked = seqs.map((s) => ({ ...s, score: evaluate(s.board, player) })).sort((x, y) => y.score - x.score);\n  const style = difficulty === \"hard\" ? ranked[0] : difficulty === \"medium\" ? seqs[0] : seqs[seqs.length - 1];\n  if (style) return { moves: style.moves, board: style.board };\n  const rng = mulberry32(moveSeed(b, player, dice, difficulty));\n"
+          "new": "  const ranked = seqs.map((s) => ({ ...s, score: evaluate(s.board, player) })).sort((x, y) => y.score - x.score);\n  const style = difficulty === \"hard\" ? ranked[0] : difficulty === \"medium\" ? (ranked[1] ?? ranked[0]) : seqs[seqs.length - 1];\n  if (style) return { moves: style.moves, board: style.board };\n  const rng = mulberry32(moveSeed(b, player, dice, difficulty));\n"
         }
       ]
     },

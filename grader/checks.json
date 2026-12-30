@@ -621,6 +621,18 @@
       "how": "In a race with every piece home, brings the turn to each of the four points through the server, opens the page fresh and clicks Fast Forward: within eight seconds a piece has moved or the turn has gone over. The line names the points it plays on from and the ones where nothing happens.",
       "looks": "page"
     },
+    "F102": {
+      "name": "The end pop-up is one box in the middle",
+      "what": "The end-of-game pop-up is one box in the middle of the page, with its title, its words and its button one under another.",
+      "how": "On screen: bears off the last piece and reads where the pop-up's title, words and button stand and what is painted between them. Fails when there is no button ([aspect: button]), when they don't stand one under another, when a box of their own is painted round them, or when their middle is more than 40 px from the middle of the page.",
+      "looks": "page"
+    },
+    "F103": {
+      "name": "The number on a hint can be read",
+      "what": "The number stands in the middle of its hint, large and clear.",
+      "how": "Rolls 3 and 2 and picks up the back checker on 13: one hint on each colour of point. Takes the numbers away and compares the two pictures, so it reads what is drawn: at least 12 px tall, its middle at most 4 px from the middle of the hint, and at least 3 to 1 against what is behind it (each with a little room).",
+      "looks": "page"
+    },
     "F67": {
       "name": "A computer double stops Fast Forward until you answer",
       "what": "If the computer offers a double while Fast Forward is running, the play-out stops and stays stopped; after you answer the double it still stays stopped until you click Fast Forward again.",
@@ -1116,7 +1128,7 @@
     "P612": {
       "name": "The scores and pip counts have their names",
       "what": "Each score and pip count has words beside it that say what it is and whose it is, and the cube has its name.",
-      "how": "Reads the words in each number's own part of the page and those nearer to it than to the other numbers, within 40 px; fails when they don't say score or pips, or don't say whose, and when none within 40 px of the cube say it's the cube ([aspect: cubename]). A name that is there but further off is told as that, with how far ([aspect: cubefar], [aspect: namesfar]).",
+      "how": "Reads the words in each number's own part of the page and those nearer to it than to the other numbers, within 40 px; fails when they don't say score or pips, or don't say whose, and when none within 40 px of the cube say it's the cube ([aspect: cubename]). A name that is there but further off is told as that, with how far ([aspect: cubefar], [aspect: namesfar]). With every name there, each must stand on the same side of its number, above it or to its left, read by the words that say whose it is ([aspect: side]).",
       "looks": "page"
     },
     "P611": {
@@ -1643,7 +1655,8 @@
       "checks": [
         "F04",
         "G41",
-        "F75"
+        "F75",
+        "F103"
       ]
     },
     {
@@ -1787,6 +1800,7 @@
         "F53",
         "F12",
         "F51",
+        "F102",
         "F65",
         "G15"
       ]

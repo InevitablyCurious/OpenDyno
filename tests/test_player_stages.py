@@ -808,6 +808,8 @@ _ALLOWLIST: dict[str, str] = {
     "G23": "wrong points, bar, or borne-off counts are each named in the general line",
     "G25": "the turn not coming back to white is the general line exactly",
     "F100": "the half-played turn going on by itself is the general line exactly",
+    "F102": "its {seen} slot names what is wrong with the pop-up: its order, its boxes or its place",
+    "F103": "its {seen} slot names each number and what is wrong with it: its height, its place or its contrast",
     "F99": "its one told step, whose {seen} slot names the buttons and the moment each was lit",
     "G26": "a new game not starting with the cube at one in the middle is the general line exactly",
     "G29": "a 404 or empty page is the general line's 'no page at all'",

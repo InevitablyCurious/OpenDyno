@@ -44,6 +44,7 @@ _RULE = re.compile(
     r"|1 for a 1 up to 6 for a 6|checkers on 24, 13 and 8"
     # The starting position, and which way each side travels.
     r"|white's 2 on point 24, 5 on 13, 3 on 8 and 5 on 6|2 on point 1, 5 on 12, 3 on 17 and 5 on 19"
+    r"|at least 3 to 1"
     r"|from our point 24 around to our point 1|from point 1 up to point 24, bearing off past 24"
 )
 
@@ -158,6 +159,8 @@ REPEAT_KEEPS: dict[str, str] = {
     "G13.wrongmoment": "the game stays exactly as it was",
     "G13.turnover": "false while a move is left to play",
     "G14.strength": "doesn't win more games than easy",
+    "G14.mediumeasy": "at least 55 games in 100",
+    "G14.hardmedium": "at least 55 games in 100",
     "G18": "only checkers on 24, 13 and 8 can move six",
     "G19": "a checker on the bar isn't home",
     "G23": "the points, the bar and the borne-off counts",

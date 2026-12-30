@@ -2215,6 +2215,14 @@
       "first": "They play your computer against itself — hard against easy, with the same seeded dice — and {measured}. Hard doesn't win more games than easy.",
       "repeat": "They played hard against easy again: {measured}. Hard still doesn't win more games than easy."
     },
+    "G14.mediumeasy": {
+      "first": "They play your computer against itself — medium against easy, each with the same dice as often — and {measured}. The spec has medium win at least 55 games in 100 against easy.",
+      "repeat": "They played medium against easy again: {measured}. Medium still doesn't win at least 55 games in 100 against easy."
+    },
+    "G14.hardmedium": {
+      "first": "They play your computer against itself — hard against medium, each with the same dice as often — and {measured}. The spec has hard win at least 55 games in 100 against medium.",
+      "repeat": "They played hard against medium again: {measured}. Hard still doesn't win at least 55 games in 100 against medium."
+    },
     "G14.unfinished": {
       "first": "They play your computer against itself — hard against easy — and {measured}.",
       "repeat": "They played hard against easy again: {measured}."
@@ -3510,6 +3518,26 @@
     "F101": {
       "first": "Fast Forward doesn't start from every point in my turn: {seen|at some of them a click on it does nothing}. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last.",
       "repeat": "Fast Forward still doesn't start from every point in my turn: {seen|at some of them a click on it does nothing}. I expect one click, at any point in my turn, to play the rest of the game for both sides until someone wins: each side's dice readable about a second, then its moves one at a time, each about half a second after the last."
+    },
+    "F102": {
+      "first": "The pop-up at the end isn't one box in the middle of the page: {seen|its title, its words and its button don't stand together}. I expect its title, its words and a New Game button one under another in one box, with its middle no more than 40 px from the middle of the page.",
+      "repeat": "The pop-up at the end still isn't one box in the middle of the page: {seen|its title, its words and its button don't stand together}. I expect its title, its words and a New Game button one under another in one box, with its middle no more than 40 px from the middle of the page."
+    },
+    "F102.button": {
+      "first": "The pop-up at the end has no button in it. I expect one box in the middle of the page, with its title, its words and a New Game button one under another.",
+      "repeat": "The pop-up at the end still has no button in it. I expect one box in the middle of the page, with its title, its words and a New Game button one under another."
+    },
+    "F103": {
+      "first": "I can't read the number on a hint at a glance: {seen|it's small, off the middle or hard to tell from what's behind it}. I expect the number in the middle of its hint, large and clear: at least 12 px tall, its middle no more than 4 px from the middle of the hint, and its contrast with what is behind it at least 3 to 1.",
+      "repeat": "I still can't read the number on a hint at a glance: {seen|it's small, off the middle or hard to tell from what's behind it}. I expect the number in the middle of its hint, large and clear: at least 12 px tall, its middle no more than 4 px from the middle of the hint, and its contrast with what is behind it at least 3 to 1."
+    },
+    "F103.blank": {
+      "first": "When I pick up a piece, I can't see a number on its hints. I expect the number in the middle of its hint, large and clear: at least 12 px tall, its middle no more than 4 px from the middle of the hint, and its contrast with what is behind it at least 3 to 1.",
+      "repeat": "When I pick up a piece, I still can't see a number on its hints. I expect the number in the middle of its hint, large and clear: at least 12 px tall, its middle no more than 4 px from the middle of the hint, and its contrast with what is behind it at least 3 to 1."
+    },
+    "P612.side": {
+      "first": "I can't tell at a glance which name goes with which number on the right: {seen|the names don't all stand on the same side of their numbers}. I expect every name on the same side of its number, above it or to its left.",
+      "repeat": "I still can't tell at a glance which name goes with which number on the right: {seen|the names don't all stand on the same side of their numbers}. I expect every name on the same side of its number, above it or to its left."
     }
   }
 }

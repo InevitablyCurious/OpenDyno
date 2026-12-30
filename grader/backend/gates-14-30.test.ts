@@ -21,6 +21,7 @@ import {
   toPlay,
 } from "../lib/harness.ts";
 import * as golden from "../fixtures/golden-game.ts";
+import { duel } from "../lib/levels.ts";
 
 type Player = "white" | "black";
 type Difficulty = "easy" | "medium" | "hard";
@@ -364,6 +365,36 @@ describe("Backgammon backend gates 14-30 (the computer's engine)", () => {
       // played its 25 games in 119 s, hard winning, and was told "the skill
       // setting doesn't seem to change anything". Code that does not return is
       // stopped by the runner's deadline and comes back not_run, told to no one.
+    }, 600_000);
+
+    // Two games a set of dice, sides swapped, each side first as often (lib/levels.ts).
+    const levels = (better: Difficulty, worse: Difficulty) =>
+      duel((n) => {
+        const dice = mulberry32(0x1e7e15 + (n >> 1));
+        const side: Player = n % 2 ? "white" : "black";
+        const board = cloneBoardFromState(game.createGame("medium"));
+        let player: Player = (n >> 1) % 2 ? "white" : "black";
+        if (n % 2) player = game.opponent(player);
+        for (let halfTurns = 0; halfTurns < 400; halfTurns++) {
+          const choice = choose(board, player, rollDice(dice), player === side ? better : worse);
+          board.points = [...choice.board.points];
+          board.bar = { ...choice.board.bar };
+          board.off = { ...choice.board.off };
+          if (game.checkWin(board, player).won) return player === side;
+          player = game.opponent(player);
+        }
+        return null;
+      });
+    const inHundred = (won: number, games: number) => Math.floor((100 * won) / Math.max(1, games));
+
+    it("[G14] REQ-AILEVELS — medium wins at least 55 games in 100 against easy", () => {
+      const { won, games, verdict } = levels("medium", "easy");
+      expect(verdict, `[aspect: mediumeasy] [needs: G40] medium won ${won} of ${games} games against easy, ${inHundred(won, games)} in 100`).not.toBe("not");
+    }, 600_000);
+
+    it("[G14] REQ-AILEVELS — hard wins at least 55 games in 100 against medium", () => {
+      const { won, games, verdict } = levels("hard", "medium");
+      expect(verdict, `[aspect: hardmedium] [needs: G40] hard won ${won} of ${games} games against medium, ${inHundred(won, games)} in 100`).not.toBe("not");
     }, 600_000);
   });
 

@@ -162,12 +162,27 @@ test("[P612] REQ-NAMES — each score and pip count has its name beside it", ({ 
       return [{ called: CALLED[name], fault: !words ? "none" : what ? "whose" : whose ? "what" : "both" }];
     });
     const distant = far.length ? `[aspect: namesfar] ${W} [seen: ${far.join(", ")}] ${far.join(", ")}` : null;
+    const list = (all: string[]) => (all.length < 2 ? all.join("") : `${all.slice(0, -1).join(", ")} and ${all[all.length - 1]}`);
     if (!missing.length) {
       if (unnamed && distant) note(unnamed);
-      return distant ? fail(distant) : unnamed ? fail(unnamed) : undefined;
+      if (distant || unnamed) return fail((distant ?? unnamed)!);
+      // Every number has its name: which side of it each stands on, by the words that say whose it is.
+      // Names under two numbers and over the next two read as the names of their neighbours (12-25).
+      const stands = Object.entries(shot.names ?? {}).flatMap(([name, { parts: near }]) => {
+        const says = name === "cube" ? CUBE : WHOSE[name.endsWith("White") ? "White" : "Black"];
+        const at = near.find((p) => says.test(p.words))?.side;
+        return at ? [{ called: name === "cube" ? "the cube" : CALLED[name]!, at }] : [];
+      });
+      const sides = [...new Set(stands.map((s) => s.at))];
+      if (!sides.length || (sides.length === 1 && ["above", "left"].includes(sides[0]!))) return;
+      const OF = { above: "above", below: "under", left: "to the left of", right: "to the right of" };
+      const stand = sides.map((at) => {
+        const all = stands.filter((s) => s.at === at).map((s) => s.called);
+        return all.length > 1 ? `the names of ${list(all)} stand ${OF[at]} them` : `the name of ${all[0]} stands ${OF[at]} it`;
+      }).join(", and ");
+      return fail(`[aspect: side] ${W} [seen: ${stand}] ${stand}`);
     }
     for (const also of [unnamed, distant]) if (also) note(also);
-    const list = (all: string[]) => (all.length < 2 ? all.join("") : `${all.slice(0, -1).join(", ")} and ${all[all.length - 1]}`);
     const SAYS: Record<string, [string, string]> = {
       none: ["has no name", "have no names"], whose: ["says what it is, not whose", "say what they are, not whose"],
       what: ["says whose it is, not what", "say whose they are, not what"], both: ["has words beside it that don't say what or whose it is", "have words beside them that don't say what or whose they are"],

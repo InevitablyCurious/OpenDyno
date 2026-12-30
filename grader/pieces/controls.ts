@@ -60,8 +60,13 @@ export async function coloursAround(page: Page, desk: Page, boxes: Rect[]): Prom
   }, [await shot(page, rule("*", "box-shadow:none")), boxes] as const);
 }
 
-/** The words that name a number: those within reach, and those of its own that stand too far, nearest first. */
-export interface NamedBy { words: string; away: { words: string; px: number }[] }
+export type Side = "above" | "below" | "left" | "right";
+
+/**
+ * The words that name a number: those within reach, and those of its own that stand too far, nearest
+ * first. `parts` are the ones within reach apart, each with the side of the number it stands on.
+ */
+export interface NamedBy { words: string; away: { words: string; px: number }[]; parts: { words: string; side: Side }[] }
 
 /**
  * The words that name each number: what stands in its own part of the page with none of
@@ -95,10 +100,20 @@ export async function namesBeside(page: Page, numbers: string[], others: string[
       while (own.parentElement && own.parentElement !== document.body && !here.some((o) => o.n !== n && own.parentElement!.contains(o.el))) own = own.parentElement;
       const mine = free.flatMap((t) => {
         const px = gap(t.box, box);
-        return (own !== el && own.contains(t.el)) || el.contains(t.el) || here.every((o) => gap(t.box, o.box) >= px) ? [{ words: t.words, px }] : [];
+        return (own !== el && own.contains(t.el)) || el.contains(t.el) || here.every((o) => gap(t.box, o.box) >= px) ? [{ words: t.words, px, box: t.box }] : [];
       });
+      // The side is the number's: the cube's name may stand inside the cube, over its value.
+      const num = (n === "cube" ? at("cubeVal")?.getBoundingClientRect() : null) ?? box;
+      const side = (t: DOMRect) => {
+        // A line of text is taller than its letters, so a quarter of the number's height may overlap.
+        if (t.bottom <= num.top + num.height / 4) return "above" as const;
+        if (t.top >= num.bottom - num.height / 4) return "below" as const;
+        return t.left + t.width / 2 < num.left + num.width / 2 ? ("left" as const) : ("right" as const);
+      };
+      const near = mine.filter((t) => t.px <= far);
       const away = mine.filter((t) => t.px > far).sort((a, b) => a.px - b.px).slice(0, 6).map((t) => ({ words: t.words, px: Math.round(t.px) }));
-      return [n, { words: mine.filter((t) => t.px <= far).map((t) => t.words).join(" "), away }];
+      const parts = [...near].sort((a, b) => gap(a.box, num) - gap(b.box, num)).map((t) => ({ words: t.words, side: side(t.box) }));
+      return [n, { words: near.map((t) => t.words).join(" "), away, parts }];
     }));
   }, [numbers, others, reach] as const);
 }

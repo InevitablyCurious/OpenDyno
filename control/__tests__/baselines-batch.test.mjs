@@ -35,7 +35,7 @@ const FROZEN_SCAFFOLD_HASH = JSON.parse(
 // (2026-11-04), 7508909b… (ca84fef, 2026-10-18), 942369b1…, 312720b5….
 // Re-pinned 2026-12-26 for af13933 (the cube named, Double greyed at the start). Prior f3066d82….
 const FROZEN_GOLDEN_HASH =
-  "bc98d7a1c902455b223c815f1c440804eb43799ff197abbcf547546f62edc630";
+  "853341b4e516bd1491381f41f90891283b528f19b6ccc091237756af8afcc3c9";
 
 const INPUT_NAMES = FINGERPRINT_INPUTS.map((i) => i.name);
 

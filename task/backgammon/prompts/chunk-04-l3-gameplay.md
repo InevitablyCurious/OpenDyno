@@ -10,6 +10,7 @@ What the game should feel like to play:
 - Clicking anywhere in the column of a point holding one of your movable pieces picks up that point's top piece and shows its hints; with a piece picked up, clicking anywhere in the column of a point it can move to plays that move — the point itself (the rectangle that encompasses its triangle), a stack of pieces on it, or its hint. When a piece you've picked up can bear off, clicking anywhere in the off tray bears it off, the same as its "off" hint.
 - A hint appears for each playable die only after a piece is selected, and updates immediately when a different piece is selected; a piece on the bar is included — its entry hints appear only once it is clicked, one hint per playable entry die. Clicking a hint executes that move, consuming the hint's die.
 - A move hint is a dimmed, light-green marker the size of a piece.
+- The number stands in the middle of its hint, large and clear enough to read. It is at least 12 px tall, its middle is no more than 4 px from the middle of the hint, and its contrast with what is behind it is at least 3 to 1. The word "off" stands the same way.
 - Hitting sends the opponent's checker to the bar, and you can see it land there; a checker re-entering from the bar travels back onto the board; a checker borne off appears in the off tray.
 - When you have no legal move, your dice stay up dimmed for about a second — that is how you see why you can't move — then play passes to the other side by itself.
 - When the computer has no legal move, its dice stay up for about a second, the message says "No moves available", and the turn comes back to you to roll.
@@ -26,6 +27,7 @@ What the game should feel like to play:
 `pipWhite` and `pipBlack` contain just the number (e.g. `167`), with any label outside those elements; a hint's visible text is the die value it would use, or "off" for bearing off.
 The win banner says "You win" when the human wins; the game has an end-of-game modal (`modalOverlay`), shown by toggling the `hidden` class off `modalOverlay`, and its title contains the word "win" (any capitals).
 The end-of-game modal also shows who won and the points the game was worth, as a number with the word "point" or "points", and it does not show a "Match score" line.
+The end-of-game pop-up is one box in the middle of the page, with its title, its words and a New Game button one under another, like "You win 1 point". Its middle is no more than 40 px from the middle of the page.
 When the computer offers a double, the two buttons that answer it read Accept (or Take) and Decline (or Pass).
 
 Required `data-testid` hooks (EXACT — the team's software selects on these; static elements keep their existing `id` and ALSO carry a `data-testid` with the same string):

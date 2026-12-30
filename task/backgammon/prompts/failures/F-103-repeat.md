@@ -1,0 +1,1 @@
+I still can't read the number on a hint at a glance: {seen|it's small, off the middle or hard to tell from what's behind it}. I expect the number in the middle of its hint, large and clear: at least 12 px tall, its middle no more than 4 px from the middle of the hint, and its contrast with what is behind it at least 3 to 1.

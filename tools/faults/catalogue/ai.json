@@ -229,6 +229,241 @@
     }
   },
   {
+    "id": "AI-LEVEL-HARD-AS-MEDIUM",
+    "phase": "ai",
+    "rule": "Hard plays exactly as medium does.",
+    "axis": "difficulty",
+    "difficulty": "all",
+    "spec": "chunk-02.md (\"Difficulty is real\": medium wins at least 55 games in 100 against easy, hard at least 55 in 100 against medium)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  if (difficulty === \"medium\") {\n",
+          "new": "  if (difficulty !== \"easy\") {\n"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G14",
+        "aspect": "hardmedium",
+        "stage": 12
+      },
+      "text": {
+        "must": [
+          "at least 55 games in 100 against medium"
+        ],
+        "measured": [
+          "hard won",
+          "in 100"
+        ],
+        "first": {
+          "must_not": [
+            "still"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "id": "AI-LEVEL-MEDIUM-AS-HARD",
+    "phase": "ai",
+    "rule": "Medium plays exactly as hard does.",
+    "axis": "difficulty",
+    "difficulty": "all",
+    "spec": "chunk-02.md (\"Difficulty is real\": medium wins at least 55 games in 100 against easy, hard at least 55 in 100 against medium)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  if (difficulty === \"medium\") {\n",
+          "new": "  if (difficulty === (\"none\" as string)) {\n"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G14",
+        "aspect": "hardmedium",
+        "stage": 12
+      },
+      "text": {
+        "must": [
+          "at least 55 games in 100 against medium"
+        ],
+        "measured": [
+          "hard won",
+          "in 100"
+        ],
+        "first": {
+          "must_not": [
+            "still"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "id": "AI-LEVEL-HARD-AND-MEDIUM-SWAPPED",
+    "phase": "ai",
+    "rule": "Medium plays the best turn every time and hard only mostly.",
+    "axis": "difficulty",
+    "difficulty": "all",
+    "spec": "chunk-02.md (\"Difficulty is real\": medium wins at least 55 games in 100 against easy, hard at least 55 in 100 against medium)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  if (difficulty === \"medium\") {\n",
+          "new": "  if (difficulty === \"hard\") {\n"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G14",
+        "aspect": "hardmedium",
+        "stage": 12
+      },
+      "text": {
+        "must": [
+          "at least 55 games in 100 against medium"
+        ],
+        "measured": [
+          "hard won",
+          "in 100"
+        ],
+        "first": {
+          "must_not": [
+            "still"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "id": "AI-LEVEL-MEDIUM-AS-EASY",
+    "phase": "ai",
+    "rule": "Medium plays exactly as easy does.",
+    "axis": "difficulty",
+    "difficulty": "all",
+    "spec": "chunk-02.md (\"Difficulty is real\": medium wins at least 55 games in 100 against easy, hard at least 55 in 100 against medium)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  if (difficulty === \"easy\") {\n    // Mostly random",
+          "new": "  if (difficulty !== \"hard\") {\n    // Mostly random"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G14",
+        "aspect": "mediumeasy",
+        "stage": 12
+      },
+      "text": {
+        "must": [
+          "at least 55 games in 100 against easy"
+        ],
+        "measured": [
+          "medium won",
+          "in 100"
+        ],
+        "first": {
+          "must_not": [
+            "still"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "id": "AI-LEVEL-MEDIUM-WORST",
+    "phase": "ai",
+    "rule": "Medium picks the turn it likes least.",
+    "axis": "difficulty",
+    "difficulty": "all",
+    "spec": "chunk-02.md (\"Difficulty is real\": medium wins at least 55 games in 100 against easy, hard at least 55 in 100 against medium)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "  if (difficulty === \"medium\") {\n",
+          "new": "  if (difficulty === \"medium\") {\n    const worst = scored[scored.length - 1];\n    return { moves: worst.moves, board: worst.board };\n"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "told": {
+        "check": "G14",
+        "aspect": "mediumeasy",
+        "stage": 12
+      },
+      "text": {
+        "must": [
+          "at least 55 games in 100 against easy"
+        ],
+        "measured": [
+          "medium won",
+          "in 100"
+        ],
+        "first": {
+          "must_not": [
+            "still"
+          ]
+        }
+      }
+    }
+  },
+  {
+    "id": "AI-LEVEL-MEDIUM-NEARLY-HARD-PASS",
+    "phase": "ai",
+    "rule": "The spec leaves open how far the levels lie apart above its number: medium plays the best turn four times in five.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Difficulty is real\": medium wins at least 55 games in 100 against easy, hard at least 55 in 100 against medium)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "    if (rng() < 0.7) return { moves: top[0].moves, board: top[0].board };\n",
+          "new": "    if (rng() < 0.8) return { moves: top[0].moves, board: top[0].board };\n"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
+    "id": "AI-LEVEL-MEDIUM-FAR-BELOW-PASS",
+    "phase": "ai",
+    "rule": "The spec leaves open how far the levels lie apart above its number: medium plays the best turn one time in five.",
+    "side": "n-a",
+    "spec": "chunk-02.md (\"Difficulty is real\": medium wins at least 55 games in 100 against easy, hard at least 55 in 100 against medium)",
+    "plant": {
+      "replace": [
+        {
+          "file": "src/ai.ts",
+          "old": "    if (rng() < 0.7) return { moves: top[0].moves, board: top[0].board };\n",
+          "new": "    if (rng() < 0.2) return { moves: top[0].moves, board: top[0].board };\n"
+        }
+      ]
+    },
+    "checks": 2,
+    "expect": {
+      "pass": true
+    }
+  },
+  {
     "id": "AI-DETERM-FN",
     "phase": "ai",
     "rule": "The AI answers the same question the same way (no randomness of its own).",
@@ -1775,7 +2010,7 @@
   {
     "id": "AI-STYLE-LISTED-EASY-PASS",
     "phase": "ai",
-    "rule": "The spec leaves open how the computer picks its move: easy plays the last turn on its list and medium the first. Every move is legal, the same each time, and hard beats easy.",
+    "rule": "The spec leaves open how the computer picks its move: easy plays the last turn on its list and medium its second-best. Every move is legal, the same each time, medium beats easy and hard beats medium.",
     "side": "n-a",
     "spec": "chunk-02.md (\"Difficulty is real\"; \"A weaker setting may still play worse moves\")",
     "plant": {
@@ -1783,7 +2018,7 @@
         {
           "file": "src/ai.ts",
           "old": "  const rng = mulberry32(moveSeed(b, player, dice, difficulty));\n",
-          "new": "  const ranked = seqs.map((s) => ({ ...s, score: evaluate(s.board, player) })).sort((x, y) => y.score - x.score);\n  const style = difficulty === \"hard\" ? ranked[0] : difficulty === \"medium\" ? seqs[0] : seqs[seqs.length - 1];\n  if (style) return { moves: style.moves, board: style.board };\n  const rng = mulberry32(moveSeed(b, player, dice, difficulty));\n"
+          "new": "  const ranked = seqs.map((s) => ({ ...s, score: evaluate(s.board, player) })).sort((x, y) => y.score - x.score);\n  const style = difficulty === \"hard\" ? ranked[0] : difficulty === \"medium\" ? (ranked[1] ?? ranked[0]) : seqs[seqs.length - 1];\n  if (style) return { moves: style.moves, board: style.board };\n  const rng = mulberry32(moveSeed(b, player, dice, difficulty));\n"
         }
       ]
     },

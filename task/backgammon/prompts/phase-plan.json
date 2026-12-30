@@ -45,7 +45,9 @@
       "backend/gates-09-12.test.ts::[G12] REQ-CUBE-AI — cube AI accept/decline and offer window thresholds > [G12] REQ-CUBE-AI — declines when black win chance is below hard take point",
       "backend/gates-09-12.test.ts::[G12] REQ-CUBE-AI — cube AI accept/decline and offer window thresholds > [G12] REQ-CUBE-AI — offers only inside hard window, never when blocked/easy/too-good",
       "backend/gates-14-30.test.ts::Backgammon backend gates 14-30 (the computer's engine) > [G14] REQ-AILEGAL — AI legality + hard beats easy (seeded self-play) > [G14] REQ-AILEGAL — chooseMoves always returns legal move sequences",
-      "backend/gates-14-30.test.ts::Backgammon backend gates 14-30 (the computer's engine) > [G14] REQ-AILEGAL — AI legality + hard beats easy (seeded self-play) > [G14] REQ-AISTRENGTH — hard(black) wins more than easy(white) in seeded self-play"
+      "backend/gates-14-30.test.ts::Backgammon backend gates 14-30 (the computer's engine) > [G14] REQ-AILEGAL — AI legality + hard beats easy (seeded self-play) > [G14] REQ-AISTRENGTH — hard(black) wins more than easy(white) in seeded self-play",
+      "backend/gates-14-30.test.ts::Backgammon backend gates 14-30 (the computer's engine) > [G14] REQ-AILEGAL — AI legality + hard beats easy (seeded self-play) > [G14] REQ-AILEVELS — medium wins at least 55 games in 100 against easy",
+      "backend/gates-14-30.test.ts::Backgammon backend gates 14-30 (the computer's engine) > [G14] REQ-AILEGAL — AI legality + hard beats easy (seeded self-play) > [G14] REQ-AILEVELS — hard wins at least 55 games in 100 against medium"
     ] },
     { "index": 3, "name": "Backend 3 — server", "layer": null, "file": "chunk-03.md", "checks": [
       "G11",

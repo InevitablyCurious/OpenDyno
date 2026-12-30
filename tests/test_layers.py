@@ -65,7 +65,8 @@ def test_load_layers_reads_the_map() -> None:
     # F100 (the half-played turn, out of F47) added (2026-12-25): 236->237.
     # F101 (Fast Forward from any point in the turn) added (2026-12-25): 237->238.
     # REQ-DEBUG/debug.same added (a queued roll is like any other, 2026-12-26): 238->239.
-    assert len(LAYERS.checks) == 239
+    # F102 (the end pop-up is one box) and F103 (the number on a hint) added (12-25): 239->241.
+    assert len(LAYERS.checks) == 241
     assert len(LAYERS.stages) == 17
     assert LAYERS.stages[1] == 1  # first look, the board surface
     assert LAYERS.stages[6] == 1  # first look's last stage, the pieces

@@ -112,7 +112,7 @@ async function shoot(page: Page, desk: Page, fresh: boolean, until: number): Pro
     // The cube's own words, asked apart: its number is no neighbour of the scores' and pips'. The name
     // stands beside the CUBE, as the spec says: run 1798317116 drew "Cube" 8 px from the cube's box with
     // the number in the middle of it, 76 px off, and was told three times that nothing named it.
-    if (names) names.cube = (await namesBeside(page, [...COUNTS, "cube"], others.filter((n) => !n.startsWith("cube")), NAME_REACH)).cube ?? { words: "", away: [] };
+    if (names) names.cube = (await namesBeside(page, [...COUNTS, "cube"], others.filter((n) => !n.startsWith("cube")), NAME_REACH)).cube ?? { words: "", away: [], parts: [] };
     const checkers = PIECE >= CHECKERS_FROM ? await lookAtCheckers(page, desk) : undefined;
     const boxes = controls && BUTTONS.flatMap((n) => (controls[n] ? [controls[n].box] : []));
     const panel = boxes?.length ? await coloursAround(page, desk, boxes) : undefined;
