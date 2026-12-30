@@ -90,10 +90,17 @@ let stream = null;
 // none, and a missing key fell back to "the newest cell" — another cell's
 // terminal under this one's name. No cell, no mirror.
 let selectedTuiCell = null;
+/** The helper of that cell being watched, or null: its main agent (panels/helpers.js). */
+let selectedTuiHelper = null;
 
 /** The cell address this client's TUI subscription is keyed on, or null. */
 export function tuiCell() {
   return selectedTuiCell;
+}
+
+/** The helper of that cell being watched, or null for its main agent. */
+export function tuiHelper() {
+  return selectedTuiHelper;
 }
 
 /** A cell's address, or null when it has none. */
@@ -104,14 +111,15 @@ export function cellKey(c) {
 }
 
 /**
- * Point the mirror at one cell (null = none). A change resubscribes, so the
- * server regroups this client under the new cell, and drops the terminal on
- * screen — it belongs to the cell being left.
+ * Point the mirror at one cell (null = none), and in it at a helper (null = its main
+ * agent). A change resubscribes, so the server regroups this client under the new one,
+ * and drops the terminal on screen — it belongs to the one being left.
  */
-export function setTuiCell(key) {
+export function setTuiCell(key, helper = null) {
   const next = key || null;
-  if (next === selectedTuiCell) return;
+  if (next === selectedTuiCell && helper === selectedTuiHelper) return;
   selectedTuiCell = next;
+  selectedTuiHelper = helper;
   if (board) board.tui = null;
   resubscribe();
 }
@@ -119,12 +127,14 @@ export function setTuiCell(key) {
 /**
  * The subscription URL, pure and exported for tests. `tui=1` (the TUI MIRROR
  * tab is selected) opts into full terminal frames; otherwise only the mirror's
- * status is sent. `cell` keys the mirror to one cell; absent = none.
+ * status is sent. `cell` keys the mirror to one cell; absent = none. `helper` keys it to
+ * one of that cell's helpers; absent = its main agent.
  */
-export function streamUrl(cursor, wantsTui, cell) {
+export function streamUrl(cursor, wantsTui, cell, helper = null) {
   const tui = wantsTui ? "&tui=1" : "";
   const key = cell ? `&cell=${encodeURIComponent(cell)}` : "";
-  return `/api/stream?since=${cursor}${tui}${key}`;
+  const who = cell && helper ? `&helper=${encodeURIComponent(helper)}` : "";
+  return `/api/stream?since=${cursor}${tui}${key}${who}`;
 }
 
 /**
@@ -145,7 +155,7 @@ function connect() {
   // tests import under Node, where setTuiCell still runs.
   if (typeof EventSource === "undefined") return;
   // Resume from the cursor; the subscription carries the TUI tab and the cell.
-  stream = new EventSource(streamUrl(eventCursor, true, selectedTuiCell));
+  stream = new EventSource(streamUrl(eventCursor, true, selectedTuiCell, selectedTuiHelper));
 
   stream.addEventListener("board", (msg) => {
     try {
@@ -193,8 +203,8 @@ function connect() {
         if (k === "tui_rows") {
           // Row splice: only changed terminal rows arrive. With no frame to splice into,
           // the splice is dropped; the server sends a full frame next. A splice for
-          // any cell but the selected one is late traffic from a switch: dropped.
-          if (v?.cell !== selectedTuiCell) continue;
+          // any screen but the selected one is late traffic from a switch: dropped.
+          if (v?.cell !== selectedTuiCell || (v.helper ?? null) !== selectedTuiHelper) continue;
           if (!board.tui?.frame) continue;
           const frame = board.tui.frame.slice();
           for (const [i, row] of v.rows ?? []) frame[i] = row;
@@ -202,7 +212,7 @@ function connect() {
           continue;
         }
         if (k === "tui") {
-          if (v && v.cell !== undefined && v.cell !== selectedTuiCell) continue;
+          if (v && v.cell !== undefined && (v.cell !== selectedTuiCell || (v.helper ?? null) !== selectedTuiHelper)) continue;
           board.tui = v;
           continue;
         }
@@ -304,6 +314,7 @@ import {
   feedExportLabel,
 } from "./panels/live.js";
 import { renderCells, setSelectedCell, selectedCell, observeCellStrip, activeCell } from "./panels/cells.js";
+import { pickHelper, pickedHelper } from "./panels/helpers.js";
 import {
   closeStart,
   isStartOpen,
@@ -516,13 +527,14 @@ export function retryRunView(key) {
 export function followActiveCell(b, repaint) {
   const active = activeCell(b);
   if (active?.archived === true) return loadRunView(active)?.then(repaint) ?? null;
-  setTuiCell(cellKey(active));
+  const key = cellKey(active);
+  setTuiCell(key, pickedHelper(key, b?.by_cell?.[key]?.timeline));
   return null;
 }
 
 function onClick(e) {
   if (startClickedElsewhere(e.target)) render();
-  const t = e.target.closest("[data-kind],[data-clearkinds],[data-feedtab],[data-bsource],[data-blevel],[data-bclear],#evjump,[data-tui-detach],[data-tui-detach-yes],[data-tui-cancel],[data-feed-copy],[data-reset-open],[data-reset-confirm],[data-reset-cancel],[data-reset-scrim],[data-restore-open],[data-restore-pick],[data-restore-confirm],[data-restore-back],[data-restore-cancel],[data-restore-scrim],[data-preflight-fix],[data-tools-open],[data-tools-close],[data-tools-scrim],[data-tool-detail],[data-tool-run],[data-archive-historical],[data-stop-open],[data-stop-confirm],[data-stop-cancel],[data-devmode-set],[data-gradertarget-set],[data-cell-pick],[data-start],[data-start-open],[data-start-scrim],[data-result]");
+  const t = e.target.closest("[data-kind],[data-clearkinds],[data-feedtab],[data-bsource],[data-blevel],[data-bclear],#evjump,[data-tui-detach],[data-tui-detach-yes],[data-tui-cancel],[data-feed-copy],[data-reset-open],[data-reset-confirm],[data-reset-cancel],[data-reset-scrim],[data-restore-open],[data-restore-pick],[data-restore-confirm],[data-restore-back],[data-restore-cancel],[data-restore-scrim],[data-preflight-fix],[data-tools-open],[data-tools-close],[data-tools-scrim],[data-tool-detail],[data-tool-run],[data-archive-historical],[data-stop-open],[data-stop-confirm],[data-stop-cancel],[data-devmode-set],[data-gradertarget-set],[data-cell-pick],[data-helper],[data-start],[data-start-open],[data-start-scrim],[data-result]");
   if (!t) return;
 
   if (t.dataset.feedtab) { setFeedTab(t.dataset.feedtab); render(); return; }
@@ -531,6 +543,7 @@ function onClick(e) {
   if (t.dataset.bclear) { clearBackendFilters(); render(); return; }
   if (t.dataset.clearkinds) { clearKinds(); render(); return; }
   if (t.dataset.kind) { toggleKind(t.dataset.kind); render(); return; }
+  if (t.hasAttribute("data-helper")) { pickHelper(cellKey(activeCell(board)), t.dataset.helper); render(); return; }
   if (t.id === "evjump") { jumpToLive(); return; }
   // The terminal frame is withheld unless asked for, so this reconnects with tui=1.
   if (t.hasAttribute("data-tui-detach")) { askDetach(); render(); return; }

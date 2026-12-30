@@ -410,7 +410,11 @@ export function timelineOf(run, total) {
           kind: h.kind,
           model: h.model ?? null,
           level: h.level ?? null,
-          spans: rounds.map(([, r]) => ({ from: r.started_at === null ? null : sec(r.started_at), to: r.ended_at === null ? null : sec(r.ended_at) })),
+          // A round nobody saw the end of was over when the next one began.
+          spans: rounds.map(([, r], i) => {
+            const over = r.ended_at ?? rounds[i + 1]?.[1].started_at ?? null;
+            return { from: r.started_at === null ? null : sec(r.started_at), to: over === null ? null : sec(over) };
+          }),
           state: cur?.state ?? null,
           now: cur ? hpct(cur.used, cur.size) : null,
           most: h.most,
@@ -428,7 +432,8 @@ export function timelineOf(run, total) {
 /** Where a cell named in a resume record is now: a tree reset moves whole runs into the backups. */
 async function cellNow(runsRoot, said, mine) {
   const there = async (dir) => ((await statOrNull(join(dir, LIVE)))?.isFile() ? dir : null);
-  const rel = /(?:^|\/)(\d+\/(?:local|cloud)\/.+)$/.exec(said)?.[1] ?? null;
+  // Its path under the runs: the tree (ten digits) it stood in last, and all below.
+  const rel = /^(?:.*\/)?(\d{10}\/.+\/variant[AB]\/cell-\d+)$/.exec(said)?.[1] ?? null;
   // A cell resumed from its neighbour moves together with it.
   const beside = rel !== null && dirname(mine).endsWith(dirname(rel)) ? join(dirname(mine), basename(said)) : null;
   const found = (await there(said)) ?? (beside && (await there(beside))) ?? (rel && (await there(join(runsRoot, rel))));

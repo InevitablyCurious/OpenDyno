@@ -15,13 +15,14 @@
 
 import { hist, setHist } from "./state.js";
 import { activeCell } from "../cells.js";
+import { helperName, pickedHelper } from "../helpers.js";
 import { controlReachability } from "../../board.js";
 
 const REFRESH_MS = 2000;
 
-/** `${run_dir}::${sequence_index}` — the cell coordinates, composed once. */
+/** `${run_dir}::${sequence_index}`, and the helper being read: the coordinates, composed once. */
 export function histKey(sel) {
-  return `${sel?.run_dir}::${sel?.sequence_index}`;
+  return `${sel?.run_dir}::${sel?.sequence_index}${sel?.helper ? `::${sel.helper}` : ""}`;
 }
 
 /** The cell the card is showing, or null when there is none. */
@@ -35,13 +36,16 @@ function selectionFor(board) {
   if (!c) return null;
   if (typeof c.run_dir !== "string" || !c.run_dir) return null;
   if (!Number.isInteger(c.sequence_index) || c.sequence_index < 0) return null;
+  const helper = pickedHelper(`${c.run_dir}::${c.sequence_index}`, board.timeline);
+  const named = helper === null ? "" : ` · ${helperName(board.timeline.helpers.find((h) => h.id === helper))}`;
   return {
     run_dir: c.run_dir,
     sequence_index: c.sequence_index,
+    helper, // null: the main agent
     // The strip's card (board.runs) STATES liveness as its status; "live" is
     // the running cell. Producer states, consumer reads — never re-derived.
     running: c.status === "live",
-    label: `s${String(c.sequence_index).padStart(4, "0")}`,
+    label: `s${String(c.sequence_index).padStart(4, "0")}${named}`,
   };
 }
 
@@ -89,8 +93,9 @@ export async function readCell(sel) {
   const key = histKey(sel);
   const run = encodeURIComponent(sel.run_dir);
   const seq = sel.sequence_index;
+  const who = sel.helper ? `&helper=${encodeURIComponent(sel.helper)}` : "";
   const [events, backendRes] = await Promise.all([
-    histFetch(`/api/events?run_dir=${run}&sequence_index=${seq}`),
+    histFetch(`/api/events?run_dir=${run}&sequence_index=${seq}${who}`),
     histFetch(`/api/backend-feed?run_dir=${run}&sequence_index=${seq}`),
   ]);
   // The operator moved on while this was in flight: drop the stale read.

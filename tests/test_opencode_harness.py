@@ -532,3 +532,63 @@ def test_window_probe_none_when_providers_call_fails():
     client = FakeServeClient()
     client.providers_result = ServeClientError("down")
     assert _harness(client).window_probe() is None
+
+
+# ── one helper ───────────────────────────────────────────────────────────────
+
+
+class _Family(FakeServeClient):
+    """A lead and one helper, each with a transcript of its own."""
+
+    def __init__(self, lead: list, helper: list, *, at_work: bool) -> None:
+        super().__init__()
+        self.transcripts = {"ses_lead": lead, "ses_h": helper}
+        self.at_work = at_work
+
+    def get_messages(self, session_id: str) -> list:
+        return self.transcripts[session_id]
+
+    def children(self, session_id: str) -> list[str]:
+        return ["ses_h"] if session_id == "ses_lead" else []
+
+    def session_busy(self, session_id: str) -> bool:
+        return session_id == "ses_h" and self.at_work
+
+
+def _start(created: int) -> dict:
+    """The lead's message in which it gives the helper work."""
+    part = {
+        "type": "tool",
+        "name": "subagent",
+        "time": {"created": created},
+        "state": {
+            "input": {"description": "Read the brief", "agent": "explore"},
+            "metadata": {"sessionID": "ses_h"},
+        },
+    }
+    return _assistant(finish="tool-calls", content=[part])
+
+
+def _call(used: int | None, **extra) -> dict:
+    tokens = {} if used is None else {"input": used, "output": 0, "reasoning": 0}
+    return _assistant(tokens=tokens, **extra)
+
+
+def test_a_working_helpers_size_is_its_newest_finished_call():
+    """The message it is writing has no counts yet: that is not "unknown"."""
+    writing = [_call(5_000, finish="tool-calls"), _call(7_000), _call(None)]
+    [h] = _harness(_Family([_start(1)], writing, at_work=True)).helpers("ses_lead")
+    assert (h.state, h.used) == ("working", 7_000)
+    first = [_call(None)]
+    [h] = _harness(_Family([_start(1)], first, at_work=True)).helpers("ses_lead")
+    assert h.used is None, "before its first call is over nobody knows"
+    cleaned = [_call(90_000, finish="stop"), _compaction(), _call(None)]
+    [h] = _harness(_Family([_start(1)], cleaned, at_work=True)).helpers("ses_lead")
+    assert h.used is None, "what stood before a clean-up is no longer its size"
+
+
+def test_a_helper_that_gets_work_again_begins_a_new_round():
+    lead = [_start(1_000), _assistant(finish="stop"), _start(9_000)]
+    transcript = [_call(5_000, finish="stop", time={"completed": 4_000}), _call(None)]
+    [h] = _harness(_Family(lead, transcript, at_work=True)).helpers("ses_lead")
+    assert (h.round, h.started, h.ended) == (2, 9_000, None)

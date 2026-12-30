@@ -13,6 +13,8 @@
 //   · above it, how full the context was at every step. A green line is a
 //     compaction, as long as what it freed; the dashed line is where the rule
 //     compacts, drawn only when the run has such a rule
+//   · under it, in a run whose agent has helpers, a thin bar for every stretch one
+//     of them worked, in the colour of the try it worked in; dashed while it works
 //   · below it, how many checks still failed after each try, and a tick where the
 //     phase passed
 //
@@ -31,6 +33,13 @@ const CTX_H = 58;
 const MARK_H = 50;
 /** A wait shorter than this leaves no mark: dev mode pauses after every grade. */
 const WAIT_SHOWN_S = 60;
+/** Helpers' bars: one line is 8 px, three lines are always kept free so that a second and a
+ *  third helper move nothing, and more lines than fit in HELP_MOST_H get thinner instead. */
+const HELP_LINE = 8;
+const HELP_LINES = 3;
+const HELP_MOST_H = 64;
+/** So many helpers are named on a try's card; the rest are counted. */
+const HELPERS_NAMED = 4;
 
 const num = (v) => typeof v === "number" && Number.isFinite(v);
 
@@ -95,6 +104,8 @@ export function progressModel(view, now = Date.now()) {
     b.try = n;
   });
 
+  const helpers = helperBars(t.helpers ?? [], blocks, live ? end : Math.min(end, t.end ?? end));
+
   const name = (p) => phaseName(t.phases.find((x) => x.n === p)?.name);
   const phase = blocks.at(-1)?.phase ?? null;
   // This phase's tries, back to where the run last came into it.
@@ -107,12 +118,34 @@ export function progressModel(view, now = Date.now()) {
     grading: live && !waiting && runPulse(view.run) === "grading",
     origin, end,
     share: (s) => (100 * (s - origin)) / (end - origin), // where a moment lies on the bar, in percent
+    helpers,
+    // Now, how many work; when it is over, how many there were.
+    helping: live ? new Set(helpers.filter((x) => x.open).map((x) => x.h.id)).size : (t.helpers ?? []).length,
     context: t.context.filter(([s]) => s <= end),
     cuts: t.cuts.filter((c) => c.at <= end),
     hereFrom: here[0]?.from ?? origin,
     failing: graded.at(-1)?.failed ?? null,
     firstFailing: graded[0]?.failed ?? null,
   };
+}
+
+/**
+ * Every stretch a helper worked, each on the first line that is free by then:
+ * { h, from, to, open, build, line }. One still at work goes on to `end`.
+ */
+function helperBars(list, blocks, end) {
+  const free = []; // line -> when its last bar ended
+  return list
+    .flatMap((h) => h.spans.map((s) => ({ h, from: s.from, to: Math.max(s.from, s.to ?? end), open: s.to === null })))
+    .filter((x) => x.from <= end)
+    .sort((a, b) => a.from - b.from || a.to - b.to)
+    .map((x) => {
+      const at = free.findIndex((to) => to <= x.from);
+      const line = at < 0 ? free.length : at;
+      free[line] = x.to;
+      const b = blocks.findLast((k) => k.from <= x.from) ?? blocks[0];
+      return { ...x, line, build: b?.kind === "build" };
+    });
 }
 
 /** The one line of words: `tone` colours its dot, `pill` is said in amber before it. */
@@ -148,6 +181,12 @@ export function blockFacts(m, i) {
     if (c.failed) rows.push([`${agent}compaction`, "failed"]);
     else if (num(c.before) && num(c.after)) rows.push([`${agent}compacted`, `${Math.round(c.before)}% to ${Math.round(c.after)}%`]);
   }
+  // Who helped in this try, and for how long.
+  const mine = new Map();
+  for (const x of m.helpers) if (x.from < b.to && x.to > b.from) mine.set(x.h, (mine.get(x.h) ?? 0) + Math.min(x.to, b.to) - Math.max(x.from, b.from));
+  const named = [...mine].slice(0, HELPERS_NAMED);
+  for (const [h, sec] of named) rows.push([h.name || h.kind || "helper", short(sec)]);
+  if (mine.size > named.length) rows.push(["more helpers", String(mine.size - named.length)]);
   return { title: `${m.name(b.phase)}, try ${b.try}`, rows };
 }
 
@@ -221,6 +260,19 @@ const EMPTY_CHART =
   `<div class="prog-chart"><div class="prog-top"></div><div class="prog-ctx"></div><div class="prog-bar">${EMPTY_BAR}</div>` +
   `<div class="prog-marks"></div><div class="prog-ends"></div></div>`;
 
+/** The helpers' bars, and how tall they stand together: nothing for a run without helpers. */
+function helpersHtml(m) {
+  if (!m.t.helpers?.length) return { html: "", height: 0 };
+  const lines = Math.max(HELP_LINES, ...m.helpers.map((x) => x.line + 1));
+  const step = Math.min(HELP_LINE, HELP_MOST_H / lines);
+  const bars = m.helpers
+    .map((x) =>
+      `<span class="prog-help-bar ${x.build ? "is-build" : "is-fix"}${x.open ? " is-open" : ""}" style="left:${f(m.share(x.from))}%;width:${f(m.share(x.to) - m.share(x.from))}%;top:${f(x.line * step)}px;height:${f(step * 0.625)}px"></span>`)
+    .join("");
+  const height = Math.ceil(lines * step);
+  return { html: `<div class="prog-help" style="height:${height}px">${bars}</div>`, height: height + 4 };
+}
+
 function chartHtml(m) {
   const { t } = m;
   const pct = (s) => f(m.share(s));
@@ -250,12 +302,13 @@ function chartHtml(m) {
   const here = m.phase === null ? "" :
     `<span class="prog-here${from > 0 ? "" : " is-all"}" style="${place(m.hereFrom, m.end, 0, 0)}"><b class="prog-name${from > 80 ? " prog-right" : ""}">${esc(m.name(m.phase))}</b></span>`;
 
+  const help = helpersHtml(m);
   const end = m.live ? "now" : num(t.ended) ? clock(t.ended) : "";
   const ends = `<span class="prog-tag">${clock(t.started)}</span>${end && `<span class="prog-tag prog-right">${end}</span>`}`;
 
   return (
-    `<div class="prog-chart" tabindex="0" role="group" aria-label="The run from start to ${m.live ? "now" : "end"}. Arrow keys step through every try.">` +
-    `${here}<div class="prog-top"></div>${contextHtml(m)}<div class="prog-bar">${bar || EMPTY_BAR}${waits}</div>` +
+    `<div class="prog-chart"${help.height ? ` style="--help:${help.height}px"` : ""} tabindex="0" role="group" aria-label="The run from start to ${m.live ? "now" : "end"}. Arrow keys step through every try.">` +
+    `${here}<div class="prog-top"></div>${contextHtml(m)}<div class="prog-bar">${bar || EMPTY_BAR}${waits}</div>${help.html}` +
     `<div class="prog-marks"><span class="prog-tag">failing</span>${marks}</div><div class="prog-ends">${ends}</div>` +
     `<div class="prog-over" data-preserve="progress-point" aria-live="polite"></div></div>`
   );
@@ -291,12 +344,13 @@ export function renderProgress(view, now = Date.now()) {
   const said = model ? sentence(model) : { tone: "off", words: absence(view) };
   const failing = model !== null && num(model.failing) && model.failing > 0
     ? `<span class="prog-num">${model.failing} ${model.failing === 1 ? "check" : "checks"} failing${arrowHtml(model)}</span>` : "";
+  const helping = model?.helping ? `<span class="prog-num">${model.helping} ${model.helping === 1 ? "helper" : "helpers"}</span>` : "";
   const time = model ? `<span class="prog-time">${worked(model.upTo)}</span>` : "";
   return (
     `<section class="panel progress" aria-label="PROGRESS"><div class="phead"><span class="ttl">PROGRESS</span></div>` +
     `<div class="prog-head"><span class="prog-say">` +
     (said.pill ? `<b class="prog-pill">${said.pill}</b>` : `<i class="prog-state" data-tone="${said.tone}"></i>`) +
-    `<span>${esc(said.words)}</span></span><span class="prog-facts">${failing}${time}</span></div>` +
+    `<span>${esc(said.words)}</span></span><span class="prog-facts">${helping}${failing}${time}</span></div>` +
     `${model ? chartHtml(model) : EMPTY_CHART}</section>`
   );
 }

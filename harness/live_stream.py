@@ -147,16 +147,16 @@ CORE_KINDS = (
     "notice",  # a PROCESS reporting something it did or something done to it
     "compaction",  # written when the compaction is over: who ∈ {"opendyno","harness"}, status ∈ {"done","failed"}, size_before (tokens, an int), line (whole-number percentage int when the rule is on, null when off — the key is ALWAYS present), duration_ms (int ≥ 0)
     "turn.tokens",  # one completed turn's token DELTA + session cumulative
-    "helper",  # one helper's whole-truth line — emitted once per wait return for EVERY helper (one line per helper each time), not on change; `session_id` is ALWAYS the lead's, the helper's own id lives in `helper_id`, and `tokens` is the helper's own transcript metrics object (five token kinds + turns, cost_usd when known) or absent when unknown
+    "helper",  # one helper's whole-truth line — written as it happens during a turn (one starts, ends, or works for another quarter of a minute) and for EVERY helper once the turn is over; `session_id` is ALWAYS the lead's, the helper's own id lives in `helper_id`, and `tokens` is the helper's own transcript metrics object (five token kinds + turns, cost_usd when known) or absent when unknown
     "piece.commit",  # a piece turn's worktree was committed (model or harness)
     "piece.good",  # a piece phase passed and was tagged/snapshotted good
     "piece.rollback",  # a piece phase broke an earlier one and rolled back
 )
 
 #: THE ``helper`` RECORD. One line per helper ROUND (a helper may be started again
-#: with the same id, and each start is a new round): emitted once per wait return
-#: for every helper — one line per helper each time the wait comes back (idle or
-#: a non-idle terminal), never clock-driven and not only on change. Each line is
+#: with the same id, and each start is a new round): written while the turn goes on,
+#: when one starts, ends or has worked for another quarter of a minute
+#: (harness/helpers_watch.py), and for every helper when the turn is over. Each line is
 #: the WHOLE TRUTH about that round, never a difference — the newest line wins,
 #: so a lost line is healed by the next. Callers write it with
 #: ``stream.emit("helper", ...)``; the cell's emit convention adds ``run_id`` and

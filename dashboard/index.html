@@ -997,6 +997,24 @@ a:hover{color:var(--type)}
 .tui-mirror{flex:1;min-height:0;display:flex;flex-direction:column;gap:4px;min-width:0}
 .tui-screen{flex:1;min-height:0;width:100%;min-width:0;border:1px solid var(--hairline);border-radius:var(--radius-md);background:var(--bg);padding:5px 8px;box-sizing:border-box;overflow:hidden}
 .tui-term{width:100%;min-width:0}
+/* The agents of a run with helpers, beside the terminal. Without helpers the terminal has the card. */
+.tui-split{flex:1;min-height:0;display:flex;gap:10px}
+.tui-split>.tui-screen{flex:1 1 0;width:auto}
+.crew{flex:0 0 236px;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:3px}
+.crew-row{flex:none;display:grid;grid-template-columns:9px minmax(0,1fr) auto;gap:3px 9px;align-items:center;padding:7px 10px;border:1px solid transparent;border-radius:8px;background:none;color:var(--quiet);font:400 12.5px/16px var(--font);text-align:left;cursor:pointer}
+.crew-row:hover{background:color-mix(in srgb,var(--type) 5%,transparent)}
+.crew-row:focus-visible{outline:2px solid var(--check);outline-offset:-2px}
+.crew-row.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.crew-row.is-deep{margin-left:14px}
+.crew-row .prog-state{width:9px;height:9px}
+.crew-row b{font-weight:700;color:var(--type);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crew-row.is-over b{font-weight:400;color:var(--quiet)}
+.crew-row small{grid-column:2/4;font-size:12px}
+.crew-row.is-over small{grid-column:3;grid-row:1}
+.crew-row.is-over .crew-pct{display:none}
+.crew-full{grid-column:2/4;height:4px;border-radius:2px;background:linear-gradient(var(--quiet),var(--quiet)) 0 0/var(--p) 100% no-repeat,color-mix(in srgb,var(--quiet) 18%,transparent)}
+/* On a phone the list goes below the terminal: beside it, neither could be read. */
+@media (max-width:640px){.tui-split{flex-direction:column}.tui-split>.tui-screen{flex:none}.crew{flex:none;overflow:visible}}
 /* THE YIELD RULE IS A TOGGLE, NOT A SWAP. The feed and the terminal are both
    in the tree at all times so the terminal's node is never rebuilt; exactly one
    of them is displayed. See panels/tui.js `mirrorScreen`. */
@@ -1454,7 +1472,7 @@ a:hover{color:var(--type)}
 .prog-right{left:auto;right:0}
 .prog-top{height:22px}
 /* Where it is now: the only phase that is named. */
-.prog-here{position:absolute;top:0;height:171px;border-radius:5px 5px 0 0;background:color-mix(in srgb,var(--type) 5%,transparent)}
+.prog-here{position:absolute;top:0;height:calc(171px + var(--help,0px));border-radius:5px 5px 0 0;background:color-mix(in srgb,var(--type) 5%,transparent)}
 .prog-name{position:absolute;top:3px;left:8px;font:700 12.5px/18px var(--font);color:var(--type);white-space:nowrap}
 .prog-name.prog-right{left:auto;right:8px}
 .prog-here.is-all{background:none}
@@ -1484,6 +1502,13 @@ a:hover{color:var(--type)}
 /* The run stood still here, waiting on the operator; the axis leaves the time out. */
 .prog-wait{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--warn)}
 
+/* Helpers: a thin bar for every stretch one worked, in a lighter tint of its try's colour. */
+.prog-help{position:relative;margin-top:4px;overflow-x:clip}
+.prog-help-bar{position:absolute;min-width:2px;border-radius:2px;box-sizing:border-box}
+.prog-help-bar.is-build{background:color-mix(in srgb,var(--building) 62%,var(--type))}
+.prog-help-bar.is-fix{background:color-mix(in srgb,var(--fixing) 62%,var(--type))}
+.prog-help-bar.is-open{border:1px dashed var(--building);background:color-mix(in srgb,var(--building) 22%,transparent)}
+.prog-help-bar.is-fix.is-open{border-color:var(--fixing);background:color-mix(in srgb,var(--fixing) 22%,transparent)}
 .prog-marks{position:relative;height:50px;margin-top:12px;border-bottom:1px solid color-mix(in srgb,var(--type) 20%,transparent)}
 .prog-marks .prog-tag{top:-4px}
 .prog-mark{position:absolute;bottom:0;width:5px;margin-left:-6.5px;border-radius:1.5px 1.5px 0 0}
@@ -1496,7 +1521,7 @@ a:hover{color:var(--type)}
 /* The block pointed at, and its card. Over the panels below, never in their way. */
 .prog-over{position:absolute;inset:0;z-index:2;pointer-events:none}
 .prog-ring{position:absolute;top:83px;height:26px;min-width:2px;border-radius:3px;outline:2px solid var(--type)}
-.prog-card{position:absolute;top:119px;width:248px;display:flex;flex-direction:column;gap:3px;padding:10px 13px;border:1px solid color-mix(in srgb,var(--type) 28%,transparent);border-radius:var(--radius-md);background:color-mix(in srgb,var(--fg) 9%,var(--bg-2));box-shadow:var(--shadow-raise);font:400 12.5px/18px var(--font);color:var(--type)}
+.prog-card{position:absolute;top:calc(119px + var(--help,0px));width:248px;display:flex;flex-direction:column;gap:3px;padding:10px 13px;border:1px solid color-mix(in srgb,var(--type) 28%,transparent);border-radius:var(--radius-md);background:color-mix(in srgb,var(--fg) 9%,var(--bg-2));box-shadow:var(--shadow-raise);font:400 12.5px/18px var(--font);color:var(--type)}
 .prog-card-title,.prog-card-val{font-weight:700}
 .prog-card-row{display:flex;justify-content:space-between;gap:12px;white-space:nowrap}
 .prog-card-key{color:var(--quiet)}

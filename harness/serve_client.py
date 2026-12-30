@@ -69,6 +69,7 @@ docstring.
 
 from __future__ import annotations
 
+import copy
 import http.client
 import json
 import threading
@@ -76,7 +77,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 # ── EXPLICIT RE-EXPORTS (never ``import *``) ────────────────────────────────
@@ -243,7 +244,7 @@ class DeltaCounter:
     ) -> None:
         self._url = url
         self._session_id = session_id
-        self._extra_session_ids = frozenset(extra_session_ids) - {session_id}
+        self._extra_session_ids = set(extra_session_ids) - {session_id}
         self._read_timeout_s = read_timeout_s
         self._password = password
         self._count = 0
@@ -254,6 +255,11 @@ class DeltaCounter:
             target=self._run, args=(first,), name="serve-delta-counter", daemon=True
         )
         self._thread.start()
+
+    def follow(self, session_id: str) -> None:
+        """Count this helper's events too, from now on: it started in the meantime."""
+        if session_id != self._session_id:
+            self._extra_session_ids.add(session_id)
 
     def count(self) -> int:
         return self._count
@@ -739,6 +745,40 @@ class ServeClient:
         )
         return _as_list(unwrap_data(payload))
 
+    def running_helpers(self, session_id: str) -> list[str]:
+        """The helpers at work right now, at every level, from one small answer.
+
+        opencode takes a helper off this list the moment it ends, so it says who works
+        and never who has worked (:meth:`descendants` does).
+        """
+        return [
+            job["childSessionID"]
+            for job in self._jobs(session_id, descendants=True)
+            if isinstance(job, dict)
+            and job.get("kind") == "subagent"
+            and job.get("status") == "running"
+            and isinstance(job.get("childSessionID"), str)
+            and job["childSessionID"]
+        ]
+
+    def at_this_moment(self, known: dict[str, list] | None = None) -> ServeClient:
+        """The same client, reading each transcript once.
+
+        For a round of questions about one moment: who helped, how full is each one, what
+        did they use. Asked one by one they read the lead's whole transcript again for
+        every helper. ``known`` are transcripts that can't have changed: not read at all.
+        """
+        once = copy.copy(self)
+        read = dict(known or {})
+
+        def get_messages(session_id: str) -> list:
+            if session_id not in read:
+                read[session_id] = self.get_messages(session_id)
+            return read[session_id]
+
+        once.get_messages = get_messages  # type: ignore[method-assign]
+        return once
+
     def _inbox(self, session_id: str) -> list:
         """GET /api/session/{sid}/inbox -> the pending inbox entries."""
         quoted = urllib.parse.quote(session_id, safe="")
@@ -1151,6 +1191,7 @@ class ServeClient:
         helper_ids: list[str] | None = None,
         settle_s: float = 0.3,
         spend_limit_reached: Callable[[], bool] | None = None,
+        find_helpers: Callable[[], Iterable[str]] | None = None,
     ) -> tuple[bool, str]:
         """Poll until idle, a stall/liveness signal fires, or the caller's
         explicit ``timeout_s`` deadline (if any) expires.
@@ -1182,6 +1223,11 @@ class ServeClient:
         them ends the wait with ``loop_killed``. Two things stay LEAD-ONLY:
         the ``session.compaction.ended`` count (compaction rule) and the
         ``session_tool_running`` stall classification.
+
+        HELPERS THAT START MEANWHILE. ``find_helpers`` names the ones at work right
+        now (:class:`harness.helpers_watch.HelperWatch`) and is asked on every tick,
+        so it must be free. One that wasn't in ``helper_ids`` joins the family from
+        then on: its events and its transcript are signs of life like anybody's.
 
         COMPACTIONS BEFORE GRADE. ``compaction_watermark`` is the ARMING switch,
         not a count: a non-None value (feedback rounds) arms the rule for this
@@ -1262,10 +1308,20 @@ class ServeClient:
             )
         else:
             deltas = None
+        # Whose transcripts show that the family gets on: all of them, or, when somebody
+        # keeps track, those at work. One that has ended doesn't move any more.
+        at_work = helpers
         try:
             while True:
                 if deadline is not None and time.monotonic() >= deadline:
                     return False, "timeout"
+                if find_helpers is not None:
+                    at_work = [sid for sid in find_helpers() if sid != session_id]
+                    for sid in at_work:
+                        if sid not in helpers:
+                            helpers.append(sid)
+                            if deltas is not None:
+                                deltas.follow(sid)
                 if loop_kill_marker_dir is not None:
                     killed = read_any_loop_kill_marker(
                         loop_kill_marker_dir,
@@ -1334,8 +1390,8 @@ class ServeClient:
                     next_progress_check = now + progress_interval_s
                     try:
                         token = (
-                            self._family_progress_token([session_id, *helpers])
-                            if helpers
+                            self._family_progress_token([session_id, *at_work])
+                            if at_work
                             else self.session_progress_token(session_id)
                         )
                     except ServeClientError:

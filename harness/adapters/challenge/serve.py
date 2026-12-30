@@ -50,6 +50,7 @@ from harness.harness_contract import (
     TurnSizeMissing,
 )
 from harness.helpers_gate import HelperGate
+from harness.helpers_watch import HelperWatch
 from harness.serve_client import (
     COMPACTIONS_BEFORE_GRADE_WAIT_REASON,
     LOOP_KILL_WAIT_REASON,
@@ -253,10 +254,15 @@ def _emit_helper_records(
     heartbeat: Any = None,
     cell_seq: int | None = None,
     tokens_by_helper: dict[str, dict[str, Any]] | None = None,
+    told: dict[str, tuple[dict[str, Any], bool | None]] | None = None,
+    over: Callable[[], bool] = lambda: False,
 ) -> bool:
     """Write one whole-truth ``helper`` line per helper and set lead_waiting.
 
-    Called after every wait return (idle or a non-idle terminal). The helper's
+    Called after every wait return (idle or a non-idle terminal), and while a turn
+    goes on by its :class:`HelperWatch`. The watch hands in ``told``, what each helper's
+    last line said, so one that hasn't changed gets no line; and ``over``, asked before
+    every line, so nothing is said once the turn has ended. The helper's
     id is NEVER ``session_id``: that key is always the LEAD's session id, the
     helper's own id lives in ``helper_id``. A failed read is swallowed -- a
     record must never fail the drive.
@@ -290,27 +296,35 @@ def _emit_helper_records(
                 serve_client, [h.id for h in helpers]
             )
         for h in helpers:
-            live.emit(
-                "helper",
-                cell_seq=cell_seq,
-                session_id=lead_id,
-                helper_id=h.id,
-                round=h.round,
-                parent_id=h.parent,
-                name=h.name,
-                agent=h.kind,
-                model=h.model,
-                level=h.level,
-                state=h.state,
-                started_at=h.started,
-                ended_at=h.ended,
-                used=h.used,
-                size=h.size,
-                tokens=(tokens_by_helper or {}).get(h.id),
-                error=h.error,
-                lead_waiting=lead_waiting,
-            )
-    if heartbeat is not None:
+            line = {
+                "cell_seq": cell_seq,
+                "session_id": lead_id,
+                "helper_id": h.id,
+                "round": h.round,
+                "parent_id": h.parent,
+                "name": h.name,
+                "agent": h.kind,
+                "model": h.model,
+                "level": h.level,
+                "state": h.state,
+                "started_at": h.started,
+                "ended_at": h.ended,
+                "used": h.used,
+                "size": h.size,
+                "tokens": (tokens_by_helper or {}).get(h.id),
+                "error": h.error,
+            }
+            if over():
+                return lead_waiting
+            if told is not None:
+                # Whether the lead waits matters to those at work; for one that has
+                # ended it is no news.
+                news = (line, lead_waiting if h.state == HELPER_WORKING else None)
+                if told.get(h.id) == news:
+                    continue
+                told[h.id] = news
+            live.emit("helper", **line, lead_waiting=lead_waiting)
+    if heartbeat is not None and not over():
         # None (unset) with no helpers keeps the old beat shape; False says
         # the family is quiet once helpers exist.
         heartbeat.set_lead_waiting(lead_waiting if helpers else None)
@@ -483,6 +497,45 @@ def _start_helper_gate(
     return stop_event, thread
 
 
+def _watch_helpers(
+    runner: Any, serve_client: Any, session_id: str
+) -> HelperWatch | None:
+    """Keep track of the helpers for as long as one turn is waited for.
+
+    None with helpers off: then there is nobody to look for, and nothing is asked.
+    """
+    if _helpers_cap(runner) is None:
+        return None
+    told = runner.__dict__.setdefault("_helpers_told", {})
+    # A helper that has ended says nothing new: its transcript is read once and kept.
+    ended: dict[str, list] = runner.__dict__.setdefault("_helpers_ended", {})
+
+    def tell(over: Callable[[], bool]) -> None:
+        for sid in watch.working():
+            ended.pop(sid, None)
+        once = serve_client.at_this_moment(ended)
+        _emit_helper_records(
+            getattr(runner, "_live", None),
+            runner._harness_for(once),
+            session_id,
+            serve_client=once,
+            heartbeat=getattr(runner, "_heartbeat", None),
+            cell_seq=getattr(runner, "_cell_seq", None),
+            told=told,
+            over=over,
+        )
+        for sid, (line, _waiting) in told.items():
+            if line["state"] != HELPER_WORKING and sid not in ended:
+                ended[sid] = once.get_messages(sid)
+
+    def look() -> tuple[list[str], bool]:
+        working = serve_client.running_helpers(session_id)
+        return working, bool(working) and not serve_client.session_busy(session_id)
+
+    watch = HelperWatch(look, tell)
+    return watch.start()
+
+
 def _stop_helper_gate(handle: tuple[threading.Event, threading.Thread] | None) -> None:
     """Signal the gate thread to stop and join it (bounded)."""
     if handle is None:
@@ -493,6 +546,13 @@ def _stop_helper_gate(handle: tuple[threading.Event, threading.Thread] | None) -
 
 
 class ServeMixin:
+    def _harness_for(self, serve_client: ServeClient) -> OpencodeHarness:
+        return OpencodeHarness(
+            serve_client,
+            model=self.model,
+            version=getattr(self, "_harness_version", "unknown"),
+        )
+
     def _run_opencode_serve(
         self,
         *,
@@ -550,11 +610,7 @@ class ServeMixin:
         if kill_hook is None:
             kill_hook = active_cell.kill_worker_processes
 
-        harness = OpencodeHarness(
-            serve_client,
-            model=self.model,
-            version=getattr(self, "_harness_version", "unknown"),
-        )
+        harness = self._harness_for(serve_client)
 
         # ── THE SPEND LIMIT ─────────────────────────────────────────────────
         #
@@ -916,13 +972,11 @@ class ServeMixin:
                     run_label=run_label,
                     phase=phase,
                 )
+                helper_watch = _watch_helpers(self, serve_client, session_id)
                 try:
                     while True:
-                        # CONTINUOUS HELPER DISCOVERY: helpers are detached and
-                        # the lead starts them after the prompt, so a helper
-                        # may appear at ANY moment of the family wait. Re-read
-                        # the tree before every wait so the wait, its delta
-                        # counter and its progress token see every helper.
+                        # Everybody who has helped so far; the watch names the ones
+                        # that start while the wait goes on.
                         helper_ids = _merge_helper_ids(
                             helper_ids,
                             _discover_helper_ids(serve_client, session_id),
@@ -941,6 +995,9 @@ class ServeMixin:
                             # family progress/deltas keep a lead waiting on a helper
                             # from being called stalled.
                             helper_ids=helper_ids,
+                            find_helpers=(
+                                None if helper_watch is None else helper_watch.working
+                            ),
                             spend_limit_reached=(
                                 None
                                 if self.spend_limit_usd is None
@@ -979,6 +1036,8 @@ class ServeMixin:
                         break
                 finally:
                     _stop_helper_gate(gate_handle)
+                    if helper_watch is not None:
+                        helper_watch.stop()
                 # Recorded before the two-compactions stop below, so they are on
                 # record even when that ends the turn.
                 self._record_self_compactions(
@@ -990,9 +1049,9 @@ class ServeMixin:
             # terminal -- write one whole-truth line per helper and tell the
             # heartbeat whether the lead is waiting. The lead's session id is
             # `session_id`; a helper's own id never stands in for it.
+            once = serve_client.at_this_moment()
             helper_ids = _merge_helper_ids(
-                helper_ids,
-                _discover_helper_ids(serve_client, session_id),
+                helper_ids, _discover_helper_ids(once, session_id)
             )
             # Per-helper tokens and the combined helper number come from ONE
             # metrics pass per turn: each helper line carries its own read and
@@ -1000,14 +1059,12 @@ class ServeMixin:
             helpers_metrics: dict[str, int] | None = None
             helper_tokens: dict[str, dict[str, Any]] = {}
             if live is not None:
-                helpers_metrics, helper_tokens = _helpers_turn_metrics(
-                    serve_client, helper_ids
-                )
+                helpers_metrics, helper_tokens = _helpers_turn_metrics(once, helper_ids)
             _emit_helper_records(
                 live,
-                harness,
+                self._harness_for(once),
                 session_id,
-                serve_client=serve_client,
+                serve_client=once,
                 heartbeat=heartbeat,
                 cell_seq=getattr(self, "_cell_seq", None),
                 tokens_by_helper=helper_tokens,

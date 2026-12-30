@@ -115,3 +115,26 @@ test("tuiTick pushes each cell's group its own frame, keyed", async (t) => {
   assert.deepEqual(lateA.patches[1].tui_rows.rows, [[0, ["NEW"]]]);
   assert.deepEqual(clientA.patches[2].tui_rows.rows, [[0, ["NEW"]]]);
 });
+
+test("every piece of a helper's screen says whose it is: the page drops what it can't place", async (t) => {
+  let frame = [["h1"], ["h2"]];
+  const server = createServer((req, res) => {
+    const q = new URL(req.url, "http://x").searchParams;
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ cell: q.get("cell"), helper: q.get("helper"), status: frame.length === 2 && frame[1][0] === "h2" ? "starting" : "live", frame }));
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const watcher = {
+    benchWantsTui: true, benchTuiCell: "r/helped::0", benchTuiHelper: "ses_h", patches: [],
+    write(chunk) { this.patches.push(JSON.parse(/data: (.+)/.exec(chunk)[1])); },
+  };
+  streamClients.add(watcher);
+  t.after(() => { streamClients.delete(watcher); server.close(); });
+  const cfg = { controlUrl: `http://127.0.0.1:${server.address().port}` };
+  await tuiTick(cfg);
+  frame = [["h1"], ["typed"]];
+  await tuiTick(cfg);
+  const [first, second] = watcher.patches;
+  assert.equal(first.tui.helper, "ses_h");
+  assert.deepEqual([second.tui_rows.helper, second.tui_rows.meta.status], ["ses_h", "live"]);
+});

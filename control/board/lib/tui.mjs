@@ -91,7 +91,8 @@ async function pushTuiGroup(base, runId, subs) {
     const { frame: _f, ...meta } = data;
     const key = data.cell ?? runId;
     const full = JSON.stringify({ tui: { ...data, cell: key } });
-    const body = rows === null ? full : JSON.stringify({ tui_rows: { rows, meta, cell: key } });
+    // Whose screen it is goes with every piece: the page drops one it can't place.
+    const body = rows === null ? full : JSON.stringify({ tui_rows: { rows, meta, cell: key, helper } });
     memo.rows = data.frame ?? null;
 
     for (const r of subs) {

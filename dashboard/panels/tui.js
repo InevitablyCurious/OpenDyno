@@ -8,7 +8,9 @@
 // frame held and labelled). DETACH & CLOSE kills the mirror for good (the cell
 // keeps running) and says so.
 
-import { esc, nul } from "../board.js";
+import { cellKey, esc, nul } from "../board.js";
+import { activeCell } from "./cells.js";
+import { pickedHelper, renderCrew } from "./helpers.js";
 import { renderStartupFeed, startupFeed } from "./startup.js";
 
 /** Must match control/tui.mjs (drift-guarded). */
@@ -35,12 +37,17 @@ export function isDetachConfirming() {
 export function renderTuiBody(board) {
   const t = board.tui ?? null;
   const status = t?.status ?? null;
+  const cell = cellKey(activeCell(board));
+  const helper = pickedHelper(cell, board.timeline) !== null;
 
   return `
     <div class="tui-mirror">
       ${mirrorHead(board, t)}
-      ${mirrorScreen(board, t, status)}
-      ${mirrorFoot(board, t, status)}
+      <div class="tui-split">
+        ${mirrorScreen(board, t, status, helper)}
+        ${renderCrew(board, cell)}
+      </div>
+      ${helper ? "" : mirrorFoot(board, t, status)}
     </div>
     ${confirming ? confirmModal() : ""}`;
 }
@@ -98,13 +105,18 @@ function statusWord(t, status) {
 
 /**
  * The feed and the terminal are siblings toggled by class, never swapped in
- * one slot: the terminal host stays stable, so xterm attaches once.
+ * one slot: the terminal host stays stable, so xterm attaches once. A helper's screen is
+ * no start of a run: while it opens, or once it is closed, one line says so.
  */
-function mirrorScreen(board, t, status) {
+function mirrorScreen(board, t, status, helper) {
   const painted = terminalHasPainted(t, status);
+  const closed = status === "failed" || status === "exited";
+  const waiting = helper
+    ? `<span class="note">${closed ? "Its screen is closed. The data feed below has what it did." : "Opening its screen"}</span>`
+    : renderStartupFeed(board);
   return `
     <div class="tui-screen">
-      <div class="tui-feed${painted ? " off" : ""}">${painted ? "" : renderStartupFeed(board)}</div>
+      <div class="tui-feed${painted ? " off" : ""}">${painted ? "" : waiting}</div>
       ${painted ? screen(t, status) : ""}
       <div class="tui-term${painted ? "" : " off"}${status === "silent" ? " dim" : ""}" data-preserve="1" aria-label="read-only terminal mirror"></div>
     </div>`;

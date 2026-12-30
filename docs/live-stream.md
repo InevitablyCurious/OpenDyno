@@ -69,17 +69,18 @@ a breaking change; readers must tolerate both.
 | `backend` | a backend announces itself | `ns`, `name`, `version` |
 | `heartbeat` | **every 15s while a cell is live** | `phase`, `attempt`, `since_ms` |
 | `compaction` | a compaction is over, written **after** the result | `who`, `status`, `size_before`, `line`, `duration_ms` |
-| `helper` | **once per wait return** — one whole-truth line per helper every time the wait comes back (idle or a non-idle terminal); never clock-driven and not only on change | `helper_id`, `round`, `parent_id`, `name`, `agent`, `model` (the model that answered this helper's newest request, as the harness reported it; null = unknown), `level` (1 = the lead's direct helper, 2 = a helper's helper), `state`, `started_at`, `ended_at`, `used`, `size`, `tokens` (the helper's own transcript metrics `{input, output, reasoning, cache_read, cache_write, turns}`, plus `cost_usd` when known; absent/null when unknown), `error`, `lead_waiting`; `session_id` is ALWAYS the lead's |
+| `helper` | **as it happens** — a helper starts, ends, or has worked for another quarter of a minute; and one whole-truth line for every helper when the turn is over | `helper_id`, `round`, `parent_id`, `name`, `agent`, `model` (the model that answered this helper's newest request, as the harness reported it; null = unknown), `level` (1 = the lead's direct helper, 2 = a helper's helper), `state`, `started_at`, `ended_at`, `used`, `size`, `tokens` (the helper's own transcript metrics `{input, output, reasoning, cache_read, cache_write, turns}`, plus `cost_usd` when known; absent/null when unknown), `error`, `lead_waiting`; `session_id` is ALWAYS the lead's |
 
 `gate.result` is per gate, per attempt, **as it happens** — that is what lets a
 gate wall fill in during a run rather than snapping to a finished state at cell
 end.
 
-> **`helper` is written once per wait return — one line per helper each time.**
-> It is not clock-driven and not only on change: every time the wait comes back
-> (idle or a non-idle terminal), the harness writes one whole-truth line per
-> helper, so `state`/`round`/`used`/`size`/`tokens` changes are captured at each
-> wait return. The newest line wins — a lost line is healed by the next. `tokens`
+> **`helper` is written while the turn goes on, and once more when it is over.**
+> A watch beside the wait looks who works every two seconds
+> (`harness/helpers_watch.py`): a helper that starts or ends gets its line then,
+> one that goes on working gets one every quarter of a minute, one that hasn't changed gets
+> none. When the wait comes back, every helper gets one whole-truth line. The
+> newest line wins — a lost line is healed by the next. `tokens`
 > is what the helper has used so far, summed over all its calls: `{input, output,
 > reasoning, cache_read, cache_write, turns}`, plus `cost_usd` only when the
 > harness put a price on it itself; the key is absent (or null) when unknown — never 0 and

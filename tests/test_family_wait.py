@@ -387,6 +387,21 @@ def test_helper_deltas_count_as_life_but_only_the_leads_compactions_count():
         server.shutdown()
 
 
+def test_a_helper_that_starts_later_is_counted_from_then_on():
+    server, url = _serve([[]])
+    counter = DeltaCounter(url, "ses_lead")
+    try:
+        line = f"data: {json.dumps(_event('session.text.delta', 'ses_h1'))}".encode()
+        counter._take(line)
+        assert counter.count() == 0
+        counter.follow("ses_h1")
+        counter._take(line)
+        assert counter.count() == 1
+    finally:
+        counter.close()
+        server.shutdown()
+
+
 # ---------------------------------------------------------------------------
 # wait_idle_detailed — family sign-of-life, lead-only stall/compaction
 # ---------------------------------------------------------------------------
@@ -400,6 +415,9 @@ class _FakeDeltas:
         if self._streaming:
             self._n += 1
         return self._n
+
+    def follow(self, session_id: str) -> None:
+        pass
 
     def compacted_count(self) -> int:
         return 0

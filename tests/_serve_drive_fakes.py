@@ -178,6 +178,12 @@ class _FakeServeClient:
         self.children_calls.append(session_id)
         return list(self.children_ids)
 
+    def running_helpers(self, session_id: str) -> list[str]:
+        return [sid for sid in self.children_ids if sid in self.busy_sessions]
+
+    def at_this_moment(self, known: dict[str, list] | None = None) -> _FakeServeClient:
+        return self
+
     def descendants(self, session_id: str) -> list[str]:
         # Multi-level discovery (Change-1): the fake family is flat, so every
         # descendant is one of the direct children it carries.

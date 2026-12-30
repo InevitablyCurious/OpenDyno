@@ -247,7 +247,7 @@ test("TIMELINE: a resumed run is graded first, and a build handed over again is 
 
 // ── a run resumed from a save ────────────────────────────────────────────────
 
-const SUBJECT = "local/router/omlx/model";
+const SUBJECT = "openrouter/anthropic-claude/run-1";
 /** Several runs under one root, each a tree of its own: `cells[tree]` writes it, `read(tree)` is its timeline. */
 async function withRuns(fn) {
   const runsRoot = await mkdtemp(join(tmpdir(), "timeline-"));
@@ -479,6 +479,14 @@ test("HELPERS: rounds are spans oldest first, and most is the highest share seen
     const h = t.helpers[0];
     assert.deepEqual(h.spans, [{ from: 10, to: 20 }, { from: 30, to: null }]);
     assert.deepEqual([h.state, h.now, h.most], ["working", 7, 50]);
+  });
+});
+
+test("HELPERS: a round nobody saw the end of was over when the next one began", async () => {
+  await withRun(async (r) => {
+    await r.live([...START, helper(10, "ses_h1"), helper(30, "ses_h1", { round: 2, started_at: at(30) })]);
+    const [h] = (await r.timeline()).helpers;
+    assert.deepEqual(h.spans, [{ from: 10, to: 30 }, { from: 30, to: null }], "one bar still open, not two");
   });
 });
 

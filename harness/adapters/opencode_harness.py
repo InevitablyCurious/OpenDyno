@@ -176,6 +176,22 @@ def _newest_assistant(messages) -> dict | None:
     return None
 
 
+def _newest_used(messages) -> int | None:
+    """The size of the newest finished request, or None before the first one.
+
+    While a helper works its newest message is the one being written, and that has no
+    counts yet. What stood before its latest compaction is no longer its size.
+    """
+    for message in reversed(messages or []):
+        if _is_compaction(message):
+            return None
+        if _info(message).get("type") == "assistant":
+            used = message_context_tokens(message)
+            if used > 0:
+                return used
+    return None
+
+
 def _newest_time(messages, key: str) -> int | None:
     for message in reversed(messages or []):
         value = _time_value(message, key)
@@ -414,11 +430,10 @@ class OpencodeHarness:
         # One round per subagent part the parent started for this child; an
         # unreadable parent transcript falls back to round one.
         round_no = max(1, len(parts))
-        # The first start of this child: the first subagent part's launch time
-        # (2.7.0's subagent tool part has top-level ``time.created``), else the
-        # job's own time.
+        # When this round began: the newest subagent part's launch time (2.7.0's
+        # subagent tool part has top-level ``time.created``), else the job's own time.
         part_started = None
-        for part in parts:
+        for part in reversed(parts):
             part_started = _time_value(part, "created")
             if part_started is not None:
                 break
@@ -462,11 +477,7 @@ class OpencodeHarness:
         else:
             helper_state = HELPER_UNKNOWN
 
-        used = (
-            (message_context_tokens(assistant) or None)
-            if messages is not None and assistant is not None
-            else None
-        )
+        used = _newest_used(messages)
         moved = _newest_moved(messages) if messages is not None else None
         if helper_state == HELPER_WORKING:
             ended = None
