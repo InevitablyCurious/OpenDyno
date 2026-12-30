@@ -85,6 +85,30 @@ const child = spawn('bash', ['-c', GATE, 'bash', ...args], {
   stdio: ['inherit', 'inherit', 'inherit', 'pipe'],
 });
 
+function killGroup() {
+  try {
+    process.kill(-child.pid, 'SIGKILL');
+  } catch {
+    // Group already gone (ESRCH) or pid unavailable — nothing left to reap.
+  }
+}
+
+// Stopped from outside: the command is stopped, not only this wrapper. Set up
+// before the gate opens: the command can say something, and be stopped for it,
+// before the rest of this file has run.
+for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
+  process.on(signal, () => {
+    if (stoppedBy) return;
+    stoppedBy = signal;
+    try {
+      process.kill(-child.pid, signal);
+    } catch {
+      // Group already gone — the exit handler below ends the wrapper.
+    }
+    setTimeout(killGroup, STOP_GRACE_MS).unref();
+  });
+}
+
 // Out-of-process backstop (see the header). Argv: <pgid> <wrapper pid>. EPERM
 // means it exists but is not ours to signal — alive. A dead wrapper nobody has
 // collected yet (state Z) is gone.
@@ -110,14 +134,6 @@ if (child.pid) {
   }).unref();
   // spawn() returns after the watchdog has exec'd: it exists, so open the gate.
   child.stdio[3].end('\n');
-}
-
-function killGroup() {
-  try {
-    process.kill(-child.pid, 'SIGKILL');
-  } catch {
-    // Group already gone (ESRCH) or pid unavailable — nothing left to reap.
-  }
 }
 
 // Did the agent start this command in the background on purpose? Asked only at
@@ -167,20 +183,6 @@ const timer = setTimeout(async () => {
   killGroup();
 }, timeoutMs);
 timer.unref();
-
-// Stopped from outside: the command is stopped, not only this wrapper.
-for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
-  process.on(signal, () => {
-    if (stoppedBy) return;
-    stoppedBy = signal;
-    try {
-      process.kill(-child.pid, signal);
-    } catch {
-      // Group already gone — the exit handler below ends the wrapper.
-    }
-    setTimeout(killGroup, STOP_GRACE_MS).unref();
-  });
-}
 
 child.on('error', (err) => {
   process.stderr.write(`supervised-shell: ${err.message}\n`);

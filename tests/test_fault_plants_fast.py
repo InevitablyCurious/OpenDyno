@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT))
 
 from tools.faults import catalogue as cat
 from tools.faults.adapters import get_adapter
-from tools.faults.grade import grade_row
+from tools.faults.grade import DEFAULT_ROW_TIMEOUT_S, grade_row
 from tools.faults.ports import alloc_ports
 from tools.faults.render import render_told
 from tools.faults.run import evaluate
@@ -61,6 +61,10 @@ def roster(tmp_path_factory) -> Path:
     return cache
 
 
+# A row has a limit of its own (grade_row stops the grader and says so). The suite's
+# 60 s per test are shorter than that: since the levels play each other for up to 20 s
+# a pair, GitHub's machine needs longer than a minute for a correct computer player.
+@pytest.mark.timeout(DEFAULT_ROW_TIMEOUT_S + 60)
 @pytest.mark.parametrize("row", FAST_ROWS, ids=FAST_IDS)
 def test_fault_plant(row, roster, tmp_path):
     ok, why = _deps_present()
