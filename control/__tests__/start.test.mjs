@@ -14,7 +14,7 @@ const PYTHON = `#!/bin/sh
 case "$1" in
   *bench_compact_setting.py) cat > "$SPY/compact-card.json"; if [ -n "$COMPACT_ANSWER" ]; then echo "$COMPACT_ANSWER"; else echo '{"ok":true,"off":false,"pct":70}'; fi ;;
   *check_setup.py) shift; case "$1" in --*) exec "$REAL_PY" "$REPO/scripts/check_setup.py" --root "$HOME" "$@" ;; *) exec "$NODE" "$HOME/check.mjs" "$@" ;; esac ;;
-  *bench_helpers_setting.py) cat > /dev/null; case "$*" in *--setup-has-helpers*) usual=3 ;; *) usual=off ;; esac; case "\${BENCH_HELPERS:-$usual}" in off) echo '{"ok":true,"off":true,"value":null}' ;; *) echo "{\\"ok\\":true,\\"off\\":false,\\"value\\":\${BENCH_HELPERS:-$usual}}" ;; esac ;;
+  *bench_helpers_setting.py) cat > /dev/null; case "$*" in *--setup-has-helpers*) usual=3 ;; *) usual=off ;; esac; case "\${BENCH_HELPERS:-$usual}" in off) echo '{"ok":true,"off":true,"value":null}' ;; *) echo "{\\"ok\\":true,\\"off\\":false,\\"value\\":\\"\${BENCH_HELPERS:-$usual}\\"}" ;; esac ;;
   *run_cumulative.py)
     n=$(ls "$SPY" | grep -c argv); for a in "$@"; do echo "$a"; done > "$SPY/argv-$n"; env | grep ^BENCH_ | sort > "$SPY/env-$n"
     [ -n "$DIES" ] && { echo "$DIES" >&2; exit 2; }
@@ -135,6 +135,7 @@ test("helpers: what a start asks for goes before .env, and .env is what the othe
     assert.deepEqual(await ran(3, base), ["up to 3 at once", "3"]);
     assert.deepEqual(await ran(undefined, other.url), ["up to 2 at once", "2"]);
     assert.deepEqual(await ran("off", other.url), ["off, the agent works alone", "off"]);
+    assert.deepEqual(await ran("Unlimited", other.url), ["as many at once as the agent starts", "unlimited"]);
   } finally { other.stop(); }
 });
 
@@ -175,8 +176,8 @@ test("refusals: each says in words what is wrong, and nothing is left behind", a
     [{ model: custom(), spend_limit: 5 }, "spend_limit", /needs the price of qwen3\.6:35b/],
     [{ model: custom(priced), spend_limit: "a lot" }, "spend_limit", /dollars above 0/],
     [{ model: custom(), harness: "pi" }, "harness_unknown", /can't be used yet/],
-    [{ model: custom(), helpers: 9 }, "helpers", /from 1 to 8, or off/],
-    [{ model: custom(), helpers: "many" }, "helpers", /from 1 to 8, or off/],
+    [{ model: custom(), helpers: 9 }, "helpers", /from 1 to 8, unlimited, or off/],
+    [{ model: custom(), helpers: "many" }, "helpers", /from 1 to 8, unlimited, or off/],
     [{ model: custom(), tools: "~/my-loop" }, "setup_problem", /name one folder in setups/],
     [{ model: custom(), tools: "nobody" }, "setup_problem", /there is no setup nobody/],
     [{ model: { provider: "nobody", id: "m" } }, "provider_unknown", /no provider "nobody"/],

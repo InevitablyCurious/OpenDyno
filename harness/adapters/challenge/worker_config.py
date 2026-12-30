@@ -14,6 +14,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from harness.helpers_setting import HelpersAtOnce
 from harness.model_card import ModelCard, agent_models, all_cards, card_for
 
 # The opencode 2.7.0 provider package for an OpenAI-compatible endpoint.
@@ -67,7 +68,7 @@ def build_worker_opencode_config(
     gates_dir: str,
     golden_dir: str,
     session_id: str | None = None,
-    helpers: int | None = None,
+    helpers: HelpersAtOnce | None = None,
     base_urls: Mapping[str, str] | None = None,
     has_setup: bool = False,
 ) -> dict[str, Any]:

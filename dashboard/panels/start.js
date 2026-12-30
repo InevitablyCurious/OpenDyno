@@ -20,7 +20,7 @@ const NUMBERS = [
 /** The ones that are coming; what can be chosen today is what /api/providers names. */
 const COMING = ["Hermes", "Pi"];
 /** How many helpers may work at once. */
-const HELPERS = [["off", "None"], ...["1", "2", "3", "4", "5", "6", "7", "8"].map((n) => [n, n])];
+const HELPERS = [["off", "None"], ...["1", "2", "3", "4", "5", "6", "7", "8"].map((n) => [n, n]), ["unlimited", "Unlimited"]];
 /** The model list under the search field never grows past this many rows. */
 const SHOWN = 60;
 

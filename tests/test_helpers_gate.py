@@ -30,6 +30,7 @@ from harness.adapters.challenge.serve import (
     _stop_helper_gate,
 )
 from harness.helpers_gate import HelperGate, HelperGateError
+from harness.helpers_setting import UNLIMITED
 from tests._serve_drive_fakes import _FakeCell, _FakeServeClient, _make_runner, _metrics
 
 LEAD = "ses_lead"
@@ -231,6 +232,32 @@ def test_admit_ready_admits_all_when_places_are_free() -> None:
     assert fake.asks == []
 
 
+def test_unlimited_admits_everybody_at_once_and_counts_nobody() -> None:
+    fake = FakeServe()
+    fake.child_ids = [f"busy-{i}" for i in range(9)]
+    fake.busy_sessions = set(fake.child_ids)
+    fake.running_children = set(fake.child_ids)
+    fake.add_asks(12)
+    logs: list[str] = []
+    gate = HelperGate(fake, UNLIMITED, LEAD, log=logs.append)
+
+    summary = gate.admit_ready()
+
+    assert summary == {
+        "pending": 12,
+        "admitted": 12,
+        "working": None,
+        "cap": "unlimited",
+    }
+    assert [rid for _, rid, _ in fake.replies] == [f"ask-{i}" for i in range(12)]
+    # With many helpers, asking after each of them twenty times a second would be the
+    # work. Nobody needs the number, so nobody is asked.
+    assert fake.get_calls == ["/api/permission/request"]
+    assert "cap=unlimited" in logs[0] and "working=" not in logs[0]
+    # An answered ask that lingers in the queue isn't answered twice.
+    assert gate.admit_ready()["admitted"] == 0
+
+
 def test_working_counts_busy_and_running_job_children_only() -> None:
     fake = FakeServe(admit_marks_busy=False)
     fake.child_ids = ["c-busy", "c-running", "c-idle"]
@@ -356,8 +383,8 @@ def test_admit_ready_logs_the_admitted_helper_description() -> None:
     assert any("Part 0" in line for line in logs)
 
 
-def test_gate_requires_a_positive_whole_cap() -> None:
-    for bad in (0, -1, True, "2", 2.0):  # type: ignore[arg-type]
+def test_gate_requires_a_positive_whole_cap_or_unlimited() -> None:
+    for bad in (0, -1, True, "2", 2.0, None, "off"):  # type: ignore[arg-type]
         with pytest.raises(ValueError):
             HelperGate(FakeServe(), bad, LEAD)
 
@@ -625,7 +652,7 @@ def test_run_loop_never_crashes_on_a_malformed_permission_payload() -> None:
 # ── serve-drive wiring ──────────────────────────────────────────────────────
 
 
-def test_helpers_cap_accepts_only_a_positive_whole_number() -> None:
+def test_helpers_cap_accepts_only_a_positive_whole_number_or_unlimited() -> None:
     class Runner:
         pass
 
@@ -634,8 +661,9 @@ def test_helpers_cap_accepts_only_a_positive_whole_number() -> None:
     for bad in (None, 0, -1, True, False, "2", 2.0):
         runner._helpers = bad
         assert _helpers_cap(runner) is None
-    runner._helpers = 2
-    assert _helpers_cap(runner) == 2
+    for good in (2, UNLIMITED):
+        runner._helpers = good
+        assert _helpers_cap(runner) == good
 
 
 def test_start_helper_gate_returns_none_when_helpers_are_off() -> None:
@@ -651,9 +679,14 @@ def test_start_helper_gate_returns_none_when_helpers_are_off() -> None:
     assert handle is None
 
 
-def test_start_helper_gate_starts_an_daemon_that_answers_and_stops() -> None:
+@pytest.mark.parametrize(
+    ("helpers", "answered"), [(1, ["ask-0"]), (UNLIMITED, ["ask-0", "ask-1"])]
+)
+def test_start_helper_gate_starts_an_daemon_that_answers_and_stops(
+    helpers: int | str, answered: list[str]
+) -> None:
     class Runner:
-        _helpers = 1
+        _helpers = helpers
 
         def __init__(self) -> None:
             self.lines: list[str] = []
@@ -671,8 +704,8 @@ def test_start_helper_gate_starts_an_daemon_that_answers_and_stops() -> None:
     stop_event, thread = handle
     try:
         assert thread.daemon is True
-        assert _wait_until(lambda: bool(fake.replies))
-        assert [rid for _, rid, _ in fake.replies] == ["ask-0"]
+        assert _wait_until(lambda: len(fake.replies) == len(answered))
+        assert [rid for _, rid, _ in fake.replies] == answered
         assert any("step=helper-gate" in line for line in runner.lines)
     finally:
         _stop_helper_gate(handle)

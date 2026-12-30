@@ -211,6 +211,7 @@ COUNTS: dict[str, Callable[[Place], None]] = {
     "when the context is cleaned up": _said(_compact_line=80),
     "never cleaned up": _said(_compact_line=None),
     "helpers at once": _said(_helpers=4),
+    "helpers at once: no limit": _said(_helpers="unlimited"),
     "no helpers": _said(_helpers=None),
     "the tools: a file or install.sh": _tools(digest="d2"),
     "the tools: their server is gone": _tools(upstream=None),

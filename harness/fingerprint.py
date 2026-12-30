@@ -32,6 +32,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from harness.helpers_setting import HelpersAtOnce
 from harness.programs import programs_hash
 
 FILENAME = "fingerprint.json"
@@ -119,7 +120,7 @@ def cell_fingerprint(
     model_card: Mapping[str, Any],
     reasoning_effort: str | None,
     compaction: str,
-    helpers: int | None,
+    helpers: HelpersAtOnce | None,
     helper_levels: int,
     limits: Mapping[str, Any],
     container: Mapping[str, Any],

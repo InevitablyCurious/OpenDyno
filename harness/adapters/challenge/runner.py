@@ -66,6 +66,7 @@ from harness.fingerprint import (
     write_cell_fingerprint,
 )
 from harness.harness_versions import OPENCODE_VERSION, refusal_text
+from harness.helpers_setting import HelpersAtOnce
 from harness.model_card import Price, agent_models, all_cards, card_for
 from harness.live_stream import Heartbeat, LiveStream
 from harness.outcomes.predicate_emitter import STATE_ALG
@@ -480,7 +481,7 @@ def _assert_rule_fits(
     *,
     pct: int | None,
     size: int,
-    helpers: int | None = None,
+    helpers: HelpersAtOnce | None = None,
 ) -> None:
     """Refuse a harness that can't carry the compaction rule in force.
 
@@ -547,7 +548,7 @@ class ChallengeRunner(
         gate_roster_path: Path | str | None = None,
         compact_line: int | None = None,
         compact_source: str = "default",
-        helpers: int | None = None,
+        helpers: HelpersAtOnce | None = None,
         pause_after_grade: bool = False,
         source_commit: str | None = None,
         resume_checkpoint: Path | str | None = None,

@@ -38,6 +38,8 @@ const WAIT_SHOWN_S = 60;
 const HELP_LINE = 8;
 const HELP_LINES = 3;
 const HELP_MOST_H = 64;
+/** The dashed frame of a helper still at work needs this much height, or many of them are a block of stripes. */
+const HELP_FRAME_H = 3;
 /** So many helpers are named on a try's card; the rest are counted. */
 const HELPERS_NAMED = 4;
 
@@ -265,9 +267,10 @@ function helpersHtml(m) {
   if (!m.t.helpers?.length) return { html: "", height: 0 };
   const lines = Math.max(HELP_LINES, ...m.helpers.map((x) => x.line + 1));
   const step = Math.min(HELP_LINE, HELP_MOST_H / lines);
+  const open = ` is-open${step * 0.625 < HELP_FRAME_H ? " is-thin" : ""}`;
   const bars = m.helpers
     .map((x) =>
-      `<span class="prog-help-bar ${x.build ? "is-build" : "is-fix"}${x.open ? " is-open" : ""}" style="left:${f(m.share(x.from))}%;width:${f(m.share(x.to) - m.share(x.from))}%;top:${f(x.line * step)}px;height:${f(step * 0.625)}px"></span>`)
+      `<span class="prog-help-bar ${x.build ? "is-build" : "is-fix"}${x.open ? open : ""}" style="left:${f(m.share(x.from))}%;width:${f(m.share(x.to) - m.share(x.from))}%;top:${f(x.line * step)}px;height:${f(step * 0.625)}px"></span>`)
     .join("");
   const height = Math.ceil(lines * step);
   return { html: `<div class="prog-help" style="height:${height}px">${bars}</div>`, height: height + 4 };

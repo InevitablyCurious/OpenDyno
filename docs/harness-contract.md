@@ -21,8 +21,8 @@ Exactly at the line does not compact; one token over does. The line is `BENCH_CO
 again the run ends as an infrastructure fault, never sends anyway. Two self-compactions (ones the harness does by
 itself) before one grade end the run. OpenDyno's own compaction never counts toward that stop.
 
-Helpers are off by default. `BENCH_HELPERS` controls whether the harness's helpers are offered — `off`, or a
-whole number 1–8 at once; unset is off. A run with helpers is its own fingerprint.
+Helpers are off by default. `BENCH_HELPERS` controls whether the harness's helpers are offered — `off`, a whole
+number 1–8 at once, or `unlimited`; unset is off. A run with helpers is its own fingerprint.
 
 ## What a harness must STATE
 
@@ -123,7 +123,7 @@ What the rule needs depends on whether it is on (a percentage) or `off`:
 | `self_compactions` | **required**: `reported` or `never` | optional; missing: the "two self-compactions before one grade" stop can't work, and the start screen says so |
 | `self_compacts_at` | required, unless `never` | optional, only shown |
 
-With `BENCH_HELPERS` on (a whole number 1–8; `off` or unset = helpers off), the statement's helper fields must
+With `BENCH_HELPERS` on (a whole number 1–8 or `unlimited`; `off` or unset = helpers off), the statement's helper fields must
 carry it:
 
 | Case | Result |

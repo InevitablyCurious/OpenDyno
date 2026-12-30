@@ -77,6 +77,9 @@ test("many at once stay inside a fixed height: the lines get thinner instead", (
   const height = (hs) => Number(/class="prog-help" style="height:(\d+)px"/.exec(renderProgress(view(timeline(hs)), NOW))[1]);
   assert.equal(height(many.slice(0, 1)), height(many.slice(0, 3)), "a second and a third helper move nothing");
   assert.ok(height(many) <= 64);
+  // A dashed frame round a bar two pixels high is only stripes: below a few it goes.
+  const thin = (n) => count(renderProgress(view(timeline(many.slice(0, n))), NOW), "prog-help-bar is-fix is-open is-thin");
+  assert.deepEqual([thin(3), thin(12), thin(24)], [0, 0, 24]);
 });
 
 test("pointing at a try names its helpers, and counts the ones it has no room for", () => {

@@ -6,7 +6,8 @@ the lead asks for in ``GET /api/permission/request`` until somebody answers
 ``POST /api/session/{sessionID}/permission/{requestID}/reply`` with
 ``{"decision": "once"}`` (204). opencode has no limit of its own (conformance
 row 27), so this module turns a running ``opencode serve`` into the gate: at
-most ``cap`` helpers work at once.
+most ``cap`` helpers work at once. With ``cap`` "unlimited" nobody waits: every
+ask is answered in the round that sees it, and nobody is counted.
 
 A helper waiting in the queue is NOT a stall. The family wait already counts
 helper progress (``wait_idle_detailed(helper_ids=...)``); this gate only
@@ -58,6 +59,7 @@ import urllib.parse
 from collections.abc import Callable
 from typing import Any
 
+from harness.helpers_setting import UNLIMITED, HelpersAtOnce
 from harness.serve_transport import _http_json as _serve_http_json
 from harness.serve_transport import _http_status as _serve_http_status
 from harness.serve_transport import unwrap_data
@@ -88,6 +90,8 @@ def _http_post_status(url: str, body: dict[str, Any], timeout: float) -> int:
 class HelperGate:
     """Hold the live helper cap: admit queued ``subagent`` asks up to ``cap``.
 
+    ``cap`` is a positive whole number, or "unlimited".
+
     ``serve_client`` is a :class:`harness.serve_client.ServeClient` (its
     ``base_url`` and/or seams are used for the calls) or an in-memory fake
     exposing the same seam methods. ``lead_id`` is the lead session whose
@@ -98,16 +102,18 @@ class HelperGate:
     def __init__(
         self,
         serve_client: Any,
-        cap: int,
+        cap: HelpersAtOnce,
         lead_id: str | None = None,
         *,
         log: Callable[[str], None] | None = None,
         fresh_window_s: float = FRESH_WINDOW_S,
         timeout: float = 5.0,
     ) -> None:
-        if isinstance(cap, bool) or not isinstance(cap, int) or cap < 1:
+        if cap != UNLIMITED and (
+            isinstance(cap, bool) or not isinstance(cap, int) or cap < 1
+        ):
             raise ValueError(
-                f"helpers cap must be a positive whole number, got {cap!r}"
+                f"helpers cap must be a positive whole number or unlimited, got {cap!r}"
             )
         self._serve = serve_client
         self._cap = cap
@@ -124,7 +130,7 @@ class HelperGate:
         self._base_url = str(base).rstrip("/") if isinstance(base, str) else ""
 
     @property
-    def cap(self) -> int:
+    def cap(self) -> HelpersAtOnce:
         return self._cap
 
     # ── transport seams ────────────────────────────────────────────────────
@@ -275,23 +281,19 @@ class HelperGate:
 
     # ── the round ──────────────────────────────────────────────────────────
 
-    def admit_ready(self) -> dict[str, int]:
-        """Run one gate round and return ``{pending, admitted, working, cap}``.
+    def _at_work(self, lead_id: str, asks: list[dict[str, Any]]) -> int:
+        """How many places are taken.
 
-        Raises on any failed read/reply; :meth:`run` catches and retries.
+        Only a helper that is ITSELF working takes one (see ONE ROUND, 2). Three that
+        wait for their own helpers would otherwise fill three places and stand still
+        for good.
         """
-        asks = self._permission_requests()
-        lead_id = self._resolve_lead(asks)
-
-        children = self._descendants(lead_id) if lead_id else []
-        jobs = self._running_jobs(lead_id) if lead_id else set()
+        children = self._descendants(lead_id)
+        jobs = self._running_jobs(lead_id)
         running = {helper for _, helper in jobs}
         has_helpers = {who for who, _ in jobs}
         wants_a_place = {_ask_session_id(ask) for ask in asks}
-        # Only a helper that is ITSELF working takes a place (see ONE ROUND, 2).
-        # Three that wait for their own helpers would otherwise fill three places
-        # and stand still for good.
-        working = sum(
+        return sum(
             1
             for helper in children
             if helper not in wants_a_place
@@ -300,6 +302,18 @@ class HelperGate:
                 or self._session_busy(helper)
             )
         )
+
+    def admit_ready(self) -> dict[str, int | str | None]:
+        """Run one gate round and return ``{pending, admitted, working, cap}``.
+
+        ``working`` is None without a limit: then nobody is counted. Raises on any
+        failed read/reply; :meth:`run` catches and retries.
+        """
+        asks = self._permission_requests()
+        lead_id = self._resolve_lead(asks)
+        working = None
+        if self._cap != UNLIMITED:
+            working = self._at_work(lead_id, asks) if lead_id else 0
 
         pending = [
             ask
@@ -312,7 +326,7 @@ class HelperGate:
         if lead_id is not None:
             for ask in pending:
                 self._prune_fresh()
-                if working + len(self._fresh) >= self._cap:
+                if working is not None and working + len(self._fresh) >= self._cap:
                     break
                 ask_id = ask["id"]
                 ask_session_id = _ask_session_id(ask) or lead_id
@@ -324,8 +338,12 @@ class HelperGate:
                     f"admitted helper id={ask_id} "
                     f"session={ask_session_id} "
                     f"description={_description_of(ask)!r} "
-                    f"working={working} fresh={len(self._fresh)} "
-                    f"pending={len(pending)} cap={self._cap}"
+                    + (
+                        ""
+                        if working is None
+                        else f"working={working} fresh={len(self._fresh)} "
+                    )
+                    + f"pending={len(pending)} cap={self._cap}"
                 )
         return {
             "pending": len(pending),

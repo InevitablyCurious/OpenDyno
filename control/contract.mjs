@@ -136,7 +136,7 @@ export function restatement({ card, harness, setup = null, spendLimit = null, co
     compact === "off"
       ? "clean-up: off, the context is never compacted by OpenDyno"
       : `clean-up: before every new step, and inside a step once the context is more than ${compact}% full`,
-    helpers === "off" ? "helpers: off, the agent works alone" : `helpers: up to ${helpers} at once`,
+    { off: "helpers: off, the agent works alone", unlimited: "helpers: as many at once as the agent starts" }[helpers] ?? `helpers: up to ${helpers} at once`,
     ...(devPause ? ["dev mode is on: the run stops after every grade until you release it"] : []),
     ...(resume ? [`starts from the save ${resume.rel} at step ${resume.phase}, so its result doesn't count`] : []),
   ].join("\n");

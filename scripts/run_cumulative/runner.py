@@ -43,7 +43,7 @@ from harness.egress import (
     model_upstream,
     worker_model_base_url,
 )
-from harness.helpers_setting import resolve_helpers_setting
+from harness.helpers_setting import HelpersAtOnce, resolve_helpers_setting
 from harness.model_card import (
     CARD_FILENAME,
     CARDS_FILENAME,
@@ -449,7 +449,7 @@ class RealSessionRunner:
         seed: int | None = None,
         compact_line: int | None = None,
         compact_source: str = "default",
-        helpers: int | None = None,
+        helpers: HelpersAtOnce | None = None,
         helpers_source: str = "default",
         pause_after_grade: bool = False,
         grader_worker_target: float | None = None,

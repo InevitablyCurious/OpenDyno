@@ -146,8 +146,8 @@ class RunManifest:
     # actually ran it — e.g. "new phases, and above 70% of 262144", or "off". A record that does not
     # say the line it ran under cannot be compared with another run.
     compact: str = "off"
-    # The helpers setting IN FORCE, as the cell actually ran it — "off" or the
-    # whole number 1-8. Recorded for the same reason as `compact`: helpers change
+    # The helpers setting IN FORCE, as the cell actually ran it — "off", the whole
+    # number 1-8 or "unlimited". Recorded for the same reason as `compact`: helpers change
     # what the agent does, so two runs that disagree about it are not comparable.
     helpers: str = "off"
     # How much of the grading machine this run was allowed to use.

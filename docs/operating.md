@@ -29,8 +29,8 @@ measured as usual.
 
 Two settings in `.env` hold for every run and are part of its fingerprint. `BENCH_COMPACT_ABOVE`: a whole number from 1 to 99,
 or `off`, default 70. OpenDyno cleans up the session's context before every new step, and inside a step once the context is
-fuller than that; `off` never does. `BENCH_HELPERS`: `off` (the default) or how many helper agents may work at once, 1 to 8. A
-start can say otherwise, with **Helpers at once** on the START screen or `HELPERS=` on the command line.
+fuller than that; `off` never does. `BENCH_HELPERS`: `off` (the default) or how many helper agents may work at once, 1 to 8 or
+`unlimited`. A start can say otherwise, with **Helpers at once** on the START screen or `HELPERS=` on the command line.
 
 ## Running
 

@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from harness.compaction_rule import line_tokens
+from harness.helpers_setting import HelpersAtOnce
 
 # constants for self_compaction
 SELF_REPORTED = "reported"
@@ -159,7 +160,7 @@ def check_capabilities(
     *,
     pct: int | None,
     size: int | None,
-    helpers: int | None = None,
+    helpers: HelpersAtOnce | None = None,
 ) -> CapabilityVerdict:
     """Check a harness statement against what the rule needs with ``pct`` on or off.
 
@@ -168,8 +169,8 @@ def check_capabilities(
     never self-compacts) ``self_compacts_at`` must be known, and the rule's own line
     must stay below the harness's own self-compaction line.
 
-    ``helpers is None`` means helpers are off. A whole number 1–8 means helpers are
-    on: the statement's helper fields must carry it (D7), or the run is refused.
+    ``helpers is None`` means helpers are off. A whole number 1–8 or "unlimited" means
+    they are on: the statement's helper fields must carry it (D7), or the run is refused.
     Background (detached) helpers are no longer refused here; proving them is the
     versions-registry's job, a later concern.
     """

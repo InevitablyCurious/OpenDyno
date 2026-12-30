@@ -42,8 +42,8 @@ export async function usualHelpers({ setupHasHelpers = false } = {}) {
 function readHelpers(raw) {
   if (raw === undefined || raw === null || raw === "") return { asked: null };
   const asked = String(raw).toLowerCase();
-  if (asked === "off" || /^[1-8]$/.test(asked)) return { asked };
-  return { refused: refuse("helpers", "helpers at once is a whole number from 1 to 8, or off") };
+  if (/^([1-8]|off|unlimited)$/.test(asked)) return { asked };
+  return { refused: refuse("helpers", "helpers at once is a whole number from 1 to 8, unlimited, or off") };
 }
 
 /** Dollars a run may cost, or null for no limit. */

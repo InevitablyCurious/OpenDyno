@@ -189,7 +189,11 @@ test("helpers at once: the usual number stands there until one is chosen, and on
   assert.match(text(), /HARNESS=opencode HELPERS=4 /);
   await click("helpers", "off");
   await click("go");
-  assert.deepEqual(sent("/api/run/preview").map((b) => b.helpers), [undefined, "4", "off"]);
+  await click("helpers", "unlimited");
+  await click("go");
+  assert.deepEqual(sent("/api/run/preview").map((b) => b.helpers), [undefined, "4", "off", "unlimited"]);
+  await click("command");
+  assert.match(text(), /None 1 2 3 4 5 6 7 8 Unlimited .*HELPERS=unlimited /);
 });
 
 const READY = { ready: true, holds: true, lines: [], notes: [], arrived: ["`codegraph` with 4 tools", "helper `gather`"] };

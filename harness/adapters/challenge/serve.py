@@ -51,6 +51,7 @@ from harness.harness_contract import (
     TurnSizeMissing,
 )
 from harness.helpers_gate import HelperGate
+from harness.helpers_setting import UNLIMITED, HelpersAtOnce
 from harness.helpers_watch import HelperWatch
 from harness.tool_dirs import note_tool_dirs
 from harness.serve_client import (
@@ -474,14 +475,16 @@ def _helper_service_refusal(
     return None
 
 
-def _helpers_cap(runner: Any) -> int | None:
-    """The runner's positive helpers cap, or None when helpers are off.
+def _helpers_cap(runner: Any) -> HelpersAtOnce | None:
+    """How many of the runner's helpers may work at once, or None when they are off.
 
-    ``ChallengeRunner`` stores the resolved ``BENCH_HELPERS`` count on
-    ``self._helpers`` (None = off). Only a positive whole number starts the
-    permission gate; helpers-off drives are untouched.
+    ``ChallengeRunner`` stores the resolved ``BENCH_HELPERS`` on ``self._helpers``
+    (None = off). Only "unlimited" or a positive whole number starts the permission
+    gate; helpers-off drives are untouched.
     """
     cap = getattr(runner, "_helpers", None)
+    if cap == UNLIMITED:
+        return UNLIMITED
     if isinstance(cap, bool) or not isinstance(cap, int) or cap < 1:
         return None
     return cap

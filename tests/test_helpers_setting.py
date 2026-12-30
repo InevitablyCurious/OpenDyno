@@ -1,7 +1,7 @@
 """The helpers setting ``BENCH_HELPERS``: parse, resolve, and thread.
 
-Mirrors the compaction setting's tests: the reader accepts off/1-8 and refuses
-anything else, process env wins over .env which wins over off, the worker config
+Mirrors the compaction setting's tests: the reader accepts off, 1-8 and unlimited and
+refuses anything else, process env wins over .env which wins over off, the worker config
 switch keeps every other permission ban, the cell fingerprint records it only
 when on, and the control-plane resolver emits the one JSON object.
 """
@@ -23,6 +23,7 @@ from harness.adapters.challenge import build_worker_opencode_config
 from harness.cumulative.run_artifacts import RunManifest
 from harness.helpers_setting import (
     HELPERS_ENV,
+    UNLIMITED,
     HelpersSetting,
     parse_helpers_setting,
     resolve_helpers_setting,
@@ -67,12 +68,18 @@ def test_parse_accepts_whole_numbers_one_to_eight(value: str) -> None:
     assert parse_helpers_setting(value) == int(value)
 
 
-@pytest.mark.parametrize("value", ["", "0", "9", "on", "%", "3.0", "+3", "true", "ten"])
+def test_parse_unlimited_is_a_value_of_its_own() -> None:
+    assert parse_helpers_setting("unlimited") == UNLIMITED
+
+
+@pytest.mark.parametrize(
+    "value", ["", "0", "9", "on", "%", "3.0", "+3", "true", "ten", "inf", "none"]
+)
 def test_parse_refuses_anything_else_naming_the_value(value: str) -> None:
     with pytest.raises(ValueError) as excinfo:
         parse_helpers_setting(value)
     assert str(excinfo.value) == (
-        f"BENCH_HELPERS={value} is not allowed — 'off' or a whole number 1–8"
+        f"BENCH_HELPERS={value} is not allowed — 'off', a whole number 1–8, or 'unlimited'"
     )
 
 
@@ -154,8 +161,11 @@ def test_helpers_off_denies_subagent_with_no_session_header() -> None:
     assert "headers" not in model_block
 
 
-def test_helpers_on_asks_subagent_with_no_depth_cap_and_no_session_header() -> None:
-    config = _worker_config(helpers=3)
+@pytest.mark.parametrize("helpers", [3, UNLIMITED])
+def test_helpers_on_asks_subagent_with_no_depth_cap_and_no_session_header(
+    helpers: int | str,
+) -> None:
+    config = _worker_config(helpers=helpers)
     # helpers on = subagent asks (opencode's permission queue) so the live
     # helper gate admits at most BENCH_HELPERS at once; "allow" would start
     # them all.
@@ -244,6 +254,14 @@ def test_reader_json_reports_helpers_setting_and_statement() -> None:
     assert data["warnings"] == []
 
 
+def test_reader_json_says_unlimited_in_words() -> None:
+    proc = _run_reader(helpers="unlimited")
+    assert proc.returncode == 0, proc.stderr
+    data = json.loads(proc.stdout.strip().splitlines()[-1])
+    assert (data["ok"], data["off"], data["value"]) == (True, False, "unlimited")
+    assert data["blocked"] is False
+
+
 def test_reader_json_off_is_not_blocked() -> None:
     proc = _run_reader(helpers="off")
     assert proc.returncode == 0, proc.stderr
@@ -260,7 +278,7 @@ def test_reader_json_invalid_setting_exits_one() -> None:
     data = json.loads(proc.stdout.strip().splitlines()[-1])
     assert data == {
         "ok": False,
-        "reason": "BENCH_HELPERS=9 is not allowed — 'off' or a whole number 1–8",
+        "reason": "BENCH_HELPERS=9 is not allowed — 'off', a whole number 1–8, or 'unlimited'",
     }
 
 
@@ -293,6 +311,7 @@ def test_a_setup_with_helpers_gets_three_and_cant_do_without(tmp_path: Path) -> 
 
     assert of({}) == HelpersSetting(3, "default")
     assert of({HELPERS_ENV: "5"}) == HelpersSetting(5, "environment")
+    assert of({HELPERS_ENV: "unlimited"}) == HelpersSetting(UNLIMITED, "environment")
     with pytest.raises(ValueError, match="this setup has helpers"):
         of({HELPERS_ENV: "off"})
     with pytest.raises(ValueError, match="BENCH_HELPERS=9 is not allowed"):

@@ -31,7 +31,7 @@ from harness.harness_contract import (
     HarnessStatement,
     check_capabilities,
 )
-from harness.helpers_setting import resolve_helpers_setting
+from harness.helpers_setting import HelpersAtOnce, resolve_helpers_setting
 from harness.model_card import read_card, use_card
 from harness.harness_versions import OPENCODE_VERSION
 
@@ -85,7 +85,7 @@ def _capability_fields(
     *,
     pct: int | None,
     size: int | None,
-    helpers: int | None,
+    helpers: HelpersAtOnce | None,
     why: str = "",
 ) -> dict[str, object]:
     """The harness block plus the capability verdict the control plane renders."""
@@ -172,7 +172,7 @@ def main() -> int:
     if setting.value is None:
         print(f"helpers: off, set in {setting.source}")
     else:
-        print(f"helpers: {setting.value} at once, set in {setting.source}")
+        print(f"helpers at once: {setting.value}, set in {setting.source}")
     return 0
 
 

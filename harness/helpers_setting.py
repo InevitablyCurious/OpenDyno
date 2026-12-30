@@ -12,21 +12,28 @@ from __future__ import annotations
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Literal
 
 from harness.dotenv import read_dotenv, resolve_dotenv_path
 
 HELPERS_ENV = "BENCH_HELPERS"
 
 OFF = "off"
+UNLIMITED: Literal["unlimited"] = "unlimited"
 MIN_HELPERS = 1
 MAX_HELPERS = 8
 #: How many may work at once in a run with a setup that has helpers, if nobody says.
 SETUP_HELPERS = 3
 
-_BAD_HELPERS = "BENCH_HELPERS={value} is not allowed — 'off' or a whole number 1–8"
+#: How many may work at once, in a run with helpers.
+HelpersAtOnce = int | Literal["unlimited"]
+
+_BAD_HELPERS = (
+    "BENCH_HELPERS={value} is not allowed — 'off', a whole number 1–8, or 'unlimited'"
+)
 _SETUP_NEEDS_HELPERS = (
     "this setup has helpers, so helpers can't be off: choose how many may work at once, "
-    "1 to 8"
+    "1 to 8 or unlimited"
 )
 
 
@@ -34,20 +41,22 @@ _SETUP_NEEDS_HELPERS = (
 class HelpersSetting:
     """The resolved helpers setting (None = off) and where it came from."""
 
-    value: int | None
+    value: HelpersAtOnce | None
     source: str
 
 
-def parse_helpers_setting(value: str) -> int | None:
+def parse_helpers_setting(value: str) -> HelpersAtOnce | None:
     """Parse a PROVIDED helpers value (never ``None``: callers check unset first).
 
     ``"off"`` means helpers are never offered. A whole number 1–8 is how many
-    helpers may work at once. Anything else — blank, zero, nine, a float, a
-    boolean, ``"on"``, a percentage sign — raises ``ValueError`` naming the bad
-    value.
+    helpers may work at once, ``"unlimited"`` that nobody waits for a place.
+    Anything else — blank, zero, nine, a float, a boolean, ``"on"``, a percentage
+    sign — raises ``ValueError`` naming the bad value.
     """
     if value == OFF:
         return None
+    if value == UNLIMITED:
+        return UNLIMITED
     if isinstance(value, str) and value.isascii() and value.isdigit():
         count = int(value)
         if MIN_HELPERS <= count <= MAX_HELPERS:

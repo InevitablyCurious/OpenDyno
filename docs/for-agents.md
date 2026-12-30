@@ -42,6 +42,8 @@ What is easily forgotten:
 - **A line for every helper** in `.env`. One without a line runs on the lead's model.
 - **Helpers of helpers.** opencode lets them go two levels deep, and a helper below that can't start any. For a third level
   add `"experimental": { "subagent_depth": 3 }` to `opencode.json`.
+- **How many at once.** A run lets 3 helpers work at the same time unless its start says otherwise. If their system has no
+  such limit, start with `HELPERS=unlimited`, or tell them to pick **Unlimited** on the START screen.
 - **Waiting for a person.** Nobody answers in a run. A lead that asks before it starts gets the same step again, and that
   costs turns. If their system has such a rule, tell them. They decide whether the folder's copy should say "start right
   away".
