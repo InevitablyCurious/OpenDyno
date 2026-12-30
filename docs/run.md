@@ -51,7 +51,7 @@ make run URL=https://llm.example.com/v1 KEY=EXAMPLE_API_KEY MODEL=big-model CONT
 | `PRICE_CACHE_READ`, `PRICE_CACHE_WRITE` | no | the same for text the model has seen before. Left out, it costs what input costs |
 | `LIMIT` | no | dollars. The run stops once its finished calls have cost this much; the call it is in then can still come on top. Needs `PRICE_IN` and `PRICE_OUT`, or a listed model with prices |
 | `HARNESS` | no | `opencode`, the only one today |
-| `HELPERS` | no | how many helper agents may work at once, `1` to `8`, or `off`. Left out, `BENCH_HELPERS` in `.env` says it; without that line it's off, or 3 for `TOOLS` with helpers, which can't do without |
+| `HELPERS` | no | how many helper agents may work at once, `1` to `8`, or `off`. One that only waits for its own helpers doesn't count. Left out, `BENCH_HELPERS` in `.env` says it; without that line it's off, or 3 for `TOOLS` with helpers, which can't do without |
 | `TOOLS` | no | your own tools: the name of a folder in `setups/` ([setups.md](setups.md)). Its helpers run on the models its `.env` names |
 | `CHALLENGE` | no | which game to build, if you added one of your own ([challenges](../challenges/README.md)) |
 | `PREVIEW=1` | no | say what the run would do and stop there |

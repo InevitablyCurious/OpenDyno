@@ -16,15 +16,16 @@ ONE ROUND (``admit_ready``):
 
 1. ``GET /api/permission/request`` -> the pending asks (each carries ``id``,
    ``sessionID`` and ``metadata.description``).
-2. Who is working, in the 2.7.0 order job -> inbox -> active (there is no
-   status map): every helper under the lead, at every level
+2. Who is working: every helper under the lead, at every level
    (``descendants(session)`` / ``children(session)`` walked recursively, a
    urllib fallback reading ``subagent`` ``childSessionID``s from
    ``GET /api/experimental/job``). A helper is working when its OWN session is
-   busy (active or non-empty inbox) OR a ``subagent`` job for it has
-   ``status == "running"``. A helper that is only waiting for helpers of its
-   own is neither busy nor the subject of a running job, so it takes NO slot
-   — counting waiting parents would deadlock the helpers they wait on.
+   busy (active or non-empty inbox), or when its ``subagent`` job runs and it
+   has no helper of its own at work: it is just starting.
+   A helper that WAITS takes no place, or those it waits for never get one.
+   opencode shows both kinds of waiting as work, so they are told apart here:
+   for a place (its session is active, with an ask of its own in the queue) and
+   for its helpers (its job runs on until they are done, its session doesn't).
 3. While ``working + freshly-admitted < cap``, reply ``"once"`` to the next
    pending ask at ``POST /api/session/{sessionID}/permission/{id}/reply`` with
    body ``{"decision": "once"}``. The ask's own ``sessionID`` is required in
@@ -68,19 +69,6 @@ DEFAULT_POLL_S = 0.05
 # How long after a reply its helper counts as occupying a place even before
 # opencode shows it in the job/inbox/active view (row 27's 0.3 s).
 FRESH_WINDOW_S = 0.3
-
-# What counts as a helper occupying a place under opencode 2.7.0:
-#   "busy"    -> its own session is busy (:meth:`session_busy`: active or a
-#                non-empty inbox)
-#   "running" -> a ``subagent`` job for it has ``status == "running"``
-# (The old ``("busy", "retry")`` status-map rule mapped onto the 2.7.0
-# job -> inbox -> active model: a retrying helper is still a busy session.)
-# Only a helper that is itself working takes a slot. A helper that is only
-# WAITING for helpers of its own takes NO slot: it has nothing to run until
-# its helpers finish, and those helpers are counted at every level instead.
-# Counting the waiting parent too would deadlock — a cap filled with waiting
-# parents would admit none of the helpers they are waiting for.
-WORKING_STATUS_TYPES = ("busy", "running")
 
 
 class HelperGateError(RuntimeError):
@@ -240,8 +228,8 @@ class HelperGate:
                 queue.append(child_id)
         return descendants
 
-    def _running_job_children(self, lead_id: str) -> set[str]:
-        """Child sessions whose ``subagent`` job is currently ``running``."""
+    def _running_jobs(self, lead_id: str) -> set[tuple[str, str]]:
+        """Every ``subagent`` job that runs, as ``(who started it, the helper)``."""
         path = (
             "/api/experimental/job?sessionID="
             f"{urllib.parse.quote(lead_id, safe='')}"
@@ -252,7 +240,7 @@ class HelperGate:
             raise HelperGateError(
                 f"GET {path}: expected a list, got {type(payload).__name__}"
             )
-        running: set[str] = set()
+        running: set[tuple[str, str]] = set()
         for job in payload:
             if not isinstance(job, dict):
                 continue
@@ -260,7 +248,7 @@ class HelperGate:
                 continue
             child = job.get("childSessionID")
             if isinstance(child, str) and child:
-                running.add(child)
+                running.add((str(job.get("sessionID")), child))
         return running
 
     def _session_busy(self, session_id: str) -> bool:
@@ -296,17 +284,21 @@ class HelperGate:
         lead_id = self._resolve_lead(asks)
 
         children = self._descendants(lead_id) if lead_id else []
-        running = self._running_job_children(lead_id) if lead_id else set()
-        # Only a helper that is ITSELF working takes a slot: its session is
-        # busy (active / non-empty inbox) or a subagent job for it is running.
-        # A helper that is only waiting for its own helpers is neither, so it
-        # is not counted; its helpers are, at every level. That is what avoids
-        # a two-level deadlock: waiting parents never crowd out the work they
-        # wait on.
+        jobs = self._running_jobs(lead_id) if lead_id else set()
+        running = {helper for _, helper in jobs}
+        has_helpers = {who for who, _ in jobs}
+        wants_a_place = {_ask_session_id(ask) for ask in asks}
+        # Only a helper that is ITSELF working takes a place (see ONE ROUND, 2).
+        # Three that wait for their own helpers would otherwise fill three places
+        # and stand still for good.
         working = sum(
             1
-            for child_id in children
-            if child_id in running or self._session_busy(child_id)
+            for helper in children
+            if helper not in wants_a_place
+            and (
+                (helper in running and helper not in has_helpers)
+                or self._session_busy(helper)
+            )
         )
 
         pending = [
@@ -455,7 +447,6 @@ def _status_of(result: Any) -> int | None:
 __all__ = [
     "DEFAULT_POLL_S",
     "FRESH_WINDOW_S",
-    "WORKING_STATUS_TYPES",
     "HelperGate",
     "HelperGateError",
 ]

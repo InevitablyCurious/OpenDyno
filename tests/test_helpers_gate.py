@@ -262,13 +262,13 @@ def test_working_counts_busy_descendants_at_every_level() -> None:
 
 
 def test_helper_waiting_for_its_own_helpers_takes_no_slot() -> None:
-    # The parent helper is only waiting on its child (not busy, no running job
-    # of its own); it must not hold a place, so cap 2 admits the child and one
-    # queued ask.
+    # As opencode 2.7.0 shows it (measured 2026-12-30): the parent's session is over,
+    # and its job runs on until its helper is done.
     fake = FakeServe(admit_marks_busy=False)
     fake.child_ids = ["c-parent"]
     fake.children_by_session["c-parent"] = ["c-waiting"]
     fake.busy_sessions = {"c-waiting"}
+    fake.running_children = {"c-parent", "c-waiting"}
     fake.add_asks(2)
     gate = HelperGate(fake, 2, LEAD)
 
@@ -277,6 +277,30 @@ def test_helper_waiting_for_its_own_helpers_takes_no_slot() -> None:
     assert summary["working"] == 1, "waiting parent takes no slot"
     assert summary["admitted"] == 1
     assert [rid for _, rid, _ in fake.replies] == ["ask-0"]
+
+
+def test_helpers_that_wait_for_a_place_never_take_the_places() -> None:
+    """Three orchestrators, three places, each asks for a helper: all three stood still."""
+    fake = FakeServe(admit_marks_busy=False)
+    fake.child_ids = ["o-1", "o-2", "o-3"]
+    # While its ask is open, a helper's session is active and its job runs.
+    fake.busy_sessions = fake.running_children = set(fake.child_ids)
+    fake.asks = [{"id": f"a-{o}", "sessionID": o} for o in fake.child_ids]
+
+    summary = HelperGate(fake, 3, LEAD).admit_ready()
+
+    assert summary["working"] == 0
+    assert [who for who, _, _ in fake.replies] == ["o-1", "o-2", "o-3"]
+
+
+def test_a_helper_that_goes_on_beside_its_own_helpers_counts() -> None:
+    fake = FakeServe(admit_marks_busy=False)
+    fake.child_ids = ["c-parent"]
+    fake.children_by_session["c-parent"] = ["c-child"]
+    fake.busy_sessions = fake.running_children = {"c-parent", "c-child"}
+    fake.add_asks(1)
+    assert HelperGate(fake, 2, LEAD).admit_ready()["working"] == 2
+    assert fake.replies == []
 
 
 def test_a_drained_queue_never_exceeds_the_cap() -> None:
