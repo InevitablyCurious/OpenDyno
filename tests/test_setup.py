@@ -290,6 +290,15 @@ def test_a_good_setup_has_nothing_wrong_and_says_who_has_no_line(
     ]
 
 
+def test_the_note_names_the_model_a_helpers_own_file_asks_for(make, tmp_path) -> None:
+    make(**{".env": "DOC_MASTER_MODEL=lm-studio/q:35b\n"})
+    _, notes = look(_setup(tmp_path))
+    assert notes[0] == (
+        "`gather` has no line GATHER_MODEL= in .env, so it runs on the lead's model "
+        "and not on a/b, which its own file names"
+    )
+
+
 CONFIG = "opencode-2.7.0/opencode.json"
 SECRET = "sk-" + "a1B2c3D4" * 4
 

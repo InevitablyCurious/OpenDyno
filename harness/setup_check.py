@@ -195,9 +195,10 @@ def look(setup: SetupInfo) -> tuple[list[str], list[str]]:
     of_others = {model_line(agent): agent for agent in setup.others}
     for helper in setup.helpers:
         if not setup.env.get(helper.key):
+            own = f" and not on {helper.named}, which its own file names"
             notes.append(
                 f"`{helper.id}` has no line {helper.key}= in {ENV_FILE_NAME}, so it "
-                "runs on the lead's model"
+                f"runs on the lead's model{own if helper.named else ''}"
             )
     for key in setup.env:
         if key in of_helpers or key == TOOLS_UPSTREAM_ENV:

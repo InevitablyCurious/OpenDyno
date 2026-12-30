@@ -144,9 +144,10 @@ def test_before_after_survival():
 
 def test_ports_report():
     """PORT assertion: a clearly-free high port is reported 'clear'."""
-    reaper = ProcessReaper(run_label="test-ports", bench_ports=[59999])
+    # Below the ports a system hands out: any program may hold one of those for a moment.
+    reaper = ProcessReaper(run_label="test-ports", bench_ports=[23999])
     report = _reap_quietly(reaper)
-    assert report.ports == {59999: "clear"}
+    assert report.ports == {23999: "clear"}
     assert report.run_label == "test-ports"
     # No child was reaped and nothing on the host was touched.
     assert report.children_reaped == []

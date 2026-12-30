@@ -1,0 +1,78 @@
+# Setting it up with somebody's own system
+
+For the agent that does it. Somebody told you: get OpenDyno and make it run with my system. This is the whole way, in
+order.
+
+## 1. Get it and start it
+
+```bash
+git clone https://github.com/InevitablyCurious/OpenDyno.git
+cd OpenDyno
+nohup make start > start.log 2>&1 &
+```
+
+The first start builds two containers and takes ten to twenty minutes. Most agents don't let a command run that long, so it
+runs in the background here. Read `start.log` now and then. It is done when it says `The board is at http://...`.
+
+If something is missing on this computer, such as Docker, it says what. Put that right and run `make start` again: it goes on
+where it was.
+
+## 2. Find their system
+
+Ask which one they mean, or look where their harness keeps it (`~/.config/opencode` for opencode). If it is a project of its
+own, read how it installs itself. You need to know:
+
+- which agent leads, and which are its helpers
+- the model each of them runs on
+- the programs it needs, such as MCP servers and command line tools
+- the settings it asks for
+
+OpenDyno runs one version of each harness, today opencode 2.7.0. A system made for another version may need changes. Make them
+in the folder below, never in their own files.
+
+## 3. Make the folder
+
+`setups/<name>/`, laid out as [setups.md](setups.md) says. Copy their files or link to them. Take what belongs to the system
+and leave out the rest: other agents, backups, `provider` entries, keys.
+
+What is easily forgotten:
+
+- **Who leads.** `"default_agent": "<name>"` in `opencode.json`. Without it opencode's own agent leads, and theirs may never
+  be asked.
+- **A line for every helper** in `.env`. One without a line runs on the lead's model.
+- **Helpers of helpers.** opencode lets them go two levels deep, and a helper below that can't start any. For a third level
+  add `"experimental": { "subagent_depth": 3 }` to `opencode.json`.
+- **Waiting for a person.** Nobody answers in a run. A lead that asks before it starts gets the same step again, and that
+  costs turns. If their system has such a rule, tell them. They decide whether the folder's copy should say "start right
+  away".
+
+## 4. The keys are theirs
+
+You never need to see one. `make providers` shows which are set. For one that is missing, ask them to press **START** on the
+board, pick the provider and paste it there, or to put it into `.env` in this folder.
+
+## 5. Check it
+
+```bash
+make check TOOLS=<name>
+```
+
+It costs nothing and tries every part in the container a run uses. Do what each line says
+([what they mean](setups.md#the-check)) until it says `READY`. Then read the notes below it: they are allowed, but may not be
+what somebody wants.
+
+## 6. Hand it over
+
+Tell them what you put in and what you left out, which helper runs on which model, and that it is `READY`.
+
+A run takes hours and costs money, so start one only if they asked for it. They press **START** and pick the folder under
+**Tools**, or you start it:
+
+```bash
+make run MODEL=<provider>/<model> TOOLS=<name> LIMIT=20
+```
+
+[run.md](run.md) has every setting, how to follow a run, and what to do when it says no.
+
+**Change nothing else in here.** The folder and `.env` are theirs. If OpenDyno itself seems wrong, say so and leave it: its
+code is part of every result's fingerprint.

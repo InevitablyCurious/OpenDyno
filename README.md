@@ -133,6 +133,12 @@ A Mac or Linux computer with Docker, Python 3.11+, Node 22+ and 6 GB of free dis
 
 ## Try it
 
+**Let your agent do it.** Tell it this:
+
+> Get https://github.com/InevitablyCurious/OpenDyno and set it up with my own system. Follow docs/for-agents.md.
+
+All it needs from you is the key for your models. Or do it yourself:
+
 **1. Start it**
 
 ```bash

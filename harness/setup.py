@@ -55,6 +55,8 @@ class Helper:
 
     id: str
     key: str
+    #: The model its own file names. It doesn't count, the line does; the check says so.
+    named: str | None = None
 
 
 def model_line(helper_id: str) -> str:
@@ -138,8 +140,9 @@ def _front_matter(path: Path) -> dict[str, str]:
     return {k: v.strip().strip("'\"") for k, v in found}
 
 
-def _opencode_agents(folder: Path) -> tuple[list[str], list[str]]:
-    """The setup's helpers, and its other agents, by the names opencode gives them."""
+def _opencode_agents(folder: Path) -> tuple[dict[str, str | None], list[str]]:
+    """The setup's helpers, each with the model its own file names, and its other
+    agents, by the names opencode gives them."""
     said: dict[str, Mapping[str, Any]] = {}
     for name in ("opencode.json", "opencode.jsonc"):
         settings = read_settings(folder / name)
@@ -153,23 +156,28 @@ def _opencode_agents(folder: Path) -> tuple[list[str], list[str]]:
                 continue
             agent = path.relative_to(base).with_suffix("").as_posix()
             said[agent] = {**said.get(agent, {}), **_front_matter(path)}
-    helpers, others = [], []
+    helpers: dict[str, str | None] = {}
+    others: list[str] = []
     for agent, about in sorted(said.items()):
         if str(about.get("disable", about.get("disabled", ""))).lower() == "true":
             continue
-        leads = about.get("mode") == "primary" or agent in _OPENCODE_NO_HELPERS
-        (others if leads else helpers).append(agent)
+        if about.get("mode") == "primary" or agent in _OPENCODE_NO_HELPERS:
+            others.append(agent)
+        else:
+            named = about.get("model")
+            helpers[agent] = named if isinstance(named, str) else None
     return helpers, others
 
 
-def _agents(folder: Path, harness: str) -> tuple[list[str], list[str]]:
+def _agents(folder: Path, harness: str) -> tuple[dict[str, str | None], list[str]]:
     if harness == "opencode":
         return _opencode_agents(folder)
     if harness == "pi":
-        return sorted(p.stem for p in (folder / "agents").glob("*.md")), []
+        files = sorted((folder / "agents").glob("*.md"))
+        return {p.stem: _front_matter(p).get("model") for p in files}, []
     if harness == "hermes":
-        return [_HERMES_HELPERS], []
-    return [], []
+        return {_HERMES_HELPERS: None}, []
+    return {}, []
 
 
 def harness_folders(setup_dir: Path) -> list[Path]:
@@ -217,7 +225,7 @@ def resolve_setup(repo_root: Path, name: str) -> SetupInfo:
         harness=harness,
         version=version,
         install_sh=install_sh,
-        helpers=tuple(Helper(h, model_line(h)) for h in helpers),
+        helpers=tuple(Helper(h, model_line(h), named) for h, named in helpers.items()),
         others=tuple(others),
         env=read_dotenv(setup_dir / ENV_FILE_NAME, env={}),
     )

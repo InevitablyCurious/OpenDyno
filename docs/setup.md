@@ -37,6 +37,8 @@ and gives one result. How to compare several is in [comparing.md](comparing.md).
 
 | Page | What it covers |
 |---|---|
+| [for-agents.md](for-agents.md) | The whole way for an agent: get it, start it, and set it up with somebody's own system. |
+| [setups.md](setups.md) | Your own tools: what goes into the folder, and what the check says. |
 | [run.md](run.md) | Starting, following and stopping a run from the command line. Written so an agent can do it from this page alone. |
 | [comparing.md](comparing.md) | How to compare runs yourself, and what the fingerprint tells you. |
 | [architecture.md](architecture.md) | The parts, a cell from start to finish, where a run writes. |

@@ -1,5 +1,7 @@
 # Bring your tools
 
+Your agent can do all of this for you: [for-agents.md](for-agents.md).
+
 OpenDyno ships each harness in the version we validated. Your tools go into it when the agent's container is built. You
 hand over three things, the same for every harness:
 
@@ -48,6 +50,9 @@ Today a run can use opencode. Pi and Hermes are next.
 - **`node_modules` is left out:** it was made for your computer. What `package.json` names is installed for the container.
 - **The lead** is the agent your harness starts with, like `default_agent` in `opencode.json`. It runs on the model you
   choose at the start.
+- **Helpers may start helpers,** two levels deep. For a third level opencode needs `"experimental": { "subagent_depth": 3 }`
+  in `opencode.json`.
+- **Nobody answers in a run.** A lead that waits for your go gets the same step again, and that costs turns.
 
 ## install.sh
 
