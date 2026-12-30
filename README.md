@@ -1,8 +1,8 @@
-<p align="center"><img src="docs/images/receipt.svg" width="400" alt="A receipt: your setup $7.00, one agent alone $18.40, you saved $11.40"></p>
+<p align="center"><img src="docs/images/receipt.svg" width="400" alt="A receipt: your setup $7.00, your baseline $18.40, you saved $11.40"></p>
 
 # See how much your agent setup saves you
 
-OpenDyno gives the same big job to one agent alone and to your setup. Both build a complete, working game. You get the receipt.
+Compare your setup with one agent alone, or one setup with another. OpenDyno gives both sides the same big job, a few times each, and hands you the receipt.
 
 **Made for you if**
 
@@ -13,24 +13,72 @@ OpenDyno gives the same big job to one agent alone and to your setup. Both build
 ## How it works
 
 1. **One big job.** A complete backgammon game in 14 steps: the rules, a computer player, the server, the board, and playing it all the way through.
-2. **Built twice.** Once by one agent alone, once by your setup. Same start, same finish line.
-3. **Fixed like in real life.** When something is off, the agent hears what a player would say: *"I clicked my checker on the bar and no hints appeared."* It fixes that and goes on until the whole game works.
-4. **Counted to the last token.** Every agent and every helper, each at its own model's price.
+2. **Your baseline first, a few times.** Take whatever you want to compare against: one agent alone, the setup you use today, or somebody else's. A model's temperature makes every run turn out a little differently, so a few runs show what's normal.
+3. **Then your change, a few times too.** A cheaper helper, a new skill, another memory, or a whole different setup. Everything else stays the same.
+4. **Fixed like in real life.** When something is off, the agent hears what a player would say: *"I clicked my checker on the bar and no hints appeared."* It fixes that and goes on until the whole game works.
+5. **Compared, average against average.** Every agent and every helper is counted to the last token, each at its own model's price. What's left is the difference your change makes.
 
 ## Why you can trust the number
 
-| | A usual benchmark | OpenDyno |
-|---|---|---|
-| **The job** | many small tasks | one big job, start to finish |
-| **The work** | graded once | feedback, fix, again, until it works |
-| **The judge** | tests, or another AI | code that plays the game |
-| **What it measures** | the model | your whole setup: harness, helpers, models, memory, skills |
+<details>
+<summary><b>Built for long-horizon tasks</b></summary>
+<br>
+
+What a setup is worth shows over hours, not in one answer: when the context fills up, when work goes to helpers, when something from step 2 matters in step 13. So OpenDyno measures one long job, from the first file to a finished game.
+
+- **14 steps that build on each other.** The rules, a computer player, the server, nine pieces of the board, the gameplay, and everything wired together. A slip in an early step comes back in a later one.
+- **One session from start to finish.** The context fills up, gets summed up and goes on, as in real work. You see how each setup copes with it.
+- **Every step has to hold.** The next one starts when the last one works. When something breaks that worked before, the agent hears about it.
+- **Hours of real work.** Our longest build so far took 1,289 model calls, 131 million tokens and almost 10 hours, and summed up its context 10 times on the way.
+
+</details>
+
+<details>
+<summary><b>Deterministic feedback that answers like a user, with no LLM as a judge</b></summary>
+<br>
+
+After every try, code tests the rules, the computer player and the server, and then plays the game in a real browser: up to 333 checks. When something is off, the agent isn't told which test failed. It hears what a player would say:
+
+> I clicked my checker on the bar and no hints appeared.
+
+It has to find the cause by itself, as it would with your users.
+
+- **Same fault, same words.** No model gives the verdict, and no model writes the feedback.
+- **In the order a player runs into things.** Nobody mentions the doubling cube while the board doesn't open. The first thing that's wrong comes first, and the rest waits.
+- **Two voices.** A player tells what you see on the page. A software team tells what's wrong underneath, and names the route or the field.
+- **The checks are checked too.** They are tested on 663 games with one planted fault each, and on 226 correct games that are built differently and have to pass. Our own finished game has to pass every check before a new grader is used.
+
+[How a failed check becomes a sentence](docs/problem-speak.md)
+
+</details>
+
+<details>
+<summary><b>Every measurement mapped and measured</b></summary>
+<br>
+
+No number stands alone. Each one belongs to an agent, a model and a step, so you see where a saving comes from.
+
+| Measured | Mapped to |
+|---|---|
+| **Tokens**, in five kinds: fresh, cached, cache writes, answers, thinking | every agent, every helper, every model |
+| **Money** | each model's own price |
+| **Context** | every model call: how full it was, and what each clean-up freed |
+| **Time** | every step, with pauses and waiting left out |
+| **Tries and failing checks** | every one of the 14 steps |
+
+- **Same conditions, or no comparison.** Each run writes down what it depended on: the model, the harness version, the grader, the prompts, the clean-up rule, the containers and the code. Only runs where all of that matches are averaged.
+- **Luck is measured too.** The same setup never builds the same game twice. A few runs on each side show how far results lie apart by themselves, and a real saving is bigger than that.
+- **Nothing is thrown away.** Every event, every report and the code of every try stay on your machine. Open any try and play it.
+
+[What a run records, and where](docs/architecture.md)
+
+</details>
 
 ## See where you save it
 
-<p align="center"><img src="docs/images/curve.svg" width="820" alt="Money spent from start to finished game: one agent alone $18.40, your setup $7.00"></p>
+<p align="center"><img src="docs/images/curve.svg" width="820" alt="Money spent from start to finished game: your baseline $18.40, your setup $7.00"></p>
 
-The same two builds, step by step. The gap between the lines is money you keep.
+Both sides, step by step. The gap between the lines is money you keep.
 
 ## What do you use to save context?
 
@@ -112,9 +160,9 @@ Want to try a cheaper helper? Change its line in `.env`, run again, and compare 
 
 **3. Get your receipt**
 
-OpenDyno builds the game once with one agent alone and once with your setup. Watch both, live:
+Run your baseline a few times, then your setup. Watch them side by side, live:
 
-<p align="center"><img src="docs/images/board.png" width="820" alt="The board: one agent alone beside your setup, with every try, the context and every helper"></p>
+<p align="center"><img src="docs/images/board.png" width="820" alt="The board: the baseline beside your setup, with every try, the context and every helper"></p>
 
 ## Help build it
 
