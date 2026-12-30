@@ -60,7 +60,7 @@ STOPPED_PHASE_NAME = "Backend 1 — engine"
 
 #: Context peak the stopped-while-paused fixture reports (its largest
 #: assistant message), mirrored onto the live stream's own peak rows.
-STOPPED_PEAK_TOKENS = 3_600
+STOPPED_PEAK_TOKENS = 4_000
 
 
 def tokens(
@@ -73,11 +73,9 @@ def tokens(
 ) -> dict[str, Any]:
     """A 2.7.0 ``tokens`` object: the five counts and NO ``total``.
 
-    opencode 2.7.0 dropped ``tokens.total``. ``message_context_tokens`` sums
-    input + output + cache.read + cache.write when the total is absent (the
-    context size leaves reasoning out), while the cost sums keep ``reasoning``
-    as its own field — so a fixture that invented a total would pin a peak no
-    2.7.0 DB could produce.
+    opencode 2.7.0 dropped ``tokens.total``. ``message_context_tokens`` sums all
+    five when the total is absent, as 2.7.0's own screen does — so a fixture that
+    invented a total would pin a peak no 2.7.0 DB could produce.
     """
     return {
         "input": input_,
@@ -378,7 +376,7 @@ def recombine_buckets(phases: dict[str, Any], *kinds: str) -> dict[str, Any]:
 # (``STOPPED_PHASE_START_MS`` → its first ``attempt.end``), and the grade that
 # reads them is the phase's only grade. Chosen so every figure the record
 # asserts is small enough to read off the fixture: 2.7.0 context sizes
-# 900/1800/440/3600/528/616/704/792 (reasoning is not part of the size).
+# 1000/2000/…/4000/…: a tenth of each message is thinking, which counts too.
 
 STOPPED_WHILE_PAUSED_MESSAGES: tuple[dict[str, Any], ...] = (
     {
@@ -592,7 +590,7 @@ def write_partitioned(run_dir: Path) -> None:
                 PARTITION_BOUNDARY_MS,
                 PARTITION_PHASE_LAYER,
                 verdict="FAIL",
-                context_peak=1_800,
+                context_peak=2_000,
             ),
             attempt_end(
                 2,
@@ -602,14 +600,14 @@ def write_partitioned(run_dir: Path) -> None:
                 PARTITION_END_MS,
                 PARTITION_PHASE_LAYER,
                 verdict="PASS",
-                context_peak=2_700,
+                context_peak=3_000,
             ),
             {
                 "v": 1,
                 "ts": PARTITION_END_MS,
                 "kind": "cell.end",
                 "terminal_reason": "gates_green",
-                "context_peak": 2_700,
+                "context_peak": 3_000,
             },
         ],
     )

@@ -95,7 +95,11 @@ def _info(message: Any) -> dict[str, Any]:
 
 
 def message_context_tokens(message: Any) -> int:
-    """Tokens a finished assistant message occupied, counted as opencode does."""
+    """Tokens a finished assistant message occupied, counted as opencode does.
+
+    2.7.0 states no ``total``. Its own screen shows the sum of all five: the
+    answer (``output``) and the thinking (``reasoning``) are counted apart.
+    """
     tokens = _info(message).get("tokens")
     if not isinstance(tokens, dict):
         return 0
@@ -108,6 +112,7 @@ def message_context_tokens(message: Any) -> int:
         for v in (
             tokens.get("input"),
             tokens.get("output"),
+            tokens.get("reasoning"),
             cache.get("read"),
             cache.get("write"),
         )

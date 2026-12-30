@@ -279,9 +279,9 @@ def _write_split_cell(
 ) -> None:
     """One phase with three lead messages and three helper messages.
 
-    Lead: turn (430), compaction (104), turn (860) — peak 860, 2 turns,
-    1 compaction. Helper: turn (2_150), compaction (151), turn (3_010); 2.7.0's
-    context size sums input + output + cache and leaves reasoning out.
+    Lead: turn (435), compaction (106), turn (870) — peak 870, 2 turns,
+    1 compaction. Helper: turn (2_175), compaction (154), turn (3_040); a size
+    is the sum of all five kinds of tokens.
     """
     base = SPLIT_BASE_MS
     messages = [
@@ -388,7 +388,7 @@ def test_helpers_are_split_from_the_leads_turns_peak_and_compactions(
     # and its 3_010-token request is not the lead's largest context.
     assert build["turns"] == 2
     assert build["compactions"] == 1
-    assert build["context_peak"] == 860
+    assert build["context_peak"] == 870
 
     # THE HELPERS' AGGREGATE, given apart (tokens + turns).
     assert build["helpers"] == {
@@ -405,7 +405,7 @@ def test_helpers_are_split_from_the_leads_turns_peak_and_compactions(
     assert total["helpers"] == build["helpers"]
     assert total["turns"] == 2
     assert total["compactions"] == 1
-    assert total["context_peak"] == 860
+    assert total["context_peak"] == 870
     assert total["input_tokens"] == 1_600
 
 
@@ -424,7 +424,7 @@ def test_a_legacy_cell_without_cell_start_session_reads_the_whole_db_as_lead(
     # to an unknown id and not dropped.
     assert build["turns"] == 4
     assert build["compactions"] == 2
-    assert build["context_peak"] == 3_010
+    assert build["context_peak"] == 3_040
     assert "helpers" not in build
     assert build["input_tokens"] == 1_600
 
@@ -788,10 +788,10 @@ def test_400_plus_messages_split_per_agent_and_model(tmp_path: Path) -> None:
     assert build["reasoning_tokens"] == 270 * 3 + 135 * 30
     assert build["cache_read_tokens"] == 270 * 4 + 135 * 40
     assert build["cache_write_tokens"] == 270 * 5 + 135 * 50
-    # Lead-only counters: turns and context peak (1+2+4+5 = 12).
+    # Lead-only counters: turns and context peak (1+2+3+4+5 = 15).
     assert build["turns"] == 270
     assert build["compactions"] == 0
-    assert build["context_peak"] == 12
+    assert build["context_peak"] == 15
     assert build["helpers"] == {
         "input_tokens": 135 * 10,
         "output_tokens": 135 * 20,
@@ -844,4 +844,4 @@ def test_400_plus_messages_split_per_agent_and_model(tmp_path: Path) -> None:
     }
     total = phases["total"]
     assert total["turns"] == 270
-    assert total["context_peak"] == 12
+    assert total["context_peak"] == 15

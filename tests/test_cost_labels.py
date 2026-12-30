@@ -189,7 +189,7 @@ def test_every_phase_keeps_its_own_buckets_and_the_rollups_are_their_sum(
         "cache_write_tokens": 15,
         "turns": 1,
         "compactions": 1,
-        "context_peak": 350,
+        "context_peak": 370,
         "grades": {"count": 1, "last": {"total": 3, "passed": 2, "failed": 1}},
         "wall_seconds": 50.0,
         "agents": {
@@ -214,7 +214,7 @@ def test_every_phase_keeps_its_own_buckets_and_the_rollups_are_their_sum(
         "cache_write_tokens": 105,
         "turns": 2,
         "compactions": 0,
-        "context_peak": 1_925,
+        "context_peak": 2_035,
         "grades": {"count": 1, "last": {"total": 2, "passed": 1, "failed": 1}},
         "wall_seconds": 50.0,
         "agents": {
@@ -238,7 +238,7 @@ def test_every_phase_keeps_its_own_buckets_and_the_rollups_are_their_sum(
         "cache_write_tokens": 60,
         "turns": 1,
         "compactions": 1,
-        "context_peak": 1_400,
+        "context_peak": 1_480,
         "grades": {"count": 1, "last": {"total": 1, "passed": 1, "failed": 0}},
         "wall_seconds": 50.0,
         "agents": {
@@ -264,7 +264,7 @@ def test_every_phase_keeps_its_own_buckets_and_the_rollups_are_their_sum(
         "cache_write_tokens": 120,
         "turns": 3,
         "compactions": 1,
-        "context_peak": 1_925,
+        "context_peak": 2_035,
         "grades": {"count": 2, "last": {"total": 2, "passed": 1, "failed": 1}},
         "wall_seconds": 100.0,
         "agents": {
@@ -288,7 +288,7 @@ def test_every_phase_keeps_its_own_buckets_and_the_rollups_are_their_sum(
         "cache_write_tokens": 180,
         "turns": 4,
         "compactions": 2,
-        "context_peak": 1_925,
+        "context_peak": 2_035,
         "grades": {"count": 3, "last": {"total": 1, "passed": 1, "failed": 0}},
         "wall_seconds": 150.0,
         "agents": {
@@ -496,7 +496,7 @@ def test_cache_tokens_are_counted_as_their_own_kind(tmp_path: Path) -> None:
     assert build["input_tokens"] == 100, "cache was folded into input_tokens"
     assert build["cache_read_tokens"] == 20
     assert build["cache_write_tokens"] == 5
-    # ``context_peak`` is the message's full size (input + output + cache, which
-    # is what the model had to hold; 2.7.0's size leaves reasoning out); the
-    # sums keep the three kinds apart.
-    assert build["context_peak"] == 175
+    # ``context_peak`` is the message's full size (all five kinds, which is what
+    # the model had to hold and what 2.7.0's own screen shows); the sums keep
+    # the kinds apart.
+    assert build["context_peak"] == 185

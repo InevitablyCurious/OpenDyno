@@ -267,9 +267,7 @@ export const EVENT_MAP = {
   "session.retry.scheduled": "lifecycle",
   "session.compaction.started": "lifecycle",
   "session.compaction.ended": "lifecycle",
-  "shell.created": "lifecycle",
   "shell.exited": "lifecycle",
-  "experimental.job.updated": "lifecycle",
 
   // Failures.
   "session.execution.failed": "error",

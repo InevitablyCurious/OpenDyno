@@ -10,6 +10,42 @@ import { parseGateEvents, gradingStatus } from "../gate-events.mjs";
 
 import { BENCH } from "./_shared.mjs";
 
+// The frames of real calls on 2.7.0 (trial 1798601854): only the first one names the tool.
+const call = (id, name, input, { session = "ses_1", failed = null } = {}) => [
+  { id: `${id}a`, type: "session.tool.input.started", data: { sessionID: session, id, name } },
+  { id: `${id}b`, type: "session.tool.input.ended", data: { sessionID: session, id, text: JSON.stringify(input) } },
+  { id: `${id}c`, type: "session.tool.called", data: { sessionID: session, id, input, executed: false } },
+  failed
+    ? { id: `${id}d`, type: "session.tool.failed", data: { sessionID: session, id, error: { type: "permission.rejected", message: failed } } }
+    : { id: `${id}d`, type: "session.tool.success", data: { sessionID: session, id, content: [{ type: "text", text: "Edited src/game.ts" }] } },
+];
+
+test("a tool's row says which tool it was, though 2.7.0 names it only once", () => {
+  const ring = new EventRing(50);
+  for (const e of call("call_1", "edit", { path: "/work/src/game.ts", newString: "x" })) ring.push(e);
+  for (const e of call("call_2", "shell", { command: "npm test" }, { failed: "Permission denied" })) ring.push(e);
+  assert.deepEqual(
+    ring.snapshot({}).events.map((e) => [e.type.split(".").pop(), e.name, e.tool, e.detail]),
+    [
+      ["called", "edit", "edit", "/work/src/game.ts"],
+      ["success", "edit", "edit", "status completed · /work/src/game.ts"],
+      ["called", "shell", "shell", "npm test"],
+      ["failed", "shell", "shell", "permission.rejected: Permission denied"],
+    ],
+  );
+  assert.equal(ring.calls.size, 0, "a call that is over is forgotten");
+});
+
+test("the same call id in two sessions is two calls, and calls that never end don't pile up", () => {
+  const ring = new EventRing(50);
+  const [aStart, , aCalled] = call("call_1", "read", { path: "/a" }, { session: "ses_a" });
+  const [bStart, , bCalled] = call("call_1", "write", { path: "/b" }, { session: "ses_b" });
+  for (const e of [aStart, bStart, aCalled, bCalled]) ring.push(e);
+  assert.deepEqual(ring.snapshot({}).events.map((e) => [e.session_id, e.name]), [["ses_a", "read"], ["ses_b", "write"]]);
+  for (let i = 0; i < 1000; i += 1) ring.push(call(`cut_${i}`, "write", {})[0]);
+  assert.equal(ring.calls.size, 200);
+});
+
 test("ADMIT: the same row keeps its seq no matter how far the ring advances", () => {
   const ring = new EventRing(50);
   const row = { id: "user-event:1", kind: "user", type: "user:chunk", name: "task chunk (attempt 1)" };

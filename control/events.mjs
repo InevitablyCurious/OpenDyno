@@ -177,26 +177,12 @@ export function mapEvent(raw) {
       return base;
     }
 
-    case "shell.created": {
-      base.name = "shell";
-      const command = typeof data.info?.command === "string" ? data.info.command : null;
-      Object.assign(base, clipText(command));
-      base.detail = base.text;
-      return base;
-    }
-
+    // How a command ended, when it didn't end well: the tool's own row says
+    // "completed" either way.
     case "shell.exited": {
+      if (!Number.isInteger(data.exit) || data.exit === 0) return null;
       base.name = "shell";
-      const code = data.exitCode ?? data.code ?? data.info?.exitCode ?? data.info?.code ?? null;
-      base.text = code == null ? null : String(code);
-      base.detail = code == null ? "shell exited" : `exit ${code}`;
-      return base;
-    }
-
-    case "experimental.job.updated": {
-      base.name = "job";
-      const status = typeof data.info?.status === "string" ? data.info.status : null;
-      Object.assign(base, clipText(status));
+      Object.assign(base, clipText(`exit ${data.exit}`));
       base.detail = base.text;
       return base;
     }
@@ -207,16 +193,18 @@ export function mapEvent(raw) {
 }
 
 /**
- * How full the context was, in tokens: `used` is the step input plus the
- * cached reads, `sent` the input alone. 2.7.0 `session.step.ended` states
- * `tokens{input,output,reasoning,cache{read,write}}`; null when the step
- * stated no size (an aborted one).
+ * How full the context was, in tokens: `sent` is what the step was given, `used`
+ * what it had grown to when the step ended. Counted the way the compaction rule
+ * counts it (harness/context_budget.py message_context_tokens), so a line drawn
+ * from it crosses the rule's line exactly when the rule does. The cached part is
+ * nearly all of it: `input` alone read 1,925 where the context held 8,684. null
+ * when the step stated no size (an aborted one).
  */
 function contextOf(t) {
   const n = (v) => (Number.isFinite(v) ? v : 0);
-  const sent = n(t.input);
-  const used = sent + n(t.cache?.read);
-  return used > 0 ? { used, sent } : null;
+  const sent = n(t.input) + n(t.cache?.read) + n(t.cache?.write);
+  const used = sent + n(t.output) + n(t.reasoning);
+  return used > 0 ? { sent, used } : null;
 }
 
 /** Pull a human string out of the error shapes upstream emits. */
@@ -256,6 +244,9 @@ function summariseInput(input) {
   return keys.length ? `${keys.length} arg${keys.length === 1 ? "" : "s"}` : null;
 }
 
+/** Tool calls the ring remembers the name of (EventRing.withCall). */
+const CALLS_KEPT = 200;
+
 /**
  * A bounded ring of mapped events plus connection state. `total` and
  * `unmapped` are exposed so the board can say "showing last N of M".
@@ -272,6 +263,31 @@ export class EventRing {
     this.connected_at = null;
     this.last_event_at = null;
     this.sink = null;
+    /** Tool calls under way: "<session>:<call id>" → { name, input }. */
+    this.calls = new Map();
+  }
+
+  /**
+   * 2.7.0 names a tool once, when its call begins to come in
+   * (`session.tool.input.started`). The call itself, its result and its failure
+   * carry only the id, and the last two no input either: without this every row
+   * read "tool". Returns the frame with what is known about its call.
+   */
+  withCall(raw) {
+    const { type, data } = raw ?? {};
+    if (typeof type !== "string" || !type.startsWith("session.tool.") || typeof data?.id !== "string") return raw;
+    const key = `${data.sessionID}:${data.id}`;
+    if (type === "session.tool.input.started") {
+      this.calls.set(key, { name: data.name });
+      // A call that was cut off never ends: keep the newest ones only.
+      if (this.calls.size > CALLS_KEPT) this.calls.delete(this.calls.keys().next().value);
+      return raw;
+    }
+    const call = this.calls.get(key);
+    if (!call) return raw;
+    if (type === "session.tool.called") call.input = data.input;
+    if (type === "session.tool.success" || type === "session.tool.failed") this.calls.delete(key);
+    return { ...raw, data: { ...call, ...data } };
   }
 
   /** Evict oldest-first, but never a grading row. */
@@ -299,7 +315,7 @@ export class EventRing {
   /** `runDir` is the run the frame came from: its row is saved there. */
   push(raw, runDir = null) {
     this.total += 1;
-    const ev = mapEvent(raw);
+    const ev = mapEvent(this.withCall(raw));
     if (!ev) {
       this.unmapped += 1;
       return null;

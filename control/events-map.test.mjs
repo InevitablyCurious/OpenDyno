@@ -139,15 +139,27 @@ test("session.step.ended summarises tokens and sets context", () => {
     envelope("session.step.ended", {
       sessionID: "ses_h",
       finish: "tool-calls",
-      tokens: { input: 32576, output: 55, reasoning: 123, cache: { read: 1000, write: 0 } },
+      // As 2.7.0 stated it for the second step of a real session; its own screen
+      // showed "8,684 tokens" for it.
+      tokens: { input: 1925, output: 72, reasoning: 31, cache: { read: 6656, write: 0 } },
     }),
   );
   assert.ok(row);
   assert.equal(row.kind, "lifecycle");
   assert.equal(row.name, "step");
-  assert.equal(row.text, "in 32576 · out 55 · reason 123");
+  assert.equal(row.text, "in 1925 · out 72 · reason 31");
   assert.equal(row.detail, row.text);
-  assert.deepEqual(row.context, { used: 33576, sent: 32576 });
+  assert.deepEqual(row.context, { sent: 8581, used: 8684 });
+});
+
+test("a command that didn't end well says how; one that did adds no row", () => {
+  // As 2.7.0 sends it (trial 1798601854).
+  const row = mapEvent(envelope("shell.exited", { id: "sh_1", exit: 1, status: "exited" }));
+  assert.deepEqual([row.kind, row.name, row.detail], ["lifecycle", "shell", "exit 1"]);
+  assert.equal(mapEvent(envelope("shell.exited", { id: "sh_1", exit: 0, status: "exited" })), null);
+  // The tool's own row already shows the command, and a job says nothing more.
+  assert.equal(mapEvent(envelope("shell.created", { info: { id: "sh_1", command: "npm test" } })), null);
+  assert.equal(mapEvent(envelope("experimental.job.updated", { info: { kind: "shell", status: "completed" } })), null);
 });
 
 test("session.tool.called and success map to tool kind with input summary", () => {

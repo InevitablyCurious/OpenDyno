@@ -124,10 +124,9 @@ test("TIMELINE, real run: read as it grows, it ends the same as read whole", asy
 
 test("RECORDER: a finished step keeps how full the context was, the cached part included", () => {
   const ev = (tokens) => mapEvent({ type: "session.step.ended", data: { sessionID: "s", tokens } });
-  // 2.7.0 states input and cache.read: used = input + cache.read, sent = input alone.
-  assert.deepEqual(ev({ input: 1245, output: 147, reasoning: 6181, cache: { write: 0, read: 65536 } }).context, { sent: 1245, used: 66781 });
-  // A step's cache write is not in used; only the read is, beside the input.
-  assert.deepEqual(ev({ input: 10, output: 5, cache: { read: 100, write: 1 } }).context, { sent: 10, used: 110 });
+  // A real step (run 1798284829): the row used to say "in 1245" of a context that held 73,109.
+  assert.deepEqual(ev({ input: 1245, output: 147, reasoning: 6181, cache: { write: 0, read: 65536 } }).context, { sent: 66781, used: 73109 });
+  assert.deepEqual(ev({ input: 10, output: 5, cache: { read: 100, write: 1 } }).context, { sent: 111, used: 116 });
   // An aborted step states nothing, and nothing is made of it.
   assert.equal(ev({ input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } }).context, null);
   assert.equal(ev(undefined).context, null);

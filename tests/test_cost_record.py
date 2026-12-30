@@ -346,7 +346,7 @@ def test_a_cell_stopped_while_paused_still_records_its_full_cost(
     assert build["cache_write_tokens"] == 140
     assert build["turns"] == 3
     assert build["compactions"] == 5
-    assert build["context_peak"] == 3_600
+    assert build["context_peak"] == 4_000
     assert build["grades"] == {
         "count": 1,
         "last": {"total": 2, "passed": 1, "failed": 1},
@@ -408,14 +408,14 @@ def test_build_and_troubleshooting_partition_and_the_total_combines(
     assert build["input_tokens"] == 2_100
     assert build["turns"] == 2
     assert build["compactions"] == 1
-    assert build["context_peak"] == 1_800
+    assert build["context_peak"] == 2_000
     assert build["wall_seconds"] == pytest.approx(100.0)
 
     troubleshooting = entry["troubleshooting"]
     assert troubleshooting["input_tokens"] == 2_220
     assert troubleshooting["turns"] == 1
     assert troubleshooting["compactions"] == 1
-    assert troubleshooting["context_peak"] == 2_700
+    assert troubleshooting["context_peak"] == 3_000
     assert troubleshooting["wall_seconds"] == pytest.approx(60.0)
 
     total = phases["total"]
@@ -427,7 +427,7 @@ def test_build_and_troubleshooting_partition_and_the_total_combines(
     assert total["turns"] == 3
     assert total["compactions"] == 2
     assert total["wall_seconds"] == pytest.approx(160.0)
-    assert total["context_peak"] == 2_700  # a peak, not a sum
+    assert total["context_peak"] == 3_000  # a peak, not a sum
 
     # RULE: each roll-up IS the sum over the per-phase buckets — no second
     # accounting, so a bucket that stopped being folded shows up here.
