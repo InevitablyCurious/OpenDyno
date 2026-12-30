@@ -1187,7 +1187,9 @@ class ServeClient:
             if deltas is not None:
                 deltas.close()
 
-    def wait_busy(self, session_id: str, *, timeout_s: float = 60.0) -> bool:
+    def wait_busy(
+        self, session_id: str, *, timeout_s: float = 60.0, since: int | None = None
+    ) -> bool:
         """Poll :meth:`session_busy` until busy or timeout.
 
         The prompt POST is fire-and-forget: the serve marks the session busy
@@ -1195,6 +1197,13 @@ class ServeClient:
         window sees a false idle and returns instantly (the 2026-08-09
         turns=0/gates-race-the-worktree void). Always confirm busy first.
         Returns True if the session went busy, False on timeout.
+
+        ``since`` is how many messages the session had before the prompt. A turn
+        can be over before it is looked at: a service that is off refuses at
+        once, and opencode 2.7.0 ends the turn on a 401 without another try.
+        Its answer then stands in the transcript, and that is a pickup too.
+        Without it such a turn read as "never picked up", a minute later, and
+        the service was not waited for.
 
         A failed probe is treated as NOT-yet-busy so the wait continues: the
         conservative direction here is to keep waiting for confirmation rather
@@ -1204,6 +1213,11 @@ class ServeClient:
         while time.monotonic() < deadline:
             try:
                 if self.session_busy(session_id):
+                    return True
+                if since is not None and any(
+                    isinstance(message, dict) and message.get("type") == "assistant"
+                    for message in self.get_messages(session_id)[since:]
+                ):
                     return True
             except ServeClientError:
                 pass

@@ -343,6 +343,20 @@ def test_session_busy_retries_transient_faults(monkeypatch):
     assert len(calls) == 2
 
 
+def test_a_turn_that_is_over_before_it_is_looked_at_was_picked_up(monkeypatch):
+    """A service that is off refuses at once, and 2.7.0 ends the turn on a 401. It is
+    never seen at work: its answer in the transcript is the proof."""
+    client = ServeClient("http://127.0.0.1:4096", poll_interval=0.001)
+    said = [{"type": "user"}, {"type": "assistant"}, {"type": "idle"}]
+    monkeypatch.setattr(client, "session_busy", lambda _sid: False)
+    monkeypatch.setattr(client, "get_messages", lambda _sid: said)
+    assert client.wait_busy("ses_1", timeout_s=0.02, since=3) is False, "an old answer"
+    said += [{"type": "user"}]
+    assert client.wait_busy("ses_1", timeout_s=0.02, since=3) is False, "not yet"
+    said += [{"type": "assistant", "error": {"status": 401}}, {"type": "idle"}]
+    assert client.wait_busy("ses_1", timeout_s=5, since=3) is True
+
+
 def test_wait_idle_treats_a_dead_probe_as_busy_never_idle(monkeypatch):
     """Fail-safe direction: an unreadable probe must never release the gates.
 

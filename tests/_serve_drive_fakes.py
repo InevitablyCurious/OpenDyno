@@ -315,7 +315,9 @@ class _FakeServeClient:
             },
         ]
 
-    def wait_busy(self, session_id: str, *, timeout_s: float) -> bool:
+    def wait_busy(
+        self, session_id: str, *, timeout_s: float, since: int | None = None
+    ) -> bool:
         self.call_sequence.append("wait_busy")
         self.busy_grace_s = timeout_s
         return self.busy_result

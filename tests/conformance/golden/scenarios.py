@@ -206,6 +206,16 @@ def _dead_connection(state: Any) -> list[dict[str, Any]]:
     ]
 
 
+def _service_refuses_at_once(state: Any) -> list[dict[str, Any]]:
+    """A service that is off answers 401 at once, and 2.7.0 ends the turn on it
+    without another try: it is over before anybody has looked."""
+    return [
+        {"kind": "error", "status": 401, "message": "login", "delay_s": 0.0},
+        _write_engine_step(state),
+        _plain_ok(),
+    ]
+
+
 def _service_off(state: Any) -> list[dict[str, Any]]:
     """A provider outage with the service never coming back (capture stops)."""
     return [
@@ -668,6 +678,14 @@ SCENARIOS: dict[str, ScenarioSpec] = {
         rig_patches=_patch_stall_timeout,
         env={"BENCH_TURN_STALL_TIMEOUT_S": "3"},
         expect_moment="recovery-stall",
+    ),
+    "recovery-service-refuses-at-once": ScenarioSpec(
+        name="recovery-service-refuses-at-once",
+        verdicts=("PASS",),
+        stop_after_drive=None,
+        script_builder=_service_refuses_at_once,
+        rig_patches=_patch_dead_connection,
+        expect_moment="recovery-connection",
     ),
     "recovery-service-off": ScenarioSpec(
         name="recovery-service-off",

@@ -671,7 +671,12 @@ class ServeMixin:
         observation_lost = False
         m: dict[str, Any] = {}
         while True:
-            # 1) Enqueue the prompt asynchronously.
+            # 1) Enqueue the prompt asynchronously. Counted first: a turn that is
+            #    over before it is looked at is known by what it left behind.
+            try:
+                messages_before = len(serve_client.get_messages(session_id))
+            except ServeClientError:
+                messages_before = None
             try:
                 serve_client.send_prompt(session_id, prompt_to_send)
             except ServeClientError as exc:
@@ -701,7 +706,9 @@ class ServeMixin:
             #    clean zero-turn "ok" — unless the transcript already shows turns
             #    (a turn that raced past the busy window is metered, not voided).
             busy_grace_s = 60.0
-            went_busy = serve_client.wait_busy(session_id, timeout_s=busy_grace_s)
+            went_busy = serve_client.wait_busy(
+                session_id, timeout_s=busy_grace_s, since=messages_before
+            )
             # RESEARCH-HELPERS E step 2: the FAMILY wait. Discover the lead's
             # helpers ONCE for this turn; with helpers off (no children) this
             # is ``[]`` and every call below is the single-session one it was.

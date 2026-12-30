@@ -317,8 +317,9 @@ def row_o11() -> dict[str, Any]:
         sid = client.create_session(title="part-a-o11")
         for turn in range(_O11_TURNS):
             model.set_script(_o11_steps(turn))
+            before = len(client.get_messages(sid))
             client.send_prompt(sid, f"o11 turn {turn}")
-            if not client.wait_busy(sid, timeout_s=10.0):
+            if not client.wait_busy(sid, timeout_s=10.0, since=before):
                 raise AssertionError(f"turn {turn}: session never went busy")
             idle, reason = client.wait_idle_detailed(sid, timeout_s=20.0, settle_s=0.1)
             if not (idle and reason == "idle"):
@@ -559,7 +560,7 @@ def row_o12() -> dict[str, Any]:
         )
         sid = client.create_session(title="part-a-o12")
         client.send_prompt(sid, "o12 tools?")
-        if not client.wait_busy(sid, timeout_s=10.0):
+        if not client.wait_busy(sid, timeout_s=10.0, since=0):
             raise AssertionError("session never went busy")
         idle, reason = client.wait_idle_detailed(sid, timeout_s=20.0, settle_s=0.1)
         if not (idle and reason == "idle"):
@@ -763,7 +764,9 @@ def row_o14() -> dict[str, Any]:
             started = time.time()
             try:
                 clients[model_id].send_prompt(sids[model_id], prompts[model_id])
-                if not clients[model_id].wait_busy(sids[model_id], timeout_s=15.0):
+                if not clients[model_id].wait_busy(
+                    sids[model_id], timeout_s=15.0, since=0
+                ):
                     raise AssertionError("never went busy")
                 idle, reason = clients[model_id].wait_idle_detailed(
                     sids[model_id], timeout_s=30.0, settle_s=0.1
