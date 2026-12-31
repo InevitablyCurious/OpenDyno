@@ -74,7 +74,7 @@ def _told(check: str, pass_kind: str = "first") -> str:
 
 
 class ScriptedAgent:
-    """A stateful fake ``_run_opencode_serve`` that runs real git in the worktree.
+    """A stateful fake ``_run_serve`` that runs real git in the worktree.
 
     One rule per expected drive, consumed once: ``predicate(phase, prompt)``
     decides, ``action(worktree)`` runs the model's work (file writes, real git
@@ -410,7 +410,7 @@ def _wire_cell(
 
     agent = agent or ScriptedAgent()
     grades = grades or ScriptedGrades()
-    monkeypatch.setattr(runner, "_run_opencode_serve", agent)
+    monkeypatch.setattr(runner, "_run_serve", agent)
     monkeypatch.setattr(runner, "_run_gate_report", grades)
 
     pauses: list[tuple[str, str | None]] = []

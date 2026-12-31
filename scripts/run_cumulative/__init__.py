@@ -17,6 +17,7 @@ from typing import Any, Callable
 from harness import config
 from harness.cumulative.progress import progress_from_cell_result
 from harness.free_port import resolve_serve_host_port
+from harness.harness_versions import VERSIONS
 from harness.model_card import ModelCardError, read_card, read_cards, use_cards
 from harness.orphan_sweep import sweep_orphans
 from harness.process_reaper import (
@@ -171,6 +172,12 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--harness",
+        default="opencode",
+        metavar="NAME",
+        help="the harness the run drives (default opencode; proven names only)",
+    )
+    parser.add_argument(
         "--spend-limit",
         type=float,
         default=None,
@@ -319,6 +326,16 @@ def main() -> int:
     assert_primary_path()
     parser = _build_arg_parser()
     args = parser.parse_args()
+    harness = getattr(args, "harness", "opencode") or "opencode"
+    proven_harnesses = sorted({entry.harness for entry in VERSIONS.values()})
+    if harness not in set(proven_harnesses):
+        raise SystemExit(
+            f"harness {harness!r} is not proven — pick one of "
+            + ", ".join(proven_harnesses)
+        )
+    # The chosen harness is threaded to the runner's constructor by the real
+    # session runner (scripts/run_cumulative/runner.py).
+    args.harness = harness
     try:
         card = read_card(args.model_card)
         others, agents = [], {}

@@ -82,9 +82,9 @@ def _finished_child() -> list[dict[str, Any]]:
 
 
 def _run(runner, client, session_id: str = LEAD):
-    return runner._run_opencode_serve(
+    return runner._run_serve(
         active_cell=_FakeCell(),
-        serve_client=client,
+        client=client,
         session_id=session_id,
         prompt="build the game",
         run_label="cell-h",
@@ -698,7 +698,9 @@ def test_a_helpers_tokens_are_the_sum_of_its_calls_and_no_price_is_not_free() ->
     assert "cost_usd" not in per_helper["ses_h1"]
 
 
-def _stub_helper(helper_id: str, *, state: str = "finished") -> SimpleNamespace:
+def _stub_helper(
+    helper_id: str, *, state: str = "finished", **usage: Any
+) -> SimpleNamespace:
     return SimpleNamespace(
         id=helper_id,
         round=1,
@@ -713,6 +715,7 @@ def _stub_helper(helper_id: str, *, state: str = "finished") -> SimpleNamespace:
         used=10,
         size=100,
         error=None,
+        **usage,
     )
 
 
@@ -790,6 +793,102 @@ def test_emit_helper_records_omits_tokens_when_metrics_unreadable(
     (row,) = [row for row in _records(live_path) if row.get("kind") == "helper"]
     assert row["helper_id"] == "ses_h1"
     assert "tokens" not in row, "unknown tokens are dropped, never written as zeros"
+
+
+def test_emit_helper_records_falls_back_to_helper_usage_for_pi(
+    tmp_path: Path,
+) -> None:
+    live_path = tmp_path / "live.jsonl"
+    live = LiveStream(live_path, run_id="run-h")
+    client = _FakeServeClient()
+    # Pi cannot meter a helper transcript (helpers run --no-session): the
+    # metrics read is an empty transcript's all-zero dict.
+    client.metrics_by_session["call_1#0"] = {
+        "turns": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "reasoning_tokens": 0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "cost_usd": 0.0,
+    }
+    harness = _HarnessStub(
+        [
+            _stub_helper(
+                "call_1#0",
+                input=120,
+                output=34,
+                cache_read=8,
+                cache_write=2,
+                cost=0.0042,
+                turns=3,
+            )
+        ]
+    )
+
+    _emit_helper_records(live, harness, LEAD, serve_client=client)
+
+    (row,) = [row for row in _records(live_path) if row.get("kind") == "helper"]
+    assert row["tokens"] == {
+        "input": 120,
+        "output": 34,
+        "reasoning": None,
+        "cache_read": 8,
+        "cache_write": 2,
+        "turns": 3,
+        "cost_usd": 0.0042,
+    }
+
+
+def test_emit_helper_records_fallback_on_missing_metric_and_metric_wins_when_real(
+    tmp_path: Path,
+) -> None:
+    live_path = tmp_path / "live.jsonl"
+    live = LiveStream(live_path, run_id="run-h")
+    client = _FakeServeClient()
+    client.metrics_by_session["call_1#0"] = {
+        "turns": 2,
+        "input_tokens": 30,
+        "output_tokens": 12,
+        "reasoning_tokens": 3,
+        "cache_read_tokens": 8,
+        "cache_write_tokens": 4,
+    }
+    harness = _HarnessStub(
+        [
+            _stub_helper("call_1#0", input=999, output=999, turns=9),
+            _stub_helper(
+                "call_1#1", output=7, cache_read=1, cache_write=0, cost=0, turns=1
+            ),
+        ]
+    )
+    client.metrics_error = None
+    # First helper: a real metric wins over its Helper fields.
+    # Second helper: no metric key at all -> own fields, with cost 0 omitted.
+    _emit_helper_records(live, harness, LEAD, serve_client=client)
+
+    rows = {
+        row["helper_id"]: row
+        for row in _records(live_path)
+        if row.get("kind") == "helper"
+    }
+    assert rows["call_1#0"]["tokens"] == {
+        "input": 30,
+        "output": 12,
+        "reasoning": 3,
+        "cache_read": 8,
+        "cache_write": 4,
+        "turns": 2,
+    }
+    assert rows["call_1#1"]["tokens"] == {
+        "input": 0,
+        "output": 7,
+        "reasoning": None,
+        "cache_read": 1,
+        "cache_write": 0,
+        "turns": 1,
+    }
+    assert "cost_usd" not in rows["call_1#1"]["tokens"]
 
 
 # ── 4b. a helper's provider outage is not graded ────────────────────────────

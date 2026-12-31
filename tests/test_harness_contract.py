@@ -120,15 +120,34 @@ def test_rule_on_missing_compact_is_refused_with_remedy() -> None:
     )
 
 
-def test_rule_on_unreported_self_compactions_is_refused() -> None:
+def test_rule_on_unreported_self_compactions_with_manual_compact_warns() -> None:
+    # Pi case: can_compact=True + self_compaction=unreported is allowed, with
+    # the uncountable "two self-compactions" stop ruled down to a warning.
     verdict = check_capabilities(
         _capable(self_compaction=SELF_UNREPORTED, self_compacts_at=None),
         pct=70,
         size=262144,
     )
+    assert verdict.blocked is False
+    assert verdict.refusals == []
+    assert [p.item for p in verdict.warnings] == ["self_compactions"]
+    assert "cannot be detected" in verdict.warnings[0].message
+    assert "cannot count" in verdict.warnings[0].message
+
+
+def test_rule_on_unreported_self_compactions_without_compact_is_refused() -> None:
+    verdict = check_capabilities(
+        _capable(
+            can_compact=False,
+            self_compaction=SELF_UNREPORTED,
+            self_compacts_at=None,
+        ),
+        pct=70,
+        size=262144,
+    )
     assert verdict.blocked is True
-    assert [p.item for p in verdict.refusals] == ["self_compactions"]
-    assert "can't count" in verdict.refusals[0].message
+    assert [p.item for p in verdict.refusals] == ["compact", "self_compactions"]
+    assert "can't count" in verdict.refusals[1].message
 
 
 def test_rule_on_reported_without_self_line_is_refused() -> None:
@@ -168,6 +187,73 @@ def test_rule_on_never_self_compacts_does_not_require_self_line() -> None:
         pct=88,
         size=262144,
     )
+    assert verdict.blocked is False
+    assert verdict.refusals == []
+
+
+# ── check_capabilities: helpers at-once cap ─────────────────────────────────
+
+
+def test_helpers_over_statement_cap_is_refused_by_name() -> None:
+    stmt = _capable(name="pi", helpers="joined", helpers_at_once=3)
+    verdict = check_capabilities(stmt, pct=70, size=262144, helpers=4)
+    assert verdict.blocked is True
+    assert [p.item for p in verdict.refusals] == ["helpers"]
+    assert (
+        verdict.refusals[0].message
+        == "pi allows at most 3 helpers at once, and the start asks for 4"
+    )
+
+
+def test_helpers_over_cap_is_refused_with_rule_off_too() -> None:
+    stmt = _capable(name="pi", helpers="joined", helpers_at_once=3)
+    verdict = check_capabilities(stmt, pct=None, size=262144, helpers=8)
+    assert verdict.blocked is True
+    assert [p.item for p in verdict.refusals] == ["helpers"]
+    assert (
+        verdict.refusals[0].message
+        == "pi allows at most 3 helpers at once, and the start asks for 8"
+    )
+
+
+def test_helpers_at_statement_cap_is_not_refused() -> None:
+    stmt = _capable(name="pi", helpers="joined", helpers_at_once=3)
+    verdict = check_capabilities(stmt, pct=70, size=262144, helpers=3)
+    assert verdict.blocked is False
+    assert verdict.refusals == []
+
+
+def test_helpers_with_no_known_cap_are_not_refused() -> None:
+    # opencode: helpers_at_once is None (no known cap).
+    stmt = _capable(name="opencode", helpers="detached", helpers_at_once=None)
+    verdict = check_capabilities(stmt, pct=70, size=262144, helpers=8)
+    assert verdict.blocked is False
+    assert verdict.refusals == []
+
+
+def test_helpers_unlimited_against_statement_cap_is_not_refused() -> None:
+    # Pi: helpers_at_once is 3. "unlimited" means the harness's own limit, not a
+    # refusal, and must not compare the string against the numeric cap.
+    stmt = _capable(
+        name="pi",
+        helpers="joined",
+        helpers_at_once=3,
+        helper_context="live",
+    )
+    verdict = check_capabilities(stmt, pct=70, size=262144, helpers="unlimited")
+    assert verdict.blocked is False
+    assert [p.item for p in verdict.refusals] == []
+
+
+def test_helpers_unlimited_with_no_known_cap_is_not_refused() -> None:
+    # opencode: helpers_at_once is None (no known cap).
+    stmt = _capable(
+        name="opencode",
+        helpers="detached",
+        helpers_at_once=None,
+        helper_context="live",
+    )
+    verdict = check_capabilities(stmt, pct=70, size=262144, helpers="unlimited")
     assert verdict.blocked is False
     assert verdict.refusals == []
 

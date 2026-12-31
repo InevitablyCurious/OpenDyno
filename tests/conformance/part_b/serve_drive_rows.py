@@ -323,9 +323,9 @@ def _drive(
     run_label: str,
     phase: str = "initial-chunk-1",
 ) -> Any:
-    return r.runner._run_opencode_serve(
+    return r.runner._run_serve(
         active_cell=r.cell,
-        serve_client=r.client,
+        client=r.client,
         session_id=sid,
         prompt=prompt,
         run_label=run_label,

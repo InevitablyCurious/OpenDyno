@@ -12,11 +12,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { cellServePassword, findHarnessProcs, ofAnotherFolder } from "../runstate.mjs";
+import { cellHasScreen, cellHelperView, cellServePassword, findHarnessProcs, ofAnotherFolder } from "../runstate.mjs";
 
 const RECORD_PASSWORD = "record-must-never-supply-the-password";
 
-function cellFixture(t, { sidePassword = undefined } = {}) {
+function cellFixture(t, { sidePassword = undefined, helperView = undefined } = {}) {
   const runsRoot = mkdtempSync(join(tmpdir(), "runstate-cell-pw-"));
   t.after(() => rmSync(runsRoot, { recursive: true, force: true }));
   const runDir = "run-A";
@@ -32,6 +32,7 @@ function cellFixture(t, { sidePassword = undefined } = {}) {
       session_id: "ses_lead",
       serve_url: "http://127.0.0.1:1",
       serve_password: RECORD_PASSWORD,
+      ...(helperView !== undefined ? { helper_view: helperView } : {}),
     }) + "\n",
   );
   if (sidePassword !== undefined) {
@@ -54,6 +55,20 @@ test("cellServePassword is null when the side file is absent, even if cell.start
     null,
     "no side file means no password — never a fallback to cell.start",
   );
+});
+
+test("cellHelperView reads helper_view from cell.start; absent defaults to screen", async (t) => {
+  const opencode = cellFixture(t);
+  assert.equal(
+    await cellHelperView(opencode.runsRoot, opencode.runDir, opencode.sequenceIndex),
+    "screen",
+    "an opencode/legacy record without helper_view reads as a screen",
+  );
+  assert.equal(await cellHasScreen(opencode.runsRoot, opencode.runDir, opencode.sequenceIndex), true);
+
+  const noScreen = cellFixture(t, { helperView: "none" });
+  assert.equal(await cellHelperView(noScreen.runsRoot, noScreen.runDir, noScreen.sequenceIndex), "none");
+  assert.equal(await cellHasScreen(noScreen.runsRoot, noScreen.runDir, noScreen.sequenceIndex), false);
 });
 
 test("a run of another OpenDyno folder is not this board's, and no stop here can reach it", () => {

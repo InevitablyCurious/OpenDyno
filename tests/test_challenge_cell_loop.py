@@ -293,7 +293,7 @@ def test_prompts_are_delivered_over_the_serve_session_never_on_argv(
         delivered.append(kwargs.get("prompt"))
         return _stats(session_id="sess-1", exit_code=0, cost_usd=0.0)
 
-    monkeypatch.setattr(runner, "_run_opencode_serve", _fake_opencode)
+    monkeypatch.setattr(runner, "_run_serve", _fake_opencode)
 
     result = runner._run_cell_impl(
         run_label="prompt-delivery",
@@ -386,7 +386,7 @@ def test_feedback_gap_folds_pass_verdict_into_failure_feedback_with_sidecar_fide
             cost_usd=0.0,
         )
 
-    monkeypatch.setattr(runner, "_run_opencode_serve", _fake_opencode)
+    monkeypatch.setattr(runner, "_run_serve", _fake_opencode)
     # The fake model edits nothing, but this test is about a model that did fix
     # things between rounds: give each graded round its own code fingerprint so
     # the unchanged-code check (which gates the regression opener) sees a change.
@@ -540,7 +540,7 @@ def test_zero_progress_gap_has_no_pass_verdict_and_uses_false_header(
             cost_usd=0.0,
         )
 
-    monkeypatch.setattr(runner, "_run_opencode_serve", _fake_opencode)
+    monkeypatch.setattr(runner, "_run_serve", _fake_opencode)
 
     result = runner._run_cell_impl(
         run_label="feedback-gap-zero-progress",
@@ -606,7 +606,7 @@ def test_a_complaint_that_was_fixed_and_came_back_is_not_still_there(
             cost_usd=0.0,
         )
 
-    monkeypatch.setattr(runner, "_run_opencode_serve", _fake_opencode)
+    monkeypatch.setattr(runner, "_run_serve", _fake_opencode)
     hashes = iter(f"hash-{n}" for n in range(100))
     monkeypatch.setattr(
         "harness.adapters.challenge.runner._snapshot_state_hash",
@@ -678,7 +678,7 @@ def test_a_genuine_fault_ending_still_records_the_fail_label_and_parity_pending(
             return _stats(session_id="sess-1", exit_code=1, cost_usd=0.0)
         return _stats(session_id="sess-1", exit_code=0, cost_usd=0.0)
 
-    monkeypatch.setattr(runner, "_run_opencode_serve", _fake_opencode)
+    monkeypatch.setattr(runner, "_run_serve", _fake_opencode)
 
     result = runner._run_cell_impl(
         run_label="fault-ending",
@@ -762,7 +762,7 @@ def test_harness_limit_kill_does_not_end_the_cell_and_loop_can_continue(
             session_id="sess-1", killed_reason=None, exit_code=0, cost_usd=0.1
         )
 
-    monkeypatch.setattr(runner, "_run_opencode_serve", _fake_opencode)
+    monkeypatch.setattr(runner, "_run_serve", _fake_opencode)
 
     result = runner._run_cell_impl(
         run_label="harness-limit-continue",
@@ -845,7 +845,7 @@ def test_stalled_feedback_turn_increments_cell_stalled_turns_exactly_once(
             ),
         )
 
-    monkeypatch.setattr(runner, "_run_opencode_serve", _fake_opencode)
+    monkeypatch.setattr(runner, "_run_serve", _fake_opencode)
 
     result = runner._run_cell_impl(
         run_label="stall-count",
@@ -870,7 +870,7 @@ def test_non_budget_nonzero_worker_exit_classifies_as_harness_error(
     monkeypatch.setattr(runner_mod, "PromptPack", _pack_factory(_one_layer_phase()))
     monkeypatch.setattr(
         runner,
-        "_run_opencode_serve",
+        "_run_serve",
         lambda **kwargs: _stats(
             session_id="sess-1",
             killed_reason=None,
@@ -980,7 +980,7 @@ def test_chunked_build_failure_aborts_and_never_reruns_as_one_joined_prompt(
     def _die(**kwargs: Any) -> _OpencodeRunStats:
         raise RuntimeError("transport died mid-build")
 
-    monkeypatch.setattr(runner, "_run_opencode_serve", _die)
+    monkeypatch.setattr(runner, "_run_serve", _die)
 
     with pytest.raises(challenge_mod.ServeTransportError) as excinfo:
         runner._run_cell_impl(
@@ -1038,7 +1038,7 @@ def test_partial_chunked_build_aborts_with_incomplete_build_error(
             session_id="sess-1", killed_reason="turn_stalled", exit_code=1, cost_usd=0.1
         )
 
-    monkeypatch.setattr(runner, "_run_opencode_serve", _fake_opencode)
+    monkeypatch.setattr(runner, "_run_serve", _fake_opencode)
 
     gate_calls = {"count": 0}
 

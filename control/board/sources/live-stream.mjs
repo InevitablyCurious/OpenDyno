@@ -97,6 +97,10 @@ export async function readCell(ctx) {
   // (null on older streams).
   let serveHostPort = null;
   let serveUrl = null;
+  // How the cell can be watched (cell.start helper_view): "screen" for an
+  // opencode serve, "none" for a harness with no screen and no opencode serve.
+  // Absent defaults to "screen" (opencode / legacy).
+  let helperView = null;
   let attempt = null;
   // The phase as the producer states it (phase.start); the regex-parsed
   // run.phase lags a whole grading pass.
@@ -166,6 +170,7 @@ export async function readCell(ctx) {
       variant = str(r.variant) ?? variant;
       serveHostPort = int(r.serve_host_port) ?? serveHostPort;
       serveUrl = str(r.serve_url) ?? serveUrl;
+      helperView = str(r.helper_view) ?? helperView;
       continue;
     }
     if (kind === "cell.end") {
@@ -252,6 +257,8 @@ export async function readCell(ctx) {
         session_id: sessionId,
         cell_seq: cellSeq,
         variant,
+        helper_view: helperView ?? "screen",
+        screen: (helperView ?? "screen") !== "none",
         serve_host_port: serveHostPort,
         serve_url: serveUrl,
         attempt,

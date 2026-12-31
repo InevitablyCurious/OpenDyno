@@ -276,12 +276,15 @@ def test_refusal_line_at_or_above_self_line_names_both_numbers() -> None:
     assert str(line_tokens(88, WINDOW)) in message
 
 
-def test_refusal_unreported_self_compactions_is_named() -> None:
+def test_unreported_self_compactions_with_manual_compact_is_a_warning() -> None:
+    # Pi case: manual compaction (can_compact=True) allows unreported own
+    # compactions; only the stop rule is ruled down to a warning.
     statement = _stmt(self_compaction=SELF_UNREPORTED, self_compacts_at=None)
     verdict = check_capabilities(statement, pct=70, size=WINDOW)
-    assert verdict.blocked is True
-    assert [problem.item for problem in verdict.refusals] == ["self_compactions"]
-    assert "does not report its own compactions" in verdict.refusals[0].message
+    assert verdict.blocked is False
+    assert verdict.refusals == []
+    assert [problem.item for problem in verdict.warnings] == ["self_compactions"]
+    assert "cannot be detected" in verdict.warnings[0].message
 
 
 def test_rule_off_unreported_self_compactions_is_a_warning_not_blocked() -> None:

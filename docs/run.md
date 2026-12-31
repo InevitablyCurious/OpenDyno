@@ -50,7 +50,7 @@ make run URL=https://llm.example.com/v1 KEY=EXAMPLE_API_KEY MODEL=big-model CONT
 | `PRICE_IN`, `PRICE_OUT` | no | dollars per million tokens. Leave them out and the cost stays empty; `0` means free |
 | `PRICE_CACHE_READ`, `PRICE_CACHE_WRITE` | no | the same for text the model has seen before. Left out, it costs what input costs |
 | `LIMIT` | no | dollars. The run stops once its finished calls have cost this much; the call it is in then can still come on top. Needs `PRICE_IN` and `PRICE_OUT`, or a listed model with prices |
-| `HARNESS` | no | `opencode`, the only one today |
+| `HARNESS` | no | `opencode` or `pi`, the two proven today ([harness-versions.md](harness-versions.md)) |
 | `HELPERS` | no | how many helper agents may work at once: `1` to `8`, `unlimited`, or `off`. One that only waits for its own helpers doesn't count. A model on your own computer has to serve them all at the same time, so keep the number small there. Left out, `BENCH_HELPERS` in `.env` says it; without that line it's off, or `unlimited` for `TOOLS` with helpers, which can't do without |
 | `TOOLS` | no | your own tools: the name of a folder in `setups/` ([setups.md](setups.md)). Its helpers run on the models its `.env` names |
 | `CHALLENGE` | no | which game to build, if you added one of your own ([challenges](../challenges/README.md)) |
@@ -77,6 +77,14 @@ The name after `Started` is the run. You can start several at once; each is on i
 
 One more setting holds for every run and lives in `.env`: `BENCH_COMPACT_ABOVE`, when the context is cleaned up.
 [env-vars.md](env-vars.md) has them all.
+
+With `HARNESS=pi`, OpenDyno compacts at its own threshold. Pi cannot report its own clean-ups, so the start's data
+carries a warning that the stop after two self-compactions before one grade cannot count them. A `LIMIT` still stops
+the run at the spend line, and the bill comes from Pi's own session record (JSONL), helpers included.
+
+A Pi run has no screen to watch. The start's harness data says `helper_view: "none"`. The board shows a Pi cell
+from its live stream record — its phases, gates, helpers, compactions, heartbeat and end — and has no opencode
+event feed to subscribe to: its agent-event rows and per-step context come from the harness reading Pi's own RPC stream.
 
 ## With your own tools
 
@@ -135,6 +143,9 @@ A command that is refused ends with exit code 1 and says why; a setting it doesn
 | `how many tokens fit into the model at once?` | add `CONTEXT=`; the number is on the model's page or in its server's settings |
 | `a spend limit needs the price of ...` | add `PRICE_IN=` and `PRICE_OUT=`, or leave `LIMIT` out. With `TOOLS`, every helper's model needs a price too |
 | `my-loop is NOT READY` | the lines below it say what is wrong: [setups.md](setups.md#the-check) |
+| `"hermes" can't be used yet. Possible today: opencode, pi` | pick a proven harness. [harness-versions.md](harness-versions.md) lists them |
+| `my-loop is made for opencode, and this start is on pi` | start with the harness the folder is made for, or use a folder for this one |
+| `This run was made on a different pi or version and cannot be resumed — start a new run.` | a saved run resumes only on the same harness and version |
 | `Not ready for a run: worker image / grader image ...` | `make start` rebuilds what is outdated |
 | `Not ready for a run: control plane / board ...` | `make stop`, then `make start` |
 | `'...' is running and changes what a run is measured with` | a rebuild is going on. Wait for it, then start again |

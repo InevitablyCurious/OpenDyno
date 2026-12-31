@@ -18,7 +18,7 @@ const NUMBERS = [
   ["cache_write", "Cache write", "$"],
 ];
 /** The ones that are coming; what can be chosen today is what /api/providers names. */
-const COMING = ["Hermes", "Pi"];
+const COMING = ["Hermes"];
 /** How many helpers may work at once. */
 const HELPERS = [["off", "None"], ...["1", "2", "3", "4", "5", "6", "7", "8"].map((n) => [n, n]), ["unlimited", "Unlimited"]];
 /** The model list under the search field never grows past this many rows. */
@@ -33,6 +33,7 @@ const ui = {
   providers: null,
   keyNames: [],
   harnesses: [],
+  harness: null,
   // ── Tools ── the folders in setups/, and the one the run works with (null: none).
   setups: [],
   tools: null,
@@ -139,6 +140,8 @@ const list = () => ui.lists[ui.provider] ?? { loading: true, models: [] };
 const model = () => list().models?.find((m) => m.id === ui.model) ?? null;
 const custom = () => ui.tab === "custom";
 const setup = () => ui.setups.find((s) => s.name === ui.tools) ?? null;
+/** The chosen harness; the server's default is the first one it lists (opencode today). */
+const harness = () => ui.harness ?? ui.harnesses[0]?.id ?? "opencode";
 /** How many helpers a run gets that doesn't choose: a setup with helpers brings its own number. */
 const usual = () => setup()?.usual_helpers ?? ui.usualHelpers;
 
@@ -157,7 +160,7 @@ function request() {
     model: custom()
       ? { base_url: ui.custom.base_url.trim(), id: ui.custom.id.trim(), key: customKey(), ...numbersOf(ui.custom) }
       : { provider: ui.provider, id: ui.model ?? "" },
-    harness: "opencode",
+    harness: harness(),
     ...(ui.helpers === null ? {} : { helpers: ui.helpers }),
     ...(ui.tools === null ? {} : { tools: ui.tools }),
     spend_limit: ui.limit === "" ? null : Number(ui.limit),
@@ -207,6 +210,11 @@ const ACTS = {
   "key-open": () => { ui.keyOpen = !ui.keyOpen; ui.key = ""; },
   challenge: (t) => { ui.challenge = t.dataset.value; },
   helpers: (t) => { ui.helpers = t.dataset.value; ui.command = null; },
+  harness: (t) => {
+    ui.harness = t.dataset.value;
+    if (setup() && setup().harness && setup().harness !== harness()) ui.tools = null;
+    ui.command = null;
+  },
   tools: (t) => { ui.tools = t.dataset.value || null; ui.command = null; },
   async check() {
     const out = await ask("/api/setups/check", { name: ui.tools });
@@ -465,7 +473,7 @@ function setupLine(s) {
 
 function toolsRow() {
   const s = setup();
-  const options = ui.setups.map((x) => [x.name, x.name, !x.harness || x.harness === "opencode", x.harness && x.harness !== "opencode" ? `made for ${x.harness}` : ""]);
+  const options = ui.setups.map((x) => [x.name, x.name, !x.harness || x.harness === harness(), x.harness && x.harness !== harness() ? `made for ${x.harness}` : ""]);
   const none = ui.setups.length ? [] : [["folder", "My folder", false, "put one into setups/ first: docs/setups.md says how"]];
   return `${choice("tools", [["", "None"], ...options, ...none], ui.tools ?? "")}${s ? setupLine(s) : ""}`;
 }
@@ -484,7 +492,7 @@ export function renderStart(board) {
     ${row("Harness", choice("harness", [
       ...ui.harnesses.map((h) => [h.id, [h.name, h.version].filter(Boolean).join(" ")]),
       ...COMING.map((name) => [name, name, false, "not yet"]),
-    ], "opencode"))}
+    ], harness()))}
     ${row("Helpers at once", choice("helpers", HELPERS, ui.helpers ?? usual(), "st-seg st-many"))}
     ${row("Tools", toolsRow())}
     ${challengeRow()}

@@ -31,6 +31,18 @@ export function isDetachConfirming() {
 }
 
 /**
+ * The active cell's harness display name, read from its results row
+ * (`pi@1.12.0` → `Pi`). Plain fallback when no row names it yet (first
+ * seconds of a live run, or an archived cell).
+ */
+function harnessName(board) {
+  const key = cellKey(activeCell(board));
+  const raw = board?.results?.find((r) => r.run === key)?.harness;
+  const name = typeof raw === "string" ? raw.split("@")[0] : "";
+  return name ? name.charAt(0).toUpperCase() + name.slice(1) : "This harness";
+}
+
+/**
  * The body of the TUI MIRROR tab. Selecting the tab is also what subscribes
  * to terminal frames (?tui=1 in board.js).
  */
@@ -39,6 +51,11 @@ export function renderTuiBody(board) {
   const status = t?.status ?? null;
   const cell = cellKey(activeCell(board));
   const helper = pickedHelper(cell, board.timeline) !== null;
+
+  // A harness that publishes no screen (helper_view "none"): one plain line
+  // instead of an empty mirror — no status word and no start-up feed.
+  const gone = board.live?.screen === false || board.live?.helper_view === "none" || t?.screen === false || t?.helper_view === "none";
+  if (gone) return `<div class="tui-mirror"><p class="note">${esc(harnessName(board))} has no screen to show</p></div>`;
 
   return `
     <div class="tui-mirror">

@@ -513,7 +513,7 @@ def _install_drive_wrapper(
     phase name returns from the real drive (e.g. ``feedback-2`` to stop after
     the second repair round).
     """
-    real_drive = runner._run_opencode_serve
+    real_drive = runner._run_serve
 
     def _drive(**kwargs: Any) -> Any:
         phase = str(kwargs.get("phase") or "")
@@ -546,7 +546,7 @@ def _install_drive_wrapper(
             raise StopCapture(phase)
         return result
 
-    monkeypatch.setattr(runner, "_run_opencode_serve", _drive)
+    monkeypatch.setattr(runner, "_run_serve", _drive)
 
 
 def run_capture(

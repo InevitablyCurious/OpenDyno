@@ -56,7 +56,7 @@ a breaking change; readers must tolerate both.
 | `kind` | Emitted when | Carries |
 |---|---|---|
 | `run.start` | campaign opens | `task`, `roster` |
-| `cell.start` | before any work in a cell | `cell_seq`, `session_id`, `variant`, `model`, `serve_host_port`, `serve_url` |
+| `cell.start` | before any work in a cell | `cell_seq`, `session_id`, `variant`, `model`, `helper_view` (`"screen"` for opencode, `"none"` for Pi), and for an opencode cell `serve_host_port`, `serve_url` (a Pi cell has neither) |
 | `phase.start` | a build chunk or feedback round opens | `phase`, `phase_total` (the whole number of phases in the run's plan), `context_window` (the model's, in tokens) |
 | `gate.result` | **one gate produces a verdict, at the moment it does** | `id`, `status`, `attempt`, `duration_ms` |
 | `attempt.end` | a feedback round closes | `attempt`, `verdict`, `conformed`, `failed`, `told`, `withheld`, `unevaluated`, `stage`, `stage_name` |
@@ -120,6 +120,32 @@ end.
 > app" to `cell.serve_url`. (And `attempt.end`'s `told`/`withheld`/`unevaluated`
 > are the three repair counts; the board surfaces only `withheld`.)
 
+> **A Pi cell has no opencode serve and no screen.** Pi's lead runs over one RPC
+> stdio stream inside the cell (`harness/adapters/pi_harness.py`), not an
+> `opencode --server` endpoint, so a Pi cell's `cell.start` carries no
+> `serve_url` or `serve_host_port`. The start's harness data says
+> `helper_view: "none"`: there is no screen to mirror and no opencode event feed
+> to subscribe to. The live records in `live.jsonl` are written by the harness
+> itself (`harness/live_stream.py`) for either harness, so a Pi cell still has
+> its phases, gates, helpers, compactions, heartbeat and end there — and those
+> are what the board shows for it. Per-helper context flows through the same
+> `helper` records as opencode: each carries the helper's `used` and `size`,
+> folded by the board's timeline. The run's neutral agent-event transcript
+> (`agent-events.jsonl`) is fed two ways: control folds an opencode cell's
+> `/api/event` subscription into it (`control/cell-feeds.mjs`), while for a Pi
+> cell — which has no such subscription — the harness reads Pi's RPC stream
+> host-side and appends the same neutral BoardEvent rows itself
+> (`harness/agent_events.py`): the lead's `session.step.started` and
+> `session.step.ended` rows carrying `context: {sent, used}` for the PROGRESS
+> context curve, and `session.tool.called`/`session.tool.success`/
+> `session.tool.failed` and `session.reasoning.delta` rows for the agent-event
+> feed. The control data keeps saying there is no screen: `/api/tui` answers
+> `screen: false`, `helper_view: "none"`, and says the harness has no screen to
+> mirror (never that the serve address is merely unpublished); `cell-feeds`
+> says a cell is running with no opencode event feed to subscribe to rather
+> than "no cell is running"; and the board's `live` section carries
+> `helper_view` and a derived `screen` boolean.
+
 > **`pause.start`/`pause.end` are the operator pause.** The `round` and `final`
 > kinds are the dev-mode pause-after-grade (WO-PAUSE-AFTER-GRADE): `round` fires
 > after a graded pass (before the feedback is sent), `final` fires once at run
@@ -148,7 +174,7 @@ out of whatever was within reach:
 | header status | harness log mtime | silent for whole build phases |
 | Episode ticker | serve event feed | gaps between mapped events; reconnects |
 | `can_start` gate | `ps` scan | cannot tell working from wedged |
-| TUI mirror | `Boolean(this.child)` | its own source calls this "a fact about the MIRROR, not about the session" |
+| TUI mirror | `Boolean(this.child)` | the capture's liveness, not the cell's — a dead attach client still holds a child until it exits, and a no-screen cell has no mirror at all |
 
 All four answer a different question from the one being asked, and the first
 one put `CELL STALLED — SILENT 21:49` in the header of a cell that was mid-turn

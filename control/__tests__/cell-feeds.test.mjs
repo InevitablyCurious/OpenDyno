@@ -62,6 +62,19 @@ test("a cell whose serve_url is not published yet is retried, never guessed", as
   assert.equal(h.opened.length, 1);
 });
 
+test("a running cell with no event feed says so — never 'no cell is running'", async () => {
+  const h = harness([A]);
+  await h.feeds.reconcile();
+  assert.equal(h.opened.length, 0);
+  assert.equal(h.ring.connected, false);
+  assert.match(h.ring.reason, /a cell is running with no event feed/);
+  assert.doesNotMatch(h.ring.reason, /no cell is running/);
+
+  h.setRunning([]);
+  await h.feeds.reconcile();
+  assert.equal(h.ring.reason, "no cell is running");
+});
+
 test("a cell whose password is not written yet is retried, never asked without one", async () => {
   const h = harness([A]);
   h.urls.set("r/x::0", "http://127.0.0.1:57734");

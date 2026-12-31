@@ -7,13 +7,12 @@ with zero call-site changes. This module must not import from the
 package __init__ at module level -- the package __init__ imports this
 module.
 
-SEAM NOTES. ServeClient and DockerCell appear ONLY as parameter
-annotations (strings under PEP 563, never evaluated at runtime), so
-importing them directly here is correct -- the package-attr patches the
-tests set (challenge_mod.ServeClient / challenge_mod.DockerCell)
-target runtime reads that stayed in __init__ (the G0/G1 base); G5/G6
-consume the serve_client INSTANCE and the active_cell passed in, never
-the patched classes. Every other name below (the .constants nudges /
+SEAM NOTES. The drive client arrives as the harness-agnostic ``HarnessClient``
+and the adapter as ``HarnessAdapter``; the concrete opencode classes are never
+constructed here. The tests' package-attr patches (challenge_mod.ServeClient /
+challenge_mod.DockerCell) target runtime reads that stayed in the G0/G1 base
+and the harness factory; the drive consumes the client INSTANCE and the
+active_cell passed in, never the patched classes. Every other name below (the .constants nudges /
 turn-terminal reasons, the serve_client reasons and
 classifiers, LOOP_KILL_MARKER_DIRNAME, _build_truncation_evidence,
 _provider_backoff_seconds, _OpencodeRunStats)
@@ -34,7 +33,10 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from harness.adapters.opencode_harness import OpencodeHarness
+from harness.adapters.harness_factory import (
+    DEFAULT_HARNESS,
+    harness_factory_for,
+)
 from harness.compaction_driver import NOT_NEEDED, compact_if_needed
 from harness.context_budget import (
     CONTEXT_EXHAUSTED,
@@ -48,14 +50,17 @@ from harness.context_budget import (
 from harness.harness_contract import (
     HELPER_WORKING,
     HarnessAdapter,
+    HarnessClient,
     TurnSizeMissing,
 )
+from harness.harness_versions import harness_version
 from harness.helpers_gate import HelperGate
 from harness.helpers_setting import UNLIMITED, HelpersAtOnce
 from harness.helpers_watch import HelperWatch
 from harness.tool_dirs import note_tool_dirs
 from harness.serve_client import (
     COMPACTIONS_BEFORE_GRADE_WAIT_REASON,
+    INSTRUMENT_FAULT,
     LOOP_KILL_WAIT_REASON,
     REASON_LOOP_GUARD,
     REASON_MODEL_SILENT,
@@ -65,7 +70,6 @@ from harness.serve_client import (
     TERMINAL_TRANSPORT_ERROR,
     SPEND_LIMIT_WAIT_REASON,
     WORKER_DIED,
-    ServeClient,
     ServeClientError,
     classify_transport_anomaly,
     set_read_retry_observer,
@@ -192,6 +196,22 @@ def _discover_helper_ids(serve_client: Any, session_id: str) -> list[str]:
     ]
 
 
+def _connection_lost(serve_client: Any) -> bool:
+    """True when the client's own transport has ended.
+
+    A harness whose session rides one stdio RPC stream (Pi) answers this True
+    once that stream breaks; a client with no such transport (opencode's HTTP
+    serve) has no probe and is never a lost connection here.
+    """
+    probe = getattr(serve_client, "connection_lost", None)
+    if not callable(probe):
+        return False
+    try:
+        return bool(probe())
+    except Exception:  # noqa: BLE001 - a failed probe is not proof of a loss
+        return False
+
+
 def _merge_helper_ids(existing: list[str], discovered: list[str]) -> list[str]:
     """Union helper ids in first-seen order: discovery is continuous.
 
@@ -274,6 +294,76 @@ def _helper_tokens_record(metrics: Any) -> dict[str, Any] | None:
     return tokens
 
 
+def _metric_has_usage(metrics: Any) -> bool:
+    """Whether a per-helper metrics read carries any real usage.
+
+    An empty Pi transcript still yields a dict of zeros from
+    ``extract_transcript_metrics``, which says nothing about the helper's work
+    and is treated the same as a missing read.
+    """
+    if not isinstance(metrics, dict):
+        return False
+    counts = spent(metrics)
+    if any(
+        int(counts.get(key, 0) or 0) > 0
+        for key in (
+            "input_tokens",
+            "output_tokens",
+            "reasoning_tokens",
+            "cache_read_tokens",
+            "cache_write_tokens",
+        )
+    ):
+        return True
+    if int(metrics.get("turns", 0) or 0) > 0:
+        return True
+    cost = metrics.get("cost_usd")
+    return (
+        isinstance(cost, (int, float))
+        and not isinstance(cost, bool)
+        and math.isfinite(cost)
+        and cost > 0
+    )
+
+
+def _helper_own_tokens(helper: Any) -> dict[str, Any] | None:
+    """One helper's ``tokens`` record from the ``Helper``'s OWN usage fields.
+
+    Fallback for a harness whose drive client cannot meter a helper (Pi runs
+    helpers ``--no-session``; their usage lives on the ``Helper`` fields).
+    ``None`` when the harness filled none of them (opencode leaves them all
+    None), so an all-unknown dict is never emitted.
+    """
+    values = (
+        getattr(helper, "input", None),
+        getattr(helper, "output", None),
+        getattr(helper, "cache_read", None),
+        getattr(helper, "cache_write", None),
+        getattr(helper, "turns", None),
+        getattr(helper, "cost", None),
+    )
+    if all(value is None for value in values):
+        return None
+    tokens: dict[str, Any] = {
+        "input": int(getattr(helper, "input", None) or 0),
+        "output": int(getattr(helper, "output", None) or 0),
+        # Pi reports no separate reasoning tokens.
+        "reasoning": None,
+        "cache_read": int(getattr(helper, "cache_read", None) or 0),
+        "cache_write": int(getattr(helper, "cache_write", None) or 0),
+        "turns": int(getattr(helper, "turns", None) or 0),
+    }
+    cost = getattr(helper, "cost", None)
+    if (
+        isinstance(cost, (int, float))
+        and not isinstance(cost, bool)
+        and math.isfinite(cost)
+        and cost > 0
+    ):
+        tokens["cost_usd"] = float(cost)
+    return tokens
+
+
 def _emit_helper_records(
     live: Any,
     harness: Any,
@@ -298,7 +388,10 @@ def _emit_helper_records(
 
     ``tokens`` carries the helper's own transcript metrics
     (:func:`_helper_tokens_record`) when they are known, and is absent when
-    not. ``tokens_by_helper`` lets the caller hand in the per-helper map it
+    not. When the drive client cannot meter a helper (missing, unreadable, or
+    an empty zero read), the ``Helper``'s own usage fields are used instead
+    (:func:`_helper_own_tokens`) -- Pi's helpers run ``--no-session``.
+    ``tokens_by_helper`` lets the caller hand in the per-helper map it
     already read for the turn so the same helper is not metered twice; when it
     is absent (or None) the map is read here.
 
@@ -325,6 +418,15 @@ def _emit_helper_records(
                 serve_client, [h.id for h in helpers]
             )
         for h in helpers:
+            tokens = (tokens_by_helper or {}).get(h.id)
+            if not _metric_has_usage(tokens):
+                # No usable per-helper metric (missing, unreadable, or an empty
+                # zero read): use the Helper's own usage fields when the
+                # harness populated them (Pi); opencode leaves them None so
+                # its tokens_by_helper path is unchanged.
+                own = _helper_own_tokens(h)
+                if own is not None:
+                    tokens = own
             line = {
                 "cell_seq": cell_seq,
                 "session_id": lead_id,
@@ -340,7 +442,7 @@ def _emit_helper_records(
                 "ended_at": h.ended,
                 "used": h.used,
                 "size": h.size,
-                "tokens": (tokens_by_helper or {}).get(h.id),
+                "tokens": tokens,
                 "error": h.error,
             }
             if over():
@@ -528,8 +630,39 @@ def _start_helper_gate(
     return stop_event, thread
 
 
+def _default_harness_for(runner: Any, client: Any) -> HarnessAdapter:
+    """Build the adapter for the runner's selected harness over ``client``."""
+    name = getattr(runner, "_harness_name", None) or DEFAULT_HARNESS
+    version = getattr(runner, "_harness_version", None) or harness_version(name)
+    return harness_factory_for(name, model=runner.model, version=version)(client)
+
+
+def _harness_at(
+    runner: Any,
+    client: Any,
+    *,
+    harness: HarnessAdapter | None,
+    harness_factory: Callable[[Any], HarnessAdapter] | None,
+) -> HarnessAdapter:
+    """The adapter over one client snapshot; the passed harness is the fallback.
+
+    The factory is preferred so a snapshot client's memoized transcripts back
+    the adapter's reads; with no factory the drive's own harness is returned.
+    """
+    if harness_factory is not None:
+        return harness_factory(client)
+    if harness is not None:
+        return harness
+    return _default_harness_for(runner, client)
+
+
 def _watch_helpers(
-    runner: Any, serve_client: Any, session_id: str
+    runner: Any,
+    serve_client: Any,
+    session_id: str,
+    *,
+    harness: HarnessAdapter | None = None,
+    harness_factory: Callable[[Any], HarnessAdapter] | None = None,
 ) -> HelperWatch | None:
     """Keep track of the helpers for as long as one turn is waited for.
 
@@ -547,7 +680,7 @@ def _watch_helpers(
         once = serve_client.at_this_moment(ended)
         _emit_helper_records(
             getattr(runner, "_live", None),
-            runner._harness_for(once),
+            _harness_at(runner, once, harness=harness, harness_factory=harness_factory),
             session_id,
             serve_client=once,
             heartbeat=getattr(runner, "_heartbeat", None),
@@ -577,13 +710,6 @@ def _stop_helper_gate(handle: tuple[threading.Event, threading.Thread] | None) -
 
 
 class ServeMixin:
-    def _harness_for(self, serve_client: ServeClient) -> OpencodeHarness:
-        return OpencodeHarness(
-            serve_client,
-            model=self.model,
-            version=getattr(self, "_harness_version", "unknown"),
-        )
-
     def _wait_for_the_setup(
         self,
         active_cell: Any,
@@ -611,11 +737,13 @@ class ServeMixin:
             f"tool_dirs={','.join(sorted(theirs)) or 'none'}"
         )
 
-    def _run_opencode_serve(
+    def _run_serve(
         self,
         *,
         active_cell: DockerCell,
-        serve_client: ServeClient,
+        client: HarnessClient,
+        harness: HarnessAdapter | None = None,
+        harness_factory: Callable[[Any], HarnessAdapter] | None = None,
         session_id: str,
         prompt: str,
         run_label: str,
@@ -628,12 +756,12 @@ class ServeMixin:
         compaction_watermark: int | None = None,
         new_phase: bool = False,
     ) -> _OpencodeRunStats:
-        """Drive ONE scoring attempt through the persistent opencode serve.
+        """Drive ONE scoring attempt through the persistent harness serve.
 
         WO-WATCH-1F serve-drive path: enqueue the prompt via
         ``POST /api/session/{sid}/prompt``, wait for the session to go idle
         (job -> inbox -> active busy model), then meter from the persisted
-        transcript ``GET /api/session/{sid}/message`` via :func:`serve_client.metrics`.
+        transcript ``GET /api/session/{sid}/message`` via :func:`client.metrics`.
         The harness's OWN timeout path MAY call ``POST /api/session/{sid}/interrupt``
         on ITS OWN session to stop serve-side generation; the never-abort rule
         applies ONLY to the founder's passive viewer, never to the harness's
@@ -668,12 +796,14 @@ class ServeMixin:
         if kill_hook is None:
             kill_hook = active_cell.kill_worker_processes
 
-        harness = self._harness_for(serve_client)
+        harness = _harness_at(
+            self, client, harness=harness, harness_factory=harness_factory
+        )
 
         # ── THE SPEND LIMIT ─────────────────────────────────────────────────
         #
         # A run that has cost what it may gets no new message, not even a clean-up.
-        if self._spend_limit_reached(serve_client, session_id):
+        if self._spend_limit_reached(client, session_id):
             self._tell_spend_limit(
                 run_label=run_label, phase=phase, session_id=session_id
             )
@@ -803,7 +933,7 @@ class ServeMixin:
         # That is a corrupted measurement wearing the shape of a good one — worse
         # than a missing phase, which at least reads as missing.
         try:
-            baseline = serve_client.metrics(session_id)
+            baseline = client.metrics(session_id)
         except ServeClientError as exc:
             self._progress(
                 f"PROGRESS run_label={run_label} step=serve-drive phase={phase} "
@@ -831,7 +961,7 @@ class ServeMixin:
         # before the recovery nudge re-drives. Metering deltas above are
         # unaffected (they diff cumulative reads).
         try:
-            class_watermark = len(serve_client.get_messages(session_id))
+            class_watermark = len(client.get_messages(session_id))
         except ServeClientError:
             class_watermark = 0
 
@@ -910,7 +1040,7 @@ class ServeMixin:
         turn_anomaly_list: list[dict[str, Any]] = []
         killed_reason: str | None = None
         exit_code = 0
-        # Set when the transcript read fails past serve_client's transient
+        # Set when the transcript read fails past client's transient
         # retries: the harness has lost its window onto the session, so the
         # phase carries no trustworthy measurement (D-SERVE-MESSAGE-500).
         observation_lost = False
@@ -920,7 +1050,7 @@ class ServeMixin:
         m: dict[str, Any] = dict(baseline)
         while True:
             # The clean-up above and every turn that is sent again cost money too.
-            if self._spend_limit_reached(serve_client, session_id):
+            if self._spend_limit_reached(client, session_id):
                 spend_stop, idle, wait_reason = True, False, SPEND_LIMIT_WAIT_REASON
                 self._tell_spend_limit(
                     run_label=run_label, phase=phase, session_id=session_id
@@ -929,11 +1059,11 @@ class ServeMixin:
             # 1) Enqueue the prompt asynchronously. Counted first: a turn that is
             #    over before it is looked at is known by what it left behind.
             try:
-                messages_before = len(serve_client.get_messages(session_id))
+                messages_before = len(client.get_messages(session_id))
             except ServeClientError:
                 messages_before = None
             try:
-                serve_client.send_prompt(session_id, prompt_to_send)
+                client.send_prompt(session_id, prompt_to_send)
             except ServeClientError as exc:
                 self._progress(
                     f"PROGRESS run_label={run_label} step=serve-drive phase={phase} "
@@ -961,25 +1091,57 @@ class ServeMixin:
             #    clean zero-turn "ok" — unless the transcript already shows turns
             #    (a turn that raced past the busy window is metered, not voided).
             busy_grace_s = 60.0
-            went_busy = serve_client.wait_busy(
+            went_busy = client.wait_busy(
                 session_id, timeout_s=busy_grace_s, since=messages_before
             )
             # RESEARCH-HELPERS E step 2: the FAMILY wait. Discover the lead's
             # helpers ONCE for this turn; with helpers off (no children) this
             # is ``[]`` and every call below is the single-session one it was.
-            helper_ids = _discover_helper_ids(serve_client, session_id)
+            helper_ids = _discover_helper_ids(client, session_id)
             killed_reason = None
             exit_code = 0
             loop_killed_this_turn = False
             stalled_this_turn = False
             silent_this_turn = False
             if not went_busy:
+                if _connection_lost(client):
+                    # The harness's own transport (Pi's RPC stdio stream) broke
+                    # before the turn was ever observed: nothing can be read or
+                    # driven, so end the phase as an instrument fault rather
+                    # than a generic never_busy exit.
+                    live = getattr(self, "_live", None)
+                    if live is not None:
+                        live.notice(
+                            "harness",
+                            "instrument_fault",
+                            level="error",
+                            cell_seq=getattr(self, "_cell_seq", None),
+                            session_id=session_id,
+                            detail={"phase": phase, "step": "wait_busy"},
+                        )
+                    self._progress(
+                        f"PROGRESS run_label={run_label} step=serve-drive "
+                        f"phase={phase} status=instrument_fault step=wait_busy "
+                        f"session_id={session_id}"
+                    )
+                    return _OpencodeRunStats(
+                        input_tokens=0,
+                        output_tokens=0,
+                        reasoning_tokens=0,
+                        turns=0,
+                        session_id=session_id,
+                        killed_reason=INSTRUMENT_FAULT,
+                        exit_code=1,
+                        cost_usd=0.0,
+                        turn_anomalies=tuple(turn_anomaly_list),
+                        recovery_nudges=recovery_nudges,
+                    )
                 self._progress(
                     f"PROGRESS run_label={run_label} step=serve-drive phase={phase} "
                     f"status=never_busy grace_s={busy_grace_s:.0f} session_id={session_id}"
                 )
                 try:
-                    early = serve_client.metrics(session_id)
+                    early = client.metrics(session_id)
                 except ServeClientError:
                     early = None
                 dead = True
@@ -1025,21 +1187,27 @@ class ServeMixin:
                 # unchanged).
                 gate_handle = _start_helper_gate(
                     self,
-                    serve_client,
+                    client,
                     session_id,
                     run_label=run_label,
                     phase=phase,
                 )
-                helper_watch = _watch_helpers(self, serve_client, session_id)
+                helper_watch = _watch_helpers(
+                    self,
+                    client,
+                    session_id,
+                    harness=harness,
+                    harness_factory=harness_factory,
+                )
                 try:
                     while True:
                         # Everybody who has helped so far; the watch names the ones
                         # that start while the wait goes on.
                         helper_ids = _merge_helper_ids(
                             helper_ids,
-                            _discover_helper_ids(serve_client, session_id),
+                            _discover_helper_ids(client, session_id),
                         )
-                        idle, wait_reason = serve_client.wait_idle_detailed(
+                        idle, wait_reason = client.wait_idle_detailed(
                             session_id,
                             stall_timeout_s=DEFAULT_TURN_STALL_TIMEOUT_S,
                             loop_kill_marker_dir=loop_kill_marker_dir,
@@ -1060,7 +1228,7 @@ class ServeMixin:
                                 None
                                 if self.spend_limit_usd is None
                                 else lambda: self._spend_limit_reached(
-                                    serve_client, session_id
+                                    client, session_id
                                 )
                             ),
                         )
@@ -1069,7 +1237,7 @@ class ServeMixin:
                         # decide what the family is.
                         helper_ids = _merge_helper_ids(
                             helper_ids,
-                            _discover_helper_ids(serve_client, session_id),
+                            _discover_helper_ids(client, session_id),
                         )
                         # 2.7.0 TURN-END RULE (background commands). A background
                         # command outlives the lead's turn; one that ENDS wakes
@@ -1081,7 +1249,7 @@ class ServeMixin:
                         if idle and wait_reason == "idle":
                             if (
                                 self._settle_turn_end(
-                                    serve_client,
+                                    client,
                                     session_id,
                                     helper_ids,
                                     run_label=run_label,
@@ -1107,7 +1275,7 @@ class ServeMixin:
             # terminal -- write one whole-truth line per helper and tell the
             # heartbeat whether the lead is waiting. The lead's session id is
             # `session_id`; a helper's own id never stands in for it.
-            once = serve_client.at_this_moment()
+            once = client.at_this_moment()
             helper_ids = _merge_helper_ids(
                 helper_ids, _discover_helper_ids(once, session_id)
             )
@@ -1120,7 +1288,9 @@ class ServeMixin:
                 helpers_metrics, helper_tokens = _helpers_turn_metrics(once, helper_ids)
             _emit_helper_records(
                 live,
-                self._harness_for(once),
+                _harness_at(
+                    self, once, harness=harness, harness_factory=harness_factory
+                ),
                 session_id,
                 serve_client=once,
                 heartbeat=heartbeat,
@@ -1159,6 +1329,38 @@ class ServeMixin:
                 # The bound fired with no command running: the model server
                 # sent nothing. Ended the same way as a stall, classified as ours.
                 silent_this_turn = wait_reason == REASON_MODEL_SILENT
+                if wait_reason == INSTRUMENT_FAULT:
+                    # The harness's own transport (Pi's RPC stdio stream)
+                    # broke mid-turn: the session can no longer be observed or
+                    # driven, so there is nothing to abort or kill. Say so and
+                    # end the phase; the runner ends the cell.
+                    live = getattr(self, "_live", None)
+                    if live is not None:
+                        live.notice(
+                            "harness",
+                            "instrument_fault",
+                            level="error",
+                            cell_seq=getattr(self, "_cell_seq", None),
+                            session_id=session_id,
+                            detail={"phase": phase, "wait_reason": wait_reason},
+                        )
+                    self._progress(
+                        f"PROGRESS run_label={run_label} step=instrument-fault "
+                        f"phase={phase} wait_reason={wait_reason} "
+                        f"session_id={session_id}"
+                    )
+                    return _OpencodeRunStats(
+                        input_tokens=0,
+                        output_tokens=0,
+                        reasoning_tokens=0,
+                        turns=0,
+                        session_id=session_id,
+                        killed_reason=INSTRUMENT_FAULT,
+                        exit_code=1,
+                        cost_usd=0.0,
+                        turn_anomalies=tuple(turn_anomaly_list),
+                        recovery_nudges=recovery_nudges,
+                    )
                 if wait_reason == WORKER_DIED:
                     # Nothing to abort or kill: the container is gone. Say so
                     # and end the phase; the runner ends the cell.
@@ -1204,10 +1406,10 @@ class ServeMixin:
                 # (or just before the stall) is part of the family to stop too.
                 helper_ids = _merge_helper_ids(
                     helper_ids,
-                    _discover_helper_ids(serve_client, session_id),
+                    _discover_helper_ids(client, session_id),
                 )
                 self._abort_family(
-                    serve_client,
+                    client,
                     session_id,
                     helper_ids,
                     run_label=run_label,
@@ -1231,10 +1433,10 @@ class ServeMixin:
 
             # 3) Pull metrics from the persisted transcript.
             try:
-                m = serve_client.metrics(session_id)
-                m_window = serve_client.metrics(session_id, since=class_watermark)
+                m = client.metrics(session_id)
+                m_window = client.metrics(session_id, since=class_watermark)
             except ServeClientError as exc:
-                # OBSERVATION LOST (D-SERVE-MESSAGE-500). serve_client already
+                # OBSERVATION LOST (D-SERVE-MESSAGE-500). client already
                 # retried this read through every transient fault, so reaching
                 # here means the harness can no longer see the session at all.
                 #
@@ -1351,7 +1553,7 @@ class ServeMixin:
             # which no nudge and no compact can clear.
             try:
                 context_hit, context_size = context_exhausted(
-                    serve_client.get_messages(session_id), context_limit
+                    client.get_messages(session_id), context_limit
                 )
             except ServeClientError:
                 context_hit = False
@@ -1360,7 +1562,7 @@ class ServeMixin:
                 if not context_size:
                     try:
                         context_size = latest_context_tokens(
-                            serve_client.get_messages(session_id)
+                            client.get_messages(session_id)
                         )
                     except ServeClientError:
                         context_size = 0
@@ -1402,10 +1604,7 @@ class ServeMixin:
             # classify_transport_anomaly. A build-turn guard abort
             # (``agent=build``) never matches here and reaches the nudge path
             # below unchanged.
-            if (
-                serve_client.guard_killed_compactions_since(session_id, class_watermark)
-                > 0
-            ):
+            if client.guard_killed_compactions_since(session_id, class_watermark) > 0:
                 self._progress(
                     f"PROGRESS run_label={run_label} step=compaction-loop-kill "
                     f"phase={phase} session_id={session_id} action=abort"
@@ -1439,7 +1638,7 @@ class ServeMixin:
             # outcome the lead classifier produces so the recovery branch
             # below nudges, waits for service and re-drives instead of grading.
             helper_outage_id = _helper_service_refusal(
-                serve_client, helper_ids, helper_outage_watermarks
+                client, helper_ids, helper_outage_watermarks
             )
             if helper_outage_id is not None:
                 self._progress(
@@ -1497,7 +1696,7 @@ class ServeMixin:
                     # void a cell over our own cap — the exact error this
                     # classification exists to remove.
                     try:
-                        _cap_msgs = serve_client.get_messages(session_id)
+                        _cap_msgs = client.get_messages(session_id)
                     except ServeClientError as exc:
                         raise ServeTransportError(
                             f"could not read session {session_id} to classify a length "
@@ -1518,7 +1717,7 @@ class ServeMixin:
                     "reason": str(reason or ""),
                     # The step-finish reason this turn ACTUALLY ended on. The
                     # truncated class is wider here than in
-                    # TRUNCATED_STEP_FINISH_REASONS — serve_client counts
+                    # TRUNCATED_STEP_FINISH_REASONS — client counts
                     # `length` as a truncation and this file does not — so the
                     # raw reason has to travel for a consumer to tell an output
                     # cap from a dead stream. It already rode into the evidence
@@ -1710,7 +1909,7 @@ class ServeMixin:
                     # watermark — a stuck window re-trips LOUD, never
                     # silently clean.
                     try:
-                        class_watermark = len(serve_client.get_messages(session_id))
+                        class_watermark = len(client.get_messages(session_id))
                     except ServeClientError:
                         pass
                     # ── RE-DRIVE. No compaction is involved here. ─────────
@@ -1853,9 +2052,7 @@ class ServeMixin:
         # whose TUI showed 256,688 (1790258326). Maxed into the cell's peak,
         # which cell.end states: a last round that never reaches grading counts.
         try:
-            _context_msgs = serve_client.get_messages(session_id)[
-                context_peak_watermark:
-            ]
+            _context_msgs = client.get_messages(session_id)[context_peak_watermark:]
         except ServeClientError:
             _context_msgs = []
         context_peak = max_context_tokens(_context_msgs)
@@ -1891,11 +2088,13 @@ class ServeMixin:
             compactions_since_grade=compactions_seen,
         )
 
-    def _run_opencode_serve_chunked(
+    def _run_serve_chunked(
         self,
         *,
         active_cell: DockerCell,
-        serve_client: ServeClient,
+        client: HarnessClient,
+        harness: HarnessAdapter | None = None,
+        harness_factory: Callable[[Any], HarnessAdapter] | None = None,
         session_id: str,
         prompts: list[str],
         phase_index: int | None = None,
@@ -1911,7 +2110,7 @@ class ServeMixin:
         one serve session.
 
         Compaction is NOT a chunk boundary: every chunk drives through
-        :meth:`_run_opencode_serve`, which checks the end-of-turn fill against
+        :meth:`_run_serve`, which checks the end-of-turn fill against
         the compaction line at its send point. A drive is over when the session
         goes IDLE; a non-zero exit ends the whole build there and every later
         chunk is reported ``not_reached``.
@@ -1923,7 +2122,7 @@ class ServeMixin:
         deleted — prompts, scan, nudge, budget and failure reason alike.
 
         Aggregates are the sum of per-chunk deltas (the per-phase metering in
-        :meth:`_run_opencode_serve` is delta-true).
+        :meth:`_run_serve` is delta-true).
 
         ``phase_index`` names the phase from the pack, not from the chunk's
         position in ``prompts``: a caller driving ONE phase per call passes its
@@ -1937,7 +2136,7 @@ class ServeMixin:
 
         ``phase_label`` is the structured identity for that same phase
         (:func:`harness.prompt_pack.phase_label`). There is no emit here: every
-        chunk drives through :meth:`_run_opencode_serve`, so the label rides the
+        chunk drives through :meth:`_run_serve`, so the label rides the
         one ``phase.start`` each drive publishes and every heartbeat after it.
         """
         sum_input = 0
@@ -2010,9 +2209,11 @@ class ServeMixin:
             nonlocal sum_cache_read, sum_cache_write
             nonlocal sum_recovery_nudges, sum_guard_aborted, sum_finalize_timeouts
             nonlocal sum_observation_lost
-            stats = self._run_opencode_serve(
+            stats = self._run_serve(
                 active_cell=active_cell,
-                serve_client=serve_client,
+                client=client,
+                harness=harness,
+                harness_factory=harness_factory,
                 session_id=session_id,
                 prompt=prompt,
                 run_label=run_label,
@@ -2119,6 +2320,8 @@ class ServeMixin:
             chunk_reports.append(report)
             if stats.killed_reason == WORKER_DIED:
                 return _aggregate(exit_code=1, killed_reason=WORKER_DIED)
+            if stats.killed_reason == INSTRUMENT_FAULT:
+                return _aggregate(exit_code=1, killed_reason=INSTRUMENT_FAULT)
             if stats.context_exhausted:
                 # The build stops where it ran out of room: no compaction, no
                 # next chunk. The runner ends the cell as CONTEXT EXHAUSTED.
@@ -2208,7 +2411,7 @@ class ServeMixin:
 
     def _settle_turn_end(
         self,
-        serve_client: ServeClient,
+        serve_client: HarnessClient,
         session_id: str,
         helper_ids: list[str],
         *,
@@ -2311,7 +2514,7 @@ class ServeMixin:
 
     def _end_background_command(
         self,
-        serve_client: ServeClient,
+        serve_client: HarnessClient,
         job: dict[str, Any],
         *,
         run_label: str,
@@ -2354,7 +2557,7 @@ class ServeMixin:
 
     def _abort_family(
         self,
-        serve_client: ServeClient,
+        serve_client: HarnessClient,
         session_id: str,
         helper_ids: list[str],
         *,

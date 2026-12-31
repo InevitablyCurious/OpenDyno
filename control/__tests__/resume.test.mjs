@@ -113,6 +113,13 @@ test("RESUME: a source cell matching the current pin succeeds", async () => {
   assert.equal(out.resume.phase, 4);
 });
 
+test("RESUME: a source cell recorded on a different harness is refused", async () => {
+  const { runs, rel } = runsWithCheckpoint({ build_phase: 4 }, { harness: "pi@1.12.0" });
+  const out = await resolveResume({ checkpoint: rel }, { runsRoot: runs, devPause: true, harness: "opencode" });
+  assert.equal(out.refused?.code, "resume_older_opencode");
+  assert.match(out.refused?.reason, /a different opencode or version/);
+});
+
 test("RESUME: bound into the token and stated in the restatement", () => {
   const base = { card: CARD, compact: "70", devPause: true };
   const resume = { rel: "backups/x/cp-01", phase: 4 };

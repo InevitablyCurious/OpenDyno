@@ -31,7 +31,7 @@ import {
   createAgentEventSink,
 } from "./agent-events.mjs";
 import { EventRing } from "./events.mjs";
-import { cellDirForRun, cellSessionId, cellServeUrl, logPathForRunDir } from "./runstate.mjs";
+import { cellDirForRun, cellHasScreen, cellHelperView, cellSessionId, cellServeUrl, logPathForRunDir } from "./runstate.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 // LI-14 phase 1 moved the shared singletons to state.mjs and the non-route
@@ -219,7 +219,7 @@ test("BACKEND FEED: both halves resolve for a past run via readBackendFeed", asy
     mkdirSync(cellDir, { recursive: true });
     writeFileSync(
       join(cellDir, "live.jsonl"),
-      J({ ts: 1000, kind: "cell.start", event: "cell.start" }) +
+      J({ ts: 1000, kind: "cell.start", event: "cell.start", session_id: "ses_1", helper_view: "screen" }) +
         J({ ts: 1001, kind: "gate.result", id: "g1", status: "pass", phase: "build" }),
     );
     writeFileSync(
@@ -236,6 +236,11 @@ test("BACKEND FEED: both halves resolve for a past run via readBackendFeed", asy
     assert.equal(feed.sources.live.attached, true);
     assert.equal(feed.sources.notices.attached, true);
     assert.ok(feed.rows.some((r) => r.kind === "cell.start"), "the live half is present");
+    assert.equal(
+      feed.rows.find((r) => r.kind === "cell.start").detail.helper_view,
+      "screen",
+      "cell.start helper_view is lifted into the row detail",
+    );
     assert.ok(feed.rows.some((r) => r.kind === "notice"), "the notices half is present");
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -327,14 +332,22 @@ test("CELL SCOPE: cellServeUrl reads the serve_url from the cell's own cell.star
     assert.equal(await cellServeUrl(root, CELL_RUN_DIR, 9), null, "a cell that never ran resolves to null");
 
     // A cell.start without serve_url resolves to null, never a guess at a
-    // neighboring cell's port.
+    // neighboring cell's port. Its helper_view "none" says there is no screen.
     const bare = join(root, CELL_RUN_DIR, "variantA", "cell-0002");
     mkdirSync(bare, { recursive: true });
     writeFileSync(
       join(bare, "live.jsonl"),
-      `${JSON.stringify({ v: 1, ts: 1, kind: "cell.start", session_id: "ses_C", cell_seq: 2 })}\n`,
+      `${JSON.stringify({ v: 1, ts: 1, kind: "cell.start", session_id: "ses_C", cell_seq: 2, helper_view: "none" })}\n`,
     );
     assert.equal(await cellServeUrl(root, CELL_RUN_DIR, 2), null);
+    assert.equal(await cellHelperView(root, CELL_RUN_DIR, 2), "none");
+    assert.equal(await cellHasScreen(root, CELL_RUN_DIR, 2), false);
+    assert.equal(
+      await cellHelperView(root, CELL_RUN_DIR, 0),
+      "screen",
+      "absent helper_view defaults to opencode's screen",
+    );
+    assert.equal(await cellHasScreen(root, CELL_RUN_DIR, 0), true);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

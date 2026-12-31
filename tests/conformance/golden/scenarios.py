@@ -461,7 +461,7 @@ def _part_a_watch_execution_events(
 
 def _patch_part_a_drive_capture(patcher: Any, state: Any) -> None:
     """Record each drive's stats + transcript summary and the grade time."""
-    real_drive = state.runner._run_opencode_serve
+    real_drive = state.runner._run_serve
 
     def _wrapped(**kwargs: Any) -> Any:
         started = time.time()
@@ -510,7 +510,7 @@ def _patch_part_a_drive_capture(patcher: Any, state: Any) -> None:
         )
         return stats
 
-    patcher.setattr(state.runner, "_run_opencode_serve", _wrapped)
+    patcher.setattr(state.runner, "_run_serve", _wrapped)
     real_grader = state.grader
 
     def _grade(**kwargs: Any) -> Any:

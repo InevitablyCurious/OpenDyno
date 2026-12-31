@@ -9,7 +9,7 @@ against the scripted pretend model, and returns a result dict
   command and then hangs mid-answer; the real ``ChallengeRunner._abort_family``
   stop path aborts the session (capturing the shell pid first and handing it to
   the kill seam), the recorded pid is verified dead, and a fresh prompt on the
-  SAME session is driven through ``ChallengeRunner._run_opencode_serve``.
+  SAME session is driven through ``ChallengeRunner._run_serve``.
 * O3 (answer cut at the output limit) runs the golden capture scenario
   ``part-a-o3-cap-cutoff-always`` (every answer finishes ``length`` at 32000).
 * O8 (background command taking ~20 s) runs ``part-a-o8-background-20s``.
@@ -279,9 +279,9 @@ def row_o2() -> dict[str, Any]:
                 ]
             )
             chat_before = model.request_count(chat=True)
-            resume_stats = runner._run_opencode_serve(
+            resume_stats = runner._run_serve(
                 active_cell=cell,
-                serve_client=client,
+                client=client,
                 session_id=sid,
                 prompt="Continue after the stop.",
                 run_label="part-a-o2",

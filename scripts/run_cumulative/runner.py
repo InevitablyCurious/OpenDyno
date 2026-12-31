@@ -20,6 +20,8 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from harness.adapters.challenge import ERROR_CAP_PER_TYPE, ErrorCapExceeded
+from harness.adapters.harness_factory import resolve_harness
+from harness.agent_events import AGENT_EVENTS_FILENAME
 from harness.benv import load_bench_env
 from harness.compact_setting import resolve_compact_above
 from harness.compaction_rule import OFF, line_text
@@ -43,6 +45,7 @@ from harness.egress import (
     model_upstream,
     worker_model_base_url,
 )
+from harness.harness_statement import harness_statement
 from harness.helpers_setting import HelpersAtOnce, resolve_helpers_setting
 from harness.model_card import (
     CARD_FILENAME,
@@ -58,6 +61,7 @@ from harness.setup import SetupInfo, SetupInUse
 from harness.setup_image import copy_setup, ensure_setup_image, setup_digest
 
 from .cost_from_disk import derive_cost_from_disk, derive_cost_meta
+from .cost_from_pi import derive_cost_from_pi, derive_cost_meta_pi
 from .paths import (
     DEFAULT_PROXY_RUNS_DIR,
     GATE_ROSTER_TIMEOUT_S,
@@ -197,8 +201,29 @@ def _priced(phases: dict[str, Any], card: ModelCard | None) -> dict[str, Any]:
     return out
 
 
+def _session_export_of(harness: str | None, card: ModelCard | None) -> str:
+    """The selected harness's session-export shape: ``"jsonl"`` vs ``"database"``.
+
+    The bill is read from the harness's OWN on-disk session record, and its
+    ``HarnessStatement.session_export`` capability flag says what shape that
+    record is (Pi: JSONL transcript; opencode: SQLite session DB). The harness
+    name goes through the factory so the proven-version registry and the
+    no-setup default are honored here exactly as at launch.
+    """
+    statement = harness_statement(
+        resolve_harness(harness),
+        model=None if card is None else card.full_name,
+    )
+    return statement.session_export
+
+
 def _cost_record(
-    *, outcome: str, run_dir: Path, void: dict[str, Any], card: ModelCard | None
+    *,
+    outcome: str,
+    run_dir: Path,
+    void: dict[str, Any],
+    card: ModelCard | None,
+    harness: str | None = None,
 ) -> dict[str, Any]:
     """Assemble the per-cell cost.json body from what landed ON DISK.
 
@@ -229,9 +254,18 @@ def _cost_record(
     The void verdict is passed IN rather than computed here: it reads the
     adapter result when a cell finished, and that judgment belongs to
     ``_void_for``, not to the cost ledger.
+
+    TWO READERS, ONE CONTRACT. The session record a harness leaves on disk is
+    Pi's JSONL transcript for a ``jsonl`` session export and opencode's SQLite DB
+    for a ``database`` one; the selected harness's ``session_export`` capability
+    flag picks the reader, and both return the same phases/meta shape.
     """
-    derived = derive_cost_from_disk(run_dir)
-    meta = derive_cost_meta(run_dir)
+    if _session_export_of(harness, card) == "jsonl":
+        derived = derive_cost_from_pi(run_dir)
+        meta = derive_cost_meta_pi(run_dir)
+    else:
+        derived = derive_cost_from_disk(run_dir)
+        meta = derive_cost_meta(run_dir)
     phases = _priced(derived["phases"], card)
     return {
         "schema_version": 2,
@@ -252,7 +286,12 @@ def _cost_record(
 
 
 def _write_cost_json(
-    run_dir: Path, *, outcome: str, result: Any, card: ModelCard | None
+    run_dir: Path,
+    *,
+    outcome: str,
+    result: Any,
+    card: ModelCard | None,
+    harness: str | None = None,
 ) -> None:
     """Write this cell's ``cost.json``. NEVER raises, never alters the run.
 
@@ -275,7 +314,9 @@ def _write_cost_json(
     """
     try:
         void = _void_for(outcome, result)
-        record = _cost_record(outcome=outcome, run_dir=run_dir, void=void, card=card)
+        record = _cost_record(
+            outcome=outcome, run_dir=run_dir, void=void, card=card, harness=harness
+        )
         run_dir.mkdir(parents=True, exist_ok=True)
         tmp = run_dir / f"{COST_FILENAME}.{os.getpid()}.tmp"
         tmp.write_text(
@@ -444,6 +485,7 @@ class RealSessionRunner:
         repo_root: Path,
         card: ModelCard,
         setup: SetupInfo | None = None,
+        harness: str | None = None,
         spend_limit_usd: float | None = None,
         run_manifest_base_path: str | None = None,
         seed: int | None = None,
@@ -463,6 +505,10 @@ class RealSessionRunner:
         # The run's model: its endpoint, size and prices, and the key it wants.
         self._card = card
         self._setup = setup
+        # The harness the run drives (resolved by the campaign layer; the
+        # setup's harness wins over the requested name). None lets the adapter
+        # resolve the no-setup default.
+        self._harness = harness
         # Dollars this run may cost; None = no limit.
         self._spend_limit_usd = spend_limit_usd
         # The compaction line, as resolved at launch (BENCH_COMPACT_ABOVE, or
@@ -1305,6 +1351,8 @@ class RealSessionRunner:
             "work_root": state.run_dir,
             "model": session.model,
             "variant": session.variant,
+            # The harness the run drives, selected at launch (setup wins).
+            "harness": getattr(self, "_harness", None),
             # The cell has no internet route: it calls its models through its own
             # egress sidecar, whose name derives from THIS cell's identity.
             "base_urls": base_urls,
@@ -1334,6 +1382,15 @@ class RealSessionRunner:
             # the cell fingerprint, so it stays threaded through.
             "source_commit": self._current_git_head(getattr(self, "_repo_root", None)),
         }
+        # The run-level agent-events.jsonl (the campaign home, exactly where
+        # control/agent-events.mjs::agentEventsPath(runsRoot, runDir) points).
+        # A harness with its own event stream writes its neutral rows there; a
+        # harness fed by control's SSE ignores the path.
+        runs_dir = getattr(self, "_runs_dir", None)
+        if runs_dir is not None:
+            runner_kwargs["agent_events_path"] = str(
+                Path(runs_dir) / AGENT_EVENTS_FILENAME
+            )
         if max_steps_per_attempt is not None:
             runner_kwargs["max_steps_per_attempt"] = max_steps_per_attempt
         if setup is not None:
@@ -1461,6 +1518,9 @@ class RealSessionRunner:
                 outcome=outcome,
                 result=result,
                 card=getattr(self, "_card", None),
+                # The harness's session-export shape picks the cost reader
+                # (Pi's JSONL transcript vs opencode's SQLite DB).
+                harness=getattr(self, "_harness", None),
             )
 
 
@@ -1512,6 +1572,10 @@ def _build_real_runner(
         repo_root=repo_root,
         card=card,
         setup=setup,
+        harness=resolve_harness(
+            getattr(args, "harness", None),
+            setup_harness=setup.harness if setup is not None else None,
+        ),
         spend_limit_usd=getattr(args, "spend_limit", None),
         run_manifest_base_path=str(layout.manifest_path),
         seed=int(args.seed),

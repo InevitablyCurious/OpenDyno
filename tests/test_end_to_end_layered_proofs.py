@@ -35,7 +35,7 @@ over ``/gates`` file by file (harness/grader_run.py). That overlay is what lets
 today's grader grade inside an image built earlier; without it this file would
 be asserting against whatever bytes the image was built from.
 
-FAKED: the MODEL, and nothing downstream of it. ``_run_opencode_serve`` is
+FAKED: the MODEL, and nothing downstream of it. ``_run_serve`` is
 WRAPPED, not replaced: the wrapper copies the phase's files into the worktree
 and then hands the call to the REAL drive over the shared hermetic serve client
 (tests/_serve_drive_fakes.py), so the ``phase.start`` records and the per-phase
@@ -318,7 +318,7 @@ def _drive_cell(
     """One whole cell over ``source``: real grader, faked model.
 
     THE DRIVE IS WRAPPED, NEVER REPLACED, and that is load-bearing: ``phase.start``
-    is emitted in exactly one place — the body of ``_run_opencode_serve``
+    is emitted in exactly one place — the body of ``_run_serve``
     (harness/adapters/challenge/serve.py) — so replacing that method would leave
     the label assertions in proof A nothing to read. The wrapper writes the
     phase's files and then hands the call to the REAL drive over the shared
@@ -360,7 +360,7 @@ def _drive_cell(
 
     run_dir = tmp_path / run_label
     worktree = run_dir / "worktree"
-    real_drive = runner._run_opencode_serve
+    real_drive = runner._run_serve
     drives: list[str] = []
     told: dict[str, str] = {}
 
@@ -389,7 +389,7 @@ def _drive_cell(
             spend_limit_reached=True,
         )
 
-    monkeypatch.setattr(runner, "_run_opencode_serve", _drive)
+    monkeypatch.setattr(runner, "_run_serve", _drive)
     if pauses is not None:
 
         def _release(**kwargs: Any) -> float:

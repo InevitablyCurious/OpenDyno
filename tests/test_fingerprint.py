@@ -21,7 +21,7 @@ from harness import container_images
 from harness.adapters import challenge
 from harness.adapters.challenge import ChallengeRunner
 from harness.adapters.challenge import runner as runner_mod
-from harness.adapters.docker_worker import WORKER_IMAGE, ImageFingerprint
+from harness.adapters.docker_worker import ImageFingerprint
 from harness.fingerprint import (
     FILENAME,
     GRADER_EXCLUDED,
@@ -129,7 +129,10 @@ class Place:
             **{"reasoning_effort": None, "_compact_line": 70, "_helpers": 3},
             **{"max_steps_per_attempt": None, "_source_commit": "c1"},
             **{"spend_limit_usd": None, "pause_after_grade": False},
+            **{"_harness_name": "opencode"},
         }
+        self.run: Any = None
+        self.asked_images: list[str] = []
 
     def write(self, rel: str, text: str) -> None:
         (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -141,22 +144,34 @@ class Place:
     def another_version(self, version: str) -> None:
         recipe = container_images.harness_source_digest("opencode", "2.7.0")
         self.set("harness_source_digest", lambda *_: recipe)
-        self.set("OPENCODE_VERSION", version)
+        self.set("harness_version", lambda _harness: version)
 
     def record(self) -> dict[str, Any]:
         """What the runner itself writes down when a run starts."""
         lead, helper = ModelCard.from_dict(self.lead), ModelCard.from_dict(self.helper)
         use_cards(lead, [helper], {"gather": helper.full_name})
-        programs = {self.tools.image if self.tools else WORKER_IMAGE: self.agent}
-        self._patch.setattr(
-            challenge, "programs_of", lambda image: programs.get(image, self.grader)
-        )
+        if self.tools:
+            agent_image = self.tools.image
+        else:
+            harness_name = self.said.get("_harness_name", "opencode")
+            agent_image = runner_mod.harness_image_name(
+                harness_name, runner_mod.harness_version(harness_name)
+            )
+        programs = {agent_image: self.agent}
+        self.asked_images = []
+
+        def _programs_of(image: str) -> list[str]:
+            self.asked_images.append(image)
+            return programs.get(image, self.grader)
+
+        self._patch.setattr(challenge, "programs_of", _programs_of)
         built = ImageFingerprint(**self.built)
         self._patch.setattr(challenge, "worker_image_fingerprint", lambda _image: built)
         run = object.__new__(ChallengeRunner)
         run.__dict__.update(self.said, model=lead.full_name, _setup=self.tools)
         run.__dict__.update(_repo_root=self.root)
         run.task_dir = self.root / "task" / "backgammon"
+        self.run = run
         run._record_what_it_runs_on(self.root, built)
         return json.loads((self.root / FILENAME).read_text())
 
@@ -297,6 +312,40 @@ def test_the_notes_say_what_doesnt_count(place: Place) -> None:
     # Which program differs, for whoever wants to know.
     assert (place.root / "programs-agent.txt").read_text() == "node 22\nnpm a 1\n"
     assert (place.root / "programs-grader.txt").read_text() == "node 22\nnpm b 1\n"
+
+
+def test_a_pi_run_records_its_own_harness_version_and_programs_image(
+    place: Place,
+) -> None:
+    place.said["_harness_name"] = "pi"
+    place.tools = None
+    values = place.record()["values"]
+    assert values["harness"] == "pi@1.12.0"
+    assert values["worker_source_digest"] == container_images.harness_source_digest(
+        "pi", "1.12.0"
+    )
+    assert values["helpers"] == {"at_once": 3, "levels": 1}
+    assert place.asked_images[0] == container_images.harness_image_name("pi", "1.12.0")
+
+
+def test_opencode_records_its_two_helper_levels(place: Place) -> None:
+    values = place.record()["values"]
+    assert values["harness"] == "opencode@2.7.0"
+    assert values["helpers"]["levels"] == 2
+
+
+def test_pi_unlimited_helpers_record_the_at_once_cap(place: Place) -> None:
+    place.said["_harness_name"] = "pi"
+    place.said["_helpers"] = "unlimited"
+    values = place.record()["values"]
+    assert values["helpers"] == {"at_once": 3, "levels": 1}
+    assert place.run._helpers == "unlimited", "the runner's own setting is unchanged"
+
+
+def test_opencode_unlimited_helpers_stay_unlimited(place: Place) -> None:
+    place.said["_helpers"] = "unlimited"
+    values = place.record()["values"]
+    assert values["helpers"] == {"at_once": "unlimited", "levels": 2}
 
 
 def test_the_code_is_made_of_exactly_these_names(place: Place) -> None:

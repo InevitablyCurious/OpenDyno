@@ -56,9 +56,9 @@ def test_serve_drive_loop_guard_kill_recovers_with_anti_repetition_nudge(
     ]
     cell = _FakeCell()
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_loop",
         prompt="fix the gates",
         run_label="cell-loop",
@@ -110,9 +110,9 @@ def test_serve_drive_recovered_loop_kill_stale_error_not_reclassified(
     ]
     cell = _FakeCell()
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_loop_stale",
         prompt="fix the gates",
         run_label="cell-loop-stale",
@@ -168,9 +168,9 @@ def test_serve_drive_ignores_an_unknown_session_marker(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_healthy",
         prompt="fix the gates",
         run_label="cell-unknown-marker",
@@ -213,9 +213,9 @@ def test_serve_drive_consumes_the_marker_so_the_redrive_survives(
         marker_dir, "ses_marker", ts_ms=int(time.time() * 1000) + 60_000
     )
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_marker",
         prompt="fix the gates",
         run_label="cell-marker-consume",
@@ -271,9 +271,9 @@ def test_serve_drive_marker_backed_loop_kill_recovers_as_guard_abort(
         marker_dir, "ses_marker", ts_ms=int(time.time() * 1000) + 60_000
     )
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_marker",
         prompt="fix the gates",
         run_label="cell-marker",
@@ -330,9 +330,9 @@ def test_serve_drive_stalled_turn_recovers_with_a_recovery_nudge(
     ]
     cell = _FakeCell()
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_stall_recover",
         prompt="build the game",
         run_label="cell-stall-recover",
@@ -373,9 +373,9 @@ def test_serve_drive_stall_with_empty_marker_dir_still_recovers(
     cell = _FakeCell()
     cell.config.worktree = str(worktree)
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_stall_nomarker",
         prompt="p",
         run_label="cell-stall-nomarker",
@@ -423,17 +423,17 @@ def test_serve_drive_stale_loop_error_from_prior_phase_not_reclassified(
     ]
     cell = _FakeCell()
 
-    first = runner._run_opencode_serve(
+    first = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_stale_phase",
         prompt="chunk one",
         run_label="cell-stale-phase",
         phase="initial-chunk-1",
     )
-    second = runner._run_opencode_serve(
+    second = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_stale_phase",
         prompt="chunk two",
         run_label="cell-stale-phase",
@@ -480,9 +480,9 @@ def test_serve_drive_loop_guard_nudges_recover_well_past_the_old_budget(
     ]
     cell = _FakeCell()
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_loop_x",
         prompt="fix the gates",
         run_label="cell-loop-x",
@@ -530,9 +530,9 @@ def test_serve_drive_recovery_budget_exhaustion_fails_closed(
     ]
     cell = _FakeCell()
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_loop_exhaust",
         prompt="fix the gates",
         run_label="cell-loop-exhaust",
@@ -581,9 +581,9 @@ def test_serve_drive_nudges_never_inflate_scoring_turns(
     ]
     cell = _FakeCell()
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_noinflate",
         prompt="fix the gates",
         run_label="cell-noinflate",
@@ -663,9 +663,9 @@ def test_serve_drive_provider_outage_is_recovered_not_scored(tmp_path: Path) -> 
     ]
     cell = _FakeCell()
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_provider",
         prompt="fix the failures",
         run_label="cell-provider",
@@ -709,9 +709,9 @@ def test_serve_drive_loop_recovery_zero_delta_stays_loud(tmp_path: Path) -> None
     ]
     cell = _FakeCell()
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_loop_silent",
         prompt="fix the gates",
         run_label="cell-loop-silent",
@@ -758,9 +758,9 @@ def test_chunked_pass_loop_guard_recovery_inside_chunk(tmp_path: Path) -> None:
     ]
     cell = _FakeCell()
 
-    stats = runner._run_opencode_serve_chunked(
+    stats = runner._run_serve_chunked(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_chunk_loop",
         prompts=["CHUNK ONE", "CHUNK TWO"],
         run_label="cell-chunk-loop",
@@ -804,9 +804,9 @@ def test_serve_drive_finalize_timeout_recovers_with_resume_nudge(
     ]
     cell = _FakeCell()
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_fin",
         prompt="fix the gates",
         run_label="cell-fin",
@@ -865,9 +865,9 @@ def test_serve_drive_finalize_timeout_burst_recovers_within_budget(
     ]
     cell = _FakeCell()
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_fin_x",
         prompt="fix the gates",
         run_label="cell-fin-x",
@@ -941,9 +941,9 @@ def test_serve_drive_model_silence_is_ours_and_gets_the_connection_line(
     ]
     cell = _FakeCell()
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_silent",
         prompt="build the game",
         run_label="cell-silent",

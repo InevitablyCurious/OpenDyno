@@ -122,9 +122,14 @@ function priceLine({ price }) {
 }
 
 /** What a start will do, in words, composed here so the words read are the words acted on. */
-export function restatement({ card, harness, setup = null, spendLimit = null, compact = "off", helpers = "off", devPause = false, resume = null }) {
+export function restatement({ card, harness, setup = null, spendLimit = null, compact = "off", helpers = "off", helpersAtOnce = null, devPause = false, resume = null }) {
   // Whose model isn't the lead's: that is what a setup saves money with.
   const own = Object.entries(setup?.agents ?? {}).filter(([, model]) => model !== `${card.provider}/${card.model}`);
+  // "unlimited" means the harness's own limit, when it states one.
+  const harnessName = harness ? `${harness[0].toUpperCase()}${harness.slice(1)}` : harness;
+  const unlimited = Number.isFinite(helpersAtOnce)
+    ? `helpers: as many at once as the agent starts (${harnessName}'s own limit: ${helpersAtOnce})`
+    : "helpers: as many at once as the agent starts";
   return [
     `model: ${card.model} from ${card.provider_name} (${card.base_url})`,
     `context: ${card.context.toLocaleString("en-US")} tokens`,
@@ -136,7 +141,7 @@ export function restatement({ card, harness, setup = null, spendLimit = null, co
     compact === "off"
       ? "clean-up: off, the context is never compacted by OpenDyno"
       : `clean-up: before every new step, and inside a step once the context is more than ${compact}% full`,
-    { off: "helpers: off, the agent works alone", unlimited: "helpers: as many at once as the agent starts" }[helpers] ?? `helpers: up to ${helpers} at once`,
+    { off: "helpers: off, the agent works alone", unlimited }[helpers] ?? `helpers: up to ${helpers} at once`,
     ...(devPause ? ["dev mode is on: the run stops after every grade until you release it"] : []),
     ...(resume ? [`starts from the save ${resume.rel} at step ${resume.phase}, so its result doesn't count`] : []),
   ].join("\n");

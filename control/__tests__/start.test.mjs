@@ -14,7 +14,15 @@ const PYTHON = `#!/bin/sh
 case "$1" in
   *bench_compact_setting.py) cat > "$SPY/compact-card.json"; if [ -n "$COMPACT_ANSWER" ]; then echo "$COMPACT_ANSWER"; else echo '{"ok":true,"off":false,"pct":70}'; fi ;;
   *check_setup.py) shift; case "$1" in --*) exec "$REAL_PY" "$REPO/scripts/check_setup.py" --root "$HOME" "$@" ;; *) exec "$NODE" "$HOME/check.mjs" "$@" ;; esac ;;
-  *bench_helpers_setting.py) cat > /dev/null; case "$*" in *--setup-has-helpers*) usual=unlimited ;; *) usual=off ;; esac; case "\${BENCH_HELPERS:-$usual}" in off) echo '{"ok":true,"off":true,"value":null}' ;; *) echo "{\\"ok\\":true,\\"off\\":false,\\"value\\":\\"\${BENCH_HELPERS:-$usual}\\"}" ;; esac ;;
+  *bench_helpers_setting.py)
+    cat > /dev/null; case "$*" in *--setup-has-helpers*) usual=unlimited ;; *) usual=off ;; esac
+    asked=\${BENCH_HELPERS:-$usual}; hfield=""; blocked=""
+    case "$*" in *"--harness pi"*)
+      hfield=',"harness":{"name":"pi","helpers_at_once":3}'
+      if [ "$asked" = 4 ]; then blocked=',"blocked":true,"refusals":[{"item":"helpers","message":"pi allows at most 3 helpers at once, and the start asks for 4"}]'; fi ;;
+    esac
+    if [ "$asked" = off ]; then printf '{"ok":true,"off":true,"value":null%s%s}\\n' "$hfield" "$blocked"
+    else printf '{"ok":true,"off":false,"value":"%s"%s%s}\\n' "$asked" "$hfield" "$blocked"; fi ;;
   *run_cumulative.py)
     n=$(ls "$SPY" | grep -c argv); for a in "$@"; do echo "$a"; done > "$SPY/argv-$n"; env | grep ^BENCH_ | sort > "$SPY/env-$n"
     [ -n "$DIES" ] && { echo "$DIES" >&2; exit 2; }
@@ -62,8 +70,11 @@ before(async () => {
   spy = join(root, "spy");
   mkdirSync(spy);
   mkdirSync(join(root, "config"));
+  mkdirSync(join(root, "harness"));
   mkdirSync(join(root, "runs"));
   cpSync(join(BENCH, "config", "providers.json"), join(root, "config", "providers.json"));
+  // The start gate reads the proven harnesses from the registry under the bench root.
+  cpSync(join(BENCH, "harness", "harness_versions.py"), join(root, "harness", "harness_versions.py"));
   writeFileSync(join(root, "fakepy"), PYTHON, { mode: 0o755 });
   writeFileSync(join(root, "check.mjs"), CHECK);
   provider = createServer((req, res) => res.end(JSON.stringify({ data: [
@@ -104,6 +115,7 @@ test("a custom API: preview says what will happen, the start does exactly that",
     join(root, "scripts", "run_cumulative.py"),
     "--manifest", join(dir, "manifest.json"),
     "--model-card", join(dir, "model-card.json"),
+    "--harness", "opencode",
     "--spend-limit", "20",
     "run", "--variant", "a",
   ]);
@@ -175,7 +187,7 @@ test("refusals: each says in words what is wrong, and nothing is left behind", a
     [{ model: custom({ key: "MY_KEY" }) }, "key_missing", /MY_KEY is not set yet/],
     [{ model: custom(), spend_limit: 5 }, "spend_limit", /needs the price of qwen3\.6:35b/],
     [{ model: custom(priced), spend_limit: "a lot" }, "spend_limit", /dollars above 0/],
-    [{ model: custom(), harness: "pi" }, "harness_unknown", /can't be used yet/],
+    [{ model: custom(), harness: "hermes" }, "harness_unknown", /can't be used yet/],
     [{ model: custom(), helpers: 9 }, "helpers", /from 1 to 8, unlimited, or off/],
     [{ model: custom(), helpers: "many" }, "helpers", /from 1 to 8, unlimited, or off/],
     [{ model: custom(), tools: "~/my-loop" }, "setup_problem", /name one folder in setups/],
@@ -306,4 +318,39 @@ test("a setup that doesn't fit: each reason in words, on the list and at the sta
   }
   assert.match((await listed("half")).problem, /install\.sh is missing/);
   assert.equal((await listed("examples")), undefined);
+});
+
+test("a Pi setup runs on harness pi, and an opencode setup is refused on harness pi", async () => {
+  await post("/api/keys", { name: "TEST_API_KEY", key: "sk-x" });
+  setup("my-pi", "GATHER_MODEL=test-router/big/model\nIMPLEMENT_MODEL=test-router/big/model\n", "pi");
+  const body = { model: custom(priced), tools: "my-pi", harness: "pi", spend_limit: 5 };
+  const seen = await post("/api/run/preview", body);
+  assert.equal(seen.ok, true, JSON.stringify(seen));
+  assert.match(seen.restatement, /harness: pi/);
+  await checked("my-pi");
+  const went = await start(body);
+  assert.equal(went.ok, true, JSON.stringify(went));
+  // An opencode setup cannot start on harness pi.
+  setup("my-oc", "GATHER_MODEL=test-router/big/model\n");
+  const bad = await post("/api/run/preview", { model: custom(), tools: "my-oc", harness: "pi" });
+  assert.equal(bad.code, "setup_harness");
+  assert.match(bad.reason, /made for opencode, and this start is on pi/);
+});
+
+test("a harness with its own helpers cap: unlimited names that limit in the preview", async () => {
+  const body = { model: custom(), harness: "pi", helpers: "unlimited" };
+  const seen = await post("/api/run/preview", body);
+  assert.equal(seen.ok, true, JSON.stringify(seen));
+  assert.match(seen.restatement, /^helpers: as many at once as the agent starts \(Pi's own limit: 3\)$/m);
+});
+
+test("a Pi start above its helpers cap is refused by name", async () => {
+  const body = { model: custom(), harness: "pi", helpers: 4 };
+  const seen = await post("/api/run/preview", body);
+  assert.equal(seen.ok, true, JSON.stringify(seen));
+  assert.match(seen.refusals[0].message, /allows at most 3 helpers at once/);
+  const out = await post("/api/run/start", { ...body, confirm: seen.token });
+  assert.equal(out.ok, false);
+  assert.equal(out.code, "harness_capability_missing");
+  assert.match(out.reason, /allows at most 3 helpers at once/);
 });

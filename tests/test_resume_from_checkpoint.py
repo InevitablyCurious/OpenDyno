@@ -31,6 +31,7 @@ from harness.checkpoint import (
     seed_worktree_from_checkpoint,
 )
 from harness.prompt_pack import PromptPack
+from harness.setup import SetupInUse
 from tests.test_challenge_cell_loop import TASK_DIR, _patch_fake_docker, _stats
 from tests.test_layered_sequence import _L1_PROBLEM, _PASS, L1_CHECK, _roster
 
@@ -168,7 +169,7 @@ def test_a_resumed_cell_starts_at_its_checkpoints_grade(
             }
         return dict(_PASS)
 
-    monkeypatch.setattr(runner, "_run_opencode_serve", _fake_opencode)
+    monkeypatch.setattr(runner, "_run_serve", _fake_opencode)
     monkeypatch.setattr(runner, "_run_gate_report", _fake_gate)
     monkeypatch.setattr(runner, "_run_operator_pause", lambda **_: 0.0)
 
@@ -238,7 +239,7 @@ def test_a_backend_phase_checkpoint_resumes_to_its_grade(
             }
         return dict(_PASS)
 
-    monkeypatch.setattr(runner, "_run_opencode_serve", _fake_opencode)
+    monkeypatch.setattr(runner, "_run_serve", _fake_opencode)
     monkeypatch.setattr(runner, "_run_gate_report", _fake_gate)
     monkeypatch.setattr(runner, "_run_operator_pause", lambda **_: 0.0)
 
@@ -351,3 +352,37 @@ def test_a_run_with_no_source_fingerprint_is_refused(tmp_path: Path) -> None:
     with pytest.raises(ValueError) as exc:
         _resume_with_fingerprint(tmp_path, cp)
     assert str(exc.value) == _OLD_RUN_SENTENCE
+
+
+def test_a_resume_names_the_setup_not_the_harness(tmp_path: Path) -> None:
+    """The version gate compares the harness; what_changed is told the setup's name."""
+    cp = _checkpoint(tmp_path, {"a.txt": "a"}, build_phase=4)
+    (tmp_path / "fingerprint.json").write_text(
+        json.dumps(
+            {
+                "values": {
+                    "harness": "opencode@2.7.0",
+                    "setup": {
+                        "digest": "d-old",
+                        "server": None,
+                        "agents": {},
+                        "cards": [],
+                    },
+                },
+                "noted": {"setup": "my-loop"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError) as exc:
+        ChallengeRunner(
+            task_dir=TASK_DIR,
+            work_root=tmp_path / "w",
+            model="local-llm-proxy/qwen3.6-35b-a3b-bench",
+            pause_after_grade=True,
+            resume_checkpoint=cp,
+            setup=SetupInUse("my-loop", "d-new", "image", None),
+        )
+    message = str(exc.value)
+    assert "the setup my-loop has changed since" in message
+    assert "opencode" not in message

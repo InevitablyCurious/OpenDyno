@@ -7,7 +7,7 @@ was dropped in the move (zero callers); ``guard_killed_compactions_since``
 stays — the harness calls it (harness/adapters/challenge/serve.py).
 
 COMPACTION IS ONE HARNESS WRITE AT THE SEND POINT. Before a prompt goes out,
-``_run_opencode_serve`` reads the end-of-turn fill and, when it is over the
+``_run_serve`` reads the end-of-turn fill and, when it is over the
 configured compaction line, calls ``ServeClient.compact`` once (retrying once on
 failure). :meth:`_FakeServeClient.compact` records every call (``compact_calls``),
 can be scripted to fail N times first (``compact_failures``), and on success
@@ -31,6 +31,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from harness.adapters.challenge import ChallengeRunner
+from harness.adapters.opencode_harness import answered_by
 from harness.prompt_pack import Phase
 from harness.serve_client import (
     COMPACTIONS_BEFORE_GRADE_WAIT_REASON,
@@ -39,6 +40,7 @@ from harness.serve_client import (
     extract_transcript_metrics,
     read_loop_kill_marker,
 )
+from harness.serve_transport import billed_tokens
 
 TASK_DIR = (Path(__file__).resolve().parents[1] / "task" / "backgammon").resolve()
 
@@ -294,6 +296,16 @@ class _FakeServeClient:
         if session_id in self.messages_by_session:
             return list(self.messages_by_session[session_id])
         return list(self._messages)
+
+    def spend_usage(self, session_id: str) -> list[tuple[str | None, dict[str, int]]]:
+        # Same lines the real ServeClient yields: the lead then every
+        # descendant, each helper billed at its newest answer's model.
+        lines: list[tuple[str | None, dict[str, int]]] = []
+        for sid in (session_id, *self.descendants(session_id)):
+            messages = self.get_messages(sid)
+            model = None if sid == session_id else answered_by(messages)
+            lines.append((model, billed_tokens(messages)))
+        return lines
 
     # ── the cell-start handshake probes ────────────────────────────────────
     # ``_run_cell_impl`` reads the RUNNING serve's version and the served

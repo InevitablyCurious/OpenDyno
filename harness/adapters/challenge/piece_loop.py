@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any
 
 from harness.context_budget import CONTEXT_EXHAUSTED
 from harness.prompt_pack import Phase, PromptPack, phase_label
-from harness.serve_client import WORKER_DIED
+from harness.serve_client import INSTRUMENT_FAULT, WORKER_DIED
 
 from .constants import _HARNESS_LIMIT_REASONS
 from .messages import ROLLBACK_WORK, naming_rules_for, restore_message
@@ -523,6 +523,8 @@ class PieceLoopMixin:
         """
         if run.killed_reason == WORKER_DIED:
             return ("FAIL", WORKER_DIED, WORKER_DIED)
+        if run.killed_reason == INSTRUMENT_FAULT:
+            return ("FAIL", "INSTRUMENT_FAULT", INSTRUMENT_FAULT)
         if run.context_exhausted:
             return ("FAIL", "CONTEXT_EXHAUSTED", CONTEXT_EXHAUSTED)
         if run.spend_limit_reached:

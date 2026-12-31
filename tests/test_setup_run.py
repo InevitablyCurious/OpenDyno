@@ -14,7 +14,12 @@ from harness.adapters.challenge.telemetry import _snapshot_state_hash
 from harness.adapters.docker_worker import _build_run_argv, _serve_launch_script
 from harness.egress import ModelRoute
 from harness.model_card import ModelCardError, Price, read_cards, use_cards
-from harness.serve_client import ServeClient, ServeClientError
+from harness.serve_client import (
+    ServeClient,
+    ServeClientError,
+    the_setup_isnt_ready,
+    tool_server_wrong,
+)
 from harness.setup import SetupInUse, what_changed
 from harness.snapshot import capture_snapshot
 from harness.tool_dirs import dot_dirs, note_tool_dirs, tool_dirs
@@ -164,6 +169,33 @@ def test_what_is_wrong_with_a_tool_server(monkeypatch, listed, log, said) -> Non
             client.wait_for_mcp(**ask)
     elif log:
         assert offered == {"x": 3}
+
+
+def test_what_is_wrong_with_one_tool_server() -> None:
+    ask: dict[str, Any] = {"timeout_s": 1, "location_directory": "/work"}
+    assert tool_server_wrong("x", status="disabled", offered=0, **ask) is None
+    assert tool_server_wrong("x", status="connected", offered=3, **ask) is None
+    assert (
+        tool_server_wrong("x", status="connected", offered=0, **ask)
+        == "its tool `x` starts but offers nothing. Does it look at /work?"
+    )
+    assert (
+        tool_server_wrong("x", status="pending", offered=0, **ask)
+        == "its tool `x` isn't up after 1 seconds"
+    )
+    assert (
+        tool_server_wrong(
+            "x", status="failed", offered=0, error="ENOENT nope\nat y", **ask
+        )
+        == "its tool `x` doesn't start: ENOENT nope"
+    )
+
+
+def test_the_setup_isnt_ready_names_every_wrong_tool() -> None:
+    assert the_setup_isnt_ready([]) is None
+    with pytest.raises(ServeClientError) as caught:
+        the_setup_isnt_ready(["one", "two"])
+    assert str(caught.value) == "the setup isn't ready: one; two"
 
 
 def test_one_that_comes_up_late_is_waited_for(monkeypatch) -> None:

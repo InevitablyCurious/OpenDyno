@@ -24,6 +24,10 @@ PI_SENTENCE = (
     "Pi has no helpers of its own; OpenDyno uses the example its makers "
     "ship with it, and no add-ons by others."
 )
+PI_CAP_SENTENCE = (
+    "Helpers are capped at 3 inside Pi's extension, so 'unlimited' means 3 "
+    "at once and a run asking for more is refused by name."
+)
 
 
 def test_registry_docs_equals_the_docs_page() -> None:
@@ -51,6 +55,12 @@ def test_the_pi_sentence_is_in_the_docs_and_the_generated_page() -> None:
     assert PI_SENTENCE in registry_docs()
 
 
+def test_the_pi_unlimited_cap_sentence_is_in_the_docs_and_the_generated_page() -> None:
+    assert PI_CAP_SENTENCE in DOCS.read_text(encoding="utf-8")
+    assert PI_CAP_SENTENCE in registry_docs()
+    assert PI_CAP_SENTENCE in VERSIONS["pi 1.12.0"].note
+
+
 def test_the_proven_entries_carry_row_results() -> None:
     for entry in VERSIONS.values():
         assert entry.rows_result is not None
@@ -59,6 +69,37 @@ def test_the_proven_entries_carry_row_results() -> None:
         # A proven version must not have FAILED the disqualifying rows.
         assert "FAIL row 17" not in entry.rows_result
         assert "FAIL row 19" not in entry.rows_result
+
+
+def test_pi_cant_do_instead_has_six_sentences_in_order() -> None:
+    entry = VERSIONS["pi 1.12.0"]
+    assert len(entry.cant_do) == 6
+    assert list(entry.cant_do_instead) == [
+        (
+            "Pi cannot stop one helper alone; the only stop aborts the lead's "
+            "subagent call and all its helpers together, and the run log records "
+            "that whole-family stop."
+        ),
+        "Each helper call starts a fresh helper; nothing reuses a helper.",
+        (
+            "Pi has manual RPC compact, so OpenDyno cleans up at its own "
+            "threshold and disables Pi's own silent compaction in settings."
+        ),
+        (
+            "Events come over one RPC stdio stream; if that connection breaks the "
+            "run ends as an instrument fault, never silently continuing."
+        ),
+        (
+            "Helpers are capped at 3 inside Pi's extension; a run asking for more "
+            "is refused by name."
+        ),
+        (
+            "Before grading, the run waits for any background program a helper left "
+            "running, ends it inside the container, and says so in the run's log."
+        ),
+    ]
+    assert entry.cant_do[0] == "no stop-one-helper"
+    assert entry.cant_do[-1] == "does not report a leftover background helper process"
 
 
 def test_registry_json_is_json_safe_and_covers_every_entry() -> None:

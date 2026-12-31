@@ -86,9 +86,9 @@ def _build(runner, client, states=("a", "b")):
         for d in range(1, drives + 1)
         for n in ((d, d) if d < drives else (d,))
     ]
-    runner._run_opencode_serve_chunked(
+    runner._run_serve_chunked(
         active_cell=_FakeCell(),
-        serve_client=client,
+        client=client,
         session_id="ses",
         prompts=["PHASE 5: the bar"],
         phase_index=5,
@@ -149,9 +149,9 @@ def test_a_step_handed_over_again_is_the_same_phase(tmp_path, read, again) -> No
 def test_a_problem_to_fix_goes_by_the_line(tmp_path, phase, used, calls) -> None:
     runner, client = _session(tmp_path, used)
     client.metrics_script = [dict(_ZERO_METRICS), _metrics(2, 10, 5)]
-    runner._run_opencode_serve(
+    runner._run_serve(
         active_cell=_FakeCell(),
-        serve_client=client,
+        client=client,
         session_id="ses",
         prompt="1) the dice are faint",
         run_label="cell",

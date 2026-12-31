@@ -160,6 +160,12 @@ export function emptyBoard() {
       session_id: null,
       cell_seq: null,
       variant: null,
+      // How a cell's helpers/agent can be watched, as its cell.start record
+      // stated it: "screen" (an opencode serve) or "none" (no screen and no
+      // opencode serve). Absent defaults to "screen". `screen` is derived:
+      // helper_view !== "none".
+      helper_view: null,
+      screen: null,
       attempt: null,
       // Where the cell is, as the harness stated it (phase.start).
       phase: null,

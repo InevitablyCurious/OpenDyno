@@ -67,9 +67,9 @@ def test_the_drive_stops_on_a_dead_worker_without_nudging(tmp_path: Path) -> Non
         "error_parts": 0,
     }
     client.wait_script = [(False, WORKER_DIED)]
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=_DeadCell(),
-        serve_client=client,
+        client=client,
         session_id="s",
         prompt="fix",
         run_label="cell",
@@ -119,7 +119,7 @@ def test_a_worker_that_dies_in_a_repair_round_ends_the_cell_keeping_the_last_gra
     monkeypatch.setattr(runner, "_run_gate_report", _gate)
     monkeypatch.setattr(
         runner,
-        "_run_opencode_serve",
+        "_run_serve",
         lambda **kw: (
             _stats(killed_reason=WORKER_DIED, exit_code=1)
             if kw["phase"] == "feedback-2"

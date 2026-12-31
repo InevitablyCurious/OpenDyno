@@ -41,8 +41,17 @@ import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
+from harness.agent_events import (
+    AgentEventSink,
+    reasoning_delta,
+    step_ended,
+    step_started,
+    tool_called,
+    tool_failed,
+    tool_succeeded,
+)
 from harness.harness_contract import (
     HELPER_ABORTED,
     HELPER_ERROR,
@@ -54,9 +63,12 @@ from harness.harness_contract import (
     CompactResult,
     Context,
     Ended,
+    HarnessClient,
     HarnessStatement,
     Helper,
     SelfCompaction,
+    SessionMetrics,
+    SessionUsage,
 )
 
 # The adapter-owned copy of Pi's official subagent extension.
@@ -110,6 +122,34 @@ def _as_int(value) -> int | None:
     if isinstance(value, bool) or not isinstance(value, int):
         return None
     return value
+
+
+def _pi_opencode_tokens(usage) -> dict:
+    """Pi ``Usage`` -> opencode's token shape (``control/events.mjs``).
+
+    Pi's ``reasoning`` is already included in ``output``; opencode reports the
+    two disjoint and sums both, so subtract it from ``output`` (``reasoning`` is
+    a subset of ``output``) to keep ``contextOf`` from counting it twice.
+    """
+    u = usage if isinstance(usage, dict) else {}
+    output = _as_int(u.get("output")) or 0
+    reasoning = _as_int(u.get("reasoning")) or 0
+    if reasoning > 0 and output >= reasoning:
+        output -= reasoning
+    return {
+        "input": _as_int(u.get("input")) or 0,
+        "output": output,
+        "reasoning": reasoning,
+        "cache": {
+            "read": _as_int(u.get("cacheRead")) or 0,
+            "write": _as_int(u.get("cacheWrite")) or 0,
+        },
+    }
+
+
+# Tool inputs remembered by call id for the neutral ``session.tool.success``
+# row (the end event carries no args); newest only, like EventRing's calls.
+_TOOL_INPUTS_KEPT = 200
 
 
 def short_name(task) -> str:
@@ -168,6 +208,40 @@ class RpcTransport(Protocol):
     def version(self) -> str: ...
 
 
+def build_pi_argv(
+    *,
+    extension_paths: list[str | os.PathLike] | tuple[str | os.PathLike, ...] = (),
+    model: str | None = None,
+    approve: bool = False,
+    setup_run: bool = False,
+) -> list[str]:
+    """The ``pi --mode rpc`` launch argv for a lead process.
+
+    ``setup_run=True`` is the production/setup path: it loads the setup's own
+    files (AGENTS.md context, skills, MCP servers, extensions) by NOT passing
+    the suppression flags and by loading every ``extension_paths`` entry. The
+    default (``setup_run=False``) is the isolated host path the conformance
+    driver uses: ``-ne`` plus ``--no-context-files --no-skills
+    --no-prompt-templates --no-mcp`` so a shared home's files are never read.
+    """
+    argv = ["--mode", "rpc"]
+    if not setup_run:
+        argv.append("-ne")
+    for ext in extension_paths:
+        argv.extend(["-e", str(ext)])
+    if approve:
+        argv.append("--approve")
+    else:
+        argv.append("--no-approve")
+    if not setup_run:
+        argv.extend(
+            ["--no-context-files", "--no-skills", "--no-prompt-templates", "--no-mcp"]
+        )
+    if model:
+        argv.extend(["--model", model])
+    return argv
+
+
 class PiProcessTransport:
     """One ``pi --mode rpc`` child process in the caller's isolated env."""
 
@@ -206,6 +280,7 @@ class PiProcessTransport:
         self._stderr_thread: threading.Thread | None = None
         self._stderr_lock = threading.Lock()
         self._write_lock = threading.Lock()
+        self._closed = False
 
     @property
     def model(self) -> str | None:
@@ -233,19 +308,12 @@ class PiProcessTransport:
         self._install_agents()
         argv = [
             binary,
-            "--mode",
-            "rpc",
-            "-ne",
-            "-e",
-            str(self.extension_path),
-            "--no-approve",
-            "--no-context-files",
-            "--no-skills",
-            "--no-prompt-templates",
-            "--no-mcp",
+            *build_pi_argv(
+                extension_paths=[self.extension_path],
+                model=self._model,
+                setup_run=False,
+            ),
         ]
-        if self._model:
-            argv.extend(["--model", self._model])
         try:
             self._proc = subprocess.Popen(
                 argv,
@@ -261,6 +329,7 @@ class PiProcessTransport:
             target=self._drain_stderr, name="pi-rpc-stderr", daemon=True
         )
         self._stderr_thread.start()
+        self._closed = False
 
     def version(self) -> str:
         if self._version is not None:
@@ -332,7 +401,176 @@ class PiProcessTransport:
             raw = b"".join(self._stderr_chunks)
         return raw.decode("utf-8", errors="replace").strip()
 
+    @property
+    def closed(self) -> bool:
+        """True after :meth:`close` closed this transport (never before start)."""
+        return self._closed
+
     def close(self) -> None:
+        self._closed = True
+        proc = self._proc
+        if proc is None:
+            return
+        try:
+            if proc.stdin is not None:
+                proc.stdin.close()
+        except OSError:
+            pass
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=5)
+        if self._stderr_thread is not None:
+            self._stderr_thread.join(timeout=1)
+        self._proc = None
+
+
+class DockerPiTransport:
+    """One ``pi --mode rpc`` child inside a worker container (``docker exec -i``).
+
+    The caller supplies ``exec_argv`` (a ``(inner: list[str]) -> list[str]``
+    callable that prefixes ``docker exec -i -w /work <container>``), the
+    ``extension_paths`` to load (the makers' subagent extension baked into the
+    image, plus each of the setup's own extensions), and the lead ``model``.
+    A setup run loads the setup's files (no suppression). ``_install_agents``
+    is NOT done here: the caller copies the setup folder into the container's
+    ``$PI_CODING_AGENT_DIR`` (and the extension's bundled agents) before
+    starting the process.
+    """
+
+    def __init__(
+        self,
+        exec_argv,
+        *,
+        extension_paths=(),
+        model=None,
+        pi_binary="pi",
+    ) -> None:
+        self._exec_argv = exec_argv
+        self._pi_binary = pi_binary
+        self._extension_paths = [Path(p) for p in extension_paths]
+        self.extension_path = (
+            self._extension_paths[0] if self._extension_paths else EXTENSION_INDEX
+        )
+        self._model = model
+        self._proc: subprocess.Popen[bytes] | None = None
+        self._version: str | None = None
+        self._stderr_chunks: list[bytes] = []
+        self._stderr_len = 0
+        self._stderr_thread: threading.Thread | None = None
+        self._stderr_lock = threading.Lock()
+        self._write_lock = threading.Lock()
+        self._closed = False
+
+    @property
+    def model(self) -> str | None:
+        return self._model
+
+    def start(self) -> None:
+        if self._proc is not None:
+            return
+        argv = [
+            self._pi_binary,
+            *build_pi_argv(
+                extension_paths=self._extension_paths,
+                model=self._model,
+                setup_run=True,
+            ),
+        ]
+        try:
+            self._proc = subprocess.Popen(
+                self._exec_argv(argv),
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+        except OSError as exc:
+            raise PiRpcError(f"failed to start pi in the container: {exc}") from exc
+        self._stderr_thread = threading.Thread(
+            target=self._drain_stderr, name="pi-rpc-stderr", daemon=True
+        )
+        self._stderr_thread.start()
+        self._closed = False
+
+    def version(self) -> str:
+        if self._version is not None:
+            return self._version
+        try:
+            done = subprocess.run(
+                self._exec_argv([self._pi_binary, "--version"]),
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise PiRpcError(f"could not read pi version: {exc}") from exc
+        lines = [line.strip() for line in done.stdout.splitlines() if line.strip()]
+        if done.returncode != 0 or not lines:
+            detail = (done.stderr or done.stdout or "").strip()
+            raise PiRpcError(f"pi --version failed: {detail or done.returncode}")
+        self._version = lines[0]
+        return self._version
+
+    def write_line(self, line: str) -> None:
+        proc = self._proc
+        if proc is None or proc.stdin is None:
+            raise PiRpcError("pi process is not running")
+        data = line.encode("utf-8")
+        with self._write_lock:
+            try:
+                proc.stdin.write(data)
+                proc.stdin.flush()
+            except (BrokenPipeError, OSError) as exc:
+                raise PiRpcError(
+                    f"could not write to pi: {exc}; stderr: {self.stderr_text}"
+                ) from exc
+
+    def read_line(self) -> str | None:
+        proc = self._proc
+        if proc is None or proc.stdout is None:
+            return None
+        raw = proc.stdout.readline()
+        if raw == b"":
+            return None
+        if raw.endswith(b"\n"):
+            raw = raw[:-1]
+        if raw.endswith(b"\r"):
+            raw = raw[:-1]
+        return raw.decode("utf-8", errors="replace")
+
+    def _drain_stderr(self) -> None:
+        proc = self._proc
+        if proc is None or proc.stderr is None:
+            return
+        while True:
+            chunk = proc.stderr.read1(4096)
+            if not chunk:
+                break
+            with self._stderr_lock:
+                if self._stderr_len < _STDERR_LIMIT:
+                    kept = chunk[: _STDERR_LIMIT - self._stderr_len]
+                    self._stderr_chunks.append(kept)
+                    self._stderr_len += len(kept)
+
+    @property
+    def stderr_text(self) -> str:
+        with self._stderr_lock:
+            raw = b"".join(self._stderr_chunks)
+        return raw.decode("utf-8", errors="replace").strip()
+
+    @property
+    def closed(self) -> bool:
+        """True after :meth:`close` closed this transport (never before start)."""
+        return self._closed
+
+    def close(self) -> None:
+        self._closed = True
         proc = self._proc
         if proc is None:
             return
@@ -373,6 +611,12 @@ class _HelperRecord:
     moved: int | None = None
     error: str | None = None
     model: str | None = None
+    input: int | None = None
+    output: int | None = None
+    cache_read: int | None = None
+    cache_write: int | None = None
+    cost: float | None = None
+    turns: int | None = None
     signature: tuple | None = None
 
 
@@ -393,6 +637,7 @@ class PiRpcClient:
         timeout_s: float = REQUEST_TIMEOUT_S,
         now_ms: Callable[[], int] | None = None,
         extension_path: str | os.PathLike | None = None,
+        agent_events_path: str | os.PathLike | None = None,
     ) -> None:
         self._transport = transport
         self._window = window
@@ -406,6 +651,7 @@ class PiRpcClient:
         )
         self._started = False
         self._closed = False
+        self._connection_lost = False
         self._reader: threading.Thread | None = None
         self._version: str | None = None
         self._pending: dict[str, dict] = {}
@@ -419,6 +665,10 @@ class PiRpcClient:
         self._call_starts: dict[str, int] = {}
         self._last_settled: bool | None = None
         self._settle_counter = 0
+        # Neutral board-event rows (the run's agent-events.jsonl). Disabled when
+        # no path was supplied; then every emission below is a no-op.
+        self._event_sink = AgentEventSink(agent_events_path)
+        self._tool_inputs: dict[str, Any] = {}
 
     # ── process lifetime ────────────────────────────────────────────────────
 
@@ -438,6 +688,7 @@ class PiRpcClient:
         if self._closed:
             return
         self._closed = True
+        self._connection_lost = True
         try:
             self._transport.close()
         finally:
@@ -459,6 +710,16 @@ class PiRpcClient:
         value = getattr(self._transport, "model", None)
         return value if isinstance(value, str) and value else None
 
+    def session_file_path(self) -> str | None:
+        """The lead session's on-disk JSONL record (``get_state.sessionFile``).
+
+        ``None`` when Pi reports no path (ephemeral session or a fake transport
+        that omits the field). Raises :class:`PiRpcError` when the RPC fails.
+        """
+        data = self.request("get_state")
+        value = data.get("sessionFile")
+        return value if isinstance(value, str) and value else None
+
     def _stderr(self) -> str:
         value = getattr(self._transport, "stderr_text", "")
         if callable(value):
@@ -466,6 +727,18 @@ class PiRpcClient:
         return str(value or "")
 
     # ── line exchange ───────────────────────────────────────────────────────
+
+    def connection_lost(self) -> bool:
+        """True once Pi's RPC stdio stream has ended.
+
+        Set when the reader thread sees EOF or fails, when a write fails, or
+        when the client/transport is closed. The drive loop probes this on
+        every wait tick: a broken stdio pipe can never answer again, so the
+        run must end as an instrument fault instead of polling forever.
+        """
+        if self._connection_lost or self._closed:
+            return True
+        return bool(getattr(self._transport, "closed", False))
 
     def _read_loop(self) -> None:
         try:
@@ -475,8 +748,10 @@ class PiRpcClient:
                     break
                 self._handle_line(line)
         except Exception as exc:  # noqa: BLE001 - surface as pending-request error
+            self._connection_lost = True
             self._fail_pending(PiRpcError(f"pi reader failed: {exc}"))
             return
+        self._connection_lost = True
         self._fail_pending(PiRpcError(f"pi process ended; stderr: {self._stderr()}"))
 
     def _fail_pending(self, error: Exception) -> None:
@@ -516,6 +791,8 @@ class PiRpcClient:
     def request(self, command: str, **fields) -> dict:
         """Send one RPC command and wait for its matching response's data."""
         self.start()
+        if self.connection_lost():
+            raise PiRpcError(f"pi RPC connection lost; stderr: {self._stderr()}")
         with self._pending_lock:
             self._request_counter += 1
             request_id = f"pi-{self._request_counter}"
@@ -529,6 +806,7 @@ class PiRpcClient:
         try:
             self._transport.write_line(line)
         except Exception as exc:
+            self._connection_lost = True
             with self._pending_lock:
                 self._pending.pop(request_id, None)
             if isinstance(exc, PiRpcError):
@@ -570,6 +848,64 @@ class PiRpcClient:
             self._on_subagent_end(call_id, record)
         elif event_type == "agent_settled":
             self._on_agent_settled(bool(record.get("aborted")))
+        self._emit_board_event(record)
+
+    def _emit_board_event(self, record: dict) -> None:
+        """Translate one lead RPC event into the run's neutral agent-event rows.
+
+        Only called when an ``agent_events_path`` was wired in. Mirrors the
+        opencode mapping (``control/events.mjs::mapEvent``): Pi's
+        ``turn_start``/``turn_end`` are one model step (``session.step.*``),
+        ``tool_execution_start``/``end`` a tool call (``session.tool.*``), and a
+        ``thinking_delta`` message update a ``session.reasoning.delta``. Every
+        row is stamped with the lead's Pi session id.
+        """
+        sink = self._event_sink
+        if not sink.enabled:
+            return
+        event_type = record.get("type")
+        with self._state_lock:
+            session_id = self._session_id
+        now = self._now_ms()
+        if event_type == "turn_start":
+            sink.emit(step_started(now, session_id))
+        elif event_type == "turn_end":
+            message = record.get("message")
+            usage = message.get("usage") if isinstance(message, dict) else None
+            sink.emit(step_ended(now, session_id, _pi_opencode_tokens(usage)))
+        elif event_type == "tool_execution_start":
+            call_id = record.get("toolCallId")
+            if isinstance(call_id, str) and call_id:
+                with self._state_lock:
+                    self._tool_inputs[call_id] = record.get("args")
+                    if len(self._tool_inputs) > _TOOL_INPUTS_KEPT:
+                        self._tool_inputs.pop(next(iter(self._tool_inputs)))
+            sink.emit(
+                tool_called(now, session_id, record.get("toolName"), record.get("args"))
+            )
+        elif event_type == "tool_execution_end":
+            call_id = record.get("toolCallId")
+            call_input = None
+            if isinstance(call_id, str) and call_id:
+                with self._state_lock:
+                    call_input = self._tool_inputs.pop(call_id, None)
+            if bool(record.get("isError")):
+                text = self._result_text(record.get("result"))
+                error = {"message": text} if text else None
+                sink.emit(tool_failed(now, session_id, record.get("toolName"), error))
+            else:
+                sink.emit(
+                    tool_succeeded(now, session_id, record.get("toolName"), call_input)
+                )
+        elif event_type == "message_update":
+            assistant_event = record.get("assistantMessageEvent")
+            if (
+                isinstance(assistant_event, dict)
+                and assistant_event.get("type") == "thinking_delta"
+            ):
+                delta = assistant_event.get("delta")
+                if isinstance(delta, str) and delta:
+                    sink.emit(reasoning_delta(now, session_id, delta))
 
     def _on_agent_settled(self, aborted: bool) -> None:
         now = self._now_ms()
@@ -799,6 +1135,16 @@ class PiRpcClient:
             record.error = error
             if context_tokens is not None:
                 record.used = context_tokens
+            record.input = _as_int(usage.get("input"))
+            record.output = _as_int(usage.get("output"))
+            record.cache_read = _as_int(usage.get("cacheRead"))
+            record.cache_write = _as_int(usage.get("cacheWrite"))
+            cost_value = usage.get("cost")
+            record.cost = (
+                float(cost_value) if isinstance(cost_value, (int, float)) else None
+            )
+            turns_value = usage.get("turns")
+            record.turns = turns_value if isinstance(turns_value, int) else None
             signature = (
                 status,
                 message_count,
@@ -839,6 +1185,7 @@ class PiRpcClient:
             self._helpers.clear()
             self._active_calls.clear()
             self._call_starts.clear()
+            self._tool_inputs.clear()
             self._last_settled = None
         self._window_cache = None
 
@@ -944,13 +1291,30 @@ class PiRpcClient:
         return Context(None, self._window)
 
     def compact(self, session: str) -> CompactResult:
-        """ONE manual compact attempt; Pi aborts the turn and never retries."""
+        """ONE manual compact attempt; Pi aborts the turn and never retries.
+
+        Whatever the result, the session is idle afterwards: a ``success:false``
+        means Pi already aborted the operation; a transport timeout is aborted
+        explicitly before this returns, so the caller never sees a busy session
+        after a compact result.
+        """
         self._require_open(session)
         before = self.context(session).used
         try:
             data = self.request("compact")
         except PiCommandError as exc:
+            if "nothing to compact" in exc.error.lower():
+                return CompactResult("nothing_to_compact", "nothing to compact", before)
             return CompactResult("failed", exc.error, before)
+        except PiRpcError as exc:
+            # A hung compact surfaces as a client timeout; abort so the session
+            # is idle, then report the failure (never leave it busy).
+            try:
+                self.request("clear_queue")
+                self.request("abort")
+            except PiRpcError:
+                pass
+            return CompactResult("failed", str(exc), before)
         tokens_before = _as_int(data.get("tokensBefore"))
         used_before = tokens_before if tokens_before is not None else before
         return CompactResult("completed", "", used_before)
@@ -973,6 +1337,20 @@ class PiRpcClient:
                 self._window_cache = window
                 return window
         return None
+
+    def helper_ids(self) -> list[str]:
+        """Ids of the helpers tracked from live ``tool_execution`` events, oldest first."""
+        with self._state_lock:
+            return [record.id for record in self._helpers.values()]
+
+    def working_helper_ids(self) -> list[str]:
+        """Ids of the tracked helpers whose state is still ``working``."""
+        with self._state_lock:
+            return [
+                record.id
+                for record in self._helpers.values()
+                if record.state == HELPER_WORKING
+            ]
 
     def helpers(self, session: str) -> list[Helper]:
         """The session's helpers, oldest first, from tool_execution events."""
@@ -1010,6 +1388,12 @@ class PiRpcClient:
                     error=record.error,
                     level=1,
                     model=record.model,
+                    input=record.input,
+                    output=record.output,
+                    cache_read=record.cache_read,
+                    cache_write=record.cache_write,
+                    cost=record.cost,
+                    turns=record.turns,
                 )
             )
         return helpers
@@ -1033,6 +1417,8 @@ class PiHarness:
     ) -> None:
         self._client = client
         self._version = version
+        # The drive client (PiClient over the same RPC client), built lazily.
+        self._drive_client: HarnessClient | None = None
         if extension_path is not None:
             self._extension_index = Path(extension_path)
         elif client is not None:
@@ -1069,7 +1455,42 @@ class PiHarness:
             # helper's helper is refused: one level deep (Change-1 counting).
             helper_levels=1,
             allowed_models=(model,) if model else None,
+            # Pi stores its session transcript as a JSONL file on disk.
+            session_export="jsonl",
+            # Pi has no screen surface: its events come over its RPC stdio stream.
+            screen="none",
+            stop_one_helper=False,  # the subagent tool aborts all children together
+            helper_admission="internal",  # the extension's MAX_CONCURRENCY cap
+            background_job_accounting=False,  # helpers run inside the lead's tool call
+            event_stream=True,  # RPC events on the stdio stream
+            usage_reporting="partial",  # per-turn usage only in helper updates
         )
+
+    def version_probe(self) -> str | None:
+        """The running Pi's version from ``pi --version``, or None."""
+        try:
+            return self._running().version()
+        except Exception:  # noqa: BLE001 - probe failure is None, never a crash
+            return None
+
+    def window_probe(self) -> int | None:
+        """The served lead model's declared context window, or None.
+
+        The window is what the run's ``models.json`` card declares; the client
+        records it (``PiRpcClient._window`` / ``_window_cache``) once the lead's
+        context has been read. None while it is still unknown.
+        """
+        try:
+            client = self._running()
+        except PiRpcError:
+            return None
+        for value in (
+            getattr(client, "_window", None),
+            getattr(client, "_window_cache", None),
+        ):
+            if isinstance(value, int) and value > 0:
+                return value
+        return None
 
     # ── contract methods ────────────────────────────────────────────────────
 
@@ -1112,6 +1533,90 @@ class PiHarness:
     def abort(self, session: str) -> None:
         self._running().abort(session)
 
+    # ── billing / live-drive passthroughs (contract metadata) ───────────────
+
+    def client(self) -> HarnessClient | None:
+        """The drive client this adapter owns, or None when there is none."""
+        if self._client is None:
+            return None
+        if self._drive_client is None:
+            # Lazy import: pi_client imports this module's PiRpcClient type.
+            from harness.adapters.pi_client import PiClient
+
+            self._drive_client = PiClient(self._client)
+        return self._drive_client
+
+    def screen(self) -> str:
+        """Pi has no screen surface: its work is watched through RPC events only."""
+        return "none"
+
+    def transcript(self, session: str) -> list:
+        """Raw messages for ``session``; empty when there is no client."""
+        client = self.client()
+        if client is None:
+            return []
+        return client.get_messages(session)
+
+    def session_record_path(self) -> Path | None:
+        """Pi's on-disk session JSONL path (``get_state.sessionFile``), else None."""
+        if self._client is None:
+            return None
+        fn = getattr(self._client, "session_file_path", None)
+        if not callable(fn):
+            return None
+        try:
+            raw = fn()
+        except Exception:  # noqa: BLE001 - best-effort record path
+            return None
+        return Path(raw) if isinstance(raw, str) and raw else None
+
+    def usage(self, session: str) -> SessionUsage:
+        """LEAD-ONLY cumulative usage from Pi's ``get_session_stats``."""
+        values = self._stats_usage(session)
+        if values is None:
+            return SessionUsage()
+        return SessionUsage(**values)
+
+    def session_metrics(self, session: str) -> SessionMetrics:
+        """LEAD-ONLY current metrics from ``get_session_stats``; mirrors ``usage``."""
+        values = self._stats_usage(session)
+        if values is None:
+            return SessionMetrics()
+        return SessionMetrics(**values)
+
+    def _stats_usage(self, session: str) -> dict | None:
+        """The usage fields ``get_session_stats`` reports, or None on failure."""
+        _ = session
+        if self._client is None:
+            return None
+        try:
+            stats = self._client.request("get_session_stats")
+        except Exception:  # noqa: BLE001 - best-effort usage read
+            return None
+        if not isinstance(stats, dict):
+            return None
+        tokens = stats.get("tokens")
+        tokens = tokens if isinstance(tokens, dict) else {}
+        cost_block = stats.get("cost")
+        cost_total = (
+            cost_block.get("total") if isinstance(cost_block, dict) else cost_block
+        )
+        cost = (
+            float(cost_total)
+            if isinstance(cost_total, (int, float)) and not isinstance(cost_total, bool)
+            else None
+        )
+        model = self._client.model if self._client is not None else None
+        return {
+            "input": _as_int(tokens.get("input")),
+            "output": _as_int(tokens.get("output")),
+            "cache_read": _as_int(tokens.get("cacheRead")),
+            "cache_write": _as_int(tokens.get("cacheWrite")),
+            "turns": _as_int(stats.get("assistantMessages")),
+            "cost": cost,
+            "model": model if isinstance(model, str) and model else None,
+        }
+
     # ── extra (not part of the contract): orderly shutdown ─────────────────
 
     def close(self) -> None:
@@ -1120,6 +1625,7 @@ class PiHarness:
 
 
 __all__ = [
+    "DockerPiTransport",
     "EXTENSION_DIR",
     "EXTENSION_INDEX",
     "PiBinaryMissing",
@@ -1129,6 +1635,7 @@ __all__ = [
     "PiRpcClient",
     "PiRpcError",
     "PiSessionMismatch",
+    "build_pi_argv",
     "read_max_concurrency",
     "resolve_pi_binary",
     "short_name",

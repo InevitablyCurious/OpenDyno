@@ -10,7 +10,7 @@ scored as if it were a real result (``build_scorecard`` voids it for the same
 reason; see tests/test_cap_cutoff_void.py).
 
 ENFORCED IN-DRIVE, INSIDE ONE DRIVE. The count is taken by
-``_run_opencode_serve`` at every turn end — the loop that already watches turn
+``_run_serve`` at every turn end — the loop that already watches turn
 ends, recovery and context overflow — so a model that keeps compacting across
 recovered turns inside ONE long drive is aborted at the second compaction
 instead of riding the recovery loop forever without ever returning. The drive
@@ -19,14 +19,14 @@ runner maps it to the cell terminal; there is no post-drive recount.
 
 TROUBLESHOOT-ONLY BY CONSTRUCTION, NOT BY A MODE FLAG. The ``compaction_watermark``
 is passed only by ``_run_cell_attempt`` (the feedback entry); the chunked build
-runs through ``_run_opencode_serve_chunked`` -> ``_drive`` and leaves it None, so
+runs through ``_run_serve_chunked`` -> ``_drive`` and leaves it None, so
 a build's per-chunk summarize is never counted. The watermark is re-captured at
 EVERY grade (right after ``final_report = report``), so one compaction per round
 never accumulates across rounds.
 
 Each test drives a real full cell through ``_run_cell_impl`` with the shared
 fakes from tests/test_challenge_cell_loop.py, returning the drive's own
-``compactions_since_grade`` signal from the fake ``_run_opencode_serve``.
+``compactions_since_grade`` signal from the fake ``_run_serve``.
 """
 
 from __future__ import annotations
@@ -90,7 +90,7 @@ def test_fires_at_the_second_troubleshoot_compaction_before_a_grade(
             )
         return _stats(session_id="sess-1", exit_code=0, cost_usd=0.0)
 
-    monkeypatch.setattr(runner, "_run_opencode_serve", _fake_opencode)
+    monkeypatch.setattr(runner, "_run_serve", _fake_opencode)
 
     result = runner._run_cell_impl(
         run_label="two-compactions-before-grade",
@@ -161,7 +161,7 @@ def test_build_compactions_never_trigger_the_abort(
             )
         return _stats(session_id="sess-1", exit_code=0, cost_usd=0.0)
 
-    monkeypatch.setattr(runner, "_run_opencode_serve", _fake_opencode)
+    monkeypatch.setattr(runner, "_run_serve", _fake_opencode)
 
     result = runner._run_cell_impl(
         run_label="build-compactions-ignored",
@@ -227,7 +227,7 @@ def test_the_count_resets_at_each_grade(
             )
         return _stats(session_id="sess-1", exit_code=0, cost_usd=0.0)
 
-    monkeypatch.setattr(runner, "_run_opencode_serve", _fake_opencode)
+    monkeypatch.setattr(runner, "_run_serve", _fake_opencode)
 
     result = runner._run_cell_impl(
         run_label="count-resets-at-grade",
@@ -278,7 +278,7 @@ def test_a_live_stream_notice_is_emitted_when_the_rule_fires(
             )
         return _stats(session_id="sess-1", exit_code=0, cost_usd=0.0)
 
-    monkeypatch.setattr(runner, "_run_opencode_serve", _fake_opencode)
+    monkeypatch.setattr(runner, "_run_serve", _fake_opencode)
 
     result = runner._run_cell_impl(
         run_label="notice-cell",

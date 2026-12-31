@@ -7,9 +7,11 @@ import re
 import shutil
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
+from harness import setup as setup_mod
 from harness import setup_check, setup_image
 from harness.container_images import harness_image_name
 from harness.setup import SetupError, list_setups, read_settings, resolve_setup
@@ -375,6 +377,7 @@ def tried(monkeypatch):
 
     monkeypatch.setattr(setup_check, "ensure_setup_image", build)
     monkeypatch.setattr(setup_check, "try_every_part", try_it)
+    monkeypatch.setattr(setup_check, "try_every_part_pi", try_it)
     return seen
 
 
@@ -410,9 +413,25 @@ def test_nothing_is_built_while_the_files_or_the_models_are_wrong(
     assert tried["built"] == 0
 
 
-def test_a_harness_no_run_can_use_yet_is_not_ready(tmp_path, tried) -> None:
+def test_a_pi_setup_is_tried_and_ready(tmp_path, tried) -> None:
     shutil.copytree(REPO / "setups" / "examples" / "pi", tmp_path / "setups" / "p")
-    assert run_check(tmp_path, "p").lines == ["a run can't use pi yet"]
+    result = run_check(tmp_path, "p")
+    assert result.ready is True
+    assert result.arrived == ["helper `gather`"]
+
+
+def test_a_harness_no_run_can_use_yet_is_not_ready(
+    tmp_path, tried, monkeypatch
+) -> None:
+    # hermes is normally refused before its version is validated; mark it
+    # validated here so the check's own "a run can't use ... yet" gate is tested.
+    monkeypatch.setitem(
+        setup_mod.VERSIONS,
+        "hermes 1.1.2",
+        SimpleNamespace(source_spec="hermes@1.1.2", source_checksum="sha512-x"),
+    )
+    shutil.copytree(REPO / "setups" / "examples" / "hermes", tmp_path / "setups" / "h")
+    assert run_check(tmp_path, "h").lines == ["a run can't use hermes yet"]
 
 
 def test_a_tool_fetched_from_the_internet_is_told_what_to_do(make, tmp_path) -> None:

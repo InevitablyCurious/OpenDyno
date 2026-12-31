@@ -27,7 +27,7 @@ spelling or a reader has to learn two.
 
 NO MODEL, NO DOCKER, NO GRADER RUNS. The cell is driven through the shared fakes
 (tests/_serve_drive_fakes.py for the serve client, tests/test_challenge_cell_loop.py
-for docker and the gate roster), and ``_run_opencode_serve`` is NOT patched out —
+for docker and the gate roster), and ``_run_serve`` is NOT patched out —
 so the ``phase.start`` and heartbeat records asserted below are the production
 emission sites, not a stand-in for them.
 """
@@ -149,7 +149,7 @@ def _run_labeled_cell(
     _patch_fake_docker(monkeypatch)
     # THE REAL DRIVE, over the full-featured fake client: `phase.start` and the
     # heartbeat phase are set inside harness/adapters/challenge/serve.py, so
-    # patching `_run_opencode_serve` out would leave nothing to assert there.
+    # patching `_run_serve` out would leave nothing to assert there.
     #
     # ONE SCRIPTED READ PER READ: the drive meters each phase as the DELTA
     # between a baseline read and a post-drive read, and a phase that adds no
@@ -207,7 +207,7 @@ def test_every_phase_bearing_event_carries_the_label_and_phase_is_one_meaning(
     """(a) The label is on every phase record; the phase STRING is on two kinds.
 
     Nothing in this cell is synthesized: the build drives the real
-    ``_run_opencode_serve`` (which publishes ``phase.start`` and hands the phase
+    ``_run_serve`` (which publishes ``phase.start`` and hands the phase
     to the heartbeat), the grade drives the real ``gate.result``/``attempt.end``
     sites, and the pauses drive the real ``_run_operator_pause`` body.
     """

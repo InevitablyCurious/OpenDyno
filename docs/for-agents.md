@@ -78,3 +78,16 @@ make run MODEL=<provider>/<model> TOOLS=<name> LIMIT=20
 
 **Change nothing else in here.** The folder and `.env` are theirs. If OpenDyno itself seems wrong, say so and leave it: its
 code is part of every result's fingerprint.
+
+## 7. If their system is Pi (pi 1.12.0)
+
+Only what is different from opencode:
+
+- **Helpers** are `agents/*.md` files, not `agent`/`agents` in `opencode.json`. A helper's model can go in the leading `---`
+  block of its file as `model: <provider/model>`, or as a `<NAME>_MODEL=` line in `.env`. The `.env` line wins; with no line
+  a helper runs on the lead's model.
+- **MCP servers** live in `mcp.json` under `{ "mcpServers": { ... } }`, not `mcp.servers`.
+- **How many at once.** Helpers are capped at 3 inside Pi's extension. `unlimited` means that same 3, and a run asking for
+  more is refused by name.
+- **The board.** Pi has no screen to mirror; its live events, helpers and results come through the board, not a terminal.
+- **Version.** Pi runs one version, 1.12.0 (opencode is 2.7.0).

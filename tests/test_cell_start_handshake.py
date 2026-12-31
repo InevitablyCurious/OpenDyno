@@ -65,6 +65,7 @@ def test_both_match_passes_and_returns_the_running_version(
     )
     version = _assert_cell_start_handshake(
         harness,
+        harness_name="opencode",
         confirmed_version=CONFIRMED_VERSION,
         confirmed_window=CONFIRMED_WINDOW,
     )
@@ -81,6 +82,7 @@ def test_version_mismatch_raises_showing_both_values(
     with pytest.raises(RuntimeError) as excinfo:
         _assert_cell_start_handshake(
             harness,
+            harness_name="opencode",
             confirmed_version=CONFIRMED_VERSION,
             confirmed_window=CONFIRMED_WINDOW,
         )
@@ -99,12 +101,13 @@ def test_window_mismatch_raises_showing_both_values(
     with pytest.raises(RuntimeError) as excinfo:
         _assert_cell_start_handshake(
             harness,
+            harness_name="opencode",
             confirmed_version=CONFIRMED_VERSION,
             confirmed_window=CONFIRMED_WINDOW,
         )
     assert str(excinfo.value) == (
-        "harness window mismatch before the first brief: confirmed 262144 "
-        "tokens, running 131072 — stop and check the model config"
+        "harness window mismatch before the first brief: confirmed opencode "
+        "262144 tokens, running 131072 — stop and check the model config"
     )
 
 
@@ -115,6 +118,7 @@ def test_unreadable_version_probe_is_a_mismatch(
     with pytest.raises(RuntimeError, match="version mismatch"):
         _assert_cell_start_handshake(
             harness,
+            harness_name="opencode",
             confirmed_version=CONFIRMED_VERSION,
             confirmed_window=CONFIRMED_WINDOW,
         )
@@ -127,6 +131,7 @@ def test_unreadable_window_probe_is_a_mismatch(
     with pytest.raises(RuntimeError, match="window mismatch"):
         _assert_cell_start_handshake(
             harness,
+            harness_name="opencode",
             confirmed_version=CONFIRMED_VERSION,
             confirmed_window=CONFIRMED_WINDOW,
         )

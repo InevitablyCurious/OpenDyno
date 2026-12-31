@@ -30,6 +30,7 @@ class ProvenVersion:
     rows_date: str | None
     rows_result: str | None
     note: str
+    cant_do_instead: tuple[str, ...] = ()
 
 
 #: The proven versions, keyed f"{harness} {version}" (exact key lookup).
@@ -92,6 +93,31 @@ VERSIONS: dict[str, ProvenVersion] = {
             "no external permission hold",
             "does not report a leftover background helper process",
         ),
+        cant_do_instead=(
+            (
+                "Pi cannot stop one helper alone; the only stop aborts the lead's "
+                "subagent call and all its helpers together, and the run log records "
+                "that whole-family stop."
+            ),
+            "Each helper call starts a fresh helper; nothing reuses a helper.",
+            (
+                "Pi has manual RPC compact, so OpenDyno cleans up at its own "
+                "threshold and disables Pi's own silent compaction in settings."
+            ),
+            (
+                "Events come over one RPC stdio stream; if that connection breaks "
+                "the run ends as an instrument fault, never silently continuing."
+            ),
+            (
+                "Helpers are capped at 3 inside Pi's extension; a run asking for "
+                "more is refused by name."
+            ),
+            (
+                "Before grading, the run waits for any background program a helper "
+                "left running, ends it inside the container, and says so in the "
+                "run's log."
+            ),
+        ),
         rows_date="2026-12-29",
         rows_result=(
             "22/34 PASS; FAIL row 25 (honest: leftover background process not "
@@ -99,7 +125,9 @@ VERSIONS: dict[str, ProvenVersion] = {
         ),
         note=(
             "Pi has no helpers of its own; OpenDyno uses the example its makers "
-            "ship with it, and no add-ons by others."
+            "ship with it, and no add-ons by others. Helpers are capped at 3 "
+            "inside Pi's extension, so 'unlimited' means 3 at once and a run "
+            "asking for more is refused by name."
         ),
     ),
 }
@@ -108,6 +136,17 @@ VERSIONS: dict[str, ProvenVersion] = {
 def proven_version(harness: str, version: str) -> ProvenVersion | None:
     """The proven entry for exactly ``harness`` ``version``, or None."""
     return VERSIONS.get(f"{harness} {version}")
+
+
+def harness_version(harness: str) -> str | None:
+    """The proven version for a harness name, or None.
+
+    One proven version per harness today; returns its version string.
+    """
+    for entry in VERSIONS.values():
+        if entry.harness == harness:
+            return entry.version
+    return None
 
 
 def npm_pin(harness: str, version: str) -> tuple[str, str]:
@@ -166,7 +205,6 @@ def registry_docs() -> str:
     ]
     for entry in VERSIONS.values():
         levels = "unknown" if entry.helper_levels is None else str(entry.helper_levels)
-        cant_do = "; ".join(entry.cant_do) if entry.cant_do else "none recorded"
         lines.extend(
             [
                 "",
@@ -176,9 +214,21 @@ def registry_docs() -> str:
                 f"- Source: {entry.source}",
                 f"- Helper kind: {entry.helper_kind}",
                 f"- Helper levels: {levels}",
-                f"- Can't do: {cant_do}",
             ]
         )
+        if not entry.cant_do:
+            lines.append("- Can't do: none recorded")
+        else:
+            for index, item in enumerate(entry.cant_do):
+                instead = (
+                    entry.cant_do_instead[index]
+                    if index < len(entry.cant_do_instead)
+                    else ""
+                )
+                if instead:
+                    lines.append(f'- Can\'t do: "{item}" — instead: "{instead}"')
+                else:
+                    lines.append(f'- Can\'t do: "{item}"')
         if entry.source_checksum is not None:
             lines.append(f"- Source checksum: {entry.source_checksum}")
         if entry.rows_date is not None:
@@ -199,6 +249,7 @@ def registry_json() -> dict:
             "helper_kind": entry.helper_kind,
             "helper_levels": entry.helper_levels,
             "cant_do": list(entry.cant_do),
+            "cant_do_instead": list(entry.cant_do_instead),
             "rows_date": entry.rows_date,
             "rows_result": entry.rows_result,
             "note": entry.note,
@@ -210,6 +261,7 @@ def registry_json() -> dict:
 __all__ = [
     "VERSIONS",
     "ProvenVersion",
+    "harness_version",
     "npm_pin",
     "proven_version",
     "refusal_text",

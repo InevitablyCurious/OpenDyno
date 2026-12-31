@@ -6,7 +6,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
@@ -56,4 +56,29 @@ test("GET /api/tui?cell=<a cell that is not running> → 200 keyed on the cell, 
   // attach to a dead serve address failed and retried five times — the
   // operator, 2026-10-18).
   assert.match(res.body.reason, /not running/);
+});
+
+test("GET /api/tui?cell=<a no-screen cell> → 200 says there is no screen, never 'serve address not published'", async () => {
+  mkdirSync(RUNS_ROOT, { recursive: true });
+  const runDir = relative(RUNS_ROOT, mkdtempSync(join(RUNS_ROOT, "tui-route-noscreen-")));
+  const cellDir = join(RUNS_ROOT, runDir, "variantA", "cell-0000");
+  mkdirSync(cellDir, { recursive: true });
+  writeFileSync(
+    join(cellDir, "live.jsonl"),
+    JSON.stringify({ v: 1, ts: 1, kind: "cell.start", cell_seq: 0, session_id: "ses_pi", helper_view: "none" }) + "\n",
+  );
+  const cell = `${runDir}::0`;
+  const res = fakeRes();
+  await tuiRoute().handle({}, res, new URL(`http://x/api/tui?cell=${encodeURIComponent(cell)}`));
+
+  assert.equal(res.status, 200);
+  assert.equal(res.body.cell, cell);
+  assert.equal(res.body.helper, null);
+  assert.equal(res.body.session_id, "ses_pi");
+  assert.equal(res.body.frame, null);
+  assert.equal(res.body.screen, false, "the data states there is no screen");
+  assert.equal(res.body.helper_view, "none");
+  assert.equal(res.body.running, false, "liveness is the actual cell state");
+  assert.match(res.body.reason, /has no screen to mirror/);
+  assert.doesNotMatch(res.body.reason, /serve address|serve password|no session observed/);
 });

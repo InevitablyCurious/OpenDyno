@@ -23,17 +23,15 @@ _REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from harness.adapters.opencode_harness import OpencodeHarness
 from harness.compact_setting import resolve_compact_above
 from harness.compaction_rule import line_text, line_tokens
 from harness.context_budget import model_limits
 from harness.harness_contract import (
-    SELF_REPORTED,
     HarnessStatement,
     check_capabilities,
 )
+from harness.harness_statement import harness_statement
 from harness.model_card import read_card, use_card
-from harness.harness_versions import OPENCODE_VERSION
 
 
 def _context_size(model: str) -> tuple[int | None, str]:
@@ -46,25 +44,9 @@ def _context_size(model: str) -> tuple[int | None, str]:
         return None, str(exc) or type(exc).__name__
 
 
-def _harness_statement(model: str) -> HarnessStatement:
-    """The pinned opencode harness's own statement.
-
-    The self-compaction line needs a resolvable context window; when the model is
-    unknown the statement still reports the harness's fixed capabilities with
-    ``self_compacts_at=None`` so the verdict never crashes the control plane.
-    """
-    version = OPENCODE_VERSION
-    try:
-        return OpencodeHarness(None, model=model, version=version).statement
-    except Exception:  # noqa: BLE001 — an unresolvable model has no self line
-        return HarnessStatement(
-            name="opencode",
-            version=version,
-            reports_size=True,
-            can_compact=True,
-            self_compaction=SELF_REPORTED,
-            self_compacts_at=None,
-        )
+def _harness_statement(model: str, harness: str = "opencode") -> HarnessStatement:
+    """The chosen harness's own statement (opencode byte-identical; pi from the registry)."""
+    return harness_statement(harness, model=model)
 
 
 def _capability_fields(
@@ -106,6 +88,12 @@ def main() -> int:
         metavar="FILE",
         help="the run's model card, '-' reads it from standard input (optional)",
     )
+    ap.add_argument(
+        "--harness",
+        default="opencode",
+        metavar="NAME",
+        help="the harness whose statement to report (default: opencode)",
+    )
     args = ap.parse_args()
 
     try:
@@ -135,7 +123,10 @@ def main() -> int:
 
     if args.json:
         capabilities = _capability_fields(
-            _harness_statement(model), pct=setting.line, size=size, why=why
+            _harness_statement(model, harness=args.harness),
+            pct=setting.line,
+            size=size,
+            why=why,
         )
         print(
             json.dumps(

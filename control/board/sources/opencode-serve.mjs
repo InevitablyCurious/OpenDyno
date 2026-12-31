@@ -13,7 +13,7 @@
 // it and says so in words.
 
 import { int, str } from "../contract.mjs";
-import { cellServePassword, cellServeUrl, cellSessionId } from "../../runstate.mjs";
+import { cellHelperView, cellServePassword, cellServeUrl, cellSessionId } from "../../runstate.mjs";
 
 export const id = "opencode-serve";
 export const fields = ["run.tokens", "run.elapsed_s", "run.session_id"];
@@ -24,6 +24,9 @@ export function describe() {
 export async function readCell(ctx) {
   const cell = ctx.cell;
   if (!cell.running) return { ok: false, reason: "this cell is not running" };
+  if ((await cellHelperView(ctx.runsRoot, cell.run_dir, cell.sequence_index)) === "none") {
+    return { ok: false, reason: "this harness has no screen — there is no opencode serve to read tokens from" };
+  }
   const base = await cellServeUrl(ctx.runsRoot, cell.run_dir, cell.sequence_index);
   if (!base) return { ok: false, reason: "the running cell has not published its serve address yet" };
   const password = await cellServePassword(ctx.runsRoot, cell.run_dir, cell.sequence_index);

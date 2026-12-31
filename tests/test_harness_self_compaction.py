@@ -1,6 +1,6 @@
 """The compactions the harness made by itself, on the live record.
 
-After every wait ``_run_opencode_serve`` asks the harness for the compactions it
+After every wait ``_run_serve`` asks the harness for the compactions it
 made by itself and writes one ``compaction`` record with ``who="harness"`` for
 each it hasn't written yet. Size and time are the harness's own; ``line`` is the
 percentage in force, ``null`` when the rule is off, and the key is always there.
@@ -71,9 +71,9 @@ def _drive(
 ) -> tuple[Any, Path]:
     live_path = tmp_path / "live.jsonl"
     runner._live = LiveStream(live_path, run_id="r-rule")
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=_FakeCell(),
-        serve_client=client,
+        client=client,
         session_id=session_id,
         prompt="do the work",
         run_label="cell-rule",

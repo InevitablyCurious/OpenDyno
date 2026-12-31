@@ -130,7 +130,7 @@ def _drive_layer_one(
             cost_usd=0.0,
         )
 
-    monkeypatch.setattr(runner, "_run_opencode_serve", _fake_opencode)
+    monkeypatch.setattr(runner, "_run_serve", _fake_opencode)
 
     grades: list[int | None] = []
     # ONLY PIECE 1'S STRETCH FAILS. The three backend phases are graded now too
@@ -189,7 +189,7 @@ def test_every_build_message_carries_the_header_and_the_spec_so_far(
             builds[phase] = str(kwargs.get("prompt") or "")
         return _stats(session_id="sess-1", exit_code=0, cost_usd=0.0)
 
-    monkeypatch.setattr(runner, "_run_opencode_serve", _fake_opencode)
+    monkeypatch.setattr(runner, "_run_serve", _fake_opencode)
 
     def _fake_gate(**kwargs: Any) -> dict[str, Any]:
         return dict(_PASS)
@@ -359,7 +359,7 @@ def _drive_backend_phase(
             cost_usd=0.0,
         )
 
-    monkeypatch.setattr(runner, "_run_opencode_serve", _fake_opencode)
+    monkeypatch.setattr(runner, "_run_serve", _fake_opencode)
 
     backend_grades = 0
 

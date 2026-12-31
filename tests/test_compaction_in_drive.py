@@ -11,7 +11,7 @@ it returns ``compactions_before_grade``. The drive maps that reason to
 runner maps that signal to the terminal. The wait reports a count only at the
 threshold, so the drive emits 2 or nothing — a single compaction is absorbed by
 the wait and never surfaces as 1. These tests drive the REAL
-``_run_opencode_serve`` / ``_run_cell_attempt`` / ``_run_opencode_serve_chunked``
+``_run_serve`` / ``_run_cell_attempt`` / ``_run_serve_chunked``
 with a fake serve client whose ``compactions_per_send`` injects finished
 compactions DURING a running drive (one entry popped per turn), never pre-loaded
 before it returns.
@@ -117,9 +117,9 @@ def test_build_phase_compactions_never_count_or_end_the_build(
     client.compactions_per_send = [2]
     client.metrics_script = [dict(_ZERO_METRICS), _metrics(2, 10, 5)]
 
-    stats = runner._run_opencode_serve_chunked(
+    stats = runner._run_serve_chunked(
         active_cell=_FakeCell(),
-        serve_client=client,
+        client=client,
         session_id="ses_build",
         prompts=["ONLY CHUNK"],
         run_label="cell-build",

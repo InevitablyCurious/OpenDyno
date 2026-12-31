@@ -132,9 +132,9 @@ def _drive(tmp_path: Path, cell, client=None):
         ]
 
     def go():
-        return runner._run_opencode_serve(
+        return runner._run_serve(
             active_cell=cell,
-            serve_client=client,
+            client=client,
             session_id="ses_off",
             prompt="wire it up",
             run_label="cell-off",

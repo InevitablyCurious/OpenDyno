@@ -43,7 +43,7 @@ def check_image(c: Check) -> None:
         harness_image_name,
         harness_source_digest,
     )
-    from harness.harness_versions import OPENCODE_VERSION
+    from harness.harness_versions import VERSIONS
 
     # ── LAYER 1: BOX ────────────────────────────────────────────────────────
     # The shared base every harness stacks on: generic job needs only.
@@ -82,45 +82,56 @@ def check_image(c: Check) -> None:
             "images/sidecar byte for byte",
         )
 
-    # ── LAYER 2: HARNESS (opencode 2.7.0) ──────────────────────────────────
-    # The worker runs the pinned opencode harness layer on top of the box.
-    harness, version = "opencode", OPENCODE_VERSION
-    harness_image = harness_image_name(harness, version)
-    want_harness = harness_source_digest(harness, version)
-    baked_harness = harness_image_digest(harness, version)
-    if baked_harness is None:
-        c.add(
-            "harness image",
-            False,
-            f"{harness_image} (harness {harness} {version}) is not built — "
-            f"{REBUILD_CMD}",
-            remedy=TOOL_WORKER_REBUILD,
+    # ── LAYER 2: HARNESS (every proven harness) ────────────────────────────
+    # The worker runs a proven harness layer on top of the box; check each one,
+    # keeping opencode's row named "harness image" (scripts/start.py reads it).
+    harness_rows = [
+        (
+            entry.harness,
+            entry.version,
+            "harness image"
+            if entry.harness == "opencode"
+            else f"{entry.harness} harness image",
         )
-    elif not baked_harness:
-        c.add(
-            "harness image",
-            False,
-            f"{harness_image} (harness {harness} {version}) carries no source "
-            "digest — it was not built by the rebuild path, so nothing recorded "
-            f"what it was built from — {REBUILD_CMD}",
-            remedy=TOOL_WORKER_REBUILD,
-        )
-    elif baked_harness != want_harness:
-        c.add(
-            "harness image",
-            False,
-            f"needs a refresh: the harness source changed since {harness_image} "
-            f"({harness} {version}) was built "
-            f"({baked_harness[:12]} → {want_harness[:12]}) — {REBUILD_CMD}",
-            remedy=TOOL_WORKER_REBUILD,
-        )
-    else:
-        c.add(
-            "harness image",
-            True,
-            f"{harness_image} ({harness} {version}) current "
-            f"({want_harness[:12]}) — matches images/harness byte for byte",
-        )
+        for entry in VERSIONS.values()
+    ]
+    for harness, version, row_name in harness_rows:
+        harness_image = harness_image_name(harness, version)
+        want_harness = harness_source_digest(harness, version)
+        baked_harness = harness_image_digest(harness, version)
+        if baked_harness is None:
+            c.add(
+                row_name,
+                False,
+                f"{harness_image} (harness {harness} {version}) is not built — "
+                f"{REBUILD_CMD}",
+                remedy=TOOL_WORKER_REBUILD,
+            )
+        elif not baked_harness:
+            c.add(
+                row_name,
+                False,
+                f"{harness_image} (harness {harness} {version}) carries no source "
+                "digest — it was not built by the rebuild path, so nothing recorded "
+                f"what it was built from — {REBUILD_CMD}",
+                remedy=TOOL_WORKER_REBUILD,
+            )
+        elif baked_harness != want_harness:
+            c.add(
+                row_name,
+                False,
+                f"needs a refresh: the harness source changed since {harness_image} "
+                f"({harness} {version}) was built "
+                f"({baked_harness[:12]} → {want_harness[:12]}) — {REBUILD_CMD}",
+                remedy=TOOL_WORKER_REBUILD,
+            )
+        else:
+            c.add(
+                row_name,
+                True,
+                f"{harness_image} ({harness} {version}) current "
+                f"({want_harness[:12]}) — matches images/harness byte for byte",
+            )
 
     # A setup's own image is no row here: its tag names what is in it, so it can't be
     # stale, and a run that needs it builds it (harness/setup_image.py).

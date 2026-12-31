@@ -778,9 +778,9 @@ class _GateAwareServeClient(_FakeServeClient):
 
 
 def _run_drive(runner: Any, client: Any) -> Any:
-    return runner._run_opencode_serve(
+    return runner._run_serve(
         active_cell=_FakeCell(),
-        serve_client=client,
+        client=client,
         session_id=LEAD,
         prompt="build the game",
         run_label="cell-g",

@@ -22,8 +22,13 @@ A run refuses any harness version not listed here, naming the version and saying
 - Source: pi-coding-agent 1.12.0 + the maker's examples/extensions/subagent (no add-ons by others)
 - Helper kind: lead-waits
 - Helper levels: 1
-- Can't do: no stop-one-helper; no helper reuse; no self-compaction report; no event-connection cut; no external permission hold; does not report a leftover background helper process
+- Can't do: "no stop-one-helper" — instead: "Pi cannot stop one helper alone; the only stop aborts the lead's subagent call and all its helpers together, and the run log records that whole-family stop."
+- Can't do: "no helper reuse" — instead: "Each helper call starts a fresh helper; nothing reuses a helper."
+- Can't do: "no self-compaction report" — instead: "Pi has manual RPC compact, so OpenDyno cleans up at its own threshold and disables Pi's own silent compaction in settings."
+- Can't do: "no event-connection cut" — instead: "Events come over one RPC stdio stream; if that connection breaks the run ends as an instrument fault, never silently continuing."
+- Can't do: "no external permission hold" — instead: "Helpers are capped at 3 inside Pi's extension; a run asking for more is refused by name."
+- Can't do: "does not report a leftover background helper process" — instead: "Before grading, the run waits for any background program a helper left running, ends it inside the container, and says so in the run's log."
 - Source checksum: sha512-DI7YaoRnLoudJD1Foj+eN1aqTuXowMkM8Biix+IAstlSNPOMSdcESqQO8/YGLenf/JZOBzt5Cgc4FZs+ZANtXQ==
 - Rows date: 2026-12-29
 - Rows result: 22/34 PASS; FAIL row 25 (honest: leftover background process not reported); CANT rows 9,16,18,20,21,22,27,29-32
-- Note: Pi has no helpers of its own; OpenDyno uses the example its makers ship with it, and no add-ons by others.
+- Note: Pi has no helpers of its own; OpenDyno uses the example its makers ship with it, and no add-ons by others. Helpers are capped at 3 inside Pi's extension, so 'unlimited' means 3 at once and a run asking for more is refused by name.

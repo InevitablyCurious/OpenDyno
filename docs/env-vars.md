@@ -21,7 +21,7 @@ have a working default. A run also needs a model; it is chosen when the run is s
 | BENCH_TOOLS_URL | (unset) | the custom-tools service behind the board's tool drawer ([custom-tools.md](custom-tools.md)) | control/tools.mjs |
 | BENCH_LAUNCHD_LABEL | (unset) | the launchd job the control plane runs as; set, the board's refresh button can restart it | control/tools.mjs |
 | BENCH_ENV_FILE | config/bench.env | a file of settings loaded before a run | harness/benv.py |
-| BENCH_DOTENV | `.env` | the file model keys are read from and saved to | harness/model_key.py, control/env-file.mjs |
+| BENCH_DOTENV | `.env` | the file model keys are read from and saved to | harness/dotenv.py, harness/model_key.py, control/env-file.mjs |
 | BENCH_COMPACT_ABOVE | 70 | OpenDyno compacts the session before every new build phase, and inside a phase only above this context-fill percentage (whole number 1–99); `off` never compacts; any other value (empty included) refuses the start | harness/compact_setting.py, scripts/bench_compact_setting.py, control/routes/run.mjs |
 | BENCH_HELPERS | off | whether the harness's helpers (sub-agents) are offered: `off`, a whole number 1–8 at once, or `unlimited`; any other value (empty included) refuses the start | harness/helpers_setting.py, scripts/bench_helpers_setting.py |
 | BENCH_IMAGE_PREFIX | opendyno | what the names of the containers' images start with. A second checkout on the same computer needs another one, or the two replace each other's | harness/container_images.py |
@@ -59,6 +59,14 @@ What a start asks for (**Helpers at once** on the START screen, `HELPERS=` on th
 | BENCH_TOOL_TIMEOUT_MARKER_DIR | (unset) | where a timed-out command is marked | images/sidecar/supervised-shell.js |
 | BENCH_PLAY_MAX_S | 21600 | how long a build the board serves for playing may stay up | harness/play_container.py |
 
+## Pi
+
+| Name | Default | What it does | Read in |
+|---|---|---|---|
+| PI_BINARY | `pi` | the pi program the host-side adapter runs; a missing one is a loud error, never skipped | harness/adapters/pi_harness.py |
+| PI_CODING_AGENT_DIR | (unset) | the folder Pi keeps its models, settings, agents and sessions in; the host-side adapter requires it (with `HOME`) so Pi runs isolated | harness/adapters/pi_harness.py |
+| PI_OFFLINE | `1` | tells Pi it is offline; the harness image sets it, and the host-side adapter defaults it to `1` | harness/adapters/pi_harness.py, images/harness/Dockerfile |
+
 ## The grader
 
 | Name | Default | What it does | Read in |
@@ -94,7 +102,7 @@ What a start asks for (**Helpers at once** on the START screen, `HELPERS=` on th
 
 ## Set inside the images
 
-The worker and grader images set the usual runtime switches for opencode, Node, npm, apt and Playwright
-(`OPENCODE_CONFIG`, `OPENCODE_CONFIG_DIR`, `XDG_CONFIG_HOME`, `NODE_PATH`, `PLAYWRIGHT_BROWSERS_PATH`,
-`NPM_CONFIG_*`, `DEBIAN_FRONTEND`). See `images/box/Dockerfile`, `images/harness/Dockerfile` and `images/grader/Dockerfile`; they are not
-meant to be changed.
+The worker and grader images set the usual runtime switches for opencode (or Pi), Node, npm, apt and Playwright
+(`OPENCODE_CONFIG`, `OPENCODE_CONFIG_DIR`, `XDG_CONFIG_HOME`, `PI_OFFLINE`, `NODE_PATH`, `PLAYWRIGHT_BROWSERS_PATH`,
+`NPM_CONFIG_*`, `DEBIAN_FRONTEND`). See `images/box/Dockerfile`, `images/harness/Dockerfile` and
+`images/grader/Dockerfile`; they are not meant to be changed.

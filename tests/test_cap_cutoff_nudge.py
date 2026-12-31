@@ -133,9 +133,9 @@ def _drive(
     """Attach a live stream, drive ONE phase, return (stats, live_path)."""
     live_path = tmp_path / "live.jsonl"
     runner._live = LiveStream(live_path, run_id="r-cap")
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=_FakeCell(),
-        serve_client=client,
+        client=client,
         session_id=session_id,
         prompt=_PROMPT,
         run_label="cell-cap",

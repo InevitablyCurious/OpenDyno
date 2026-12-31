@@ -75,7 +75,7 @@ def test_run_cell_attempt_serve_send_error_returns_exit1(
     tmp_path: Path,
 ) -> None:
     """WO-WATCH-1F: a send error over serve is caught internally by
-    ``_run_opencode_serve`` (returns exit_code=1 stats, never raises); the
+    ``_run_serve`` (returns exit_code=1 stats, never raises); the
     transport decision is left to the caller. (This test formerly also
     carried a sentinel asserting the stdout path was NOT re-run — that
     transport was purged 2026-09-03, so the guarantee is structural.)"""
@@ -94,7 +94,7 @@ def test_run_cell_attempt_serve_send_error_returns_exit1(
     )
     stats = runner._run_cell_attempt(**kwargs)
 
-    # `_run_opencode_serve` catches the send error internally and returns
+    # `_run_serve` catches the send error internally and returns
     # exit_code=1 stats (never raises): the transport decision is left to the
     # caller. Assert the serve outcome.
     assert client.sent_prompts == [("ses_cell_fb_err", feedback)]

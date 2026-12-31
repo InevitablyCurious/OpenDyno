@@ -36,9 +36,9 @@ def test_chunked_pass_sends_all_chunks_in_order_and_meters_deltas(
     ]
     cell = _FakeCell()
 
-    stats = runner._run_opencode_serve_chunked(
+    stats = runner._run_serve_chunked(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_chunks",
         prompts=["CHUNK ONE", "CHUNK TWO"],
         run_label="cell-chunks",
@@ -76,9 +76,9 @@ def test_chunked_build_writes_one_sidecar_entry_per_chunk(tmp_path: Path) -> Non
     cell = _FakeCell()
     sidecar_path = tmp_path / "worktree.user-events.jsonl"
 
-    stats = runner._run_opencode_serve_chunked(
+    stats = runner._run_serve_chunked(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_sidecar_chunks",
         prompts=prompts,
         run_label="cell-sidecar-chunks",
@@ -129,9 +129,9 @@ def test_compaction_off_fires_no_compaction_at_all(tmp_path: Path) -> None:
     ]
     cell = _FakeCell()
 
-    stats = runner._run_opencode_serve_chunked(
+    stats = runner._run_serve_chunked(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_zero_compact",
         prompts=["CHUNK ONE", "CHUNK TWO"],
         run_label="cell-zero-compact",
@@ -157,9 +157,9 @@ def test_serve_drive_zero_delta_phase_is_loud_not_clean_zero(tmp_path: Path) -> 
     client.metrics_result = dict(stale)
     cell = _FakeCell()
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_stale",
         prompt="fix the 47 problems",
         run_label="cell-stale",

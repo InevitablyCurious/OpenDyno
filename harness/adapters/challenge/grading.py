@@ -42,6 +42,14 @@ from .exceptions import (
 )
 
 
+#: Leftover-background-program sweep before a grade on a harness that does not
+#: account for a helper's background jobs (`background_job_accounting is
+#: False`): poll a bounded number of times so a short-lived helper program that
+#: finishes on its own is never killed, then end the survivors inside the cell.
+BACKGROUND_SWEEP_ATTEMPTS = 6
+BACKGROUND_SWEEP_INTERVAL_S = 0.5
+
+
 class GradingMixin:
     def _run_gate_report(
         self,
@@ -235,6 +243,88 @@ class GradingMixin:
                 f"gate report must be an object: {report_path}"
             )
         return payload
+
+    def _sweep_leftover_background_programs(
+        self,
+        *,
+        active_cell: Any,
+        harness: Any,
+        run_label: str,
+    ) -> list[tuple[int, str]]:
+        """Wait for, then end, any background program a helper left running.
+
+        Runs BEFORE every grade on a harness whose statement says it does not
+        account for helper background jobs (`background_job_accounting is
+        False`); opencode accounts for them itself and this is a no-op there.
+        Container-side only: ``active_cell.list_background_processes()`` runs
+        `ps` inside the cell and ``active_cell.kill_shell(pid)`` kills inside
+        the cell by number — nothing here ever signals a container PID on the
+        host.
+
+        Polls a bounded number of times first so a program that finishes on its
+        own is not killed, then ends the survivors and reports what it ended in
+        a live notice and a PROGRESS line. A failed read raises
+        :class:`InstrumentFaultError` so the run ends as ``instrument_fault`` —
+        never silently as "clean".
+        """
+        statement = getattr(harness, "statement", None)
+        if getattr(statement, "background_job_accounting", True) is not False:
+            return []
+        list_background = getattr(active_cell, "list_background_processes", None)
+        kill_shell = getattr(active_cell, "kill_shell", None)
+        if not callable(list_background) or not callable(kill_shell):
+            return []
+
+        survivors: list[tuple[int, str]] = []
+        for attempt in range(BACKGROUND_SWEEP_ATTEMPTS):
+            try:
+                listed = list_background()
+            except Exception as exc:  # noqa: BLE001
+                raise InstrumentFaultError(
+                    "the background sweep could not read the cell's process "
+                    f"table: {exc}"
+                ) from exc
+            if listed is None:
+                raise InstrumentFaultError(
+                    "the background sweep could not read the cell's process "
+                    "table (ps failed)"
+                )
+            survivors = [(int(pid), str(comm)) for pid, _ppid, comm in listed]
+            if not survivors:
+                break
+            if attempt < BACKGROUND_SWEEP_ATTEMPTS - 1:
+                time.sleep(BACKGROUND_SWEEP_INTERVAL_S)
+
+        if not survivors:
+            self._progress(
+                f"PROGRESS run_label={run_label} step=background-sweep "
+                "status=background_sweep_clean count=0"
+            )
+            return []
+
+        ended: list[tuple[int, str]] = []
+        for pid, comm in survivors:
+            try:
+                kill_shell(pid)
+            except Exception:  # noqa: BLE001 - kill_shell must never abort a grade.
+                continue
+            ended.append((pid, comm))
+        if not ended:
+            return []
+
+        live = getattr(self, "_live", None)
+        if live is not None:
+            live.notice(
+                "harness",
+                "leftover_background_program",
+                level="warn",
+                detail={"ended": ended},
+            )
+        self._progress(
+            f"PROGRESS run_label={run_label} step=background-sweep "
+            f"status=ended_background_programs count={len(ended)}"
+        )
+        return ended
 
     def _grade_measured(
         self,

@@ -209,7 +209,7 @@ def _drive(runner: ChallengeRunner, monkeypatch: pytest.MonkeyPatch, fail_count:
         delivered.append(kwargs.get("prompt"))
         return _stats(session_id="sess-1", exit_code=0, cost_usd=0.0)
 
-    monkeypatch.setattr(runner, "_run_opencode_serve", _fake_opencode)
+    monkeypatch.setattr(runner, "_run_serve", _fake_opencode)
     return delivered
 
 
@@ -367,7 +367,7 @@ def test_compaction_abort_gets_one_final_pause_and_no_further_round_pause(
     monkeypatch.setattr(runner_mod, "PromptPack", _pack_factory(_one_layer_phase()))
     monkeypatch.setattr(
         runner,
-        "_run_opencode_serve",
+        "_run_serve",
         lambda **kwargs: _stats(session_id="sess-1", exit_code=0),
     )
 

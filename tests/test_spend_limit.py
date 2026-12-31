@@ -12,10 +12,10 @@ import pytest
 
 import harness.adapters.challenge.runner as runner_mod
 from harness.adapters.challenge import ChallengeRunner
-from harness.model_card import Price
+from harness.model_card import Price, use_cards
 from harness.serve_client import SPEND_LIMIT_WAIT_REASON, ServeClientError
 from harness.serve_transport import billed_tokens
-from tests._model_card import TEST_MODEL
+from tests._model_card import TEST_MODEL, make_card
 from tests._serve_drive_fakes import (
     TASK_DIR,
     _FakeCell,
@@ -85,9 +85,9 @@ def _runner(tmp_path: Path, limit: float | None, **over: Any) -> ChallengeRunner
 
 
 def _drive(runner: ChallengeRunner, client: _Client, cell: _FakeCell | None = None):
-    return runner._run_opencode_serve(
+    return runner._run_serve(
         active_cell=cell or _FakeCell(),
-        serve_client=client,
+        client=client,
         session_id="ses",
         prompt="build it",
         run_label="cell",
@@ -157,13 +157,30 @@ def test_no_limit_asks_nothing_and_a_failed_read_decides_nothing(tmp_path) -> No
     [
         (A_DOLLAR, 0, "above|> 0"),
         (A_DOLLAR, -1, "above|> 0"),
-        (None, 5, "needs a price"),
-        (Price(1, None), 5, "needs a price"),
+        (None, 5, "needs the price of"),
+        (Price(1, None), 5, "needs the price of"),
     ],
 )
 def test_a_limit_nobody_can_keep_is_refused(tmp_path, price, limit, says) -> None:
     with pytest.raises(ValueError, match=says):
         _cell_runner(tmp_path, price=price, spend_limit_usd=limit)
+
+
+def test_a_limit_with_an_unpriced_helper_is_refused_by_name(tmp_path) -> None:
+    lead = make_card(TEST_MODEL, price={"in": 1, "out": 1})
+    helper = make_card("local-llm-proxy/helper-unpriced")
+    use_cards(lead, [helper], {"gather": helper.full_name})
+    with pytest.raises(
+        ValueError, match="needs the price of local-llm-proxy/helper-unpriced"
+    ):
+        _runner(tmp_path, 5)
+
+
+def test_a_limit_with_every_helper_priced_is_accepted(tmp_path) -> None:
+    lead = make_card(TEST_MODEL, price={"in": 1, "out": 1})
+    helper = make_card("local-llm-proxy/helper-priced", price={"in": 1, "out": 1})
+    use_cards(lead, [helper], {"gather": helper.full_name})
+    _runner(tmp_path, 5)
 
 
 # ── the drive ────────────────────────────────────────────────────────────────
@@ -239,9 +256,9 @@ def test_a_stalled_turn_is_not_sent_again_over_the_limit(tmp_path: Path) -> None
 def test_a_build_step_hands_the_ending_on_and_is_not_given_again(tmp_path) -> None:
     client = _Client()
     client.wait_script = [(False, SPEND_LIMIT_WAIT_REASON)]
-    stats = _runner(tmp_path, 1)._run_opencode_serve_chunked(
+    stats = _runner(tmp_path, 1)._run_serve_chunked(
         active_cell=_FakeCell(),
-        serve_client=client,
+        client=client,
         session_id="ses",
         prompts=["step 1", "step 2"],
         run_label="cell",
@@ -302,7 +319,7 @@ def test_a_run_ends_at_its_limit_with_what_it_has_shown(monkeypatch, tmp_path) -
             return _stats(spend_limit_reached=building is not in_repair)  # noqa: B023
 
         monkeypatch.setattr(runner, "_run_gate_report", _gate)
-        monkeypatch.setattr(runner, "_run_opencode_serve", _turn)
+        monkeypatch.setattr(runner, "_run_serve", _turn)
         result = runner._run_cell_impl(
             run_label="limit",
             run_dir=tmp_path / f"run-{in_repair}",

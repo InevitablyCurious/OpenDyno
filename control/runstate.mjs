@@ -359,6 +359,22 @@ export async function cellServeUrl(runsRoot, runDir, sequenceIndex) {
 }
 
 /**
+ * The cell's helper view, from its own cell.start record: "screen" for an
+ * opencode cell (a serve to mirror and an event feed to subscribe to), "none"
+ * for a harness with no screen and no opencode serve. Absent defaults to
+ * "screen" (opencode / legacy records).
+ */
+export async function cellHelperView(runsRoot, runDir, sequenceIndex) {
+  const rec = await cellStartRecord(runsRoot, runDir, sequenceIndex);
+  return typeof rec?.helper_view === "string" && rec.helper_view ? rec.helper_view : "screen";
+}
+
+/** Whether the cell has a screen to mirror: false only when cell.start says helper_view "none". */
+export async function cellHasScreen(runsRoot, runDir, sequenceIndex) {
+  return (await cellHelperView(runsRoot, runDir, sequenceIndex)) !== "none";
+}
+
+/**
  * The cell's own agent-serve password (2.7.0 HTTP Basic), from a SIDE file
  * beside the cell's live.jsonl: <cell dir>/serve-password, plain text. NEVER
  * from the cell.start record — the password must not be published on

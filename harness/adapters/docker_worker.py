@@ -2,16 +2,21 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 import base64
 import hashlib
+import io
 import json
 import logging
 import os
 from pathlib import Path
+import re
 import secrets
+import shlex
 import shutil
 import subprocess
+import tarfile
 import time
 from typing import Any, Callable
 import urllib.error
@@ -264,6 +269,186 @@ class DockerCellConfig:
     # the cell is on the --internal network where -p is silently dropped.
     serve_host_port: int = 8719
     serve_container_port: int = 4096
+    # The harness this cell runs. "opencode" puts the setup in OPENCODE_CONFIG_DIR
+    # and launches `opencode serve`; "pi" stages the Pi agent dir (setup, settings,
+    # models, extension) and launches `pi --mode rpc` (no HTTP serve).
+    harness: str = "opencode"
+    # Pi run inputs (unused by opencode): the lead's `provider/model`, the
+    # `models.json` text built host-side from the run's model cards (sidecar base
+    # URL + placeholder key — the key lives in the sidecar) and the setup agents'
+    # models (patched into their agent files so each helper runs on its own model).
+    model: str = ""
+    pi_models_json: str = ""
+    pi_agent_models: tuple[tuple[str, str], ...] = ()
+
+
+#: Process comm names that are cell infrastructure, never a helper leftover.
+_INFRA_COMMS = frozenset({"docker-init", "tini", "init", "worker"})
+#: Command-line fragments that identify the box's own helpers: the egress
+#: sidecar, the opencode supervised-shell wrapper and its out-of-process
+#: watchdog (`node -e <WATCHDOG_SRC>`), and the loop-kill scanner.
+_INFRA_ARG_MARKERS = (
+    "egress-sidecar.js",
+    "supervised-shell.js",
+    "loop-kill-scanner.cjs",
+    "process.kill(-pgid",
+    "const [pgid, wrapper]",
+)
+#: The container entry command (`sleep infinity`): a child of PID 1 like an
+#: orphan, but the thing keeping the cell alive — never a leftover.
+_SLEEP_INFINITY_RE = re.compile(r"^sleep\s+(?:infinity|inf)$")
+#: The harness process (`pi`): comm is `pi`, or its argv names the pi CLI
+#: (`pi --mode ...`, `node /usr/local/bin/pi ...`) even if it runs as `node`.
+_PI_PROCESS_RE = re.compile(r"(?:^|[\s/])pi(?:\s+--mode\b|\s*$)")
+#: A Pi helper's mode flag: the lead runs `pi --mode rpc`; helpers run
+#: `pi --mode json -p --no-session`.
+_PI_JSON_MODE_RE = re.compile(r"(?<![\w-])--mode\s+json\b")
+
+
+def _is_pi_helper_process(args: str) -> bool:
+    """True when a `ps` row is a Pi helper (`pi --mode json -p --no-session`).
+
+    The lead `pi --mode rpc` is cell infrastructure; helpers are spawned as its
+    children in json mode and are leftover candidates (a helper may have left a
+    background program running).
+    """
+    if not _PI_JSON_MODE_RE.search(args):
+        return False
+    return bool(_PI_PROCESS_RE.search(args)) or "pi-coding-agent" in args
+
+
+def _is_infrastructure_process(comm: str, args: str) -> bool:
+    """True when a `ps` row is cell infrastructure, never a helper leftover."""
+    name = comm.strip()
+    if name in _INFRA_COMMS:
+        return True
+    if _SLEEP_INFINITY_RE.match(args.strip()):
+        return True
+    if _is_pi_helper_process(args):
+        return False
+    if "pi-coding-agent" in args:
+        return True
+    if _PI_PROCESS_RE.search(args):
+        return True
+    return any(marker in args for marker in _INFRA_ARG_MARKERS)
+
+
+def filter_background_processes(
+    ps_output: str,
+    *,
+    excluded_pids: Iterable[int] = (),
+) -> list[tuple[int, int, str]]:
+    """Select leftover background processes from a container `ps` table.
+
+    Pure — no docker and no signalling — so it is testable on a synthetic
+    `ps` output. Input is `ps -ww -eo pid,ppid,comm,args` text, optionally
+    preceded by a ``BENCH_PS_SELF=<pid>`` marker naming the listing shell; the
+    listing shell and its `ps` child are excluded.
+
+    A row is excluded when it is cell infrastructure, in ``excluded_pids``
+    (the tracked serve tree), the listing shell or its `ps` child, or when ANY
+    of its ancestors in the same table is infrastructure or in
+    ``excluded_pids``. It does NOT have to be an orphan (`ppid == 1`): a
+    helper's background program whose parent is still alive (a live
+    ``pi --mode json`` helper or a shell below it) is found. The ancestry walk
+    stops at PID 1 (the reaper, so an orphan's own root stays a candidate) and
+    at a Pi helper (``pi --mode json``, or a pi process below another pi
+    process — Pi 1.12.0 rewrites ``process.title`` so a helper's row reads
+    ``pi pi`` like the lead), which is a candidate root in its own right — the
+    lead ``pi --mode rpc`` above it is infrastructure, but the helper and
+    everything it spawned are leftovers, while the lead's non-helper descendants
+    stay excluded.
+    """
+    excluded = {int(pid) for pid in excluded_pids}
+    self_pid: int | None = None
+    lines = ps_output.splitlines()
+    for raw in lines:
+        line = raw.strip()
+        if line.startswith("BENCH_PS_SELF="):
+            value = line.split("=", 1)[1].strip()
+            if value.isdigit():
+                self_pid = int(value)
+            break
+    rows: dict[int, tuple[int, str, str]] = {}
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith("BENCH_PS_SELF="):
+            continue
+        parts = line.split(None, 3)
+        if len(parts) < 3 or not parts[0].isdigit() or not parts[1].isdigit():
+            continue
+        pid = int(parts[0])
+        ppid = int(parts[1])
+        comm = parts[2]
+        args = parts[3] if len(parts) > 3 else comm
+        rows[pid] = (ppid, comm, args)
+
+    def _is_pi_row(comm: str, args: str) -> bool:
+        return (
+            comm.strip() == "pi"
+            or bool(_PI_PROCESS_RE.search(args))
+            or "pi-coding-agent" in args
+        )
+
+    def _has_pi_ancestor(pid: int) -> bool:
+        seen = {pid}
+        ppid = rows[pid][0]
+        while ppid > 1 and ppid not in seen:
+            seen.add(ppid)
+            row = rows.get(ppid)
+            if row is None:
+                return False
+            if _is_pi_row(row[1], row[2]):
+                return True
+            ppid = row[0]
+        return False
+
+    # A `pi --mode json` helper identifies itself by argv, but Pi 1.12.0 sets
+    # process.title=APP_NAME, so a live helper's `ps` row looks like the lead
+    # (`pi pi`). A pi process below another pi process is therefore a helper
+    # too, and its subtree is a candidate.
+    helper_pids = {
+        pid
+        for pid, (_ppid, comm, args) in rows.items()
+        if _is_pi_helper_process(args)
+        or (_is_pi_row(comm, args) and _has_pi_ancestor(pid))
+    }
+
+    def _excluded_by_ancestry(pid: int) -> bool:
+        seen = {pid}
+        ppid = rows[pid][0]
+        while ppid > 1 and ppid not in seen:
+            seen.add(ppid)
+            row = rows.get(ppid)
+            if row is None:
+                break
+            ancestor_ppid, ancestor_comm, ancestor_args = row
+            if ppid in helper_pids:
+                # A helper is a candidate root: the lead above it must not
+                # exempt the helper or anything the helper spawned.
+                return False
+            if ppid in excluded or _is_infrastructure_process(
+                ancestor_comm, ancestor_args
+            ):
+                return True
+            ppid = ancestor_ppid
+        return False
+
+    found: list[tuple[int, int, str]] = []
+    for pid, (ppid, comm, args) in rows.items():
+        if pid <= 1:
+            continue
+        if self_pid is not None and (pid == self_pid or ppid == self_pid):
+            continue
+        if pid in excluded:
+            continue
+        is_helper = pid in helper_pids
+        if not is_helper and _is_infrastructure_process(comm, args):
+            continue
+        if not is_helper and _excluded_by_ancestry(pid):
+            continue
+        found.append((pid, ppid, comm))
+    return found
 
 
 class DockerCell:
@@ -585,11 +770,19 @@ class DockerCell:
 
         host_port = int(self.config.serve_host_port)
         container_port = int(self.config.serve_container_port)
-        # Lazy password for a directly-started serve; normally __enter__ already
-        # set OPENCODE_SERVER_PASSWORD in the container env, which this docker
-        # exec inherits. The literal never appears in the command or argv.
-        self._ensure_serve_password()
-        script = _serve_launch_script(container_port, has_setup=self.config.has_setup)
+        is_pi = self.config.harness == "pi"
+        if is_pi:
+            # A Pi cell has no `opencode serve`: the script stages the Pi agent
+            # dir and launches `pi --mode rpc` (no HTTP door to probe).
+            script = _pi_serve_launch(self.config)
+        else:
+            # Lazy password for a directly-started serve; normally __enter__ already
+            # set OPENCODE_SERVER_PASSWORD in the container env, which this docker
+            # exec inherits. The literal never appears in the command or argv.
+            self._ensure_serve_password()
+            script = _serve_launch_script(
+                container_port, has_setup=self.config.has_setup
+            )
         try:
             started = subprocess.run(
                 self.exec_argv(["sh", "-c", script]),
@@ -629,6 +822,18 @@ class DockerCell:
         # starter's descendants so teardown can kill every PID by number.
         self._serve_pids = self._discover_serve_pids([self.serve_pid])
         self._serve_pids.add(self.serve_pid)
+
+        if is_pi:
+            # Pi speaks RPC over stdio, not HTTP: the lead the drive transport
+            # spawns is started on demand (`docker exec -i`), so there is no
+            # host port to wait on.
+            self._progress(
+                f"PROGRESS serve start reach=pi-rpc host=127.0.0.1 "
+                f"host_port={host_port} container_port={container_port} "
+                f"pid={self.serve_pid} "
+                f"pids={','.join(str(p) for p in sorted(self._serve_pids))}"
+            )
+            return
 
         # Reachability wait on the host-published port. Timeout is NON-FATAL: the
         # harness surfaces it later; we never raise on unreachable.
@@ -761,20 +966,97 @@ class DockerCell:
             self.serve_pid = None
             self._serve_pids = set()
 
+    def _serve_tree_pids(self) -> set[int]:
+        """Tracked container-side serve tree PIDs (seeds + serve_pid)."""
+        pids = set(self._serve_pids)
+        if self.serve_pid is not None:
+            pids.add(int(self.serve_pid))
+        return pids
+
+    def list_background_processes(self) -> list[tuple[int, int, str]] | None:
+        """Container-side leftover background processes as ``(pid, ppid, comm)``.
+
+        Runs `ps` INSIDE the container through `exec_argv` (never a host scan:
+        container PIDs mean nothing on the host). The table is filtered by
+        :func:`filter_background_processes` — tracked serve tree PIDs, the
+        harness (`pi`) lead, the sidecar, the supervised-shell/worker, the
+        container init and entry command, and the listing shell are excluded,
+        along with anything descended from them; a Pi helper
+        (`pi --mode json`) and anything it spawned — including a program whose
+        parent is still alive — are leftovers. Returns ``None`` when the
+        process table could not be read, so a failed read is never mistaken
+        for "clean".
+        """
+        try:
+            done = subprocess.run(
+                self.exec_argv(
+                    [
+                        "sh",
+                        "-lc",
+                        'echo "BENCH_PS_SELF=$$"; ps -ww -eo pid,ppid,comm,args',
+                    ]
+                ),
+                capture_output=True,
+                text=True,
+                timeout=15,
+                check=False,
+            )
+        except Exception:  # noqa: BLE001 - listing must never abort a grade.
+            return None
+        if done.returncode != 0:
+            return None
+        return filter_background_processes(
+            done.stdout or "",
+            excluded_pids=self._serve_tree_pids(),
+        )
+
     def kill_shell(self, pid: int) -> None:
         """Kill one background shell job's PID tree inside the container by number.
 
         Walks the pid's descendants with `pgrep -P` and `kill -9`s each PID by
-        number — never by process name. Refuses the serve tree (tracked serve
-        PIDs or serve_pid) so a shell job can never take down the persistent
-        serve. Never raises.
+        number — never by process name. Refuses PID 1, the serve tree (tracked
+        serve PIDs or serve_pid), and any target whose in-container `comm`/args
+        identify cell infrastructure (the container's entry command, init, the
+        harness/lead `pi --mode rpc`, the sidecar, the supervised shell): a
+        wrong PID must never take down the cell, its entry command or the
+        harness. An unidentifiable target is refused rather than killed blind.
+        Never raises.
         """
-        if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
+        if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 1:
             return
-        serve_tree = set(self._serve_pids)
-        if self.serve_pid is not None:
-            serve_tree.add(int(self.serve_pid))
+        serve_tree = self._serve_tree_pids()
         if pid in serve_tree:
+            return
+        try:
+            probe = subprocess.run(
+                self.exec_argv(["ps", "-ww", "-o", "comm=,args=", "-p", str(int(pid))]),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        except Exception as exc:  # noqa: BLE001 - kill_shell must never raise.
+            self._progress(
+                f"PROGRESS shell kill refuse name={self.container_name} pid={pid} "
+                f"reason=probe_failed detail={exc}"
+            )
+            return
+        rows = [
+            line.strip() for line in (probe.stdout or "").splitlines() if line.strip()
+        ]
+        if probe.returncode != 0 or not rows:
+            self._progress(
+                f"PROGRESS shell kill refuse name={self.container_name} pid={pid} "
+                "reason=not_found"
+            )
+            return
+        parts = rows[0].split(None, 1)
+        target_comm = parts[0] if parts else ""
+        target_args = parts[1].strip() if len(parts) > 1 else target_comm
+        if _is_infrastructure_process(target_comm, target_args):
+            self._progress(
+                f"PROGRESS shell kill refuse name={self.container_name} pid={pid} "
+                f"reason=infrastructure comm={target_comm}"
+            )
             return
         try:
             walk = self._serve_tree_walk([pid])
@@ -897,6 +1179,10 @@ class DockerCell:
         loudly and leaves the integrity check (run by the caller) to void the
         cell rather than letting a missing DB read as an empty one.
         """
+        if self.config.harness != "opencode":
+            # A Pi cell has no opencode session DB; its session JSONL tree is
+            # exported by _export_pi_session_pre_teardown instead.
+            return
         if self.config.session_db_host_path is None:
             return
         destination = Path(self.config.session_db_host_path).expanduser().resolve()
@@ -933,6 +1219,84 @@ class DockerCell:
             f"PROGRESS session-db-export status=ok path={destination} db_bytes={size}"
         )
 
+    def pi_session_host_dir(self) -> Path:
+        """Where a Pi cell's session JSONL tree is exported (sibling of session-db)."""
+        if self.config.session_db_host_path is not None:
+            return (
+                Path(self.config.session_db_host_path).expanduser().resolve().parent
+                / "pi-session"
+            )
+        return Path(self.config.worktree).expanduser().resolve().parent / "pi-session"
+
+    def _export_pi_session_pre_teardown(self) -> None:
+        """Copy Pi's session JSONL tree out of the cell before it is removed.
+
+        ``derive_cost_from_pi`` reads the exported tree at ``<cell>/pi-session/``.
+        The lead's sessions live under ``$PI_CODING_AGENT_DIR/sessions`` on the
+        cell's tmpfs home, which ``docker cp`` cannot read (it reads the image
+        rootfs, not tmpfs mounts), so the tree is streamed out through
+        ``docker exec tar`` and unpacked host-side. Never raises: teardown must
+        stay clean.
+        """
+        if self.config.harness != "pi":
+            return
+        agent_dir = pi_agent_dir(self.config)
+        destination = self.pi_session_host_dir()
+        try:
+            destination.mkdir(parents=True, exist_ok=True)
+            done = subprocess.run(
+                self.exec_argv(["tar", "-C", agent_dir, "-cf", "-", "sessions"]),
+                capture_output=True,
+                check=False,
+            )
+        except Exception as exc:  # noqa: BLE001 - teardown must never raise.
+            self._progress(
+                f"PROGRESS pi-session-export status=failed path={destination} "
+                f"reason=exception detail={exc}"
+            )
+            return
+        if done.returncode != 0:
+            detail = (done.stderr or b"").decode("utf-8", errors="replace").strip()
+            self._progress(
+                f"PROGRESS pi-session-export status=failed path={destination} "
+                f"rc={done.returncode} detail={detail or 'tar failed'}"
+            )
+            return
+        try:
+            self._extract_pi_session_tar(done.stdout or b"", destination)
+        except Exception as exc:  # noqa: BLE001 - teardown must never raise.
+            self._progress(
+                f"PROGRESS pi-session-export status=failed path={destination} "
+                f"reason=untar detail={exc}"
+            )
+            return
+        files = [p for p in destination.rglob("*.jsonl") if p.is_file()]
+        self._progress(
+            f"PROGRESS pi-session-export status=ok path={destination} "
+            f"files={len(files)}"
+        )
+
+    @staticmethod
+    def _extract_pi_session_tar(payload: bytes, destination: Path) -> None:
+        """Unpack the session tree into ``destination``, refusing stray paths."""
+        root = destination.resolve()
+        with tarfile.open(fileobj=io.BytesIO(payload), mode="r|") as archive:
+            for member in archive:
+                if not (member.isfile() or member.isdir()):
+                    continue
+                target = (destination / member.name).resolve()
+                if target != root and root not in target.parents:
+                    continue
+                if member.isdir():
+                    target.mkdir(parents=True, exist_ok=True)
+                    continue
+                target.parent.mkdir(parents=True, exist_ok=True)
+                source = archive.extractfile(member)
+                if source is None:
+                    continue
+                with target.open("wb") as handle:
+                    shutil.copyfileobj(source, handle)
+
     def teardown(self) -> None:
         if not self.container_name:
             return
@@ -944,6 +1308,7 @@ class DockerCell:
 
         self._capture_worker_logs_pre_teardown()
         self._export_session_db_pre_teardown()
+        self._export_pi_session_pre_teardown()
 
         self._progress(f"PROGRESS docker-rm start name={self.container_name}")
 
@@ -1293,6 +1658,112 @@ WORKER_CONFIG_CONTAINER_FILE = f"{WORKER_CONFIG_CONTAINER_DIR}/opencode.json"
 #: The exit code that says the setup couldn't be put in its place.
 SETUP_NOT_PLACED = 97
 
+#: The makers' subagent extension baked into the harness image (images/harness/Dockerfile).
+PI_SUBAGENT_EXTENSION_DIR = "/opt/bench/pi-subagent-extension"
+#: The Pi agent dir under the cell's tmpfs home (``PI_CODING_AGENT_DIR``).
+PI_AGENT_SUBDIR = ".pi/agent"
+
+
+def pi_agent_dir(config: DockerCellConfig) -> str:
+    """The in-container Pi agent dir (``PI_CODING_AGENT_DIR``): ``$HOME/.pi/agent``."""
+    return f"{config.home_dir}/{PI_AGENT_SUBDIR}"
+
+
+def pi_model_line_patch(agent_file: str, model: str) -> str:
+    """Shell snippet that sets ``model: <model>`` in a Pi agent file's frontmatter.
+
+    Pi parses only the leading ``---`` frontmatter block of an agent file, so the
+    model line must go inside it. The run's resolved model always wins: an existing
+    ``model:`` line in that block is replaced, and when there is none the line is
+    inserted before the closing ``---``. A file with no leading frontmatter block is
+    left alone. Shared by the run path (``_pi_serve_launch``) and the setup check
+    (``setup_check._pi_agent_bootstrap``) so the two never drift.
+    """
+    file_q = shlex.quote(agent_file)
+    line_q = shlex.quote(f"model: {model}")
+    return (
+        f"f={file_q}; "
+        'if [ -f "$f" ]; then '
+        f'awk -v m={line_q} \'NR==1 && $0!="---" {{exit 1}} '
+        "/^model:/ && !done {print m; done=1; next} "
+        'NR>1 && !done && $0=="---" {print m; done=1} {print}\' "$f" '
+        '> "$f.tmp" && mv "$f.tmp" "$f" || rm -f "$f.tmp"; fi'
+    )
+
+
+def _pi_serve_launch(config: DockerCellConfig) -> str:
+    """The shell script that stages the Pi agent dir and starts ``pi --mode rpc``.
+
+    A Pi cell has no HTTP serve. The script stages the same way
+    ``setup_check._pi_agent_bootstrap`` does (the setup's files and the makers'
+    extension's bundled agents under ``$PI_CODING_AGENT_DIR``), forces Pi's own
+    auto-compaction off (OpenDyno compacts over RPC), writes ``models.json``
+    (sidecar base URL, placeholder key — the key stays in the sidecar), installs
+    the makers' subagent extension where Pi auto-discovers it, and launches the
+    lead with :func:`build_pi_argv` (``setup_run=True``). The PID is echoed so
+    ``start_serve`` tracks it for status and teardown.
+    """
+    from harness.adapters.pi_harness import build_pi_argv
+
+    agent_dir = pi_agent_dir(config)
+    extension = f"{agent_dir}/extensions/pi-subagent-extension/index.ts"
+    argv = build_pi_argv(
+        extension_paths=[extension],
+        model=config.model or None,
+        setup_run=True,
+    )
+    launch = shlex.join(["pi", *argv])
+    models_json = (config.pi_models_json or "").strip() or '{"providers": {}}'
+    agent_dir_q = shlex.quote(agent_dir)
+    agents_q = shlex.quote(f"{agent_dir}/agents")
+    extensions_q = shlex.quote(f"{agent_dir}/extensions")
+    settings_q = shlex.quote(f"{agent_dir}/settings.json")
+    models_q = shlex.quote(f"{agent_dir}/models.json")
+
+    parts: list[str] = [
+        f"HOME={shlex.quote(config.home_dir)}",
+        f"PI_CODING_AGENT_DIR={agent_dir_q}",
+        "PI_OFFLINE=1",
+        "export HOME PI_CODING_AGENT_DIR PI_OFFLINE",
+        f"mkdir -p {agents_q} {extensions_q}",
+        # The makers' extension agents first; a setup agent of the same name
+        # copied after still wins (mirrors setup_check._pi_agent_bootstrap).
+        f"cp {PI_SUBAGENT_EXTENSION_DIR}/agents/*.md {agents_q}/ 2>/dev/null || true",
+    ]
+    if config.has_setup:
+        parts.append(
+            f"cp -R {SETUP_STAGE_DIR}/. {agent_dir_q}/ 1>&2 || exit {SETUP_NOT_PLACED}"
+        )
+    # Each helper agent file names its own model in its leading frontmatter block
+    # (Pi parses only that block); the run's resolved model overwrites any
+    # `model:` line the setup's file carried.
+    for agent, model in config.pi_agent_models:
+        parts.append(pi_model_line_patch(f"{agent_dir}/agents/{agent}.md", model))
+    parts.extend(
+        [
+            # The makers' subagent extension where Pi auto-discovers it
+            # ($PI_CODING_AGENT_DIR/extensions/<dir>/index.ts), so the lead the
+            # drive transport spawns loads it without needing `-e`; the launch
+            # below names the same resolved path (Pi dedupes by path).
+            (
+                f"rm -rf {extensions_q}/pi-subagent-extension && "
+                f"cp -R {PI_SUBAGENT_EXTENSION_DIR} {extensions_q}/pi-subagent-extension"
+            ),
+            # Pi must never silently auto-compact: OpenDyno compacts over RPC.
+            # Merge with any setup settings.json instead of overwriting it.
+            (
+                'node -e \'const fs=require("fs");const p=process.argv[1];let s={};'
+                'try{s=JSON.parse(fs.readFileSync(p,"utf8"))||{}}catch(e){}'
+                "s.compaction=Object.assign({},s.compaction||{},{enabled:false});"
+                "s.enableAnalytics=false;"
+                f'fs.writeFileSync(p,JSON.stringify(s,null,2)+"\\n")\' {settings_q}'
+            ),
+            f"cat > {models_q} <<'PIMODELS_EOF'\n{models_json}\nPIMODELS_EOF",
+            f"nohup {launch} </dev/null >/tmp/pi-serve.log 2>&1 & echo $!",
+        ]
+    )
+    return "\n".join(parts)
+
 
 def _serve_launch_script(container_port: int, *, has_setup: bool) -> str:
     """The shell script that puts the setup in its place and starts ``opencode serve``.
@@ -1507,6 +1978,20 @@ def _build_run_argv(
             f"{worker_config_host_dir(worktree)}:{WORKER_CONFIG_CONTAINER_DIR}:ro",
         ]
     )
+
+    if config.harness == "pi":
+        # Pi's agent dir and offline flag must be in the container env: the lead
+        # `pi --mode rpc` the drive transport spawns via `docker exec -i` inherits
+        # them, as does the serve-launch script. HOME is already the tmpfs home
+        # above; no key is here (keys live in the egress sidecar).
+        run_cmd.extend(
+            [
+                "-e",
+                f"PI_CODING_AGENT_DIR={pi_agent_dir(config)}",
+                "-e",
+                "PI_OFFLINE=1",
+            ]
+        )
 
     if config.tools_url:
         run_cmd.extend(["-e", f"{TOOLS_UPSTREAM_ENV}={config.tools_url}"])

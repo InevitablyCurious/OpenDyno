@@ -16,36 +16,22 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from dataclasses import asdict, replace
+from dataclasses import asdict
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from harness.adapters.opencode_harness import OpencodeHarness
 from harness.compact_setting import resolve_compact_above
 from harness.context_budget import model_limits
 from harness.harness_contract import (
-    SELF_REPORTED,
     HarnessStatement,
     check_capabilities,
 )
+from harness.harness_statement import harness_statement
 from harness.helpers_setting import HelpersAtOnce, resolve_helpers_setting
 from harness.model_card import read_card, use_card
-from harness.harness_versions import OPENCODE_VERSION
-
-# What opencode 2.7.0 states about its helpers (RESEARCH-HELPERS B1/D7): the
-# helpers run in the background / detached and outlive the lead's turn, their
-# context is reported live, and the start screen shows them. The adapter's
-# statement lands these in parallel; pinning them here means the control
-# plane's verdict reads the canonical statement either way.
-_OPENCODE_HELPER_FIELDS = {
-    "helpers": "detached",
-    "helpers_at_once": None,
-    "helper_context": "live",
-    "helper_view": "screen",
-}
 
 
 def _context_size(model: str) -> tuple[int | None, str]:
@@ -58,26 +44,9 @@ def _context_size(model: str) -> tuple[int | None, str]:
         return None, str(exc) or type(exc).__name__
 
 
-def _harness_statement(model: str) -> HarnessStatement:
-    """The pinned opencode harness's own statement, with its helper fields.
-
-    The self-compaction line needs a resolvable context window; when the model is
-    unknown the statement still reports the harness's fixed capabilities with
-    ``self_compacts_at=None`` so the verdict never crashes the control plane.
-    """
-    version = OPENCODE_VERSION
-    try:
-        stmt = OpencodeHarness(None, model=model, version=version).statement
-    except Exception:  # noqa: BLE001 — an unresolvable model has no self line
-        stmt = HarnessStatement(
-            name="opencode",
-            version=version,
-            reports_size=True,
-            can_compact=True,
-            self_compaction=SELF_REPORTED,
-            self_compacts_at=None,
-        )
-    return replace(stmt, **_OPENCODE_HELPER_FIELDS)
+def _harness_statement(model: str, harness: str = "opencode") -> HarnessStatement:
+    """The chosen harness's own statement."""
+    return harness_statement(harness, model=model)
 
 
 def _capability_fields(
@@ -129,6 +98,12 @@ def main() -> int:
         action="store_true",
         help="the run's setup brings helpers of its own",
     )
+    ap.add_argument(
+        "--harness",
+        default="opencode",
+        metavar="NAME",
+        help="the harness whose statement to report (default: opencode)",
+    )
     args = ap.parse_args()
 
     try:
@@ -150,7 +125,7 @@ def main() -> int:
 
     if args.json:
         capabilities = _capability_fields(
-            _harness_statement(model),
+            _harness_statement(model, harness=args.harness),
             pct=compact.line,
             size=size,
             helpers=setting.value,

@@ -37,6 +37,8 @@ RUN set -eux; \
       pi) \
         npm i -g --ignore-scripts "@earendil-works/pi-coding-agent@${VERSION}"; \
         mkdir -p /home/worker/.pi/agent; \
+        EXT_DIR="$(npm root -g)/@earendil-works/pi-coding-agent/examples/extensions/subagent"; \
+        cp -R "$EXT_DIR" /opt/bench/pi-subagent-extension; \
         ;; \
       *) \
         echo "unknown harness: ${HARNESS}"; \

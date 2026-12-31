@@ -25,8 +25,12 @@ from pathlib import Path
 
 from .constants import _GRADER_DIR
 from harness.adapters.docker_worker import worker_config_host_dir
+from harness.adapters.harness_factory import enrich_cell_config
 
+from harness.container_images import harness_image_name
 from harness.egress import EGRESS_TOOLS_PORT, model_upstream, through_the_sidecar
+from harness.harness_versions import harness_version
+from harness.model_card import all_cards, card_for
 
 from .piece_git import git_init_worktree
 from .worker_config import build_worker_opencode_config
@@ -104,6 +108,9 @@ class BootstrapMixin:
             variant=self.variant,
             container_name=container_name,
         )
+        # The harness this run drives; the cell boots it (opencode serve vs Pi's
+        # staged agent dir + `pi --mode rpc`).
+        harness_name = getattr(self, "_harness_name", "opencode")
         setup = getattr(self, "_setup", None)
         if setup is not None:
             cell_config.image = setup.image
@@ -113,7 +120,16 @@ class BootstrapMixin:
                 cell_config.tools_url = through_the_sidecar(
                     egress_host, setup.upstream, EGRESS_TOOLS_PORT
                 )
+        else:
+            version = harness_version(harness_name)
+            if version is None:
+                raise ValueError(f"harness {harness_name!r} is not proven")
+            # No setup: boot the harness layer of the selected harness, never
+            # the opencode default (a helperless Pi run must boot Pi's image).
+            cell_config.image = harness_image_name(harness_name, version)
         cell_config.session_db_host_path = session_db_dir
+        cell_config.harness = harness_name
+        enrich_cell_config(cell_config, harness_name, runner=self)
         # Must exist before `docker run`, or Docker creates the mount source
         # itself; the file inside is written once the container is up.
         worker_config_host_dir(worktree).mkdir(parents=True, exist_ok=True)
@@ -126,6 +142,33 @@ class BootstrapMixin:
         cell_config.serve_host_port = self.serve_host_port
         cell_config.serve_container_port = self.serve_container_port
         return cell_config
+
+    def _pi_models_json(self) -> str:
+        """The run's Pi ``models.json``: each provider's cards at its sidecar URL.
+
+        Reuses ``setup_check.pi_models_config`` (apiKey placeholder; the real key
+        lives in the egress sidecar, never in this file or the cell). Every card
+        of the run is included, so a setup's helper agents resolve their own
+        model as well as the lead's.
+        """
+        from harness.setup_check import pi_models_config
+
+        lead = card_for(self.model)
+        cards = {card.full_name: card for card in [lead, *all_cards()]}
+        base_urls = getattr(self, "_base_urls", None) or {}
+        providers: dict[str, dict[str, object]] = {}
+        for card in cards.values():
+            url = base_urls.get(card.provider)
+            if url is None and card.provider == lead.provider:
+                url = getattr(self, "model_base_url", None)
+            if url is None:
+                url = card.base_url
+            if card.provider not in providers:
+                providers[card.provider] = {"base_url": url, "models": []}
+            models = providers[card.provider]["models"]
+            if isinstance(models, list):
+                models.append((card.model, card.context, card.output))
+        return json.dumps(pi_models_config(providers), indent=2) + "\n"
 
     def _init_worktree_git(self, *, worktree: Path) -> None:
         # opencode resolves the session worktree by walking up from --dir /work

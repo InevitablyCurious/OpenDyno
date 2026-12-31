@@ -44,7 +44,15 @@ from pathlib import Path
 from typing import Any, Callable
 
 from harness import grader_image as grader_image_mod
-from harness.adapters.opencode_harness import OpencodeHarness
+from harness.agent_events import agent_events_path_for_cell
+from harness.adapters.harness_factory import (
+    DEFAULT_HARNESS as _FACTORY_DEFAULT_HARNESS,
+)
+from harness.adapters.harness_factory import (
+    build_harness,
+    harness_factory_for,
+    resolve_harness,
+)
 from harness.checkpoint import (
     checkpoint_root,
     read_checkpoint,
@@ -52,10 +60,12 @@ from harness.checkpoint import (
     seed_worktree_from_checkpoint,
 )
 from harness.compaction_rule import line_text
-from harness.container_images import harness_source_digest
+from harness.container_images import harness_image_name, harness_source_digest
 from harness.context_budget import CONTEXT_EXHAUSTED, model_limits
 from harness.egress import EGRESS_MODEL_PORT, ModelRoute, egress_container_name
 from harness.harness_contract import (
+    HarnessAdapter,
+    HarnessClient,
     HarnessStatement,
     check_capabilities,
 )
@@ -65,13 +75,15 @@ from harness.fingerprint import (
     this_computer,
     write_cell_fingerprint,
 )
-from harness.harness_versions import OPENCODE_VERSION, refusal_text
-from harness.helpers_setting import HelpersAtOnce
+from harness.harness_statement import harness_statement
+from harness.harness_versions import harness_version, refusal_text
+from harness.helpers_setting import HelpersAtOnce, UNLIMITED
 from harness.model_card import Price, agent_models, all_cards, card_for
 from harness.live_stream import Heartbeat, LiveStream
 from harness.outcomes.predicate_emitter import STATE_ALG
 from harness.runner import AgentRunner
 from harness.serve_client import (
+    INSTRUMENT_FAULT,
     REASON_STREAM_FINALIZE_TIMEOUT,
     WORKER_DIED,
     ServeClientError,
@@ -87,7 +99,6 @@ from ...cell_isolation import (
 from ...prompt_pack import Phase, PromptPack, phase_label
 from ..docker_worker import (
     WORKER_CPUS,
-    WORKER_IMAGE,
     WORKER_MEMORY,
     WORKER_PIDS_LIMIT,
     ImageFingerprint,
@@ -196,9 +207,11 @@ COMPACTIONS_BEFORE_GRADE = "compactions_before_grade"
 # below it), so the number is stated here rather than reached for.
 _GATE_ROSTER_TIMEOUT_S = 300
 
-#: The harness name this challenge runner speaks (the proven-versions registry is
-#: keyed by harness name + version; the Pi runner is not part of this adapter).
-_HARNESS_NAME = "opencode"
+#: The default harness name this challenge runner speaks (the proven-versions
+#: registry is keyed by harness name + version). A run selects its harness via
+#: the factory; `_HARNESS_NAME` stays for back-compat readers.
+DEFAULT_HARNESS = _FACTORY_DEFAULT_HARNESS
+_HARNESS_NAME = DEFAULT_HARNESS
 
 # WO-77: the first pass is a sequence of chunk prompts (task/backgammon/prompts/
 # chunk-NN.md), driven one per user message over the one serve session.
@@ -444,9 +457,31 @@ def _live_cell_outcome(verdict: str | None, terminal_reason: str | None) -> str:
     return "crashed"
 
 
+def _cell_start_fields(
+    harness: Any, *, serve_host_port: int, serve_url: str
+) -> dict[str, Any]:
+    """The ``cell.start`` fields for a harness.
+
+    A harness with a screen (opencode) exposes an HTTP serve the board can
+    attach to; ``cell.start`` carries ``serve_host_port``/``serve_url`` for it.
+    A Pi cell has no opencode serve and no screen (``screen() == "none"``), so
+    its record carries ``helper_view="none"`` and neither serve field.
+    """
+    statement = getattr(harness, "statement", None)
+    helper_view = getattr(statement, "helper_view", None) or "none"
+    fields: dict[str, Any] = {"helper_view": helper_view}
+    screen_fn = getattr(harness, "screen", None)
+    screen = screen_fn() if callable(screen_fn) else None
+    if screen != "none":
+        fields["serve_host_port"] = int(serve_host_port)
+        fields["serve_url"] = serve_url
+    return fields
+
+
 def _assert_cell_start_handshake(
     harness: Any,
     *,
+    harness_name: str,
     confirmed_version: str,
     confirmed_window: int,
 ) -> str:
@@ -463,15 +498,15 @@ def _assert_cell_start_handshake(
     running_window = harness.window_probe()
     if running_version is None or running_version != confirmed_version:
         raise RuntimeError(
-            f"harness version mismatch before the first brief: confirmed opencode "
-            f"{confirmed_version}, running {running_version!r} — stop and rebuild "
-            "the worker image"
+            f"harness version mismatch before the first brief: confirmed "
+            f"{harness_name} {confirmed_version}, running "
+            f"{running_version!r} — stop and rebuild the worker image"
         )
     if running_window is None or running_window != confirmed_window:
         raise RuntimeError(
             f"harness window mismatch before the first brief: confirmed "
-            f"{confirmed_window} tokens, running {running_window!r} — stop and "
-            "check the model config"
+            f"{harness_name} {confirmed_window} tokens, running "
+            f"{running_window!r} — stop and check the model config"
         )
     return running_version
 
@@ -541,6 +576,7 @@ class ChallengeRunner(
         base_urls: Mapping[str, str] | None = None,
         routes: Sequence[ModelRoute] | None = None,
         setup: SetupInUse | None = None,
+        harness: str | None = None,
         session_id: str | None = None,
         agent: str = "build",
         logger: Any = None,
@@ -553,11 +589,18 @@ class ChallengeRunner(
         source_commit: str | None = None,
         resume_checkpoint: Path | str | None = None,
         resume_phase: int | None = None,
+        agent_events_path: Path | str | None = None,
     ) -> None:
         # WO-GATE-ROSTER: the campaign's gate roster, written once at cell start
         # by the sequencer. Passed to `report.mjs` so it can report which gates
         # did NOT run. None is legitimate (a run predating the artifact); the
         # gate report then says so rather than inferring an empty suite.
+        # The run-level agent-events.jsonl a harness with its own event stream
+        # writes neutral rows to (Pi); None derives it from the cell's run_dir
+        # at cell start, guarded to the campaign layout.
+        self._agent_events_path = (
+            Path(agent_events_path) if agent_events_path is not None else None
+        )
         self.gate_roster_path = (
             Path(gate_roster_path).expanduser().resolve()
             if gate_roster_path is not None
@@ -603,6 +646,12 @@ class ChallengeRunner(
         # check-point, so it is only allowed with the operator pause (dev mode)
         # and it writes `resume.json` into its run dir to say what it is.
         self._setup = setup
+        # The harness this run drives: the setup's harness wins over the
+        # requested name, and with neither the no-setup default is used. The
+        # factory refuses a name with no proven version.
+        self._harness_name = resolve_harness(
+            harness, setup_harness=getattr(self._setup, "harness", None)
+        )
         self.resume_checkpoint: dict | None = None
         self.resume_phase: int | None = None
         if resume_checkpoint is not None:
@@ -612,11 +661,11 @@ class ChallengeRunner(
                     "pause_after_grade"
                 )
             meta = read_checkpoint(Path(resume_checkpoint))
-            # BACKSTOP, Python side: a run recorded on an older opencode cannot
+            # BACKSTOP, Python side: a run recorded on an older harness cannot
             # be resumed — its check-point belongs to another harness. The
             # source cell is the check-point's grandparent
             # (``<cell>/checkpoints/cp-NN``) and its ``fingerprint.json``
-            # records the harness as ``opencode@<version>``.
+            # records the harness as ``<name>@<version>``.
             source_cell = Path(resume_checkpoint).resolve().parent.parent
             try:
                 recorded = json.loads(
@@ -627,15 +676,25 @@ class ChallengeRunner(
             except (OSError, ValueError, AttributeError, TypeError):
                 recorded_values, recorded_name = {}, None
             harness_record = recorded_values.get("harness")
+            recorded_harness_name = (
+                harness_record.rsplit("@", 1)[0]
+                if isinstance(harness_record, str) and harness_record
+                else None
+            )
             recorded_version = (
                 harness_record.rsplit("@", 1)[-1]
                 if isinstance(harness_record, str) and harness_record
                 else None
             )
-            if not recorded_version or recorded_version != OPENCODE_VERSION:
+            if (
+                not recorded_harness_name
+                or not recorded_version
+                or recorded_harness_name != self._harness_name
+                or recorded_version != harness_version(self._harness_name)
+            ):
                 raise ValueError(
-                    "This run was made on an older opencode and cannot be "
-                    "resumed — start a new run."
+                    f"This run was made on an older {self._harness_name} and "
+                    "cannot be resumed — start a new run."
                 )
             changed = what_changed(
                 recorded_values.get("setup"),
@@ -751,14 +810,18 @@ class ChallengeRunner(
         )
         self.session_id = None if session_id is None else str(session_id)
 
-        # Serve-drive wiring (WO-WATCH-1E): the persistent per-cell opencode serve
+        # Serve-drive wiring (WO-WATCH-1E): the persistent per-cell serve
         # client and its cell-scoped session id, created at cell open when a live
         # serve is up. None until/unless a serve session is established.
-        self._serve_client: ServeClient | None = None
+        self._serve_client: HarnessClient | None = None
+        self._harness: HarnessAdapter | None = None
+        # Rebuilds the selected harness over a drive client's moment snapshot
+        # (memoized transcript reads). Set at cell open with the proven version.
+        self._harness_factory: Callable[[Any], HarnessAdapter] | None = None
         self._cell_session_id: str | None = None
-        # Set to the pinned opencode version before the fingerprint is written,
-        # then confirmed against the running serve by the cell-start handshake
-        # (same value on any cell that proceeds).
+        # Set to the selected harness's proven version before the fingerprint is
+        # written, then confirmed against the running serve by the cell-start
+        # handshake (same value on any cell that proceeds).
         self._harness_version: str | None = None
         # Piece-phase durable records; re-set per cell at `_run_cell_impl` start.
         self._piece_events: list[dict[str, Any]] = []
@@ -779,7 +842,19 @@ class ChallengeRunner(
             if self.spend_limit_usd <= 0:
                 raise ValueError("spend_limit_usd must be > 0")
             if self._cost_usd({}) is None:
-                raise ValueError("spend_limit_usd needs a price for input and output")
+                raise ValueError(
+                    f"a spend limit needs the price of {self.model} for input and "
+                    "output: without them nobody can tell when it is reached"
+                )
+            for card in all_cards():
+                if card.full_name == self.model:
+                    continue
+                if card.price.cost_usd({}) is None:
+                    raise ValueError(
+                        f"a spend limit needs the price of {card.full_name} for "
+                        "input and output: without them nobody can tell when it "
+                        "is reached"
+                    )
         if self.max_output_tokens is not None and self.max_output_tokens <= 0:
             raise ValueError("max_output_tokens must be > 0")
         if self.max_steps_per_attempt is not None and self.max_steps_per_attempt <= 0:
@@ -813,11 +888,23 @@ class ChallengeRunner(
         """
         import harness.adapters.challenge as _pkg
 
-        self._harness_version = OPENCODE_VERSION
+        proven_version = harness_version(self._harness_name)
+        if proven_version is None:
+            raise ValueError(f"harness {self._harness_name!r} is not proven")
+        self._harness_version = proven_version
+        # The pinned harness's statement without a live client: its real helper
+        # depth and its own at-once cap (Pi: 1 level, 3 at once; opencode: 2, none).
+        statement = harness_statement(self._harness_name, model=self.model)
+        helpers_at_once: HelpersAtOnce | None = self._helpers
+        if helpers_at_once == UNLIMITED and isinstance(statement.helpers_at_once, int):
+            helpers_at_once = statement.helpers_at_once
+        agent_image = (
+            self._setup.image
+            if self._setup is not None
+            else harness_image_name(self._harness_name, self._harness_version)
+        )
         programs = {
-            "agent": _pkg.programs_of(
-                WORKER_IMAGE if self._setup is None else self._setup.image
-            ),
+            "agent": _pkg.programs_of(agent_image),
             "grader": _pkg.programs_of(grader_image_mod.IMAGE),
         }
         for whose, found in programs.items():
@@ -840,9 +927,9 @@ class ChallengeRunner(
                     ),
                 },
                 grader_programs=programs["grader"],
-                harness=f"{_HARNESS_NAME}@{self._harness_version}",
+                harness=f"{self._harness_name}@{self._harness_version}",
                 worker_source_digest=harness_source_digest(
-                    _HARNESS_NAME, OPENCODE_VERSION
+                    self._harness_name, self._harness_version
                 ),
                 worker_programs=programs["agent"],
                 model_card=card_for(self.model).identity(),
@@ -850,9 +937,9 @@ class ChallengeRunner(
                 compaction=line_text(
                     self._compact_line, model_limits(self.model)["context"]
                 ),
-                helpers=self._helpers,
-                # The pinned harness's: its own statement comes later, from its server.
-                helper_levels=2,
+                helpers=helpers_at_once,
+                # The pinned harness's real helper depth (Pi 1, opencode 2).
+                helper_levels=statement.helper_levels,
                 limits={
                     "steps_per_attempt": self.max_steps_per_attempt,
                     "silence_s": DEFAULT_TURN_STALL_TIMEOUT_S,
@@ -1185,12 +1272,12 @@ class ChallengeRunner(
         # DockerCell/docker_available/ServeClient/worker_image_fingerprint on
         # the PACKAGE (harness.adapters.challenge), so bind them as call-time
         # locals -- one read of the package attr per call -- and the patched
-        # object is what runs. Never a module-top import here.
+        # object is what runs. Never a module-top import here. (ServeClient is
+        # read the same way by harness.adapters.harness_factory._build_opencode.)
         import harness.adapters.challenge as _pkg
 
         DockerCell = _pkg.DockerCell
         docker_available = _pkg.docker_available
-        ServeClient = _pkg.ServeClient
         worker_image_fingerprint = _pkg.worker_image_fingerprint
 
         started = time.monotonic()
@@ -1365,11 +1452,17 @@ class ChallengeRunner(
                 "Docker required for isolated worker; "
                 f"docker preflight failed: {docker_detail}"
             )
-        worker_image_identity = (
-            worker_image_fingerprint()
-            if self._setup is None
-            else worker_image_fingerprint(self._setup.image)
+        # WHAT THIS CELL RUNS ON: the setup image when there is a setup, else
+        # the selected harness's own layer (never an opencode default).
+        proven_version = harness_version(self._harness_name)
+        if proven_version is None:
+            raise ValueError(f"harness {self._harness_name!r} is not proven")
+        worker_image = (
+            self._setup.image
+            if self._setup is not None
+            else harness_image_name(self._harness_name, proven_version)
         )
+        worker_image_identity = worker_image_fingerprint(worker_image)
         if worker_image_identity is None:
             raise RuntimeError(
                 "Docker worker image missing. "
@@ -1422,7 +1515,7 @@ class ChallengeRunner(
         )
         self._progress(
             f"PROGRESS run_label={run_label} step=worker-isolation isolation=docker "
-            f"image={self._setup.image if self._setup else WORKER_IMAGE} "
+            f"image={worker_image} "
             f"image_id={worker_image_identity.image_id} "
             f"image_created={worker_image_identity.created} variant={self.variant} "
             f"container={container_name}"
@@ -1470,9 +1563,29 @@ class ChallengeRunner(
             # transport now, so no session means no cell.
             serve_base = f"http://127.0.0.1:{self.serve_host_port}"
             serve_password = getattr(active_cell, "serve_password", None)
-            self._serve_client = ServeClient(
-                serve_base,
+            # The selected harness builds its own drive client + adapter pair.
+            # The cell start supplies the exec seam (pi's in-container rpc) and
+            # an empty extension tuple for now; the docker bootstrap wires the
+            # makers' in-container extension path in a later chunk.
+            agent_events_path = getattr(self, "_agent_events_path", None) or (
+                agent_events_path_for_cell(run_dir)
+            )
+            client, harness = build_harness(
+                self._harness_name,
+                serve_base=serve_base,
                 password=serve_password() if callable(serve_password) else None,
+                exec_argv=getattr(active_cell, "exec_argv", None),
+                model=self.model,
+                version=self._harness_version,
+                extension_paths=(),
+                agent_events_path=agent_events_path,
+            )
+            self._serve_client = client
+            self._harness = harness
+            self._harness_factory = harness_factory_for(
+                self._harness_name,
+                model=self.model,
+                version=self._harness_version,
             )
             # ── THE CELL-START HANDSHAKE: THE RUNNING HARNESS IS THE INSTRUMENT ─
             #
@@ -1484,18 +1597,14 @@ class ChallengeRunner(
             # cannot read) STOPS the cell loudly, both values shown — a stale or
             # misbuilt serve must never run silently. Mirrors the grader-image
             # latch above (`_assert_grader_image_current_once`).
-            confirmed_version = OPENCODE_VERSION
-            harness = OpencodeHarness(
-                self._serve_client,
-                model=self.model,
-                version=confirmed_version,
-            )
+            confirmed_version = self._harness_version
             self._harness_version = _assert_cell_start_handshake(
                 harness,
+                harness_name=self._harness_name,
                 confirmed_version=confirmed_version,
                 confirmed_window=model_limits(self.model)["context"],
             )
-            refusal = refusal_text(_HARNESS_NAME, self._harness_version)
+            refusal = refusal_text(self._harness_name, self._harness_version)
             if refusal is not None:
                 raise RuntimeError(refusal)
             _assert_rule_fits(
@@ -1546,8 +1655,11 @@ class ChallengeRunner(
                     session_id=cell_session_id,
                     variant=str(getattr(self, "variant", "") or "") or None,
                     model=str(getattr(self, "model", "") or "") or None,
-                    serve_host_port=int(self.serve_host_port),
-                    serve_url=serve_base,
+                    **_cell_start_fields(
+                        harness,
+                        serve_host_port=int(self.serve_host_port),
+                        serve_url=serve_base,
+                    ),
                 )
             self._progress(
                 "PROGRESS step=live-view "
@@ -1708,9 +1820,11 @@ class ChallengeRunner(
                             build_prompt += "\n\n" + pack.text("pieces/commit.md")
                         self._round_method = None
                         try:
-                            build_run = self._run_opencode_serve_chunked(
+                            build_run = self._run_serve_chunked(
                                 active_cell=active_cell,
-                                serve_client=self._serve_client,
+                                client=self._serve_client,
+                                harness=self._harness,
+                                harness_factory=self._harness_factory,
                                 session_id=self._cell_session_id,
                                 prompts=[build_prompt],
                                 phase_index=phase.index,
@@ -1804,6 +1918,14 @@ class ChallengeRunner(
                             attempts_to_green = "WORKER_DIED"
                             termination_reason = WORKER_DIED
                             cell_terminal = True  # grade nothing: the worker is gone
+                        elif build_run.killed_reason == INSTRUMENT_FAULT:
+                            # The harness's own transport (Pi's RPC stdio
+                            # stream) broke mid-build: the session can never be
+                            # observed again, so grade nothing and end the run.
+                            verdict = "FAIL"
+                            attempts_to_green = "INSTRUMENT_FAULT"
+                            termination_reason = INSTRUMENT_FAULT
+                            cell_terminal = True
                         elif build_run.context_exhausted:
                             # The genuine residual: the session raised
                             # ContextOverflowError, i.e. it was too large to compact
@@ -1980,7 +2102,19 @@ class ChallengeRunner(
                         self._progress(
                             f"PROGRESS run_label={run_label} step=gate-attempt-start attempt={attempt} target={worktree}"
                         )
+                        # BEFORE GRADING on a harness that does not account for
+                        # a helper's background jobs: wait for and end any
+                        # background program a helper left in the cell, inside
+                        # the container, and say so in the run's log.
                         try:
+                            # Inside the try: a failed process-table read raises
+                            # InstrumentFaultError, which the handler below maps
+                            # to termination_reason=instrument_fault.
+                            self._sweep_leftover_background_programs(
+                                active_cell=active_cell,
+                                harness=harness,
+                                run_label=run_label,
+                            )
                             # THE SCOPE IS A GRADER ARGUMENT, NEVER AN ENV VAR:
                             # `--layer N` and `--checks <ids>` together scope the
                             # pass to what this phase is graded by, so an
@@ -2097,7 +2231,7 @@ class ChallengeRunner(
                             else:
                                 verdict = "FAIL"
                                 attempts_to_green = "INSTRUMENT_FAULT"
-                                termination_reason = "instrument_fault"
+                                termination_reason = INSTRUMENT_FAULT
                             self._progress(
                                 f"PROGRESS run_label={run_label} step=instrument-fault-recorded "
                                 f"attempt={attempt} "
@@ -3301,7 +3435,7 @@ class ChallengeRunner(
                         # them. (The >= 2 stuck signal below is unchanged.)
                         # ── TWO COMPACTIONS BEFORE A GRADE ENDS THE CELL ────────────
                         #
-                        # Enforced IN-DRIVE now: `_run_opencode_serve` hands the
+                        # Enforced IN-DRIVE now: `_run_serve` hands the
                         # feedback drive's wait its own DeltaCounter, and the wait
                         # counts opencode's SELF (unasked) compactions -- the
                         # ``session.compaction.ended`` events it observed during the turn --
@@ -3352,6 +3486,16 @@ class ChallengeRunner(
                             verdict = "FAIL"
                             attempts_to_green = "WORKER_DIED"
                             termination_reason = WORKER_DIED
+                            cell_terminal = True
+                            break
+                        if feedback_run.killed_reason == INSTRUMENT_FAULT:
+                            # The harness's own transport (Pi's RPC stdio stream)
+                            # broke mid-round: the session can never be observed
+                            # again. The round graded before this one stands;
+                            # nothing more can run.
+                            verdict = "FAIL"
+                            attempts_to_green = "INSTRUMENT_FAULT"
+                            termination_reason = INSTRUMENT_FAULT
                             cell_terminal = True
                             break
                         if feedback_run.context_exhausted:
@@ -3689,7 +3833,7 @@ class ChallengeRunner(
 
         WO-WATCH-1F transport unification: every scoring attempt (initial,
         feedback, pass-verdict) is delivered to the founder-visible ``opencode
-        serve`` session via :meth:`_run_opencode_serve` (``POST
+        serve`` session via :meth:`_run_serve` (``POST
         /api/session/<id>/prompt`` -> job, then inbox -> active until idle ->
         persisted-transcript metering) so the founder
         TUI and the transcript advance and truncation capture fires on EVERY
@@ -3703,7 +3847,7 @@ class ChallengeRunner(
         one set of numbers for both.
 
         A serve-driven attempt IS re-driven in place by the WO-LOOPREC-1
-        loop-guard recovery inside :meth:`_run_opencode_serve` (bounded
+        loop-guard recovery inside :meth:`_run_serve` (bounded
         anti-repetition nudge on a ``relay_loop_detected`` terminal); no other
         resume nudge fires.
         """
@@ -3713,9 +3857,11 @@ class ChallengeRunner(
                 "transport and there is no second way to deliver this attempt"
             )
         try:
-            return self._run_opencode_serve(
+            return self._run_serve(
                 active_cell=active_cell,
-                serve_client=self._serve_client,
+                client=self._serve_client,
+                harness=self._harness,
+                harness_factory=self._harness_factory,
                 session_id=self._cell_session_id,
                 prompt=stdin_text,
                 run_label=run_label,

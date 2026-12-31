@@ -42,12 +42,21 @@ def _load_script() -> Any:
     return module
 
 
-def _run_reader(*, helpers: str, model: str = "") -> subprocess.CompletedProcess[str]:
+def _run_reader(
+    *, helpers: str, model: str = "", harness: str = "opencode"
+) -> subprocess.CompletedProcess[str]:
     env = os.environ.copy()
     env["BENCH_HELPERS"] = helpers
     env["BENCH_COMPACT_ABOVE"] = "off"
     return subprocess.run(
-        [sys.executable, str(SCRIPT), "--json", "--model", model],
+        [
+            sys.executable,
+            str(SCRIPT),
+            "--json",
+            "--model",
+            model,
+            *(["--harness", harness] if harness != "opencode" else []),
+        ],
         cwd=REPO,
         env=env,
         capture_output=True,
@@ -270,6 +279,30 @@ def test_reader_json_off_is_not_blocked() -> None:
     assert data["off"] is True
     assert data["value"] is None
     assert data["blocked"] is False
+
+
+def test_reader_json_reports_pi_helpers_statement() -> None:
+    proc = _run_reader(helpers="3", harness="pi")
+    assert proc.returncode == 0, proc.stderr
+    data = json.loads(proc.stdout.strip().splitlines()[-1])
+    assert data["harness"]["name"] == "pi"
+    assert data["harness"]["helpers"] == "joined"
+    assert data["harness"]["helpers_at_once"] == 3
+    assert data["harness"]["helper_view"] == "none"
+    assert data["harness"]["helper_kind"] == "lead-waits"
+    assert data["blocked"] is False
+
+
+def test_reader_json_unlimited_on_pi_is_not_blocked() -> None:
+    # The default for a setup with helpers is "unlimited"; against Pi's numeric
+    # cap this used to raise TypeError instead of reporting a verdict.
+    proc = _run_reader(helpers="unlimited", harness="pi")
+    assert proc.returncode == 0, proc.stderr
+    data = json.loads(proc.stdout.strip().splitlines()[-1])
+    assert (data["ok"], data["off"], data["value"]) == (True, False, "unlimited")
+    assert data["harness"]["helpers_at_once"] == 3
+    assert data["blocked"] is False
+    assert [r["item"] for r in data["refusals"]] == []
 
 
 def test_reader_json_invalid_setting_exits_one() -> None:

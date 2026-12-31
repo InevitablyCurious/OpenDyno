@@ -103,6 +103,10 @@ COMPACTIONS_BEFORE_GRADE_WAIT_REASON = "compactions_before_grade"
 #: The run has cost what its owner allowed (harness/adapters/challenge/spend.py).
 SPEND_LIMIT_WAIT_REASON = "spend_limit"
 WORKER_DIED = "worker_died"
+#: The harness's own transport (Pi's RPC stdio stream) broke mid-run, so the
+#: session can no longer be observed or driven: the run ends as an instrument
+#: fault, never a silent hang.
+INSTRUMENT_FAULT = "instrument_fault"
 from harness.loop_kill_marker import (
     LOOP_KILL_WAIT_REASON,
     loop_kill_marker_name,
@@ -128,6 +132,7 @@ from harness.serve_transport import (
     _http_json,
     _http_status,
     _retry_read,
+    billed_tokens,
     build_prompt_body,
     classify_step_finish_reason,
     classify_transport_anomaly,
@@ -343,6 +348,79 @@ def _tools_offered(log_text: str, server: str) -> int:
         rf'mcp connected" server={re.escape(server)} tools=(\d+)', log_text
     )
     return int(said[-1]) if said else 0
+
+
+def _server_states(servers: list) -> dict[str, dict]:
+    """opencode's ``/api/mcp`` list -> ``{name: state}``."""
+    return {
+        str(s.get("name") or s.get("id")): s.get("status") or {}
+        for s in servers
+        if isinstance(s, dict)
+    }
+
+
+def tool_server_wrong(
+    name: str,
+    *,
+    status: Any,
+    offered: int,
+    error: Any = None,
+    timeout_s: float,
+    location_directory: str,
+) -> str | None:
+    """Why a tool server is wrong, or ``None`` when it is fine.
+
+    Shared by every adapter's MCP readiness check so the fault text is one
+    place: a ``disabled`` server is fine (callers skip it), one still
+    ``pending`` never came up in time, any other non-``connected`` status
+    didn't start (first line of its error, or the status itself), and a
+    ``connected`` server offering no tools is looking in the wrong place.
+    """
+    if status == "disabled":
+        return None
+    if status == "pending":
+        return f"its tool `{name}` isn't up after {timeout_s:.0f} seconds"
+    if status != "connected":
+        why = str(error or status).strip()
+        return f"its tool `{name}` doesn't start: {why.splitlines()[0][:200]}"
+    if not offered:
+        return (
+            f"its tool `{name}` starts but offers nothing. Does it look at "
+            f"{location_directory}?"
+        )
+    return None
+
+
+def the_setup_isnt_ready(wrong: list[str]) -> None:
+    """Raise :class:`ServeClientError` naming every wrong tool server."""
+    if wrong:
+        raise ServeClientError("the setup isn't ready: " + "; ".join(wrong))
+
+
+def mcp_faults(
+    servers: list,
+    log_text: str,
+    location_directory: str,
+    timeout_s: float,
+) -> tuple[dict[str, int], list[str]]:
+    """What each tool server offers (``{name: tools}``) and what is wrong."""
+    offered: dict[str, int] = {}
+    wrong: list[str] = []
+    for name, state in _server_states(servers).items():
+        if state.get("status") == "disabled":
+            continue
+        offered[name] = _tools_offered(log_text, name)
+        fault = tool_server_wrong(
+            name,
+            status=state.get("status"),
+            offered=offered[name],
+            error=state.get("error"),
+            timeout_s=timeout_s,
+            location_directory=location_directory,
+        )
+        if fault is not None:
+            wrong.append(fault)
+    return offered, wrong
 
 
 class ServeClient:
@@ -1090,43 +1168,17 @@ class ServeClient:
                 unwrap_data(_retry_read(lambda: self.get_json(path), what="mcp"))
             )
             waited = time.monotonic() - started
-            states = {
-                str(s.get("name") or s.get("id")): s.get("status") or {}
-                for s in servers
-                if isinstance(s, dict)
-            }
+            states = _server_states(servers)
             pending = [n for n, st in states.items() if st.get("status") == "pending"]
             if (waited >= settle_s and not pending) or waited >= timeout_s:
                 break
             time.sleep(poll_interval_s)
-        offered: dict[str, int] = {}
-        wrong: list[str] = []
-        log = log_reader()
-        for name, state in states.items():
-            if state.get("status") == "disabled":
-                continue
-            offered[name] = _tools_offered(log, name)
-            if state.get("status") == "pending":
-                wrong.append(
-                    f"its tool `{name}` isn't up after {timeout_s:.0f} seconds"
-                )
-            elif state.get("status") != "connected":
-                why = str(state.get("error") or state.get("status")).strip()
-                wrong.append(
-                    f"its tool `{name}` doesn't start: {why.splitlines()[0][:200]}"
-                )
-            elif not offered[name]:
-                wrong.append(
-                    f"its tool `{name}` starts but offers nothing. Does it look at "
-                    f"{location_directory}?"
-                )
-        return offered, wrong
+        return mcp_faults(servers, log_reader(), location_directory, timeout_s)
 
     def wait_for_mcp(self, **kwargs: Any) -> None:
         """:meth:`tool_servers`, and a :class:`ServeClientError` if one isn't right."""
         _, wrong = self.tool_servers(**kwargs)
-        if wrong:
-            raise ServeClientError("the setup isn't ready: " + "; ".join(wrong))
+        the_setup_isnt_ready(wrong)
 
     def context_usage(self, session_id: str) -> dict:
         """GET /api/experimental/session/{sid}/context/usage -> unwrapped usage."""
@@ -1558,6 +1610,24 @@ class ServeClient:
             messages = messages[since:]
         return extract_transcript_metrics(messages)
 
+    def spend_usage(self, session_id: str) -> list[tuple[str | None, dict[str, int]]]:
+        """Token lines for live spend metering: the lead then every descendant.
+
+        The lead's line carries ``model=None`` (the run's own card); each
+        descendant's carries the model of its newest assistant answer (``None``
+        when it has none yet, billed at the lead's card). Tokens are the same
+        five sums :func:`billed_tokens` yields over the session transcript.
+        """
+        # Local import: opencode_harness imports this module at module level.
+        from harness.adapters.opencode_harness import answered_by
+
+        lines: list[tuple[str | None, dict[str, int]]] = []
+        for sid in (session_id, *self.descendants(session_id)):
+            messages = self.get_messages(sid)
+            model = None if sid == session_id else answered_by(messages)
+            lines.append((model, billed_tokens(messages)))
+        return lines
+
 
 def founder_attach_command(host_port: int, session_id: str | None = None) -> str:
     """Return the one-line re-attach command for an ``opencode serve``.
@@ -1578,6 +1648,7 @@ __all__ = [
     "COMPACTIONS_BEFORE_GRADE_WAIT_REASON",
     "COMPACT_TIMEOUT_S",
     "DeltaCounter",
+    "INSTRUMENT_FAULT",
     "LOOP_GUARD_SIGNATURES",
     "LOOP_KILL_WAIT_REASON",
     "NonJsonResponse",
@@ -1602,10 +1673,13 @@ __all__ = [
     "is_service_refusal",
     "last_assistant_message",
     "loop_kill_marker_name",
+    "mcp_faults",
     "message_generation_tokens",
     "message_has_tool_part",
     "read_any_loop_kill_marker",
     "read_loop_kill_marker",
     "set_read_retry_observer",
+    "the_setup_isnt_ready",
+    "tool_server_wrong",
     "unwrap_data",
 ]

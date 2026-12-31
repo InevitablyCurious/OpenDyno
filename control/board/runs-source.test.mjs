@@ -436,7 +436,12 @@ test("runs source: the card names the cell's setup from its fingerprint.json", a
     const cellDir = join(runsRoot, CURRENT_RUN, "variantA", "cell-0000");
     writeFileSync(
       join(cellDir, "fingerprint.json"),
-      JSON.stringify({ values: { setup: { name: "fleet", digest: "x" } } }),
+      // Schema v2: the setup NAME is a plain string in noted.setup; values.setup
+      // is the SetupInUse.identity() dict (digest/server/agents/cards, no name).
+      JSON.stringify({
+        values: { setup: { digest: "x", server: null, agents: {}, cards: [] } },
+        noted: { setup: "fleet" },
+      }),
     );
     const res = await read({ runsRoot, benchRoot: runsRoot });
     const [current, legacy] = fixtureCards(res.patch.runs.list);

@@ -40,8 +40,10 @@ function keyOf(run) {
 export function createCellFeeds({ ring, listRunning, serveUrlFor, servePasswordFor, subscribeImpl = subscribe }) {
   /** key -> { url, stop, status } */
   const feeds = new Map();
+  /** The last running list reconcile() saw; stopAll() states it rather than guessing idle. */
+  let lastRunning = [];
 
-  function aggregate() {
+  function aggregate(running = lastRunning) {
     const statuses = [...feeds.values()].map((f) => f.status);
     const live = statuses.filter((s) => s.connected);
     if (live.length) {
@@ -54,7 +56,9 @@ export function createCellFeeds({ ring, listRunning, serveUrlFor, servePasswordF
     ring.connected_at = null;
     ring.reason = statuses.length
       ? (statuses.find((s) => s.reason)?.reason ?? "event feed connecting")
-      : "no cell is running";
+      : running.length
+        ? "a cell is running with no event feed (this harness has no opencode serve to subscribe to)"
+        : "no cell is running";
   }
 
   async function reconcile() {
@@ -62,6 +66,7 @@ export function createCellFeeds({ ring, listRunning, serveUrlFor, servePasswordF
       (r) => typeof r?.run_dir === "string" && r.run_dir && Number.isInteger(r.sequence_index),
     );
     const want = new Set(running.map(keyOf));
+    lastRunning = running;
 
     for (const [key, feed] of feeds) {
       if (!want.has(key)) {
@@ -90,7 +95,7 @@ export function createCellFeeds({ ring, listRunning, serveUrlFor, servePasswordF
       feeds.set(key, { url, stop, status });
     }
 
-    aggregate();
+    aggregate(running);
   }
 
   function stopAll() {

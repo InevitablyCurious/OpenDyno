@@ -7,7 +7,7 @@ import { open, rm, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { refuse } from "../contract.mjs";
-import { readRunState, confirmAlive, cellSessionId, cellServePassword, cellServeUrl, readTail } from "../runstate.mjs";
+import { readRunState, confirmAlive, cellHelperView, cellSessionId, cellServePassword, cellServeUrl, readTail } from "../runstate.mjs";
 import { readHold } from "../hold.mjs";
 import { modelCard } from "../providers.mjs";
 import { newRunFolder } from "../run-folder.mjs";
@@ -86,12 +86,12 @@ async function askSetting(script, card, { env = {}, argv = [] } = {}) {
 }
 
 /** The compaction and the helpers setting for one model; `helpers` is what the start asks for, null = the usual. */
-export async function readSettings(card, { helpers = null, setupHasHelpers = false } = {}) {
+export async function readSettings(card, { helpers = null, setupHasHelpers = false, harness = "opencode" } = {}) {
   const [compactSetting, helperSetting] = await Promise.all([
-    askSetting("bench_compact_setting.py", card),
+    askSetting("bench_compact_setting.py", card, { argv: ["--harness", harness] }),
     askSetting("bench_helpers_setting.py", card, {
       env: helpers === null ? {} : { BENCH_HELPERS: helpers },
-      argv: setupHasHelpers ? ["--setup-has-helpers"] : [],
+      argv: [...(setupHasHelpers ? ["--setup-has-helpers"] : []), "--harness", harness],
     }),
   ]);
   return { compactSetting, helperSetting };
@@ -160,7 +160,7 @@ export const routes = [
         devPause: (await resolveDevMode({ benchRoot: BENCH_ROOT })).enabled === true,
       });
       if (!check.ok) return sendJson(res, 409, check);
-      const { card, spendLimit, compact, helpers, devPause, challenge, graderWorkerTarget, resume, setup } = check;
+      const { card, harness, spendLimit, compact, helpers, devPause, challenge, graderWorkerTarget, resume, setup } = check;
 
       // ── PREPARE ── folder, card, log and the counters' zero are written before the
       // spawn, so a run that dies at startup still leaves a record that it was tried.
@@ -185,7 +185,7 @@ export const routes = [
 
       // Argv array, no shell. The main parser's flags come before the subcommand.
       const manifest = join(folder.dir, "manifest.json");
-      const argv = [RUN_SCRIPT, "--manifest", manifest, "--model-card", join(folder.dir, "model-card.json")];
+      const argv = [RUN_SCRIPT, "--manifest", manifest, "--model-card", join(folder.dir, "model-card.json"), "--harness", harness];
       if (setup) argv.push("--setup", setup.name, "--model-cards", join(folder.dir, "model-cards.json"));
       if (spendLimit !== null) argv.push("--spend-limit", String(spendLimit));
       argv.push("run", "--variant", VARIANT);
@@ -409,11 +409,29 @@ export const routes = [
       // ?helper=<session_id> mirrors a helper stream: its session id wins over
       // the lead's, and its capture key is distinct so both can coexist.
       const helper = url.searchParams.get("helper") || null;
+      const key = helper ? `${cell.key}::${helper}` : cell.key;
+      const running = (await liveRunDirs()).includes(cell.runDir);
+      const helperView = await cellHelperView(RUNS_ROOT, cell.runDir, cell.sequenceIndex);
+      if (helperView === "none") {
+        // A harness that publishes no screen has no opencode serve to mirror
+        // or subscribe to. State that plainly; never call the address merely
+        // late and never claim a running cell is idle.
+        const sessionId = helper ?? (await cellSessionId(RUNS_ROOT, cell.runDir, cell.sequenceIndex));
+        sendJson(res, 200, {
+          running,
+          screen: false,
+          helper_view: "none",
+          reason: "this harness has no screen to mirror — its live events, helpers and results come through the board",
+          cell: cell.key,
+          helper: helper ?? null,
+          session_id: sessionId,
+          frame: null,
+        });
+        return;
+      }
       const sessionId = helper ?? (await cellSessionId(RUNS_ROOT, cell.runDir, cell.sequenceIndex));
       const serveUrl = await cellServeUrl(RUNS_ROOT, cell.runDir, cell.sequenceIndex);
       const password = await cellServePassword(RUNS_ROOT, cell.runDir, cell.sequenceIndex);
-      const key = helper ? `${cell.key}::${helper}` : cell.key;
-      const running = (await liveRunDirs()).includes(cell.runDir);
       sendJson(res, 200, {
         ...(running ? tui.pollFor(key, sessionId, serveUrl, password) : tui.notRunning(key, sessionId)),
         cell: cell.key,

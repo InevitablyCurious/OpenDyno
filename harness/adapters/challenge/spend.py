@@ -15,10 +15,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from harness.adapters.opencode_harness import answered_by
 from harness.model_card import Price, all_cards
 from harness.serve_client import ServeClientError
-from harness.serve_transport import billed_tokens
 
 #: Why the run ended (``terminal_reason``), and what the wait returns to say so.
 SPEND_LIMIT = "spend_limit"
@@ -41,24 +39,23 @@ class SpendMixin:
         price = self._price_of(model or self.model)
         return None if price is None else price.cost_usd(tokens)
 
-    def _spent_usd(self, serve_client: Any, session_id: str) -> float | None:
+    def _spent_usd(self, client: Any, session_id: str) -> float | None:
         """What the lead and all its helpers have cost so far; None = can't be told."""
         total = 0.0
-        for sid in (session_id, *serve_client.descendants(session_id)):
-            messages = serve_client.get_messages(sid)
-            model = None if sid == session_id else answered_by(messages)
-            cost = self._cost_usd(billed_tokens(messages), model)
+        lines = client.spend_usage(session_id)
+        for model, tokens in lines:
+            cost = self._cost_usd(tokens, model)
             if cost is None:
                 return None
             total += cost
         return total
 
-    def _spend_limit_reached(self, serve_client: Any, session_id: str) -> bool:
+    def _spend_limit_reached(self, client: Any, session_id: str) -> bool:
         """Has this run cost its limit? A read that fails decides nothing."""
         if getattr(self, "spend_limit_usd", None) is None:
             return False
         try:
-            spent = self._spent_usd(serve_client, session_id)
+            spent = self._spent_usd(client, session_id)
         except ServeClientError:
             return False
         return spent is not None and spent >= self.spend_limit_usd

@@ -12,22 +12,30 @@ import { readSetup, setupModels } from "../setups.mjs";
 import { substrateRefreshInFlight } from "../tooljobs.mjs";
 import { BENCH_ROOT } from "../state.mjs";
 
-/** The opencode version the runs use, from the one place that says it; null when it isn't there. */
-async function pinnedOpencodeVersion() {
+/** The proven harnesses, from the one place that says them (harness_versions.py VERSIONS). */
+async function readHarnessRegistry() {
   try {
     const text = await readFile(join(BENCH_ROOT, "harness", "harness_versions.py"), "utf8");
-    return /^OPENCODE_VERSION = "([^"]+)"/m.exec(text)?.[1] ?? null;
+    const opencode = /^OPENCODE_VERSION = "([^"]+)"/m.exec(text)?.[1] ?? null;
+    const out = [];
+    const entry = /ProvenVersion\(\s*harness="([^"]+)",\s*version=([^,\n)]+),/g;
+    let m;
+    while ((m = entry.exec(text)) !== null) {
+      const harness = m[1];
+      let version = m[2].trim();
+      if (version === "OPENCODE_VERSION") version = opencode ?? "";
+      else version = version.replace(/^["']|["']$/g, "");
+      if (harness && version) out.push({ id: harness, name: harness, version });
+    }
+    return out;
   } catch {
-    return null;
+    return [];
   }
 }
 
-/** The harnesses a run can use today. */
-const HARNESSES = ["opencode"];
-
-/** The same, with the version the worker image pins, for the start screen. */
+/** The harnesses a run can use, with the version each pins, for the start screen. */
 export async function readHarnesses() {
-  return [{ id: "opencode", name: "opencode", version: await pinnedOpencodeVersion() }];
+  return readHarnessRegistry();
 }
 
 /** How many helpers a setup that brings some may use if nobody says (harness/helpers_setting.py). */
@@ -84,9 +92,10 @@ export async function validateStart(
   payload,
   { settings, requireConfirm = true, runsRoot = null, allowRefresh = false, allowBlockedCapability = false, devPause = false },
 ) {
-  const harness = payload?.harness ?? HARNESSES[0];
-  if (!HARNESSES.includes(harness)) {
-    return refuse("harness_unknown", `"${harness}" can't be used yet. Possible today: ${HARNESSES.join(", ")}`);
+  const harnesses = await readHarnesses();
+  const harness = payload?.harness ?? harnesses[0]?.id;
+  if (!harnesses.some((h) => h.id === harness)) {
+    return refuse("harness_unknown", `"${harness}" can't be used yet. Possible today: ${harnesses.map((h) => h.id).join(", ")}`);
   }
   const chosen = await modelCard(payload?.model, { benchRoot: BENCH_ROOT });
   if (!chosen.ok) return refuse(chosen.code, chosen.reason);
@@ -118,14 +127,14 @@ export async function validateStart(
     );
   }
 
-  const { compactSetting, helperSetting } = await settings(card, { helpers: asked, setupHasHelpers: Boolean(setup?.helpers.length) });
+  const { compactSetting, helperSetting } = await settings(card, { helpers: asked, setupHasHelpers: Boolean(setup?.helpers.length), harness });
   const unfit = settingRefusal(compactSetting, "compact", allowBlockedCapability)
     ?? settingRefusal(helperSetting, "helper", allowBlockedCapability);
   if (unfit) return unfit;
   const compact = compactSetting.off ? "off" : String(compactSetting.pct);
   const helpers = helperSetting.off ? "off" : String(helperSetting.value);
 
-  const resumed = await resolveResume(payload?.resume, { runsRoot, devPause });
+  const resumed = await resolveResume(payload?.resume, { runsRoot, devPause, harness });
   if (resumed.refused) return resumed.refused;
   const { resume } = resumed;
 
@@ -150,7 +159,7 @@ export async function validateStart(
     if (!check.ready) return refuse("setup_not_ready", `${setup.name} isn't ready:\n${check.lines.join("\n")}`);
   }
 
-  const run = { card, harness, spendLimit, compact, helpers, devPause, resume, setup, challenge: challenge?.id ?? null };
+  const run = { card, harness, spendLimit, compact, helpers, helpersAtOnce: helperSetting.harness?.helpers_at_once ?? null, devPause, resume, setup, challenge: challenge?.id ?? null };
   const token = confirmationToken(run);
   if (requireConfirm && payload?.confirm !== token) {
     return refuse(
@@ -171,7 +180,7 @@ export async function validateStart(
  * resumed cell skips the work before its check-point and is never a
  * measurement. Returns `{ resume }` (null when absent) or `{ refused }`.
  */
-export async function resolveResume(raw, { runsRoot, devPause }) {
+export async function resolveResume(raw, { runsRoot, devPause, harness = "opencode" }) {
   if (raw === undefined || raw === null) return { resume: null };
   if (!devPause) {
     return { refused: refuse("resume_needs_dev_mode",
@@ -224,11 +233,19 @@ export async function resolveResume(raw, { runsRoot, devPause }) {
     const h = fp?.values?.harness;
     recordedHarness = typeof h === "string" ? h : null;
   } catch { /* absent = unknown */ }
-  const recordedVersion = recordedHarness ? recordedHarness.split("@").pop() : null;
-  const pinned = await pinnedOpencodeVersion();
-  if (pinned && (!recordedVersion || recordedVersion !== pinned)) {
-    return { refused: refuse("resume_older_opencode",
-      "This run was made on an older opencode and cannot be resumed — start a new run.") };
+  const at = recordedHarness ? recordedHarness.lastIndexOf("@") : -1;
+  const recordedName = at > 0 ? recordedHarness.slice(0, at) : null;
+  const recordedVersion = at >= 0 ? recordedHarness.slice(at + 1) : null;
+  const selected = (await readHarnesses()).find((h) => h.id === harness) ?? null;
+  if (!recordedName || !recordedVersion || !selected || recordedName !== harness || recordedVersion !== selected.version) {
+    // The exact older-opencode wording stays for a run made on opencode (or with
+    // no recorded harness, which reads the same way); any other harness, or a run
+    // recorded on a different one, gets its own harness named.
+    const sameKind = recordedName === null || recordedName === "opencode";
+    const reason = harness === "opencode" && sameKind
+      ? "This run was made on an older opencode and cannot be resumed — start a new run."
+      : `This run was made on a different ${harness} or version and cannot be resumed — start a new run.`;
+    return { refused: refuse("resume_older_opencode", reason) };
   }
   return { resume: { checkpoint: abs, rel, phase, attempt: meta?.attempt ?? null } };
 }

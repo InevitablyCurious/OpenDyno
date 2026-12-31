@@ -30,7 +30,7 @@ beforeEach(async () => {
     calls.push([opts?.method ?? "GET", path, body]);
     const route = path.split("?")[0];
     const out = answers[route]?.(body)
-      ?? (route === "/api/providers" && !body ? { ok: true, providers, key_names: ["MY_KEY"], harnesses: [{ id: "opencode", name: "opencode", version: "2.7.0" }], helpers: usual }
+      ?? (route === "/api/providers" && !body ? { ok: true, providers, key_names: ["MY_KEY"], harnesses: [{ id: "opencode", name: "opencode", version: "2.7.0" }, { id: "pi", name: "pi", version: "1.12.0" }], helpers: usual }
         : route === "/api/models" && !body ? { ok: true, models: MODELS[new URL(path, "http://x").searchParams.get("provider")] ?? [], error: null }
           : route === "/api/setups" ? { ok: true, setups }
           : route === "/api/challenges" ? { challenges: [{ id: "backgammon", name: "backgammon", ready: true }] }
@@ -41,6 +41,7 @@ beforeEach(async () => {
   openStart();
   await settled();
   // What was chosen last stays chosen while the page is open; every test starts afresh.
+  await click("harness", "opencode");
   await click("tab", "list");
   await type("provider", "box");
   await type("limit", "");
@@ -141,6 +142,27 @@ test("a listed model without a size: typed in once, saved, then started", async 
   assert.equal(sent("/api/run/start").length, 1);
 });
 
+test("harness: pi is a real choice; Hermes is still coming; the start and the command say pi", async () => {
+  assert.match(screen(), /data-value="pi">pi 1\.12\.0</);
+  const pi = /<button[^>]*data-value="pi"[^>]*>/.exec(screen());
+  assert.ok(pi && !/disabled|not yet/.test(pi[0]), "pi is a harness that can be chosen today");
+  assert.match(screen(), /data-value="Hermes" disabled title="not yet"/);
+
+  await withModel();
+  await click("harness", "pi");
+  answers["/api/run/preview"] = () => ({ ok: false, reason: "stop here" });
+  await click("go");
+  assert.equal(sent("/api/run/preview")[0].harness, "pi");
+  await click("command");
+  assert.match(text(), /HARNESS=pi /);
+
+  answers["/api/run/preview"] = () => ({ ok: true, token: "t" });
+  answers["/api/preflight"] = () => ({ verdict: "go", checks: [] });
+  answers["/api/run/start"] = () => ({ ok: true, run: "t/custom/m/run-1::0" });
+  await click("go");
+  assert.equal(sent("/api/run/start")[0].harness, "pi");
+});
+
 test("START: what was asked for in the preview is what is started, nothing more", async () => {
   await click("tab", "custom");
   await type("custom.base_url", " http://localhost:11434/v1 ");
@@ -211,6 +233,15 @@ test("tools: your folders stand there by name, with what is known about each", a
   openStart();
   await settled();
   assert.match(screen(), /data-value="for-pi" disabled title="made for pi"/);
+  // A folder made for the other harness stays off until that harness is chosen.
+  await click("harness", "pi");
+  assert.match(screen(), /data-value="for-pi">for-pi</);
+  assert.match(screen(), /data-value="my-loop" disabled title="made for opencode"/);
+  await click("tools", "for-pi");
+  assert.match(screen(), /aria-pressed="true" data-start="tools" data-value="for-pi"/);
+  await click("harness", "opencode");
+  assert.match(screen(), /data-value="for-pi" disabled title="made for pi"/);
+  assert.match(screen(), /aria-pressed="true" data-start="tools" data-value=""/, "a tool made for the other harness is cleared");
   const pressed = () => /aria-pressed="true" data-start="helpers" data-value="(\w+)"/.exec(screen())[1];
   const before = pressed();
   await click("tools", "my-loop");

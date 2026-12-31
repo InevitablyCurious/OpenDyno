@@ -137,7 +137,7 @@ def test_compute_delta_clamps_a_backwards_counter_to_zero() -> None:
 
 # ── the emitter, end to end through the hermetic serve drive ────────────────
 # The pure math above only matters if the drive actually publishes it. These
-# drive the REAL `_run_opencode_serve` against the shared fake serve client and
+# drive the REAL `_run_serve` against the shared fake serve client and
 # read the bytes that landed in live.jsonl.
 
 
@@ -157,9 +157,9 @@ def _turn_records(path):
 def _run_one_turn(tmp_path, runner, client, session_id):
     from tests._serve_drive_fakes import _FakeCell
 
-    return runner._run_opencode_serve(
+    return runner._run_serve(
         active_cell=_FakeCell(),
-        serve_client=client,
+        client=client,
         session_id=session_id,
         prompt="build the game",
         run_label="cell-tok",

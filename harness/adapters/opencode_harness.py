@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import math
 import time
+from pathlib import Path
 
 from harness.context_budget import message_context_tokens, model_limits
 from harness.harness_contract import (
@@ -28,9 +29,12 @@ from harness.harness_contract import (
     CompactResult,
     Context,
     Ended,
+    HarnessClient,
     HarnessStatement,
     Helper,
     SelfCompaction,
+    SessionMetrics,
+    SessionUsage,
     TurnSizeMissing,
 )
 from harness.serve_client import COMPACT_TIMEOUT_S, ServeClientError
@@ -272,6 +276,15 @@ class OpencodeHarness:
             # The lead and its helpers all run the model this harness was built
             # with; no other model is allowed in the run.
             allowed_models=(self._model,),
+            # opencode's session record lives in its SQLite session DB.
+            session_export="database",
+            # opencode's helpers are watchable via `opencode --server`.
+            screen="screen",
+            stop_one_helper=True,
+            helper_admission="gate",  # the helpers-at-once gate
+            background_job_accounting=True,
+            event_stream=True,  # SSE /api/event stream
+            usage_reporting="reported",
         )
 
     # ── contract methods ────────────────────────────────────────────────────
@@ -677,6 +690,66 @@ class OpencodeHarness:
         if not self._serve_client.wait_idle(session, timeout_s=ABORT_WAIT_S):
             reason += f"; still busy {ABORT_WAIT_S:.0f} s after the abort"
         return CompactResult("failed", reason, used_before)
+
+    # ── billing / live-drive passthroughs (contract metadata) ───────────────
+
+    def client(self) -> HarnessClient | None:
+        """The drive client this adapter owns, or None when there is none."""
+        return self._serve_client
+
+    def screen(self) -> str:
+        """opencode's helpers are watchable via ``opencode --server``: a screen."""
+        return "screen"
+
+    def transcript(self, session: str) -> list:
+        """Raw messages for ``session``; empty when there is no client."""
+        if self._serve_client is None:
+            return []
+        return self._serve_client.get_messages(session)
+
+    def session_record_path(self) -> Path | None:
+        """opencode bills from the exported DB, not a per-session JSONL."""
+        return None
+
+    def usage(self, session: str) -> SessionUsage:
+        """LEAD-ONLY cumulative usage, read from the client's metrics."""
+        metrics = self._metrics_or_none(session)
+        if metrics is None:
+            return SessionUsage()
+        return SessionUsage(
+            input=metrics.get("input_tokens"),
+            output=metrics.get("output_tokens"),
+            reasoning=metrics.get("reasoning_tokens"),
+            cache_read=metrics.get("cache_read_tokens"),
+            cache_write=metrics.get("cache_write_tokens"),
+            turns=metrics.get("turns"),
+            cost=None,
+            model=None,
+        )
+
+    def session_metrics(self, session: str) -> SessionMetrics:
+        """LEAD-ONLY current/delta metrics; for opencode mirrors ``usage``."""
+        metrics = self._metrics_or_none(session)
+        if metrics is None:
+            return SessionMetrics()
+        return SessionMetrics(
+            input=metrics.get("input_tokens"),
+            output=metrics.get("output_tokens"),
+            reasoning=metrics.get("reasoning_tokens"),
+            cache_read=metrics.get("cache_read_tokens"),
+            cache_write=metrics.get("cache_write_tokens"),
+            turns=metrics.get("turns"),
+            cost=None,
+            model=None,
+        )
+
+    def _metrics_or_none(self, session: str) -> dict | None:
+        if self._serve_client is None:
+            return None
+        try:
+            return self._serve_client.metrics(session)
+        except ServeClientError:
+            return None
 
     # ── the two probes of the cell-start handshake (opencode's own routes) ──
 

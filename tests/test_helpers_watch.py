@@ -275,9 +275,9 @@ def test_the_live_stream_hears_of_a_helper_while_the_turn_goes_on(
     client = Client()
     client.metrics_result = _metrics(1, 10, 5)
     client.permission_requests = list
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=_FakeCell(),
-        serve_client=client,
+        client=client,
         session_id=LEAD,
         prompt="build it",
         run_label="cell",

@@ -1,6 +1,6 @@
 """The compaction rule at the send point of the real serve drive.
 
-``_run_opencode_serve`` judges the END-OF-TURN context fill against the
+``_run_serve`` judges the END-OF-TURN context fill against the
 configured compaction line BEFORE any prompt goes out:
 
 * the harness gives the size of the newest completed request (``context()``): a
@@ -79,9 +79,9 @@ def _drive(
 ) -> tuple[Any, Path]:
     live_path = tmp_path / "live.jsonl"
     runner._live = LiveStream(live_path, run_id="r-rule")
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=_FakeCell(),
-        serve_client=client,
+        client=client,
         session_id=session_id,
         prompt="do the work",
         run_label="cell-rule",

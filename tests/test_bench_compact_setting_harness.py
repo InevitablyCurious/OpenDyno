@@ -37,7 +37,9 @@ def _load_script() -> Any:
     return module
 
 
-def _run_reader(*, compact: str, card: bool = True) -> dict[str, Any]:
+def _run_reader(
+    *, compact: str, card: bool = True, harness: str = "opencode"
+) -> dict[str, Any]:
     chosen = make_card(MODEL, context=CONTEXT, output=OUTPUT)
     env = os.environ.copy()
     env["BENCH_COMPACT_ABOVE"] = compact
@@ -47,6 +49,7 @@ def _run_reader(*, compact: str, card: bool = True) -> dict[str, Any]:
             str(SCRIPT),
             "--json",
             *(["--model-card", "-"] if card else []),
+            *(["--harness", harness] if harness != "opencode" else []),
         ],
         cwd=REPO,
         env=env,
@@ -79,6 +82,13 @@ def test_healthy_opencode_statement_is_not_blocked() -> None:
         "helper_kind": "background",
         "helper_levels": 2,
         "allowed_models": ["local-llm-proxy/model"],
+        "screen": "screen",
+        "stop_one_helper": True,
+        "helper_admission": "gate",
+        "background_job_accounting": True,
+        "session_export": "database",
+        "event_stream": True,
+        "usage_reporting": "reported",
     }
     assert data["blocked"] is False
     assert data["refusals"] == []
@@ -113,6 +123,33 @@ def test_before_a_model_is_chosen_the_harness_block_is_there_all_the_same() -> N
     assert data["harness"]["name"] == "opencode"
     assert data["harness"]["self_compacts_at"] is None
     assert data["blocked"] is False
+
+
+def test_pi_statement_is_joined_and_not_blocked() -> None:
+    data = _run_reader(compact="off", harness="pi")
+    assert data["ok"] is True
+    assert data["harness"] == {
+        "name": "pi",
+        "version": "1.12.0",
+        "reports_size": True,
+        "can_compact": True,
+        "self_compaction": "unreported",
+        "self_compacts_at": None,
+        "helpers": "joined",
+        "helpers_at_once": 3,
+        "helper_context": "live",
+        "helper_view": "none",
+        "helper_kind": "lead-waits",
+        "helper_levels": 1,
+        "allowed_models": ["local-llm-proxy/model"],
+        "screen": "none",
+        "stop_one_helper": False,
+        "helper_admission": "internal",
+        "background_job_accounting": False,
+        "session_export": "jsonl",
+        "event_stream": True,
+        "usage_reporting": "partial",
+    }
 
 
 def test_rule_off_with_unreported_self_compaction_warns_through_the_reader() -> None:

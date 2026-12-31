@@ -125,9 +125,9 @@ def test_the_worker_config_turns_off_background_compaction_only() -> None:
 def _drive(
     runner: ChallengeRunner, client: _FakeServeClient, phase: str = "feedback-1"
 ) -> _OpencodeRunStats:
-    return runner._run_opencode_serve(
+    return runner._run_serve(
         active_cell=_FakeCell(),
-        serve_client=client,
+        client=client,
         session_id="ses_ctx",
         prompt="fix these",
         run_label="cell-ctx",
@@ -297,7 +297,7 @@ def _cell(
             )
         return _stats()
 
-    monkeypatch.setattr(runner, "_run_opencode_serve", _serve)
+    monkeypatch.setattr(runner, "_run_serve", _serve)
     result = runner._run_cell_impl(
         run_label="ctx", run_dir=tmp_path / "ctx", task_id="backgammon"
     )

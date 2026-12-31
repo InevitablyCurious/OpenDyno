@@ -1,9 +1,9 @@
-"""WO-WATCH-1E: hermetic unit tests for ChallengeRunner._run_opencode_serve.
+"""WO-WATCH-1E: hermetic unit tests for ChallengeRunner._run_serve.
 
 No live server, no docker, no model. A fake ``ServeClient`` stub drives the
 serve-drive path and the returned ``_OpencodeRunStats`` is asserted field by
 field. ``active_cell`` is a lightweight stand-in exposing ``kill_worker_processes``
-(the only ``DockerCell`` surface ``_run_opencode_serve`` touches).
+(the only ``DockerCell`` surface ``_run_serve`` touches).
 
 WO-LI18 split scope: the core serve-drive contract (happy path, the wedge
 endings, transport/truncation anomalies, metering truth) plus the
@@ -56,9 +56,9 @@ def test_serve_drive_happy_path(tmp_path: Path) -> None:
     }
     cell = _FakeCell()
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_live_1",
         prompt="build the game",
         run_label="cell-1",
@@ -115,9 +115,9 @@ def test_serve_drive_stall_that_never_clears_ends_on_the_recovery_budget(
     }
     cell = _FakeCell()
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_stall_forever",
         prompt="p",
         run_label="cell-2",
@@ -171,9 +171,9 @@ def test_serve_drive_stalled_turn_recovers_with_stall_nudge(
     ]
     cell = _FakeCell()
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_stalled",
         prompt="p",
         run_label="cell-stall",
@@ -233,9 +233,9 @@ def test_serve_drive_abort_failure_does_not_block_stall_recovery(
     ]
     cell = _FakeCell()
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_stall_abortfail",
         prompt="p",
         run_label="cell-7",
@@ -257,9 +257,9 @@ def test_serve_drive_send_error_returns_exit1_no_raise(tmp_path: Path) -> None:
     client.send_error = ServeClientError("POST ... failed: boom")
     cell = _FakeCell()
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_senderr",
         prompt="p",
         run_label="cell-3",
@@ -298,9 +298,9 @@ def test_serve_drive_never_busy_is_loud_exit1_not_clean_zero(tmp_path: Path) -> 
     }
     cell = _FakeCell()
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_neverbusy",
         prompt="p",
         run_label="cell-nb",
@@ -338,9 +338,9 @@ def test_serve_drive_busy_window_raced_turn_is_metered_not_voided(
     }
     cell = _FakeCell()
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_raced",
         prompt="p",
         run_label="cell-race",
@@ -372,9 +372,9 @@ def test_serve_drive_truncation_produces_anomaly(tmp_path: Path) -> None:
     }
     cell = _FakeCell()
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_trunc",
         prompt="p",
         run_label="cell-4",
@@ -408,9 +408,9 @@ def test_serve_drive_transport_error_produces_anomaly(tmp_path: Path) -> None:
     }
     cell = _FakeCell()
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_tperr",
         prompt="p",
         run_label="cell-5",
@@ -440,9 +440,9 @@ def test_serve_drive_baseline_metrics_error_aborts_never_degrades(
     cell = _FakeCell()
 
     with pytest.raises(ServeTransportError) as excinfo:
-        runner._run_opencode_serve(
+        runner._run_serve(
             active_cell=cell,
-            serve_client=client,
+            client=client,
             session_id="ses_merr",
             prompt="p",
             run_label="cell-6",
@@ -473,9 +473,9 @@ def test_serve_drive_lost_observation_is_recorded_never_silently_clean(
     )
     cell = _FakeCell()
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_obs",
         prompt="p",
         run_label="cell-obs",
@@ -505,9 +505,9 @@ def test_turn_end_with_no_background_shell_settles_immediately(
     client.metrics_result = _metrics(2, 40, 20)
     cell = _FakeCell()
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_bg_none",
         prompt="p",
         run_label="cell-bg-none",
@@ -545,9 +545,9 @@ def test_a_background_command_that_ends_re_waits_without_resending_the_prompt(
     client.wait_script = [(True, "idle"), (True, "idle")]
     cell = _FakeCell()
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_bg_ends",
         prompt="p",
         run_label="cell-bg-ends",
@@ -739,9 +739,9 @@ def test_a_background_server_is_quiet_cancelled_and_its_pid_killed(
     killed: list[int] = []
     cell = _FakeCell()
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_bg_server",
         prompt="p",
         run_label="cell-bg-server",
@@ -782,9 +782,9 @@ def test_a_raising_kill_shell_seam_never_masks_the_settle(
     def _boom(_pid: int) -> None:
         raise RuntimeError("host kill exploded")
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_bg_server_err",
         prompt="p",
         run_label="cell-bg-server-err",
@@ -820,9 +820,9 @@ def test_abort_cancels_a_running_shell_job_and_kills_its_pid(
     killed: list[int] = []
     cell = _FakeCell()
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=cell,
-        serve_client=client,
+        client=client,
         session_id="ses_abort_shell",
         prompt="p",
         run_label="cell-abort-shell",

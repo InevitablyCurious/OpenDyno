@@ -34,9 +34,9 @@ def _drive(tmp_path: Path, states: list[str | None], drives: int, **kw):
         for n in ((d, d) if d < drives else (d,))
     ]
     left = list(states)
-    stats = runner._run_opencode_serve_chunked(
+    stats = runner._run_serve_chunked(
         active_cell=_FakeCell(),
-        serve_client=client,
+        client=client,
         session_id="ses",
         prompts=[BRIEF],
         phase_index=1,
@@ -79,9 +79,9 @@ def test_without_a_reader_a_step_is_driven_once_as_before(tmp_path: Path) -> Non
     runner = _make_runner(tmp_path)
     client = _FakeServeClient()
     client.metrics_script = [dict(_ZERO_METRICS), _metrics(1, 10, 5)]
-    runner._run_opencode_serve_chunked(
+    runner._run_serve_chunked(
         active_cell=_FakeCell(),
-        serve_client=client,
+        client=client,
         session_id="ses",
         prompts=[BRIEF],
         run_label="cell",
@@ -121,5 +121,5 @@ def test_the_runner_reads_the_cells_own_code_for_every_build_step() -> None:
 
     source = inspect.getsource(ChallengeRunner)
     build = source[source.index("step=build-phase-start") :]
-    call = build[build.index("self._run_opencode_serve_chunked(") :][:1200]
+    call = build[build.index("self._run_serve_chunked(") :][:1200]
     assert "code_state=lambda: _code_state(worktree)" in call

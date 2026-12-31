@@ -44,7 +44,7 @@ A copy of your harness's own settings folder, made for that version. Its name sa
 | Rules | `AGENTS.md` | `AGENTS.md` | `SOUL.md` |
 | Memory | a plugin or an MCP server | an extension or an MCP server | `memories/`, or a plugin |
 
-Today a run can use opencode. Pi and Hermes are next.
+Today a run can use opencode and Pi. Hermes is next.
 
 - **Links are followed.** Keep your tools where they are and link them in, if you like.
 - **`node_modules` is left out:** it was made for your computer. What `package.json` names is installed for the container.
@@ -100,6 +100,9 @@ IMPL_CODE_WRITER_MODEL=lm-studio/qwen3.6-35b-a3b
 pretend model, and tries every part. It ends with `READY` and what arrived, or with a line for each thing that is wrong.
 `make check` alone lists every folder and how it stands.
 
+A Pi setup is live-checked too: the check starts Pi in that container over its own RPC protocol and proves every part
+from the pretend model's requests.
+
 | It says | Do this |
 |---|---|
 | `it needs one folder named after its harness and version` | name it like `opencode-2.7.0`, and have only one |
@@ -113,6 +116,7 @@ pretend model, and tries every part. It ends with `READY` and what arrived, or w
 | `X_MODEL: ... has no model ...` | `make models PROVIDER=... FIND=...` shows the names |
 | `its tool ... doesn't start` | its command is wrong, or its program isn't in `install.sh` |
 | `its tool ... starts but offers nothing` | many tools only work in the project: start with `cd /work` |
+| `the MCP server ... never arrives` | a Pi setup: the server didn't start, or its namespace isn't listed as connected. Its command is wrong, or its program isn't in `install.sh` |
 | `its plugin ... doesn't load` | mostly a package that `package.json` doesn't name |
 | `helper ... never reached its model` | its file can't be read, or it is switched off |
 

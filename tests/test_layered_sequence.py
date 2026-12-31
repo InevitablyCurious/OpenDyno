@@ -152,7 +152,7 @@ def test_every_phase_is_built_in_order_and_layer_three_is_graded_twice(
         builds.append(str(kwargs.get("phase") or ""))
         return _stats(session_id="sess-1", exit_code=0, cost_usd=0.0)
 
-    monkeypatch.setattr(runner, "_run_opencode_serve", _fake_opencode)
+    monkeypatch.setattr(runner, "_run_serve", _fake_opencode)
 
     layers: list[int | None] = []
 
@@ -221,7 +221,7 @@ def test_a_layer_never_advances_until_its_scoped_grade_passes(
             spend_limit_reached=repair_rounds["count"] >= 2,
         )
 
-    monkeypatch.setattr(runner, "_run_opencode_serve", _fake_opencode)
+    monkeypatch.setattr(runner, "_run_serve", _fake_opencode)
 
     layers: list[int | None] = []
 
@@ -303,7 +303,7 @@ def test_the_cell_grades_against_the_roster_it_was_handed(
     def _fake_opencode(**kwargs: Any) -> _OpencodeRunStats:
         return _stats(session_id="sess-1", exit_code=0, cost_usd=0.0)
 
-    monkeypatch.setattr(runner, "_run_opencode_serve", _fake_opencode)
+    monkeypatch.setattr(runner, "_run_serve", _fake_opencode)
 
     layers: list[int | None] = []
 
@@ -361,7 +361,7 @@ def test_build_compactions_never_end_a_stretch_and_the_second_repair_one_does(
             compactions_since_grade=2,
         )
 
-    monkeypatch.setattr(runner, "_run_opencode_serve", _fake_opencode)
+    monkeypatch.setattr(runner, "_run_serve", _fake_opencode)
 
     layers: list[int | None] = []
 
@@ -419,7 +419,7 @@ def test_dev_mode_pauses_after_a_passing_layer_before_the_next_is_built(
         events.append(("pause", kwargs["kind"], kwargs.get("told_text") or ""))
         return 0.0
 
-    monkeypatch.setattr(runner, "_run_opencode_serve", _fake_opencode)
+    monkeypatch.setattr(runner, "_run_serve", _fake_opencode)
     monkeypatch.setattr(runner, "_run_gate_report", lambda **_: dict(_PASS))
     monkeypatch.setattr(runner, "_run_operator_pause", _fake_pause)
 

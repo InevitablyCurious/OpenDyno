@@ -2,7 +2,7 @@
 
 The harness no longer compacts at a build chunk boundary (``_compact_after_chunk``
 and ``_compact_after_drive`` are deleted). Every scoring drive passes through
-``_run_opencode_serve``, which checks the END-OF-TURN fill against the
+``_run_serve``, which checks the END-OF-TURN fill against the
 configured compaction line (``_compact_line``; ``None`` = off) BEFORE any
 prompt goes out. Over the line -> one ``ServeClient.compact`` (the adapter
 drives the 2.7.0 ``POST /api/session/{sid}/compact`` and waits for the receipt);
@@ -78,9 +78,9 @@ def test_the_harness_compacts_once_before_the_send_when_over_the_line(
     lines: list[str] = []
     runner._progress = lines.append  # type: ignore[method-assign]
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=_FakeCell(),
-        serve_client=client,
+        client=client,
         session_id="ses_cc",
         prompt="CHUNK ONE",
         run_label="cell-cc",
@@ -138,9 +138,9 @@ def test_nothing_to_compact_is_a_no_op_and_the_message_still_goes_out(
         _metrics(2, 10, 5),
     ]
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=_FakeCell(),
-        serve_client=client,
+        client=client,
         session_id="ses_nothing",
         prompt="CHUNK ONE",
         run_label="cell-nothing",
@@ -175,9 +175,9 @@ def test_a_run_without_the_line_never_summarizes(tmp_path: Path) -> None:
         _metrics(2, 10, 5),
     ]
 
-    stats = runner._run_opencode_serve(
+    stats = runner._run_serve(
         active_cell=_FakeCell(),
-        serve_client=client,
+        client=client,
         session_id="ses_off",
         prompt="CHUNK ONE",
         run_label="cell-off",
@@ -211,9 +211,9 @@ def test_a_chunk_that_ran_out_of_room_is_not_compacted(tmp_path: Path) -> None:
         _metrics(2, 10, 5),  # chunk-1 end
     ]
 
-    stats = runner._run_opencode_serve_chunked(
+    stats = runner._run_serve_chunked(
         active_cell=_FakeCell(),
-        serve_client=client,
+        client=client,
         session_id="ses_overflow",
         prompts=["CHUNK ONE", "CHUNK TWO"],
         run_label="cell-overflow",
@@ -312,9 +312,9 @@ def test_a_guard_killed_compaction_fails_fast(tmp_path: Path) -> None:
 
     client.send_prompt = _killed_send  # type: ignore[method-assign]
 
-    stats = runner._run_opencode_serve_chunked(
+    stats = runner._run_serve_chunked(
         active_cell=_FakeCell(),
-        serve_client=client,
+        client=client,
         session_id="ses_loopkill",
         prompts=["ONLY CHUNK"],
         run_label="cell-loopkill",
