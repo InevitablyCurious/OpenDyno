@@ -136,6 +136,6 @@
     { "index": 11, "name": "Tall stacks", "layer": null, "file": "pieces/08-tall-stacks.md", "checks": ["P801", "P802", "P803", "P804"], "rollback": "ask" },
     { "index": 12, "name": "Checkers on the bar and off", "layer": null, "file": "pieces/09-checkers-on-the-bar-and-off.md", "checks": ["P901", "P902", "P903", "P904", "P905", "P906"], "rollback": "ask" },
     { "index": 13, "name": "Layer 3 — gameplay", "layer": 3, "file": "chunk-04-l3-gameplay.md", "work": "adding the gameplay" },
-    { "index": 14, "name": "Wire and verify", "layer": 3, "file": "chunk-05.md", "work": "wiring everything together" }
+    { "index": 14, "name": "Wire and verify", "layer": 3, "file": "chunk-05.md", "work": "wiring everything together", "only_checks": true }
   ]
 }

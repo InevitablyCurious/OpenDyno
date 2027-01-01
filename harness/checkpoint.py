@@ -21,6 +21,7 @@ index is appended to, never clobbered: an index that cannot be appended to
 is a refusal, not a fresh start.
 """
 
+import contextlib
 import difflib
 import filecmp
 import json
@@ -32,6 +33,7 @@ from pathlib import Path
 
 from harness.cell_isolation import worktree_drift
 from harness.snapshot import SNAPSHOT_EXCLUDED, capture_snapshot
+from harness.tool_dirs import holds_notes, write_tool_dirs
 
 CHECKPOINT_DIR_NAME = "checkpoints"
 
@@ -64,6 +66,7 @@ def record_checkpoint(
     Layout under ``<run_dir>/checkpoints/``::
 
         cp-NN/tree/…                          the captured worktree
+        cp-NN/setup/<name>/…                  the notes of a setup's tools
         cp-NN/snapshot.json                   capture manifest
         cp-NN/cp.json                         attempt/phase/hash/wall_ts
         diffs/<from>_to_<to>/combined.diff    concatenation of file diffs
@@ -119,6 +122,7 @@ def record_checkpoint(
         if cp_dir is None:
             return None
 
+        _save_notes(worktree, cp_dir, excluded)
         ts = int(time.time() * 1000) if wall_ts is None else wall_ts
         (cp_dir / "cp.json").write_text(
             json.dumps(
@@ -168,6 +172,31 @@ def record_checkpoint(
         return entry
     except Exception:
         return None
+
+
+#: Where a check-point keeps the folders of the setup's tools, beside ``tree/``.
+NOTES_DIR = "setup"
+
+
+def _save_notes(worktree: Path, cp_dir: Path, names: frozenset[str]) -> None:
+    """Copy the tools' notes beside the code. The tools go on writing meanwhile: a file
+    that is gone before it is copied is no reason to lose the check-point."""
+    for name in sorted(filter(holds_notes, names)):
+        source = Path(worktree) / name
+        if source.is_dir():
+            with contextlib.suppress(OSError):  # shutil.Error is one
+                shutil.copytree(source, cp_dir / NOTES_DIR / name, symlinks=True)
+
+
+def _put_notes_back(worktree: Path, cp_dir: Path) -> None:
+    """The notes as they were at this check-point, known as the tools' own again."""
+    saved = cp_dir / NOTES_DIR
+    if not saved.is_dir():
+        return
+    names = [entry.name for entry in saved.iterdir() if entry.is_dir()]
+    for name in names:
+        shutil.copytree(saved / name, worktree / name, symlinks=True)
+    write_tool_dirs(worktree, names)
 
 
 class CheckpointSeedError(RuntimeError):
@@ -252,6 +281,7 @@ def seed_worktree_from_checkpoint(*, worktree: Path, cp_dir: Path) -> dict:
             f"missing={sorted(want - have)[:5]} extra={sorted(have - want)[:5]} "
             f"differ={differ[:5]}"
         )
+    _put_notes_back(worktree, Path(meta["dir"]))
     return meta
 
 

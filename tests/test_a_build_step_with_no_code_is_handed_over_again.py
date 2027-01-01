@@ -122,4 +122,16 @@ def test_the_runner_reads_the_cells_own_code_for_every_build_step() -> None:
     source = inspect.getsource(ChallengeRunner)
     build = source[source.index("step=build-phase-start") :]
     call = build[build.index("self._run_serve_chunked(") :][:1200]
-    assert "code_state=lambda: _code_state(worktree)" in call
+    assert "else lambda: _code_state(worktree)" in call
+    assert "None\n" in call and "if phase.only_checks" in call
+
+
+def test_a_step_that_only_checks_may_change_nothing() -> None:
+    """Run 1798601854 tested the finished game, rightly changed nothing, and was told it
+    had returned early. Only the last step asks for a test and not for a build."""
+    from harness.prompt_pack import PromptPack
+
+    prompts = Path(__file__).resolve().parents[1] / "task" / "backgammon" / "prompts"
+    assert [p.name for p in PromptPack(prompts).phases() if p.only_checks] == [
+        "Wire and verify"
+    ]

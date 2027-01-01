@@ -90,7 +90,7 @@ from harness.serve_client import (
     founder_attach_command,
 )
 from harness.setup import SetupInUse, what_changed
-from harness.tool_dirs import dot_dirs, tool_dirs
+from harness.tool_dirs import tool_dirs, top_dirs
 
 from ...cell_isolation import (
     assert_clean_worktree,
@@ -1560,7 +1560,7 @@ class ChallengeRunner(
         )
         self._init_worktree_git(worktree=worktree)
         # What is there before the setup's tools start is no folder of theirs.
-        dot_dirs_before = dot_dirs(worktree)
+        dirs_before = top_dirs(worktree)
         cell_config = self._build_cell_config(
             worktree=worktree,
             container_name=container_name,
@@ -1682,7 +1682,7 @@ class ChallengeRunner(
                     active_cell,
                     self._serve_client,
                     run_label=run_label,
-                    before=dot_dirs_before,
+                    before=dirs_before,
                 )
             # The unmeasured flow's operator pause reads the cell context from
             # the runner instance (`self._active_cell`, `self._run_label`, and
@@ -1883,7 +1883,11 @@ class ChallengeRunner(
                                 prior_cost_usd=cell_cost_usd,
                                 kill_hook=active_cell.kill_worker_processes,
                                 kill_shell=getattr(active_cell, "kill_shell", None),
-                                code_state=lambda: _code_state(worktree),
+                                code_state=(
+                                    None
+                                    if phase.only_checks
+                                    else lambda: _code_state(worktree)
+                                ),
                             )
                         except ServeTransportError:
                             raise

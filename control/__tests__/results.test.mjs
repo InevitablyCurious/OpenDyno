@@ -37,6 +37,16 @@ test("the helpers' calls count as turns, as they do in the tokens and the cost",
   });
 });
 
+test("a stopped run has the last step that passed, one that passed at once too", async () => {
+  await inRuns(async (root) => {
+    const dir = writeRun(root, "cumulative-x", { model: "p/m", status: { ...graded, verdict: "FAIL", terminal_reason: "stopped" } });
+    const step = (build, mended) => ({ build: { grades: { last: { failed: build } } }, troubleshooting: mended === null ? { grades: null } : { grades: { last: { failed: mended } } } });
+    const by_phase = { 1: step(0, null), 2: step(1, 0), 3: step(0, null), 4: step(2, 1), 5: { build: null, troubleshooting: null } };
+    writeCellCost(dir, 0, { record: { cost_usd: 1, phases: { total, by_phase }, void: { is_void: false } } });
+    assert.equal((await readResults(root))[0].step, 3);
+  });
+});
+
 test("not known is empty, never 0: no price, no cost record, no fingerprint", async () => {
   await inRuns(async (root) => {
     const dir = writeRun(root, "cumulative-x", { model: "custom/m", status: graded });

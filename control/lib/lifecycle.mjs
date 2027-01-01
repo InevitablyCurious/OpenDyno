@@ -155,8 +155,12 @@ export const runAddress = (r) => `${r.run_dir}::${r.sequence_index}`;
 export function stopTarget(runs, cell = null) {
   if (!runs.length) return { code: "no_run_in_flight", reason: "there is no run going to stop" };
   if (cell) {
-    const run = runs.find((r) => runAddress(r) === cell);
-    return run ? { run } : { code: "run_not_live", reason: `${cell} is not going any more; nothing was stopped` };
+    // The folder alone names a run too, as long as only one goes in it.
+    const inFolder = runs.filter((r) => r.run_dir === cell);
+    const run = runs.find((r) => runAddress(r) === cell) ?? (inFolder.length === 1 ? inFolder[0] : null);
+    if (run) return { run };
+    const going = runs.map(runAddress).join(" | ");
+    return { code: "run_not_live", reason: `no run called ${cell} is going; nothing was stopped (going: ${going})` };
   }
   if (runs.length === 1) return { run: runs[0] };
   return {

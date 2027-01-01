@@ -253,10 +253,12 @@ class GradingMixin:
     ) -> list[tuple[int, str]]:
         """Wait for, then end, any background program a helper left running.
 
-        Runs BEFORE every grade on a harness whose statement says it does not
+        Runs BEFORE every grade. On a harness whose statement says it does not
         account for helper background jobs (`background_job_accounting is
-        False`); opencode accounts for them itself and this is a no-op there.
-        Container-side only: ``active_cell.list_background_processes()`` runs
+        False`) it looks at every program in the cell; opencode accounts for them
+        itself, all but the jobs the agent started with `nohup`, so there it looks
+        at those alone (``active_cell.list_detached_jobs()``).
+        Container-side only: both lists come from
         `ps` inside the cell and ``active_cell.kill_shell(pid)`` kills inside
         the cell by number — nothing here ever signals a container PID on the
         host.
@@ -268,9 +270,12 @@ class GradingMixin:
         never silently as "clean".
         """
         statement = getattr(harness, "statement", None)
-        if getattr(statement, "background_job_accounting", True) is not False:
-            return []
-        list_background = getattr(active_cell, "list_background_processes", None)
+        accounts = getattr(statement, "background_job_accounting", True) is not False
+        list_background = getattr(
+            active_cell,
+            "list_detached_jobs" if accounts else "list_background_processes",
+            None,
+        )
         kill_shell = getattr(active_cell, "kill_shell", None)
         if not callable(list_background) or not callable(kill_shell):
             return []

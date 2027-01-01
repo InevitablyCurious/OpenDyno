@@ -311,6 +311,24 @@ class DockerCellConfig:
     same_path_mounts: tuple[Path, ...] = ()
 
 
+#: Where the supervised shell notes the jobs it let go on, one file named after the
+#: session of each (its default for BENCH_DETACHED_DIR).
+DETACHED_JOBS_DIR = "/tmp/opendyno-detached"
+
+
+def detached_jobs(listing: str) -> list[tuple[int, int, str]]:
+    """The processes of the noted sessions, from `session <id>` and `ps` lines."""
+    sessions: set[str] = set()
+    found: list[tuple[int, int, str]] = []
+    for line in listing.splitlines():
+        parts = line.split(None, 4)
+        if len(parts) == 2 and parts[0] == "session":
+            sessions.add(parts[1])
+        elif len(parts) == 5 and parts[2] in sessions and parts[3][:1] != "Z":
+            found.append((int(parts[0]), int(parts[1]), parts[4]))
+    return found
+
+
 #: Process comm names that are cell infrastructure, never a helper leftover.
 _INFRA_COMMS = frozenset({"docker-init", "tini", "init", "worker"})
 #: Command-line fragments that identify the box's own helpers: the egress
@@ -1122,6 +1140,36 @@ class DockerCell:
             done.stdout or "",
             excluded_pids=self._serve_tree_pids(),
         )
+
+    def list_detached_jobs(self) -> list[tuple[int, int, str]] | None:
+        """What is left of the jobs the agent started with `nohup`: ``(pid, ppid, comm)``.
+
+        opencode doesn't know them: the shell that let them go on noted the session of
+        each (images/sidecar/supervised-shell.js), and everything still in one of those
+        sessions is listed. Read INSIDE the container, like
+        :meth:`list_background_processes`, and ``None`` when it couldn't be.
+        """
+        try:
+            done = subprocess.run(
+                self.exec_argv(
+                    [
+                        "sh",
+                        "-c",
+                        f'[ -d "{DETACHED_JOBS_DIR}" ] || exit 0; '
+                        f'ls "{DETACHED_JOBS_DIR}" | sed "s/^/session /"; '
+                        "ps -ww -eo pid=,ppid=,sid=,stat=,comm=",
+                    ]
+                ),
+                capture_output=True,
+                text=True,
+                timeout=15,
+                check=False,
+            )
+        except Exception:  # noqa: BLE001 - listing must never abort a grade.
+            return None
+        if done.returncode != 0:
+            return None
+        return detached_jobs(done.stdout or "")
 
     def kill_shell(self, pid: int) -> None:
         """Kill one background shell job's PID tree inside the container by number.

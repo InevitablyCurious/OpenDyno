@@ -9,6 +9,14 @@
  * and SIGKILLs the ENTIRE group when the command ends, however it ends, so no
  * descendant outlives it.
  *
+ * A JOB THAT IS MEANT TO GO ON. `nohup` (or `disown`) says so in every shell, and it is
+ * how an agent starts work that takes longer than one command may. When a command with
+ * that word in it returns by itself, its group lives on. Two things follow:
+ *   - its output goes through this wrapper, so what lives on can't hold opencode's pipe;
+ *   - its session is noted in BENCH_DETACHED_DIR, and OpenDyno ends what is left of it
+ *     before the next grade (list_detached_jobs in harness/adapters/docker_worker.py).
+ * Cut at the limit or stopped from outside, such a command takes its jobs with it.
+ *
  * INVOCATION CONTRACT. Drop-in shell replacement:
  *   supervised-shell -c "cmd" …   →   bash -c "cmd" …
  * All argv after the wrapper name are passed to bash verbatim; stdin/stdout/
@@ -61,9 +69,14 @@ const timeoutMs = timeoutS * 1000;
 
 // How long a stopped command may take to end by itself before the group is killed.
 const STOP_GRACE_MS = 2000;
+// How long the output of a command that left a job must be quiet before we go, and at most.
+const DRAIN_MS = 100;
+const DRAIN_LIMIT_MS = 2000;
 const SIGNO = { SIGHUP: 1, SIGINT: 2, SIGQUIT: 3, SIGKILL: 9, SIGTERM: 15 };
 
 const markerDir = process.env.BENCH_TOOL_TIMEOUT_MARKER_DIR;
+const detachedDir = process.env.BENCH_DETACHED_DIR || '/tmp/opendyno-detached';
+const startsAJob = /(^|[\s;&|(])(nohup|disown)(\s|$)/m.test(args.join(' '));
 
 let timedOut = false;
 let stoppedBy = null;
@@ -82,8 +95,12 @@ let stoppedBy = null;
 const GATE = 'read -r -u 3 _ || exit 1; exec 3<&-; exec bash "$@"';
 const child = spawn('bash', ['-c', GATE, 'bash', ...args], {
   detached: true,
-  stdio: ['inherit', 'inherit', 'inherit', 'pipe'],
+  stdio: startsAJob ? ['inherit', 'pipe', 'pipe', 'pipe'] : ['inherit', 'inherit', 'inherit', 'pipe'],
 });
+if (startsAJob) {
+  child.stdout.pipe(process.stdout, { end: false });
+  child.stderr.pipe(process.stderr, { end: false });
+}
 
 function killGroup() {
   try {
@@ -127,11 +144,13 @@ const tick = () => {
 };
 tick();
 `;
+let watchdog = null;
 if (child.pid) {
-  spawn(process.execPath, ['-e', WATCHDOG_SRC, String(child.pid), String(process.pid)], {
+  watchdog = spawn(process.execPath, ['-e', WATCHDOG_SRC, String(child.pid), String(process.pid)], {
     detached: true,
     stdio: 'ignore',
-  }).unref();
+  });
+  watchdog.unref();
   // spawn() returns after the watchdog has exec'd: it exists, so open the gate.
   child.stdio[3].end('\n');
 }
@@ -190,8 +209,39 @@ child.on('error', (err) => {
   process.exit(127); // bash could not spawn
 });
 
+// The command is over and its job goes on: note whose it is, call off the watchdog, and
+// say what the command itself had still written. False: nothing goes on, or it can't be
+// noted, and a job nobody knows of would run into the grade.
+function letTheJobGoOn(code) {
+  try {
+    process.kill(-child.pid, 0);
+  } catch {
+    return false; // Nothing left in the group.
+  }
+  try {
+    fs.mkdirSync(detachedDir, { recursive: true });
+    fs.writeFileSync(`${detachedDir}/${child.pid}`, `${args.join(' ').slice(0, 200)}\n`);
+  } catch {
+    return false;
+  }
+  watchdog?.kill('SIGKILL');
+  // The job may hold the pipe for good, so its end is no sign. What the command wrote
+  // before it ended is in the pipe already: one quiet moment and it has been passed on.
+  let quiet = setTimeout(() => process.exit(code), DRAIN_MS);
+  for (const stream of [child.stdout, child.stderr]) {
+    stream.on('data', () => {
+      if (Date.now() - endedAt > DRAIN_LIMIT_MS) return;
+      clearTimeout(quiet);
+      quiet = setTimeout(() => process.exit(code), DRAIN_MS);
+    });
+  }
+  const endedAt = Date.now();
+  return true;
+}
+
 child.on('exit', (code, signal) => {
   clearTimeout(timer);
+  if (startsAJob && !timedOut && !stoppedBy && !signal && letTheJobGoOn(code ?? 1)) return;
   // THE ESSENTIAL FIX: reap the WHOLE group on NORMAL exit too, not only on
   // timeout — a backgrounded grandchild holding the stdout pipe is killed
   // here, so the caller sees EOF the moment the command itself finishes.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -10,8 +11,18 @@ from typing import Any
 import pytest
 
 from harness.adapters.challenge import ChallengeRunner
+from harness.adapters.challenge.piece_git import (
+    capture_good_snapshot,
+    git_commit_all,
+    git_init_worktree,
+    git_reset_hard,
+    mend_git,
+    restore_worktree_from_snapshot,
+    run_git,
+)
 from harness.adapters.challenge.telemetry import _snapshot_state_hash
 from harness.adapters.docker_worker import _build_run_argv, _serve_launch_script
+from harness.checkpoint import record_checkpoint, seed_worktree_from_checkpoint
 from harness.egress import ModelRoute
 from harness.model_card import ModelCardError, Price, read_cards, use_cards
 from harness.serve_client import (
@@ -22,7 +33,7 @@ from harness.serve_client import (
 )
 from harness.setup import SetupInUse, what_changed
 from harness.snapshot import capture_snapshot
-from harness.tool_dirs import dot_dirs, note_tool_dirs, tool_dirs
+from harness.tool_dirs import note_tool_dirs, tool_dirs, top_dirs
 from scripts.run_cumulative import runner as run_mod
 from tests._model_card import make_card
 from tests.test_resume_from_checkpoint import _resumed_runner, _scaffold_checkpoint
@@ -252,7 +263,7 @@ def test_a_tools_own_folder_is_no_part_of_the_work(tmp_path: Path) -> None:
     (worktree / ".git").mkdir(parents=True)
     (worktree / ".github").mkdir()
     (worktree / "a.js").write_text("1")
-    before = dot_dirs(worktree)
+    before = top_dirs(worktree)
     clean = _snapshot_state_hash(worktree)
 
     index = worktree / ".codegraph"
@@ -281,6 +292,96 @@ def test_a_tools_own_folder_is_no_part_of_the_work(tmp_path: Path) -> None:
     )
     assert saved is not None
     assert {p.name for p in (saved / "tree").iterdir()} == {".github", ".mine", "a.js"}
+
+
+def _project_with_notes(tmp_path: Path) -> Path:
+    """A project whose setup made a folder of notes before the first message."""
+    worktree = tmp_path / "cell" / "worktree"
+    (worktree / "src").mkdir(parents=True)
+    (worktree / "src" / "game.ts").write_text("v1")
+    assert git_init_worktree(worktree)
+    before = top_dirs(worktree)
+    (worktree / "notes" / "reports").mkdir(parents=True)
+    (worktree / "notes" / "state.md").write_text("first")
+    (worktree / ".cache").mkdir()
+    (worktree / ".cache" / "db").write_text("x")
+    assert note_tool_dirs(worktree, before=before) == {"notes", ".cache"}
+    return worktree
+
+
+def test_a_folder_of_notes_is_the_setups_whatever_its_name(tmp_path: Path) -> None:
+    worktree = _project_with_notes(tmp_path)
+    code = _snapshot_state_hash(worktree)
+    (worktree / "notes" / "state.md").write_text("second")
+    assert _snapshot_state_hash(worktree) == code
+    (worktree / "src" / "game.ts").write_text("v2")
+    assert _snapshot_state_hash(worktree) != code
+    # A folder the agent makes later is its work.
+    (worktree / "tools").mkdir()
+    assert tool_dirs(worktree) == {"notes", ".cache"}
+
+
+def test_going_back_to_a_good_build_leaves_the_notes_alone(tmp_path: Path) -> None:
+    worktree = _project_with_notes(tmp_path)
+    good = git_commit_all(worktree, "good")
+    saved = capture_good_snapshot(
+        run_dir=tmp_path / "cell",
+        worktree=worktree,
+        label="piece-1",
+        state_hash=_snapshot_state_hash(worktree),
+    )
+    assert good and saved
+    snapshot = tmp_path / "cell" / saved["snapshot"]
+    assert {p.name for p in (snapshot / "tree").iterdir()} == {"src"}
+
+    (worktree / "src" / "game.ts").write_text("broken")
+    (worktree / "notes" / "state.md").write_text("what broke")
+    assert git_commit_all(worktree, "broken")
+    for go_back in (
+        lambda: git_reset_hard(worktree, good),  # the agent's way
+        lambda: restore_worktree_from_snapshot(worktree, snapshot),  # ours
+    ):
+        (worktree / "src" / "game.ts").write_text("broken")
+        go_back()
+        assert (worktree / "src" / "game.ts").read_text() == "v1"
+        assert (worktree / "notes" / "state.md").read_text() == "what broke"
+    # A repository that had to start afresh still doesn't see them.
+    shutil.rmtree(worktree / ".git")
+    assert mend_git(worktree)
+    shown = run_git(worktree, "status", "--porcelain")
+    assert shown is not None and shown.stdout.split() == ["??", "src/"]
+
+
+def test_a_resume_has_the_notes_back_and_still_knows_whose_they_are(
+    tmp_path: Path,
+) -> None:
+    worktree = _project_with_notes(tmp_path)
+    entry = record_checkpoint(
+        run_dir=tmp_path / "cell",
+        worktree=worktree,
+        attempt=1,
+        phase="initial",
+        state_hash=_snapshot_state_hash(worktree),
+        run_id="r",
+        excluded=tool_dirs(worktree),
+    )
+    assert entry is not None
+    save = tmp_path / "cell" / "checkpoints" / "cp-01"
+    assert {p.name for p in (save / "tree").iterdir()} == {"src"}
+    assert [p.name for p in (save / "setup").iterdir()] == ["notes"]
+
+    fresh = tmp_path / "next" / "worktree"
+    (fresh / "src").mkdir(parents=True)
+    (fresh / "src" / "game.ts").write_text("stub")
+    seed_worktree_from_checkpoint(worktree=fresh, cp_dir=save)
+    assert (fresh / "src" / "game.ts").read_text() == "v1"
+    assert (fresh / "notes" / "state.md").read_text() == "first"
+    assert not (fresh / ".cache").exists()
+    # They are there before the tools start this time, and still the tools'.
+    before = top_dirs(fresh)
+    (fresh / ".cache").mkdir()
+    assert note_tool_dirs(fresh, before=before) == {"notes", ".cache"}
+    assert _snapshot_state_hash(fresh) == _snapshot_state_hash(worktree)
 
 
 # ── the same setup after a stop ──────────────────────────────────────────────

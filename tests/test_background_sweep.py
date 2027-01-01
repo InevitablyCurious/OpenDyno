@@ -32,6 +32,7 @@ from harness.adapters.docker_worker import (
     DockerCell,
     DockerCellConfig,
     _is_infrastructure_process,
+    detached_jobs,
     docker_available,
     filter_background_processes,
     image_exists,
@@ -321,6 +322,45 @@ def test_opencode_path_is_a_no_op(
     assert ended == []
     assert progress == []
     assert not live_path.exists()
+
+
+def test_a_job_started_with_nohup_is_ended_before_an_opencode_grade(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """opencode accounts for its own background commands, not for these."""
+    runner, progress, _ = _runner(tmp_path)
+    _no_host_kill(monkeypatch)
+    monkeypatch.setattr(grading_mod, "BACKGROUND_SWEEP_INTERVAL_S", 0)
+    killed: list[int] = []
+
+    class _Cell:
+        def list_background_processes(self) -> Any:
+            raise AssertionError("opencode's own programs are not looked at")
+
+        def list_detached_jobs(self) -> Any:
+            return [(71, 1, "node")]
+
+        def kill_shell(self, pid: int) -> None:
+            killed.append(pid)
+
+    ended = runner._sweep_leftover_background_programs(
+        active_cell=_Cell(), harness=_statement_harness(True), run_label="cell"
+    )
+    assert ended == [(71, "node")]
+    assert killed == [71]
+    assert "ended_background_programs" in progress[-1]
+
+
+def test_only_what_is_left_of_a_noted_session_is_a_detached_job() -> None:
+    listing = (
+        "session 40\nsession 90\n"
+        "    1     0     1 Ss   docker-init\n"
+        "   41     1    40 S    node\n"
+        "   42    41    40 Z    sh\n"
+        "   55     1    55 Ssl  node\n"
+    )
+    assert detached_jobs(listing) == [(41, 1, "node")]
+    assert detached_jobs("") == []
 
 
 def test_missing_capability_flag_does_not_sweep(

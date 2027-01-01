@@ -10,7 +10,7 @@
 - If a write fails or looks truncated, re-apply only the missing part.
 
 ## How commands run on this machine
-- Each command runs in its own shell session. When the command returns, everything it started is stopped with it — including a server started with `&`.
+- Each command runs in its own shell session. When the command returns, everything it started is stopped with it — including a server started with `&`. Only a job started with `nohup`, with its output sent to a file, goes on; it is stopped when your turn is over.
 - A command that never returns is cut off after about 90 seconds. A server run in the foreground (`node src/server.ts`, or piped into `head`) never returns, so it always hits that limit.
 - If you set a timeout on a command, give it enough time to finish; a timeout shorter than the work just cuts the work off.
 

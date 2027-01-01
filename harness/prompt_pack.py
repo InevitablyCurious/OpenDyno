@@ -190,6 +190,9 @@ class Phase:
 
     ``rollback`` is what a build piece does when it breaks an earlier one
     (``"ask"`` or ``"auto"``), ``None`` for a phase that is not a piece.
+
+    ``only_checks`` is a phase that asks to test the product and mend what is found:
+    changing nothing is a right answer there, so it is never said to have built nothing.
     """
 
     index: int
@@ -200,6 +203,7 @@ class Phase:
     checks: tuple[str, ...] = field(default=(), kw_only=True)
     work: str | None = None
     rollback: str | None = field(default=None, kw_only=True)
+    only_checks: bool = field(default=False, kw_only=True)
 
     @property
     def is_piece(self) -> bool:
@@ -361,6 +365,12 @@ class PromptPack:
                         f"non-piece phase {file!r}; `rollback` is only allowed "
                         "on a piece (pieces/NN-name.md)."
                     )
+            only_checks = entry.get("only_checks", False)
+            if not isinstance(only_checks, bool):
+                raise MissingPromptError(
+                    f"{decl_path}: phase {index} has `only_checks` "
+                    f"{only_checks!r}; expected true or false."
+                )
             if file in declared:
                 raise MissingPromptError(
                     f"{decl_path}: `file` {file!r} declared more than once."
@@ -381,6 +391,7 @@ class PromptPack:
                     checks=checks,
                     work=work,
                     rollback=rollback,
+                    only_checks=only_checks,
                 )
             )
 

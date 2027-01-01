@@ -385,7 +385,8 @@ function fingerprintOf(cell) {
 /** The last step whose newest grade had nothing wrong, or null while there is none. */
 function lastStepPassed(byPhase) {
   const passed = Object.entries(byPhase ?? {})
-    .filter(([, p]) => (p.troubleshooting ?? p.build)?.grades?.last?.failed === 0)
+    // A step that passed at once has a troubleshooting record too, with no grades in it.
+    .filter(([, p]) => (p.troubleshooting?.grades?.last ?? p.build?.grades?.last)?.failed === 0)
     .map(([index]) => Number(index));
   return passed.length ? Math.max(...passed) : null;
 }

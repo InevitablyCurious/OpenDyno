@@ -70,8 +70,13 @@ apt-get update && apt-get install -y python3-pip && pip install --break-system-p
 and start it by its name.
 
 The project is always `/work`. A tool that has to get ready there does it in its own start command, for example
-`cd /work; codegraph init; exec codegraph serve --mcp`. What it writes into a folder of its own like `/work/.codegraph` is
-never graded and never saved as the agent's work.
+`cd /work; codegraph init; exec codegraph serve --mcp`. A folder your tools make in
+`/work` before the first message is theirs, whatever its name: never graded, never counted as the agent's work, and left
+alone when a step is rolled back. One that starts with a dot, like `/work/.codegraph`, is made again when a run goes on
+from a save; any other, like `/work/notes`, is saved with the run and put back.
+
+Work that takes longer than one command may (90 seconds) is started with `nohup`, its output in a file. It goes on when
+the command returns, and ends with the agent's turn.
 
 ## .env
 

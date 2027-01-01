@@ -294,3 +294,81 @@ def test_timeout_kills_hanging_command_and_writes_marker(tmp_path: Path) -> None
     content = markers[0].read_text(encoding="utf-8")
     assert content[:1].isdigit(), f"marker must start with unix seconds: {content!r}"
     assert "sleep 120" in content, f"marker must name the command: {content!r}"
+
+
+# ── a job that is meant to go on ─────────────────────────────────────────────
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def _gone(pid: int) -> bool:
+    deadline = time.monotonic() + 5.0
+    while _alive(pid) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    return not _alive(pid)
+
+
+def test_a_job_started_with_nohup_goes_on_and_is_noted(tmp_path: Path) -> None:
+    """Work that takes longer than one command may: started, left, and looked at later."""
+    noted = tmp_path / "noted"
+    result = _run(
+        [
+            "-c",
+            f"cd {tmp_path} && mkdir job && nohup sh -c 'sleep 1; echo finished; sleep 60'"
+            " > job/out.log 2>&1 & echo $!",
+        ],
+        env={"BENCH_DETACHED_DIR": str(noted)},
+    )
+    pid = int(result.stdout)
+    session = os.getsid(pid)
+    try:
+        assert result.returncode == 0
+        assert _alive(pid)
+        assert [p.name for p in noted.iterdir()] == [str(session)]
+        deadline = time.monotonic() + 5.0
+        log = tmp_path / "job" / "out.log"
+        while "finished" not in log.read_text() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert "finished" in log.read_text()
+    finally:
+        os.killpg(session, signal.SIGKILL)
+
+
+def test_the_command_that_left_a_job_keeps_its_output_and_its_exit(
+    tmp_path: Path,
+) -> None:
+    noted = tmp_path / "noted"
+    result = _run(
+        ["-c", "nohup sleep 30 & seq 1 50000; echo wrong >&2; exit 7"],
+        env={"BENCH_DETACHED_DIR": str(noted)},
+    )
+    os.killpg(int(next(noted.iterdir()).name), signal.SIGKILL)
+    assert result.returncode == 7
+    assert result.stdout.splitlines() == [str(n) for n in range(1, 50001)]
+    assert "wrong" in result.stderr
+
+
+@pytest.mark.parametrize("how", ["its time limit", "nowhere to note it"])
+def test_a_job_goes_with_its_command_when_it_cannot_go_on(
+    tmp_path: Path, how: str
+) -> None:
+    (tmp_path / "file").write_text("")
+    cut = how == "its time limit"
+    result = _run(
+        [
+            "-c",
+            f"nohup sleep 60 > /dev/null 2>&1 & echo $!; {'sleep 60' if cut else ''}",
+        ],
+        env={
+            "BENCH_TOOL_TIMEOUT_S": "1" if cut else "60",
+            "BENCH_DETACHED_DIR": str(tmp_path / ("noted" if cut else "file")),
+        },
+    )
+    assert result.returncode == (124 if cut else 0)
+    assert _gone(int(result.stdout))

@@ -34,6 +34,7 @@ from typing import Any
 
 from harness.checkpoint import CheckpointSeedError
 from harness.snapshot import SNAPSHOT_EXCLUDED, capture_snapshot
+from harness.tool_dirs import hide_from_git, tool_dirs
 
 GOOD_LEDGER_NAME = "good-ledger.json"
 GOOD_SNAPSHOTS_DIR = "good-snapshots"
@@ -165,6 +166,7 @@ def mend_git(worktree: Path) -> bool:
     elif git_dir.exists():
         shutil.rmtree(git_dir)
     git_init_worktree(worktree)
+    hide_from_git(worktree, tool_dirs(worktree))
     return True
 
 
@@ -277,6 +279,7 @@ def capture_good_snapshot(
             state_hash=state_hash,
             state_alg="walk-v1",
             provenance={"label": label},
+            excluded=tool_dirs(worktree),
         )
     except Exception:
         return None
@@ -336,7 +339,8 @@ def restore_worktree_from_snapshot(worktree: Path, snapshot_dir: Path) -> None:
     Mirrors `harness.checkpoint.seed_worktree_from_checkpoint`: every top-level
     worktree entry except the excluded ones is removed, the captured tree is
     copied in (symlinks preserved), then the two are compared file for file,
-    byte for byte, both ways. Raises :class:`CheckpointSeedError` if the
+    byte for byte, both ways. The folders of the setup's tools stay as they are:
+    going back is about the code. Raises :class:`CheckpointSeedError` if the
     snapshot is unusable or the restored worktree does not match.
     """
     worktree = Path(worktree)
@@ -350,9 +354,10 @@ def restore_worktree_from_snapshot(worktree: Path, snapshot_dir: Path) -> None:
         raise CheckpointSeedError(
             f"snapshot tree at {tree} carries excluded entries: {rogue}"
         )
+    theirs = tool_dirs(worktree)
     try:
         for entry in list(worktree.iterdir()):
-            if entry.name in SNAPSHOT_EXCLUDED:
+            if entry.name in SNAPSHOT_EXCLUDED or entry.name in theirs:
                 continue
             if entry.is_dir() and not entry.is_symlink():
                 shutil.rmtree(entry)
@@ -372,7 +377,7 @@ def restore_worktree_from_snapshot(worktree: Path, snapshot_dir: Path) -> None:
         ) from exc
 
     want = _tree_files(tree)
-    have = _tree_files(worktree)
+    have = {rel for rel in _tree_files(worktree) if rel.split("/")[0] not in theirs}
     differ = sorted(
         rel
         for rel in want & have

@@ -60,6 +60,9 @@ test("a stop is about one run: the one named, or the only one there is", () => {
   assert.equal(stopTarget([a, b]).code, "which_run");
   assert.match(stopTarget([a, b]).reason, /2 runs are going: name the one to stop .*t\/model-a::0 \| t\/model-b::0/);
   assert.equal(stopTarget([a], "t/model-b::0").code, "run_not_live", "a named run that has ended is never swapped for another");
+  assert.equal(stopTarget([a, b], "t/model-b").run, b, "the folder alone names it, without ::0");
+  assert.match(stopTarget([a], "t/model-b").reason, /no run called t\/model-b is going.*t\/model-a::0/);
+  assert.equal(stopTarget([a, run(1, { run_dir: "t/model-a" })], "t/model-a").code, "run_not_live", "two in one folder: no guess");
   assert.equal(stopTarget([], null).code, "no_run_in_flight");
 });
 
