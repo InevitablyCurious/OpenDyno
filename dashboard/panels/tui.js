@@ -52,9 +52,11 @@ export function renderTuiBody(board) {
   const cell = cellKey(activeCell(board));
   const helper = pickedHelper(cell, board.timeline) !== null;
 
-  // A harness that publishes no screen (helper_view "none"): one plain line
-  // instead of an empty mirror — no status word and no start-up feed.
-  const gone = board.live?.screen === false || board.live?.helper_view === "none" || t?.screen === false || t?.helper_view === "none";
+  // A harness that publishes no screen (helper_view "none" or "text"):
+  // one plain line instead of an empty mirror — no status word and no
+  // start-up feed. Only "screen" (or absent, the legacy default) is mirrored.
+  const notScreen = (view) => (view ?? "screen") !== "screen";
+  const gone = board.live?.screen === false || notScreen(board.live?.helper_view) || t?.screen === false || notScreen(t?.helper_view);
   if (gone) return `<div class="tui-mirror"><p class="note">${esc(harnessName(board))} has no screen to show</p></div>`;
 
   return `

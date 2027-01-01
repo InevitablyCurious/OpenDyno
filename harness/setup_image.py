@@ -14,6 +14,11 @@ THE TAG SAYS WHAT IS IN IT: the harness image it stands on, ``install.sh`` and e
 of the folder. The same bytes are never built twice, one changed byte is another image,
 and an image that exists can't be stale.
 
+DROPPED STATE never enters the image: a harness whose setup carries runtime state that
+stays home (see :data:`_LEARNED_STATE_HARNESSES`; Hermes's memory, sessions, cron,
+pending messages, databases, usage ledger and learned skills) bakes and hashes only the
+files that come along. A harness with no entry bakes its whole folder.
+
 LINKS are followed: many people keep their tools somewhere else and link them in. What
 counts, in the image and in the digest, is what a link leads to. ``node_modules`` stays
 out, it was made for the person's own computer: the packages ``package.json`` names are
@@ -31,7 +36,7 @@ import re
 import shutil
 import subprocess
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 from harness.container_images import (
@@ -54,11 +59,62 @@ _PACKAGES = "install.sh is done, now the packages of package.json"
 SKIPPED_NAMES = frozenset({ENV_FILE_NAME, ".DS_Store", ".git", "node_modules"})
 
 
-def setup_files(folder: Path) -> Iterator[tuple[str, Path]]:
+def _hermes_learned_skills(folder: Path) -> set[str]:
+    """The skill folders Hermes's ``skills/.usage.json`` marks as learned."""
+    path = folder / "skills" / ".usage.json"
+    if not path.is_file():
+        return set()
+    from harness.adapters.hermes_harness import learned_skills_from_usage
+
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return set()
+    return learned_skills_from_usage(text)
+
+
+def _is_hermes_dropped_state(rel: str, learned: set[str]) -> bool:
+    """Whether one folder file is Hermes runtime state that stays home.
+
+    The decided staging rule is an allowlist: only SOUL.md, config.yaml, the
+    person's own skills (never a learned one), plugins and hooks come along;
+    memory, sessions, cron, pending messages, the databases, the usage ledger
+    and every other unlisted entry stay home and are never baked into the
+    setup image. A skill folder copied in without ``.usage.json`` is the
+    person's own and counts; only the folders the ledger marks
+    ``created_by: agent``/``learn`` stay home.
+    """
+    if rel == "skills/.usage.json":
+        return True
+    from harness.adapters.hermes_harness import hermes_setup_path_kept
+
+    return not hermes_setup_path_kept(rel, learned)
+
+
+#: Each harness whose setup folder carries runtime state that stays home: reads
+#: its learned skills from the folder, and says whether a folder file is
+#: dropped state (memory, sessions, databases, usage ledger, learned skills).
+#: A harness not named here bakes its whole folder.
+_LEARNED_STATE_HARNESSES: dict[
+    str, tuple[Callable[[Path], set[str]], Callable[[str, set[str]], bool]]
+] = {
+    "hermes": (_hermes_learned_skills, _is_hermes_dropped_state),
+}
+
+
+def setup_files(
+    folder: Path, *, harness: str | None = None
+) -> Iterator[tuple[str, Path]]:
     """Every file the image gets from the folder: ``(path in the folder, file)``, sorted.
 
-    A link that leads nowhere, or back into a folder it is in, is a :class:`SetupError`.
+    When ``harness`` names a harness in :data:`_LEARNED_STATE_HARNESSES`, its
+    dropped runtime state (see the table) is left out; any other harness takes
+    its whole folder. A link that leads nowhere, or back into a folder it is
+    in, is a :class:`SetupError`.
     """
+    state = _LEARNED_STATE_HARNESSES.get(harness) if harness else None
+    learned = state[0](folder) if state else set()
+    dropped = state[1] if state else None
 
     def walk(directory: Path, rel: str, above: tuple[Path, ...]) -> Iterator:
         real = directory.resolve()
@@ -68,6 +124,8 @@ def setup_files(folder: Path) -> Iterator[tuple[str, Path]]:
             if entry.name in SKIPPED_NAMES:
                 continue
             path = f"{rel}/{entry.name}" if rel else entry.name
+            if dropped is not None and dropped(path, learned):
+                continue
             if entry.is_dir():
                 yield from walk(entry, path, (*above, real))
             elif entry.is_file():
@@ -81,8 +139,9 @@ def setup_files(folder: Path) -> Iterator[tuple[str, Path]]:
 
 
 def copy_setup(setup: SetupInfo, to: Path, *, folder: str) -> None:
-    """The folder, as ``folder``, and ``install.sh``: all of a setup but ``.env``."""
-    for rel, path in setup_files(setup.folder):
+    """The folder, as ``folder``, and ``install.sh``: all of a setup but ``.env``
+    and, for a harness with dropped runtime state, the state that stays home."""
+    for rel, path in setup_files(setup.folder, harness=setup.harness):
         target = to / folder / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(path, target)
@@ -91,7 +150,13 @@ def copy_setup(setup: SetupInfo, to: Path, *, folder: str) -> None:
 
 
 def setup_digest(setup: SetupInfo) -> str:
-    """What the setup is: its harness and version, ``install.sh`` and every file."""
+    """What the run's setup is, for the fingerprint: its files that come along.
+
+    For a harness whose runtime state stays home (see
+    :data:`_LEARNED_STATE_HARNESSES`) memory, sessions, databases and learned
+    skills are not part of the run's setup; a skill copied in without the
+    learned mark is the person's own and counts.
+    """
     digest = hashlib.sha256()
 
     def add(name: str, data: bytes) -> None:
@@ -100,16 +165,34 @@ def setup_digest(setup: SetupInfo) -> str:
 
     add("harness", setup.folder.name.encode())
     add(INSTALL_FILE_NAME, setup.install_sh.read_bytes())
-    for rel, path in setup_files(setup.folder):
+    for rel, path in setup_files(setup.folder, harness=setup.harness):
         add(rel, path.read_bytes())
         # A script that may be run and one that may not are two different setups.
         add("run", b"1" if os.access(path, os.X_OK) else b"0")
     return digest.hexdigest()
 
 
+def setup_image_digest(setup: SetupInfo) -> str:
+    """Every file the setup image bakes; dropped runtime state is left out."""
+    digest = hashlib.sha256()
+
+    def add(name: str, data: bytes) -> None:
+        for part in (name.encode(), data):
+            digest.update(len(part).to_bytes(8, "big") + part)
+
+    add("harness", setup.folder.name.encode())
+    add(INSTALL_FILE_NAME, setup.install_sh.read_bytes())
+    for rel, path in setup_files(setup.folder, harness=setup.harness):
+        add(rel, path.read_bytes())
+        add("run", b"1" if os.access(path, os.X_OK) else b"0")
+    return digest.hexdigest()
+
+
 def setup_image_name(setup: SetupInfo) -> str:
     base = harness_source_digest(setup.harness, setup.version)
-    tag = hashlib.sha256(f"{base}\0{setup_digest(setup)}".encode()).hexdigest()[:16]
+    tag = hashlib.sha256(f"{base}\0{setup_image_digest(setup)}".encode()).hexdigest()[
+        :16
+    ]
     return f"{IMAGE_PREFIX}-setup:{setup.folder.name}-{tag}"
 
 

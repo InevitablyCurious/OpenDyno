@@ -348,6 +348,69 @@ def test_the_keys_go_to_our_own_sidecar_and_nowhere_else(
         assert key not in repr(cell.config)
 
 
+def test_the_tools_key_goes_to_the_sidecar_without_being_in_any_argv(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The tools upstream's key and header form travel to the sidecar in the
+    docker command's env: argv names them bare, the worker never sees the key."""
+    runs = _capture_docker_runs(monkeypatch)
+    cell = DockerCell(
+        DockerCellConfig(
+            worktree=tmp_path / "tools-key-worktree",
+            variant="a",
+            container_name="bench-cell-tools-key",
+            egress_host="bench-egress-tools-key",
+            routes=TEST_ROUTES,
+            tools_upstream="http://host.docker.internal:8000",
+            tools_upstream_key="sk-tools-secret",
+            tools_upstream_header="Authorization: Token {key}",
+        )
+    )
+    try:
+        cell.__enter__()
+    finally:
+        cell.teardown()
+
+    (sidecar_argv, sidecar_env), _worker = runs
+    worker_argv, worker_env = _worker
+    assert _contains_pair(
+        sidecar_argv, "-e", "BENCH_TOOLS_UPSTREAM=http://host.docker.internal:8000"
+    )
+    assert _contains_pair(sidecar_argv, "-e", "BENCH_TOOLS_UPSTREAM_KEY")
+    assert _contains_pair(sidecar_argv, "-e", "BENCH_TOOLS_UPSTREAM_HEADER")
+    assert sidecar_env["BENCH_TOOLS_UPSTREAM_KEY"] == "sk-tools-secret"
+    assert sidecar_env["BENCH_TOOLS_UPSTREAM_HEADER"] == "Authorization: Token {key}"
+    assert not any("sk-tools-secret" in part for part in [*sidecar_argv, *worker_argv])
+    assert not any("sk-tools-secret" in str(value) for value in worker_env.values())
+    assert "sk-tools-secret" not in repr(cell.config)
+    assert "Authorization: Token {key}" not in repr(cell.config)
+
+
+def test_opendyno_run_reaches_only_the_worker(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The run's own name is handed to the worker container's env, never the sidecar."""
+    runs = _capture_docker_runs(monkeypatch)
+    cell = DockerCell(
+        DockerCellConfig(
+            worktree=tmp_path / "run-name-worktree",
+            variant="a",
+            container_name="bench-cell-run-name",
+            egress_host="bench-egress-run-name",
+            routes=TEST_ROUTES,
+            opendyno_run="run-alpha-42",
+        )
+    )
+    try:
+        cell.__enter__()
+    finally:
+        cell.teardown()
+
+    (sidecar_argv, _sidecar_env), (worker_argv, _worker_env) = runs
+    assert _contains_pair(worker_argv, "-e", "OPENDYNO_RUN=run-alpha-42")
+    assert not any("OPENDYNO_RUN" in part for part in sidecar_argv)
+
+
 def test_egress_sidecar_mounts_loop_kill_marker_dir(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,

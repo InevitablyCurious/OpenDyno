@@ -228,7 +228,7 @@ class _PiScript:
         *,
         fail_phase_one: bool = False,
         big_done_chars: int = 0,
-        spend_usage: dict[str, int] | None = None,
+        spend_usage: dict[str, Any] | None = None,
         phase_delays: dict[int, float] | None = None,
         write_nothing: bool = False,
     ) -> None:
@@ -261,10 +261,18 @@ class _PiScript:
         model.set_script([_step])
 
     # ── helpers ──────────────────────────────────────────────────────────────
-    def _usage(self) -> dict[str, int]:
+    def _usage(self) -> dict[str, Any]:
         if self.spend_usage:
             return dict(self.spend_usage)
-        return {"prompt_tokens": 1000, "completion_tokens": 40}
+        # Cached text (90% of the prompt) and thinking (25% of the completion)
+        # are subsets of the provider's prompt/completion counts, as OpenAI
+        # reports them: Pi bills them apart and the cost reader splits them.
+        return {
+            "prompt_tokens": 1000,
+            "completion_tokens": 40,
+            "prompt_tokens_details": {"cached_tokens": 900},
+            "completion_tokens_details": {"reasoning_tokens": 10},
+        }
 
     def _chat(self, content: str, *, delay: float) -> dict[str, Any]:
         return {
@@ -606,6 +614,54 @@ def _model_card(port: int, model_id: str, *, price: dict[str, float]) -> dict[st
     }
 
 
+#: The five token kinds a cell's ``cost.json`` ``phases.total`` bucket names.
+BILL_KINDS: tuple[str, ...] = (
+    "input_tokens",
+    "output_tokens",
+    "reasoning_tokens",
+    "cache_read_tokens",
+    "cache_write_tokens",
+)
+
+
+def _billed_from_requests(requests: list[dict[str, Any]]) -> dict[str, int]:
+    """The five billed kinds summed over the provider's own chat request log.
+
+    The provider's ``usage`` is the truth: its ``prompt_tokens`` includes the
+    ``prompt_tokens_details.cached_tokens`` (fresh input is the rest) and its
+    ``completion_tokens`` includes the
+    ``completion_tokens_details.reasoning_tokens`` (answers are the rest, and
+    thinking is billed apart), with no cache writes reported. The cell's bill
+    must come out the same.
+    """
+    total = {kind: 0 for kind in BILL_KINDS}
+    for request in requests:
+        usage = request.get("usage") or {}
+        prompt = int(usage.get("prompt_tokens") or 0)
+        completion = int(usage.get("completion_tokens") or 0)
+        prompt_details = usage.get("prompt_tokens_details") or {}
+        completion_details = usage.get("completion_tokens_details") or {}
+        cached = int(prompt_details.get("cached_tokens") or 0)
+        reasoning = int(completion_details.get("reasoning_tokens") or 0)
+        total["input_tokens"] += prompt - cached
+        total["output_tokens"] += completion - reasoning
+        total["reasoning_tokens"] += reasoning
+        total["cache_read_tokens"] += cached
+    return total
+
+
+def _assert_cell_bill_matches_provider(
+    cell_dir: Path, model: Any, *, since: int = 0
+) -> dict[str, Any]:
+    """The cell's ``cost.json`` five kinds must equal the provider's request log."""
+    cost = json.loads((cell_dir / "cost.json").read_text(encoding="utf-8"))
+    total = cost["phases"]["total"]
+    billed = {kind: int(total[kind]) for kind in BILL_KINDS}
+    expected = _billed_from_requests(model.chat_requests(since=since))
+    assert billed == expected, (billed, expected, cost.get("cost_usd"))
+    return cost
+
+
 def _rows(run_dir: Path) -> list[dict[str, Any]]:
     path = run_dir / "live.jsonl"
     if not path.is_file():
@@ -805,7 +861,7 @@ def test_s14_pi_three_phases_pass_one_try_fails_fixed_stop_resume_completes(
     card = _model_card(
         model.port,
         token,
-        price={"in": 1.0, "out": 1.0, "cache_read": 0.0, "cache_write": 0.0},
+        price={"in": 1.0, "out": 1.0, "cache_read": 0.1, "cache_write": 1.0},
     )
     run_a: _CliRun | None = None
     run_b: _CliRun | None = None
@@ -930,6 +986,7 @@ def test_s14_pi_three_phases_pass_one_try_fails_fixed_stop_resume_completes(
         # ── scenario 4: resume from the check-point and complete ─────────────
         cp_meta = json.loads((cp12 / "cp.json").read_text(encoding="utf-8"))
         assert cp_meta.get("build_phase") == STOP_BUILD_PHASE
+        since_b = len(model.chat_requests())
         cell_b_path = root / "campaignB" / "variantA" / "cell-0000"
         operator = _PauseOperator(cell_b_path)
         operator.start()
@@ -975,6 +1032,16 @@ def test_s14_pi_three_phases_pass_one_try_fails_fixed_stop_resume_completes(
             GOLDEN / "src" / "test.ts"
         ).read_bytes()
         assert "/work/src/test.ts" in _write_paths(script)
+        # ── the resumed cell's bill is every kind the provider reported ──────
+        # cost_from_pi splits thinking out of Pi's output (which includes it)
+        # and bills cached text apart from fresh input, matching the requests.
+        cost_b = _assert_cell_bill_matches_provider(cell_b, model, since=since_b)
+        total_b = cost_b["phases"]["total"]
+        assert total_b["reasoning_tokens"] > 0, (
+            "the Pi bill has no thinking split out of answers"
+        )
+        assert total_b["cache_read_tokens"] > 0, "the Pi bill has no cached text"
+        assert cost_b["cost_usd"] is not None and cost_b["cost_usd"] > 0
         # nothing of ours is left running
         assert _remaining_for_token(token) == []
     finally:
@@ -1005,7 +1072,7 @@ def test_s14_pi_one_context_cleanup_is_opendynos_compact_not_pis(
     card = _model_card(
         model.port,
         token,
-        price={"in": 1.0, "out": 1.0, "cache_read": 0.0, "cache_write": 0.0},
+        price={"in": 1.0, "out": 1.0, "cache_read": 0.1, "cache_write": 1.0},
     )
     hold_second = threading.Event()
     run: _CliRun | None = None
@@ -1099,13 +1166,22 @@ def test_s14_pi_spend_limit_ends_the_run(
     model = _start_model(token)
     script = _PiScript(
         write_nothing=True,
-        spend_usage={"prompt_tokens": 2000, "completion_tokens": 100},
+        # The same 90% cached / 25% thinking proportions as the default usage,
+        # sized so the ONE billed call still clears the $0.50 limit at the
+        # priced card: 500 fresh*1000 + 100 out*1000 + 4500 cached*0.1 =
+        # 600,450 / 1e6 = $0.60045.
+        spend_usage={
+            "prompt_tokens": 5000,
+            "completion_tokens": 100,
+            "prompt_tokens_details": {"cached_tokens": 4500},
+            "completion_tokens_details": {"reasoning_tokens": 25},
+        },
     )
     script.install(model)
     card = _model_card(
         model.port,
         token,
-        price={"in": 1000.0, "out": 1000.0, "cache_read": 0.0, "cache_write": 0.0},
+        price={"in": 1000.0, "out": 1000.0, "cache_read": 0.1, "cache_write": 1.0},
     )
     run: _CliRun | None = None
     try:
@@ -1137,8 +1213,11 @@ def test_s14_pi_spend_limit_ends_the_run(
         assert len(prompt_records) == 1, prompt_records
         assert prompt_records[0].get("phase") == 1
         assert not list(cell_dir.glob("attempt-*-report.json"))
-        cost = json.loads((cell_dir / "cost.json").read_text(encoding="utf-8"))
+        # the one call's bill: fresh input, cached text, answers and thinking
+        # match the provider's request log (write is 0 on both)
+        cost = _assert_cell_bill_matches_provider(cell_dir, model)
         assert cost.get("outcome") == "failed"
+        assert cost["phases"]["total"]["reasoning_tokens"] > 0
         assert _remaining_for_token(token) == []
     finally:
         if run is not None:

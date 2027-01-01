@@ -11,7 +11,12 @@ import pytest
 from harness.egress import (
     EGRESS_TOOLS_PORT,
     EGRESS_TOOLS_UPSTREAM_ENV,
+    EGRESS_TOOLS_UPSTREAM_HEADER_ENV,
+    EGRESS_TOOLS_UPSTREAM_KEY_ENV,
     EGRESS_UPSTREAMS_ENV,
+    TOOLS_AUTH_HEADER_DEFAULT,
+    TOOLS_UPSTREAM_HEADER_ENV,
+    TOOLS_UPSTREAM_KEY_ENV,
     ModelRoute,
     model_upstream,
     routes_json,
@@ -55,9 +60,20 @@ def test_the_sidecar_reads_what_the_harness_writes() -> None:
         Path(__file__).resolve().parents[1] / "images" / "sidecar" / "egress-sidecar.js"
     )
     text = js.read_text(encoding="utf-8")
-    for name in (EGRESS_UPSTREAMS_ENV, EGRESS_TOOLS_UPSTREAM_ENV):
+    for name in (
+        EGRESS_UPSTREAMS_ENV,
+        EGRESS_TOOLS_UPSTREAM_ENV,
+        EGRESS_TOOLS_UPSTREAM_KEY_ENV,
+        EGRESS_TOOLS_UPSTREAM_HEADER_ENV,
+    ):
         assert f"process.env.{name}" in text
     assert f"TOOLS_PORT = {EGRESS_TOOLS_PORT};" in text
+
+
+def test_the_tools_upstream_contract_defaults() -> None:
+    assert TOOLS_AUTH_HEADER_DEFAULT == "Authorization: Bearer {key}"
+    assert TOOLS_UPSTREAM_KEY_ENV == "UPSTREAM_KEY"
+    assert TOOLS_UPSTREAM_HEADER_ENV == "UPSTREAM_HEADER"
 
 
 def test_a_route_shows_its_key_to_nobody_but_the_sidecar() -> None:

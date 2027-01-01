@@ -20,6 +20,8 @@ case "$1" in
     case "$*" in *"--harness pi"*)
       hfield=',"harness":{"name":"pi","helpers_at_once":3}'
       if [ "$asked" = 4 ]; then blocked=',"blocked":true,"refusals":[{"item":"helpers","message":"pi allows at most 3 helpers at once, and the start asks for 4"}]'; fi ;;
+    *"--harness hermes"*)
+      hfield=',"harness":{"name":"hermes","helpers_at_once":10}' ;;
     esac
     if [ "$asked" = off ]; then printf '{"ok":true,"off":true,"value":null%s%s}\\n' "$hfield" "$blocked"
     else printf '{"ok":true,"off":false,"value":"%s"%s%s}\\n' "$asked" "$hfield" "$blocked"; fi ;;
@@ -187,7 +189,7 @@ test("refusals: each says in words what is wrong, and nothing is left behind", a
     [{ model: custom({ key: "MY_KEY" }) }, "key_missing", /MY_KEY is not set yet/],
     [{ model: custom(), spend_limit: 5 }, "spend_limit", /needs the price of qwen3\.6:35b/],
     [{ model: custom(priced), spend_limit: "a lot" }, "spend_limit", /dollars above 0/],
-    [{ model: custom(), harness: "hermes" }, "harness_unknown", /can't be used yet/],
+    [{ model: custom(), harness: "nobody" }, "harness_unknown", /can't be used yet/],
     [{ model: custom(), helpers: 9 }, "helpers", /from 1 to 8, unlimited, or off/],
     [{ model: custom(), helpers: "many" }, "helpers", /from 1 to 8, unlimited, or off/],
     [{ model: custom(), tools: "~/my-loop" }, "setup_problem", /name one folder in setups/],
@@ -353,4 +355,23 @@ test("a Pi start above its helpers cap is refused by name", async () => {
   assert.equal(out.ok, false);
   assert.equal(out.code, "harness_capability_missing");
   assert.match(out.reason, /allows at most 3 helpers at once/);
+});
+
+test("Hermes is a real harness: listed with its version, previewed and started by name", async () => {
+  const { harnesses } = await fetch(`${base}/api/providers`).then((r) => r.json());
+  assert.deepEqual(harnesses.find((h) => h.id === "hermes"), { id: "hermes", name: "hermes", version: "1.1.2" });
+
+  const body = { model: custom(), harness: "hermes" };
+  const seen = await post("/api/run/preview", body);
+  assert.equal(seen.ok, true, JSON.stringify(seen));
+  assert.match(seen.restatement, /^harness: hermes$/m);
+
+  const n = readdirSync(spy).filter((f) => f.startsWith("argv-")).length;
+  const went = await start(body);
+  assert.equal(went.ok, true, JSON.stringify(went));
+  assert.ok(readFileSync(join(spy, `argv-${n}`), "utf8").includes("--harness\nhermes\n"));
+
+  const capped = await post("/api/run/preview", { ...body, helpers: "unlimited" });
+  assert.equal(capped.ok, true, JSON.stringify(capped));
+  assert.match(capped.restatement, /^helpers: as many at once as the agent starts \(Hermes's own limit: 10\)$/m);
 });

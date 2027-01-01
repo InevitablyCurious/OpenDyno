@@ -57,7 +57,7 @@ class HarnessStatement:
     stop_one_helper: bool = False  # can stop one helper without stopping the lead
     helper_admission: str = "none"  # "gate" | "internal" | "none"
     background_job_accounting: bool = False  # counts a helper's background jobs
-    session_export: str = "none"  # "database" | "jsonl" | "none"
+    session_export: str = "none"  # "database" | "jsonl" | "directory" | "none"
     event_stream: bool = False  # emits a live event stream (SSE or RPC events)
     usage_reporting: str = "none"  # "reported" | "partial" | "none"
 
@@ -84,6 +84,7 @@ class Helper:
     )
     input: int | None = None  # tokens in, summed across the helper's requests
     output: int | None = None  # tokens out, summed
+    reasoning: int | None = None  # thinking tokens, summed (a subset of output)
     cache_read: int | None = None  # cached input tokens, summed
     cache_write: int | None = None  # cache-write tokens, summed
     cost: float | None = None  # USD, summed (None when unknown)
@@ -192,6 +193,10 @@ class HarnessClient(Protocol):
     def create_session(
         self, title: str | None = None, agent: str | None = None
     ) -> str: ...
+    def resume_session(self, session_id: str) -> str:
+        """Resume an existing session (Hermes only; other harnesses do not implement it)."""
+        ...
+
     def send_prompt(self, session_id: str, prompt: str) -> None: ...
     def interrupt(self, session_id: str) -> None: ...
     def abort(self, session_id: str) -> None: ...

@@ -53,6 +53,16 @@ _HOST_FROM_A_CONTAINER = "host.docker.internal"
 EGRESS_TOOLS_PORT = 4560
 EGRESS_TOOLS_UPSTREAM_ENV = "BENCH_TOOLS_UPSTREAM"
 TOOLS_UPSTREAM_ENV = "UPSTREAM"
+#: The ``.env`` key whose value is the tools upstream's secret (host/sidecar only).
+TOOLS_UPSTREAM_KEY_ENV = "UPSTREAM_KEY"
+#: The ``.env`` key overriding the auth header form sent for the tools upstream.
+TOOLS_UPSTREAM_HEADER_ENV = "UPSTREAM_HEADER"
+#: The sidecar env carrying the tools key (value never logs).
+EGRESS_TOOLS_UPSTREAM_KEY_ENV = "BENCH_TOOLS_UPSTREAM_KEY"
+#: The sidecar env carrying the header template (``{key}`` placeholder).
+EGRESS_TOOLS_UPSTREAM_HEADER_ENV = "BENCH_TOOLS_UPSTREAM_HEADER"
+#: The default auth header the sidecar sends for the tools upstream.
+TOOLS_AUTH_HEADER_DEFAULT = "Authorization: Bearer {key}"
 
 # Ingress forward (WO-25): the sidecar publishes host serve_host_port -> the
 # cell's serve_container_port, so the live-view `opencode serve` stays reachable

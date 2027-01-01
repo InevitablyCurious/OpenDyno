@@ -24,9 +24,16 @@ from harness.container_images import (
     harness_image_name,
     harness_source_digest,
 )
+from harness.harness_versions import HERMES_COMMIT, HERMES_INSTALLER_SHA256
 
 REPO = Path(__file__).resolve().parents[1]
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
+#: A harness identifier compared to a quoted string literal, in either order and
+#: with any operator/quote form (``==``/``!=``/``===``/``!==``, ``"`` or ``'``).
+HARNESS_NAME_COMPARE = re.compile(
+    r"(?<![A-Za-z0-9])harness(?:_name|Name)?\s*(?:===|!==|==|!=)\s*(?:\"[^\"\n]*\"|'[^'\n]*')"
+    r"|(?:\"[^\"\n]*\"|'[^'\n]*')\s*(?:===|!==|==|!=)\s*(?<![A-Za-z0-9])harness(?:_name|Name)?(?![A-Za-z0-9])"
+)
 
 
 def _flag_values(argv: list[str], flag: str) -> list[str]:
@@ -93,6 +100,37 @@ def test_harness_build_argv_tags_version_pins_npm_and_passes_source_digest() -> 
     assert digest is not None
     assert _HEX64.match(digest), digest
     assert digest == harness_source_digest("opencode", "2.7.0")
+
+
+def test_harness_build_argv_for_hermes_pins_its_installer_not_npm() -> None:
+    argv = harness_build_argv("hermes", "1.1.2")
+
+    assert argv[:2] == ["docker", "build"]
+    assert _flag_values(argv, "-t") == [harness_image_name("hermes", "1.1.2")]
+
+    assert _build_arg(argv, "INSTALL_COMMIT") == HERMES_COMMIT
+    assert _build_arg(argv, "INSTALL_CHECKSUM") == HERMES_INSTALLER_SHA256
+    assert _build_arg(argv, "NPM_SPEC") is None
+    assert _build_arg(argv, "NPM_CHECKSUM") is None
+
+    digest = _build_arg(argv, "BENCH_HARNESS_SOURCE_DIGEST")
+    assert digest is not None
+    assert _HEX64.match(digest), digest
+    assert digest == harness_source_digest("hermes", "1.1.2")
+
+
+def test_container_images_has_no_harness_name_branches() -> None:
+    """harness/container_images.py looks up per-harness data, never the name.
+
+    The install pin reader and its build-arg names are per-harness tables, so no
+    harness identifier may be compared against a quoted string literal (any
+    operator or quote form).
+    """
+    payload = (REPO / "harness" / "container_images.py").read_text(encoding="utf-8")
+    assert not HARNESS_NAME_COMPARE.search(payload), (
+        "harness-name comparison literal in harness/container_images.py"
+    )
+    assert "_INSTALL_IDENTITY" in payload
 
 
 def test_source_digests_are_deterministic_and_non_empty() -> None:

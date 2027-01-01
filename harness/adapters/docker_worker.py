@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import base64
 import hashlib
 import io
@@ -22,18 +22,21 @@ from typing import Any, Callable
 import urllib.error
 import urllib.request
 
+from harness.adapters.harness_factory import docker_cell_spec
 from harness.container_images import BOX_IMAGE, harness_image_name
 from harness.egress import (
     EGRESS_INGRESS_CELL_HOST_ENV,
     EGRESS_INGRESS_PORT_ENV,
     EGRESS_NETWORK,
     EGRESS_TOOLS_UPSTREAM_ENV,
+    EGRESS_TOOLS_UPSTREAM_HEADER_ENV,
+    EGRESS_TOOLS_UPSTREAM_KEY_ENV,
     EGRESS_UPSTREAMS_ENV,
     TOOLS_UPSTREAM_ENV,
     ModelRoute,
     routes_json,
 )
-from harness.harness_versions import OPENCODE_VERSION
+from harness.harness_versions import HERMES_VERSION, OPENCODE_VERSION
 from harness.serve_transport import is_service_refusal
 from harness.setup_image import SETUP_STAGE_DIR
 
@@ -255,6 +258,12 @@ class DockerCellConfig:
     # the address the tools find in their environment (UPSTREAM). Both or neither.
     tools_upstream: str = ""
     tools_url: str = ""
+    # The tools upstream's key and auth-header form (template with `{key}`).
+    # Host/sidecar only; never in the worker container.
+    tools_upstream_key: str = field(default="", repr=False)
+    tools_upstream_header: str = field(default="", repr=False)
+    # The run's own name, handed to the tools as env `OPENDYNO_RUN`.
+    opendyno_run: str = ""
     # Whether the image carries a setup (harness/setup_image.py) that has to be put
     # in the harness's own place before it starts.
     has_setup: bool = False
@@ -280,19 +289,45 @@ class DockerCellConfig:
     model: str = ""
     pi_models_json: str = ""
     pi_agent_models: tuple[tuple[str, str], ...] = ()
+    # Hermes run inputs (unused by opencode/pi), set by the factory's
+    # `_enrich_hermes_cell`: the generated config.yaml text, the helpers model,
+    # the loopback push port and Hermes's concurrent-helper cap.
+    hermes_config_yaml: str = ""
+    hermes_helpers_model: str = ""
+    hermes_push_port: int = 4547
+    hermes_max_concurrent_children: int = 10
+    # The Hermes version the cell's image runs, set by the factory's
+    # `_enrich_hermes_cell`. Restoring a saved HERMES_HOME (and re-pointing its
+    # frozen route) is only proven on :data:`HERMES_VERSION`; the launch
+    # refuses any other version instead of mis-binding a 1.1.2-only format.
+    hermes_version: str | None = None
+    # Host directory to copy into the cell's HERMES_HOME when the cell starts
+    # (a resumed cell restoring a saved home at the same path); None for a fresh
+    # cell.
+    hermes_restore_home: Path | None = None
+    # Conformance-only: host directories bind-mounted at the SAME absolute path
+    # inside the cell (so a host temp-root file marker is shared across the
+    # container boundary). Empty for every production cell.
+    same_path_mounts: tuple[Path, ...] = ()
 
 
 #: Process comm names that are cell infrastructure, never a helper leftover.
 _INFRA_COMMS = frozenset({"docker-init", "tini", "init", "worker"})
 #: Command-line fragments that identify the box's own helpers: the egress
 #: sidecar, the opencode supervised-shell wrapper and its out-of-process
-#: watchdog (`node -e <WATCHDOG_SRC>`), and the loop-kill scanner.
+#: watchdog (`node -e <WATCHDOG_SRC>`), the loop-kill scanner, and Hermes's
+#: on-demand driver (`node /opt/bench/hermes-driver.mjs`) plus the gateway
+#: child it spawns (`hermes gateway run`, which execs `hermes_main.py gateway
+#: run`). Both are the run's live transport, never a helper leftover.
 _INFRA_ARG_MARKERS = (
     "egress-sidecar.js",
     "supervised-shell.js",
     "loop-kill-scanner.cjs",
     "process.kill(-pgid",
     "const [pgid, wrapper]",
+    "hermes-driver.mjs",
+    "hermes_main.py",
+    "hermes gateway",
 )
 #: The container entry command (`sleep infinity`): a child of PID 1 like an
 #: orphan, but the thing keeping the cell alive — never a leftover.
@@ -530,18 +565,18 @@ class DockerCell:
                     text=True,
                     check=False,
                 )
+                env = {
+                    **os.environ,
+                    EGRESS_UPSTREAMS_ENV: routes_json(self.config.routes),
+                }
+                if self.config.tools_upstream_key:
+                    env[EGRESS_TOOLS_UPSTREAM_KEY_ENV] = self.config.tools_upstream_key
+                if self.config.tools_upstream_header:
+                    env[EGRESS_TOOLS_UPSTREAM_HEADER_ENV] = (
+                        self.config.tools_upstream_header
+                    )
                 started_sidecar = subprocess.run(
-                    sidecar_cmd,
-                    # The keys travel in the environment of the docker command, which
-                    # argv only names: nothing that lists processes or logs a failed
-                    # command shows them.
-                    env={
-                        **os.environ,
-                        EGRESS_UPSTREAMS_ENV: routes_json(self.config.routes),
-                    },
-                    capture_output=True,
-                    text=True,
-                    check=False,
+                    sidecar_cmd, env=env, capture_output=True, text=True, check=False
                 )
             except FileNotFoundError as exc:
                 raise RuntimeError("docker CLI not found in PATH") from exc
@@ -753,6 +788,56 @@ class DockerCell:
             "detail=noop-serve-preserved"
         )
 
+    def _read_hermes_setup(self) -> tuple[list[str], str, str]:
+        """Read the setup's file list, ``skills/.usage.json`` and ``config.yaml``.
+
+        The setup is baked into the image at ``SETUP_STAGE_DIR`` (not the tmpfs
+        home); one ``docker exec`` returns them as JSON so the staging plan and
+        the config merge are computed in Python before the shell script is
+        generated.
+        """
+        done = subprocess.run(
+            self.exec_argv(["node", "-e", _HERMES_SETUP_MANIFEST_JS]),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if done.returncode != 0:
+            detail = _result_detail(done)
+            self._progress(
+                f"PROGRESS hermes-setup-read fail name={self.container_name} "
+                f"rc={done.returncode} detail={detail}"
+            )
+            raise RuntimeError(
+                f"could not read the Hermes setup from {SETUP_STAGE_DIR} "
+                f"name={self.container_name} rc={done.returncode} detail={detail}"
+            )
+        try:
+            data = json.loads(done.stdout or "{}")
+        except ValueError as exc:
+            raise RuntimeError(
+                f"could not parse the Hermes setup manifest "
+                f"name={self.container_name}: {exc}"
+            ) from exc
+        if not isinstance(data, dict):
+            raise TypeError(
+                f"could not parse the Hermes setup manifest "
+                f"name={self.container_name}: not an object"
+            )
+        raw_files = data.get("files")
+        files = (
+            [str(path) for path in raw_files if isinstance(path, str)]
+            if isinstance(raw_files, list)
+            else []
+        )
+        usage = data.get("usage")
+        config = data.get("config")
+        return (
+            files,
+            usage if isinstance(usage, str) else "",
+            config if isinstance(config, str) else "",
+        )
+
     def start_serve(self) -> None:
         """Start the persistent live-view `opencode serve` inside the container.
 
@@ -770,11 +855,25 @@ class DockerCell:
 
         host_port = int(self.config.serve_host_port)
         container_port = int(self.config.serve_container_port)
-        is_pi = self.config.harness == "pi"
-        if is_pi:
+        spec = docker_cell_spec(self.config.harness)
+        if spec.launch == "pi":
             # A Pi cell has no `opencode serve`: the script stages the Pi agent
             # dir and launches `pi --mode rpc` (no HTTP door to probe).
             script = _pi_serve_launch(self.config)
+        elif spec.launch == "hermes":
+            # A Hermes cell stages its isolated HERMES_HOME here; the drive's
+            # on-demand `node /opt/bench/hermes-driver.mjs` spawns the gateway
+            # itself, so there is no persistent serve to track.
+            if self.config.has_setup:
+                setup_files, usage_json, person_config_yaml = self._read_hermes_setup()
+                script = _hermes_serve_launch(
+                    self.config,
+                    setup_files=setup_files,
+                    usage_json=usage_json,
+                    person_config_yaml=person_config_yaml,
+                )
+            else:
+                script = _hermes_serve_launch(self.config)
         else:
             # Lazy password for a directly-started serve; normally __enter__ already
             # set OPENCODE_SERVER_PASSWORD in the container env, which this docker
@@ -814,6 +913,20 @@ class DockerCell:
                 f"rc={started.returncode} detail={_result_detail(started)}"
             )
 
+        if spec.launch == "hermes":
+            # No persistent serve: the drive spawns the gateway on demand
+            # (`docker exec -i node /opt/bench/hermes-driver.mjs`) and the
+            # staging script only echoed its success marker. Track nothing, so
+            # stop_serve stays a no-op (no kill -9 0) and no HTTP wait runs.
+            self.serve_pid = None
+            self._serve_pids = set()
+            self._progress(
+                f"PROGRESS serve start reach=hermes-on-demand host=127.0.0.1 "
+                f"host_port={host_port} container_port={container_port} "
+                "status=staged"
+            )
+            return
+
         self.serve_pid = int(serve_pid_raw)
         # Track the WHOLE serve tree (starter + child serve + opencode-pty),
         # not just the starter: on 2.7.0 the `opencode` command is a starter
@@ -823,7 +936,7 @@ class DockerCell:
         self._serve_pids = self._discover_serve_pids([self.serve_pid])
         self._serve_pids.add(self.serve_pid)
 
-        if is_pi:
+        if spec.serve_transport == "stdio":
             # Pi speaks RPC over stdio, not HTTP: the lead the drive transport
             # spawns is started on demand (`docker exec -i`), so there is no
             # host port to wait on.
@@ -1179,9 +1292,9 @@ class DockerCell:
         loudly and leaves the integrity check (run by the caller) to void the
         cell rather than letting a missing DB read as an empty one.
         """
-        if self.config.harness != "opencode":
-            # A Pi cell has no opencode session DB; its session JSONL tree is
-            # exported by _export_pi_session_pre_teardown instead.
+        if docker_cell_spec(self.config.harness).session_export != "database":
+            # A non-opencode cell has no opencode session DB; its own session
+            # record is exported by _export_pi_session_pre_teardown instead.
             return
         if self.config.session_db_host_path is None:
             return
@@ -1238,7 +1351,7 @@ class DockerCell:
         ``docker exec tar`` and unpacked host-side. Never raises: teardown must
         stay clean.
         """
-        if self.config.harness != "pi":
+        if docker_cell_spec(self.config.harness).session_export != "jsonl":
             return
         agent_dir = pi_agent_dir(self.config)
         destination = self.pi_session_host_dir()
@@ -1297,6 +1410,103 @@ class DockerCell:
                 with target.open("wb") as handle:
                     shutil.copyfileobj(source, handle)
 
+    def hermes_session_host_dir(self) -> Path:
+        """Where a Hermes cell's HERMES_HOME is exported (sibling of session-db)."""
+        if self.config.session_db_host_path is not None:
+            return (
+                Path(self.config.session_db_host_path).expanduser().resolve().parent
+                / "hermes-home"
+            )
+        return Path(self.config.worktree).expanduser().resolve().parent / "hermes-home"
+
+    def _export_hermes_home_pre_teardown(self) -> None:
+        """Export Hermes's isolated HERMES_HOME directory before teardown.
+
+        The home lives under the cell's tmpfs home, which ``docker cp`` cannot
+        read (it reads the image rootfs, not tmpfs mounts), so the tree is
+        streamed out through ``docker exec tar`` and unpacked host-side. Never
+        raises: teardown must stay clean.
+        """
+        if docker_cell_spec(self.config.harness).session_export != "directory":
+            return
+        home_dir = hermes_home_dir(self.config)
+        destination = self.hermes_session_host_dir()
+        try:
+            destination.mkdir(parents=True, exist_ok=True)
+            done = subprocess.run(
+                self.exec_argv(
+                    [
+                        "tar",
+                        "-C",
+                        home_dir,
+                        "--warning=no-file-changed",
+                        "--ignore-failed-read",
+                        "--exclude=*.sock",
+                        "-cf",
+                        "-",
+                        ".",
+                    ]
+                ),
+                capture_output=True,
+                check=False,
+            )
+        except Exception as exc:  # noqa: BLE001 - teardown must never raise.
+            self._progress(
+                f"PROGRESS hermes-home-export status=failed path={destination} "
+                f"reason=exception detail={exc}"
+            )
+            return
+        # tar exits 1 on non-fatal warnings (a skipped socket, a file that
+        # changed mid-read) and still writes a valid archive to stdout; only a
+        # real failure (rc >= 2, or rc == 1 with no archive at all) loses data.
+        if done.returncode not in (0, 1) or (done.returncode == 1 and not done.stdout):
+            detail = (done.stderr or b"").decode("utf-8", errors="replace").strip()
+            self._progress(
+                f"PROGRESS hermes-home-export status=failed path={destination} "
+                f"rc={done.returncode} detail={detail or 'tar failed'}"
+            )
+            return
+        if done.returncode == 1:
+            detail = (done.stderr or b"").decode("utf-8", errors="replace").strip()
+            self._progress(
+                f"PROGRESS hermes-home-export status=ok-with-warnings path={destination} "
+                f"rc={done.returncode} detail={detail or 'tar warnings'}"
+            )
+        try:
+            self._extract_hermes_home_tar(done.stdout or b"", destination)
+        except Exception as exc:  # noqa: BLE001 - teardown must never raise.
+            self._progress(
+                f"PROGRESS hermes-home-export status=failed path={destination} "
+                f"reason=untar detail={exc}"
+            )
+            return
+        files = [p for p in destination.rglob("*") if p.is_file()]
+        self._progress(
+            f"PROGRESS hermes-home-export status=ok path={destination} "
+            f"files={len(files)}"
+        )
+
+    @staticmethod
+    def _extract_hermes_home_tar(payload: bytes, destination: Path) -> None:
+        """Unpack the HERMES_HOME tree into ``destination``, refusing stray paths."""
+        root = destination.resolve()
+        with tarfile.open(fileobj=io.BytesIO(payload), mode="r|") as archive:
+            for member in archive:
+                if not (member.isfile() or member.isdir()):
+                    continue
+                target = (destination / member.name).resolve()
+                if target != root and root not in target.parents:
+                    continue
+                if member.isdir():
+                    target.mkdir(parents=True, exist_ok=True)
+                    continue
+                target.parent.mkdir(parents=True, exist_ok=True)
+                source = archive.extractfile(member)
+                if source is None:
+                    continue
+                with target.open("wb") as handle:
+                    shutil.copyfileobj(source, handle)
+
     def teardown(self) -> None:
         if not self.container_name:
             return
@@ -1309,6 +1519,7 @@ class DockerCell:
         self._capture_worker_logs_pre_teardown()
         self._export_session_db_pre_teardown()
         self._export_pi_session_pre_teardown()
+        self._export_hermes_home_pre_teardown()
 
         self._progress(f"PROGRESS docker-rm start name={self.container_name}")
 
@@ -1669,6 +1880,434 @@ def pi_agent_dir(config: DockerCellConfig) -> str:
     return f"{config.home_dir}/{PI_AGENT_SUBDIR}"
 
 
+#: The installer's home in the harness image: the shared Hermes program/tools
+#: and installs live here, outside the cell's tmpfs /home/worker (whose
+#: ``--tmpfs`` mount would mask anything baked under it) and outside the cell's
+#: isolated HERMES_HOME.
+HERMES_RUNTIME_DIR = "/opt/bench/hermes/.hermes/tools"
+HERMES_INSTALLS_DIR = "/opt/bench/hermes/.hermes/installs"
+#: Read-only mount point of a saved HERMES_HOME restored into the cell (see
+#: ``DockerCellConfig.hermes_restore_home``).
+HERMES_RESTORE_CONTAINER_DIR = "/opt/bench/hermes-restore"
+#: The exit code that says a saved HERMES_HOME couldn't be copied in.
+HERMES_RESTORE_FAILED = 98
+#: The exit code that says the restored session's frozen route couldn't be
+#: re-pointed (no usable install venv, a saved home with no ``state.db``, or
+#: the re-point python itself failing).
+HERMES_ROUTE_REPOINT_FAILED = 96
+#: The exit code that says a saved-home restore/route re-point was requested
+#: on a Hermes version it was never proven on.
+HERMES_ROUTE_REPOINT_UNSUPPORTED = 99
+
+#: The Python body of the Hermes route re-point: rewrites the frozen launch route
+#: in ``state.db`` — the ``sessions`` row's ``model_config.base_url`` (recursive)
+#: and ``billing_base_url`` column, plus the AUTHORITATIVE launch-policy receipt in
+#: ``state_meta`` (``gateway.local_policy.v1:<sid>``, JSON ``policy.config_json``)
+#: which is what the gateway actually reads on resume — to the new cell's sidecar
+#: URL (``$OPENDYNO_HERMES_BASE_URL``). Run under the install venv's python (see
+#: :func:`_hermes_route_repoint_step`) BEFORE any gateway spawn.
+_HERMES_ROUTE_REPOINT_PY = """import hashlib
+import json
+import os
+import sqlite3
+import sys
+from urllib.parse import urlsplit, urlunsplit
+
+home = os.environ["HERMES_HOME"]
+new_base_url = os.environ["OPENDYNO_HERMES_BASE_URL"]
+db = os.path.join(home, "state.db")
+if not os.path.exists(db):
+    print(
+        "Hermes route re-point failed: state.db is missing at " + db
+        + " after restoring the saved home",
+        file=sys.stderr,
+    )
+    raise SystemExit(__ROUTE_REPOINT_FAILED__)
+
+
+def normalize_route_base_url(base_url):
+    raw = str(base_url or "")
+    if not raw:
+        return ""
+    if any(ord(c) <= 0x20 for c in raw):
+        return raw
+    had_query_delimiter = "?" in raw.split("#", 1)[0]
+    try:
+        parsed = urlsplit(raw)
+        hostname = parsed.hostname
+        if not parsed.scheme or not hostname:
+            return raw
+        scheme = parsed.scheme.lower()
+        host = hostname.lower()
+        port = parsed.port
+    except (TypeError, ValueError):
+        return raw
+    route_host = parsed.netloc.rsplit("@", 1)[-1]
+    if route_host.startswith("[") or ":" in host:
+        host = "[" + host + "]"
+    if port is not None and (scheme, port) not in (("http", 80), ("https", 443)):
+        host = host + ":" + str(port)
+    if "@" in parsed.netloc:
+        host = parsed.netloc.rsplit("@", 1)[0] + "@" + host
+    path = parsed.path
+    if path.endswith("/") and not had_query_delimiter:
+        path = path[:-1]
+    normalized = urlunsplit((scheme, host, path, parsed.query, ""))
+    if had_query_delimiter and not parsed.query:
+        normalized += "?"
+    return normalized
+
+
+def binding_digest(config):
+    block = (config.get("providers") or {}).get("opendyno") or {}
+    endpoint = {k: block[k] for k in ("provider", "base_url", "api", "url", "command", "args", "api_mode") if k in block}
+    entry_url = block.get("api") or block.get("url") or block.get("base_url") or ""
+    endpoint["resolved"] = normalize_route_base_url(entry_url)
+    for key in ("base_url", "api", "url"):
+        if isinstance(endpoint.get(key), str):
+            endpoint[key] = normalize_route_base_url(endpoint[key])
+    payload = [["providers", "opendyno", "api_key"], endpoint]
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+
+def rewrite(value):
+    changed = False
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key == "base_url" and isinstance(item, str):
+                value[key] = new_base_url
+                changed = True
+            else:
+                changed = rewrite(item) or changed
+    elif isinstance(value, list):
+        for item in value:
+            changed = rewrite(item) or changed
+    return changed
+
+
+def rewrite_json_text(text):
+    if not isinstance(text, str):
+        return None
+    try:
+        parsed = json.loads(text)
+    except (TypeError, ValueError):
+        return None
+    if isinstance(parsed, dict) and rewrite(parsed):
+        return json.dumps(parsed)
+    return None
+
+
+PREFIX = "profile-config-v1:"
+
+
+def rebind_config_secret_ref(ref, config):
+    if not isinstance(ref, str) or not ref.startswith(PREFIX):
+        return None
+    try:
+        data = json.loads(ref[len(PREFIX):])
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    bound = data.get("bound")
+    if not isinstance(bound, list):
+        return None
+    new_digest = binding_digest(config)
+    rebind = False
+    for entry in bound:
+        if isinstance(entry, list) and len(entry) == 2 and entry[0] == ["providers", "opendyno", "api_key"]:
+            if entry[1] != new_digest:
+                entry[1] = new_digest
+                rebind = True
+    if not rebind:
+        return None
+    data["bound"] = bound
+    return PREFIX + json.dumps(data, sort_keys=True)
+
+
+conn = sqlite3.connect(db)
+try:
+    for sid, model_config, billing_base_url in conn.execute(
+        "SELECT id, model_config, billing_base_url FROM sessions"
+    ).fetchall():
+        updated = rewrite_json_text(model_config)
+        if updated is not None:
+            conn.execute("UPDATE sessions SET model_config = ? WHERE id = ?", (updated, sid))
+        if isinstance(billing_base_url, str) and billing_base_url:
+            conn.execute("UPDATE sessions SET billing_base_url = ? WHERE id = ?", (new_base_url, sid))
+
+    for key, value in conn.execute(
+        "SELECT key, value FROM state_meta WHERE key LIKE 'gateway.local_policy.v1:%'"
+    ).fetchall():
+        try:
+            meta = json.loads(value) if isinstance(value, str) else value
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(meta, dict):
+            continue
+        policy = meta.get("policy")
+        if not isinstance(policy, dict):
+            continue
+        updated = rewrite_json_text(policy.get("config_json"))
+        rebind = None
+        if updated is not None:
+            policy["config_json"] = updated
+            rebind = rebind_config_secret_ref(policy.get("config_secret_ref"), json.loads(updated))
+        if updated is not None or rebind is not None:
+            if rebind is not None:
+                policy["config_secret_ref"] = rebind
+            conn.execute("UPDATE state_meta SET value = ? WHERE key = ?", (json.dumps(meta), key))
+    conn.commit()
+finally:
+    conn.close()
+"""
+
+
+def _hermes_route_repoint_step(new_base_url: str) -> str:
+    """Shell lines that re-point a restored Hermes session's frozen route to ``new_base_url``.
+
+    The Hermes 1.1.2 cell image has no ``python3`` on PATH — the interpreter
+    lives in the install venv, resolved the same way the image's
+    ``/opt/bench/hermes/bin/hermes`` launcher does (the ``environment`` field of
+    ``installs/*/facts.json``). An unresolved venv, or a saved home without a
+    ``state.db``, fails the launch with :data:`HERMES_ROUTE_REPOINT_FAILED` — a
+    silent no-op would keep the frozen route and die later at the first turn.
+    """
+    resolve = (
+        'venv=$(sed -n \'s/.*"environment": *"\\([^"]*\\)".*/\\1/p\' '
+        f'"{HERMES_INSTALLS_DIR}"/*/facts.json | head -n 1)'
+    )
+    python_body = _HERMES_ROUTE_REPOINT_PY.replace(
+        "__ROUTE_REPOINT_FAILED__", str(HERMES_ROUTE_REPOINT_FAILED)
+    ).rstrip("\n")
+    no_venv = shlex.quote(
+        "Hermes route re-point failed: no usable install venv python found "
+        f"under {HERMES_INSTALLS_DIR} (facts.json environment is empty or the "
+        "interpreter is missing)"
+    )
+    lines = [
+        f"export OPENDYNO_HERMES_BASE_URL={shlex.quote(new_base_url)}",
+        resolve,
+        'if [ -n "$venv" ] && [ -x "$venv/bin/python" ]; then',
+        "  \"$venv/bin/python\" - <<'PY'",
+        python_body,
+        "PY",
+        "else",
+        f"  echo {no_venv} >&2",
+        f"  exit {HERMES_ROUTE_REPOINT_FAILED}",
+        "fi",
+    ]
+    return "\n".join(lines)
+
+
+def hermes_home_dir(config: DockerCellConfig) -> str:
+    """The in-container isolated Hermes home (``HERMES_HOME``)."""
+    return f"{config.home_dir}/hermes"
+
+
+def hermes_locks_dir(config: DockerCellConfig) -> str:
+    """The in-container gateway lock dir (``HERMES_GATEWAY_LOCK_DIR``)."""
+    return f"{config.home_dir}/locks"
+
+
+def hermes_install_state_dir(config: DockerCellConfig) -> str:
+    """The writable Hermes install-state dir (``HERMES_INSTALL_STATE_DIR``).
+
+    A cell mounts ``--read-only``, so Hermes's PM locks/leases cannot live in
+    the image's install tree at :data:`HERMES_INSTALLS_DIR`; this folder in the
+    tmpfs home is where the launcher points the named state dir.
+    """
+    return f"{config.home_dir}/install-state"
+
+
+#: Reads the setup manifest for Hermes's isolated-home staging from the image:
+#: the setup's file list (``node_modules`` skipped — the staging plan never
+#: includes it), the person's ``skills/.usage.json`` and ``config.yaml`` text.
+#: Node is in the worker image (the Hermes driver runs on it).
+_HERMES_SETUP_MANIFEST_JS = """
+const fs = require("fs"), path = require("path");
+const root = "/opt/bench/setup";
+const files = [];
+(function walk(dir, rel) {
+  let entries;
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+  for (const entry of entries) {
+    if (entry.name === "node_modules") continue;
+    const next = rel ? rel + "/" + entry.name : entry.name;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) walk(full, next);
+    else if (entry.isFile() || entry.isSymbolicLink()) files.push(next);
+  }
+})(root, "");
+let usage = "", config = "";
+try { usage = fs.readFileSync(path.join(root, "skills/.usage.json"), "utf8"); } catch (e) {}
+try { config = fs.readFileSync(path.join(root, "config.yaml"), "utf8"); } catch (e) {}
+files.sort();
+process.stdout.write(JSON.stringify({ files, usage, config }));
+""".strip()
+
+#: Suffix ``hermes_staging_plan`` appends to a learned skill's drop entry.
+_HERMES_LEARNED_NOTE = " (learned skill stays home)"
+
+
+def _hermes_drop_path(entry: str) -> str:
+    """The setup-relative path a ``hermes_staging_plan`` drop entry names."""
+    if entry.endswith(_HERMES_LEARNED_NOTE):
+        return entry[: -len(_HERMES_LEARNED_NOTE)]
+    return entry
+
+
+def _hermes_serve_launch(
+    config: DockerCellConfig,
+    *,
+    setup_files: Iterable[str] | None = None,
+    usage_json: str = "",
+    person_config_yaml: str = "",
+) -> str:
+    """The shell script that stages Hermes's isolated home and echoes ``0``.
+
+    A Hermes cell has no persistent serve: the drive's on-demand
+    ``node /opt/bench/hermes-driver.mjs`` spawns the gateway itself, and the
+    isolated env (``HERMES_HOME`` / ``HERMES_GATEWAY_LOCK_DIR`` /
+    ``HERMES_INSTALL_STATE_DIR`` / ``HERMES_RUNTIME_DIR`` + the isolated
+    ``HOME``) is set in the container env by the factory's
+    ``_hermes_container_env`` (``docker run -e``), which the driver inherits.
+    This script creates the same paths the container env names: the isolated
+    HERMES_HOME / lock dirs / writable install-state dir, an empty memory
+    directory, symlinks ``<HERMES_HOME>/installs`` to the image's shared
+    installs (an isolated home refuses to boot without it), copies the setup's own files
+    when there is a setup (honoring ``hermes_staging_plan``: SOUL.md, the
+    person's own skills/plugins/hooks; memory, sessions, databases, ``.env``
+    and learned skills stay home), restores only the continuity state of a
+    saved home mounted read-only at :data:`HERMES_RESTORE_CONTAINER_DIR` when
+    ``hermes_restore_home`` is set (``state.db``, ``memories/``, ``skills/``,
+    ``SOUL.md`` — never the exported home's logs/, sessions/, auth or other
+    runtime state), writes the generated ``config.yaml`` —
+    merged under the cleaned person's config when one is in the setup, after
+    the copy so the run's config wins — re-points a restored session's frozen
+    launch route in ``state.db`` to the new sidecar URL, and, only for a cell
+    with no setup, a placeholder ``SOUL.md`` when none is present. ``echo 0``
+    is the success marker ``start_serve`` reads.
+
+    A restore and its route re-point are only proven on
+    :data:`HERMES_VERSION`: another (or unknown) version gets a script that
+    prints the refusal to stderr and exits
+    :data:`HERMES_ROUTE_REPOINT_UNSUPPORTED`.
+    """
+    if (
+        config.hermes_restore_home is not None
+        and config.hermes_version != HERMES_VERSION
+    ):
+        diagnostic = shlex.quote(
+            "Hermes route re-point unsupported: restoring a saved HERMES_HOME "
+            f"is only proven for Hermes {HERMES_VERSION}; this cell runs "
+            f"{config.hermes_version or 'an unknown version'}, refusing to start"
+        )
+        return f"echo {diagnostic} >&2\nexit {HERMES_ROUTE_REPOINT_UNSUPPORTED}"
+    home_q = shlex.quote(hermes_home_dir(config))
+    locks_q = shlex.quote(hermes_locks_dir(config))
+    state_q = shlex.quote(hermes_install_state_dir(config))
+    home = hermes_home_dir(config)
+    memories_q = shlex.quote(f"{home}/memories")
+    installs_q = shlex.quote(f"{home}/installs")
+    config_q = shlex.quote(f"{home}/config.yaml")
+    soul_q = shlex.quote(f"{home}/SOUL.md")
+    generated_config = (config.hermes_config_yaml or "").strip() or "{}"
+
+    parts: list[str] = [
+        f"HERMES_HOME={home_q}",
+        f"HERMES_GATEWAY_LOCK_DIR={locks_q}",
+        f"HERMES_INSTALL_STATE_DIR={state_q}",
+        f"HERMES_RUNTIME_DIR={shlex.quote(HERMES_RUNTIME_DIR)}",
+        "export HERMES_HOME HERMES_GATEWAY_LOCK_DIR HERMES_INSTALL_STATE_DIR HERMES_RUNTIME_DIR",
+        f"mkdir -p {home_q} {locks_q} {state_q}",
+        f"mkdir -p {memories_q}",
+        f"ln -sfn {shlex.quote(HERMES_INSTALLS_DIR)} {installs_q}",
+    ]
+    config_yaml = generated_config
+    if config.has_setup:
+        if setup_files is None:
+            raise ValueError(
+                "a Hermes cell with a setup needs the setup files read from "
+                f"{SETUP_STAGE_DIR} before staging its home"
+            )
+        from harness.adapters.hermes_harness import (
+            hermes_staging_plan,
+            learned_skills_from_usage,
+            merge_hermes_config,
+        )
+
+        learned = learned_skills_from_usage(usage_json)
+        _keep, drop = hermes_staging_plan(setup_files, learned_skills=learned)
+        parts.append(
+            f"cp -R {shlex.quote(SETUP_STAGE_DIR)}/. {home_q}/ 1>&2 "
+            f"|| exit {SETUP_NOT_PLACED}"
+        )
+        drop_paths = sorted({_hermes_drop_path(entry) for entry in drop if entry})
+        if drop_paths:
+            targets = " ".join(shlex.quote(f"{home}/{path}") for path in drop_paths)
+            parts.append(f"rm -rf {targets}")
+        # The raw config.yaml (keys/logins) is never kept: the cleaned merged
+        # config is written below, after the copy, so the run's config wins.
+        parts.append(f"rm -f {config_q}")
+        config_yaml = (
+            merge_hermes_config(person_config_yaml, generated_config).strip() or "{}"
+        )
+    if config.hermes_restore_home is not None:
+        restore_q = shlex.quote(HERMES_RESTORE_CONTAINER_DIR)
+        skills_q = shlex.quote(f"{home}/skills")
+        parts.append(
+            f'if [ -d {restore_q} ] && [ -n "$(ls -A {restore_q} 2>/dev/null)" ]; then'
+        )
+        # Continuity state ONLY: the saved home also carries logs/, sessions/,
+        # auth.json, runtime/cache/cron state and the like — restoring those
+        # would replay the old run's bill/logs and stale runtime state.
+        # Continuity state includes the SQLite WAL/SHM companions: after a
+        # mid-turn kill the session lives in state.db-wal, and restoring only
+        # the main file drops it (resume_session -> not_found). The stale
+        # *.lock files are deliberately NOT copied.
+        parts.append(
+            f"  for _f in state.db state.db-wal state.db-shm; do "
+            f"if [ -f {restore_q}/$_f ]; then cp {restore_q}/$_f {home_q}/$_f 1>&2 "
+            f"|| exit {HERMES_RESTORE_FAILED}; fi; done"
+        )
+        parts.append(
+            f"  if [ -d {restore_q}/memories ]; then "
+            f"cp -R {restore_q}/memories/. {memories_q}/ 1>&2 "
+            f"|| exit {HERMES_RESTORE_FAILED}; fi"
+        )
+        parts.append(
+            f"  if [ -d {restore_q}/skills ]; then "
+            f"mkdir -p {skills_q} && "
+            f"cp -R {restore_q}/skills/. {skills_q}/ 1>&2 "
+            f"|| exit {HERMES_RESTORE_FAILED}; fi"
+        )
+        parts.append(
+            f"  if [ -f {restore_q}/SOUL.md ]; then "
+            f"cp {restore_q}/SOUL.md {soul_q} 1>&2 "
+            f"|| exit {HERMES_RESTORE_FAILED}; fi"
+        )
+        parts.append("fi")
+    parts.append(
+        f"cat > {config_q} <<'HERMES_CONFIG_EOF'\n{config_yaml}\nHERMES_CONFIG_EOF"
+    )
+    if config.hermes_restore_home is not None:
+        from harness.adapters.hermes_harness import hermes_lead_base_url
+
+        new_base_url = hermes_lead_base_url(config_yaml)
+        if new_base_url:
+            parts.append(_hermes_route_repoint_step(new_base_url))
+    if not config.has_setup:
+        parts.append(
+            f"if [ ! -f {soul_q} ]; then printf '# OpenDyno run\\n' > {soul_q}; fi"
+        )
+    from harness.adapters.hermes_harness import hermes_provider_identifier_writes
+
+    parts.extend(hermes_provider_identifier_writes(config_yaml))
+    parts.append("echo 0")
+    return "\n".join(parts)
+
+
 def pi_model_line_patch(agent_file: str, model: str) -> str:
     """Shell snippet that sets ``model: <model>`` in a Pi agent file's frontmatter.
 
@@ -1756,6 +2395,13 @@ def _pi_serve_launch(config: DockerCellConfig) -> str:
                 'try{s=JSON.parse(fs.readFileSync(p,"utf8"))||{}}catch(e){}'
                 "s.compaction=Object.assign({},s.compaction||{},{enabled:false});"
                 "s.enableAnalytics=false;"
+                # Nobody set a thinking level → send none: Pi maps "off" to no
+                # `reasoning` field on the wire, so the model's own default holds
+                # even when the model's reasoning:true. A setup-set level
+                # (defaultThinkingLevel or modelThinkingLevels) is left alone.
+                "if(s.defaultThinkingLevel==null&&(s.modelThinkingLevels==null"
+                "||Object.keys(s.modelThinkingLevels).length===0))"
+                '{s.defaultThinkingLevel="off";}'
                 f'fs.writeFileSync(p,JSON.stringify(s,null,2)+"\\n")\' {settings_q}'
             ),
             f"cat > {models_q} <<'PIMODELS_EOF'\n{models_json}\nPIMODELS_EOF",
@@ -1854,6 +2500,10 @@ def _build_sidecar_argv(
         sidecar_cmd.extend(
             ["-e", f"{EGRESS_TOOLS_UPSTREAM_ENV}={config.tools_upstream}"]
         )
+        if config.tools_upstream_key:
+            sidecar_cmd.extend(["-e", EGRESS_TOOLS_UPSTREAM_KEY_ENV])
+        if config.tools_upstream_header:
+            sidecar_cmd.extend(["-e", EGRESS_TOOLS_UPSTREAM_HEADER_ENV])
     sidecar_cmd.extend(
         [
             # Our own image, never the setup's: whoever wrote a setup's install.sh
@@ -1979,22 +2629,30 @@ def _build_run_argv(
         ]
     )
 
-    if config.harness == "pi":
-        # Pi's agent dir and offline flag must be in the container env: the lead
-        # `pi --mode rpc` the drive transport spawns via `docker exec -i` inherits
-        # them, as does the serve-launch script. HOME is already the tmpfs home
-        # above; no key is here (keys live in the egress sidecar).
+    # Same-path bind mounts (empty for every production cell): the host path is
+    # mounted at the identical absolute string inside the cell, so a file the
+    # host writes under that path and the cell writes under that path are one.
+    for host_path in config.same_path_mounts:
+        run_cmd.extend(["-v", f"{Path(host_path).expanduser().resolve()}:{host_path}"])
+    if config.hermes_restore_home is not None:
         run_cmd.extend(
             [
-                "-e",
-                f"PI_CODING_AGENT_DIR={pi_agent_dir(config)}",
-                "-e",
-                "PI_OFFLINE=1",
+                "-v",
+                f"{Path(config.hermes_restore_home).expanduser().resolve()}:"
+                f"{HERMES_RESTORE_CONTAINER_DIR}:ro",
             ]
         )
 
+    # The per-harness container-env contribution (e.g. Pi's agent dir + offline
+    # flag) comes from the factory entry, never a name branch here. HOME is
+    # already the tmpfs home above; no key is here (keys live in the egress
+    # sidecar).
+    run_cmd.extend(docker_cell_spec(config.harness).container_env(config))
+
     if config.tools_url:
         run_cmd.extend(["-e", f"{TOOLS_UPSTREAM_ENV}={config.tools_url}"])
+    if config.opendyno_run:
+        run_cmd.extend(["-e", f"OPENDYNO_RUN={config.opendyno_run}"])
 
     if config.session_db_host_path is not None:
         host_session_db = Path(config.session_db_host_path).expanduser().resolve()

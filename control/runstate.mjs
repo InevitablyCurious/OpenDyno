@@ -360,8 +360,9 @@ export async function cellServeUrl(runsRoot, runDir, sequenceIndex) {
 
 /**
  * The cell's helper view, from its own cell.start record: "screen" for an
- * opencode cell (a serve to mirror and an event feed to subscribe to), "none"
- * for a harness with no screen and no opencode serve. Absent defaults to
+ * opencode cell (a serve to mirror and an event feed to subscribe to), "text"
+ * for a harness that streams text/rows (Hermes) and is not mirrored as a
+ * screen, "none" for a harness with no screen at all. Absent defaults to
  * "screen" (opencode / legacy records).
  */
 export async function cellHelperView(runsRoot, runDir, sequenceIndex) {
@@ -369,9 +370,9 @@ export async function cellHelperView(runsRoot, runDir, sequenceIndex) {
   return typeof rec?.helper_view === "string" && rec.helper_view ? rec.helper_view : "screen";
 }
 
-/** Whether the cell has a screen to mirror: false only when cell.start says helper_view "none". */
+/** Whether the cell has a screen to mirror: true only when cell.start says helper_view "screen" (absent defaults to "screen"). */
 export async function cellHasScreen(runsRoot, runDir, sequenceIndex) {
-  return (await cellHelperView(runsRoot, runDir, sequenceIndex)) !== "none";
+  return (await cellHelperView(runsRoot, runDir, sequenceIndex)) === "screen";
 }
 
 /**

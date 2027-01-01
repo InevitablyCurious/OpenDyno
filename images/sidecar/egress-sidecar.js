@@ -5,13 +5,15 @@
  *   4545, 4546, …  the addresses the run's models live at: $BENCH_UPSTREAMS, a JSON
  *                  list of {"port", "origin", "key"}
  *   4560           the server the setup's tools need: $BENCH_TOOLS_UPSTREAM, only
- *                  when the setup names one
+ *                  when the setup names one; auth via $BENCH_TOOLS_UPSTREAM_KEY
+ *                  and (optionally) $BENCH_TOOLS_UPSTREAM_HEADER
  *   4096           into the cell: its own server, for the harness and the live view
  *                  ($BENCH_INGRESS_CELL_HOST)
  *
- * THE KEYS LIVE HERE and never in the cell. A route with a key gets
- * `authorization: Bearer <key>` whatever the cell sent; one without passes the
- * request on as it came.
+ * THE KEYS LIVE HERE and never in the cell. A route with a key gets its auth
+ * header (`authorization: Bearer <key>` by default; a tools route may set
+ * BENCH_TOOLS_UPSTREAM_HEADER to `Header: Token {key}`) whatever the cell sent;
+ * one without passes the request on as it came.
  *
  * Method, path and headers go on as they are (Host names the upstream), bodies stream
  * both ways, a dead upstream is a 502. Node's own modules only. Responses of the
@@ -77,8 +79,21 @@ function modelRoutes(text) {
 if (process.env.BENCH_UPSTREAMS) Object.assign(UPSTREAMS, Object.fromEntries(modelRoutes(process.env.BENCH_UPSTREAMS)));
 
 // The setup's own server. No `scan`: what comes back is no model's answer.
+// Auth is optional and never logged: BENCH_TOOLS_UPSTREAM_KEY (the key) and
+// BENCH_TOOLS_UPSTREAM_HEADER (`Header-Name: template with {key}`).
 const TOOLS_PORT = 4560;
-if (process.env.BENCH_TOOLS_UPSTREAM) UPSTREAMS[TOOLS_PORT] = upstreamOf(process.env.BENCH_TOOLS_UPSTREAM);
+if (process.env.BENCH_TOOLS_UPSTREAM) {
+  const key = process.env.BENCH_TOOLS_UPSTREAM_KEY;
+  UPSTREAMS[TOOLS_PORT] = upstreamOf(
+    process.env.BENCH_TOOLS_UPSTREAM,
+    key
+      ? {
+          key: String(key),
+          headerTemplate: process.env.BENCH_TOOLS_UPSTREAM_HEADER || "Authorization: Bearer {key}",
+        }
+      : {},
+  );
+}
 
 // Ingress forward (host :4096 -> cell :4096): contract in harness/egress.py.
 // BENCH_INGRESS_CELL_HOST is the cell's container name, resolved by Docker embedded DNS at request time.
@@ -126,10 +141,22 @@ function badGateway(clientRes, err) {
   clientRes.end(body);
 }
 
+// A route's key is sent as one header. The template is `Header-Name: value`,
+// with `{key}` replaced by the key; the default is the model-route Bearer form.
+const DEFAULT_AUTH_TEMPLATE = "Authorization: Bearer {key}";
+
+function applyRouteKey(headers, up) {
+  const template = up.headerTemplate || DEFAULT_AUTH_TEMPLATE;
+  const colon = template.indexOf(":");
+  const name = (colon === -1 ? template : template.slice(0, colon)).trim().toLowerCase();
+  const value = colon === -1 ? "" : template.slice(colon + 1);
+  headers[name] = value.replaceAll("{key}", String(up.key).trim()).trim();
+}
+
 function forward(up, clientReq, clientRes) {
   const headers = filterHeaders(clientReq.headers);
   headers.host = up.hostHeader ?? up.host; // rewrite Host to the upstream host
-  if (up.key) headers.authorization = `Bearer ${up.key}`;
+  if (up.key) applyRouteKey(headers, up);
 
   // Loop-kill observation: one scanner per request, at most one marker per
   // response, and ONLY on a model-wire port (see UPSTREAMS `scan`).

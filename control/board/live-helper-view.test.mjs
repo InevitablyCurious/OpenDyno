@@ -61,6 +61,23 @@ test("live-stream carries helper_view 'screen' and keeps serve fields for openco
   }
 });
 
+test("live-stream carries helper_view 'text' and screen false for a text-only cell", async () => {
+  const root = mkdtempSync(join(tmpdir(), "live-helper-view-"));
+  try {
+    const out = await readFixture(root, [
+      { kind: "cell.start", variant: "a", session_id: "ses_hermes", helper_view: "text" },
+      { kind: "heartbeat", ts: 1 },
+    ]);
+    assert.equal(out.ok, true, out.reason);
+    assert.equal(out.patch.live.helper_view, "text");
+    assert.equal(out.patch.live.screen, false, "text is not a screen to mirror");
+    assert.equal(out.patch.live.serve_url, null, "no serve_url is invented");
+    assert.equal(out.patch.live.serve_host_port, null);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("live-stream defaults helper_view to screen for a record without it", async () => {
   const root = mkdtempSync(join(tmpdir(), "live-helper-view-"));
   try {

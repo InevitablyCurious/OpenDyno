@@ -30,7 +30,7 @@ beforeEach(async () => {
     calls.push([opts?.method ?? "GET", path, body]);
     const route = path.split("?")[0];
     const out = answers[route]?.(body)
-      ?? (route === "/api/providers" && !body ? { ok: true, providers, key_names: ["MY_KEY"], harnesses: [{ id: "opencode", name: "opencode", version: "2.7.0" }, { id: "pi", name: "pi", version: "1.12.0" }], helpers: usual }
+      ?? (route === "/api/providers" && !body ? { ok: true, providers, key_names: ["MY_KEY"], harnesses: [{ id: "opencode", name: "opencode", version: "2.7.0" }, { id: "pi", name: "pi", version: "1.12.0" }, { id: "hermes", name: "hermes", version: "1.1.2" }], helpers: usual }
         : route === "/api/models" && !body ? { ok: true, models: MODELS[new URL(path, "http://x").searchParams.get("provider")] ?? [], error: null }
           : route === "/api/setups" ? { ok: true, setups }
           : route === "/api/challenges" ? { challenges: [{ id: "backgammon", name: "backgammon", ready: true }] }
@@ -142,11 +142,13 @@ test("a listed model without a size: typed in once, saved, then started", async 
   assert.equal(sent("/api/run/start").length, 1);
 });
 
-test("harness: pi is a real choice; Hermes is still coming; the start and the command say pi", async () => {
+test("harness: pi and Hermes are real choices; the start and the command say which", async () => {
   assert.match(screen(), /data-value="pi">pi 1\.12\.0</);
   const pi = /<button[^>]*data-value="pi"[^>]*>/.exec(screen());
   assert.ok(pi && !/disabled|not yet/.test(pi[0]), "pi is a harness that can be chosen today");
-  assert.match(screen(), /data-value="Hermes" disabled title="not yet"/);
+  assert.match(screen(), /data-value="hermes">hermes 1\.1\.2</);
+  const hermes = /<button[^>]*data-value="hermes"[^>]*>/.exec(screen());
+  assert.ok(hermes && !/disabled|not yet/.test(hermes[0]), "Hermes is a harness that can be chosen today");
 
   await withModel();
   await click("harness", "pi");
@@ -156,9 +158,16 @@ test("harness: pi is a real choice; Hermes is still coming; the start and the co
   await click("command");
   assert.match(text(), /HARNESS=pi /);
 
+  await click("harness", "hermes");
+  await click("go");
+  assert.equal(sent("/api/run/preview")[1].harness, "hermes");
+  await click("command");
+  assert.match(text(), /HARNESS=hermes /);
+
   answers["/api/run/preview"] = () => ({ ok: true, token: "t" });
   answers["/api/preflight"] = () => ({ verdict: "go", checks: [] });
   answers["/api/run/start"] = () => ({ ok: true, run: "t/custom/m/run-1::0" });
+  await click("harness", "pi");
   await click("go");
   assert.equal(sent("/api/run/start")[0].harness, "pi");
 });

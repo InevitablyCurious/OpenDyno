@@ -397,6 +397,7 @@ export function resultOf(cell, { running = false } = {}) {
   const why = running ? null : whyNot(cell);
   const total = cell.cost?.phases?.total ?? null;
   const counted = total ? TOKEN_KINDS.filter((k) => Number.isFinite(total[k])) : [];
+  const server = cell.fingerprint?.setup?.server;
   return {
     run: `${cell.run_dir}::${cell.sequence_index}`,
     run_dir: cell.run_dir,
@@ -407,6 +408,9 @@ export function resultOf(cell, { running = false } = {}) {
     harness: str(cell.fingerprint?.harness),
     // The folder in setups/ whose tools it worked with.
     setup: cell.setup,
+    // The server outside the container the tools used, as the person wrote it;
+    // null when the tools ran on this computer ("own computer").
+    outside_service: server && server !== "own computer" ? server : null,
     running,
     passed: cell.verdict === "PASS",
     terminal_reason: cell.terminal_reason,

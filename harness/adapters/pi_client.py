@@ -983,8 +983,9 @@ class PiClient:
         :func:`billed_tokens` over ``get_messages`` at ``model=None`` (the run's
         own card). Helpers arrive on Pi's tool-execution events; each line is
         billed at the model Pi reported for that helper and carries its summed
-        tokens. Pi's ``output`` already includes reasoning, so
-        ``reasoning_tokens`` is 0 (never counted twice).
+        tokens. Pi's ``output`` already includes reasoning, so the five kinds
+        are kept disjoint by splitting reasoning OUT of output (answers in
+        ``output_tokens``, thinking in ``reasoning_tokens``).
         """
         lines: list[tuple[str | None, dict[str, int]]] = [
             (None, billed_tokens(self.get_messages(session_id)))
@@ -993,13 +994,17 @@ class PiClient:
             f"helpers({session_id})", self._rpc.helpers, session_id
         )
         for helper in helpers or []:
+            output = _count(helper.output)
+            reasoning = _count(helper.reasoning)
+            if reasoning > 0 and output >= reasoning:
+                output -= reasoning
             lines.append(
                 (
                     helper.model,
                     {
                         "input_tokens": _count(helper.input),
-                        "output_tokens": _count(helper.output),
-                        "reasoning_tokens": 0,
+                        "output_tokens": output,
+                        "reasoning_tokens": reasoning,
                         "cache_read_tokens": _count(helper.cache_read),
                         "cache_write_tokens": _count(helper.cache_write),
                     },

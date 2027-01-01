@@ -161,9 +161,10 @@ export function emptyBoard() {
       cell_seq: null,
       variant: null,
       // How a cell's helpers/agent can be watched, as its cell.start record
-      // stated it: "screen" (an opencode serve) or "none" (no screen and no
+      // stated it: "screen" (an opencode serve), "text" (a text/rows harness
+      // such as Hermes — not a screen mirror) or "none" (no screen and no
       // opencode serve). Absent defaults to "screen". `screen` is derived:
-      // helper_view !== "none".
+      // helper_view === "screen".
       helper_view: null,
       screen: null,
       attempt: null,

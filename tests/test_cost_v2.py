@@ -923,3 +923,166 @@ def test_400_plus_messages_split_per_agent_and_model(tmp_path: Path) -> None:
     total = phases["total"]
     assert total["turns"] == 270
     assert total["context_peak"] == 15
+
+
+# ── HERMES: THE BILL FROM ITS OWN AGENT LOG ──────────────────────────────────
+#
+# Hermes exports HERMES_HOME (session_export == "directory"), not an opencode
+# DB or a Pi transcript. Its per-call usage is in hermes-home/logs/agent.log:
+# one `API call #N: model=... provider=... in=... out=...` line per provider
+# call, tagged with the [<session>] that made it. The lead's provider reads
+# "custom" and is qualified with live.jsonl's cell.start.model provider;
+# helpers carry their real provider (box).
+
+HERMES_LEAD_SESSION = "local-lead"
+HERMES_HELPER_A = "20270101_005116_0a75e5"
+HERMES_HELPER_B = "20270101_005116_991894"
+HERMES_LEAD_MODEL = "cloud/big"
+HERMES_SMALL_MODEL = "box/small"
+
+
+def _write_hermes_cell(run_dir: Path, *, with_log: bool = True) -> None:
+    """3 lead calls (cloud/big) + 2 helper calls (box/small), one per helper."""
+    cost_fixture.write_live(
+        run_dir,
+        [
+            {
+                "v": 1,
+                "ts": 1_000,
+                "kind": "cell.start",
+                "session_id": HERMES_LEAD_SESSION,
+                "model": HERMES_LEAD_MODEL,
+            },
+            {"v": 1, "ts": 3_000, "kind": "pause.start"},
+            {"v": 1, "ts": 13_000, "kind": "pause.end"},
+            {
+                "v": 1,
+                "ts": 61_000,
+                "kind": "cell.end",
+                "terminal_reason": "gates_green",
+            },
+            {"v": 1, "ts": 61_500, "kind": "compaction"},
+        ],
+    )
+    if not with_log:
+        return
+    log = run_dir / "hermes-home" / "logs" / "agent.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    lines = [
+        "2027-01-01 00:51:10,167 INFO hermes_cli.plugins: Plugin 'x' registered",
+        (
+            "2027-01-01 00:51:16,118 INFO [local-lead] agent.conversation_loop: "
+            "API call #1: model=big provider=custom in=10000 out=100 total=10100 "
+            "latency=0.0s id=c1"
+        ),
+        (
+            "2027-01-01 00:51:16,212 INFO [20270101_005116_0a75e5] "
+            "agent.conversation_loop: API call #1: model=small provider=box "
+            "in=1000 out=100 total=1100 latency=4.0s id=c2"
+        ),
+        (
+            "2027-01-01 00:51:16,214 INFO [20270101_005116_991894] "
+            "agent.conversation_loop: API call #1: model=small provider=box "
+            "in=1000 out=100 total=1100 latency=4.0s id=c3"
+        ),
+        (
+            "2027-01-01 00:51:20,423 INFO [local-lead] agent.conversation_loop: "
+            "API call #2: model=big provider=custom in=10000 out=100 total=10100 "
+            "latency=0.0s id=c4"
+        ),
+        (
+            "2027-01-01 00:51:21,531 INFO [local-lead] agent.conversation_loop: "
+            "API call #3: model=big provider=custom in=10000 out=100 total=10100 "
+            "latency=0.0s id=c5"
+        ),
+    ]
+    log.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def test_cost_record_reads_the_hermes_agent_log_when_the_harness_exports_directory(
+    tmp_path: Path,
+) -> None:
+    """_cost_record selects the Hermes reader by session_export == "directory"."""
+    from harness.model_card import use_cards
+
+    run_dir = tmp_path / "cell-0000"
+    run_dir.mkdir()
+    _write_hermes_cell(run_dir)
+    lead = make_card(HERMES_LEAD_MODEL, price={"in": 2.0, "out": 10.0})
+    small = make_card(HERMES_SMALL_MODEL, price={"in": 0.1, "out": 0.4})
+    use_cards(lead, [small])
+
+    record = runner_mod._cost_record(
+        outcome="passed",
+        run_dir=run_dir,
+        void={"is_void": False, "reason": None},
+        card=lead,
+        harness="hermes",
+    )
+    total = record["phases"]["total"]
+    # 3 lead calls: 30000 in / 300 out; 2 helper calls: 2000 in / 200 out.
+    assert total["input_tokens"] == 32_000
+    assert total["output_tokens"] == 500
+    assert total["reasoning_tokens"] == 0
+    assert total["cache_read_tokens"] == 0
+    assert total["cache_write_tokens"] == 0
+    # One turn per API call (lead + both helpers), no separate helpers block.
+    assert total["turns"] == 5
+    assert "helpers" not in total
+    assert total["compactions"] == 1
+    assert record["compactions"]["count"] == 1
+    # The models are qualified so _priced can find their cards.
+    assert set(total["models"]) == {HERMES_LEAD_MODEL, HERMES_SMALL_MODEL}
+    assert total["models"][HERMES_LEAD_MODEL]["turns"] == 3
+    assert total["models"][HERMES_SMALL_MODEL]["turns"] == 2
+    assert total["agents"]["lead"]["turns"] == 3
+    assert total["agents"][f"helper:{HERMES_HELPER_A}"]["turns"] == 1
+    assert total["agents"][f"helper:{HERMES_HELPER_B}"]["turns"] == 1
+    # $0.06 + $0.003 + $0.0002 + $0.00008 = $0.06328.
+    assert record["cost_usd"] == pytest.approx(0.06328, abs=1e-12)
+    assert total["models"][HERMES_LEAD_MODEL]["cost_usd"] == pytest.approx(
+        0.063, abs=1e-12
+    )
+    assert total["models"][HERMES_SMALL_MODEL]["cost_usd"] == pytest.approx(
+        0.00028, abs=1e-12
+    )
+    # The results row's `tokens` is the five-kind sum.
+    assert (
+        sum(
+            total[kind]
+            for kind in (
+                "input_tokens",
+                "output_tokens",
+                "reasoning_tokens",
+                "cache_read_tokens",
+                "cache_write_tokens",
+            )
+        )
+        == 32_500
+    )
+    assert record["model"] == HERMES_LEAD_MODEL
+    assert record["provider"] == "cloud"
+    assert record["terminal_reason"] == "gates_green"
+    assert record["cell_wall_seconds"] == 60.0
+    assert record["measured_wall_seconds"] == 50.0
+    assert record["paused_seconds"] == 10.0
+
+
+def test_a_hermes_cell_with_no_agent_log_invents_no_bill(tmp_path: Path) -> None:
+    """No exported agent.log -> absent, never zero."""
+    from harness.model_card import use_cards
+
+    run_dir = tmp_path / "cell-0000"
+    run_dir.mkdir()
+    _write_hermes_cell(run_dir, with_log=False)
+    lead = make_card(HERMES_LEAD_MODEL, price={"in": 2.0, "out": 10.0})
+    use_cards(lead, [make_card(HERMES_SMALL_MODEL, price={"in": 0.1, "out": 0.4})])
+    record = runner_mod._cost_record(
+        outcome="passed",
+        run_dir=run_dir,
+        void={"is_void": False, "reason": None},
+        card=lead,
+        harness="hermes",
+    )
+    assert record["phases"] == {}
+    assert record["cost_usd"] is None

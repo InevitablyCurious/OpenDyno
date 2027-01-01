@@ -27,8 +27,8 @@ own, read how it installs itself. You need to know:
 - the programs it needs, such as MCP servers and command line tools
 - the settings it asks for
 
-OpenDyno runs one version of each harness, today opencode 2.7.0. A system made for another version may need changes. Make them
-in the folder below, never in their own files.
+OpenDyno runs one version of each harness: today opencode 2.7.0, Pi 1.12.0 and Hermes 1.1.2. A system made for another
+version may need changes. Make them in the folder below, never in their own files.
 
 ## 3. Make the folder
 
@@ -91,3 +91,23 @@ Only what is different from opencode:
   more is refused by name.
 - **The board.** Pi has no screen to mirror; its live events, helpers and results come through the board, not a terminal.
 - **Version.** Pi runs one version, 1.12.0 (opencode is 2.7.0).
+
+## 8. If their system is Hermes (hermes 1.1.2)
+
+Only what is different from opencode:
+
+- **Helpers** are delegated in `config.yaml` (`delegation`), all on one model: a `HELPERS_MODEL=` line in `.env`. With no
+  line they run on the lead's model. Helpers are inline — the lead waits for them — and one level deep.
+- **Rules** live in `SOUL.md`, not `AGENTS.md`. Skills and plugins go in `skills/` and `plugins/`, switched on in
+  `config.yaml`; MCP servers live in `config.yaml` too.
+- **Memory.** A memory can be `memories/` in the folder, or a plugin, but a run starts empty: the folder's `memories/`,
+  learned skills, earlier chats, timers and task boards don't come along — only `SOUL.md`, a cleaned `config.yaml`,
+  your own skills, plugins and hooks, and the keyless provider files `mem0.json`/`honcho.json` (if you use one of
+  Hermes's own memory providers) do (what's left out stays home and is left out of the cell image too).
+  A service outside goes in `.env` as `UPSTREAM=`
+  ([setups.md](setups.md)).
+- **Thinking level.** Set it in `config.yaml` under `agent.reasoning_effort`.
+- **The board.** Hermes has no screen to mirror (`helper_view: "text"`, so helper work shows as text, not a live
+  screen); its live events, helpers and results come through the board, and the board shows a "Reviewing" pill while
+  its background review runs after a turn.
+- **Version.** Hermes runs one version, 1.1.2.

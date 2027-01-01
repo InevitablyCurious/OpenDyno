@@ -85,6 +85,8 @@ __all__ = [
     "CORE_KINDS",
     "HELPER_FIELDS",
     "HELPER_STATES",
+    "REVIEW_FIELDS",
+    "REVIEW_STATES",
     "NOTICE_SOURCES",
     "NOTICE_LEVELS",
     "LiveStream",
@@ -148,6 +150,7 @@ CORE_KINDS = (
     "compaction",  # written when the compaction is over: who ∈ {"opendyno","harness"}, status ∈ {"done","failed"}, size_before (tokens, an int), line (whole-number percentage int when the rule is on, null when off — the key is ALWAYS present), duration_ms (int ≥ 0)
     "turn.tokens",  # one completed turn's token DELTA + session cumulative
     "helper",  # one helper's whole-truth line — written as it happens during a turn (one starts, ends, or works for another quarter of a minute) and for EVERY helper once the turn is over; `session_id` is ALWAYS the lead's, the helper's own id lives in `helper_id`, and `tokens` is the helper's own transcript metrics object (five token kinds + turns, cost_usd when known) or absent when unknown
+    "review",  # a background review's whole-truth line — written as it starts (working) and when it ends (finished), is superseded, or is cut by the hold cutoff (cut); session_id is the lead's
     "piece.commit",  # a piece turn's worktree was committed (model or harness)
     "piece.good",  # a piece phase passed and was tagged/snapshotted good
     "piece.rollback",  # a piece phase broke an earlier one and rolled back
@@ -208,6 +211,14 @@ HELPER_FIELDS = (
     "lead_waiting",
 )
 HELPER_STATES = ("working", "finished", "error", "aborted", "unknown")
+
+#: THE ``review`` RECORD. One line per background-review transition, the whole
+#: truth about the review: written as it starts (working), when it ends
+#: (finished), when it is superseded, or when the hold cutoff releases it
+#: (cut). Callers write it with ``stream.emit("review", ...)``; ``session_id``
+#: is the LEAD's.
+REVIEW_FIELDS = ("session_id", "state", "started_at", "ended_at")
+REVIEW_STATES = ("working", "finished", "cut")
 
 #: WHO IS TALKING. The `source` axis of a ``notice``, and the ONLY values it may
 #: carry natively.

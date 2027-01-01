@@ -15,6 +15,8 @@ from harness.live_stream import (
     HEARTBEAT_INTERVAL_S,
     HELPER_FIELDS,
     HELPER_STATES,
+    REVIEW_FIELDS,
+    REVIEW_STATES,
     SCHEMA_VERSION,
     STREAM_FILENAME,
     Heartbeat,
@@ -187,6 +189,29 @@ def test_helper_is_a_core_kind():
     assert "helper" in CORE_KINDS
     assert set(HELPER_STATES) == {"working", "finished", "error", "aborted", "unknown"}
     assert "tokens" in HELPER_FIELDS
+
+
+def test_review_is_a_core_kind():
+    assert "review" in CORE_KINDS
+    assert set(REVIEW_STATES) == {"working", "finished", "cut"}
+    assert "session_id" in REVIEW_FIELDS
+
+
+def test_review_record_shape_drops_none_fields(tmp_path):
+    s = LiveStream.for_run(tmp_path, run_id="r1")
+    s.emit(
+        "review",
+        session_id="ses_lead",
+        state="working",
+        started_at=1798487940000,
+        ended_at=None,
+    )
+    (rec,) = _lines(s.path)
+    assert rec["kind"] == "review"
+    assert rec["session_id"] == "ses_lead"
+    assert rec["state"] == "working"
+    assert rec["started_at"] == 1798487940000
+    assert "ended_at" not in rec
 
 
 def test_helper_record_keeps_lead_session_id_and_helper_id_apart(tmp_path):

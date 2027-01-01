@@ -25,6 +25,7 @@ from typing import Any
 import pytest
 
 from harness.adapters.challenge import ChallengeRunner, _OpencodeRunStats
+from harness.adapters.challenge.runner import opendyno_run_name
 from harness.checkpoint import (
     CheckpointSeedError,
     record_checkpoint,
@@ -386,3 +387,118 @@ def test_a_resume_names_the_setup_not_the_harness(tmp_path: Path) -> None:
     message = str(exc.value)
     assert "the setup my-loop has changed since" in message
     assert "opencode" not in message
+
+
+# ── (f) THE TOOLS SERVER RULE ON RESUME ──────────────────────────────────────
+
+_MODEL = "local-llm-proxy/qwen3.6-35b-a3b-bench"
+
+
+def _setup_identity_now(tmp_path: Path, setup: SetupInUse) -> dict[str, Any]:
+    """The identity the resume gate computes for ``setup``, from the real code."""
+    probe = ChallengeRunner(
+        task_dir=TASK_DIR,
+        work_root=tmp_path / "probe",
+        model=_MODEL,
+        setup=setup,
+    )
+    return probe._setup_identity()
+
+
+def _write_resume_fingerprint(
+    tmp_path: Path, setup_identity: dict[str, Any] | None
+) -> None:
+    values: dict[str, Any] = {"harness": "opencode@2.7.0"}
+    if setup_identity is not None:
+        values["setup"] = setup_identity
+    (tmp_path / "fingerprint.json").write_text(
+        json.dumps({"values": values, "noted": {"setup": "my-loop"}}),
+        encoding="utf-8",
+    )
+
+
+def _resume_attempt(tmp_path: Path, cp: Path, setup: SetupInUse) -> ChallengeRunner:
+    return ChallengeRunner(
+        task_dir=TASK_DIR,
+        work_root=tmp_path / "w",
+        model=_MODEL,
+        pause_after_grade=True,
+        resume_checkpoint=cp,
+        setup=setup,
+    )
+
+
+def test_a_resume_refuses_another_tools_server(tmp_path: Path) -> None:
+    setup = SetupInUse("my-loop", "d1", "image", upstream="https://b.example.com")
+    recorded = {
+        **_setup_identity_now(tmp_path, setup),
+        "server": "https://a.example.com",
+    }
+    cp = _checkpoint(tmp_path, {"a.txt": "a"}, build_phase=4)
+    _write_resume_fingerprint(tmp_path, recorded)
+    with pytest.raises(ValueError) as exc:
+        _resume_attempt(tmp_path, cp, setup)
+    assert "another one since" in str(exc.value)
+
+
+@pytest.mark.parametrize(
+    "upstream",
+    [None, "http://localhost:8000/mcp"],
+    ids=["no-upstream", "own-computer"],
+)
+def test_a_resume_refuses_to_turn_outside_back_to_the_save(
+    tmp_path: Path, upstream: str | None
+) -> None:
+    """A save made with a memory outside can't resume against none/own computer."""
+    setup = SetupInUse("my-loop", "d1", "image", upstream=upstream)
+    now = _setup_identity_now(tmp_path, setup)
+    assert now["server"] in (None, "own computer")
+    cp = _checkpoint(tmp_path, {"a.txt": "a"}, build_phase=4)
+    _write_resume_fingerprint(tmp_path, {**now, "server": "https://a.example.com"})
+    with pytest.raises(ValueError, match="another one since"):
+        _resume_attempt(tmp_path, cp, setup)
+
+
+@pytest.mark.parametrize(
+    ("recorded", "said"),
+    [
+        ({"server": None}, "another one since"),
+        (None, "the save was made without a setup"),
+    ],
+    ids=["server-none", "setup-absent"],
+)
+def test_a_resume_refuses_to_add_an_outside_server_to_a_save_that_had_none(
+    tmp_path: Path, recorded: dict[str, Any] | None, said: str
+) -> None:
+    setup = SetupInUse("my-loop", "d1", "image", upstream="https://a.example.com")
+    now = _setup_identity_now(tmp_path, setup)
+    cp = _checkpoint(tmp_path, {"a.txt": "a"}, build_phase=4)
+    identity = None if recorded is None else {**now, **recorded}
+    _write_resume_fingerprint(tmp_path, identity)
+    with pytest.raises(ValueError, match=said):
+        _resume_attempt(tmp_path, cp, setup)
+
+
+def test_a_resume_with_the_same_tools_server_goes_on(tmp_path: Path) -> None:
+    setup = SetupInUse("my-loop", "d1", "image", upstream="https://a.example.com")
+    recorded = _setup_identity_now(tmp_path, setup)
+    assert recorded["server"] == "https://a.example.com"
+    cp = _checkpoint(tmp_path, {"a.txt": "a"}, build_phase=4)
+    _write_resume_fingerprint(tmp_path, recorded)
+    runner = _resume_attempt(tmp_path, cp, setup)
+    assert runner.resume_phase == 4
+
+
+# ── (g) THE RUN NAME (OPENDYNO_RUN) ─────────────────────────────────────────
+
+
+def test_the_run_name_is_unique_per_run_and_stable_across_a_resume() -> None:
+    label = "cumulative-0000-a-model"
+    one = opendyno_run_name(Path("/runs/1798748422/variantA/cell-0000"), label)
+    two = opendyno_run_name(Path("/runs/1798748423/variantA/cell-0000"), label)
+    again = opendyno_run_name(Path("/runs/1798748422/variantA/cell-0000"), label)
+    assert one == "1798748422-cumulative-0000-a-model"
+    assert one != two, "two campaign trees are two runs"
+    assert one == again, "a resume of the same cell keeps the same run name"
+    # No timestamp-named ancestor: the label alone.
+    assert opendyno_run_name(Path("/runs/no-stamp/variantA/cell-0000"), label) == label

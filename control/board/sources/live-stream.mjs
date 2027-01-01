@@ -98,7 +98,8 @@ export async function readCell(ctx) {
   let serveHostPort = null;
   let serveUrl = null;
   // How the cell can be watched (cell.start helper_view): "screen" for an
-  // opencode serve, "none" for a harness with no screen and no opencode serve.
+  // opencode serve, "text" for a text/rows harness (Hermes, not a screen
+  // mirror), "none" for a harness with no screen and no opencode serve.
   // Absent defaults to "screen" (opencode / legacy).
   let helperView = null;
   let attempt = null;
@@ -258,7 +259,7 @@ export async function readCell(ctx) {
         cell_seq: cellSeq,
         variant,
         helper_view: helperView ?? "screen",
-        screen: (helperView ?? "screen") !== "none",
+        screen: (helperView ?? "screen") === "screen",
         serve_host_port: serveHostPort,
         serve_url: serveUrl,
         attempt,

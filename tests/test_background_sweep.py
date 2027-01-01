@@ -31,6 +31,7 @@ from harness.adapters.challenge.exceptions import InstrumentFaultError
 from harness.adapters.docker_worker import (
     DockerCell,
     DockerCellConfig,
+    _is_infrastructure_process,
     docker_available,
     filter_background_processes,
     image_exists,
@@ -92,6 +93,50 @@ def test_filter_finds_helper_programs_with_live_parent() -> None:
         (82, 12, "pi"),
         (83, 82, "sleep"),
     ]
+
+
+_HERMES_PS_TABLE = """\
+BENCH_PS_SELF=90
+  PID  PPID COMMAND         COMMAND
+    1     0 docker-init     /sbin/docker-init -- docker-entrypoint.sh sleep infinity
+   35     1 node            node /opt/bench/hermes-driver.mjs
+   48    35 python3         /opt/bench/hermes/venv/bin/python /opt/bench/hermes/bin/hermes_main.py gateway run
+   55    35 hermes          hermes gateway run
+  271    35 sh              sh -lc node /work/server.js
+  272    48 sh              sh -lc cat /work/README.md
+   60     1 sleep           sleep 30
+   90     0 sh              sh -lc echo "BENCH_PS_SELF=$$"; ps -ww -eo pid,ppid,comm,args
+   91    90 ps              ps -ww -eo pid,ppid,comm,args
+"""
+
+
+def test_filter_never_treats_the_hermes_driver_and_gateway_as_leftovers() -> None:
+    """Hermes's on-demand driver and its gateway child are the live transport.
+
+    The driver is `node /opt/bench/hermes-driver.mjs`; it spawns the gateway
+    (`hermes gateway run` -> `hermes_main.py gateway run`). The sweep runs
+    before every Hermes grade, so misclassifying them SIGKILLs the session's
+    live transport and the next message fails `hermes RPC connection lost`.
+    """
+    found = filter_background_processes(_HERMES_PS_TABLE)
+
+    assert found == [(60, 1, "sleep")]
+
+
+@pytest.mark.parametrize(
+    ("comm", "args"),
+    [
+        ("node", "node /opt/bench/hermes-driver.mjs"),
+        ("hermes", "hermes gateway run"),
+        ("hermes", "/opt/bench/hermes/bin/hermes gateway run"),
+        (
+            "python3",
+            "/opt/bench/hermes/venv/bin/python /opt/bench/hermes/bin/hermes_main.py gateway run",
+        ),
+    ],
+)
+def test_hermes_transport_processes_are_infrastructure(comm: str, args: str) -> None:
+    assert _is_infrastructure_process(comm, args) is True
 
 
 def test_filter_ignores_header_and_garbage_without_raising() -> None:

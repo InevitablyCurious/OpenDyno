@@ -412,15 +412,16 @@ export const routes = [
       const key = helper ? `${cell.key}::${helper}` : cell.key;
       const running = (await liveRunDirs()).includes(cell.runDir);
       const helperView = await cellHelperView(RUNS_ROOT, cell.runDir, cell.sequenceIndex);
-      if (helperView === "none") {
-        // A harness that publishes no screen has no opencode serve to mirror
-        // or subscribe to. State that plainly; never call the address merely
-        // late and never claim a running cell is idle.
+      if (helperView !== "screen") {
+        // A harness that publishes no screen (helper_view "none", or "text"
+        // for a text/rows harness such as Hermes) has no opencode serve to
+        // mirror or subscribe to. State that plainly; never call the address
+        // merely late and never claim a running cell is idle.
         const sessionId = helper ?? (await cellSessionId(RUNS_ROOT, cell.runDir, cell.sequenceIndex));
         sendJson(res, 200, {
           running,
           screen: false,
-          helper_view: "none",
+          helper_view: helperView,
           reason: "this harness has no screen to mirror — its live events, helpers and results come through the board",
           cell: cell.key,
           helper: helper ?? null,

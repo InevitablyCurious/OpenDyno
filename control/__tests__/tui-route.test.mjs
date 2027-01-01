@@ -82,3 +82,28 @@ test("GET /api/tui?cell=<a no-screen cell> → 200 says there is no screen, neve
   assert.match(res.body.reason, /has no screen to mirror/);
   assert.doesNotMatch(res.body.reason, /serve address|serve password|no session observed/);
 });
+
+test("GET /api/tui?cell=<a text-only cell> → 200 takes the no-screen path, never the mirror path", async () => {
+  mkdirSync(RUNS_ROOT, { recursive: true });
+  const runDir = relative(RUNS_ROOT, mkdtempSync(join(RUNS_ROOT, "tui-route-text-")));
+  const cellDir = join(RUNS_ROOT, runDir, "variantA", "cell-0000");
+  mkdirSync(cellDir, { recursive: true });
+  writeFileSync(
+    join(cellDir, "live.jsonl"),
+    JSON.stringify({ v: 1, ts: 1, kind: "cell.start", cell_seq: 0, session_id: "ses_hermes", helper_view: "text" }) + "\n",
+  );
+  const cell = `${runDir}::0`;
+  const res = fakeRes();
+  await tuiRoute().handle({}, res, new URL(`http://x/api/tui?cell=${encodeURIComponent(cell)}`));
+
+  assert.equal(res.status, 200);
+  assert.equal(res.body.cell, cell);
+  assert.equal(res.body.helper, null);
+  assert.equal(res.body.session_id, "ses_hermes");
+  assert.equal(res.body.frame, null);
+  assert.equal(res.body.screen, false, "a text-only helper is not a screen");
+  assert.equal(res.body.helper_view, "text");
+  assert.equal(res.body.running, false, "liveness is the actual cell state");
+  assert.match(res.body.reason, /has no screen to mirror/);
+  assert.doesNotMatch(res.body.reason, /serve address|serve password|no session observed/);
+});

@@ -77,6 +77,7 @@ def _helper(
     *,
     input: int | None = 0,
     output: int | None = 0,
+    reasoning: int | None = 0,
     cache_read: int | None = 0,
     cache_write: int | None = 0,
 ) -> Helper:
@@ -90,6 +91,7 @@ def _helper(
         model=model,
         input=input,
         output=output,
+        reasoning=reasoning,
         cache_read=cache_read,
         cache_write=cache_write,
         cost=0.0,
@@ -189,16 +191,19 @@ def test_pi_each_helper_bills_at_its_own_models_card(cards, tmp_path: Path) -> N
     assert _runner(tmp_path, 100)._spent_usd(client, "ses") == pytest.approx(4.0)
 
 
-def test_pi_helper_reasoning_stays_inside_output(cards, tmp_path: Path) -> None:
-    """Pi's helper output already includes reasoning; reasoning_tokens is 0."""
+def test_pi_helper_reasoning_is_split_out_of_output(cards, tmp_path: Path) -> None:
+    """Pi's helper output includes reasoning; the five kinds split it apart."""
     client = _pi_client(
         lead=[],
-        helpers=[_helper("call_1#0", OTHER.full_name, output=1_000_000)],
+        helpers=[
+            _helper("call_1#0", OTHER.full_name, output=1_000_000, reasoning=250_000)
+        ],
     )
     [(model, tokens)] = client.spend_usage("ses")[1:]
     assert model == OTHER.full_name
-    assert tokens["output_tokens"] == 1_000_000
-    assert tokens["reasoning_tokens"] == 0
+    assert tokens["output_tokens"] == 750_000
+    assert tokens["reasoning_tokens"] == 250_000
+    # thinking is billed as output, so the total spend is unchanged.
     assert _runner(tmp_path, 100)._spent_usd(client, "ses") == pytest.approx(1.0)
 
 

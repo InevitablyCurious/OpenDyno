@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { computeFingerprint, FINGERPRINT_INPUTS } from "../fingerprint.mjs";
-import { modelParts, readResults } from "../results.mjs";
+import { modelParts, readResults, resultOf } from "../results.mjs";
 import { FIXTURE_FP, writeCellCost, writeCellFingerprint, writeRun } from "./_shared.mjs";
 
 const inRuns = async (fn) => {
@@ -85,6 +85,28 @@ test("the folder's name is only noted, and a record from before today's list has
     const rows = Object.fromEntries((await readResults(root)).map((r) => [r.model, r]));
     assert.deepEqual([rows.m.setup, rows.m.fingerprint], ["my-loop", computeFingerprint(FIXTURE_FP)]);
     assert.deepEqual([rows.old.setup, rows.old.fingerprint], [null, null]);
+  });
+});
+
+test("a run on a server outside the container says which one; one on this computer says nothing", () => {
+  const cellWithSetup = (setup) => ({ fingerprint: { ...FIXTURE_FP, setup } });
+  assert.equal(resultOf(cellWithSetup({ digest: "d1", server: "https://mem.example.com", agents: [], cards: [] })).outside_service, "https://mem.example.com");
+  assert.equal(resultOf(cellWithSetup({ digest: "d1", server: "own computer", agents: [], cards: [] })).outside_service, null);
+  assert.equal(resultOf(cellWithSetup(null)).outside_service, null);
+  assert.equal(resultOf(cellWithSetup({ digest: "d1" })).outside_service, null);
+  const { setup: _gone, ...fpWithoutSetup } = FIXTURE_FP;
+  assert.equal(resultOf({ fingerprint: fpWithoutSetup }).outside_service, null);
+  assert.equal(resultOf({}).outside_service, null);
+});
+
+test("the outside server is read from the cell's recorded fingerprint", async () => {
+  await inRuns(async (root) => {
+    const dir = writeRun(root, "cumulative-remote", { model: "p/remote", status: graded });
+    writeCellFingerprint(dir, 0, { values: { ...FIXTURE_FP, setup: { digest: "d1", server: "https://mem.example.com", agents: [], cards: [] } } });
+    const local = writeRun(root, "cumulative-local", { model: "p/local", status: graded });
+    writeCellFingerprint(local, 0, { values: { ...FIXTURE_FP, setup: { digest: "d1", server: "own computer", agents: [], cards: [] } } });
+    const rows = Object.fromEntries((await readResults(root)).map((r) => [r.model, r]));
+    assert.deepEqual([rows.remote.outside_service, rows.local.outside_service], ["https://mem.example.com", null]);
   });
 });
 

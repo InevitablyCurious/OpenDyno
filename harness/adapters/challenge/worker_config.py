@@ -27,8 +27,10 @@ def _model_block(card: ModelCard) -> dict[str, Any]:
     """The card's model as opencode 2.7.0 wants it described.
 
     Text only, for every model: the task gives the worker no images, and one input
-    contract keeps runs comparable. No reasoning field is named: opencode hands a
-    model's own thinking back in the field it came in (`reasoning`,
+    contract keeps runs comparable. No reasoning field is named unless a level is
+    set (``_set_reasoning_effort`` then writes the model's native
+    ``settings.reasoningEffort``, the field opencode sends on the wire): opencode
+    hands a model's own thinking back in the field it came in (`reasoning`,
     `reasoning_content` or `reasoning_details`, checked on 2.7.0).
     """
     block: dict[str, Any] = {
@@ -52,8 +54,11 @@ def _model_block(card: ModelCard) -> dict[str, Any]:
 
 
 def _set_reasoning_effort(block: dict[str, Any], effort: str) -> None:
-    """Put a reasoning effort into the 2.7.0 field: `capabilities.reasoning.effort`
-    (a list of the effort values the model offers)."""
+    """Put a reasoning effort on the model block: the native
+    ``settings.reasoningEffort`` (what opencode 2.7.0 sends on the wire) and the
+    declarative ``capabilities.reasoning.effort`` (the effort values it offers)."""
+    settings = block.setdefault("settings", {})
+    settings["reasoningEffort"] = effort
     capabilities = block.setdefault("capabilities", {})
     reasoning = capabilities.setdefault("reasoning", {"supported": True})
     reasoning["supported"] = True
@@ -64,6 +69,7 @@ def build_worker_opencode_config(
     *,
     model: str,
     reasoning_effort: str | None,
+    setup_reasoning_effort: str | None = None,
     model_base_url: str | None,
     gates_dir: str,
     golden_dir: str,
@@ -151,8 +157,18 @@ def build_worker_opencode_config(
                 "models": {},
             }
         block = _model_block(card)
-        if reasoning_effort is not None and card is lead:
-            _set_reasoning_effort(block, reasoning_effort)
+        # Setup's own level wins over BENCH on the lead and reaches helpers; BENCH
+        # stays lead-only. Somebody set one → it is sent; nobody set one → omitted.
+        if card is lead:
+            effort = (
+                setup_reasoning_effort
+                if setup_reasoning_effort is not None
+                else reasoning_effort
+            )
+            if effort is not None:
+                _set_reasoning_effort(block, effort)
+        elif setup_reasoning_effort is not None:
+            _set_reasoning_effort(block, setup_reasoning_effort)
         providers[card.provider]["models"][card.model] = block
     config["providers"] = providers
     if has_setup:

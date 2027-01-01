@@ -26,13 +26,13 @@ WHAT IS BILLED (Pi's own usage semantics, verified on the 1.12.0 package):
   on the lead's model like an assistant message's. It counts as a compaction,
   NEVER a turn, mirroring the opencode reader's ``type='compaction'`` row.
 
-REASONING IS NEVER COUNTED TWICE. Pi's ``usage.output`` ALREADY includes
-``usage.reasoning`` (Pi's ``Usage`` type: "reasoning ... is a subset of
-output"). ``harness.model_card.Price.cost_usd`` bills
-``output_tokens + reasoning_tokens`` and the results row sums all five token
-kinds, so Pi's reasoning stays inside ``output_tokens`` and
-``reasoning_tokens`` is emitted as ``0`` — the field exists (the shape matches
-``_PhaseTotals.to_dict()``) and is never double-counted.
+REASONING IS SPLIT OUT OF OUTPUT, NEVER COUNTED TWICE. Pi's ``usage.output``
+ALREADY includes ``usage.reasoning`` (Pi's ``Usage`` type: "reasoning ... is a
+subset of output"). The harness convention is disjoint: ``Price.cost_usd``
+bills ``output_tokens + reasoning_tokens`` and the results row sums all five
+token kinds, so the reader subtracts ``reasoning`` from ``output`` (guarded by
+``output >= reasoning``) and reports answers in ``output_tokens``, thinking in
+``reasoning_tokens`` — the five-kind sum stays what Pi billed.
 
 TURNS INCLUDE HELPERS. ``total.turns`` is the lead's assistant messages plus
 every helper result's ``usage.turns``. The results row adds
@@ -77,6 +77,26 @@ def _count(value: Any) -> int:
         return int(value or 0)
     except (TypeError, ValueError):
         return 0
+
+
+def _messages_reasoning(messages: Any) -> int:
+    """Sum ``usage.reasoning`` over a helper result's own messages.
+
+    Pi's subagent extension drops ``reasoning`` from its aggregate ``usage``
+    (its UsageStats carries no reasoning field), but each helper message's own
+    ``usage`` still carries it. Sum it here so the helper's thinking can be
+    split out of its output.
+    """
+    if not isinstance(messages, list):
+        return 0
+    total = 0
+    for entry in messages:
+        if not isinstance(entry, Mapping):
+            continue
+        usage = entry.get("usage")
+        if isinstance(usage, Mapping):
+            total += _count(usage.get("reasoning"))
+    return total
 
 
 def _read_header(path: Path) -> dict[str, Any] | None:
@@ -152,16 +172,23 @@ def _lead_session_file(session_dir: Path) -> Path | None:
 
 
 def _usage_counts(usage: Mapping[str, Any]) -> dict[str, int]:
-    """Pi ``usage`` -> the five token kinds, reasoning folded into output.
+    """Pi ``usage`` -> the five token kinds, reasoning split out of output.
 
-    Pi's ``reasoning`` is a SUBSET of ``output``; ``reasoning_tokens`` stays
-    zero so neither the price rule (output + reasoning) nor the results row
-    (the five-kind sum) counts those tokens twice.
+    Pi's ``reasoning`` is a SUBSET of ``output``; the harness convention is
+    disjoint (``Price.cost_usd`` bills output + reasoning and the results row
+    sums all five kinds), so subtract ``reasoning`` from ``output`` (answers
+    only) while keeping ``reasoning_tokens`` as the thinking count. The guard
+    mirrors ``harness.adapters.pi_client``: reasoning > output leaves output
+    unchanged; negative reasoning clamps to 0.
     """
+    output = _count(usage.get("output"))
+    reasoning = max(0, _count(usage.get("reasoning")))
+    if reasoning > 0 and output >= reasoning:
+        output -= reasoning
     return {
         "input_tokens": _count(usage.get("input")),
-        "output_tokens": _count(usage.get("output")),
-        "reasoning_tokens": 0,
+        "output_tokens": output,
+        "reasoning_tokens": reasoning,
         "cache_read_tokens": _count(usage.get("cacheRead")),
         "cache_write_tokens": _count(usage.get("cacheWrite")),
     }
@@ -355,6 +382,16 @@ def _absorb_helpers(
             continue
         usage = result.get("usage")
         usage = usage if isinstance(usage, Mapping) else {}
+        # Pi's subagent extension drops ``reasoning`` from its aggregate
+        # ``usage`` (its UsageStats carries no reasoning field), so recover
+        # the helper's thinking from its own messages, whose per-message
+        # ``usage`` still carries it (Pi's reasoning is a subset of output).
+        # Only recover when the aggregate left it unset, so a future
+        # extension that reports reasoning is never double-counted.
+        if _count(usage.get("reasoning")) == 0:
+            reasoning = _messages_reasoning(result.get("messages"))
+            if reasoning > 0:
+                usage = {**usage, "reasoning": reasoning}
         totals.absorb(
             agent=f"helper:{call_id}#{place}",
             model=_helper_model_key(result),

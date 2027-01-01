@@ -404,3 +404,21 @@ def test_the_record_is_written_beside_the_cell(tmp_path: Path) -> None:
     assert record["schema_version"] == 2
     assert (record["values"], record["noted"]) == ({"a": 1}, {"b": 2})
     assert "recorded_at" in record
+
+
+def test_the_run_name_never_reaches_the_fingerprint(place: Place) -> None:
+    """OPENDYNO_RUN is unique per run and resume-stable, and decides no result:
+    the fingerprint neither hashes nor notes it."""
+    name = runner_mod.opendyno_run_name(
+        Path("/runs/1798748422/variantA/cell-0000"), "cumulative-0000-a-model"
+    )
+    assert name == "1798748422-cumulative-0000-a-model"
+    # The runner holds it while the cell runs...
+    place.said["_opendyno_run"] = name
+    record = place.record()
+    # ...and the production fingerprint has the setup identity, but never the name.
+    assert "setup" in record["values"]
+    written = (place.root / FILENAME).read_text(encoding="utf-8")
+    assert name not in written
+    assert "OPENDYNO_RUN" not in written
+    assert "_opendyno_run" not in written

@@ -90,6 +90,7 @@ for (const [dir, start, password] of [
   ["run-html", { kind: "cell.start", cell_seq: 0, session_id: "ses_lead", serve_url: "http://127.0.0.1:2" }, PASSWORD],
   ["run-no-pass", { kind: "cell.start", cell_seq: 0, session_id: "ses_lead", serve_url: "http://127.0.0.1:1" }, null],
   ["run-no-screen", { kind: "cell.start", cell_seq: 0, session_id: "ses_lead", helper_view: "none" }, PASSWORD],
+  ["run-no-screen-text", { kind: "cell.start", cell_seq: 0, session_id: "ses_lead", helper_view: "text" }, PASSWORD],
 ]) {
   mkdirSync(join(runsRoot, dir, "variantA", "cell-0000"), { recursive: true });
   writeFileSync(join(runsRoot, dir, "variantA", "cell-0000", "live.jsonl"), JSON.stringify(start) + "\n");
@@ -143,6 +144,13 @@ test("readCell states an absence when no serve password file exists", async () =
 
 test("readCell states a no-screen cell has no opencode serve — never that its address is unpublished", async () => {
   const out = await readCell({ runsRoot, cell: { run_dir: "run-no-screen", sequence_index: 0, running: true } });
+  assert.equal(out.ok, false);
+  assert.match(out.reason, /no screen/);
+  assert.doesNotMatch(out.reason, /serve address|serve password/);
+});
+
+test("readCell states a text-only (no screen) cell has no opencode serve — never that its address is unpublished", async () => {
+  const out = await readCell({ runsRoot, cell: { run_dir: "run-no-screen-text", sequence_index: 0, running: true } });
   assert.equal(out.ok, false);
   assert.match(out.reason, /no screen/);
   assert.doesNotMatch(out.reason, /serve address|serve password/);

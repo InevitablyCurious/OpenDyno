@@ -40,7 +40,7 @@ export function describe() {
 }
 
 /** The kinds the fold reads; the rest of a 6 MB stream is skipped before JSON.parse. */
-const LIVE_KINDS = ['"run.start"', '"cell.start"', '"phase.start"', '"attempt.end"', '"pause.', '"compaction"', '"cell.end"', '"helper"', '"heartbeat"'];
+const LIVE_KINDS = ['"run.start"', '"cell.start"', '"phase.start"', '"attempt.end"', '"pause.', '"compaction"', '"cell.end"', '"helper"', '"heartbeat"', '"review"'];
 const STEP_KINDS = ['"session.step.started"', '"session.step.ended"', '"session.compaction.started"', '"session.compaction.ended"'];
 
 const LIVE = "live.jsonl";
@@ -108,6 +108,8 @@ function newRun(livePath, eventsPath) {
     waits: [], waiting: null, waiting_for: null,
     helpersById: new Map(), // helper id -> its rounds and totals
     lead_waiting: null, // true while the lead waits on its helpers; null when nobody said
+    reviews: [], // completed reviews, as spans in epoch ms
+    review: null, // the currently-open review's start, in epoch ms
     cuts: [], // compactions, as they were written down
     made: [], cutStart: new Map(), // when each was really made; session -> when its current one began
     steps: [], stepStart: new Map(), // session -> when its current step began
@@ -187,6 +189,9 @@ function foldLive(run, r) {
     case "helper":
       foldHelper(run, r);
       return;
+    case "review":
+      foldReview(run, r);
+      return;
     default:
   }
 }
@@ -250,6 +255,22 @@ function foldHelper(run, r) {
   rs.error = str(r.error); // null: none
   const p = hpct(rs.used, rs.size);
   if (p !== null && (h.most === null || p > h.most)) h.most = p;
+}
+
+/**
+ * A review line: `working` opens a span (its first line only); `finished` or
+ * `cut` closes it with the time it really ran. `session_id` is the LEAD's id.
+ */
+function foldReview(run, r) {
+  const state = str(r.state);
+  if (state === "working") {
+    if (run.review === null) run.review = int(r.started_at) ?? int(r.ts);
+    return;
+  }
+  if (state !== "finished" && state !== "cut") return;
+  const from = run.review ?? int(r.started_at) ?? int(r.ts);
+  if (from !== null) run.reviews.push({ from, to: int(r.ended_at) ?? int(r.ts), state });
+  run.review = null;
 }
 
 function foldStep(run, row) {
@@ -397,6 +418,8 @@ export function timelineOf(run, total) {
     waiting_for: run.waiting_for,
     context,
     cuts,
+    reviews: run.reviews.map((x) => ({ from: sec(x.from), to: sec(x.to), state: x.state })),
+    reviewing: run.review !== null,
     lead_waiting: run.lead_waiting,
     helpers: [...run.helpersById.values()]
       .sort((a, b) => (a.firstAt ?? 0) - (b.firstAt ?? 0))
@@ -501,6 +524,11 @@ function joined(past, own, run) {
       ...t.helpers.map((h) => ({ ...h, spans: h.spans.filter((s) => s.to !== null && s.to <= at) })),
       ...own.helpers.map((h) => ({ ...h, spans: h.spans.map((s) => ({ ...s, from: on(s.from), to: s.to === null ? null : on(s.to) })) })),
     ],
+    reviews: [
+      ...t.reviews.filter((r) => r.to <= at),
+      ...own.reviews.map((r) => ({ ...r, from: on(r.from), to: on(r.to) })),
+    ],
+    reviewing: own.reviewing,
   };
 }
 

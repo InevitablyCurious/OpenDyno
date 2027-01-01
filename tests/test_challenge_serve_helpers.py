@@ -28,6 +28,49 @@ from tests._serve_drive_fakes import _FakeCell, _FakeServeClient, _make_runner, 
 LEAD = "ses_lead"
 
 
+class _StatementStub:
+    def __init__(self, *, stop_one_helper: bool) -> None:
+        self.stop_one_helper = stop_one_helper
+
+
+class _AbortHarness:
+    """A harness adapter's per-helper stop seam (opencode/Hermes/Pi shaped).
+
+    ``stop_helper`` mirrors opencode's adapter: it stops ONLY the helper's own
+    session through the drive client. A harness whose ``stop_one_helper`` is
+    False (Pi: the subagent tool aborts all children together) raises
+    ``NotImplementedError`` exactly as ``PiHarness.stop_helper`` does and must
+    never be called.
+    """
+
+    def __init__(
+        self,
+        client: Any,
+        *,
+        stop_one_helper: bool,
+        failures: dict[str, Exception] | None = None,
+    ) -> None:
+        self._client = client
+        self.statement = _StatementStub(stop_one_helper=stop_one_helper)
+        self.failures = dict(failures or {})
+        self.stopped_helpers: list[tuple[str, str]] = []
+
+    def self_compactions(self, session: str) -> list:
+        return []
+
+    def helpers(self, session: str) -> list:
+        return []
+
+    def stop_helper(self, session: str, id: str) -> None:
+        self.stopped_helpers.append((session, id))
+        if not self.statement.stop_one_helper:
+            raise NotImplementedError("joined harness cannot stop one helper alone")
+        exc = self.failures.pop(id, None)
+        if exc is not None:
+            raise exc
+        self._client.abort(id)
+
+
 class _HeartbeatStub:
     def __init__(self) -> None:
         self.lead_waiting_calls: list[bool | None] = []
@@ -81,10 +124,11 @@ def _finished_child() -> list[dict[str, Any]]:
     ]
 
 
-def _run(runner, client, session_id: str = LEAD):
+def _run(runner, client, session_id: str = LEAD, *, harness: Any = None):
     return runner._run_serve(
         active_cell=_FakeCell(),
         client=client,
+        harness=harness,
         session_id=session_id,
         prompt="build the game",
         run_label="cell-h",
@@ -220,10 +264,14 @@ def test_abort_stops_helpers_then_the_lead_then_waits_for_the_family(
     client.messages_by_session["ses_h2"] = _finished_child()
     client.wait_script = [(False, "stalled"), (True, "idle")]
     client.family_busy_script = [True, False]
+    harness = _AbortHarness(client, stop_one_helper=True)
 
-    stats = _run(runner, client)
+    stats = _run(runner, client, harness=harness)
 
     assert stats.exit_code == 0
+    assert harness.stopped_helpers == [(LEAD, "ses_h1"), (LEAD, "ses_h2")], (
+        "each helper is stopped through the harness's honest per-helper seam"
+    )
     assert client.aborted_sessions == ["ses_h1", "ses_h2", LEAD], (
         "every helper is aborted before the lead"
     )
@@ -239,6 +287,119 @@ def test_abort_stops_helpers_then_the_lead_then_waits_for_the_family(
         "abort",
         "family_busy",
     ], "helpers, lead, then the family quiet poll"
+
+
+def test_abort_skips_per_helper_stop_when_the_harness_cannot_stop_one_helper(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Pi-like joined harness (``stop_one_helper=False``): no per-helper abort.
+
+    Pi's drive client raises ``PiSessionMismatch`` (a ``ServeClientError``) for
+    any session id that is not the lead, so the old per-helper client abort
+    only ever produced a false ``helper_abort_failed`` line. The harness has no
+    single-helper stop; the lead abort cascade stops the whole family.
+    """
+    import harness.adapters.challenge.serve as serve_mod
+
+    monkeypatch.setattr(serve_mod, "FAMILY_ABORT_STAY_QUIET_S", 0.0)
+    runner = _make_runner(tmp_path)
+    client = _FakeServeClient()
+
+    def _pi_abort(session_id: str) -> None:
+        client.call_sequence.append("abort")
+        client.aborted_sessions.append(session_id)
+        if session_id != LEAD:
+            raise ServeClientError(
+                f"PiSessionMismatch: {session_id} is not the lead session"
+            )
+
+    client.abort = _pi_abort  # type: ignore[method-assign]
+    harness = _AbortHarness(client, stop_one_helper=False)
+    logged: list[str] = []
+    monkeypatch.setattr(runner, "_progress", logged.append)
+
+    runner._abort_family(
+        client,
+        LEAD,
+        ["ses_h1", "ses_h2"],
+        harness=harness,
+        run_label="cell-pi-abort",
+        phase="initial",
+    )
+
+    assert harness.stopped_helpers == [], (
+        "Pi has no per-helper stop; stop_helper must never be called"
+    )
+    assert not any("status=helper_abort_failed" in line for line in logged), logged
+    assert not any("status=helper_abort_issued" in line for line in logged), logged
+    assert client.aborted_sessions == [LEAD], (
+        "only the lead abort is issued — the joined harness cascade stops every helper"
+    )
+    assert any("status=abort_issued" in line for line in logged), logged
+
+
+def test_abort_stops_each_helper_through_the_harness_seam(
+    tmp_path: Path, monkeypatch
+) -> None:
+    import harness.adapters.challenge.serve as serve_mod
+
+    monkeypatch.setattr(serve_mod, "FAMILY_ABORT_STAY_QUIET_S", 0.0)
+    runner = _make_runner(tmp_path)
+    client = _FakeServeClient()
+    harness = _AbortHarness(client, stop_one_helper=True)
+    logged: list[str] = []
+    monkeypatch.setattr(runner, "_progress", logged.append)
+
+    runner._abort_family(
+        client,
+        LEAD,
+        ["ses_h1", "ses_h2"],
+        harness=harness,
+        run_label="cell-stop-one",
+        phase="initial",
+    )
+
+    assert harness.stopped_helpers == [(LEAD, "ses_h1"), (LEAD, "ses_h2")]
+    assert client.aborted_sessions == ["ses_h1", "ses_h2", LEAD], (
+        "the harness seam stops each helper before the lead abort"
+    )
+    assert sum("status=helper_abort_issued" in line for line in logged) == 2
+    assert not any("status=helper_abort_failed" in line for line in logged), logged
+
+
+def test_abort_logs_helper_abort_failed_only_for_a_real_stop_helper_error(
+    tmp_path: Path, monkeypatch
+) -> None:
+    import harness.adapters.challenge.serve as serve_mod
+
+    monkeypatch.setattr(serve_mod, "FAMILY_ABORT_STAY_QUIET_S", 0.0)
+    runner = _make_runner(tmp_path)
+    client = _FakeServeClient()
+    harness = _AbortHarness(
+        client,
+        stop_one_helper=True,
+        failures={"ses_h1": ServeClientError("helper abort refused")},
+    )
+    logged: list[str] = []
+    monkeypatch.setattr(runner, "_progress", logged.append)
+
+    runner._abort_family(
+        client,
+        LEAD,
+        ["ses_h1", "ses_h2"],
+        harness=harness,
+        run_label="cell-stop-err",
+        phase="initial",
+    )
+
+    assert harness.stopped_helpers == [(LEAD, "ses_h1"), (LEAD, "ses_h2")]
+    assert sum("status=helper_abort_failed" in line for line in logged) == 1
+    assert any(
+        "status=helper_abort_failed helper_id=ses_h1" in line for line in logged
+    ), logged
+    assert client.aborted_sessions == ["ses_h2", LEAD], (
+        "one helper's failed stop must not stop the rest of the abort"
+    )
 
 
 def test_abort_re_aborts_a_family_that_wakes_inside_the_stay_quiet_window(
@@ -328,6 +489,7 @@ def test_abort_captures_and_kills_every_helpers_shells(
         client,
         LEAD,
         ["ses_h1"],
+        harness=_AbortHarness(client, stop_one_helper=True),
         run_label="cell-abort-shells",
         phase="initial",
         kill_shell=killed.append,

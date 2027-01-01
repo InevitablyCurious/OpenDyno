@@ -118,6 +118,7 @@ export function progressModel(view, now = Date.now()) {
     t, live, waiting, upTo, blocks, phase, name,
     stalled: live && state === "stalled",
     grading: live && !waiting && runPulse(view.run) === "grading",
+    reviewing: Boolean(t.reviewing),
     origin, end,
     share: (s) => (100 * (s - origin)) / (end - origin), // where a moment lies on the bar, in percent
     helpers,
@@ -161,6 +162,7 @@ export function sentence(m) {
   }
   if (m.waiting) return { pill: t.waiting_for === "service" ? "Model's service is off" : "Waiting on you", words: at };
   if (m.stalled) return { tone: "bad", words: ["No sign of life", at && `in ${at}`].filter(Boolean).join(" ") };
+  if (m.reviewing) return { pill: "Reviewing", words: at };
   if (!at) return { tone: "off", words: "Starting" };
   if (m.grading) return { tone: "grade", words: `Checking ${at}` };
   if (!t.open && m.blocks.at(-1).passed) return { tone: "pass", words: `Passed ${at}` };

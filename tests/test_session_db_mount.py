@@ -2,9 +2,19 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from harness.adapters.challenge import ChallengeRunner
-from harness.adapters.docker_worker import DockerCellConfig, _build_run_argv
+from harness.adapters.challenge.bootstrap import BootstrapMixin
+from harness.adapters.docker_worker import (
+    DockerCell,
+    DockerCellConfig,
+    _build_run_argv,
+)
+from harness.adapters.harness_factory import docker_cell_spec
 from harness.egress import ModelRoute
+from harness.model_card import use_cards
+from tests._model_card import make_card
 
 
 TASK_DIR = (Path(__file__).resolve().parents[1] / "task" / "backgammon").resolve()
@@ -95,6 +105,94 @@ def test_build_cell_config_wires_session_db_host_path_to_run_dir(
     expected = run_dir / "session-db"
     assert cell_config.session_db_host_path == expected
     assert expected.is_dir()
+
+
+class _BootstrapCell(BootstrapMixin):
+    variant = "a"
+    max_output_tokens = None
+    _helpers = None
+    _setup = None
+    _routes: tuple = ()
+    _base_urls = None
+    serve_host_port = 8719
+    serve_container_port = 4096
+    resume_checkpoint = None
+
+    def __init__(self, harness_name: str, model: str) -> None:
+        self._harness_name = harness_name
+        self.model = model
+
+    def _progress(self, _message: str) -> None:
+        pass
+
+
+@pytest.mark.parametrize(
+    "harness_name,session_export",
+    [
+        ("opencode", "database"),
+        ("pi", "jsonl"),
+        ("hermes", "directory"),
+    ],
+)
+def test_build_cell_config_only_wires_session_db_for_database_export(
+    tmp_path: Path, harness_name: str, session_export: str
+) -> None:
+    """Only a harness whose session record is the opencode SQLite DB
+    (``session_export == "database"``) gets the per-cell named volume host
+    path; Pi (jsonl) and Hermes (directory) export their own session record
+    from the cell tmpfs and must not create an unused session-db volume."""
+    assert docker_cell_spec(harness_name).session_export == session_export
+    lead = make_card()
+    use_cards(lead)
+    run_dir = tmp_path / harness_name
+    worktree = run_dir / "worktree"
+    worktree.mkdir(parents=True)
+
+    cell = _BootstrapCell(harness_name, lead.full_name)
+    config = cell._build_cell_config(worktree=worktree, container_name="c")
+
+    expected = run_dir / "session-db"
+    if session_export == "database":
+        assert config.session_db_host_path == expected
+        assert expected.is_dir()
+    else:
+        assert config.session_db_host_path is None
+        assert not expected.exists()
+
+
+@pytest.mark.parametrize("harness_name", ["pi", "hermes"])
+def test_non_database_harness_has_no_session_db_mount_or_teardown(
+    tmp_path: Path, harness_name: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lead = make_card()
+    use_cards(lead)
+    run_dir = tmp_path / harness_name
+    worktree = run_dir / "worktree"
+    worktree.mkdir(parents=True)
+    cell = _BootstrapCell(harness_name, lead.full_name)
+    config = cell._build_cell_config(worktree=worktree, container_name="c")
+
+    argv = _build_run_argv(
+        config=config, worktree=worktree, uid=501, gid=20, variant="a"
+    )
+    volume = f"{config.container_name}-session-db"
+    assert not any(volume in entry for entry in argv)
+    assert not any("/home/worker/.local/share/opencode" in entry for entry in argv)
+    assert not any(entry == "/home/worker/.local:mode=1777,size=1g" for entry in argv)
+
+    calls: list[list[str]] = []
+
+    def fake_run(argv, **kwargs):
+        calls.append(list(argv))
+        return type("R", (), {"returncode": 0, "stdout": b"", "stderr": b""})()
+
+    import harness.adapters.docker_worker as docker_worker
+
+    monkeypatch.setattr(docker_worker.subprocess, "run", fake_run)
+    DockerCell(config).teardown()
+    volume_calls = [cmd for cmd in calls if "volume" in cmd]
+    assert volume_calls == []
+    assert not any(volume in entry for cmd in calls for entry in cmd)
 
 
 def test_serve_port_publishes_to_loopback_only() -> None:

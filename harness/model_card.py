@@ -94,6 +94,13 @@ class Price:
 
 @dataclass(frozen=True)
 class ModelCard:
+    """Everything a run knows about its model.
+
+    ``reasoning`` says whether the model can think: a model that can't has it
+    set to False; a card that doesn't say gets True, because every benchmark
+    model is a thinking model.
+    """
+
     provider: str
     provider_name: str
     base_url: str
@@ -102,6 +109,7 @@ class ModelCard:
     context: int
     output: int
     price: Price
+    reasoning: bool = True
 
     @property
     def full_name(self) -> str:
@@ -152,6 +160,7 @@ class ModelCard:
                 cache_read=_dollars(price, "cache_read"),
                 cache_write=_dollars(price, "cache_write"),
             ),
+            reasoning=bool(raw.get("reasoning", True)),
         )
 
     @property
@@ -180,6 +189,7 @@ class ModelCard:
             "context": self.context,
             "output": self.output,
             "price": self.price.to_dict(),
+            "reasoning": self.reasoning,
         }
 
 

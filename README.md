@@ -110,8 +110,8 @@ Every one of these promises savings. Find yours, and see what it really brings.
 | Harness | Version | How its helpers work | Tested |
 |---|---|---|---|
 | opencode | 2.7.0 | in the background, and helpers can have helpers | ✓ |
-| Hermes | 1.1.2 | in the background | ✓ |
 | Pi | 1.12.0 | the main agent waits for them, with Pi's own helper example | ✓ |
+| Hermes | 1.1.2 | the main agent waits for them, all on one shared model | ✓ |
 
 Every version passes the same tests on the real program before it joins this list. Using something else? [One adapter](docs/harness-contract.md) plugs it in.
 

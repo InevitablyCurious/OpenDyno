@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 
 import { readCell } from "../control/board/sources/timeline.mjs";
 import { cellView } from "./board.js";
-import { blockAt, blockFacts, progressModel, renderProgress } from "./panels/progress.js";
+import { blockAt, blockFacts, progressModel, renderProgress, sentence } from "./panels/progress.js";
 import { rowHeight } from "./panels/fit.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -91,6 +91,17 @@ test("PROGRESS: the line of words, for every way a run can stand", () => {
   assert.equal(say(small({ tries: small().tries.slice(0, 3), open: null })), "Passed phase 1 of 14");
   assert.equal(say(small({ open: null })), "Fixing phase 2 of 14", "its checks failed: the next thing is the fix, not a pass");
   assert.equal(say(small({ phases: [], tries: [], open: null, context: [], cuts: [] })), "Starting");
+});
+
+test("PROGRESS: a review in progress is said in a pill, over the phase's own words", () => {
+  const m = progressModel(view(small({ reviewing: true })), NOW);
+  assert.equal(m.reviewing, true);
+  assert.deepEqual(sentence(m), { pill: "Reviewing", words: "phase 2 of 14" });
+  const off = progressModel(view(small()), NOW);
+  assert.equal(off.reviewing, false);
+  assert.equal("pill" in sentence(off), false, "no pill when no review is running");
+  assert.equal(progressModel(view(small())).reviewing, false, "an unsaid review flag is not reviewing");
+  assert.match(html(small({ reviewing: true })), /<b class="prog-pill">Reviewing<\/b><span>phase 2 of 14<\/span>/);
 });
 
 test("PROGRESS: the arrow says which way the failing checks went since the phase's first try", () => {

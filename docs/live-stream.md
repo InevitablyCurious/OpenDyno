@@ -56,7 +56,7 @@ a breaking change; readers must tolerate both.
 | `kind` | Emitted when | Carries |
 |---|---|---|
 | `run.start` | campaign opens | `task`, `roster` |
-| `cell.start` | before any work in a cell | `cell_seq`, `session_id`, `variant`, `model`, `helper_view` (`"screen"` for opencode, `"none"` for Pi), and for an opencode cell `serve_host_port`, `serve_url` (a Pi cell has neither) |
+| `cell.start` | before any work in a cell | `cell_seq`, `session_id`, `variant`, `model`, `helper_view` (`"screen"` for opencode, `"text"` for Hermes, `"none"` for Pi), and for an opencode cell `serve_host_port`, `serve_url` (a Pi or Hermes cell has neither) |
 | `phase.start` | a build chunk or feedback round opens | `phase`, `phase_total` (the whole number of phases in the run's plan), `context_window` (the model's, in tokens) |
 | `gate.result` | **one gate produces a verdict, at the moment it does** | `id`, `status`, `attempt`, `duration_ms` |
 | `attempt.end` | a feedback round closes | `attempt`, `verdict`, `conformed`, `failed`, `told`, `withheld`, `unevaluated`, `stage`, `stage_name` |
@@ -70,6 +70,7 @@ a breaking change; readers must tolerate both.
 | `heartbeat` | **every 15s while a cell is live** | `phase`, `attempt`, `since_ms` |
 | `compaction` | a compaction is over, written **after** the result | `who`, `status`, `size_before`, `line`, `duration_ms` |
 | `helper` | **as it happens** — a helper starts, ends, or has worked for another quarter of a minute; and one whole-truth line for every helper when the turn is over | `helper_id`, `round`, `parent_id`, `name`, `agent`, `model` (the model that answered this helper's newest request, as the harness reported it; null = unknown), `level` (1 = the lead's direct helper, 2 = a helper's helper), `state`, `started_at`, `ended_at`, `used`, `size`, `tokens` (the helper's own transcript metrics `{input, output, reasoning, cache_read, cache_write, turns}`, plus `cost_usd` when known; absent/null when unknown), `error`, `lead_waiting`; `session_id` is ALWAYS the lead's |
+| `review` | **as it happens** — a background review starts (`working`) and ends (`finished`), or is cut (`cut`) — superseded by the next message, aborted, or the 10-min hold | `state`, `started_at`, `ended_at`; `session_id` is the lead's |
 
 `gate.result` is per gate, per attempt, **as it happens** — that is what lets a
 gate wall fill in during a run rather than snapping to a finished state at cell
@@ -126,7 +127,7 @@ end.
 > `serve_url` or `serve_host_port`. The start's harness data says
 > `helper_view: "none"`: there is no screen to mirror and no opencode event feed
 > to subscribe to. The live records in `live.jsonl` are written by the harness
-> itself (`harness/live_stream.py`) for either harness, so a Pi cell still has
+> itself (`harness/live_stream.py`) for all three harnesses, so a Pi cell still has
 > its phases, gates, helpers, compactions, heartbeat and end there — and those
 > are what the board shows for it. Per-helper context flows through the same
 > `helper` records as opencode: each carries the helper's `used` and `size`,

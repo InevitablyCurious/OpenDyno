@@ -17,8 +17,6 @@ const NUMBERS = [
   ["cache_read", "Cache read", "$"],
   ["cache_write", "Cache write", "$"],
 ];
-/** The ones that are coming; what can be chosen today is what /api/providers names. */
-const COMING = ["Hermes"];
 /** How many helpers may work at once. */
 const HELPERS = [["off", "None"], ...["1", "2", "3", "4", "5", "6", "7", "8"].map((n) => [n, n]), ["unlimited", "Unlimited"]];
 /** The model list under the search field never grows past this many rows. */
@@ -489,10 +487,7 @@ export function renderStart(board) {
   const running = launchBody(board);
   const body = running ?? `
     ${row("Model", `${choice("tab", [["list", "Provider List"], ["custom", "Custom API"]], ui.tab)}${custom() ? customApi() : providerList()}`)}
-    ${row("Harness", choice("harness", [
-      ...ui.harnesses.map((h) => [h.id, [h.name, h.version].filter(Boolean).join(" ")]),
-      ...COMING.map((name) => [name, name, false, "not yet"]),
-    ], harness()))}
+    ${row("Harness", choice("harness", ui.harnesses.map((h) => [h.id, [h.name, h.version].filter(Boolean).join(" ")]), harness()))}
     ${row("Helpers at once", choice("helpers", HELPERS, ui.helpers ?? usual(), "st-seg st-many"))}
     ${row("Tools", toolsRow())}
     ${challengeRow()}

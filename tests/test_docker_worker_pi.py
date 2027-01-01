@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import subprocess
 import tarfile
 from pathlib import Path
@@ -29,6 +30,12 @@ from tests._model_card import make_card
 
 AGENT_DIR = "/home/worker/.pi/agent"
 EXTENSION = f"{AGENT_DIR}/extensions/pi-subagent-extension/index.ts"
+#: A harness identifier compared to a quoted string literal, in either order and
+#: with any operator/quote form (``==``/``!=``/``===``/``!==``, ``"`` or ``'``).
+HARNESS_NAME_COMPARE = re.compile(
+    r"(?<![A-Za-z0-9])harness(?:_name|Name)?\s*(?:===|!==|==|!=)\s*(?:\"[^\"\n]*\"|'[^'\n]*')"
+    r"|(?:\"[^\"\n]*\"|'[^'\n]*')\s*(?:===|!==|==|!=)\s*(?<![A-Za-z0-9])harness(?:_name|Name)?(?![A-Za-z0-9])"
+)
 
 
 def _config(tmp_path: Path, **over: Any) -> DockerCellConfig:
@@ -78,6 +85,13 @@ def test_pi_launch_stages_setup_models_extension_and_disables_auto_compaction(
     # 2. settings.json: compaction disabled + analytics off, merged with setup's.
     assert "s.compaction=Object.assign({},s.compaction||{},{enabled:false})" in script
     assert "s.enableAnalytics=false" in script
+    # Nobody set a thinking level → off (Pi sends no reasoning field); a
+    # setup-set defaultThinkingLevel/modelThinkingLevels is left untouched.
+    assert (
+        "if(s.defaultThinkingLevel==null&&(s.modelThinkingLevels==null"
+        "||Object.keys(s.modelThinkingLevels).length===0))"
+        '{s.defaultThinkingLevel="off";}' in script
+    )
     assert "/home/worker/.pi/agent/settings.json" in script
 
     # 3. models.json: the run's model at the sidecar base URL, placeholder key.
@@ -415,3 +429,36 @@ def test_pi_model_line_patch_overwrites_existing_model_and_inserts_when_absent(
     )
     assert done.returncode == 0, done.stderr
     assert bare.read_text() == "---\nname: implement\nmodel: box/small\n---\nbody\n"
+
+
+def test_docker_worker_dispatches_on_spec_not_harness_name() -> None:
+    """docker_worker asks the factory for its spec, never branches on the name.
+
+    The four per-harness decisions (serve launch/transport, the two session
+    exports, the container env) moved into harness_factory's per-harness spec.
+    Guard the source: no harness identifier may be compared against a quoted
+    string literal (any operator or quote form), and the factory lookup must
+    still be present.
+    """
+    repo_root = Path(__file__).resolve().parents[1]
+    payload = (repo_root / "harness" / "adapters" / "docker_worker.py").read_text(
+        encoding="utf-8"
+    )
+    assert not HARNESS_NAME_COMPARE.search(payload), (
+        "harness-name comparison literal in harness/adapters/docker_worker.py"
+    )
+    assert "docker_cell_spec(" in payload
+
+
+def test_pi_run_argv_env_comes_from_the_factory_spec(tmp_path: Path) -> None:
+    """The container-env contribution flows from the spec, not a name branch."""
+    from harness.adapters.harness_factory import docker_cell_spec
+
+    config = _config(tmp_path)
+    argv = _build_run_argv(
+        config=config, worktree=config.worktree, uid=1, gid=1, variant="a"
+    )
+    for token in docker_cell_spec("pi").container_env(config):
+        assert token in argv
+    # opencode's spec contributes nothing, so its env tokens are absent.
+    assert docker_cell_spec("opencode").container_env(config) == []

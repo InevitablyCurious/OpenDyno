@@ -4,7 +4,7 @@
 // one check-point cannot start another.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -128,4 +128,15 @@ test("RESUME: bound into the token and stated in the restatement", () => {
   assert.notEqual(plain, resumed);
   assert.match(resumed, /resume=backups\/x\/cp-01@4/);
   assert.match(restatement({ ...base, resume }), /its result doesn't count/);
+});
+
+// Source guard: the validate module must not compare a harness identifier
+// against a quoted string literal in any operator/quote form; the per-harness
+// older-resume decision belongs in section-level data.
+const HARNESS_NAME_COMPARE =
+  /(?<![A-Za-z0-9])harness(?:_name|Name)?\s*(?:===|!==|==|!=)\s*(?:"[^"\n]*"|'[^'\n]*')|(?:"[^"\n]*"|'[^'\n]*')\s*(?:===|!==|==|!=)\s*(?<![A-Za-z0-9])harness(?:_name|Name)?(?![A-Za-z0-9])/;
+test("RESUME: validate.mjs holds no harness-name comparison literal", () => {
+  const source = readFileSync(new URL("../lib/validate.mjs", import.meta.url), "utf8");
+  assert.ok(!HARNESS_NAME_COMPARE.test(source), "harness-name comparison literal in validate.mjs");
+  assert.ok(source.includes("OLDER_RESUME_HARNESSES"));
 });

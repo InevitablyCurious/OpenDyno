@@ -956,7 +956,10 @@ def test_serve_session_create_failure_aborts_the_cell(
             task_id="backgammon",
         )
 
-    assert "one transport" in str(excinfo.value)
+    message = str(excinfo.value)
+    assert "one transport" in message
+    assert "could not create the serve session" in message
+    assert "could not open the serve session" not in message
 
 
 def test_chunked_build_failure_aborts_and_never_reruns_as_one_joined_prompt(

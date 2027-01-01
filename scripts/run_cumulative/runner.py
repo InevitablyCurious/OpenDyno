@@ -61,6 +61,7 @@ from harness.setup import SetupInfo, SetupInUse
 from harness.setup_image import copy_setup, ensure_setup_image, setup_digest
 
 from .cost_from_disk import derive_cost_from_disk, derive_cost_meta
+from .cost_from_hermes import derive_cost_from_hermes, derive_cost_meta_hermes
 from .cost_from_pi import derive_cost_from_pi, derive_cost_meta_pi
 from .paths import (
     DEFAULT_PROXY_RUNS_DIR,
@@ -202,13 +203,14 @@ def _priced(phases: dict[str, Any], card: ModelCard | None) -> dict[str, Any]:
 
 
 def _session_export_of(harness: str | None, card: ModelCard | None) -> str:
-    """The selected harness's session-export shape: ``"jsonl"`` vs ``"database"``.
+    """The selected harness's session-export shape: ``"jsonl"``, ``"directory"`` or ``"database"``.
 
     The bill is read from the harness's OWN on-disk session record, and its
     ``HarnessStatement.session_export`` capability flag says what shape that
-    record is (Pi: JSONL transcript; opencode: SQLite session DB). The harness
-    name goes through the factory so the proven-version registry and the
-    no-setup default are honored here exactly as at launch.
+    record is (Pi: JSONL transcript; Hermes: its exported HERMES_HOME directory;
+    opencode: SQLite session DB). The harness name goes through the factory so
+    the proven-version registry and the no-setup default are honored here
+    exactly as at launch.
     """
     statement = harness_statement(
         resolve_harness(harness),
@@ -255,14 +257,19 @@ def _cost_record(
     adapter result when a cell finished, and that judgment belongs to
     ``_void_for``, not to the cost ledger.
 
-    TWO READERS, ONE CONTRACT. The session record a harness leaves on disk is
-    Pi's JSONL transcript for a ``jsonl`` session export and opencode's SQLite DB
-    for a ``database`` one; the selected harness's ``session_export`` capability
-    flag picks the reader, and both return the same phases/meta shape.
+    THREE READERS, ONE CONTRACT. The session record a harness leaves on disk is
+    Pi's JSONL transcript for a ``jsonl`` session export, Hermes's exported
+    HERMES_HOME directory for a ``directory`` one, and opencode's SQLite DB for a
+    ``database`` one; the selected harness's ``session_export`` capability flag
+    picks the reader, and all three return the same phases/meta shape.
     """
-    if _session_export_of(harness, card) == "jsonl":
+    export = _session_export_of(harness, card)
+    if export == "jsonl":
         derived = derive_cost_from_pi(run_dir)
         meta = derive_cost_meta_pi(run_dir)
+    elif export == "directory":
+        derived = derive_cost_from_hermes(run_dir)
+        meta = derive_cost_meta_hermes(run_dir)
     else:
         derived = derive_cost_from_disk(run_dir)
         meta = derive_cost_meta(run_dir)
@@ -1400,6 +1407,9 @@ class RealSessionRunner:
                 digest=setup_digest(setup),
                 image=image,
                 upstream=setup.upstream,
+                upstream_key=setup.upstream_key,
+                upstream_header=setup.upstream_header,
+                reasoning_effort=setup.reasoning_effort,
             )
             # What the run worked with stays with it, whatever happens to the folder.
             copy_setup(setup, state.run_dir / "setup", folder=setup.folder.name)

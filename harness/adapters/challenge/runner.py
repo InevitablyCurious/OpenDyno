@@ -180,6 +180,23 @@ from .utils import UtilsMixin
 from .variant_record import VariantRecordMixin
 from .worker_config import bench_session_title
 
+#: A run-tree ancestor directory name is a unix timestamp (scripts/run_cumulative/paths.py).
+_RUN_TREE_RE = re.compile(r"\d{9,11}")
+
+
+def opendyno_run_name(run_dir: Path, run_label: str) -> str:
+    """The run's own name, handed to tools as env ``OPENDYNO_RUN``.
+
+    Unique per run, identical across a resume of the same cell: ``run_label`` is
+    stable across a resume but repeats across campaign trees, and the
+    timestamp-named tree ancestor of ``run_dir`` is the run-unique durable token.
+    """
+    for ancestor in (run_dir, *run_dir.parents):
+        if _RUN_TREE_RE.fullmatch(ancestor.name):
+            return f"{ancestor.name}-{run_label}"
+    return run_label
+
+
 # ── TWO COMPACTIONS BEFORE A GRADE (TROUBLESHOOT ONLY) ──────────────────────
 #
 # `compactions_before_grade` is the reason a REPAIR session is ended for making
@@ -730,6 +747,9 @@ class ChallengeRunner(
         # resumes); read by the serve-session create call and the first-run argv.
         self._cell_ts: int | None = None
         self._session_title: str | None = None
+        # The run's own name (env OPENDYNO_RUN), set once in run_cell from the
+        # run's timestamp tree ancestor and its label. Never in the fingerprint.
+        self._opendyno_run: str = ""
         # The corpus identity this cell runs against. Produced by the campaign
         # layer and threaded in — never re-derived here: a number computed twice
         # is two numbers that can disagree. The commit is noted with the
@@ -880,6 +900,22 @@ class ChallengeRunner(
         # last attempt.end said 192,334). Reset when each cell's session opens.
         self._cell_context_peak: int | None = None
 
+    @property
+    def setup_reasoning_effort(self) -> str | None:
+        """The level the setup's own files set, or None when it sets none.
+
+        The raw level (each harness validates or notes its own). A run without a
+        setup, or a setup whose info carries no level, sends nothing of its own.
+        """
+        if self._setup is None:
+            return None
+        return getattr(self._setup, "reasoning_effort", None)
+
+    @property
+    def effective_reasoning_effort(self) -> str | None:
+        """The run's reasoning level: the setup's own wins over BENCH_REASONING_EFFORT."""
+        return self.setup_reasoning_effort or self.reasoning_effort
+
     def _record_what_it_runs_on(self, run_dir: Path, built: ImageFingerprint) -> None:
         """Write the run's fingerprint before it runs (harness/fingerprint.py).
 
@@ -933,7 +969,7 @@ class ChallengeRunner(
                 ),
                 worker_programs=programs["agent"],
                 model_card=card_for(self.model).identity(),
-                reasoning_effort=self.reasoning_effort,
+                reasoning_effort=self.effective_reasoning_effort,
                 compaction=line_text(
                     self._compact_line, model_limits(self.model)["context"]
                 ),
@@ -1062,6 +1098,8 @@ class ChallengeRunner(
         # The challenge names itself: its directory is its id, so a second
         # challenge does not report under the example's name.
         task_id = task_id or self.task_dir.name
+        # The run's own name: unique per run, identical across a resume.
+        self._opendyno_run = opendyno_run_name(run_dir, run_label)
         # THE LIVE STREAM OPENS HERE, before any work, so `cell.start` (and the
         # session id on it) reaches a reader while the cell is still running
         # rather than after it ends. See docs/live-stream.md. Best-effort by
@@ -1531,6 +1569,7 @@ class ChallengeRunner(
             # construction) — NOT the sanitized container label — so it
             # matches the URL run_cumulative points the worker at.
             egress_host=egress_container_name(run_identity),
+            opendyno_run=self._opendyno_run,
         )
         cell_context = DockerCell(
             cell_config,
@@ -1579,6 +1618,10 @@ class ChallengeRunner(
                 version=self._harness_version,
                 extension_paths=(),
                 agent_events_path=agent_events_path,
+                live_stream=getattr(self, "_live", None),
+                hermes_config_yaml=getattr(cell_config, "hermes_config_yaml", ""),
+                hermes_helpers_model=getattr(cell_config, "hermes_helpers_model", ""),
+                aux_usage_path=str(run_dir / "aux-usage.jsonl"),
             )
             self._serve_client = client
             self._harness = harness
@@ -1613,10 +1656,16 @@ class ChallengeRunner(
                 size=model_limits(self.model)["context"],
                 helpers=self._helpers,
             )
+            resume_session_id = getattr(self, "_hermes_resume_session_id", None)
             try:
-                cell_session_id = self._serve_client.create_session(
-                    title=self._session_title
-                )
+                if resume_session_id is not None:
+                    cell_session_id = self._serve_client.resume_session(
+                        resume_session_id
+                    )
+                else:
+                    cell_session_id = self._serve_client.create_session(
+                        title=self._session_title
+                    )
             except ServeClientError as exc:
                 self._progress(
                     f"PROGRESS run_label={run_label} step=live-view "

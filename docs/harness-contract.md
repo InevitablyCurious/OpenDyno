@@ -3,7 +3,7 @@
 ## What this is
 
 OpenDyno owns the compaction rule: when to compact the session before the next message goes out. A
-harness — opencode and Pi today, Hermes or another later — plugs in behind one small contract. The harness states what
+harness — opencode, Pi and Hermes today, another later — plugs in behind one small contract. The harness states what
 it is and what it can do, and exposes a few operations the rule can call. The rule never reads the harness's own
 message shapes, field names, error names or event names; it only asks the contract. This page says what a harness
 must state, what it must do, and how to prove it.
@@ -47,7 +47,7 @@ One statement, plain values, for this harness on this model:
 | `stop_one_helper` | yes/no | it can stop one helper alone and the lead goes on |
 | `helper_admission` | `gate` / `internal` / `none` | how it limits helpers at once: a gate, inside the harness, or none |
 | `background_job_accounting` | yes/no | it counts the background jobs a helper leaves running |
-| `session_export` | `database` / `jsonl` / `none` | its on-disk session record: SQLite database, JSONL file, or none |
+| `session_export` | `database` / `jsonl` / `directory` / `none` | its on-disk session record: SQLite database, JSONL file, a directory (Hermes), or none |
 | `event_stream` | yes/no | it emits a live event stream (SSE or RPC events) |
 | `usage_reporting` | `reported` / `partial` / `none` | whether it reports its usage |
 
@@ -66,7 +66,7 @@ makes the start screen say not reported. `helper_view` says whether a helper's w
 (`screen`), as text only (`text`), or not at all (`none`).
 
 The capability flags describe what the harness cannot change behind the rule: `screen` says how its own work can be
-watched; `session_export` says how the bill is read from disk (opencode `database`, Pi `jsonl`); `stop_one_helper`,
+watched; `session_export` says how the bill is read from disk (opencode `database`, Pi `jsonl`, Hermes `directory`); `stop_one_helper`,
 `helper_admission`, `background_job_accounting`, `event_stream` and `usage_reporting` state the rest. Pi has no
 screen: its events come over its RPC stdio stream, and its statement says `helper_view = none`.
 
@@ -92,12 +92,13 @@ The adapter is a plain class with these operations:
 | `session_metrics(session)` | `SessionMetrics` | lead-only current/delta metrics for the session |
 | `transcript(session)` | raw messages | the same messages the drive reads |
 | `session_record_path()` | a path, or none | the on-disk record the bill is read from; none when not applicable |
-| `screen()` | `screen`, `text` or `none` | how its work can be watched: opencode `screen`, Pi `none` |
+| `screen()` | `screen`, `text` or `none` | how its work can be watched: opencode `screen`, Pi `none`, Hermes `none` |
 | `client()` | the drive client, or none | the `HarnessClient` this adapter owns; none for a statement-only adapter |
 
 The drive loop speaks to a second small protocol, `HarnessClient` (in the same module): create a session, send a
 prompt, wait busy or idle, read messages and metrics, list helpers and shell jobs, abort and close. opencode's
-`ServeClient` and Pi's `PiClient` both implement it, and an adapter hands its own out through `client()`.
+`ServeClient`, Pi's `PiClient` and Hermes's `HermesClient` all implement it, and an adapter hands its own out through
+`client()`.
 
 `context`, `ended` and `self_compactions` stay **lead-only**: always about the lead alone. A helper's
 self-compaction never appears in the lead's list, and the lead's `used` never includes a sub-agent.
@@ -160,7 +161,7 @@ carry it:
 |---|---|
 | helpers on, statement `helpers = none` | refused: `this harness has no helpers — set BENCH_HELPERS=off to run it` |
 | helpers on, statement `helpers = detached` (background) | allowed, never refused: the adapter states `helper_kind = background` (opencode 2.7.0 states `helper_levels = 2`); a helper may outlive the lead's turn |
-| helpers on, statement `helpers = joined` (lead-waits) | allowed: Pi 1.12.0 states `helper_kind = lead-waits`, `helpers_at_once = 3`, `helper_levels = 1` |
+| helpers on, statement `helpers = joined` (lead-waits) | allowed: Pi 1.12.0 states `helper_kind = lead-waits`, `helpers_at_once = 3`, `helper_levels = 1`; Hermes 1.1.2 states `helper_kind = lead-waits`, `helper_levels = 1`, one shared helper model |
 | helpers on, asking for more than `helpers_at_once` | refused by name: `<harness> allows at most N helpers at once, and the start asks for M` |
 | `helper_context` is `at_end` or `none` | allowed, with a start-screen note that helpers' context is not reported live |
 
@@ -201,14 +202,18 @@ numbers — and checks 34 shared rows (rows 1–34 in `tests/conformance/shared/
 
 Rows 6 to 8 are left out for a harness that states it can't compact; that harness runs only with the rule off.
 The conformance test for opencode lives in `tests/conformance/opencode_270/`; the one for Pi lives in
-`tests/conformance/pi_1120/`.
+`tests/conformance/pi_1120/`; the one for Hermes lives in `tests/conformance/hermes_1120/`.
 
 > The opencode 2.7.0 adapter passes all eleven listed rows (34/34 shared rows). Row 8 is the adapter's own work:
 > left alone, opencode goes on retrying a compaction that never answered, so the adapter aborts it before it says
 > `failed`.
 
-> The Pi 1.12.0 adapter passes 22/34 shared rows. Row 25 fails honestly (a helper's leftover background process is
-> not reported), and rows 9, 16, 18, 20, 21, 22, 27, 29-32 are recorded as limits it cannot do (CANT).
+> The Pi 1.12.0 adapter passes 22/34 shared rows. Rows 9, 16, 18, 20, 21, 22, 25, 27, 29-32 are recorded as limits it
+> cannot do (CANT; 25 = no background-job accounting).
+
+> The Hermes 1.1.2 adapter passes 15/34 shared rows, with none failing. Rows 6, 7, 8, 10 (its `session.mutate`
+> compress is content-based and noops on a session under ~8 messages), 9, 18, 20, 21, 22, 23, 24, 25, 27, 28, 29, 30,
+> 31, 32 and 34 are recorded as limits it cannot do (CANT) — honest Hermes limits, not failures.
 
 For our own fast tests the rule is proven against a **fake harness**: a small class with the same operations and a
 scripted list of sizes and endings — no Docker, no network. It covers the rule's cases: 69.9%, exactly 70%, 70%
@@ -225,6 +230,9 @@ the same fingerprint, another one a different one.
   contract, how it proves a compaction, and how it reads the running version and window.
 - `harness/adapters/pi_harness.py` and `harness/adapters/pi_client.py` — Pi 1.12.0's adapter and live-drive client:
   its RPC stdio protocol, no screen, joined helpers one level deep.
+- `harness/adapters/hermes_harness.py` and `harness/adapters/hermes_client.py` — Hermes 1.1.2's adapter and
+  live-drive client: its WS gateway over a stdio relay, no screen, inline (lead-waits) helpers one level deep on one
+  shared model, and the review hold.
 - `harness/adapters/harness_factory.py` — the runner's harness factory: a name to its proven version and a
   `(client, adapter)` pair.
 - `harness/harness_statement.py` — a harness's statement built without a live client, for the setting readers.

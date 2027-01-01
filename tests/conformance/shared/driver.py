@@ -12,8 +12,11 @@ queue.
 Capability flags the rows read to decide CANT vs PASS/FAIL live on the driver
 (``stop_one_supported``, ``helper_reuse_supported``,
 ``event_reconnect_supported``, ``external_hold``,
-``compaction_summary_visible``, ``helper_self_compaction_visible``) and on the
-harness statement (``can_compact``, ``self_compaction``).
+``compaction_summary_visible``, ``helper_self_compaction_visible``,
+``compact_reaches_model``, ``helper_stream_progress_visible``,
+``session_id_on_model_requests``, ``helper_transcript_visible``,
+``transcript_per_request``) and on the harness statement (``can_compact``,
+``self_compaction``).
 """
 
 from __future__ import annotations
@@ -74,6 +77,16 @@ class Driver(Protocol):
     compaction_summary_visible: bool
     # A helper's own self-compaction shows up in its transcript.
     helper_self_compaction_visible: bool
+    # A manual compact() always reaches the model to summarize.
+    compact_reaches_model: bool
+    # A helper emits progress per streamed chunk.
+    helper_stream_progress_visible: bool
+    # Model requests carry the lead session id.
+    session_id_on_model_requests: bool
+    # A helper's transcript is readable.
+    helper_transcript_visible: bool
+    # The transcript has one assistant message per request with per-request totals.
+    transcript_per_request: bool
     compact_timeout_s: float | None
     admit_log: list[dict[str, Any]]
     # How many transcript messages a successful asked compaction adds.
@@ -90,6 +103,9 @@ class Driver(Protocol):
     def helper_tool_call(
         self, description: str, prompt: str, **kw: Any
     ) -> dict[str, Any]: ...
+    def helper_tool_calls(
+        self, specs: list[tuple[str, str]]
+    ) -> list[dict[str, Any]]: ...
     def background_shell_tool_call(
         self, command: str, pidfile: Path
     ) -> dict[str, Any]: ...
@@ -169,6 +185,16 @@ class BaseDriver:
     multi_model_supported = True
     compaction_summary_visible = True
     helper_self_compaction_visible = True
+    # A manual compact() always reaches the model to summarize.
+    compact_reaches_model = True
+    # A helper emits progress per streamed chunk.
+    helper_stream_progress_visible = True
+    # Model requests carry the lead session id.
+    session_id_on_model_requests = True
+    # A helper's transcript is readable.
+    helper_transcript_visible = True
+    # The transcript has one assistant message per request with per-request totals.
+    transcript_per_request = True
     helper_nesting_supported = False
     helper_model_id: str | None = None
     helper_context_window: int | None = None
@@ -244,6 +270,12 @@ class BaseDriver:
         arguments: dict[str, Any] = {"description": description, "prompt": prompt}
         arguments.update(kw)
         return {"name": self.helper_tool_name, "arguments": arguments}
+
+    def helper_tool_calls(self, specs: list[tuple[str, str]]) -> list[dict[str, Any]]:
+        """The harness-neutral way to start N helpers in one assistant turn."""
+        return [
+            self.helper_tool_call(description, prompt) for description, prompt in specs
+        ]
 
     def background_shell_tool_call(self, command: str, pidfile: Path) -> dict[str, Any]:
         """A shell call that leaves ``command`` running after the tool returns.

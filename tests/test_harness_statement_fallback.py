@@ -12,6 +12,32 @@ from __future__ import annotations
 from harness.harness_statement import harness_statement
 
 
+def test_harness_statement_hermes() -> None:
+    stmt = harness_statement("hermes", model="openrouter/x")
+    assert stmt.name == "hermes"
+    assert stmt.session_export == "directory"
+    assert stmt.self_compaction == "never"
+    assert stmt.helpers == "joined"
+    assert stmt.helpers_at_once == 10
+    assert stmt.helper_context == "live"
+    assert stmt.helper_view == "text"
+    assert stmt.helper_kind == "lead-waits"
+    assert stmt.helper_levels == 1
+    assert stmt.stop_one_helper is True
+    assert stmt.helper_admission == "gate"
+    assert stmt.screen == "none"
+    assert stmt.can_compact is True
+    assert stmt.reports_size is True
+    assert stmt.event_stream is True
+    assert stmt.usage_reporting == "reported"
+
+
+def test_harness_statement_hermes_without_a_model() -> None:
+    stmt = harness_statement("hermes")
+    assert stmt.name == "hermes"
+    assert stmt.version == "1.1.2"
+
+
 def test_opencode_statement_fallback_carries_helper_capabilities() -> None:
     # No card is registered for this model, so model_limits raises and the
     # builder takes its except fallback.

@@ -17,6 +17,7 @@ async function readHarnessRegistry() {
   try {
     const text = await readFile(join(BENCH_ROOT, "harness", "harness_versions.py"), "utf8");
     const opencode = /^OPENCODE_VERSION = "([^"]+)"/m.exec(text)?.[1] ?? null;
+    const hermes = /^HERMES_VERSION = "([^"]+)"/m.exec(text)?.[1] ?? null;
     const out = [];
     const entry = /ProvenVersion\(\s*harness="([^"]+)",\s*version=([^,\n)]+),/g;
     let m;
@@ -24,6 +25,7 @@ async function readHarnessRegistry() {
       const harness = m[1];
       let version = m[2].trim();
       if (version === "OPENCODE_VERSION") version = opencode ?? "";
+      else if (version === "HERMES_VERSION") version = hermes ?? "";
       else version = version.replace(/^["']|["']$/g, "");
       if (harness && version) out.push({ id: harness, name: harness, version });
     }
@@ -40,6 +42,9 @@ export async function readHarnesses() {
 
 /** How many helpers a setup that brings some may use if nobody says (harness/helpers_setting.py). */
 const SETUP_HELPERS = "unlimited";
+
+/** Harnesses whose older-run resume keeps the legacy "older opencode" wording. */
+const OLDER_RESUME_HARNESSES = new Set(["opencode"]);
 
 /** What a start gets that doesn't say how many helpers: BENCH_HELPERS as the harness reads it. */
 export async function usualHelpers({ setupHasHelpers = false } = {}) {
@@ -238,11 +243,12 @@ export async function resolveResume(raw, { runsRoot, devPause, harness = "openco
   const recordedVersion = at >= 0 ? recordedHarness.slice(at + 1) : null;
   const selected = (await readHarnesses()).find((h) => h.id === harness) ?? null;
   if (!recordedName || !recordedVersion || !selected || recordedName !== harness || recordedVersion !== selected.version) {
-    // The exact older-opencode wording stays for a run made on opencode (or with
-    // no recorded harness, which reads the same way); any other harness, or a run
-    // recorded on a different one, gets its own harness named.
-    const sameKind = recordedName === null || recordedName === "opencode";
-    const reason = harness === "opencode" && sameKind
+    // The exact older-opencode wording stays for a harness in
+    // OLDER_RESUME_HARNESSES (or with no recorded harness, which reads the same
+    // way); any other harness, or a run recorded on a different one, gets its
+    // own harness named.
+    const sameKind = recordedName === null || OLDER_RESUME_HARNESSES.has(recordedName);
+    const reason = OLDER_RESUME_HARNESSES.has(harness) && sameKind
       ? "This run was made on an older opencode and cannot be resumed — start a new run."
       : `This run was made on a different ${harness} or version and cannot be resumed — start a new run.`;
     return { refused: refuse("resume_older_opencode", reason) };

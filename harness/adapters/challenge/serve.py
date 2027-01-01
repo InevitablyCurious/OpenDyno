@@ -1412,6 +1412,7 @@ class ServeMixin:
                     client,
                     session_id,
                     helper_ids,
+                    harness=harness,
                     run_label=run_label,
                     phase=phase,
                     kill_shell=kill_shell,
@@ -2561,13 +2562,16 @@ class ServeMixin:
         session_id: str,
         helper_ids: list[str],
         *,
+        harness: HarnessAdapter | None = None,
         run_label: str,
         phase: str,
         kill_shell: Callable[[int], None] | None = None,
     ) -> None:
         """Stop serve-side generation for the whole family and KEEP it stopped.
 
-        Helpers first, then the lead, then a bounded wait for the family to go
+        Helpers first (through the harness's own ``stop_helper`` when it can
+        stop one helper alone; a joined harness without that is left to the
+        lead's cascade), then the lead, then a bounded wait for the family to go
         quiet (RESEARCH-HELPERS E step 2), then a bounded STAY-QUIET window
         (Change-1): the family must keep reading quiet for
         ``FAMILY_ABORT_STAY_QUIET_S``. A family that re-busies inside that
@@ -2626,19 +2630,30 @@ class ServeMixin:
                         f"PROGRESS run_label={run_label} step=serve-drive phase={phase} "
                         f"status=shell_jobs_read_failed target_id={target} reason={exc}"
                     )
-            for helper_id in helpers:
-                try:
-                    serve_client.abort(helper_id)
-                except Exception as exc:  # noqa: BLE001 - never mask the timeout outcome.
-                    self._progress(
-                        f"PROGRESS run_label={run_label} step=serve-drive phase={phase} "
-                        f"status=helper_abort_failed helper_id={helper_id} reason={exc}"
-                    )
-                else:
-                    self._progress(
-                        f"PROGRESS run_label={run_label} step=serve-drive phase={phase} "
-                        f"status=helper_abort_issued helper_id={helper_id}"
-                    )
+            # HONEST PER-HELPER STOP: only a harness that can stop ONE helper
+            # alone (opencode: per-session abort; Hermes: subagent.interrupt)
+            # has a working stop_helper. A joined harness without one (Pi
+            # aborts all its children together with the lead) is stopped by
+            # the lead abort cascade below — calling the drive client's abort
+            # per helper there only raises (PiSessionMismatch / HermesRpcError)
+            # and logs a false failure.
+            statement = (
+                getattr(harness, "statement", None) if harness is not None else None
+            )
+            if harness is not None and getattr(statement, "stop_one_helper", False):
+                for helper_id in helpers:
+                    try:
+                        harness.stop_helper(session_id, helper_id)
+                    except Exception as exc:  # noqa: BLE001 - never mask the timeout outcome.
+                        self._progress(
+                            f"PROGRESS run_label={run_label} step=serve-drive phase={phase} "
+                            f"status=helper_abort_failed helper_id={helper_id} reason={exc}"
+                        )
+                    else:
+                        self._progress(
+                            f"PROGRESS run_label={run_label} step=serve-drive phase={phase} "
+                            f"status=helper_abort_issued helper_id={helper_id}"
+                        )
             try:
                 serve_client.abort(session_id)
             except Exception as exc:  # noqa: BLE001 - never mask the timeout outcome.

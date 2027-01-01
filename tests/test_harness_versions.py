@@ -9,14 +9,23 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
 
 from harness.harness_versions import (
+    HERMES_COMMIT,
+    HERMES_INSTALLER_SHA256,
     VERSIONS,
+    harness_version,
+    hermes_install_pin,
     proven_version,
     refusal_text,
     registry_docs,
     registry_json,
 )
+from tests.conformance.shared.rows import row_25
+from tests.conformance.shared.suite import RowCant, RowRecorder
 
 REPO = Path(__file__).resolve().parents[1]
 DOCS = REPO / "docs" / "harness-versions.md"
@@ -38,6 +47,17 @@ def test_registry_docs_equals_the_docs_page() -> None:
 def test_the_two_known_versions_are_proven() -> None:
     assert proven_version("opencode", "2.7.0") is not None
     assert proven_version("pi", "1.12.0") is not None
+    assert proven_version("hermes", "1.1.2") is not None
+
+
+def test_hermes_version_is_the_proven_one() -> None:
+    assert harness_version("hermes") == "1.1.2"
+
+
+def test_hermes_install_pin_is_the_pinned_commit_and_installer_sha() -> None:
+    assert hermes_install_pin("1.1.2") == (HERMES_COMMIT, HERMES_INSTALLER_SHA256)
+    with pytest.raises(ValueError):
+        hermes_install_pin("2.0.0")
 
 
 def test_an_unproven_version_is_refused_by_name() -> None:
@@ -90,8 +110,9 @@ def test_pi_cant_do_instead_has_six_sentences_in_order() -> None:
             "run ends as an instrument fault, never silently continuing."
         ),
         (
-            "Helpers are capped at 3 inside Pi's extension; a run asking for more "
-            "is refused by name."
+            "Pi has no permission gate: every helper the lead calls starts "
+            "immediately, bounded only by the extension's own concurrency cap, "
+            "never held for an external approval."
         ),
         (
             "Before grading, the run waits for any background program a helper left "
@@ -116,3 +137,52 @@ def test_registry_json_is_json_safe_and_covers_every_entry() -> None:
         "no external permission hold",
         "does not report a leftover background helper process",
     ]
+
+
+ROW25_NEUTRAL_GATE = (
+    "this harness does not account for a helper's background jobs "
+    "(background_job_accounting is False); a container helper's pid is "
+    "also not visible to the host"
+)
+
+
+class _ProceededPastGate(RuntimeError):
+    """Row 25 got past its CANT gate and started driving the scenario."""
+
+
+def _row25_driver(background_job_accounting: bool) -> SimpleNamespace:
+    statement = SimpleNamespace(background_job_accounting=background_job_accounting)
+    harness = SimpleNamespace(statement=statement)
+
+    class _FakeDriver:
+        def __init__(self) -> None:
+            self.harness = harness
+
+        @property
+        def root(self) -> Path:
+            raise _ProceededPastGate
+
+    return _FakeDriver()
+
+
+def test_row_25_gate_is_harness_neutral_and_the_flag_decides() -> None:
+    recorder = RowRecorder(number=25, description="row 25")
+    with pytest.raises(RowCant) as caught:
+        row_25(_row25_driver(False), recorder)
+    reason = str(caught.value)
+    assert reason == ROW25_NEUTRAL_GATE
+    assert "Hermes" not in reason
+    assert recorder.notes == [f"cannot run: {ROW25_NEUTRAL_GATE}"]
+
+    proceeding = RowRecorder(number=25, description="row 25")
+    with pytest.raises(_ProceededPastGate):
+        row_25(_row25_driver(True), proceeding)
+    assert proceeding.notes == []
+
+
+def test_pi_rows_result_counts_row_25_as_cant() -> None:
+    pi = VERSIONS["pi 1.12.0"]
+    assert pi.rows_result is not None
+    assert "FAIL row 25" not in pi.rows_result
+    assert "CANT rows 9,16,18,20,21,22,25,27,29-32" in pi.rows_result
+    assert "25 = no background-job accounting" in pi.rows_result

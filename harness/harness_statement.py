@@ -9,6 +9,7 @@ module never starts a process or touches the network.
 
 from __future__ import annotations
 
+import os
 from dataclasses import replace
 
 from harness.harness_contract import (
@@ -59,9 +60,23 @@ def _pi_statement(model, version):
     return replace(stmt, allowed_models=(model,) if model else None)
 
 
+def _hermes_statement(model, version):
+    from harness.adapters.hermes_harness import HermesHarness  # noqa: PLC0415
+
+    # HermesHarness.statement carries its own helper capabilities and sets
+    # allowed_models from the lead + helpers models; no live client is needed.
+    return HermesHarness(
+        None,
+        version=version,
+        model=model,
+        helpers_model=os.environ.get("HELPERS_MODEL"),
+    ).statement
+
+
 _STATEMENTS = {
     "opencode": _opencode_statement,
     "pi": _pi_statement,
+    "hermes": _hermes_statement,
 }
 
 

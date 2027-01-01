@@ -69,6 +69,14 @@ test("cellHelperView reads helper_view from cell.start; absent defaults to scree
   const noScreen = cellFixture(t, { helperView: "none" });
   assert.equal(await cellHelperView(noScreen.runsRoot, noScreen.runDir, noScreen.sequenceIndex), "none");
   assert.equal(await cellHasScreen(noScreen.runsRoot, noScreen.runDir, noScreen.sequenceIndex), false);
+
+  const textOnly = cellFixture(t, { helperView: "text" });
+  assert.equal(await cellHelperView(textOnly.runsRoot, textOnly.runDir, textOnly.sequenceIndex), "text");
+  assert.equal(
+    await cellHasScreen(textOnly.runsRoot, textOnly.runDir, textOnly.sequenceIndex),
+    false,
+    "a text-only helper (Hermes) is not a screen to mirror",
+  );
 });
 
 test("a run of another OpenDyno folder is not this board's, and no stop here can reach it", () => {

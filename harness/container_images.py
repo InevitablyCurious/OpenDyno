@@ -34,9 +34,10 @@ from __future__ import annotations
 import hashlib
 import os
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
-from harness.harness_versions import npm_pin
+from harness.harness_versions import hermes_install_pin, npm_pin
 
 #: The repository root. Read at call time by the digest/argv helpers so a test
 #: can point them at a synthetic tree.
@@ -158,6 +159,31 @@ def box_source_digest() -> str:
     return _hash_entries(entries)
 
 
+#: Each harness whose install pin is not an npm package: its reader
+#: (version -> (spec, checksum)). Every other harness is npm-pinned.
+_INSTALL_IDENTITY: dict[str, Callable[[str], tuple[str, str]]] = {
+    "hermes": hermes_install_pin,
+}
+
+#: The build-arg names a non-npm harness's (spec, checksum) pin is passed under.
+_INSTALL_IDENTITY_KEYS: dict[str, tuple[str, str]] = {
+    "hermes": ("INSTALL_COMMIT", "INSTALL_CHECKSUM"),
+}
+
+#: The build-arg names every npm harness's (spec, checksum) pin is passed under.
+_NPM_IDENTITY_KEYS = ("NPM_SPEC", "NPM_CHECKSUM")
+
+
+def _install_identity(harness: str, version: str) -> tuple[str, str]:
+    """The (spec, checksum) that pins this harness's install source.
+
+    npm harnesses pin (package@version, registry dist.integrity); Hermes
+    pins (git commit, installer sha256) since it is not npm-installed.
+    """
+    pin = _INSTALL_IDENTITY.get(harness)
+    return pin(version) if pin else npm_pin(harness, version)
+
+
 def harness_source_digest(harness: str, version: str) -> str:
     """sha256 over everything a harness image is made of: the box it stands on,
     ``images/harness/**``, and the build args that pick the package.
@@ -166,7 +192,7 @@ def harness_source_digest(harness: str, version: str) -> str:
     a changed box is another instrument and makes every harness image stale. Raises
     when the version is not proven or the build context is missing.
     """
-    source_spec, source_checksum = npm_pin(harness, version)
+    source_spec, source_checksum = _install_identity(harness, version)
     entries = _tree_entries(REPO_ROOT / "images" / "harness", "harness")
     digest = hashlib.sha256()
     digest.update(b"box\0" + box_source_digest().encode("ascii"))
@@ -206,12 +232,20 @@ def harness_build_argv(harness: str, version: str) -> list[str]:
     """The one sanctioned build command for a harness version's layer.
 
     The build args must match ``images/harness/Dockerfile``'s seam exactly:
-    ``BOX_IMAGE``, ``HARNESS``, ``VERSION``, ``NPM_SPEC`` (npm package@version),
-    ``NPM_CHECKSUM`` (the registry's ``dist.integrity``, verified by the
-    Dockerfile before anything installs) and ``BENCH_HARNESS_SOURCE_DIGEST``.
-    Raises when the version is not proven.
+    ``BOX_IMAGE``, ``HARNESS``, ``VERSION``, the install pin (npm harnesses:
+    ``NPM_SPEC`` package@version + ``NPM_CHECKSUM`` the registry's
+    ``dist.integrity``; Hermes: ``INSTALL_COMMIT`` + ``INSTALL_CHECKSUM`` the
+    installer's sha256), verified by the Dockerfile before anything installs,
+    and ``BENCH_HARNESS_SOURCE_DIGEST``. Raises when the version is not proven.
     """
-    source_spec, source_checksum = npm_pin(harness, version)
+    source_spec, source_checksum = _install_identity(harness, version)
+    spec_key, checksum_key = _INSTALL_IDENTITY_KEYS.get(harness, _NPM_IDENTITY_KEYS)
+    install_args = [
+        "--build-arg",
+        f"{spec_key}={source_spec}",
+        "--build-arg",
+        f"{checksum_key}={source_checksum}",
+    ]
     images = REPO_ROOT / "images"
     return [
         "docker",
@@ -222,10 +256,7 @@ def harness_build_argv(harness: str, version: str) -> list[str]:
         f"HARNESS={harness}",
         "--build-arg",
         f"VERSION={version}",
-        "--build-arg",
-        f"NPM_SPEC={source_spec}",
-        "--build-arg",
-        f"NPM_CHECKSUM={source_checksum}",
+        *install_args,
         "--build-arg",
         f"BENCH_HARNESS_SOURCE_DIGEST={harness_source_digest(harness, version)}",
         "-t",

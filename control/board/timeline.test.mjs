@@ -604,3 +604,57 @@ test("RESUMED: the helpers of the run before stand in front of this run's own", 
     assert.equal(t.lead_waiting, null, "the run before's lead_waiting is not this run's");
   });
 });
+
+// ── reviews ──────────────────────────────────────────────────────────────────
+
+/** One review line as the harness writes it: `session_id` is the LEAD's, `started_at` the review's start. */
+const review = (s, state, more = {}) => ({
+  kind: "review", ts: at(s), session_id: "ses_a", state, started_at: at(s), ...more,
+});
+
+test("REVIEWS: a working row then a finished row folds to one span, and is no longer reviewing", async () => {
+  await withRun(async (r) => {
+    await r.live([...START,
+      review(10, "working"),
+      review(30, "finished", { started_at: at(10), ended_at: at(30) })]);
+    const t = await r.timeline();
+    assert.deepEqual(t.reviews, [{ from: 10, to: 30, state: "finished" }]);
+    assert.equal(t.reviewing, false);
+  });
+});
+
+test("REVIEWS: a lone working row is reviewing still, with no completed span", async () => {
+  await withRun(async (r) => {
+    await r.live([...START, review(10, "working")]);
+    const t = await r.timeline();
+    assert.equal(t.reviewing, true);
+    assert.deepEqual(t.reviews, []);
+  });
+});
+
+test("REVIEWS: a review cut by the ten-minute hold keeps state cut", async () => {
+  await withRun(async (r) => {
+    await r.live([...START,
+      review(10, "working"),
+      review(25, "cut", { started_at: at(10), ended_at: at(25) })]);
+    const t = await r.timeline();
+    assert.deepEqual(t.reviews, [{ from: 10, to: 25, state: "cut" }]);
+    assert.equal(t.reviewing, false);
+  });
+});
+
+test("REVIEWS: two reviews in a row fold to two spans, oldest first", async () => {
+  await withRun(async (r) => {
+    await r.live([...START,
+      review(10, "working"),
+      review(20, "finished", { started_at: at(10), ended_at: at(20) }),
+      review(30, "working"),
+      review(45, "finished", { started_at: at(30), ended_at: at(45) })]);
+    const t = await r.timeline();
+    assert.deepEqual(t.reviews, [
+      { from: 10, to: 20, state: "finished" },
+      { from: 30, to: 45, state: "finished" },
+    ]);
+    assert.equal(t.reviewing, false);
+  });
+});

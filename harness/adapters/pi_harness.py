@@ -147,6 +147,27 @@ def _pi_opencode_tokens(usage) -> dict:
     }
 
 
+def _sum_messages_reasoning(result) -> int | None:
+    """Sum ``usage.reasoning`` over a helper result's own messages.
+
+    Pi's subagent extension drops ``reasoning`` from its aggregate ``usage``
+    (its UsageStats carries no reasoning field), but each helper message's own
+    ``usage`` still carries it. Sum it here so the helper's thinking can be
+    split out of its output. None when the result carries no messages.
+    """
+    messages = result.get("messages")
+    if not isinstance(messages, list):
+        return None
+    total = 0
+    for message in messages:
+        if not isinstance(message, dict):
+            continue
+        usage = message.get("usage")
+        if isinstance(usage, dict):
+            total += _as_int(usage.get("reasoning")) or 0
+    return total
+
+
 # Tool inputs remembered by call id for the neutral ``session.tool.success``
 # row (the end event carries no args); newest only, like EventRing's calls.
 _TOOL_INPUTS_KEPT = 200
@@ -613,6 +634,7 @@ class _HelperRecord:
     model: str | None = None
     input: int | None = None
     output: int | None = None
+    reasoning: int | None = None
     cache_read: int | None = None
     cache_write: int | None = None
     cost: float | None = None
@@ -1137,6 +1159,7 @@ class PiRpcClient:
                 record.used = context_tokens
             record.input = _as_int(usage.get("input"))
             record.output = _as_int(usage.get("output"))
+            record.reasoning = _sum_messages_reasoning(result)
             record.cache_read = _as_int(usage.get("cacheRead"))
             record.cache_write = _as_int(usage.get("cacheWrite"))
             cost_value = usage.get("cost")
@@ -1390,6 +1413,7 @@ class PiRpcClient:
                     model=record.model,
                     input=record.input,
                     output=record.output,
+                    reasoning=record.reasoning,
                     cache_read=record.cache_read,
                     cache_write=record.cache_write,
                     cost=record.cost,

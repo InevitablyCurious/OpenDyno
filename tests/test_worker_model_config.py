@@ -97,10 +97,82 @@ def test_every_agent_of_a_setup_gets_its_own_model_under_its_own_name() -> None:
     }
     models = config["providers"]["openrouter"]["models"]
     assert set(models) == {lead.model, cheap.model}
-    effort = {
-        m: b["capabilities"]["reasoning"].get("effort") for m, b in models.items()
+    lead_block = models[lead.model]
+    assert lead_block["capabilities"]["reasoning"] == {
+        "supported": True,
+        "effort": ["high"],
     }
-    assert effort == {lead.model: ["high"], cheap.model: None}
+    assert lead_block["settings"]["reasoningEffort"] == "high"
+    cheap_block = models[cheap.model]
+    assert cheap_block["capabilities"]["reasoning"] == {"supported": True}
+    assert cheap_block.get("settings", {}).get("reasoningEffort") is None
+
+
+def test_a_setup_thinking_level_reaches_the_helper_models() -> None:
+    lead = make_card("openrouter/anthropic/claude-sonnet-5.6")
+    cheap = make_card("openrouter/deepseek/deepseek-v4")
+    use_cards(lead, [cheap], {"doc-master": cheap.full_name})
+    config = _config(
+        lead.full_name,
+        base_urls={"openrouter": "http://s:4545/api/v1"},
+        has_setup=True,
+        setup_reasoning_effort="low",
+    )
+    models = config["providers"]["openrouter"]["models"]
+    assert models[cheap.model]["settings"]["reasoningEffort"] == "low"
+    assert models[cheap.model]["capabilities"]["reasoning"] == {
+        "supported": True,
+        "effort": ["low"],
+    }
+    assert models[lead.model]["settings"]["reasoningEffort"] == "low"
+    assert models[lead.model]["capabilities"]["reasoning"] == {
+        "supported": True,
+        "effort": ["low"],
+    }
+
+
+def test_setup_thinking_level_wins_over_bench_on_the_lead() -> None:
+    lead = make_card("openrouter/anthropic/claude-sonnet-5.6")
+    cheap = make_card("openrouter/deepseek/deepseek-v4")
+    use_cards(lead, [cheap], {"doc-master": cheap.full_name})
+    config = _config(
+        lead.full_name,
+        base_urls={"openrouter": "http://s:4545/api/v1"},
+        has_setup=True,
+        reasoning_effort="high",
+        setup_reasoning_effort="low",
+    )
+    models = config["providers"]["openrouter"]["models"]
+    assert models[lead.model]["settings"]["reasoningEffort"] == "low"
+    assert models[lead.model]["capabilities"]["reasoning"] == {
+        "supported": True,
+        "effort": ["low"],
+    }
+    assert models[cheap.model]["settings"]["reasoningEffort"] == "low"
+    assert models[cheap.model]["capabilities"]["reasoning"] == {
+        "supported": True,
+        "effort": ["low"],
+    }
+
+
+def test_bench_level_still_reaches_lead_when_no_setup_level() -> None:
+    lead = make_card("openrouter/anthropic/claude-sonnet-5.6")
+    cheap = make_card("openrouter/deepseek/deepseek-v4")
+    use_cards(lead, [cheap], {"doc-master": cheap.full_name})
+    config = _config(
+        lead.full_name,
+        base_urls={"openrouter": "http://s:4545/api/v1"},
+        has_setup=True,
+        reasoning_effort="high",
+    )
+    models = config["providers"]["openrouter"]["models"]
+    assert models[lead.model]["settings"]["reasoningEffort"] == "high"
+    assert models[lead.model]["capabilities"]["reasoning"] == {
+        "supported": True,
+        "effort": ["high"],
+    }
+    assert models[cheap.model]["capabilities"]["reasoning"] == {"supported": True}
+    assert models[cheap.model].get("settings", {}).get("reasoningEffort") is None
 
 
 def test_an_agent_without_a_card_for_its_model_is_refused() -> None:

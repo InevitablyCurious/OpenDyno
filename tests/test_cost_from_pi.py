@@ -6,7 +6,9 @@ transcript (header line + message entries) that the runner exports to
 read with: lead assistant messages count as turns on their own model, each
 helper result (carried inside the lead's ``subagent`` toolResult) counts its
 usage and ``turns`` on its own model, Pi's ``reasoning`` (a SUBSET of
-``output``) is never added twice, and the same ``_priced`` / ``_cost_record``
+``output``) is split out of ``output`` so answers and thinking are reported
+disjointly and neither is added twice, and the same ``_priced`` /
+``_cost_record``
 seam opencode uses turns those counts into dollars — a missing price stays
 ``None``, never ``0``.
 
@@ -28,7 +30,11 @@ from tests._model_card import make_card
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "scripts"))
 from run_cumulative import runner as runner_mod
-from run_cumulative.cost_from_pi import derive_cost_from_pi, derive_cost_meta_pi
+from run_cumulative.cost_from_pi import (
+    _usage_counts,
+    derive_cost_from_pi,
+    derive_cost_meta_pi,
+)
 
 LEAD_MODEL = "cloud/big"
 SMALL_MODEL = "box/small"
@@ -104,7 +110,12 @@ def _assistant(
 
 
 def _helper_result(
-    *, agent: str, model: str, usage: dict[str, Any], turns: int
+    *,
+    agent: str,
+    model: str,
+    usage: dict[str, Any],
+    turns: int,
+    messages: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     return {
         "agent": agent,
@@ -112,7 +123,7 @@ def _helper_result(
         "task": f"[H1] {agent}",
         "status": "completed",
         "exitCode": 0,
-        "messages": [],
+        "messages": messages or [],
         "stderr": "",
         "usage": {**usage, "turns": turns, "contextTokens": usage["totalTokens"]},
         "model": model,
@@ -262,11 +273,12 @@ def test_pi_transcript_totals_tokens_and_turns(tmp_path: Path) -> None:
     assert derived["paused_seconds"] is None
     total = derived["phases"]["total"]
 
-    # input 100+200+300+500 | output 50+100+30+70 | cacheRead 10+40 | cacheWrite 5+10
+    # input 100+200+300+500 | answers 30+100+30+70 | thinking 20
+    # cacheRead 10+40 | cacheWrite 5+10
     assert total["input_tokens"] == 1_100
-    assert total["output_tokens"] == 250
-    # Pi's reasoning (20) is ALREADY inside output=50: never added twice.
-    assert total["reasoning_tokens"] == 0
+    assert total["output_tokens"] == 230
+    # Pi's reasoning (20) is split out of output=50 (a2 has none).
+    assert total["reasoning_tokens"] == 20
     assert total["cache_read_tokens"] == 50
     assert total["cache_write_tokens"] == 15
     # 2 lead assistant messages + helper turns 3 + 4.
@@ -280,8 +292,8 @@ def test_pi_transcript_totals_tokens_and_turns(tmp_path: Path) -> None:
     assert total["models"] == {
         LEAD_MODEL: {
             "input_tokens": 300,
-            "output_tokens": 150,
-            "reasoning_tokens": 0,
+            "output_tokens": 130,
+            "reasoning_tokens": 20,
             "cache_read_tokens": 10,
             "cache_write_tokens": 5,
             "turns": 2,
@@ -314,8 +326,8 @@ def test_pi_transcript_totals_tokens_and_turns(tmp_path: Path) -> None:
     assert total["agents"]["lead"] == {
         "model": LEAD_MODEL,
         "input_tokens": 300,
-        "output_tokens": 150,
-        "reasoning_tokens": 0,
+        "output_tokens": 130,
+        "reasoning_tokens": 20,
         "cache_read_tokens": 10,
         "cache_write_tokens": 5,
         "turns": 2,
@@ -387,8 +399,9 @@ def test_cost_record_reads_the_pi_session_when_the_harness_exports_jsonl(
     assert record["paused_seconds"] == 10.0
     assert record["phases"]["total"]["turns"] == 9
     assert record["phases"]["total"]["input_tokens"] == 1_100
-    assert record["phases"]["total"]["output_tokens"] == 250
-    # The results row derives `tokens` as the five-kind sum; reasoning is 0.
+    assert record["phases"]["total"]["output_tokens"] == 230
+    # The results row derives `tokens` as the five-kind sum: output+reasoning
+    # equals Pi's output (250), so the sum is unchanged at 1_415.
     assert (
         sum(
             record["phases"]["total"][kind]
@@ -441,17 +454,20 @@ def test_pi_compaction_entry_usage_is_billed_and_counts_as_a_compaction(
                 "u1",
             ),
             _compaction(
-                usage=_usage(input_=80, output=20, cache_read=4, cache_write=0)
+                usage=_usage(
+                    input_=80, output=20, cache_read=4, cache_write=0, reasoning=12
+                )
             ),
         ],
     )
 
     total = derive_cost_from_pi(run_dir)["phases"]["total"]
 
-    # Lead 100/50/10/5 + compaction 80/20/4/0.
+    # Lead 100/50/10/5 (no reasoning) + compaction 80/20/4/0 with reasoning=12:
+    # the compaction's thinking (12) is split out of its output (20 -> 8).
     assert total["input_tokens"] == 180
-    assert total["output_tokens"] == 70
-    assert total["reasoning_tokens"] == 0
+    assert total["output_tokens"] == 58
+    assert total["reasoning_tokens"] == 12
     assert total["cache_read_tokens"] == 14
     assert total["cache_write_tokens"] == 5
     # The compaction counts as a compaction, NEVER a turn: 1 assistant turn only.
@@ -462,8 +478,8 @@ def test_pi_compaction_entry_usage_is_billed_and_counts_as_a_compaction(
     assert total["agents"]["lead"]["input_tokens"] == 180
     assert total["models"][LEAD_MODEL] == {
         "input_tokens": 180,
-        "output_tokens": 70,
-        "reasoning_tokens": 0,
+        "output_tokens": 58,
+        "reasoning_tokens": 12,
         "cache_read_tokens": 14,
         "cache_write_tokens": 5,
         "turns": 1,
@@ -475,6 +491,114 @@ def test_pi_compaction_entry_usage_is_billed_and_counts_as_a_compaction(
     priced = runner_mod._priced({"total": total}, lead_card)["total"]
     # 180*2 + 70*10 + 14*0.5 + 5*2.5 = 1079.5 / 1e6
     assert priced["cost_usd"] == pytest.approx(0.0010795, abs=1e-12)
+
+
+def test_usage_counts_splits_reasoning_out_of_output() -> None:
+    """``reasoning`` is disjoint from ``output``; edge cases clamp safely."""
+    # Split: output 100 = 60 answers + 40 thinking.
+    assert _usage_counts({"input": 1000, "output": 100, "reasoning": 40}) == {
+        "input_tokens": 1000,
+        "output_tokens": 60,
+        "reasoning_tokens": 40,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+    }
+    # Reasoning absent -> all output is answers, zero thinking.
+    assert _usage_counts({"input": 10, "output": 100}) == {
+        "input_tokens": 10,
+        "output_tokens": 100,
+        "reasoning_tokens": 0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+    }
+    # reasoning > output: output unchanged, reasoning kept (no negative output).
+    assert _usage_counts({"input": 10, "output": 20, "reasoning": 50}) == {
+        "input_tokens": 10,
+        "output_tokens": 20,
+        "reasoning_tokens": 50,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+    }
+    # Negative reasoning clamps to 0 and leaves output untouched.
+    assert _usage_counts({"input": 10, "output": 20, "reasoning": -5}) == {
+        "input_tokens": 10,
+        "output_tokens": 20,
+        "reasoning_tokens": 0,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+    }
+
+
+def test_pi_helper_reasoning_is_recovered_from_its_own_messages(
+    tmp_path: Path,
+) -> None:
+    """Regression: Pi's subagent extension drops helper reasoning from aggregate usage.
+
+    Pi's aggregate ``details.results[].usage`` has no ``reasoning`` field, but
+    each helper message's own ``usage`` still carries it. The reader recovers
+    the helper's thinking from ``messages`` so answers and thinking stay
+    disjoint in the five kinds (the helper's output 80 = 40 answers + 40
+    thinking from messages 15 + 25).
+    """
+    run_dir = tmp_path / "cell-0000"
+    _write_session(
+        run_dir,
+        [
+            _entry(_assistant(usage=_usage(input_=100, output=50, reasoning=20)), "a1"),
+            _entry(
+                _subagent_tool_result(
+                    call_id="call_1",
+                    results=[
+                        _helper_result(
+                            agent="gather",
+                            model=SMALL_MODEL,
+                            usage=_usage(
+                                input_=300, output=80, cache_read=0, cache_write=0
+                            ),
+                            turns=2,
+                            messages=[
+                                {
+                                    "role": "assistant",
+                                    "content": [{"type": "text", "text": "ok"}],
+                                    "usage": {
+                                        "input": 150,
+                                        "output": 40,
+                                        "cacheRead": 0,
+                                        "cacheWrite": 0,
+                                        "reasoning": 15,
+                                    },
+                                    "timestamp": 1,
+                                },
+                                {
+                                    "role": "assistant",
+                                    "content": [{"type": "text", "text": "ok"}],
+                                    "usage": {
+                                        "input": 150,
+                                        "output": 40,
+                                        "cacheRead": 0,
+                                        "cacheWrite": 0,
+                                        "reasoning": 25,
+                                    },
+                                    "timestamp": 2,
+                                },
+                            ],
+                        )
+                    ],
+                ),
+                "t1",
+                "a1",
+            ),
+        ],
+    )
+
+    total = derive_cost_from_pi(run_dir)["phases"]["total"]
+    # input 100+300 | answers (50-20)+(80-40) | thinking 20+(15+25)
+    assert total["input_tokens"] == 400
+    assert total["output_tokens"] == 70
+    assert total["reasoning_tokens"] == 60
+    assert total["cache_read_tokens"] == 0
+    assert total["cache_write_tokens"] == 0
+    assert total["turns"] == 3
 
 
 def test_the_lead_is_the_parentless_session_not_a_child(tmp_path: Path) -> None:

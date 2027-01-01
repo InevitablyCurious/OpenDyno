@@ -123,6 +123,36 @@ def test_the_container_of_a_run_with_a_setup(cards, tmp_path: Path) -> None:
     assert not any("sk-x" in part for part in argv)
 
 
+def test_the_tools_key_and_header_stay_out_of_the_worker_argv(
+    cards, tmp_path: Path
+) -> None:
+    setup = SetupInUse(
+        "my-loop",
+        "d1",
+        "opendyno-setup:x",
+        "http://localhost:8000/mcp",
+        "sk-tools-secret",
+        "Authorization: Token {key}",
+    )
+    routes = [ModelRoute(4545, "http://host.docker.internal:4545", "sk-x")]
+    runner = _runner(tmp_path, setup=setup, routes=routes, base_urls={"cloud": "u"})
+    worktree = tmp_path / "cell" / "worktree"
+    worktree.mkdir(parents=True)
+    config = runner._build_cell_config(
+        worktree=worktree, container_name="c", egress_host="bench-egress-1"
+    )
+    assert config.tools_upstream_key == "sk-tools-secret"
+    assert config.tools_upstream_header == "Authorization: Token {key}"
+    argv = _build_run_argv(config=config, worktree=worktree, uid=1, gid=1, variant="a")
+    assert not any("sk-tools-secret" in part for part in argv)
+    assert not any("Authorization: Token" in part for part in argv)
+    # Neither the setup nor the cell config carries the key in its repr.
+    assert "sk-tools-secret" not in repr(setup)
+    assert "Authorization: Token {key}" not in repr(setup)
+    assert "sk-tools-secret" not in repr(config)
+    assert "Authorization: Token {key}" not in repr(config)
+
+
 def test_a_setup_that_cant_be_put_in_its_place_ends_the_start() -> None:
     with_setup = _serve_launch_script(4096, has_setup=True)
     assert "/opt/bench/setup/." in with_setup and "exit 97" in with_setup

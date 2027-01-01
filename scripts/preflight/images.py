@@ -9,6 +9,11 @@ import sys
 from harness.challenge_spec import default_spec
 from preflight.core import REBUILD_CMD, REPO, Check
 
+# Per-harness row label for the harness-layer check: opencode keeps the bare
+# "harness image" row (scripts/start.py reads it); every other harness gets
+# "<harness> harness image".
+_HARNESS_IMAGE_ROW_LABELS = {"opencode": "harness image"}
+
 
 def check_image(c: Check) -> None:
     """Are the worker's image layers built from the source on disk?
@@ -89,9 +94,9 @@ def check_image(c: Check) -> None:
         (
             entry.harness,
             entry.version,
-            "harness image"
-            if entry.harness == "opencode"
-            else f"{entry.harness} harness image",
+            _HARNESS_IMAGE_ROW_LABELS.get(
+                entry.harness, f"{entry.harness} harness image"
+            ),
         )
         for entry in VERSIONS.values()
     ]

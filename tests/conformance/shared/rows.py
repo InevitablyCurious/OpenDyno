@@ -42,16 +42,19 @@ def _usage_step(
     *,
     prompt_tokens: int,
     completion_tokens: int = 0,
+    cached_tokens: int | None = None,
+    reasoning_tokens: int | None = None,
     delay_s: float = 0.2,
 ) -> dict[str, Any]:
-    return {
-        **step,
-        "usage": {
-            "prompt_tokens": prompt_tokens,
-            "completion_tokens": completion_tokens,
-        },
-        "delay_s": delay_s,
+    usage: dict[str, Any] = {
+        "prompt_tokens": prompt_tokens,
+        "completion_tokens": completion_tokens,
     }
+    if cached_tokens is not None:
+        usage["cached_tokens"] = cached_tokens
+    if reasoning_tokens is not None:
+        usage["reasoning_tokens"] = reasoning_tokens
+    return {**step, "usage": usage, "delay_s": delay_s}
 
 
 def _chat_step(
@@ -59,6 +62,8 @@ def _chat_step(
     *,
     prompt_tokens: int,
     completion_tokens: int = 0,
+    cached_tokens: int | None = None,
+    reasoning_tokens: int | None = None,
     delay_s: float = 0.2,
     **extra: Any,
 ) -> dict[str, Any]:
@@ -66,6 +71,8 @@ def _chat_step(
         {"content": content, **extra},
         prompt_tokens=prompt_tokens,
         completion_tokens=completion_tokens,
+        cached_tokens=cached_tokens,
+        reasoning_tokens=reasoning_tokens,
         delay_s=delay_s,
     )
 
@@ -75,12 +82,16 @@ def _tool_step(
     *,
     prompt_tokens: int,
     completion_tokens: int = 0,
+    cached_tokens: int | None = None,
+    reasoning_tokens: int | None = None,
     delay_s: float = 0.2,
 ) -> dict[str, Any]:
     return _usage_step(
         {"tool_calls": tool_calls},
         prompt_tokens=prompt_tokens,
         completion_tokens=completion_tokens,
+        cached_tokens=cached_tokens,
+        reasoning_tokens=reasoning_tokens,
         delay_s=delay_s,
     )
 
@@ -413,6 +424,11 @@ def row_6(driver: Driver, row: RowRecorder) -> None:
     """answers the compaction → compact() completed; smaller next request; same handle; no extra turn."""
     if not driver.harness.statement.can_compact:
         row.cant("harness cannot compact (can_compact is False)")
+    if not driver.compact_reaches_model:
+        row.cant(
+            "Hermes manual compress is message-count-gated (noops below ~8 messages); "
+            "this row's short transcript cannot reach the model to summarize"
+        )
     primer = driver.compaction_primer()
     long_prompt = primer["long_prompt"]
     long_answer = primer["long_answer"]
@@ -585,6 +601,11 @@ def row_7(driver: Driver, row: RowRecorder) -> None:
     """breaks/fails the compaction → compact() failed with a reason; session still works."""
     if not driver.harness.statement.can_compact:
         row.cant("harness cannot compact (can_compact is False)")
+    if not driver.compact_reaches_model:
+        row.cant(
+            "Hermes manual compress is message-count-gated (noops below ~8 messages); "
+            "this row's short transcript cannot reach the model to summarize"
+        )
     primer = driver.compaction_primer()
     driver.model.set_script(
         [
@@ -668,6 +689,11 @@ def row_8(driver: Driver, row: RowRecorder) -> None:
     """never answers the compaction → compact() failed at the limit; idle afterwards."""
     if not driver.harness.statement.can_compact:
         row.cant("harness cannot compact (can_compact is False)")
+    if not driver.compact_reaches_model:
+        row.cant(
+            "Hermes manual compress is message-count-gated (noops below ~8 messages); "
+            "this row's short transcript cannot reach the model to summarize"
+        )
     primer = driver.compaction_primer()
     model = driver.model
     model.set_script(
@@ -875,6 +901,11 @@ def row_9(driver: Driver, row: RowRecorder) -> None:
 
 def row_10(driver: Driver, row: RowRecorder) -> None:
     """nothing after a compaction → context() unknown, not the old number."""
+    if not driver.compact_reaches_model:
+        row.cant(
+            "Hermes manual compress is message-count-gated (noops below ~8 messages); "
+            "this row's short transcript cannot reach the model to summarize"
+        )
     primer = driver.compaction_primer()
     summary = _compaction_summary(primer)
     driver.model.set_script(
@@ -1147,11 +1178,13 @@ def row_14(driver: Driver, row: RowRecorder) -> None:
         {
             None: [
                 _tool_step(
-                    [
-                        driver.helper_tool_call("Rules", "[H1] rules"),
-                        driver.helper_tool_call("Page", "[H2] page"),
-                        driver.helper_tool_call("Server", "[H3] server"),
-                    ],
+                    driver.helper_tool_calls(
+                        [
+                            ("Rules", "[H1] rules"),
+                            ("Page", "[H2] page"),
+                            ("Server", "[H3] server"),
+                        ]
+                    ),
                     prompt_tokens=20000,
                     delay_s=0.2,
                 ),
@@ -1429,11 +1462,13 @@ def row_17(driver: Driver, row: RowRecorder) -> None:
         {
             None: [
                 _tool_step(
-                    [
-                        driver.helper_tool_call("Rules", "[H1] rules"),
-                        driver.helper_tool_call("Page", "[H2] page"),
-                        driver.helper_tool_call("Server", "[H3] server"),
-                    ],
+                    driver.helper_tool_calls(
+                        [
+                            ("Rules", "[H1] rules"),
+                            ("Page", "[H2] page"),
+                            ("Server", "[H3] server"),
+                        ]
+                    ),
                     prompt_tokens=20000,
                     delay_s=0.2,
                 ),
@@ -1832,6 +1867,12 @@ def row_19(driver: Driver, row: RowRecorder) -> None:
 def row_20(driver: Driver, row: RowRecorder) -> None:
     """helper streaming 15 s over a 5 s stall limit is not stalled; a silent
     helper is."""
+    if not driver.helper_stream_progress_visible:
+        row.cant(
+            "Hermes reports a helper only at step boundaries (subagent.* events), "
+            "never per streamed chunk, so a 5s stall wait cannot tell a streaming "
+            "helper from a silent one"
+        )
     chunks = ["chunk "] * 30
     background = driver.harness.statement.helper_kind == "background"
     lead_steps: list[dict[str, Any]] = [
@@ -2188,6 +2229,11 @@ def row_22(driver: Driver, row: RowRecorder) -> None:
 
 def row_23(driver: Driver, row: RowRecorder) -> None:
     """every request of a helper asks for the model its setup gives it (else the lead's)."""
+    if not driver.session_id_on_model_requests:
+        row.cant(
+            "Hermes stamps no session id on model requests (no x-session-id header), "
+            "so the lead conversation is not keyed by session id"
+        )
     driver.model.set_scripts(
         {
             None: [
@@ -2274,6 +2320,12 @@ def row_23(driver: Driver, row: RowRecorder) -> None:
 
 def row_24(driver: Driver, row: RowRecorder) -> None:
     """a helper's helper is shown under the right parent, or refused by the harness itself."""
+    if not driver.helper_transcript_visible:
+        row.cant(
+            "Hermes does not expose a helper's transcript (empty by design), so the "
+            "refusal text cannot be read; Hermes refuses nesting at the tool layer "
+            "(a helper has no delegate_task)"
+        )
     driver.model.set_scripts(
         {
             None: [
@@ -2413,6 +2465,12 @@ def row_24(driver: Driver, row: RowRecorder) -> None:
 
 def row_25(driver: Driver, row: RowRecorder) -> None:
     """a helper leaves a background command running and ends: it is written down."""
+    if not driver.harness.statement.background_job_accounting:
+        row.cant(
+            "this harness does not account for a helper's background jobs "
+            "(background_job_accounting is False); a container helper's pid is "
+            "also not visible to the host"
+        )
     pidfile = driver.root / "row25-bg.pid"
     command = "sleep 30"
     shell_call = driver.background_shell_tool_call(command, pidfile)
@@ -2799,6 +2857,13 @@ def row_27(driver: Driver, row: RowRecorder) -> None:
 
 def row_28(driver: Driver, row: RowRecorder) -> None:
     """totals: served tokens == adapter/transcript figures, every request once."""
+    if not driver.transcript_per_request:
+        row.cant(
+            "Hermes's transcript is one assistant message per turn carrying the "
+            "turn's summed usage, and a helper's transcript is empty by design, so "
+            "per-request transcript totals cannot be matched to served requests "
+            "(and the lead is not keyed by session id)"
+        )
     background = driver.harness.statement.helper_kind == "background"
     driver.model.set_scripts(
         {

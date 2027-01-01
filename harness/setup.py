@@ -17,13 +17,18 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from harness.dotenv import read_dotenv
-from harness.egress import TOOLS_UPSTREAM_ENV, public_address
+from harness.egress import (
+    TOOLS_UPSTREAM_ENV,
+    TOOLS_UPSTREAM_HEADER_ENV,
+    TOOLS_UPSTREAM_KEY_ENV,
+    public_address,
+)
 from harness.harness_versions import VERSIONS
 
 SETUPS_DIR = "setups"
@@ -88,6 +93,22 @@ class SetupInfo:
         """The server outside the container the tools need, as the person wrote it."""
         return self.env.get(TOOLS_UPSTREAM_ENV) or None
 
+    @property
+    def upstream_key(self) -> str | None:
+        """The key the sidecar sends with the tools' calls, kept host-side."""
+        return self.env.get(TOOLS_UPSTREAM_KEY_ENV) or None
+
+    @property
+    def upstream_header(self) -> str | None:
+        """The auth header form for the tools' calls (a template with ``{key}``)."""
+        return self.env.get(TOOLS_UPSTREAM_HEADER_ENV) or None
+
+    @property
+    def reasoning_effort(self) -> str | None:
+        """The thinking/reasoning level the setup's own files set, raw (unchecked)."""
+        reader = _REASONING_EFFORT_READERS.get(self.harness)
+        return reader(self.folder) if reader else None
+
     def describe(self) -> dict[str, Any]:
         """What may be shown and stored: no value of ``.env`` but the model lines."""
         models = self.models
@@ -132,6 +153,102 @@ def read_settings(path: Path) -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
+def _str_or_none(value: Any) -> str | None:
+    """A non-empty string, stripped; None for anything else."""
+    if isinstance(value, str):
+        value = value.strip()
+        if value:
+            return value
+    return None
+
+
+def _str_at(data: Any, *keys: str) -> str | None:
+    """The non-empty string at the nested ``keys`` of ``data``, if any."""
+    for key in keys:
+        if not isinstance(data, Mapping):
+            return None
+        data = data.get(key)
+    return _str_or_none(data)
+
+
+def _opencode_reasoning_effort(data: Mapping[str, Any]) -> str | None:
+    """The reasoning level in one opencode settings dict: top-level, model, or provider."""
+    found = _str_or_none(data.get("reasoningEffort")) or _str_or_none(
+        data.get("reasoning_effort")
+    )
+    if found:
+        return found
+    found = _str_at(data.get("model"), "settings", "reasoningEffort")
+    if found:
+        return found
+    providers = data.get("providers")
+    for provider in providers.values() if isinstance(providers, Mapping) else ():
+        models = provider.get("models") if isinstance(provider, Mapping) else None
+        for model in models.values() if isinstance(models, Mapping) else ():
+            if not isinstance(model, Mapping):
+                continue
+            found = _str_at(model.get("settings"), "reasoningEffort") or _str_at(
+                model.get("capabilities"), "reasoning", "default", "value"
+            )
+            if found:
+                return found
+    return None
+
+
+def _hermes_reasoning_effort(path: Path) -> str | None:
+    """The ``agent.reasoning_effort`` scalar of a Hermes config.yaml, raw."""
+    if not path.is_file():
+        return None
+    text = path.read_text(encoding="utf-8", errors="replace")
+    agent_indent: int | None = None
+    for raw in text.splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        indent = len(raw) - len(raw.lstrip())
+        if agent_indent is None:
+            if line == "agent:":
+                agent_indent = indent
+            continue
+        if indent <= agent_indent:
+            agent_indent = None
+            if line == "agent:":
+                agent_indent = indent
+            continue
+        if line.startswith("reasoning_effort:"):
+            value = line.split(":", 1)[1].strip().strip("'\"")
+            return _str_or_none(value)
+    return None
+
+
+def _opencode_setup_reasoning_effort(folder: Path) -> str | None:
+    """The reasoning level in opencode.json or opencode.jsonc, if either names one."""
+    for name in ("opencode.json", "opencode.jsonc"):
+        effort = _opencode_reasoning_effort(read_settings(folder / name))
+        if effort:
+            return effort
+    return None
+
+
+def _pi_setup_reasoning_effort(folder: Path) -> str | None:
+    """The ``defaultThinkingLevel`` of a Pi settings.json, raw."""
+    data = read_settings(folder / "settings.json")
+    return _str_or_none(data.get("defaultThinkingLevel"))
+
+
+def _hermes_setup_reasoning_effort(folder: Path) -> str | None:
+    """The ``agent.reasoning_effort`` scalar of a Hermes config.yaml, raw."""
+    return _hermes_reasoning_effort(folder / "config.yaml")
+
+
+#: Each harness reads its reasoning effort from its own files.
+_REASONING_EFFORT_READERS: dict[str, Callable[[Path], str | None]] = {
+    "opencode": _opencode_setup_reasoning_effort,
+    "pi": _pi_setup_reasoning_effort,
+    "hermes": _hermes_setup_reasoning_effort,
+}
+
+
 def _front_matter(path: Path) -> dict[str, str]:
     """The plain ``name: value`` lines at the top of a markdown file."""
     text = path.read_text(encoding="utf-8", errors="replace")
@@ -169,15 +286,28 @@ def _opencode_agents(folder: Path) -> tuple[dict[str, str | None], list[str]]:
     return helpers, others
 
 
+def _pi_agents(folder: Path) -> tuple[dict[str, str | None], list[str]]:
+    """The setup's helpers from the Pi agents' frontmatter, and no other agents."""
+    files = sorted((folder / "agents").glob("*.md"))
+    return {p.stem: _front_matter(p).get("model") for p in files}, []
+
+
+def _hermes_agents(folder: Path) -> tuple[dict[str, str | None], list[str]]:
+    """Hermes gives all its helpers one model, from its line in ``.env``."""
+    return {_HERMES_HELPERS: None}, []
+
+
+#: Each harness reads its helpers and other agents from its own files.
+_AGENT_READERS: dict[str, Callable[[Path], tuple[dict[str, str | None], list[str]]]] = {
+    "opencode": _opencode_agents,
+    "pi": _pi_agents,
+    "hermes": _hermes_agents,
+}
+
+
 def _agents(folder: Path, harness: str) -> tuple[dict[str, str | None], list[str]]:
-    if harness == "opencode":
-        return _opencode_agents(folder)
-    if harness == "pi":
-        files = sorted((folder / "agents").glob("*.md"))
-        return {p.stem: _front_matter(p).get("model") for p in files}, []
-    if harness == "hermes":
-        return {_HERMES_HELPERS: None}, []
-    return {}, []
+    reader = _AGENT_READERS.get(harness)
+    return reader(folder) if reader else ({}, [])
 
 
 def harness_folders(setup_dir: Path) -> list[Path]:
@@ -252,6 +382,12 @@ class SetupInUse:
     image: str
     #: The server outside the container its tools need, as the person wrote it.
     upstream: str | None = None
+    #: The tools upstream's key and auth-header form (``{key}`` placeholder).
+    #: Host/sidecar only — never in the fingerprint or the worker container.
+    upstream_key: str | None = field(default=None, repr=False)
+    upstream_header: str | None = field(default=None, repr=False)
+    #: The thinking/reasoning level the setup's own files set, raw (unchecked).
+    reasoning_effort: str | None = None
 
     def identity(
         self, *, agents: Mapping[str, str], cards: list[dict[str, Any]]
@@ -259,6 +395,8 @@ class SetupInUse:
         """What the run's fingerprint says about it: the files, and who runs on what.
 
         Not its name: the same tools in a folder of another name are the same tools.
+        Not the tools' key or header template either: only the server's public
+        address enters, never a secret or the auth form.
         """
         return {
             "digest": self.digest,

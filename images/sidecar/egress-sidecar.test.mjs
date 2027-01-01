@@ -108,7 +108,14 @@ test("(c) a scanned port with no session header still cannot forge 'unknown'", a
 });
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
-const EMPTY = { BENCH_UPSTREAMS: "", BENCH_TOOLS_UPSTREAM: "", BENCH_INGRESS_CELL_HOST: "", BENCH_INGRESS_PORT: "" };
+const EMPTY = {
+  BENCH_UPSTREAMS: "",
+  BENCH_TOOLS_UPSTREAM: "",
+  BENCH_TOOLS_UPSTREAM_KEY: "",
+  BENCH_TOOLS_UPSTREAM_HEADER: "",
+  BENCH_INGRESS_CELL_HOST: "",
+  BENCH_INGRESS_PORT: "",
+};
 const routes = (...list) => JSON.stringify(list);
 
 /** The sidecar's map as a run would get it, from a process of its own. */
@@ -211,6 +218,110 @@ test("(l) path, INJECTED key and Host reach the endpoint", async () => {
 test("(l2) an upstream with NO key leaves the worker's authorization untouched", async () => {
   const { got } = await probeAuthorization({ scan: true }, "Bearer worker-key");
   assert.equal(got.key, "Bearer worker-key");
+});
+
+/** Boot a stub tools upstream, build the sidecar map from env pointing the tools
+ *  route (4560) at it, and drive one request through that route's row. */
+async function probeTools(env, clientAuthorization) {
+  let got = null;
+  const upstream = http.createServer((req, res) => {
+    got = { url: req.url, key: req.headers.authorization, host: req.headers.host, headers: req.headers };
+    res.end("{}");
+  });
+  await new Promise((r) => upstream.listen(0, "127.0.0.1", r));
+  const origin = `http://127.0.0.1:${upstream.address().port}`;
+  const map = await mapWith({
+    BENCH_UPSTREAMS: routes({ port: 4545, origin: "http://h:1" }),
+    BENCH_TOOLS_UPSTREAM: origin,
+    ...env,
+  });
+  const proxy = await listen(0, map[4560]);
+  try {
+    await new Promise((resolve, reject) => {
+      const req = http.request(
+        {
+          host: "127.0.0.1",
+          port: proxy.address().port,
+          method: "POST",
+          path: "/api/v1/chat/completions",
+          headers: clientAuthorization === undefined ? {} : { authorization: clientAuthorization },
+        },
+        (res) => res.resume().on("end", resolve),
+      );
+      req.on("error", reject);
+      req.end("{}");
+    });
+    return { got, row: map[4560] };
+  } finally {
+    proxy.close();
+    upstream.close();
+  }
+}
+
+test("(m) the tools route attaches BENCH_TOOLS_UPSTREAM_KEY as Authorization: Bearer", async () => {
+  const { got, row } = await probeTools(
+    { BENCH_TOOLS_UPSTREAM_KEY: "tools-key-bearer" },
+    "Bearer worker-placeholder",
+  );
+  assert.equal(got.key, "Bearer tools-key-bearer");
+  assert.equal(row.headerTemplate, "Authorization: Bearer {key}");
+});
+
+test("(n) BENCH_TOOLS_UPSTREAM_HEADER overrides the tools route's auth header template", async () => {
+  const { got } = await probeTools(
+    {
+      BENCH_TOOLS_UPSTREAM_KEY: "tools-key-token",
+      BENCH_TOOLS_UPSTREAM_HEADER: "Authorization: Token {key}",
+    },
+    "Bearer worker-placeholder",
+  );
+  assert.equal(got.key, "Token tools-key-token");
+});
+
+test("(n2) X-API-Key: {key} template (Hermes mem0 form) injects the key as x-api-key", async () => {
+  const canary = "mem0-canary-key";
+  const { got, row } = await probeTools(
+    {
+      BENCH_TOOLS_UPSTREAM_KEY: canary,
+      BENCH_TOOLS_UPSTREAM_HEADER: "X-API-Key: {key}",
+    },
+    "Bearer worker-placeholder",
+  );
+  assert.equal(row.headerTemplate, "X-API-Key: {key}");
+  assert.equal(got.headers["x-api-key"], canary);
+  // The key must never be echoed to the sidecar's own stderr.
+  const broken = await refusal({
+    BENCH_UPSTREAMS: '[{"port": 4545, "key": "never-shown"',
+    BENCH_TOOLS_UPSTREAM: "http://h:1",
+    BENCH_TOOLS_UPSTREAM_KEY: canary,
+    BENCH_TOOLS_UPSTREAM_HEADER: "X-API-Key: {key}",
+  });
+  assert.doesNotMatch(broken, new RegExp(canary));
+});
+
+test("(o) the tools key never appears in the sidecar's own stderr", async () => {
+  const secret = "tools-key-never-shown";
+  const broken = await refusal({
+    BENCH_UPSTREAMS: '[{"port": 4545, "key": "never-shown"',
+    BENCH_TOOLS_UPSTREAM: "http://h:1",
+    BENCH_TOOLS_UPSTREAM_KEY: secret,
+    BENCH_TOOLS_UPSTREAM_HEADER: "Authorization: Token {key}",
+  });
+  assert.match(broken, /BENCH_UPSTREAMS is not valid JSON/);
+  assert.doesNotMatch(broken, new RegExp(secret));
+  const noModel = await refusal({
+    BENCH_TOOLS_UPSTREAM: "http://h:1",
+    BENCH_TOOLS_UPSTREAM_KEY: secret,
+  });
+  assert.match(noModel, /names no model route/);
+  assert.doesNotMatch(noModel, new RegExp(secret));
+});
+
+test("(p) tools route with NO key forwards the client's Authorization untouched", async () => {
+  const { got, row } = await probeTools({}, "Bearer worker-key");
+  assert.equal(got.key, "Bearer worker-key");
+  assert.equal(row.key, undefined);
+  assert.equal(row.headerTemplate, undefined);
 });
 
 test("(g) without a setup that names a server, there is no such route", async () => {

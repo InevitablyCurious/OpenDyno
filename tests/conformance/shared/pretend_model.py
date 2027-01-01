@@ -76,30 +76,60 @@ def conversation_key(body: dict[str, Any], session_header: str | None) -> str | 
     return header or None
 
 
+def _clamp_detail_count(value: Any, limit: int) -> int:
+    """Clamp a detail token count (cached/reasoning) to ``[0, limit]``."""
+    try:
+        count = int(value or 0)
+    except (TypeError, ValueError):
+        count = 0
+    return max(0, min(count, limit))
+
+
 def _normalise_usage(raw: dict[str, Any] | None) -> dict[str, Any]:
     """Build an OpenAI ``usage`` object from the script's convenience keys.
 
-    ``prompt_tokens`` / ``completion_tokens`` / ``cached_tokens`` are the
-    script surface; ``cached_tokens`` becomes
-    ``prompt_tokens_details.cached_tokens`` (the OpenAI-compatible provider
-    reads the cached count from there). ``total_tokens`` defaults to
-    prompt + completion, as OpenAI does. Raw keys already present pass through.
+    ``prompt_tokens`` / ``completion_tokens`` / ``cached_tokens`` /
+    ``reasoning_tokens`` are the script surface; ``cached_tokens`` becomes
+    ``prompt_tokens_details.cached_tokens`` and ``reasoning_tokens`` becomes
+    ``completion_tokens_details.reasoning_tokens`` (the OpenAI-compatible
+    provider reads those counts from the detail objects). A step that supplies
+    token counts without them still emits zero-valued detail objects, the wire
+    shape providers send on every call. ``total_tokens`` defaults to
+    prompt + completion, as OpenAI does; detail counts are clamped to
+    ``[0, prompt_tokens]`` / ``[0, completion_tokens]``. Raw keys already
+    present pass through.
     """
     raw = dict(raw or {})
     cached = raw.pop("cached_tokens", None)
+    reasoning = raw.pop("reasoning_tokens", None)
     prompt = int(raw.get("prompt_tokens", 0) or 0)
     completion = int(raw.get("completion_tokens", 0) or 0)
+    supplied_counts = "prompt_tokens" in raw or "completion_tokens" in raw
+    raw.pop("prompt_tokens", None)
+    raw.pop("completion_tokens", None)
     usage: dict[str, Any] = {
         "prompt_tokens": prompt,
         "completion_tokens": completion,
         "total_tokens": int(raw.pop("total_tokens", prompt + completion) or 0),
     }
-    details = raw.pop("prompt_tokens_details", None)
-    if cached is not None or isinstance(details, dict):
-        merged = dict(details or {})
-        if cached is not None:
-            merged["cached_tokens"] = int(cached)
+    prompt_details = raw.pop("prompt_tokens_details", None)
+    if cached is not None or isinstance(prompt_details, dict):
+        merged = dict(prompt_details or {})
+        cached_value = cached if cached is not None else merged.get("cached_tokens")
+        merged["cached_tokens"] = _clamp_detail_count(cached_value, prompt)
         usage["prompt_tokens_details"] = merged
+    elif supplied_counts:
+        usage["prompt_tokens_details"] = {"cached_tokens": 0}
+    completion_details = raw.pop("completion_tokens_details", None)
+    if reasoning is not None or isinstance(completion_details, dict):
+        merged = dict(completion_details or {})
+        reasoning_value = (
+            reasoning if reasoning is not None else merged.get("reasoning_tokens")
+        )
+        merged["reasoning_tokens"] = _clamp_detail_count(reasoning_value, completion)
+        usage["completion_tokens_details"] = merged
+    elif supplied_counts:
+        usage["completion_tokens_details"] = {"reasoning_tokens": 0}
     for key, value in raw.items():
         usage[key] = value
     return usage

@@ -11,6 +11,13 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+#: A harness identifier compared to a quoted string literal, in either order and
+#: with any operator/quote form (``==``/``!=``/``===``/``!==``, ``"`` or ``'``).
+HARNESS_NAME_COMPARE = re.compile(
+    r"(?<![A-Za-z0-9])harness(?:_name|Name)?\s*(?:===|!==|==|!=)\s*(?:\"[^\"\n]*\"|'[^'\n]*')"
+    r"|(?:\"[^\"\n]*\"|'[^'\n]*')\s*(?:===|!==|==|!=)\s*(?<![A-Za-z0-9])harness(?:_name|Name)?(?![A-Za-z0-9])"
+)
+
 
 def test_tool_choice_required_guard_absent_in_harness_llm_sources() -> None:
     repo_root = Path(__file__).resolve().parents[1]
@@ -119,3 +126,21 @@ def test_agents_md_written_after_seed() -> None:
         "the seeded AGENTS.md must NOT name the model back to itself; it is a "
         "tell that the session is being driven, and nothing reads it."
     )
+
+
+def test_challenge_bootstrap_dispatches_on_spec_not_harness_name() -> None:
+    """bootstrap asks the factory for its cell spec, never branches on the name.
+
+    The Hermes restore-home decision moved into harness_factory's per-harness
+    DockerCellSpec (`hermes_home_restore`). Guard the source: no harness
+    identifier may be compared against a quoted string literal (any operator or
+    quote form), and the factory lookup must still be present.
+    """
+    repo_root = Path(__file__).resolve().parents[1]
+    payload = (
+        repo_root / "harness" / "adapters" / "challenge" / "bootstrap.py"
+    ).read_text(encoding="utf-8")
+    assert not HARNESS_NAME_COMPARE.search(payload), (
+        "harness-name comparison literal in harness/adapters/challenge/bootstrap.py"
+    )
+    assert "docker_cell_spec(" in payload

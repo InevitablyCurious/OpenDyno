@@ -24,7 +24,7 @@ export function describe() {
 export async function readCell(ctx) {
   const cell = ctx.cell;
   if (!cell.running) return { ok: false, reason: "this cell is not running" };
-  if ((await cellHelperView(ctx.runsRoot, cell.run_dir, cell.sequence_index)) === "none") {
+  if ((await cellHelperView(ctx.runsRoot, cell.run_dir, cell.sequence_index)) !== "screen") {
     return { ok: false, reason: "this harness has no screen — there is no opencode serve to read tokens from" };
   }
   const base = await cellServeUrl(ctx.runsRoot, cell.run_dir, cell.sequence_index);

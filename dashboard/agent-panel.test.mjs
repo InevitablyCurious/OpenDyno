@@ -45,6 +45,38 @@ test("without a results row the line still names no wrong harness", () => {
   assert.match(html, /<p class="note">This harness has no screen to show<\/p>/);
 });
 
+// A Hermes cell: text/rows only (helper_view "text"), never a screen to mirror.
+const textBoard = (over = {}) => ({
+  runs: { list: [card] },
+  live: { helper_view: "text", screen: false },
+  tui: {
+    screen: false,
+    helper_view: "text",
+    reason: "this harness has no screen to mirror — its live events, helpers and results come through the board",
+    frame: null,
+    cell: CELL,
+  },
+  results: [{ run: CELL, harness: "hermes@1.0.0" }],
+  ...over,
+});
+
+test("a text-only harness (Hermes) shows one plain line, never a screen mirror", () => {
+  const html = renderTuiBody(textBoard());
+  assert.match(html, /<p class="note">Hermes has no screen to show<\/p>/);
+  assert.ok(!html.includes("tui-term"), "no terminal host to xterm into");
+});
+
+test("a raw helper_view 'text' is no-screen even without the derived screen flag", () => {
+  const html = renderTuiBody({
+    runs: { list: [card] },
+    live: { helper_view: "text" },
+    tui: { helper_view: "text", status: "live", frame: FRAME },
+    results: [{ run: CELL, harness: "hermes@1.0.0" }],
+  });
+  assert.match(html, /<p class="note">Hermes has no screen to show<\/p>/);
+  assert.ok(!html.includes("tui-term"));
+});
+
 test("a harness with a screen keeps the mirror and its status word", () => {
   const board = {
     runs: { list: [card] },

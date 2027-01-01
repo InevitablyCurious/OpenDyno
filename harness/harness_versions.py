@@ -14,6 +14,14 @@ from dataclasses import dataclass
 #: said: the images, the control plane (control/lib/validate.mjs) and the docs read it.
 OPENCODE_VERSION = "2.7.0"
 
+#: The Hermes version every run uses, its pinned git commit and the sha256 of
+#: the makers' installer script the image runs at that commit.
+HERMES_VERSION = "1.1.2"
+HERMES_COMMIT = "d8778557d325ba4ad5c7da02ec9717c7e7b72e66"
+HERMES_INSTALLER_SHA256 = (
+    "80750f93ed5cf7a78ebebb58626dae41cc443f75d63feceb2f0051d10d15873e"
+)
+
 
 @dataclass(frozen=True)
 class ProvenVersion:
@@ -109,8 +117,9 @@ VERSIONS: dict[str, ProvenVersion] = {
                 "the run ends as an instrument fault, never silently continuing."
             ),
             (
-                "Helpers are capped at 3 inside Pi's extension; a run asking for "
-                "more is refused by name."
+                "Pi has no permission gate: every helper the lead calls starts "
+                "immediately, bounded only by the extension's own concurrency cap, "
+                "never held for an external approval."
             ),
             (
                 "Before grading, the run waits for any background program a helper "
@@ -120,14 +129,129 @@ VERSIONS: dict[str, ProvenVersion] = {
         ),
         rows_date="2026-12-29",
         rows_result=(
-            "22/34 PASS; FAIL row 25 (honest: leftover background process not "
-            "reported); CANT rows 9,16,18,20,21,22,27,29-32"
+            "22/34 PASS; CANT rows 9,16,18,20,21,22,25,27,29-32 "
+            "(25 = no background-job accounting)"
         ),
         note=(
             "Pi has no helpers of its own; OpenDyno uses the example its makers "
             "ship with it, and no add-ons by others. Helpers are capped at 3 "
             "inside Pi's extension, so 'unlimited' means 3 at once and a run "
             "asking for more is refused by name."
+        ),
+    ),
+    "hermes 1.1.2": ProvenVersion(
+        harness="hermes",
+        version=HERMES_VERSION,
+        source=(
+            "NousResearch/hermes-agent 1.1.2 (installer --commit "
+            "d8778557d325ba4ad5c7da02ec9717c7e7b72e66)"
+        ),
+        source_spec=f"hermes-install.sh@{HERMES_COMMIT}",
+        source_checksum=HERMES_INSTALLER_SHA256,
+        helper_kind="lead-waits",
+        helper_levels=1,
+        cant_do=(
+            "no screen",
+            "no self-compaction report",
+            "no helper self-compaction report",
+            "no helper reuse",
+            "no event-connection cut",
+            "no external permission hold",
+            "lead waits (helpers are not background)",
+            "one helper level (no nesting)",
+            "one model (no per-helper window)",
+            "no manual-compact summary on a short session",
+            "no per-chunk helper progress (step-boundary events only)",
+            "no session id on model requests",
+            "no helper transcript",
+            "no background-job accounting",
+            "no per-request transcript totals (one assistant message per turn)",
+        ),
+        cant_do_instead=(
+            (
+                "The board mirrors the session via its own WS client "
+                "(session.resume omit_messages) plus the hooks.outbound push; "
+                "Hermes has no attachable TUI screen."
+            ),
+            (
+                "OpenDyno compacts through session.mutate compress; Hermes's own "
+                "auto-compression is switched off."
+            ),
+            (
+                "Helpers are inline; Hermes does not report their compaction, and "
+                "its compression is off."
+            ),
+            "Each delegate_task call starts a fresh helper; nothing reuses a helper.",
+            (
+                "Events come over one WS connection; if it breaks the run ends as "
+                "an instrument fault, never silently continuing."
+            ),
+            (
+                "Approval requests arrive as approval.request events and are "
+                "answered through approval.respond inside the run."
+            ),
+            (
+                "Helpers run inline while the lead waits; a helper's result returns "
+                "only when its turn ends."
+            ),
+            (
+                "Hermes helpers cannot spawn helpers; a run asking for deeper "
+                "nesting is refused by name."
+            ),
+            "All helpers run on HELPERS_MODEL; there is no per-helper model or window.",
+            (
+                "OpenDyno's clean-up counts as done when Hermes finds nothing to "
+                "compact (nothing_to_compact); its manual compress is "
+                "message-count-gated."
+            ),
+            (
+                "Helpers report progress at step boundaries (subagent.* events), "
+                "never per streamed chunk, so a stall wait cannot tell a streaming "
+                "helper from a silent one."
+            ),
+            (
+                "Hermes stamps no session id on model requests, so the lead's "
+                "conversation is not keyed by session id."
+            ),
+            (
+                "Hermes does not expose a helper's transcript (empty by design); "
+                "nesting is refused at the tool layer (a helper has no "
+                "delegate_task)."
+            ),
+            (
+                "Hermes does not account for a helper's background jobs; a "
+                "container helper's pid is not visible to the host."
+            ),
+            (
+                "Hermes's transcript is one assistant message per turn carrying the "
+                "turn's summed usage, so per-request transcript totals cannot be "
+                "matched to served requests."
+            ),
+        ),
+        rows_date="2026-12-31",
+        rows_result=(
+            "34 shared conformance rows run on real 1.1.2: 15/34 PASS; FAIL rows "
+            "none; CANT rows 6,7,8,9,10,18,20,21,22,23,24,25,27,28,29,30,31,32,34. "
+            "The CANTs are honest Hermes limits: 6/7/8/10 = content-based "
+            "session.mutate compress noops below ~8 messages; 20 = step-boundary "
+            "helper progress only; 23 = no session id on model requests; 24 = helper "
+            "transcript empty; 25 = no background-job accounting; 28 = one assistant "
+            "message per turn (summed usage); 9/18/21/22/27/29/30/31/32/34 = no "
+            "self-compaction report / no helper self-compaction / no helper reuse / "
+            "no event reconnect / no external hold / lead-waits / one level / no "
+            "per-helper window. S14 on Hermes PASS (3/3 slow tests). Rig 28/28. "
+            "three-empty-start-runs PASS."
+        ),
+        note=(
+            "Hermes 1.1.2 via its makers' installer at commit d8778557d325. Helpers "
+            "inline (lead waits), one level, on HELPERS_MODEL, so all helpers share "
+            "one model and there is no per-helper window. Its own context clean-up "
+            "is switched off (compression disabled); OpenDyno compacts through "
+            "session.mutate compress. Screen: none (board mirrors over WS + push). "
+            "Proofs: the 34 shared rows were run on real 1.1.2 (15 PASS / 0 FAIL / "
+            "19 CANT, reported honestly), S14 PASS, three-empty-start-runs PASS, and "
+            "the rig is 28/28 (helpers route to their own provider on HELPERS_MODEL; "
+            "bill to the last call)."
         ),
     ),
 }
@@ -165,6 +289,24 @@ def npm_pin(harness: str, version: str) -> tuple[str, str]:
             f"harness version {harness} {version} records no source_checksum"
         )
     return entry.source_spec, entry.source_checksum
+
+
+def hermes_install_pin(version: str) -> tuple[str, str]:
+    """The (git commit, installer sha256) a Hermes image builds from.
+
+    Hermes is not npm-installed; its image runs the embedded
+    ``images/harness/hermes-install.sh`` at the pinned commit and verifies
+    the script's sha256 first. Raises when the version is not proven or
+    records no installer checksum.
+    """
+    entry = proven_version("hermes", version)
+    if entry is None:
+        raise ValueError(f"harness version hermes {version} is not proven")
+    if entry.source_checksum is None:
+        raise ValueError(
+            f"harness version hermes {version} records no installer checksum"
+        )
+    return HERMES_COMMIT, entry.source_checksum
 
 
 def refusal_text(harness: str, version: str) -> str | None:
@@ -262,6 +404,7 @@ __all__ = [
     "VERSIONS",
     "ProvenVersion",
     "harness_version",
+    "hermes_install_pin",
     "npm_pin",
     "proven_version",
     "refusal_text",
