@@ -18,7 +18,11 @@
 // (agent-events.mjs readAgentEvents) separates them.
 //
 // The ring's `connected` is the union: connected when any cell's feed is. With
-// nothing running it is not connected and says so.
+// nothing running it is not connected and says so. While a cell IS running,
+// `connected` goes false only when a feed actually faulted (its status carries
+// a reason): a harness with no serve (Hermes/Pi) and the first seconds before
+// serve_url/password are written have no feed yet — that is "no fault yet",
+// never a disconnect.
 
 import { readRunState, cellServeUrl, cellServePassword } from "./runstate.mjs";
 import { subscribe } from "./events.mjs";
@@ -52,13 +56,26 @@ export function createCellFeeds({ ring, listRunning, serveUrlFor, servePasswordF
       ring.connected_at = Math.min(...live.map((s) => s.connected_at ?? Date.now()));
       return;
     }
-    ring.connected = false;
+    // Only a real fault (a feed that errored/disconnected; subscribe sets
+    // `reason`) flips the ring to disconnected.
+    const broken = statuses.find((s) => s.reason);
+    if (broken) {
+      ring.connected = false;
+      ring.connected_at = null;
+      ring.reason = broken.reason;
+      return;
+    }
+    if (!running.length) {
+      ring.connected = false;
+      ring.connected_at = null;
+      ring.reason = "no cell is running";
+      return;
+    }
+    // Cells running, feeds absent (no serve yet, or no-serve harness) or not
+    // yet connected with no error: nothing is wrong.
+    ring.connected = true;
     ring.connected_at = null;
-    ring.reason = statuses.length
-      ? (statuses.find((s) => s.reason)?.reason ?? "event feed connecting")
-      : running.length
-        ? "a cell is running with no event feed (this harness has no opencode serve to subscribe to)"
-        : "no cell is running";
+    ring.reason = null;
   }
 
   async function reconcile() {

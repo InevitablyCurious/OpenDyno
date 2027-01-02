@@ -54,7 +54,7 @@ export function helperWorked(h, upTo) {
 const pct = (n) => (typeof n === "number" ? `${Math.round(n)}%` : "");
 
 /** Everything it read and wrote, or "" while nobody has said. */
-function used(h) {
+export function used(h) {
   const { turns: _, cost_usd: __, ...kinds } = h.tokens ?? {};
   const all = Object.values(kinds).reduce((sum, n) => sum + (n ?? 0), 0);
   return all ? `${tok(all)} tokens` : "";

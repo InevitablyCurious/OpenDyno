@@ -11,6 +11,7 @@ import { EventRing } from "./events.mjs";
 import { startCellFeeds } from "./cell-feeds.mjs";
 import { createAgentEventSink } from "./agent-events.mjs";
 import { TuiMirror } from "./tui.mjs";
+import { reapStaleMirrorHomes } from "./screens.mjs";
 // The run ledger's startup hydrate: re-adopts the cells launched before a
 // restart from their durable records (cell-registry.mjs).
 import { initLedger } from "./run-ledger.mjs";
@@ -86,6 +87,9 @@ export function initState() {
   // FIRST: bind the run ledger to its durable store and hydrate the live
   // slots from disk, before anything reads the ledger.
   initLedger(RUNS_ROOT);
+  // Reap throwaway mirror homes a previous control left behind after an
+  // abrupt death (no exit hook ran), before any new capture creates one.
+  reapStaleMirrorHomes();
   ring.sink = agentSink;
   persistTimer = setInterval(() => { void agentSink.flush(); }, 1000);
   persistTimer.unref?.();

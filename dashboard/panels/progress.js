@@ -162,7 +162,7 @@ export function sentence(m) {
   }
   if (m.waiting) return { pill: t.waiting_for === "service" ? "Model's service is off" : "Waiting on you", words: at };
   if (m.stalled) return { tone: "bad", words: ["No sign of life", at && `in ${at}`].filter(Boolean).join(" ") };
-  if (m.reviewing) return { pill: "Reviewing", words: at };
+  if (m.reviewing) return { pill: "Learning", words: at };
   if (!at) return { tone: "off", words: "Starting" };
   if (m.grading) return { tone: "grade", words: `Checking ${at}` };
   if (!t.open && m.blocks.at(-1).passed) return { tone: "pass", words: `Passed ${at}` };
@@ -335,7 +335,7 @@ function absence(view) {
   if (view.run_view?.state === "failed") return "This run could not be read";
   // The board and the control plane are refreshed separately (☰ REFRESH).
   if (Array.isArray(view.cell_sources) && !view.cell_sources.some((s) => s.id === "timeline")) return "Refresh the control plane to see this";
-  return view.run?.state === "running" ? "Starting" : "This run left no record";
+  return view.run?.state === "running" || view.active_live ? "Starting" : "This run left no record";
 }
 
 let model = null; // what is on screen; the pointer reads it

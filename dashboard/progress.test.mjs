@@ -96,12 +96,12 @@ test("PROGRESS: the line of words, for every way a run can stand", () => {
 test("PROGRESS: a review in progress is said in a pill, over the phase's own words", () => {
   const m = progressModel(view(small({ reviewing: true })), NOW);
   assert.equal(m.reviewing, true);
-  assert.deepEqual(sentence(m), { pill: "Reviewing", words: "phase 2 of 14" });
+  assert.deepEqual(sentence(m), { pill: "Learning", words: "phase 2 of 14" });
   const off = progressModel(view(small()), NOW);
   assert.equal(off.reviewing, false);
   assert.equal("pill" in sentence(off), false, "no pill when no review is running");
   assert.equal(progressModel(view(small())).reviewing, false, "an unsaid review flag is not reviewing");
-  assert.match(html(small({ reviewing: true })), /<b class="prog-pill">Reviewing<\/b><span>phase 2 of 14<\/span>/);
+  assert.match(html(small({ reviewing: true })), /<b class="prog-pill">Learning<\/b><span>phase 2 of 14<\/span>/);
 });
 
 test("PROGRESS: the arrow says which way the failing checks went since the phase's first try", () => {
@@ -125,6 +125,10 @@ test("PROGRESS: with no picture it says why, in a few words", () => {
   assert.equal(say({ runs: { list: [] } }), "No run yet");
   assert.equal(say(view(null, "running")), "Starting");
   assert.equal(say(view(null, "complete")), "This run left no record");
+  // A live card is a just-started run even while its control-plane state is
+  // still null and its timeline has no line yet.
+  assert.equal(say(view(null, null, { active_live: true })), "Starting");
+  assert.equal(say(view(null, "complete", { active_live: false })), "This run left no record");
   assert.equal(say(view(null, null, { run_view: { state: "loading" } })), "Loading this run");
   assert.equal(say(view(undefined, "complete", { cell_sources: [{ id: "cost" }] })), "Refresh the control plane to see this");
 });
@@ -223,6 +227,12 @@ test("PROGRESS gets the selected run's own timeline, never another's", () => {
   const b = { runs: { list: [card] }, by_cell: { "1/m::0": { timeline: REAL, sources: [] } } };
   assert.equal(cellView(b).timeline, REAL);
   assert.equal(cellView({ ...b, by_cell: {} }).timeline, null);
+});
+
+test("cellView exposes the active card's liveness for PROGRESS to say Starting", () => {
+  assert.equal(cellView({ runs: { list: [{ status: "live" }] } }).active_live, true);
+  assert.equal(cellView({ runs: { list: [{ status: "scored" }] } }).active_live, false);
+  assert.equal(cellView({ runs: { list: [] } }).active_live, false);
 });
 
 test("FIT: the row under PROGRESS takes what the window has left, within reason", () => {

@@ -12,6 +12,7 @@
 // helpers live in ./live/*.js and are re-exported from here.
 
 import { esc, nul } from "../board.js";
+import { fmtClock } from "./clock.js";
 import {
   toggleFacet,
   clearFacet,
@@ -303,7 +304,7 @@ export function evBody(e) {
 // rebuild keeps expansions.
 export function evRow(e, isNew, open) {
   const expanded = open === undefined ? e.seq === expandedSeq : open;
-  const t = e.at ? new Date(e.at).toLocaleTimeString("en-GB", { hour12: false }) : "";
+  const t = e.at ? fmtClock(e.at) : "";
   return `
     <div class="evrow ${esc(e.kind)}${isNew ? " fresh" : ""}${expanded ? " open" : ""}" data-seq="${esc(String(e.seq ?? ""))}" role="button" tabindex="0" aria-expanded="${expanded}">
       <span class="evt">${esc(t)}</span>
@@ -430,7 +431,7 @@ export function paintBackend() {
 /** One backend row. Every row expands to its full record. */
 export function bRow(r, opts = {}) {
   const { children = [], open = false, groupKey = null } = opts;
-  const t = r?.ts ? new Date(r.ts).toLocaleTimeString("en-GB", { hour12: false }) : "";
+  const t = r?.ts ? fmtClock(r.ts) : "";
   // The notice's event name, else the record's kind.
   const label = r?.event ?? r?.kind ?? "";
   const detail =

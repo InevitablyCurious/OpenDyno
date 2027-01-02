@@ -121,31 +121,40 @@ end.
 > app" to `cell.serve_url`. (And `attempt.end`'s `told`/`withheld`/`unevaluated`
 > are the three repair counts; the board surfaces only `withheld`.)
 
-> **A Pi cell has no opencode serve and no screen.** Pi's lead runs over one RPC
-> stdio stream inside the cell (`harness/adapters/pi_harness.py`), not an
-> `opencode --server` endpoint, so a Pi cell's `cell.start` carries no
-> `serve_url` or `serve_host_port`. The start's harness data says
-> `helper_view: "none"`: there is no screen to mirror and no opencode event feed
-> to subscribe to. The live records in `live.jsonl` are written by the harness
-> itself (`harness/live_stream.py`) for all three harnesses, so a Pi cell still has
-> its phases, gates, helpers, compactions, heartbeat and end there — and those
-> are what the board shows for it. Per-helper context flows through the same
-> `helper` records as opencode: each carries the helper's `used` and `size`,
-> folded by the board's timeline. The run's neutral agent-event transcript
-> (`agent-events.jsonl`) is fed two ways: control folds an opencode cell's
-> `/api/event` subscription into it (`control/cell-feeds.mjs`), while for a Pi
-> cell — which has no such subscription — the harness reads Pi's RPC stream
-> host-side and appends the same neutral BoardEvent rows itself
-> (`harness/agent_events.py`): the lead's `session.step.started` and
-> `session.step.ended` rows carrying `context: {sent, used}` for the PROGRESS
-> context curve, and `session.tool.called`/`session.tool.success`/
-> `session.tool.failed` and `session.reasoning.delta` rows for the agent-event
-> feed. The control data keeps saying there is no screen: `/api/tui` answers
-> `screen: false`, `helper_view: "none"`, and says the harness has no screen to
-> mirror (never that the serve address is merely unpublished); `cell-feeds`
-> says a cell is running with no opencode event feed to subscribe to rather
-> than "no cell is running"; and the board's `live` section carries
-> `helper_view` and a derived `screen` boolean.
+> **A Pi cell has no opencode serve — its screen is control's read-along, not the
+> harness's.** Pi's lead runs over one RPC stdio stream inside the cell
+> (`harness/adapters/pi_harness.py`), not an `opencode --server` endpoint, so a
+> Pi cell's `cell.start` carries no `serve_url` or `serve_host_port`. The start's
+> harness data says `helper_view: "none"` — the harness has no native screen
+> surface and no opencode event feed to subscribe to. The live records in
+> `live.jsonl` are written by the harness itself (`harness/live_stream.py`) for
+> all three harnesses, so a Pi cell still has its phases, gates, helpers,
+> compactions, heartbeat and end there — and those are what the board shows for
+> it. Per-helper context flows through the same `helper` records as opencode:
+> each carries the helper's `used` and `size`, folded by the board's timeline.
+> The run's neutral agent-event transcript (`agent-events.jsonl`) is fed two
+> ways: control folds an opencode cell's `/api/event` subscription into it
+> (`control/cell-feeds.mjs`), while for a Pi cell — which has no such
+> subscription — the harness reads Pi's RPC stream host-side and appends the
+> same neutral BoardEvent rows itself (`harness/agent_events.py`): the lead's
+> `session.step.started` and `session.step.ended` rows carrying
+> `context: {sent, used}` for the PROGRESS context curve, and
+> `session.tool.called`/`session.tool.success`/`session.tool.failed` and
+> `session.reasoning.delta` rows for the agent-event feed.
+>
+> **A screen for a no-screen harness is control's, decided in one module.**
+> `control/screens.mjs` answers, for every harness and agent, a `mode` — `screen`,
+> `text` or `none`. A Pi lead reads along on a private copy of its session file
+> inside the cell (opened with the full `pi-coding-agent` bundle path, a private
+> models.json at a dead baseUrl and `PI_OFFLINE=1`, so it makes zero model
+> requests and never writes the run's file); a Pi helper has no session file, so
+> its steps are shown as text from the lead session's recorded
+> `toolResult.details.results[].messages[]`. `/api/tui` answers a `mode` and the
+> board renders on `mode` alone — the old `helper_view === "screen"` gate is
+> gone; `harness` and `helper_view` still ride the wire as facts but nothing
+> branches on them. `cell-feeds` no longer flags a running no-serve cell as
+> disconnected: a harness with no opencode serve is "no fault yet", and
+> `connected` goes false only when a feed actually faulted.
 
 > **`pause.start`/`pause.end` are the operator pause.** The `round` and `final`
 > kinds are the dev-mode pause-after-grade (WO-PAUSE-AFTER-GRADE): `round` fires
@@ -175,7 +184,7 @@ out of whatever was within reach:
 | header status | harness log mtime | silent for whole build phases |
 | Episode ticker | serve event feed | gaps between mapped events; reconnects |
 | `can_start` gate | `ps` scan | cannot tell working from wedged |
-| TUI mirror | `Boolean(this.child)` | the capture's liveness, not the cell's — a dead attach client still holds a child until it exits, and a no-screen cell has no mirror at all |
+| TUI mirror | `Boolean(this.child)` | the capture's liveness, not the cell's — a dead attach client still holds a child until it exits, and a text/none agent has no screen capture to report at all |
 
 All four answer a different question from the one being asked, and the first
 one put `CELL STALLED — SILENT 21:49` in the header of a cell that was mid-turn

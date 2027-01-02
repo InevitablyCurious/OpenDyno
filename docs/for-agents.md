@@ -89,7 +89,7 @@ Only what is different from opencode:
 - **MCP servers** live in `mcp.json` under `{ "mcpServers": { ... } }`, not `mcp.servers`.
 - **How many at once.** Helpers are capped at 3 inside Pi's extension. `unlimited` means that same 3, and a run asking for
   more is refused by name.
-- **The board.** Pi has no screen to mirror; its live events, helpers and results come through the board, not a terminal.
+- **The board.** Pi's lead reads along on a private copy of its session inside the cell (its helpers have no session file, so their steps show as text); its live events, helpers and results come through the board too.
 - **Version.** Pi runs one version, 1.12.0 (opencode is 2.7.0).
 
 ## 8. If their system is Hermes (hermes 1.1.2)
@@ -107,7 +107,8 @@ Only what is different from opencode:
   A service outside goes in `.env` as `UPSTREAM=`
   ([setups.md](setups.md)).
 - **Thinking level.** Set it in `config.yaml` under `agent.reasoning_effort`.
-- **The board.** Hermes has no screen to mirror (`helper_view: "text"`, so helper work shows as text, not a live
-  screen); its live events, helpers and results come through the board, and the board shows a "Reviewing" pill while
-  its background review runs after a turn.
+- **The board.** Hermes's lead and helpers run their screen in the container — the shipped TUI resumed with
+  `HERMES_TUI_RESUME`; a helper's screen is a read-only replay of its finished steps, not a live stream (the shipped
+  gateway refuses `lazy`). Its live events, helpers and results come through the board, and the board shows a
+  "Learning" pill while its background review runs after a turn.
 - **Version.** Hermes runs one version, 1.1.2.

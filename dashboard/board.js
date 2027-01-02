@@ -428,6 +428,9 @@ export function cellView(b) {
   for (const k of ["live", "suite", "timeline"]) view[k] = own?.[k] ?? null;
   view.run = { ...(b?.run ?? {}), ...(own?.run ?? {}) };
   if (active) view.run.model = active.model ?? null;
+  // A live card is a run that is starting, whether or not its control-plane
+  // state has caught up yet — kept off `run.state` so only PROGRESS reads it.
+  view.active_live = active?.status === "live";
   // The cell's transport honesty over the board-wide view.
   view.honesty = { ...(b?.honesty ?? {}), ...(own?.honesty ?? {}) };
   view.cell_sources = own?.sources ?? null;

@@ -83,14 +83,19 @@ With `HARNESS=pi`, OpenDyno compacts at its own threshold. Pi cannot report its 
 carries a warning that the stop after two self-compactions before one grade cannot count them. A `LIMIT` still stops
 the run at the spend line, and the bill comes from Pi's own session record (JSONL), helpers included.
 
-A Pi run has no screen to watch. The start's harness data says `helper_view: "none"`. The board shows a Pi cell
-from its live stream record — its phases, gates, helpers, compactions, heartbeat and end — and has no opencode
-event feed to subscribe to: its agent-event rows and per-step context come from the harness reading Pi's own RPC stream.
+A Pi run's lead reads along on a private copy of its session inside the cell — a screen control opens with a
+private models.json at a dead baseUrl and `PI_OFFLINE=1`, so it makes no model request and never writes the run's
+file; its helpers have no session file, so their steps show as text. The start's harness data still says
+`helper_view: "none"`. The board shows a Pi cell from its live stream record — its phases, gates, helpers,
+compactions, heartbeat and end — and has no opencode event feed to subscribe to: its agent-event rows and per-step
+context come from the harness reading Pi's own RPC stream.
 
 With `HARNESS=hermes`, OpenDyno cleans up at its own threshold through Hermes's own command. Its helpers run inline —
-the lead waits for them — one level deep, all on the one `HELPERS_MODEL`. A Hermes run has no screen to watch either:
-the start's harness data says `helper_view: "text"` — its helper work shows as text and rows, not a live screen — and
-the board shows it from its live stream record, with a "Reviewing" pill while the background review runs after a turn.
+the lead waits for them — one level deep, all on the one `HELPERS_MODEL`. A Hermes run's lead and helpers run their
+screen in the container — the shipped TUI resumed with `HERMES_TUI_RESUME`; a helper's screen is a read-only replay
+of its finished steps, not a live stream (the shipped gateway refuses `lazy`). The start's harness data still says
+`helper_view: "text"`. The board shows it from its live stream record, with a "Learning" pill while the background
+review runs after a turn.
 [harness-versions.md](harness-versions.md) lists what Hermes cannot do, honestly.
 
 A Hermes bill is read from Hermes's own `state.db` and counts all five token kinds — fresh, cached, cache writes,

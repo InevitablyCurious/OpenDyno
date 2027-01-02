@@ -7,7 +7,7 @@ import { open, rm, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { refuse } from "../contract.mjs";
-import { readRunState, confirmAlive, cellHelperView, cellSessionId, cellServePassword, cellServeUrl, readTail } from "../runstate.mjs";
+import { readRunState, confirmAlive, readTail } from "../runstate.mjs";
 import { readHold } from "../hold.mjs";
 import { modelCard } from "../providers.mjs";
 import { newRunFolder } from "../run-folder.mjs";
@@ -29,6 +29,10 @@ import { sendJson, readBody } from "../lib/http.mjs";
 import { validateStart } from "../lib/validate.mjs";
 import { substrateRefreshInFlight } from "../tooljobs.mjs";
 import { runAddress, stopRuns, stopTarget } from "../lib/lifecycle.mjs";
+// The screen/text contract: what to run for a screen cell, the steps-as-text
+// source for one without a screen. The route never names a harness.
+import { resolveScreen, harnessNameFor } from "../screens.mjs";
+import { runDocker, containerNameForRun } from "../lib/docker.mjs";
 
 /** Every run is the harness's plain variant; what makes it different is its tools. */
 const VARIANT = "a";
@@ -55,6 +59,42 @@ function parseCellKey(raw) {
   const sequenceIndex = Number(raw.slice(at + 2));
   if (!Number.isInteger(sequenceIndex) || sequenceIndex < 0) return null;
   return { key: raw, runDir, sequenceIndex };
+}
+
+// The board polls /api/tui every 250 ms per watched cell: the docker lookup and
+// the text read are cached so a tick never repeats them more than ~once per TTL.
+const CONTAINER_TTL_MS = 5000;
+const TEXT_TTL_MS = 1500;
+/** runDir → { at, name } — the live cell container named by the run's log. */
+const containerCache = new Map();
+/** cell+helper key → { at, text } — the last read of an agent's text rows. */
+const textCache = new Map();
+
+/** The live cell container for a running run, cached for CONTAINER_TTL_MS. */
+async function getContainerName(runDir) {
+  const cached = containerCache.get(runDir);
+  if (cached && Date.now() - cached.at < CONTAINER_TTL_MS) return cached.name;
+  const state = await readRunState({ runsRoot: RUNS_ROOT });
+  const run = (state.runs ?? []).find((r) => r.run_dir === runDir);
+  if (!run?.log_path) return null;
+  const name = await containerNameForRun(run.log_path);
+  containerCache.set(runDir, { at: Date.now(), name });
+  return name;
+}
+
+/**
+ * Read one agent's text rows through its contract TextSpec, cached for
+ * TEXT_TTL_MS. Caches the RESULT (rows, availability, liveness, lead) so the
+ * board's tick never re-runs a docker exec / state.db read more than ~1×/1.5 s.
+ */
+async function cachedText(key, answer) {
+  const cached = textCache.get(key);
+  if (cached && Date.now() - cached.at < TEXT_TTL_MS) return cached.text;
+  const text = answer.text
+    ? await answer.text.read().catch(() => ({ rows: [], available: false, running: false, lead: true }))
+    : null;
+  textCache.set(key, { at: Date.now(), text });
+  return text;
 }
 
 /**
@@ -392,12 +432,13 @@ export const routes = [
   },
 
   {
-    // ── GET /api/tui ── a frame of the mirror view, from a read-only pty
-    // capture. Polling keeps it alive; it stops when polling stops. `?cell=`
-    // is the cell's address, `<run_dir>::<sequence_index>` — the key every
-    // per-cell read uses, and one that survives a control-plane restart (the
-    // ledger's run_id does not). Its session id and its own serve URL come from
-    // its cell.start record. There is no default cell: none given is a 400.
+    // ── GET /api/tui ── one agent's view through the screen/text contract
+    // (screens.mjs): a frame of the mirror capture for a screen agent, or the
+    // agent's steps as cached text rows for one without a screen. Polling
+    // keeps a capture alive; it stops when polling stops. `?cell=` is the
+    // cell's address, `<run_dir>::<sequence_index>` — the key every per-cell
+    // read uses, and one that survives a control-plane restart (the ledger's
+    // run_id does not). There is no default cell: none given is a 400.
     method: "GET",
     path: "/api/tui",
     async handle(req, res, url) {
@@ -406,39 +447,97 @@ export const routes = [
         sendJson(res, 400, { error: "cell required: <run_dir>::<sequence_index>" });
         return;
       }
-      // ?helper=<session_id> mirrors a helper stream: its session id wins over
+      // ?helper=<agent_id> addresses a helper stream: its own id stands in for
       // the lead's, and its capture key is distinct so both can coexist.
       const helper = url.searchParams.get("helper") || null;
       const key = helper ? `${cell.key}::${helper}` : cell.key;
       const running = (await liveRunDirs()).includes(cell.runDir);
-      const helperView = await cellHelperView(RUNS_ROOT, cell.runDir, cell.sequenceIndex);
-      if (helperView !== "screen") {
-        // A harness that publishes no screen (helper_view "none", or "text"
-        // for a text/rows harness such as Hermes) has no opencode serve to
-        // mirror or subscribe to. State that plainly; never call the address
-        // merely late and never claim a running cell is idle.
-        const sessionId = helper ?? (await cellSessionId(RUNS_ROOT, cell.runDir, cell.sequenceIndex));
+      let harness = null;
+      let answer;
+      try {
+        harness = await harnessNameFor(RUNS_ROOT, cell.runDir, cell.sequenceIndex);
+        const resolveArgs = {
+          runsRoot: RUNS_ROOT,
+          runDir: cell.runDir,
+          sequenceIndex: cell.sequenceIndex,
+          agentId: helper,
+          bin: tui.bin,
+          serveUrl: null,
+          password: null,
+          exec: runDocker,
+          running,
+        };
+        // Ask the contract without a container first; a running cell whose
+        // screen lives in its docker container is asked again with the
+        // container's name. No harness is named here — the contract decides.
+        answer = await resolveScreen({ ...resolveArgs, containerName: null });
+        if (answer.mode !== "screen" && running) {
+          const containerName = await getContainerName(cell.runDir);
+          if (containerName) answer = await resolveScreen({ ...resolveArgs, containerName });
+        }
+      } catch (err) {
         sendJson(res, 200, {
           running,
           screen: false,
-          helper_view: helperView,
-          reason: "this harness has no screen to mirror — its live events, helpers and results come through the board",
+          mode: "none",
+          harness,
+          helper_view: null,
+          reason: "could not resolve this cell's screen: " + String(err?.message ?? err),
           cell: cell.key,
           helper: helper ?? null,
-          session_id: sessionId,
+          session_id: null,
           frame: null,
+          text: null,
         });
         return;
       }
-      const sessionId = helper ?? (await cellSessionId(RUNS_ROOT, cell.runDir, cell.sequenceIndex));
-      const serveUrl = await cellServeUrl(RUNS_ROOT, cell.runDir, cell.sequenceIndex);
-      const password = await cellServePassword(RUNS_ROOT, cell.runDir, cell.sequenceIndex);
+      if (answer.mode === "screen") {
+        if (running) {
+          sendJson(res, 200, {
+            ...tui.pollFor(key, answer.capture, answer.sessionId),
+            cell: cell.key,
+            helper: helper ?? null,
+            screen: true,
+            mode: "screen",
+            harness: answer.harness,
+            helper_view: answer.helperView,
+            // Stated on the surface: this is a second client, not a screen-share.
+            note: "second mirror client — same session, independent scroll position",
+          });
+        } else {
+          sendJson(res, 200, {
+            ...tui.notRunning(key, answer.sessionId),
+            cell: cell.key,
+            helper: helper ?? null,
+            screen: true,
+            mode: "screen",
+            harness: answer.harness,
+            helper_view: answer.helperView,
+          });
+        }
+        return;
+      }
+      // text (or none): the agent's steps as recorded, served as rows.
+      const text = await cachedText(key, answer);
+      const reason =
+        answer.mode === "none"
+          ? "this cell is not running and has no recorded steps to show"
+          : "this agent has no screen — its steps are shown as text";
+      // A cell that just ended tears down its live capture now (lead + helper
+      // keys), not on the 30 s idle sweep.
+      if (!running) tui.stopKeyPrefix(key);
       sendJson(res, 200, {
-        ...(running ? tui.pollFor(key, sessionId, serveUrl, password) : tui.notRunning(key, sessionId)),
+        running,
+        screen: false,
+        mode: answer.mode,
+        harness: answer.harness,
+        helper_view: answer.helperView,
+        reason,
         cell: cell.key,
         helper: helper ?? null,
-        // Stated on the surface: this is a second client, not a screen-share.
-        note: "second mirror client — same session, independent scroll position",
+        session_id: answer.sessionId,
+        frame: null,
+        text,
       });
       return;
     },

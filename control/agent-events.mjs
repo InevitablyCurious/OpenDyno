@@ -46,7 +46,8 @@ export async function readAgentEvents({ runsRoot, runDir, since = 0, limit = nul
       // torn tail line — expected, skipped
     }
   }
-  const cellRows = (typeof helper === "string" && helper) ? rows.filter((r) => r.session_id === helper) : (sequenceIndex != null ? rows.filter((r) => r.session_id === sid) : rows);
+  const substantive = rows.filter((r) => !isPlaceholderRow(r));
+  const cellRows = (typeof helper === "string" && helper) ? substantive.filter((r) => r.session_id === helper) : (sequenceIndex != null ? substantive.filter((r) => r.session_id === sid) : substantive);
   const sinceNum = Number(since) || 0;
   const filtered = sinceNum > 0 ? cellRows.filter((r) => typeof r.seq === "number" && r.seq > sinceNum) : cellRows;
   const total = filtered.length;
@@ -67,6 +68,34 @@ function tallyKinds(rows) {
     if (Object.prototype.hasOwnProperty.call(counts, r?.kind)) counts[r.kind] += 1;
   }
   return counts;
+}
+
+/**
+ * A face-only waiting line: a Hermes waiting-animation face followed by a
+ * lowercase gerund and an ellipsis, e.g. "(⊙_⊙) deliberating...". The face
+ * glyphs are all non-ASCII, so an ASCII letter/digit in the face position
+ * marks real prose, not a waiting face.
+ */
+export function isFaceWaitingText(text) {
+  if (typeof text !== "string") return false;
+  const m = /^(.*)\s+([a-z]+)(?:\.\.\.|…)$/u.exec(text.trim());
+  if (!m) return false;
+  const face = m[1].trim();
+  return face.length > 0 && face.length <= 16 && !/[A-Za-z0-9]/.test(face);
+}
+
+/**
+ * True for the two content-less row families: a bare "step started" lifecycle
+ * row and a thinking row whose text is only a waiting-animation face. Rows with
+ * real content (a step's tokens, real reasoning prose) are kept.
+ */
+export function isPlaceholderRow(row) {
+  if (!row || typeof row !== "object") return false;
+  const bareStep = row.type === "session.step.started"
+    || (row.name === "step" && row.detail === "step started");
+  if (bareStep && (row.text == null || String(row.text).trim() === "")) return true;
+  if (row.kind === "thinking" && isFaceWaitingText(row.text)) return true;
+  return false;
 }
 
 // The buffered sink: every pushed agent event is appended, on a timer, to the

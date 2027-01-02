@@ -36,8 +36,11 @@ function selectionFor(board) {
   if (!c) return null;
   if (typeof c.run_dir !== "string" || !c.run_dir) return null;
   if (!Number.isInteger(c.sequence_index) || c.sequence_index < 0) return null;
-  const helper = pickedHelper(`${c.run_dir}::${c.sequence_index}`, board.timeline);
-  const named = helper === null ? "" : ` · ${helperName(board.timeline.helpers.find((h) => h.id === helper))}`;
+  const key = `${c.run_dir}::${c.sequence_index}`;
+  const timeline = board?.by_cell?.[key]?.timeline ?? board?.timeline ?? null;
+  const helper = pickedHelper(key, timeline);
+  const found = timeline?.helpers?.find((h) => h.id === helper);
+  const named = helper === null ? "" : ` · ${found ? helperName(found) : helper}`;
   return {
     run_dir: c.run_dir,
     sequence_index: c.sequence_index,

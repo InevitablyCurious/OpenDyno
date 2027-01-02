@@ -62,6 +62,7 @@ const STATIC = {
   "/panels/live/backend.js": { file: "panels/live/backend.js", type: "text/javascript; charset=utf-8" },
   "/panels/cells.js": { file: "panels/cells.js", type: "text/javascript; charset=utf-8" },
   "/panels/tui.js": { file: "panels/tui.js", type: "text/javascript; charset=utf-8" },
+  "/panels/clock.js": { file: "panels/clock.js", type: "text/javascript; charset=utf-8" },
   "/panels/helpers.js": { file: "panels/helpers.js", type: "text/javascript; charset=utf-8" },
   "/panels/progress.js": { file: "panels/progress.js", type: "text/javascript; charset=utf-8" },
   "/panels/build.js": { file: "panels/build.js", type: "text/javascript; charset=utf-8" },

@@ -62,16 +62,16 @@ test("a cell whose serve_url is not published yet is retried, never guessed", as
   assert.equal(h.opened.length, 1);
 });
 
-test("a running cell with no event feed says so — never 'no cell is running'", async () => {
+test("a running cell whose serve_url is not published yet is connected — never 'no cell is running'", async () => {
   const h = harness([A]);
   await h.feeds.reconcile();
   assert.equal(h.opened.length, 0);
-  assert.equal(h.ring.connected, false);
-  assert.match(h.ring.reason, /a cell is running with no event feed/);
-  assert.doesNotMatch(h.ring.reason, /no cell is running/);
+  assert.equal(h.ring.connected, true, "the pre-serve window is no fault");
+  assert.equal(h.ring.reason, null);
 
   h.setRunning([]);
   await h.feeds.reconcile();
+  assert.equal(h.ring.connected, false);
   assert.equal(h.ring.reason, "no cell is running");
 });
 
@@ -118,17 +118,53 @@ test("the ring is connected while ANY cell's feed is, and says why when none is"
   h.urls.set("r/x::0", "http://a");
   h.urls.set("r/x::1", "http://b");
   await h.feeds.reconcile();
-  assert.equal(h.ring.connected, false);
+  // Feeds opened but not yet connected, no error: nothing is wrong.
+  assert.equal(h.ring.connected, true);
+  assert.equal(h.ring.reason, null);
+
   h.opened[1].status.connected = true;
   h.opened[1].status.connected_at = 5;
   await h.feeds.reconcile();
   assert.equal(h.ring.connected, true);
   assert.equal(h.ring.reason, null);
 
+  // A real fault (disconnect/error set on the feed) is surfaced.
+  h.opened[1].status.connected = false;
+  h.opened[1].status.reason = "event feed disconnected: stream ended";
+  await h.feeds.reconcile();
+  assert.equal(h.ring.connected, false);
+  assert.equal(h.ring.reason, "event feed disconnected: stream ended");
+
   h.setRunning([]);
   await h.feeds.reconcile();
   assert.equal(h.ring.connected, false);
   assert.equal(h.ring.reason, "no cell is running");
+});
+
+test("a running no-serve cell is connected, not a false disconnect", async () => {
+  // Hermes/Pi harnesses never publish an opencode serve: no feed is ever opened.
+  const h = harness([A]);
+  await h.feeds.reconcile();
+  assert.equal(h.opened.length, 0);
+  assert.equal(h.ring.connected, true);
+  assert.equal(h.ring.reason, null);
+
+  // An actual subscription error still flips the ring to disconnected.
+  const ring = { pushed: [], push(raw, runDir) { this.pushed.push([raw, runDir]); }, connected: false, reason: null, connected_at: null };
+  const faulty = createCellFeeds({
+    ring,
+    listRunning: async () => [A],
+    serveUrlFor: async () => "http://127.0.0.1:57734",
+    servePasswordFor: async () => "pw",
+    subscribeImpl: (url, status) => {
+      status.connected = false;
+      status.reason = "event feed disconnected: HTTP 503";
+      return () => {};
+    },
+  });
+  await faulty.reconcile();
+  assert.equal(ring.connected, false);
+  assert.equal(ring.reason, "event feed disconnected: HTTP 503");
 });
 
 test("a frame is handed on with the run it came from", async () => {

@@ -29,6 +29,8 @@ import {
   appendAgentEvents,
   readAgentEvents,
   createAgentEventSink,
+  isFaceWaitingText,
+  isPlaceholderRow,
 } from "./agent-events.mjs";
 import { EventRing } from "./events.mjs";
 import { cellDirForRun, cellHasScreen, cellHelperView, cellSessionId, cellServeUrl, logPathForRunDir } from "./runstate.mjs";
@@ -179,6 +181,83 @@ test("AGENT EVENTS: a run whose file can't be written keeps its rows for the nex
     sink.enqueue({ id: "3", seq: 3 }, "blocked");
     await sink.flush();
     assert.deepEqual((await readAgentEvents({ runsRoot: root, runDir: "blocked" })).rows.map((r) => r.id), ["1", "3"]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("AGENT EVENTS: isFaceWaitingText spots a face-only waiting line and keeps real thinking", () => {
+  assert.equal(isFaceWaitingText("(⊙_⊙) deliberating..."), true);
+  assert.equal(isFaceWaitingText("(°ロ°) analyzing..."), true);
+  assert.equal(isFaceWaitingText("( ˘⌣˘)♡ reasoning..."), true);
+  assert.equal(isFaceWaitingText("weighing move 1"), false);
+  assert.equal(isFaceWaitingText("pondering"), false);
+  assert.equal(isFaceWaitingText("thinking about it"), false);
+  assert.equal(isFaceWaitingText("I should move the checker..."), false);
+  assert.equal(isFaceWaitingText(null), false);
+  assert.equal(isFaceWaitingText(""), false);
+});
+
+test("AGENT EVENTS: isPlaceholderRow drops bare step-started and face-thinking rows only", () => {
+  assert.equal(
+    isPlaceholderRow({ type: "session.step.started", name: "step", detail: "step started", text: null }),
+    true,
+  );
+  assert.equal(
+    isPlaceholderRow({
+      kind: "thinking",
+      type: "session.reasoning.delta",
+      detail: "(⊙_⊙) deliberating...",
+      text: "(⊙_⊙) deliberating...",
+    }),
+    true,
+  );
+  assert.equal(isPlaceholderRow({ kind: "thinking", detail: "weighing move 1", text: "weighing move 1" }), false);
+  assert.equal(
+    isPlaceholderRow({
+      kind: "lifecycle",
+      type: "session.step.ended",
+      name: "step",
+      detail: "in 1 · out 2",
+      text: "in 1 · out 2",
+    }),
+    false,
+  );
+  assert.equal(
+    isPlaceholderRow({ kind: "tool", type: "session.tool.success", name: "edit", detail: null, text: null }),
+    false,
+  );
+  assert.equal(isPlaceholderRow(null), false);
+  assert.equal(isPlaceholderRow({}), false);
+});
+
+test("AGENT EVENTS: read drops content-less placeholder rows and tallies only substantive ones", async () => {
+  // The shared reader feeds BOTH the text view and the data feed: a bare
+  // step-started row and a face-only thinking row must never reach either, and
+  // the "thinking N" chip must count only real reasoning rows.
+  const root = mkdtempSync(join(tmpdir(), "bench-agent-events-placeholders-"));
+  try {
+    const runDir = "my-run";
+    const path = agentEventsPath(root, runDir);
+    const rows = [
+      { id: "evt_1", kind: "lifecycle", type: "session.step.started", name: "step", detail: "step started", text: null, session_id: "ses_1", seq: 1 },
+      { id: "evt_2", kind: "thinking", type: "session.reasoning.delta", name: "thinking", detail: "(⊙_⊙) deliberating...", text: "(⊙_⊙) deliberating...", session_id: "ses_1", seq: 2 },
+      { id: "evt_3", kind: "thinking", type: "session.reasoning.delta", name: "thinking", detail: "weighing move 1", text: "weighing move 1", session_id: "ses_1", seq: 3 },
+      { id: "evt_4", kind: "tool", type: "session.tool.success", name: "edit", tool: "edit", detail: "x.txt", text: "x.txt", session_id: "ses_1", seq: 4 },
+      { id: "evt_5", kind: "lifecycle", type: "session.step.ended", name: "step", detail: "in 1 · out 2", text: "in 1 · out 2", session_id: "ses_1", seq: 5 },
+    ];
+    await appendAgentEvents(path, rows);
+
+    const result = await readAgentEvents({ runsRoot: root, runDir, sequenceIndex: null, helper: null });
+    assert.deepEqual(
+      result.rows.map((r) => r.id),
+      ["evt_3", "evt_4", "evt_5"],
+      "step.started and the face thinking row are dropped; real thinking, tool and step.ended survive",
+    );
+    assert.equal(result.total, 3);
+    assert.equal(result.counts.thinking, 1, "only the real thinking row is tallied");
+    assert.equal(result.counts.lifecycle, 1, "the content-bearing step.ended row remains");
+    assert.equal(result.counts.tool, 1);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

@@ -1024,6 +1024,15 @@ a:hover{color:var(--type)}
    nothing about it animates. */
 .tui-term.dim{opacity:.55}
 .tui-banner{padding:8px 10px;border-bottom:1px solid var(--hairline)}
+.tui-text{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column;gap:4px;overflow:hidden}
+.tui-text-head{display:flex;align-items:center;gap:6px;min-width:0}
+.tui-text-name{color:var(--type);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.tui-text-rows{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+.tui-text-row{display:grid;grid-template-columns:56px 128px 1fr;gap:6px;font-size:12px;line-height:1.35;align-items:baseline;min-width:0}
+.tui-text-time{color:var(--quiet);white-space:nowrap}
+.tui-text-kind{color:var(--warn);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tui-text-body{color:var(--type);white-space:pre-wrap;word-break:break-word;min-width:0}
+.tui-none{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column;gap:4px;justify-content:center;align-items:flex-start;overflow:hidden}
 /* xterm draws its own cursor layer; this mirror never accepts a keystroke, so
    the cursor and the input helper have no business being visible or reachable.
    The theme already makes the cursor transparent — this is the belt to that

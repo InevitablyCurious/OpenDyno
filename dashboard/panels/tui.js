@@ -8,10 +8,11 @@
 // frame held and labelled). DETACH & CLOSE kills the mirror for good (the cell
 // keeps running) and says so.
 
-import { cellKey, esc, nul } from "../board.js";
+import { cellKey, esc } from "../board.js";
 import { activeCell } from "./cells.js";
-import { pickedHelper, renderCrew } from "./helpers.js";
+import { helperName, pickedHelper, renderCrew, used } from "./helpers.js";
 import { renderStartupFeed, startupFeed } from "./startup.js";
+import { fmtClock } from "./clock.js";
 
 /** Must match control/tui.mjs (drift-guarded). */
 export const TUI_ROWS = 40;
@@ -31,18 +32,6 @@ export function isDetachConfirming() {
 }
 
 /**
- * The active cell's harness display name, read from its results row
- * (`pi@1.12.0` → `Pi`). Plain fallback when no row names it yet (first
- * seconds of a live run, or an archived cell).
- */
-function harnessName(board) {
-  const key = cellKey(activeCell(board));
-  const raw = board?.results?.find((r) => r.run === key)?.harness;
-  const name = typeof raw === "string" ? raw.split("@")[0] : "";
-  return name ? name.charAt(0).toUpperCase() + name.slice(1) : "This harness";
-}
-
-/**
  * The body of the TUI MIRROR tab. Selecting the tab is also what subscribes
  * to terminal frames (?tui=1 in board.js).
  */
@@ -50,23 +39,18 @@ export function renderTuiBody(board) {
   const t = board.tui ?? null;
   const status = t?.status ?? null;
   const cell = cellKey(activeCell(board));
-  const helper = pickedHelper(cell, board.timeline) !== null;
-
-  // A harness that publishes no screen (helper_view "none" or "text"):
-  // one plain line instead of an empty mirror — no status word and no
-  // start-up feed. Only "screen" (or absent, the legacy default) is mirrored.
-  const notScreen = (view) => (view ?? "screen") !== "screen";
-  const gone = board.live?.screen === false || notScreen(board.live?.helper_view) || t?.screen === false || notScreen(t?.helper_view);
-  if (gone) return `<div class="tui-mirror"><p class="note">${esc(harnessName(board))} has no screen to show</p></div>`;
+  const pickedId = pickedHelper(cell, board.timeline);
+  const helper = pickedId !== null;
+  const mode = tuiMode(t);
 
   return `
     <div class="tui-mirror">
-      ${mirrorHead(board, t)}
+      ${mirrorHead(t, mode)}
       <div class="tui-split">
-        ${mirrorScreen(board, t, status, helper)}
+        ${mode === "screen" ? mirrorScreen(board, t, status, helper) : mode === "text" ? textScreen(board, t, pickedId) : noneScreen(t)}
         ${renderCrew(board, cell)}
       </div>
-      ${helper ? "" : mirrorFoot(board, t, status)}
+      ${helper || mode !== "screen" ? "" : mirrorFoot(board, t, status)}
     </div>
     ${confirming ? confirmModal() : ""}`;
 }
@@ -96,11 +80,16 @@ function terminalHasPainted(t, status) {
 //
 // The status word stays because it is the one thing here that is a FACT about
 // right now: whether frames are arriving, and how stale the last one is.
-function mirrorHead(board, t) {
+function mirrorHead(t, mode) {
+  const stat = mode === "screen"
+    ? statusWord(t, t?.status ?? null)
+    : mode === "text"
+      ? textStatusWord(t)
+      : `<span class="muted">no screen</span>`;
   return `
     <div class="tui-head">
       <span class="tui-brand">▌TUI MIRROR</span>
-      <span class="tui-stat">${statusWord(t, t?.status ?? null)}</span>
+      <span class="tui-stat">${stat}</span>
       <span class="spacer"></span>
     </div>`;
 }
@@ -117,7 +106,10 @@ function statusWord(t, status) {
   if (status === "silent") return `<span class="muted">silent</span>`;
   if (status === "reconnecting") return `<span class="muted">reconnecting…</span>`;
   if (status === "exited") return `<span class="muted">exited</span>`;
-  return nul("status unobserved");
+  if (status === "detached") return `<span class="muted">detached</span>`;
+  // A live screen whose mirror is still attaching (or an absent/unrecognized
+  // status) shows an in-progress word — never "status unobserved".
+  return `<span class="muted">attaching…</span>`;
 }
 
 // ── THE SCREEN ── a plain block at the card's width; fitTui() sizes the font.
@@ -169,6 +161,107 @@ function screen(t, status) {
 
 function banner(text) {
   return `<div class="tui-banner">${esc(text)}</div>`;
+}
+
+// ── TEXT & NONE ── agents without a screen: their recorded steps, in the same window.
+
+/** The /api/tui contract answer, normalised to a render mode. Absent mode is the
+ *  legacy default — a screen — so a payload that predates the contract still mirrors. */
+function tuiMode(t) {
+  if (t?.mode === "text") return "text";
+  if (t?.mode === "none") return "none";
+  return "screen";
+}
+
+/** The one-word state for a text/none agent: the run is live, or it has ended. */
+function textStatusWord(t) {
+  return t?.running === false
+    ? `<span class="muted">ended</span>`
+    : `<span class="bright">live</span>`;
+}
+
+/** The selected agent's name: "Lead", else the picked helper's own name. */
+function textAgentName(board, pickedId) {
+  if (pickedId == null) return "Lead";
+  const helpers = board?.timeline?.helpers ?? [];
+  const h = helpers.find((x) => x.id === pickedId);
+  return h ? helperName(h, helpers.indexOf(h)) : pickedId;
+}
+
+/** What is already known of the picked helper (state, model, tokens), or "" when nothing is. */
+function helperFacts(board, pickedId) {
+  if (pickedId == null) return "";
+  const h = (board?.timeline?.helpers ?? []).find((x) => x && x.id === pickedId);
+  if (!h) return "";
+  const parts = [
+    typeof h.state === "string" ? h.state : "",
+    h.model ? String(h.model).replace(/^[^/]*\//, "") : "",
+    used(h),
+  ].filter(Boolean);
+  if (!parts.length) return "";
+  return `<p class="note muted">${esc(parts.join(" · "))}</p>`;
+}
+
+/** The recorded steps, plain and compact, in the terminal's own window. */
+function textScreen(board, t, pickedId) {
+  const text = t?.text ?? null;
+  const rows = Array.isArray(text?.rows) ? text.rows : [];
+  return `
+    <div class="tui-screen">
+      <div class="tui-text" role="log" aria-label="agent text record">
+        <div class="tui-text-head">
+          <span class="tui-text-name">${esc(textAgentName(board, pickedId))}</span>
+          <span class="tui-stat">${textStatusWord(t)}</span>
+          <span class="spacer"></span>
+        </div>
+        ${rows.length
+          ? `<div class="tui-text-rows">${rows.map((r) => textRow(r)).join("")}</div>`
+          : `${helperFacts(board, pickedId)}<p class="note">${esc("no steps recorded yet")}</p>`}
+      </div>
+    </div>`;
+}
+
+/** No screen and no steps: a short neutral note (no harness name). */
+function noneScreen(t) {
+  return `
+    <div class="tui-screen">
+      <div class="tui-none">
+        <p class="note">${esc("No screen is available for this agent.")}</p>
+        ${t?.reason ? `<p class="note muted">${esc(t.reason)}</p>` : ""}
+      </div>
+    </div>`;
+}
+
+/** One step row: time, kind/tool, and its text — each as the producer recorded it. */
+function textRow(r) {
+  return `
+    <div class="tui-text-row">
+      <span class="tui-text-time">${esc(fmtTime(r?.timestamp ?? r?.at))}</span>
+      <span class="tui-text-kind">${esc([r?.role ?? r?.kind ?? r?.type, r?.tool].filter(Boolean).join(" · "))}</span>
+      <span class="tui-text-body">${esc(textBody(r?.text ?? r?.detail ?? r?.content))}</span>
+    </div>`;
+}
+
+/** The step's text, flattened to a string whatever shape it arrived in. */
+function textBody(body) {
+  if (body == null) return "";
+  if (typeof body === "string") return body;
+  if (Array.isArray(body)) {
+    return body.map((b) => (typeof b === "string" ? b : b?.text ?? b?.content ?? "")).filter(Boolean).join("\n");
+  }
+  if (typeof body === "object") {
+    if (typeof body.text === "string") return body.text;
+    if (typeof body.content === "string") return body.content;
+    try { return JSON.stringify(body); } catch { return ""; }
+  }
+  return String(body);
+}
+
+/** A local clock time for a step (epoch ms or an ISO string). */
+function fmtTime(v) {
+  if (v == null) return "";
+  const d = typeof v === "number" ? new Date(v) : new Date(String(v));
+  return Number.isNaN(d.getTime()) ? String(v) : fmtClock(d);
 }
 
 // ── THE TERMINAL ── xterm.js, fed real SGR. It measures the font it is given
