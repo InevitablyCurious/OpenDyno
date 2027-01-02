@@ -215,7 +215,7 @@ function textScreen(board, t, pickedId) {
           <span class="spacer"></span>
         </div>
         ${rows.length
-          ? `<div class="tui-text-rows">${rows.map((r) => textRow(r)).join("")}</div>`
+          ? `<div class="tui-text-rows">${[...rows].reverse().map((r) => textRow(r)).join("")}${text.earlier ? `<p class="note muted">${esc(`${text.earlier.toLocaleString("en-US")} earlier steps are in the data feed below`)}</p>` : ""}</div>`
           : `${helperFacts(board, pickedId)}<p class="note">${esc("no steps recorded yet")}</p>`}
       </div>
     </div>`;

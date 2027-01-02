@@ -282,6 +282,22 @@ export function opencodeCapture({ bin, serveUrl, sessionId, password }) {
   };
 }
 
+/** So many steps of one agent go to the board: the newest. A long run records tens of
+ *  thousands, and drawing them all at every refresh stops the page. */
+export const STEPS_SENT = 300;
+
+/** A thought or an answer is recorded in hundreds of small pieces. Together they are one step. */
+export function newestSteps(rows) {
+  const piece = (r) => typeof r.text === "string" && String(r.type ?? "").endsWith(".delta");
+  const steps = [];
+  for (const row of rows) {
+    const last = steps.at(-1);
+    if (last && piece(row) && piece(last) && last.type === row.type) last.text += row.text;
+    else steps.push({ ...row });
+  }
+  return { rows: steps.slice(-STEPS_SENT), earlier: Math.max(0, steps.length - STEPS_SENT) };
+}
+
 /**
  * The generic text source: the agent's steps as recorded today in the run's
  * agent-events.jsonl. Lead rows are read by the cell's session (helper:null +
@@ -304,7 +320,7 @@ export function agentEventsText({ runsRoot, runDir, sequenceIndex, agentId = nul
       });
       const heartbeatAgeMs = await cellHeartbeatAge({ runsRoot, runDir, sequenceIndex });
       return {
-        rows: Array.isArray(res.rows) ? res.rows : [],
+        ...newestSteps(Array.isArray(res.rows) ? res.rows : []),
         available: Boolean(res.attached),
         running: heartbeatAgeMs !== null && heartbeatAgeMs < STALL_THRESHOLD_S * 1000,
         lead,

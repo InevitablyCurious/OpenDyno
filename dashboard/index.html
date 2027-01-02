@@ -995,7 +995,7 @@ a:hover{color:var(--type)}
    set a width, a height or a transform on it — that would put a second opinion
    about the terminal's size in a second file, which is the whole defect. */
 .tui-mirror{flex:1;min-height:0;display:flex;flex-direction:column;gap:4px;min-width:0}
-.tui-screen{flex:1;min-height:0;width:100%;min-width:0;border:1px solid var(--hairline);border-radius:var(--radius-md);background:var(--bg);padding:5px 8px;box-sizing:border-box;overflow:hidden}
+.tui-screen{position:relative;flex:1;min-height:0;width:100%;min-width:0;border:1px solid var(--hairline);border-radius:var(--radius-md);background:var(--bg);padding:5px 8px;box-sizing:border-box;overflow:hidden}
 .tui-term{width:100%;min-width:0}
 /* The agents of a run with helpers, beside the terminal. Without helpers the terminal has the card. */
 .tui-split{flex:1;min-height:0;display:flex;gap:10px}
@@ -1024,10 +1024,13 @@ a:hover{color:var(--type)}
    nothing about it animates. */
 .tui-term.dim{opacity:.55}
 .tui-banner{padding:8px 10px;border-bottom:1px solid var(--hairline)}
-.tui-text{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column;gap:4px;overflow:hidden}
+.tui-text{position:absolute;inset:0;padding:6px 8px;box-sizing:border-box;display:flex;flex-direction:column;gap:4px;overflow:hidden}
 .tui-text-head{display:flex;align-items:center;gap:6px;min-width:0}
 .tui-text-name{color:var(--type);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.tui-text-rows{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+/* Newest step last, like a terminal, and that is where it opens: reversed twice, so the browser keeps the end in view. */
+.tui-text-rows{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column-reverse;gap:2px}
+.tui-text-rows::before{content:"";flex:1 1 auto}
+.tui-text-rows>*{flex:none}
 .tui-text-row{display:grid;grid-template-columns:56px 128px 1fr;gap:6px;font-size:12px;line-height:1.35;align-items:baseline;min-width:0}
 .tui-text-time{color:var(--quiet);white-space:nowrap}
 .tui-text-kind{color:var(--warn);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

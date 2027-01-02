@@ -27,6 +27,8 @@ import {
   piHelperText,
   hermesHelperText,
   agentEventsText,
+  newestSteps,
+  STEPS_SENT,
   resolveScreen,
 } from "../screens.mjs";
 import { agentEventsPath } from "../agent-events.mjs";
@@ -502,6 +504,21 @@ test("hermesHelperText: ended cell reads the exported host state.db", async (t) 
     { role: "assistant", text: "hi", timestamp: 1735689600000 },
     { role: "user", text: "task", timestamp: 1735689601000 },
   ]);
+});
+
+test("newestSteps: the pieces of one thought are one step, and only the newest steps go to the board", () => {
+  const piece = (text, at) => ({ kind: "thinking", type: "session.reasoning.delta", at, text });
+  const tool = (at) => ({ kind: "tool", type: "session.tool.called", at, text: null, detail: "ls" });
+  const recorded = [piece("Let", 1), piece(" me", 2), tool(3), tool(4), piece("Done", 5)];
+  const { rows, earlier } = newestSteps(recorded);
+  assert.deepEqual(rows.map((r) => [r.at, r.text]), [[1, "Let me"], [3, null], [4, null], [5, "Done"]]);
+  assert.equal(earlier, 0);
+  assert.equal(recorded[0].text, "Let", "what was recorded stays as it is");
+
+  const long = newestSteps(Array.from({ length: 40000 }, (_, i) => tool(i)));
+  assert.equal(long.rows.length, STEPS_SENT);
+  assert.equal(long.rows.at(-1).at, 39999);
+  assert.equal(long.earlier, 40000 - STEPS_SENT);
 });
 
 test("agentEventsText: read() filters recorded rows by session id (lead and helper)", async (t) => {
